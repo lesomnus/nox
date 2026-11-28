@@ -68,11 +68,13 @@
     calc(var(--ui-dialog-padding) - var(--ui-space))
   );
 }
-:where(dialog:modal) .card.card :global(.card-close) {
-  align-self: stretch;
+:where(dialog:modal) .card.card :global(.card-heading) > button {
+  height: var(--ui-dialog-header-min-height);
   min-height: 0;
-  height: auto;
   padding-block: 0;
+}
+:where(dialog:modal) .card.card :global(.card-heading > .card-close) {
+  width: 40px;
 }
 .card.card :global(.card-body) {
   --ui-form-control-background: var(--ui-dialog-input-background);

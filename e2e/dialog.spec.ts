@@ -21,6 +21,7 @@ test("caller-owned Card and decoration share the modal lifecycle without a dupli
   const close = dialog.getByRole("button", { name: "Close", exact: true });
   await expect(dialog.locator(".card-heading")).toHaveCSS("height", "24px");
   await expect(close).toHaveCSS("height", "24px");
+  await expect(close).toHaveCSS("width", "40px");
   await expect(dialog.locator(".card-body")).toHaveCSS("margin-top", "4px");
   await close.click();
   await expect(page.locator("dialog")).toHaveCount(0);
