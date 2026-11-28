@@ -7,39 +7,52 @@
   box-sizing: border-box;
 }
 /* Transparent padding keeps the outside scrollbar inside the modal hit area. */
-.dialog:global(.dialog-outside-scrollbar) {
+.dialog:has(:global(.card-body > [data-scroll-area="root"])) {
   --dialog-scrollbar-space: calc(3 * var(--ui-space));
   box-sizing: content-box;
   max-width: calc(100% - 2 * var(--dialog-scrollbar-space));
   padding-inline: var(--dialog-scrollbar-space);
 }
-.dialog:global(.dialog-outside-scrollbar) > div > :global(.floating-card) {
+.dialog
+  > div
+  > :global(.floating-card:has(.card-body > [data-scroll-area="root"])) {
   overflow: visible;
 }
-.dialog:global(.dialog-outside-scrollbar)
-  :global(.card-body:has(> [data-scroll-area="root"])) {
+.dialog.dialog :global(.card-body:has(> [data-scroll-area="root"])) {
   display: flex;
   flex-direction: column;
   overflow: visible;
   padding: 0;
 }
-.dialog:global(.dialog-outside-scrollbar)
-  :global(.card-body > [data-scroll-area="root"]) {
+.dialog :global(.card-body > [data-scroll-area="root"]) {
   --ui-scroll-area-background: var(--ui-dialog-body-background);
   display: flex;
   flex-direction: column;
   border-radius: inherit;
 }
-.dialog:global(.dialog-outside-scrollbar)
+.dialog
+  :global(.card-body > [data-scroll-area="root"]:not([data-scrollbar-offset])) {
+  overflow: visible;
+}
+.dialog
+  :global(
+    .card-body
+      > [data-scroll-area="root"]:not([data-scrollbar-offset])
+      > [data-scroll-area="rail"]
+  ) {
+  --ui-scroll-area-rail-offset: calc(-8px - var(--ui-scroll-area-hit-size) / 2);
+}
+.dialog
   :global(
     .card-body > [data-scroll-area="root"] > [data-scroll-area="viewport"]
   ) {
   flex: 1;
   min-height: 0;
   height: auto;
+  border-radius: inherit;
   overscroll-behavior: contain;
 }
-.dialog:global(.dialog-outside-scrollbar)
+.dialog
   :global(
     .card-body
       > [data-scroll-area="root"]

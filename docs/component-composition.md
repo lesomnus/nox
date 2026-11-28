@@ -113,10 +113,9 @@ and composes Header/Title/Actions/ScrollBody. No default footer was added.
 
 ## Dialog scrollbar outside the frame
 
-Add `className="dialog-outside-scrollbar"` to the `Dialog` and put a
-`ScrollArea` with `scrollbarOffset={-8}` directly inside its `DialogBody` or
-caller-owned `Card`. The scrollbar sits to the right of the visible frame and
-the scroll content uses the card's body padding.
+A `ScrollArea` directly inside `DialogBody` or a modal `Card` body places its
+vertical scrollbar outside the visible frame by default. The scroll content
+uses the card's body padding across its full width.
 
 ## Calendar
 

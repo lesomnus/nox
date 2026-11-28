@@ -325,6 +325,10 @@ test("an outside scrollbar stays interactive without taking up body width", asyn
     .boundingBox())!;
   expect(handle.x).toBeGreaterThan(card.x + card.width);
   const viewport = dialog.locator('[data-scroll-area="viewport"]');
+  await expect(dialog.locator('[data-scroll-area="content"]')).toHaveCSS(
+    "padding",
+    "24px 10px",
+  );
   expect(
     await viewport.evaluate(
       (node) =>

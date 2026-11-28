@@ -315,17 +315,12 @@ export const OutsideScrollbar: Story = {
     return (
       <>
         <Button onClick={() => setOpen(true)}>Open dialog</Button>
-        <Dialog
-          {...args}
-          className="dialog-outside-scrollbar"
-          open={open}
-          onClose={() => setOpen(false)}
-        >
+        <Dialog {...args} open={open} onClose={() => setOpen(false)}>
           <DialogHeader>
             <DialogTitle>Resources</DialogTitle>
           </DialogHeader>
           <DialogBody>
-            <ScrollArea scrollbarOffset={-8} scrollbarLabel="Scroll resources">
+            <ScrollArea scrollbarLabel="Scroll resources">
               {Array.from({ length: 30 }, (_, index) => (
                 <p key={index}>Resource {index + 1}</p>
               ))}
