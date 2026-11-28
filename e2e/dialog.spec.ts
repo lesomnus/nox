@@ -18,7 +18,11 @@ test("caller-owned Card and decoration share the modal lifecycle without a dupli
   await expect(dialog.locator(":scope > [data-custom-decoration]")).toHaveCount(
     1,
   );
-  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  const close = dialog.getByRole("button", { name: "Close", exact: true });
+  await expect(dialog.locator(".card-heading")).toHaveCSS("height", "24px");
+  await expect(close).toHaveCSS("height", "24px");
+  await expect(dialog.locator(".card-body")).toHaveCSS("margin-top", "4px");
+  await close.click();
   await expect(page.locator("dialog")).toHaveCount(0);
   await expect(launch).toBeFocused();
 });
@@ -151,6 +155,8 @@ test("composed labels, modal focus and opener restoration work through reopen an
     const title = dialog.getByRole("heading", {
       name: "Workspace information",
     });
+    await expect(dialog.locator(".dialog-header")).toHaveCSS("height", "24px");
+    await expect(dialog.locator(".dialog-body")).toHaveCSS("margin-top", "4px");
     expect(await dialog.getAttribute("aria-labelledby")).toBe(
       await title.getAttribute("id"),
     );

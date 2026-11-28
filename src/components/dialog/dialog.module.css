@@ -67,8 +67,9 @@
   align-items: center;
   gap: calc(2 * var(--ui-space));
   flex-shrink: 0;
-  min-height: 32px;
-  padding: var(--ui-dialog-padding);
+  min-height: var(--ui-dialog-header-min-height);
+  margin: var(--ui-space) var(--ui-space) 0;
+  padding: 0 max(0px, calc(var(--ui-dialog-padding) - var(--ui-space)));
   font-size: 12px;
 }
 .title {

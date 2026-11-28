@@ -48,9 +48,16 @@
 .card.card :global(.card-footer) button {
   min-width: var(--ui-dialog-action-min-width);
 }
-:where(dialog:modal) .card.card :global(.card-heading:has(> .card-close)) {
+:where(dialog:modal > div) > .card {
+  --card-heading-gap: var(--ui-space);
+}
+:where(dialog:modal) .card.card :global(.card-heading) {
   min-height: var(--ui-dialog-header-min-height);
-  padding: var(--ui-space);
+  margin: var(--ui-space) var(--ui-space) 0;
+  padding: 0 max(0px, calc(var(--ui-dialog-padding) - var(--ui-space)));
+}
+:where(dialog:modal) .card.card :global(.card-heading:has(> .card-close)) {
+  padding: 0;
 }
 :where(dialog:modal)
   .card.card
@@ -65,6 +72,7 @@
   align-self: stretch;
   min-height: 0;
   height: auto;
+  padding-block: 0;
 }
 .card.card :global(.card-body) {
   --ui-form-control-background: var(--ui-dialog-input-background);
