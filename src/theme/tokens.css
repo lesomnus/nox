@@ -1,8 +1,21 @@
 @import "../effects/grain/grain.css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+
+:where(html) {
+  font-family: var(--ui-font-sans);
+}
+
+:where(code, kbd, pre, samp) {
+  font-family: var(--ui-font-mono);
+}
+
 /* Shared monochrome ramp. Dark values retain the existing appearance. */
 :root {
   --ui-brand-color: #d9ff30;
-  --ui-font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --ui-font-sans: "Geist Variable", system-ui, sans-serif;
+  --ui-font-mono:
+    "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace;
   --ui-shade-0: #000000;
   --ui-shade-16: #101010;
   --ui-shade-17: #111111;

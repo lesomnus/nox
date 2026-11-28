@@ -31,6 +31,9 @@ and the native `color-scheme` on document.documentElement. Menus/dialogs portale
 to body share the same CSS tokens. Use one provider per document. Unmount restores
 the previous root attributes and inline color scheme and removes subscriptions.
 
+Nox bundles Geist for prose and Geist Mono for fixed-width text. Applications
+can set `--ui-font-sans` and `--ui-font-mono` to choose their own font families.
+
 ## Storage
 
 The default adapter stores the plain preference string in localStorage under

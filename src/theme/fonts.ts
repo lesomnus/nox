@@ -1,7 +1,7 @@
 // CSS tokens are the browser's source of truth. This fallback also supports
 // server rendering and editor settings before a stylesheet is available.
 export const MONOSPACE_FONT_FALLBACK =
-  "ui-monospace, SFMono-Regular, Consolas, monospace";
+  '"Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace';
 
 export function monospaceFont(element?: Element): string {
   const root = element ?? globalThis.document?.documentElement;

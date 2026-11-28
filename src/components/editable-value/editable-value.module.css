@@ -56,7 +56,7 @@
   padding: var(--ui-space);
   border-radius: calc(2 * var(--ui-space));
   box-shadow: 0 8px 24px #0006;
-  font-family: system-ui, sans-serif;
+  font-family: var(--ui-font-sans);
 }
 :is(.editable_value_trigger, .editable_value_dialog)
   :global(.editable-value-overlay)
