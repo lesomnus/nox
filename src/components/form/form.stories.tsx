@@ -189,7 +189,7 @@ export const InCard: Story = {
                 ]}
               />
             </FormField>
-            <FormField label="Name" htmlFor={`${id}-name`} fullWidth>
+            <FormField label="Name" htmlFor={`${id}-name`} fullWidth required>
               <input
                 id={`${id}-name`}
                 name="name"

@@ -9,7 +9,7 @@ Design values live in the CSS and theme tokens.
 
 ```tsx
 <Form onSubmit={save}>
-  <FormField label="Name" htmlFor="name">
+  <FormField label="Name" htmlFor="name" required>
     <input id="name" name="name" required />
   </FormField>
   <FormField label="Status">
@@ -30,6 +30,8 @@ Design values live in the CSS and theme tokens.
 `columns` selects a single or double column layout. `FormField.fullWidth` spans
 the available columns. Use `htmlFor` with the native control's `id`; composed
 controls such as `ValueMenu` retain their own accessible label.
+`FormField.required` adds a star next to the label. Apply `required` to a
+native input to enable its validation.
 
 Use `as="fieldset"` to group fields inside an existing form, including a native
 `disabled` group. Native form attributes, event handlers and refs are forwarded.

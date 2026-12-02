@@ -16,6 +16,13 @@
 .field[data-dirty] {
   --ui-form-control-border: var(--ui-color-input-dirty-border);
 }
+.requiredMark {
+  inline-size: 0.85em;
+  block-size: 0.85em;
+  margin-inline-start: var(--ui-control-inset);
+  vertical-align: -0.05em;
+  color: var(--ui-form-required-color);
+}
 .control {
   align-items: center;
   color: var(--ui-shade-237);

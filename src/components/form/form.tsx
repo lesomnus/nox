@@ -40,6 +40,8 @@ export type FormFieldProps = ComponentPropsWithRef<"div"> & {
   /** Associate the label with a native input's id. Custom controls own their label. */
   htmlFor?: string;
   fullWidth?: boolean;
+  /** Display the required-field marker next to the label. */
+  required?: boolean;
   /** The caller compares the draft with its last saved value. */
   dirty?: boolean;
 };
@@ -48,11 +50,28 @@ export function FormField({
   label,
   htmlFor,
   fullWidth = false,
+  required = false,
   dirty = false,
   className = "",
   children,
   ...props
 }: FormFieldProps) {
+  const content = required ? (
+    <span>
+      {label}
+      <svg
+        className={styles.requiredMark}
+        data-form-required=""
+        aria-hidden="true"
+        viewBox="0 0 12 12"
+        fill="currentColor"
+      >
+        <path d="M6 .7 7.6 4l3.6.5-2.6 2.6.6 3.6L6 9l-3.2 1.7.6-3.6L.8 4.5l3.6-.5Z" />
+      </svg>
+    </span>
+  ) : (
+    label
+  );
   return (
     <div
       {...props}
@@ -62,10 +81,10 @@ export function FormField({
     >
       {htmlFor ? (
         <label className={layout.term} htmlFor={htmlFor}>
-          {label}
+          {content}
         </label>
       ) : (
-        <span className={layout.term}>{label}</span>
+        <span className={layout.term}>{content}</span>
       )}
       <div className={`${layout.details} ${styles.control}`}>{children}</div>
     </div>

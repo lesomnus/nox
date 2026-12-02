@@ -135,6 +135,7 @@
   );
   --ui-color-input-hover-background: var(--ui-hover);
   --ui-color-input-error-border: var(--ui-pin-input-error-color);
+  --ui-form-required-color: #99343e;
   --ui-color-input-preview-size: 26px;
   --ui-color-picker-width: 240px;
   --ui-color-picker-plane-height: 160px;
