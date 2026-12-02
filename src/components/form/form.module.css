@@ -21,6 +21,7 @@
   block-size: 0.85em;
   margin-inline-start: var(--ui-control-inset);
   vertical-align: -0.05em;
+  transform: translateY(-0.2em);
   color: var(--ui-form-required-color);
 }
 .control {
