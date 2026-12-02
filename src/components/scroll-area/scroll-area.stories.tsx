@@ -38,6 +38,22 @@ export const ShortOverflow: StoryObj<typeof meta> = {
 export const NoOverflow: StoryObj<typeof meta> = {
   args: { children: entries(3) },
 };
+export const Nested: StoryObj<typeof meta> = {
+  render: (args) => (
+    <ScrollArea {...args} scrollbarLabel="Scroll outer entries">
+      <p style={{ padding: 12 }}>Outer entries</p>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        <ScrollArea style={{ height: 120 }} scrollbarLabel="Scroll first list">
+          {entries(20)}
+        </ScrollArea>
+        <ScrollArea style={{ height: 120 }} scrollbarLabel="Scroll second list">
+          {entries(20)}
+        </ScrollArea>
+      </div>
+      {args.children}
+    </ScrollArea>
+  ),
+};
 export const HorizontalOverflow: StoryObj<typeof meta> = {
   render: function Example(args) {
     const [wide, setWide] = useState(true);

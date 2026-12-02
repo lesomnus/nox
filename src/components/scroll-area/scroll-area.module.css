@@ -139,11 +139,13 @@
   opacity: 1;
 }
 .horizontalRail:hover .horizontalHandle,
-.area:is([data-horizontal-near], [data-dragging]) .horizontalHandle {
+.area:is([data-horizontal-near], [data-dragging])
+  > :where(.horizontalRail)
+  .horizontalHandle {
   opacity: 1;
   transform: scaleY(var(--ui-scroll-area-handle-expansion));
 }
-.area[data-dragging] .horizontalThumb {
+.area[data-dragging] > :where(.horizontalRail) .horizontalThumb {
   cursor: grabbing;
 }
 .horizontalThumb:focus-visible {
@@ -177,7 +179,7 @@
   opacity: 0;
   transition: opacity var(--ui-scroll-area-transition-duration);
 }
-.area:is(:hover, [data-dragging]) .rail::before,
+.area:is(:hover, [data-dragging]) > .rail::before,
 .rail:has(.thumb:focus-visible)::before {
   opacity: 1;
 }
@@ -252,11 +254,11 @@
     opacity var(--ui-scroll-area-transition-duration),
     transform var(--ui-scroll-area-transition-duration);
 }
-.area:hover .handle,
+.area:hover > :where(.rail) .handle,
 .thumb:focus-visible .handle {
   opacity: 0.7;
 }
-.area:is([data-near], [data-dragging]) .handle {
+.area:is([data-near], [data-dragging]) > :where(.rail) .handle {
   transform: scaleX(var(--ui-scroll-area-handle-expansion));
   opacity: 1;
 }
@@ -264,7 +266,8 @@
   transform: scaleX(var(--ui-scroll-area-handle-expansion));
   opacity: 1;
 }
-.area[data-dragging] :is(.thumb, .rail, .horizontalRail) {
+.area[data-dragging] > :is(.rail, .horizontalRail),
+.area[data-dragging] > :where(.rail) .thumb {
   cursor: grabbing;
 }
 .thumb:focus-visible {

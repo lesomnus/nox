@@ -1,5 +1,40 @@
 import { expect, test } from "@playwright/test";
 
+test("hover and drag affect only the owning scroll area's rail and thumb", async ({
+  page,
+}) => {
+  await page.goto("/iframe.html?id=layout-scrollarea--nested&viewMode=story");
+  const outer = page.getByRole("scrollbar", { name: "Scroll outer entries" });
+  const first = page.getByRole("scrollbar", { name: "Scroll first list" });
+  const second = page.getByRole("scrollbar", { name: "Scroll second list" });
+  const handle = (thumb: typeof outer) =>
+    thumb.locator('[data-scroll-area="handle"]');
+  const firstRailOpacity = () =>
+    first.evaluate((thumb) =>
+      getComputedStyle(thumb.parentElement!, "::before").getPropertyValue(
+        "opacity",
+      ),
+    );
+
+  await page.getByText("Outer entries", { exact: true }).hover();
+  await expect(handle(outer)).toHaveCSS("opacity", "0.7");
+  await expect(handle(first)).toHaveCSS("opacity", "0");
+  await expect(handle(second)).toHaveCSS("opacity", "0");
+  await expect.poll(firstRailOpacity).toBe("0");
+
+  await first.locator("xpath=../..").hover();
+  await expect(handle(first)).toHaveCSS("opacity", "0.7");
+  await expect(handle(second)).toHaveCSS("opacity", "0");
+  await expect.poll(firstRailOpacity).toBe("1");
+
+  await outer.hover();
+  await page.mouse.down();
+  await expect(handle(outer)).toHaveCSS("opacity", "1");
+  await expect(handle(first)).toHaveCSS("opacity", "0");
+  await expect(handle(second)).toHaveCSS("opacity", "0");
+  await page.mouse.up();
+});
+
 for (const offset of [-16, 12]) {
   for (const horizontal of [false, true]) {
     const axis = horizontal ? "horizontal" : "vertical";
