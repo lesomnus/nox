@@ -26,9 +26,12 @@ for (const [name, side, width, height] of [
   test(`${side} uses the selected wall and independent dimensions`, async ({
     page,
   }) => {
-    const { drawer, frame } = await open(page, name);
+    const { drawer, frame, launch } = await open(page, name);
     await expect(drawer).toHaveAttribute("data-side", side);
-    await expect(drawer).toHaveCSS("font-family", "system-ui, sans-serif");
+    const openerFont = await launch.evaluate(
+      (node) => getComputedStyle(node).fontFamily,
+    );
+    await expect(drawer).toHaveCSS("font-family", openerFont);
     const bounds = (await frame.boundingBox())!;
     const viewport = page.viewportSize()!;
     expect(bounds.width).toBeCloseTo(width, 1);
