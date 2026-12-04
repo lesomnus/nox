@@ -75,6 +75,8 @@ export function ValueMenu({
   disabledReason,
   choose,
   searchable = false,
+  onQueryChange,
+  filterOptions = true,
   hideSelected = false,
   reserveDescriptionSpace = false,
   alignItemWithTrigger = false,
@@ -109,6 +111,10 @@ export function ValueMenu({
   awaitAction?: boolean;
   /** Open a focused, empty search field with the current display value as its placeholder. */
   searchable?: boolean;
+  /** Receives edits and the reset when the menu closes. */
+  onQueryChange?: (query: string) => void;
+  /** Set false when options already contain the caller's search results. */
+  filterOptions?: boolean;
   /** Exclude the selected value from choices; the aligned current/search row stays. */
   hideSelected?: boolean;
   /** Reserve label-and-description row height before asynchronous options arrive. */
@@ -134,6 +140,11 @@ export function ValueMenu({
   const menu = useRef<HTMLDivElement>(null);
   const id = useId();
   const [query, setQuery] = useState("");
+  const queryValue = useRef("");
+  const queryChanged = useRef(onQueryChange);
+  useLayoutEffect(() => {
+    queryChanged.current = onQueryChange;
+  }, [onQueryChange]);
   const [queryEdited, setQueryEdited] = useState(false);
   const search = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
@@ -171,6 +182,7 @@ export function ValueMenu({
         (item) =>
           (!hideSelected || item.value !== value) &&
           (!searchable ||
+            !filterOptions ||
             !queryEdited ||
             matchesValueQuery(optionSearchText(item), query)),
       ),
@@ -179,8 +191,14 @@ export function ValueMenu({
   const options = visibleSections.flatMap((section) => section.items);
   const trigger = () =>
     root.current?.querySelector<HTMLButtonElement>(".setting-trigger");
+  function changeQuery(next: string) {
+    if (queryValue.current === next) return;
+    queryValue.current = next;
+    setQuery(next);
+    queryChanged.current?.(next);
+  }
   function openMenu() {
-    setQuery("");
+    changeQuery("");
     setQueryEdited(false);
     setOpen(true);
   }
@@ -188,7 +206,7 @@ export function ValueMenu({
     action.clear();
     setOpen(false);
     setItemAligned(false);
-    setQuery("");
+    changeQuery("");
     if (restore) trigger()?.focus({ preventScroll: true });
   }
   useLayoutEffect(() => {
@@ -558,7 +576,7 @@ export function ValueMenu({
                   placeholder={text}
                   readOnly={action.pending}
                   onChange={(e) => {
-                    setQuery(e.target.value);
+                    changeQuery(e.target.value);
                     setQueryEdited(true);
                   }}
                 />
