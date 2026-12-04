@@ -30,7 +30,8 @@ For server-backed searches, pass known recent and selected entries as
 `options`. Pass current results and a query callback as
 `search={{ results, onQueryChange }}`. An empty query indicates that the recent
 choices should be shown. Supply results for the current query as they arrive.
-`loading` and `unavailable` show the state of the caller's request.
+Set `loading` while a request is pending to show a spinner at the right end
+of the search field. Set `unavailable` to show a failure in the results area.
 
 Use `useRecentChoices(historyKey)` and pass its return value as `history` if
 the caller needs to resolve recent IDs before supplying options.

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useUI } from "../../providers/ui-provider";
 import { FormField } from "../form/form";
-import { MenuGroupLabel, MenuItem } from "../menu-surface/menu-item";
+import { MenuItem } from "../menu-surface/menu-item";
 import { ValueMenu, type ValueOption } from "../value-menu/value-menu";
 
 const recentLimit = 5;
@@ -101,11 +101,6 @@ export function SearchChoice({
   const groups = query.trim()
     ? [{ items: [...(search?.results ?? options)] }]
     : [{ label: t("Recently selected"), items: recentOptions }];
-  const status = loading
-    ? t("Loading…")
-    : unavailable
-      ? t("Could not load choices")
-      : undefined;
 
   return (
     <FormField label={label} required={required}>
@@ -114,6 +109,8 @@ export function SearchChoice({
         display={byValue.get(value)?.label ?? placeholder}
         value={value}
         searchable
+        searchLoading={loading}
+        searchError={unavailable ? t("Could not load choices") : undefined}
         filterOptions={search === undefined}
         onQueryChange={(next) => {
           setQuery(next);
@@ -125,11 +122,6 @@ export function SearchChoice({
           remember(id);
           onChange(id);
         }}
-        header={
-          status === undefined ? undefined : (
-            <MenuGroupLabel role="status">{status}</MenuGroupLabel>
-          )
-        }
         footer={
           onClear === undefined || value === "" ? undefined : (
             <MenuItem type="button" onClick={onClear}>

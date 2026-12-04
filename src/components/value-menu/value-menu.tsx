@@ -75,6 +75,8 @@ export function ValueMenu({
   disabledReason,
   choose,
   searchable = false,
+  searchLoading,
+  searchError,
   onQueryChange,
   filterOptions = true,
   hideSelected = false,
@@ -111,6 +113,10 @@ export function ValueMenu({
   awaitAction?: boolean;
   /** Open a focused, empty search field with the current display value as its placeholder. */
   searchable?: boolean;
+  /** Reserve room for an inline search spinner and show it while results load. */
+  searchLoading?: boolean;
+  /** Report a search failure in the results area. */
+  searchError?: string;
   /** Receives edits and the reset when the menu closes. */
   onQueryChange?: (query: string) => void;
   /** Set false when options already contain the caller's search results. */
@@ -580,6 +586,18 @@ export function ValueMenu({
                     setQueryEdited(true);
                   }}
                 />
+                {searchLoading !== undefined && (
+                  <>
+                    <span
+                      className={styles.searchSpinner}
+                      data-search-loading={searchLoading}
+                      aria-hidden="true"
+                    />
+                    <span className={styles.searchAnnouncement} role="status">
+                      {searchLoading ? t("Loading…") : null}
+                    </span>
+                  </>
+                )}
               </div>
             ) : !alignItem ? (
               <Row
@@ -613,10 +631,16 @@ export function ValueMenu({
                 id={`${id}-results`}
                 role="listbox"
                 aria-label={t("{label} choices", { label })}
+                aria-busy={searchLoading || undefined}
               >
-                {(searchable || alignItem) && options.length === 0 && (
-                  <p className={styles.emptyState} role="status">
-                    {t("No matches")}
+                {((searchError && !searchLoading) ||
+                  ((searchable || alignItem) && options.length === 0)) && (
+                  <p
+                    className={styles.emptyState}
+                    role={searchLoading ? undefined : "status"}
+                    aria-hidden={searchLoading || undefined}
+                  >
+                    {searchLoading ? null : searchError || t("No matches")}
                   </p>
                 )}
                 {visibleSections.map((section, sectionIndex) => (

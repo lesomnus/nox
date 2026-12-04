@@ -299,6 +299,57 @@
   opacity: 1;
 }
 
+.searchSpinner {
+  flex: none;
+  inline-size: var(--ui-icon-size-small);
+  block-size: var(--ui-icon-size-small);
+  pointer-events: none;
+  color: var(--ui-muted);
+  opacity: 0;
+  scale: 0.55;
+  transition:
+    scale 160ms ease-out,
+    opacity 160ms ease-out;
+}
+.searchSpinner::before {
+  content: "";
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  border: 2px solid var(--ui-shade-54);
+  border-block-start-color: currentColor;
+  border-radius: 50%;
+  animation: searchSpin 700ms linear infinite paused;
+}
+.searchSpinner[data-search-loading="true"] {
+  opacity: 1;
+  scale: 1;
+}
+.searchSpinner[data-search-loading="true"]::before {
+  animation-play-state: running;
+}
+@keyframes searchSpin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.searchAnnouncement {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .searchSpinner {
+    transition: none;
+  }
+  .searchSpinner::before {
+    animation: none;
+  }
+}
+
 .setting_menu :global(.setting-match-label) {
   overflow: hidden;
   text-overflow: ellipsis;
