@@ -82,23 +82,20 @@
 .overlay[data-closing="true"] .backdrop {
   animation: dim-out var(--ui-dialog-enter-duration) ease-in both;
 }
+/* Animating frame opacity isolates its cards from the page they blur. */
 @keyframes enter {
   from {
-    opacity: 0;
     transform: translate(var(--drawer-x), var(--drawer-y));
   }
   to {
-    opacity: 1;
     transform: none;
   }
 }
 @keyframes exit {
   from {
-    opacity: 1;
     transform: none;
   }
   to {
-    opacity: 0;
     transform: translate(var(--drawer-x), var(--drawer-y));
   }
 }

@@ -149,6 +149,62 @@ test("long content scrolls in Nox ScrollArea without moving the card heading or 
   ).toBeVisible();
 });
 
+test("Card blurs the page during and after the drawer slide", async ({
+  page,
+}) => {
+  await open(page, "default", "no-preference");
+  await page.addStyleTag({
+    content: `
+      :root { --ui-dialog-enter-duration: 10s; }
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        pointer-events: none;
+        background: repeating-linear-gradient(90deg, white 0 6px, black 6px 12px);
+      }
+    `,
+  });
+  const overlay = page.locator('[data-drawer="root"]');
+  const heading = overlay.locator(".card-heading");
+
+  async function expectBlur(phase: number) {
+    await overlay.evaluate((node, phase) => {
+      for (const layer of node.querySelectorAll(
+        '[data-drawer="frame"], [data-drawer="backdrop"]',
+      )) {
+        for (const animation of layer.getAnimations()) {
+          animation.pause();
+          animation.currentTime =
+            Number(animation.effect!.getTiming().duration) * phase;
+        }
+      }
+    }, phase);
+    const bounds = (await heading.boundingBox())!;
+    const clip = {
+      x: Math.ceil(bounds.x + 24),
+      y: Math.ceil(bounds.y + 4),
+      width: 120,
+      height: 6,
+    };
+    const glass = await page.screenshot({ clip });
+    const override = await page.addStyleTag({
+      content:
+        '[data-drawer="frame"] .floating-card { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }',
+    });
+    const sharp = await page.screenshot({ clip });
+    await override.evaluate((node) => node.parentNode?.removeChild(node));
+    expect(glass.equals(sharp)).toBe(false);
+  }
+
+  await expectBlur(0.25);
+  await expectBlur(1);
+  await page.keyboard.press("Escape");
+  await expect(overlay).toHaveAttribute("data-closing", "true");
+  await expectBlur(0.5);
+});
+
 test("exit completes once and StrictMode replay does not report a close", async ({
   page,
 }) => {
