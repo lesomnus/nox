@@ -34,8 +34,9 @@
     var(--menu-scroll-max-height, var(--ui-menu-scroll-max-height))
   );
 }
-/* Keep the footer gap in the content, even when the viewport does not overflow. */
+/* Gaps travel with the items and leave the viewport flush against fixed dividers. */
 .content {
+  padding-block-start: var(--menu-body-header-gap, 0px);
   padding-block-end: var(--menu-body-footer-gap, 0px);
 }
 .area:has([role="scrollbar"]) button {

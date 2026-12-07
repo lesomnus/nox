@@ -53,6 +53,26 @@ for (const kind of ["actions", "values", "search"] as const) {
           viewport.evaluate((el) => el.scrollHeight > el.clientHeight),
         )
         .toBe(true);
+      if (kind === "actions") {
+        const first = viewport.getByRole("menuitem").first();
+        const headerBottom = before.header!.y + before.header!.height;
+        const gap = await popup.evaluate((menu) =>
+          parseFloat(
+            getComputedStyle(menu).getPropertyValue("--ui-menu-divider-gap"),
+          ),
+        );
+        expect((await viewport.boundingBox())!.y).toBeCloseTo(headerBottom, 1);
+        expect((await first.boundingBox())!.y - headerBottom).toBeCloseTo(
+          gap,
+          1,
+        );
+        await viewport.evaluate((el, gap) => {
+          el.scrollTop = gap;
+        }, gap);
+        await expect
+          .poll(async () => (await first.boundingBox())!.y)
+          .toBeCloseTo(headerBottom, 1);
+      }
       await viewport.evaluate((el) => {
         el.scrollTop = el.scrollHeight;
       });

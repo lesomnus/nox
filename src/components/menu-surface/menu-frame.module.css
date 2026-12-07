@@ -33,6 +33,14 @@
   --menu-body-top-left-radius: 0px;
   --menu-body-top-right-radius: 0px;
 }
+/* Menus with an intervening search/current row already space their choices. */
+.frame:has(> [data-menu-fixed="header"])
+  > .body
+  > [data-menu-scroll-area]:first-child,
+.frame:has(> [data-menu-fixed="header"])
+  > .body:not(:has([data-menu-scroll-area])) {
+  --menu-body-header-gap: var(--ui-menu-divider-gap);
+}
 .frame:has(> [data-menu-fixed="footer"]) > .body {
   --menu-body-footer-gap: calc(
     var(--ui-menu-divider-gap) - var(--menu-fixed-footer-gap, 0px)
@@ -41,5 +49,6 @@
   --menu-body-bottom-right-radius: 0px;
 }
 .body:not(:has([data-menu-scroll-area])) {
+  padding-block-start: var(--menu-body-header-gap, 0px);
   padding-block-end: var(--menu-body-footer-gap);
 }
