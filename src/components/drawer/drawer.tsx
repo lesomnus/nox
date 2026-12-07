@@ -1,15 +1,24 @@
 import {
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
   type CSSProperties,
+  type ReactNode,
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
+import { DrawerSideContext } from "./drawer-context";
 import styles from "./drawer.module.css";
 
 export type DrawerSide = "left" | "right" | "top" | "bottom";
+export type DrawerPanel = {
+  id: string;
+  children: ReactNode;
+  width?: CSSProperties["width"];
+  height?: CSSProperties["height"];
+};
 export type DrawerProps = Omit<ComponentProps<"dialog">, "open" | "onClose"> & {
   open: boolean;
   onClose: () => void;
@@ -22,8 +31,13 @@ export type DrawerProps = Omit<ComponentProps<"dialog">, "open" | "onClose"> & {
   /** Cross-axis alignment when the card does not fill the available space. */
   align?: "start" | "center" | "end";
   inset?: number | string;
-  /** Bounds the visible overlay; modal focus still belongs to the whole page. */
+  /** Bounds the overlay. Uses the viewport when omitted. */
   container?: HTMLElement | null;
+  /** False leaves controls outside the container interactive. Defaults to true. */
+  modal?: boolean;
+  /** Optional panels that share one overlay and transition when selection changes. */
+  panels?: readonly DrawerPanel[];
+  activePanel?: string;
   dismissible?: boolean;
   initialFocus?: RefObject<HTMLElement | null>;
   restoreFocus?: boolean;
@@ -33,7 +47,42 @@ export type DrawerProps = Omit<ComponentProps<"dialog">, "open" | "onClose"> & {
 const length = (value: number | string | undefined) =>
   typeof value === "number" ? `${value}px` : value;
 
-/** Directional modal placement and motion, independent of the card rendered inside. */
+const inertContainers = new WeakMap<
+  HTMLElement,
+  { count: number; wasInert: boolean }
+>();
+
+function disableContainer(container: HTMLElement) {
+  const lock = inertContainers.get(container) ?? {
+    count: 0,
+    wasInert: container.inert,
+  };
+  lock.count++;
+  inertContainers.set(container, lock);
+  container.inert = true;
+  return () => {
+    lock.count--;
+    if (lock.count === 0) {
+      container.inert = lock.wasInert;
+      inertContainers.delete(container);
+    }
+  };
+}
+
+function frameExitAnimations(root: HTMLElement) {
+  return Array.from(root.querySelectorAll("[data-drawer-motion]")).flatMap(
+    (element) =>
+      element
+        .getAnimations()
+        .filter(
+          (animation) =>
+            animation instanceof CSSTransition &&
+            animation.transitionProperty === "opacity",
+        ),
+  );
+}
+
+/** Directional drawer placement and motion, independent of the card rendered inside. */
 export function Drawer({
   open,
   onClose,
@@ -44,6 +93,9 @@ export function Drawer({
   align = "center",
   inset,
   container,
+  modal = true,
+  panels,
+  activePanel,
   dismissible = true,
   initialFocus,
   restoreFocus = true,
@@ -59,10 +111,12 @@ export function Drawer({
   ...props
 }: DrawerProps) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const frame = useRef<HTMLDivElement>(null);
   const backdrop = useRef<HTMLDivElement>(null);
   const outside = useRef(false);
   const lifecycle = useRef(0);
+  const origin = useRef<HTMLElement | null>(null);
+  const selectedPanel = activePanel ?? panels?.[0]?.id;
+  const previousPanel = useRef(selectedPanel);
   const [present, setPresent] = useState(open);
   const visible = open || present;
   const latest = useRef({ onClosed, initialFocus, restoreFocus });
@@ -74,13 +128,15 @@ export function Drawer({
     if (!visible) return;
     const generation = ++lifecycle.current;
     const node = dialog.current!;
-    const origin =
+    origin.current =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
-        : undefined;
+        : null;
     // Portals leave the host's typography scope. Preserve its text appearance,
     // following the same convention as MenuSurface rather than resetting it.
-    const typography = getComputedStyle(container ?? origin ?? document.body);
+    const typography = getComputedStyle(
+      container ?? origin.current ?? document.body,
+    );
     for (const property of [
       "fontFamily",
       "fontSize",
@@ -95,20 +151,74 @@ export function Drawer({
       if (style?.[property] === undefined)
         node.style[property] = typography[property];
     }
-    node.showModal();
+    if (modal) node.showModal();
+    else node.show();
     const target = latest.current.initialFocus?.current;
     if (target && node.contains(target)) target.focus({ preventScroll: true });
     return () => {
+      const restore =
+        modal ||
+        node.contains(document.activeElement) ||
+        document.activeElement === document.body;
+      const opener = origin.current;
       node.close();
       // StrictMode may immediately attach the same modal again.
       queueMicrotask(() => {
         if (lifecycle.current !== generation) return;
-        if (latest.current.restoreFocus && origin?.isConnected)
-          origin.focus({ preventScroll: true });
+        if (restore && latest.current.restoreFocus && opener?.isConnected)
+          opener.focus({ preventScroll: true });
         latest.current.onClosed?.();
       });
     };
-  }, [visible]);
+  }, [visible, modal]);
+
+  useLayoutEffect(() => {
+    if (previousPanel.current === selectedPanel) return;
+    previousPanel.current = selectedPanel;
+    if (!open || !panels) return;
+    const node = dialog.current!;
+    const frame = node.querySelector<HTMLElement>(
+      '[data-drawer="frame"][data-closing="false"]',
+    );
+    if (!frame) return;
+    const focused = document.activeElement;
+    if (
+      !modal &&
+      focused instanceof HTMLElement &&
+      focused !== document.body &&
+      !node.contains(focused)
+    ) {
+      origin.current = focused;
+    }
+    const target = initialFocus?.current;
+    (target && frame.contains(target) ? target : frame).focus({
+      preventScroll: true,
+    });
+  }, [initialFocus, modal, open, panels, selectedPanel]);
+
+  useLayoutEffect(() => {
+    if (open && !modal && container) return disableContainer(container);
+  }, [container, modal, open]);
+
+  useEffect(() => {
+    if (modal || !open || !dismissible) return;
+    function escape(event: KeyboardEvent) {
+      if (
+        event.key !== "Escape" ||
+        event.defaultPrevented ||
+        document.querySelector("dialog:modal")
+      )
+        return;
+      const drawers = document.querySelectorAll(
+        '[data-drawer="root"][data-modal="false"][data-closing="false"]',
+      );
+      if (drawers[drawers.length - 1] !== dialog.current) return;
+      event.preventDefault();
+      onClose();
+    }
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [dismissible, modal, onClose, open]);
 
   useLayoutEffect(() => {
     if (!visible || !container) return;
@@ -147,7 +257,7 @@ export function Drawer({
     if (!present) return;
     let canceled = false;
     const animations = [
-      ...frame.current!.getAnimations(),
+      ...frameExitAnimations(dialog.current!),
       ...backdrop.current!.getAnimations(),
     ];
     // Wait only for our own exit, not animations in caller-provided content.
@@ -175,6 +285,7 @@ export function Drawer({
       data-drawer="root"
       data-side={side}
       data-align={align}
+      data-modal={modal}
       data-closing={!open}
       aria-hidden={!open || undefined}
       inert={!open}
@@ -200,7 +311,8 @@ export function Drawer({
         onPointerDown?.(event);
         outside.current =
           !event.defaultPrevented &&
-          !frame.current?.contains(event.target as Node);
+          (event.target === backdrop.current ||
+            event.target === event.currentTarget);
       }}
       onClick={(event) => {
         onClick?.(event);
@@ -211,12 +323,14 @@ export function Drawer({
           dismiss &&
           open &&
           dismissible &&
-          !frame.current?.contains(event.target as Node)
+          (event.target === backdrop.current ||
+            event.target === event.currentTarget)
         )
           onClose();
       }}
       onKeyDown={(event) => {
         onKeyDown?.(event);
+        if (!modal) return;
         event.stopPropagation();
         if (event.defaultPrevented || event.key !== "Tab") return;
         const controls = Array.from(
@@ -251,16 +365,94 @@ export function Drawer({
         data-drawer="backdrop"
         aria-hidden="true"
       />
-      <div className={styles.positioner}>
-        <div
-          ref={frame}
-          className={`${styles.frame} ${classNames.frame ?? ""}`}
-          data-drawer="frame"
-        >
+      {panels ? (
+        panels.map((panel) => (
+          <DrawerFrame
+            key={panel.id}
+            side={side}
+            open={open && panel.id === selectedPanel}
+            className={classNames.frame}
+            width={panel.width}
+            height={panel.height}
+          >
+            {panel.children}
+          </DrawerFrame>
+        ))
+      ) : (
+        <DrawerFrame side={side} open={open} className={classNames.frame}>
           {children}
-        </div>
-      </div>
+        </DrawerFrame>
+      )}
     </dialog>,
     document.body,
+  );
+}
+
+function DrawerFrame({
+  open,
+  side,
+  className = "",
+  width,
+  height,
+  children,
+}: {
+  open: boolean;
+  side: DrawerSide;
+  className?: string;
+  width?: DrawerPanel["width"];
+  height?: DrawerPanel["height"];
+  children: ReactNode;
+}) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [present, setPresent] = useState(open);
+
+  useLayoutEffect(() => {
+    if (open) {
+      setPresent(true);
+      return;
+    }
+    if (!present) return;
+    let canceled = false;
+    void Promise.allSettled(
+      frameExitAnimations(frame.current!).map(
+        (animation) => animation.finished,
+      ),
+    ).then(() => {
+      if (!canceled) setPresent(false);
+    });
+    return () => {
+      canceled = true;
+    };
+  }, [open, present]);
+
+  if (!open && !present) return null;
+  const size = {
+    ...(width === undefined ? {} : { "--drawer-width": length(width) }),
+    ...(height === undefined ? {} : { "--drawer-height": length(height) }),
+  } as CSSProperties;
+
+  return (
+    <div className={styles.positioner} data-closing={!open}>
+      <div
+        ref={frame}
+        className={`${styles.frame} ${className}`}
+        data-drawer="frame"
+        data-closing={!open}
+        inert={!open}
+        aria-hidden={!open || undefined}
+        tabIndex={-1}
+        style={size}
+      >
+        <DrawerSideContext.Provider value={side}>
+          <div
+            className={styles.content}
+            data-drawer-content=""
+            data-drawer-motion=""
+          >
+            {children}
+          </div>
+        </DrawerSideContext.Provider>
+      </div>
+    </div>
   );
 }

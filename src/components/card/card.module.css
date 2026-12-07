@@ -48,18 +48,21 @@
 .card.card :global(.card-footer) button {
   min-width: var(--ui-dialog-action-min-width);
 }
-:where(dialog:modal > div) > .card {
+:where(dialog:modal > div, [data-drawer="frame"] [data-drawer-content])
+  > .card {
   --card-heading-gap: var(--ui-space);
 }
-:where(dialog:modal) .card.card :global(.card-heading) {
+:where(dialog:modal, [data-drawer="frame"]) .card.card :global(.card-heading) {
   min-height: var(--ui-dialog-header-min-height);
   margin: var(--ui-space) var(--ui-space) 0;
   padding: 0 max(0px, calc(var(--ui-dialog-padding) - var(--ui-space)));
 }
-:where(dialog:modal) .card.card :global(.card-heading:has(> .card-close)) {
+:where(dialog:modal, [data-drawer="frame"])
+  .card.card
+  :global(.card-heading:has(> .card-close)) {
   padding: 0;
 }
-:where(dialog:modal)
+:where(dialog:modal, [data-drawer="frame"])
   .card.card
   :global(.card-heading:has(> .card-close))
   > :is(strong, [data-dialog-title]) {
@@ -68,12 +71,17 @@
     calc(var(--ui-dialog-padding) - var(--ui-space))
   );
 }
-:where(dialog:modal) .card.card :global(.card-heading) > button {
+:where(dialog:modal, [data-drawer="frame"])
+  .card.card
+  :global(.card-heading)
+  > button {
   height: var(--ui-dialog-header-min-height);
   min-height: 0;
   padding-block: 0;
 }
-:where(dialog:modal) .card.card :global(.card-heading > .card-close) {
+:where(dialog:modal, [data-drawer="frame"])
+  .card.card
+  :global(.card-heading > .card-close) {
   width: 40px;
 }
 .card.card :global(.card-body) {
@@ -93,6 +101,9 @@
 }
 .card.card :global(.card-body):first-child {
   margin-block-start: var(--ui-control-inset);
+}
+.card.card :global(.card-body):last-child {
+  margin-block-end: var(--ui-control-inset);
 }
 .card.card
   :global(.card-body)

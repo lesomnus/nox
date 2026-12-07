@@ -1,7 +1,13 @@
 import styles from "./floating-card.module.css";
-import type { HTMLAttributes, ReactNode, Ref } from "react";
+import {
+  useContext,
+  type HTMLAttributes,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { Button } from "../button/button";
 import { DialogReveal } from "../dialog-surface/dialog-surface";
+import { DrawerSideContext } from "../drawer/drawer-context";
 import type { MenuMotionDirection } from "../action-menu/action-menu";
 
 export function FloatingCard({
@@ -33,6 +39,8 @@ export function FloatingCard({
   footer?: ReactNode;
   ref?: Ref<HTMLElement>;
 }) {
+  const drawerSide = useContext(DrawerSideContext);
+  const direction = revealFrom ?? drawerSide;
   const content = (
     <>
       {!hideHeading && (
@@ -68,15 +76,20 @@ export function FloatingCard({
       ref={ref}
       className={`${styles.floating_card} floating-card ${className}`}
       {...props}
-      data-reveal-from={revealFrom}
+      data-reveal-from={direction}
+      data-drawer-card={drawerSide ? "" : undefined}
     >
-      {revealFrom ? (
+      {direction ? (
         <DialogReveal
-          from={revealFrom}
+          from={direction}
           className={styles.reveal}
           contentClassName={styles.reveal}
+          data-drawer-motion={drawerSide ? "" : undefined}
+          data-drawer-direction={drawerSide && !revealFrom ? "" : undefined}
         >
-          {content}
+          <DrawerSideContext.Provider value={undefined}>
+            {content}
+          </DrawerSideContext.Provider>
         </DialogReveal>
       ) : (
         content

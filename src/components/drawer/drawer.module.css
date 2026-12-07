@@ -19,6 +19,9 @@
 .overlay::backdrop {
   background: transparent;
 }
+.overlay[data-modal="false"] {
+  z-index: 100;
+}
 .backdrop {
   position: absolute;
   inset: 0;
@@ -32,6 +35,9 @@
   align-items: center;
   pointer-events: none;
 }
+.positioner[data-closing="false"] {
+  z-index: 1;
+}
 .overlay[data-align="start"] .positioner {
   align-items: flex-start;
 }
@@ -39,20 +45,20 @@
   align-items: flex-end;
 }
 .overlay[data-side="right"] {
-  --drawer-x: calc(100% + var(--drawer-inset, 2 * var(--ui-space)));
-  --drawer-y: 0px;
+  --drawer-enter-x: 24px;
+  --drawer-exit-x: 4px;
 }
 .overlay[data-side="left"] {
-  --drawer-x: calc(-100% - var(--drawer-inset, 2 * var(--ui-space)));
-  --drawer-y: 0px;
+  --drawer-enter-x: -24px;
+  --drawer-exit-x: -4px;
 }
 .overlay[data-side="top"] {
-  --drawer-x: 0px;
-  --drawer-y: calc(-100% - var(--drawer-inset, 2 * var(--ui-space)));
+  --drawer-enter-y: -24px;
+  --drawer-exit-y: -4px;
 }
 .overlay[data-side="bottom"] {
-  --drawer-x: 0px;
-  --drawer-y: calc(100% + var(--drawer-inset, 2 * var(--ui-space)));
+  --drawer-enter-y: 24px;
+  --drawer-exit-y: 4px;
 }
 .overlay:is([data-side="top"], [data-side="bottom"]) .positioner {
   flex-direction: column;
@@ -69,34 +75,80 @@
   max-width: 100%;
   max-height: 100%;
   pointer-events: auto;
-  animation: enter var(--ui-dialog-enter-duration) var(--ui-dialog-enter-easing)
-    both;
+}
+.frame[data-closing="true"],
+.overlay[data-closing="true"] {
+  pointer-events: none;
+}
+.content {
+  height: 100%;
+  min-height: 0;
 }
 .overlay:is([data-side="top"], [data-side="bottom"]) .frame {
   width: var(--drawer-width, 100%);
   height: var(--drawer-height, 320px);
 }
-.overlay[data-closing="true"] .frame {
-  animation: exit var(--ui-dialog-enter-duration) ease-in both;
-}
 .overlay[data-closing="true"] .backdrop {
-  animation: dim-out var(--ui-dialog-enter-duration) ease-in both;
+  animation: dim-out var(--ui-dialog-exit-duration) ease-in both;
 }
-/* Animating frame opacity isolates its cards from the page they blur. */
-@keyframes enter {
-  from {
-    transform: translate(var(--drawer-x), var(--drawer-y));
+
+@media (prefers-reduced-motion: no-preference) {
+  .frame
+    :global([data-drawer-direction])
+    > :global([data-enter-effect="reveal"]) {
+    --reveal-x: var(--drawer-enter-x, 0px);
+    --reveal-y: var(--drawer-enter-y, 0px);
   }
-  to {
-    transform: none;
+  /* Keep card glass outside the moving content so it can blur the page. */
+  .frame :global(.floating-card[data-drawer-card])::before {
+    animation: none;
+    opacity: 1;
+    transition: opacity var(--ui-menu-reveal-duration)
+      var(--ui-menu-reveal-easing);
+  }
+  @starting-style {
+    .frame :global(.floating-card[data-drawer-card])::before {
+      opacity: 0;
+    }
+  }
+  .frame[data-closing="true"]
+    :global(.floating-card[data-drawer-card])::before {
+    opacity: 0;
+    transition: opacity var(--ui-dialog-exit-duration) ease-out;
+  }
+  .frame :global([data-drawer-card] > [data-drawer-motion]) {
+    animation: none;
+    transition: opacity var(--ui-dialog-exit-duration) ease-out;
+  }
+  .frame :global([data-drawer-motion] > [data-enter-effect="reveal"]) {
+    transition: translate var(--ui-dialog-exit-duration) ease-out;
+  }
+  .content:not(:has(:global([data-drawer-card]))) {
+    animation: enter-content var(--ui-menu-reveal-duration)
+      var(--ui-menu-reveal-easing) backwards;
+    transition:
+      opacity var(--ui-dialog-exit-duration) ease-out,
+      translate var(--ui-dialog-exit-duration) ease-out;
+  }
+  .frame[data-closing="true"]
+    :global([data-drawer-card] > [data-drawer-motion]),
+  .frame[data-closing="true"] .content:not(:has(:global([data-drawer-card]))) {
+    opacity: 0;
+  }
+  .frame[data-closing="true"]
+    :global([data-drawer-motion] > [data-enter-effect="reveal"]),
+  .frame[data-closing="true"] .content:not(:has(:global([data-drawer-card]))) {
+    animation-play-state: paused;
+    translate: var(--drawer-exit-x, 0px) var(--drawer-exit-y, 0px);
   }
 }
-@keyframes exit {
+
+@keyframes enter-content {
   from {
-    transform: none;
-  }
-  to {
-    transform: translate(var(--drawer-x), var(--drawer-y));
+    transform: translate(
+      var(--drawer-enter-x, 0px),
+      var(--drawer-enter-y, 0px)
+    );
   }
 }
 @keyframes dim-in {
@@ -116,8 +168,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .frame,
   .backdrop {
-    animation: none !important;
+    animation: none;
   }
 }

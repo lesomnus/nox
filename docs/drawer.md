@@ -36,8 +36,9 @@ import { Drawer, Card, ScrollArea } from "@lesomnus/nox";
 
 ## Placement and size
 
-- `side`: `left`, `right` (default), `top` or `bottom`. The card enters and exits
-  through that edge.
+- `side`: `left`, `right` (default), `top` or `bottom`. The frame appears at its
+  final position. Its content slides in from 24px closer to the edge, then
+  slides 4px back toward the edge while fading on exit.
 - `width` and `height`: independent CSS sizes. Numbers mean pixels; strings
   support percentages, `rem`, `min()`, `clamp()` and `auto`. They are constrained
   to the available area. A side drawer defaults to 420px wide and stretches
@@ -49,9 +50,11 @@ import { Drawer, Card, ScrollArea } from "@lesomnus/nox";
   appearance rather than replacing the whole view.
 - `container`: optional HTMLElement whose visible bounds define the overlay.
   Without one the overlay covers the viewport. Resize and ancestor scroll
-  update the bounds. Content is portaled to document.body so ancestor clipping
-  and stacking contexts do not trap the native modal. Modal focus still blocks
-  the whole page, including areas outside the visual container.
+  update the bounds. The overlay is portaled to document.body to avoid clipping
+  or stacking contexts.
+- `modal`: defaults to true and blocks interaction with the page. Use
+  `modal={false}` with a container to keep outside controls, such as a toolbar,
+  usable while the container content is inactive.
 
 Both dark and light themes use the standard Nox dialog tokens. Card's
 appearance is intrinsic; no app CSS, provider or example-specific correction is
@@ -66,7 +69,15 @@ Drawer accepts arbitrary children. Card is optional and works on its own
 inside any sized parent. Use `fill` to stretch the card into the drawer frame
 and `bodyPadding="var(--ui-space)"` for the compact task-detail body. Compose
 Nox ScrollArea for long content while the heading and footer stay visible.
-The card does not own modal behavior. See [Card](card.md) for its props.
+Within a drawer, Card uses its compact dialog heading and reveals its content
+over a separate glass layer. Cards without a footer use the same inset at the
+bottom of the body as at the sides. See [Card](card.md) for its props.
+
+Set `panels` to an array of `{ id, children, width?, height? }` and set
+`activePanel` to the selected ID to switch content under one overlay. Each
+panel can override the drawer's dimensions. The first panel is selected when
+`activePanel` is omitted. The outgoing panel fades as the new one reveals, and
+focus moves to the active panel.
 
 The host controls `open`. Escape and a pointer click beginning and ending outside
 the frame request `onClose`; `dismissible={false}` disables both. Content actions
@@ -77,11 +88,11 @@ focuses its first control. On exit, focus returns to the opener unless
 `restoreFocus={false}`. `onClosed` fires after exit or visible unmount, once per
 visible lifecycle. StrictMode effect replay does not report a completed close.
 
-Closing retains the modal until its own frame/backdrop animations finish.
+Closing retains the overlay until its content and backdrop finish fading.
 Reopening cancels a pending close; animations inside user content do not delay
 closure. Reduced motion removes entry and exit animations. Unmounting cleans up
 the native modal, observers and scroll listeners.
 
 See **Components/Drawer** for all directions, independent sizing, contained
-placement, long scrolling content, custom surfaces and protected dismissal.
+placement, panel switching, long scrolling content and protected dismissal.
 **Components/Card** shows the standalone surface.

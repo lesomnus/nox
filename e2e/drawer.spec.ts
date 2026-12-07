@@ -34,6 +34,7 @@ for (const [name, side, width, height] of [
     await expect(drawer).toHaveCSS("font-family", openerFont);
     const bounds = (await frame.boundingBox())!;
     const viewport = page.viewportSize()!;
+    expect(await drawer.boundingBox()).toEqual({ x: 0, y: 0, ...viewport });
     expect(bounds.width).toBeCloseTo(width, 1);
     expect(bounds.height).toBeCloseTo(height ?? viewport.height - 16, 1);
     if (side === "right")
@@ -152,13 +153,13 @@ test("long content scrolls in Nox ScrollArea without moving the card heading or 
   ).toBeVisible();
 });
 
-test("Card blurs the page during and after the drawer slide", async ({
+test("Card keeps its frame fixed and blurs the page through entry and exit", async ({
   page,
 }) => {
-  await open(page, "default", "no-preference");
+  await page.goto("/iframe.html?id=components-drawer--default&viewMode=story");
   await page.addStyleTag({
     content: `
-      :root { --ui-dialog-enter-duration: 10s; }
+      :root { --ui-menu-reveal-duration: 10s; --ui-dialog-exit-duration: 10s; }
       body::before {
         content: "";
         position: fixed;
@@ -169,19 +170,30 @@ test("Card blurs the page during and after the drawer slide", async ({
       }
     `,
   });
+  await page.getByRole("button", { name: "Open drawer", exact: true }).click();
   const overlay = page.locator('[data-drawer="root"]');
+  const frame = overlay.locator('[data-drawer="frame"]');
   const heading = overlay.locator(".card-heading");
+  const arrived = await frame.boundingBox();
+  const travel = await frame.evaluate((node) => {
+    const content = node.querySelector('[data-enter-effect="reveal"]')!;
+    const [reveal] = content.getAnimations();
+    reveal.pause();
+    reveal.currentTime = 0;
+    const start = content.getBoundingClientRect().x;
+    reveal.currentTime = Number(reveal.effect!.getTiming().duration);
+    return start - content.getBoundingClientRect().x;
+  });
+  expect(travel).toBe(24);
+  expect(await frame.boundingBox()).toEqual(arrived);
 
   async function expectBlur(phase: number) {
     await overlay.evaluate((node, phase) => {
-      for (const layer of node.querySelectorAll(
-        '[data-drawer="frame"], [data-drawer="backdrop"]',
-      )) {
-        for (const animation of layer.getAnimations()) {
-          animation.pause();
-          animation.currentTime =
-            Number(animation.effect!.getTiming().duration) * phase;
-        }
+      for (const animation of node.getAnimations({ subtree: true })) {
+        const duration = Number(animation.effect?.getTiming().duration);
+        if (!Number.isFinite(duration)) continue;
+        animation.pause();
+        animation.currentTime = duration * phase;
       }
     }, phase);
     const bounds = (await heading.boundingBox())!;
@@ -194,7 +206,7 @@ test("Card blurs the page during and after the drawer slide", async ({
     const glass = await page.screenshot({ clip });
     const override = await page.addStyleTag({
       content:
-        '[data-drawer="frame"] .floating-card { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }',
+        '[data-drawer="frame"] .floating-card::before { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }',
     });
     const sharp = await page.screenshot({ clip });
     await override.evaluate((node) => node.parentNode?.removeChild(node));
@@ -206,6 +218,87 @@ test("Card blurs the page during and after the drawer slide", async ({
   await page.keyboard.press("Escape");
   await expect(overlay).toHaveAttribute("data-closing", "true");
   await expectBlur(0.5);
+  expect(await frame.boundingBox()).toEqual(arrived);
+  const exit = await frame.evaluate((node) => {
+    const content = node.querySelector('[data-enter-effect="reveal"]')!;
+    const translate = content
+      .getAnimations()
+      .find(
+        (animation) =>
+          animation instanceof CSSTransition &&
+          animation.transitionProperty === "translate",
+      )!;
+    translate.currentTime = Number(translate.effect!.getTiming().duration);
+    return getComputedStyle(content).translate;
+  });
+  expect(exit).toBe("4px");
+});
+
+test("contained nonmodal panels overlap their animations and keep an external toolbar interactive", async ({
+  page,
+}) => {
+  await page.goto(
+    "/iframe.html?id=components-drawer--panel-switching&viewMode=story",
+  );
+  await page.addStyleTag({
+    content: ":root { --ui-dialog-exit-duration: 2s; }",
+  });
+  await page.getByRole("button", { name: "Open details", exact: true }).click();
+  const overlay = page.getByRole("dialog", {
+    name: "Workspace panel",
+    exact: true,
+  });
+  const background = page.locator('[data-drawer-example="container"]');
+  const backdrop = await overlay
+    .locator('[data-drawer="backdrop"]')
+    .elementHandle();
+  await expect(background).toHaveAttribute("inert", "");
+  expect((await overlay.boundingBox())!).toEqual(
+    await background.boundingBox(),
+  );
+  const details = overlay
+    .locator('[data-drawer="frame"]')
+    .filter({ hasText: "Workspace details" });
+  await expect(details.locator(".card-heading")).toHaveCSS("height", "24px");
+  await expect(details.locator(".card-close")).toHaveCSS("width", "40px");
+  await expect(details.locator(".card-body")).toHaveCSS("margin-bottom", "2px");
+  await page
+    .getByRole("button", { name: "Open activity", exact: true })
+    .click();
+  const activity = overlay
+    .locator('[data-drawer="frame"]')
+    .filter({ hasText: "Recent workspace activity" });
+  await expect(activity).toBeFocused();
+  await expect(details).toHaveAttribute("inert", "");
+  await expect(details).toHaveAttribute("aria-hidden", "true");
+  expect(
+    await backdrop!.evaluate(
+      (node) => node === document.querySelector('[data-drawer="backdrop"]'),
+    ),
+  ).toBe(true);
+  expect((await activity.boundingBox())!.width).toBe(360);
+  expect(
+    await details.evaluate((node) =>
+      node
+        .querySelector("[data-drawer-card] > [data-drawer-motion]")!
+        .getAnimations()
+        .some(
+          (animation) =>
+            animation instanceof CSSTransition &&
+            animation.transitionProperty === "opacity",
+        ),
+    ),
+  ).toBe(true);
+  await page.getByRole("button", { name: "Open details", exact: true }).click();
+  await expect(details).toBeFocused();
+  await expect(details).not.toHaveAttribute("inert");
+  await expect(activity).toHaveCount(0);
+  await details.press("Escape");
+  await expect(overlay).toHaveCount(0);
+  await expect(background).not.toHaveAttribute("inert");
+  await expect(
+    page.getByRole("button", { name: "Open details", exact: true }),
+  ).toBeFocused();
 });
 
 test("exit completes once and StrictMode replay does not report a close", async ({

@@ -16,6 +16,7 @@ import {
   DialogSurface,
   dialogClassName,
 } from "../dialog-surface/dialog-surface";
+import { DrawerSideContext } from "../drawer/drawer-context";
 import styles from "./dialog.module.css";
 
 type DialogLabels = {
@@ -220,16 +221,20 @@ export function Dialog({
         }
       }}
     >
-      <Labels.Provider value={{ setTitle, setDescription }}>
-        {decoration}
-        <DialogSurface ref={surface} closing={!open} anchored={anchored}>
-          {frame ? (
-            <div className={`${styles.content} floating-card`}>{children}</div>
-          ) : (
-            children
-          )}
-        </DialogSurface>
-      </Labels.Provider>
+      <DrawerSideContext.Provider value={undefined}>
+        <Labels.Provider value={{ setTitle, setDescription }}>
+          {decoration}
+          <DialogSurface ref={surface} closing={!open} anchored={anchored}>
+            {frame ? (
+              <div className={`${styles.content} floating-card`}>
+                {children}
+              </div>
+            ) : (
+              children
+            )}
+          </DialogSurface>
+        </Labels.Provider>
+      </DrawerSideContext.Provider>
     </dialog>,
     document.body,
   );

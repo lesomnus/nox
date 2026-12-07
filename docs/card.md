@@ -34,9 +34,10 @@ leaves each Button's variant unchanged. Native section attributes, `style`,
 horizontal center of the heading regardless of title and close-button widths.
 The Card still owns the title, close button, spacing and body/footer surface.
 
-When the body is the first child (a headerless Card), its top inset matches the
-horizontal body inset using the same control-inset token. This is space between
-the body surface and Card frame, independent of `bodyPadding`.
+When a Card has no heading, its top body inset matches the horizontal inset.
+When it has no footer, the bottom body inset matches as well. These use the
+same control-inset token and sit between the body surface and the Card frame,
+independent of `bodyPadding`.
 
 By default, height follows content. `fill` fills a bounded parent's height and
 turns the body into a flex column with clipped overflow. Compose Nox ScrollArea

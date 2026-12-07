@@ -125,7 +125,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "A controlled modal drawer with independent direction, width, height, cross-axis alignment and inset. Container bounds only the visible overlay. Compose Card for the cxz task-detail card, or supply any other surface. Escape/backdrop request onClose; focus returns after exit. Provide aria-label or aria-labelledby.",
+          "A controlled drawer with a viewport-sized modal overlay by default, independent dimensions and an inset. Compose Card for a fixed frame with animated content. Use a container and modal={false} for an interactive toolbar outside the overlay.",
       },
     },
   },
@@ -163,4 +163,67 @@ export const StrictLifecycle: Story = {
       <Example {...args} />
     </StrictMode>
   ),
+};
+
+function PanelExample() {
+  const [container, setContainer] = useState<HTMLDivElement | null>(null);
+  const [panel, setPanel] = useState<string | null>(null);
+  const close = () => setPanel(null);
+  return (
+    <>
+      <nav aria-label="Drawer controls">
+        <Button onClick={() => setPanel("details")}>Open details</Button>
+        <Button onClick={() => setPanel("activity")}>Open activity</Button>
+      </nav>
+      <div
+        ref={setContainer}
+        className={styles.stage}
+        data-drawer-example="container"
+      >
+        <Button>Background action</Button>
+      </div>
+      <Drawer
+        modal={false}
+        open={panel !== null}
+        onClose={close}
+        container={container}
+        activePanel={panel ?? undefined}
+        aria-label="Workspace panel"
+        panels={[
+          {
+            id: "details",
+            width: 320,
+            children: (
+              <Card
+                fill
+                title="Details"
+                close={close}
+                closeLabel="Close details"
+              >
+                Workspace details
+              </Card>
+            ),
+          },
+          {
+            id: "activity",
+            width: 360,
+            children: (
+              <Card
+                fill
+                title="Activity"
+                close={close}
+                closeLabel="Close activity"
+              >
+                Recent workspace activity
+              </Card>
+            ),
+          },
+        ]}
+      />
+    </>
+  );
+}
+
+export const PanelSwitching: Story = {
+  render: () => <PanelExample />,
 };
