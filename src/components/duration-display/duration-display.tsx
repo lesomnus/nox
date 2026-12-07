@@ -36,6 +36,9 @@ export function DurationDisplay({
 }: DurationDisplayProps) {
   const parts = formatDurationParts(durationMs, rounding);
   const units = ["d", "h", "m"];
+  const firstSignificantUnit = parts.findIndex(
+    (part, index) => part !== "0" || index === parts.length - 1,
+  );
   return (
     <span
       className={styles.duration}
@@ -53,7 +56,9 @@ export function DurationDisplay({
       {parts.map((digits, index) => (
         <span
           key={units[index]}
-          className={index === 0 && digits === "0" ? styles.zeroDay : undefined}
+          className={
+            index < firstSignificantUnit ? styles.leadingUnit : undefined
+          }
           aria-hidden="true"
         >
           {motion !== "none" ? (
@@ -66,7 +71,7 @@ export function DurationDisplay({
               placeholderColor="var(--ui-text-separator)"
               comparisonValue={durationMs}
               characterClassName={(_character, position) =>
-                index === 0 && digits === "0"
+                index < firstSignificantUnit
                   ? numeric.leading
                   : position === 2
                     ? numeric.unit

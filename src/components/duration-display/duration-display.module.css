@@ -11,7 +11,7 @@
   color: var(--ui-text-separator);
 }
 
-.zeroDay,
-.zeroDay > span {
+.leadingUnit,
+.leadingUnit > span {
   color: var(--ui-text-leading);
 }
