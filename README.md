@@ -431,6 +431,29 @@ import { UIProvider } from "@lesomnus/nox";
 controlled DOM anchors, viewport-aware placement and in-place text overlays.
 See [Popover](docs/popover.md) for its API and examples.
 
+## RevealPanel
+
+`RevealPanel` places a translucent, blurred frame behind its children and can
+reveal additional content below them. The anchor keeps its position and size in
+the surrounding layout. The parent controls when the panel opens.
+
+```tsx
+import { Button, RevealPanel } from "@lesomnus/nox";
+
+<RevealPanel open={open} content={<p>Details about the current selection.</p>}>
+  <Button aria-expanded={open} onClick={() => setOpen(!open)}>
+    Current selection
+  </Button>
+</RevealPanel>;
+```
+
+Use CSS to customize the frame. Set `--ui-reveal-panel-inset` for the frame inset
+and `--ui-reveal-panel-radius` for the outer radius, or use `0px` for square
+corners. The anchor and content wrappers subtract the inset from the outer
+radius, clamped at zero. A child that paints its own surface can use
+`border-radius: inherit` to follow that curve. The frame and added content use
+the shared directional menu entrance and respect reduced-motion preferences.
+
 ## Optional source editor
 
 Install `monaco-editor` when using the separate editor entry. Importing the core entry does not load Monaco, its language services or its workers.

@@ -60,6 +60,7 @@ export * from "./components/scroll-area/scroll-area";
 export * from "./components/duration-display/duration-display";
 export * from "./components/duration-display/animated-duration-display";
 export * from "./components/popover/popover";
+export * from "./components/reveal-panel/reveal-panel";
 export * from "./components/checkbox/checkbox";
 export * from "./components/radio/radio";
 export * from "./components/copy-button/copy-button";

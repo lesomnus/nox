@@ -1,0 +1,61 @@
+.root {
+  --reveal-panel-inset: var(--ui-reveal-panel-inset, var(--ui-control-inset));
+  --reveal-panel-radius: var(--ui-reveal-panel-radius, var(--ui-dialog-radius));
+  --reveal-panel-inner-radius: max(
+    0px,
+    calc(var(--reveal-panel-radius) - var(--reveal-panel-inset))
+  );
+  position: relative;
+  min-inline-size: 0;
+}
+
+.root[data-open] {
+  z-index: 1;
+}
+
+.anchor,
+.frame,
+.content {
+  box-sizing: border-box;
+}
+
+.anchor,
+.content {
+  border-radius: var(--reveal-panel-inner-radius);
+}
+
+.anchor {
+  position: relative;
+  display: flow-root;
+}
+
+.root[data-open] > .anchor {
+  z-index: 1;
+}
+
+.frame {
+  position: absolute;
+  z-index: 0;
+  inset-block-start: calc(-1 * var(--reveal-panel-inset));
+  inset-inline: calc(-1 * var(--reveal-panel-inset));
+  padding: var(--reveal-panel-inset);
+  padding-block-start: calc(
+    var(--reveal-panel-inset) + var(--reveal-panel-anchor-size, 0px)
+  );
+  border-radius: var(--reveal-panel-radius);
+}
+
+.glass {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: var(--ui-reveal-panel-background, var(--ui-dropdown-background));
+  -webkit-backdrop-filter: blur(var(--ui-dropdown-blur));
+  backdrop-filter: blur(var(--ui-dropdown-blur));
+}
+
+.content {
+  position: relative;
+  overflow-wrap: anywhere;
+}
