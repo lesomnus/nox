@@ -36,6 +36,21 @@ export const NewTab: Story = {
   },
 };
 
+export const TableIcon: Story = {
+  args: {
+    variant: "table",
+    href: "#oak",
+    children: "Release notes",
+    detail: "oak",
+    style: { width: 240 },
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>
+        <path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8m-8 4h8" />
+      </svg>
+    ),
+  },
+};
+
 export const TableRows: Story = {
   render: function SessionLinks() {
     const [selected, setSelected] = useState<string[]>([]);

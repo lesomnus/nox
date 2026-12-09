@@ -13,6 +13,8 @@ export type TableLinkButtonProps = LinkProps &
     "rowAware" | "effect" | "effectOptions" | "pressTarget"
   > & {
     variant: "table";
+    /** A leading icon with a fixed size and inset. */
+    icon?: ReactNode;
     leading?: ReactNode;
     detail?: ReactNode;
     /** Mute the surface without disabling navigation. */
@@ -47,22 +49,29 @@ export function LinkButton(props: LinkButtonProps) {
     const {
       variant,
       trailing,
+      icon,
       leading,
       detail,
       inactive,
+      pressTarget,
       rowAware = true,
       children,
       className = "",
       ...anchor
     } = props;
+    const hasIcon = icon != null && typeof icon !== "boolean";
+    const pressLabel = hasIcon && pressTarget === undefined;
     return (
       <ButtonAnchor
         {...anchor}
         rowAware={rowAware}
+        pressTarget={pressLabel ? `.${styles.identity}` : pressTarget}
         className={`${styles.tableLink} ${className}`}
         data-inactive={inactive || undefined}
+        data-link-label-press={pressLabel || undefined}
       >
         {leading}
+        {hasIcon && <span className={styles.icon}>{icon}</span>}
         <span className={styles.identity}>
           <span className={styles.title}>{children}</span>
           {detail != null && <span className={styles.detail}>{detail}</span>}

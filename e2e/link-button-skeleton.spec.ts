@@ -33,6 +33,45 @@ test("LinkButton retains keyboard navigation and a clean accessible name", async
   );
 });
 
+test("a table LinkButton spaces its icon evenly and presses only the text", async ({
+  page,
+}) => {
+  await page.goto(
+    "/iframe.html?id=components-linkbutton--table-icon&viewMode=story",
+  );
+  const link = page.getByRole("link", { name: "Release notes oak" });
+  const label = link.getByText("Release notes", { exact: true });
+  await expect(label).toBeVisible();
+  const icon = link.locator("svg").first();
+  const arrow = link.locator("svg").last();
+  const buttonBox = (await link.boundingBox())!;
+  const iconBox = (await icon.boundingBox())!;
+  const arrowBox = await arrow.boundingBox();
+  const labelBox = (await label.boundingBox())!;
+  const iconSize = await link.evaluate((node) =>
+    parseFloat(getComputedStyle(node).getPropertyValue("--ui-icon-size")),
+  );
+  expect(iconBox).toMatchObject({ width: iconSize, height: iconSize });
+  expect(iconBox.x - buttonBox.x).toBeGreaterThan(0);
+  expect(iconBox.x - buttonBox.x).toBeCloseTo(
+    labelBox.x - (iconBox.x + iconBox.width),
+  );
+
+  await label.hover();
+  await page.mouse.down();
+  try {
+    await expect
+      .poll(async () => (await label.boundingBox())!.width)
+      .toBeLessThan(labelBox.width);
+    expect(await icon.boundingBox()).toEqual(iconBox);
+    expect(await arrow.boundingBox()).toEqual(arrowBox);
+    expect(await link.boundingBox()).toEqual(buttonBox);
+  } finally {
+    await page.mouse.up();
+  }
+  await expect(page).toHaveURL(/#oak$/);
+});
+
 test("Skeleton has stable dimensions and honors reduced motion", async ({
   page,
 }) => {

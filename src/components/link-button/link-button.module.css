@@ -59,6 +59,40 @@
   width: 100%;
   justify-content: space-between;
 }
+.tableLink.tableLink:has(.icon) {
+  --nox-link-icon-gap: calc(2 * var(--ui-space));
+  padding-inline-start: var(--nox-link-icon-gap);
+}
+.tableLink:has(.icon) > :global(.button-content) {
+  column-gap: var(--nox-link-icon-gap);
+}
+.icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--ui-icon-size);
+  block-size: var(--ui-icon-size);
+}
+.icon > svg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+.tableLink.tableLink[data-link-label-press]:active > :global(.button-content) {
+  transform: none;
+}
+.tableLink[data-link-label-press] .identity {
+  transition: transform 120ms ease-out;
+}
+.tableLink[data-link-label-press]:not([aria-disabled="true"]):active .identity {
+  transform: scale(var(--press-scale, 0.95));
+  transition-duration: 60ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tableLink[data-link-label-press] .identity {
+    transition: none;
+  }
+}
 .tableLink[data-inactive] {
   --button-background: var(--ui-shade-17);
   --ui-table-button-row-hover-lift: 12;
