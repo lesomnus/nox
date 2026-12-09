@@ -123,12 +123,12 @@ level. Direct control hover adds stronger emphasis. Light mode reverses the
 direction. These changes share the button background transition, respect reduced
 motion, and do not change layout, click handlers or focus behavior.
 
-Use `rowAware` on a `SegmentedControl` to apply the same row hover increment to
-its track. The active segment keeps its selection color, and inline controls
-retain their transparent track.
+A `SegmentedControl` inside a `TableRow` automatically uses the same row hover
+increment for its track. The active segment keeps its selection color, and inline
+controls retain their transparent track.
 
-Controls without `rowAware` retain their normal appearance. Nested rows reset the
-row state, so an outer selection does not select controls in an inner row.
+Button row feedback is opt-in. Nested rows reset the row state, so an outer
+selection does not select controls in an inner row.
 `TableRow` may also be used inside a native `tbody` when an application owns the
 rest of its table layout.
 

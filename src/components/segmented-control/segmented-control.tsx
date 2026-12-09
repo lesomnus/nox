@@ -16,8 +16,6 @@ export type SegmentedControlProps = {
   size?: "default" | "compact" | "inline";
   /** Show option icons while retaining their labels for accessibility/tooltips. */
   iconOnly?: boolean;
-  /** Adjust the track tone when its enclosing TableRow is hovered. */
-  rowAware?: boolean;
   onChange: (value: string) => void;
 };
 
@@ -28,7 +26,6 @@ export function SegmentedControl({
   disabled,
   size = "default",
   iconOnly = false,
-  rowAware = false,
   onChange,
 }: SegmentedControlProps) {
   const name = useId();
@@ -43,7 +40,6 @@ export function SegmentedControl({
       aria-label={label}
       data-value={value}
       data-size={size}
-      data-row-aware={rowAware || undefined}
       style={
         {
           "--segment-count": options.length,

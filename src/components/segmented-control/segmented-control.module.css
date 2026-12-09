@@ -22,18 +22,6 @@
   padding: var(--ui-control-inset);
   font-size: 11px;
 }
-.segmented_control[data-row-aware] {
-  --segment-row-hover-lift: calc(
-    var(--nox-table-row-hovered, 0) * var(--ui-table-button-row-hover-lift) *
-      var(--ui-table-button-tone-direction)
-  );
-  background-color: rgb(
-    from var(--ui-shade-32) calc(r + var(--segment-row-hover-lift))
-      calc(g + var(--segment-row-hover-lift))
-      calc(b + var(--segment-row-hover-lift))
-  );
-  transition: background-color var(--ui-button-background-duration) ease-out;
-}
 .segmented_control :global(.segment-indicator) {
   position: absolute;
   left: var(--ui-control-inset);
@@ -132,7 +120,6 @@
   cursor: default;
 }
 @media (prefers-reduced-motion: reduce) {
-  .segmented_control[data-row-aware],
   .segmented_control :global(.segment-indicator) {
     transition: none;
   }

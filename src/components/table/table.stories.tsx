@@ -291,7 +291,6 @@ export const RowAwareButtons: Story = {
                     { value: "edit", label: "Edit" },
                   ]}
                   size="compact"
-                  rowAware={i === 0}
                   onChange={(value) =>
                     setModes((current) => ({ ...current, [name]: value }))
                   }

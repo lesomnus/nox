@@ -77,6 +77,18 @@
 .body > .row[data-selected]:hover {
   background: var(--ui-table-selected-hover-background);
 }
+.row :global(.segmented-control):not([data-size="inline"]) {
+  --segment-row-hover-lift: calc(
+    var(--nox-table-row-hovered) * var(--ui-table-button-row-hover-lift) *
+      var(--ui-table-button-tone-direction)
+  );
+  background-color: rgb(
+    from var(--ui-shade-32) calc(r + var(--segment-row-hover-lift))
+      calc(g + var(--segment-row-hover-lift))
+      calc(b + var(--segment-row-hover-lift))
+  );
+  transition: background-color var(--ui-button-background-duration) ease-out;
+}
 .head[align="center"],
 .cell[align="center"] {
   text-align: center;
@@ -118,7 +130,8 @@
   top: var(--ui-table-header-height);
 }
 @media (prefers-reduced-motion: reduce) {
-  .row {
+  .row,
+  .row :global(.segmented-control):not([data-size="inline"]) {
     transition: none;
   }
 }

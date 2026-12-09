@@ -78,7 +78,7 @@ for (const theme of ["dark", "light"] as const) {
     expect(hoverDeltas[0]).toBe(hoverDeltas[1]);
   });
 
-  test(`segmented controls can follow the row hover in ${theme}`, async ({
+  test(`segmented controls automatically follow the row hover in ${theme}`, async ({
     page,
   }) => {
     await page.goto(
@@ -105,16 +105,14 @@ for (const theme of ["dark", "light"] as const) {
     await control.getByRole("radio", { name: "Edit" }).check();
     await expect(control.getByRole("radio", { name: "Edit" })).toBeChecked();
 
-    const independentRow = page.getByRole("row", { name: /Custom base/ });
-    const independent = independentRow.getByRole("radiogroup", {
+    const otherRow = page.getByRole("row", { name: /Custom base/ });
+    const otherControl = otherRow.getByRole("radiogroup", {
       name: "Mode for Custom base",
     });
-    const independentBase = await color(independent);
-    await independentRow
-      .getByRole("rowheader", { name: "Custom base" })
-      .hover();
-    await settle(independentRow);
-    expect(await color(independent)).toEqual(independentBase);
+    expect(await color(otherControl)).toEqual(base);
+    await otherRow.getByRole("rowheader", { name: "Custom base" }).hover();
+    await settle(otherRow);
+    expect(await color(otherControl)).toEqual(hovered);
     await settle(row);
     expect(await color(control)).toEqual(base);
   });
