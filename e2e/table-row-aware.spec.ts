@@ -78,6 +78,47 @@ for (const theme of ["dark", "light"] as const) {
     expect(hoverDeltas[0]).toBe(hoverDeltas[1]);
   });
 
+  test(`segmented controls can follow the row hover in ${theme}`, async ({
+    page,
+  }) => {
+    await page.goto(
+      `/iframe.html?id=components-table--row-aware-buttons&viewMode=story&globals=theme:${theme}`,
+    );
+    const row = page.getByRole("row", { name: /Default base/ });
+    const control = row.getByRole("radiogroup", {
+      name: "Mode for Default base",
+    });
+    const indicator = control.locator(".segment-indicator");
+    const button = row.getByRole("button", { name: "Action", exact: true });
+    const base = await color(control);
+    const active = await color(indicator);
+    const bounds = await control.boundingBox();
+
+    await row.getByRole("rowheader", { name: "Default base" }).hover();
+    await settle(row);
+    const hovered = await color(control);
+    expect(hovered).toEqual(await color(button));
+    expect(hovered).not.toEqual(base);
+    expect(hovered).not.toEqual(await color(row));
+    expect(await color(indicator)).toEqual(active);
+    expect(await control.boundingBox()).toEqual(bounds);
+    await control.getByRole("radio", { name: "Edit" }).check();
+    await expect(control.getByRole("radio", { name: "Edit" })).toBeChecked();
+
+    const independentRow = page.getByRole("row", { name: /Custom base/ });
+    const independent = independentRow.getByRole("radiogroup", {
+      name: "Mode for Custom base",
+    });
+    const independentBase = await color(independent);
+    await independentRow
+      .getByRole("rowheader", { name: "Custom base" })
+      .hover();
+    await settle(independentRow);
+    expect(await color(independent)).toEqual(independentBase);
+    await settle(row);
+    expect(await color(control)).toEqual(base);
+  });
+
   test(`table LinkButton keeps distinct row and link hover feedback in ${theme}`, async ({
     page,
   }) => {
@@ -140,4 +181,8 @@ test("row-aware background feedback respects reduced motion", async ({
   await expect(
     row.getByRole("button", { name: "Action", exact: true }),
   ).toHaveCSS("transition-duration", "0s");
+  await expect(row.getByRole("radiogroup")).toHaveCSS(
+    "transition-duration",
+    "0s",
+  );
 });

@@ -6,6 +6,7 @@ import {
   ButtonAnchor,
   EditableValue,
   LinkButton,
+  SegmentedControl,
   Skeleton,
   SkeletonGroup,
   Table,
@@ -227,6 +228,7 @@ export const Editable: Story = {
 export const RowAwareButtons: Story = {
   render: function Example(args) {
     const [selected, select] = useState<string[]>([]);
+    const [modes, setModes] = useState<Record<string, string>>({});
     return (
       <Table
         {...args}
@@ -239,6 +241,7 @@ export const RowAwareButtons: Story = {
             <TableHead>Surface</TableHead>
             <TableHead>Button</TableHead>
             <TableHead>Link</TableHead>
+            <TableHead>Mode</TableHead>
             <TableHead>Independent</TableHead>
           </TableRow>
         </TableHeader>
@@ -278,6 +281,21 @@ export const RowAwareButtons: Story = {
                 >
                   Workspace
                 </ButtonAnchor>
+              </TableCell>
+              <TableCell>
+                <SegmentedControl
+                  label={`Mode for ${name}`}
+                  value={modes[name] ?? "view"}
+                  options={[
+                    { value: "view", label: "View" },
+                    { value: "edit", label: "Edit" },
+                  ]}
+                  size="compact"
+                  rowAware={i === 0}
+                  onChange={(value) =>
+                    setModes((current) => ({ ...current, [name]: value }))
+                  }
+                />
               </TableCell>
               <TableCell>
                 <Button effect="none">Independent</Button>
