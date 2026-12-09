@@ -252,12 +252,17 @@ export function ValueMenu({
         "--menu-width",
         `${Math.min(window.innerWidth - 2 * inset, Math.max(rect.width + 2 * inset, minMenuWidth))}px`,
       );
-      // Headers and dividers also take space. Measure the complete list after
-      // applying its width/typography, even when it is already scroll-clipped.
       const list = popup.querySelector<HTMLElement>(".setting-options");
       const fixed = menuFixedHeight(popup);
-      const height = chrome + fixed + (list?.scrollHeight ?? 0);
-      const upwards = rect.top + height > window.innerHeight;
+      const maxViewport =
+        parseFloat(style.getPropertyValue("--ui-menu-scroll-max-height")) ||
+        window.innerHeight;
+      const preferredHeight =
+        chrome + fixed + Math.min(list?.scrollHeight ?? 0, maxViewport);
+      // The current row overlays the trigger in either direction.
+      const above = rect.bottom;
+      const below = window.innerHeight - rect.top;
+      const upwards = below < preferredHeight && above > below;
       setUp(upwards);
       popup.style.left = `${Math.min(rect.left - inset, window.innerWidth - parseFloat(popup.style.getPropertyValue("--menu-width")) - inset)}px`;
       popup.style.top = upwards ? "auto" : `${rect.top - inset}px`;
@@ -266,7 +271,7 @@ export function ValueMenu({
         : "auto";
       popup.style.setProperty(
         "--options-height",
-        `${Math.max(hasRegions ? 0 : rect.height, (upwards ? rect.bottom : window.innerHeight - rect.top) - chrome - fixed)}px`,
+        `${Math.max(hasRegions ? 0 : rect.height, (upwards ? above : below) - chrome - fixed)}px`,
       );
       const anchor = trigger()?.querySelector(".button-content");
       const current = popup.querySelector(

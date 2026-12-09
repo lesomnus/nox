@@ -1,5 +1,48 @@
 import { expect, test } from "@playwright/test";
 
+for (const { title, height, top, opensUp } of [
+  { title: "below has more space", height: 360, top: 130, opensUp: false },
+  {
+    title: "the capped list fits below",
+    height: 630,
+    top: 320,
+    opensUp: false,
+  },
+  {
+    title: "above has more space and below is short",
+    height: 360,
+    top: 252,
+    opensUp: true,
+  },
+]) {
+  test(`a long searchable menu chooses the visible side when ${title}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 600, height });
+    await page.goto(
+      "/iframe.html?id=menus-features--searchable-scrolling&viewMode=story",
+    );
+    const trigger = page.getByRole("combobox", { name: "Preset", exact: true });
+    await trigger.evaluate((button, y) => {
+      Object.assign(button.closest<HTMLElement>(".value-menu")!.style, {
+        position: "fixed",
+        top: `${y}px`,
+        left: "20px",
+        width: "200px",
+      });
+    }, top);
+    await trigger.click();
+    const popup = page.locator(".setting-menu");
+    if (opensUp) await expect(popup).toHaveClass(/\bopens-up\b/);
+    else await expect(popup).not.toHaveClass(/\bopens-up\b/);
+    await expect(popup.getByRole("option").first()).toBeInViewport();
+    const viewport = popup.locator('[data-scroll-area="viewport"]');
+    expect(await viewport.evaluate((el) => el.clientHeight)).toBeGreaterThan(
+      120,
+    );
+  });
+}
+
 test("ValueMenu uses ScrollArea for wheel, drag and independent scrollbar keyboard navigation", async ({
   page,
 }) => {

@@ -36,7 +36,16 @@ test("upward sections count header/divider heights and keep keyboard choices in 
 }) => {
   await page.setViewportSize({ width: 600, height: 240 });
   await page.goto("/iframe.html?id=menus-features--sections&viewMode=story");
-  await page.getByRole("combobox", { name: "Effort" }).click();
+  const trigger = page.getByRole("combobox", { name: "Effort" });
+  await trigger.evaluate((button) => {
+    Object.assign(button.closest<HTMLElement>(".value-menu")!.style, {
+      position: "fixed",
+      bottom: "24px",
+      left: "20px",
+      width: "200px",
+    });
+  });
+  await trigger.click();
   const menu = page.getByRole("listbox", { name: "Effort choices" });
   const popup = page.locator(".setting-menu");
   await expect(popup).toHaveClass(/opens-up/);
