@@ -73,6 +73,7 @@ export function TableRow({
       aria-selected={selected}
       {...props}
       className={`${styles.row} ${className}`}
+      data-table-row=""
       data-selected={selected || undefined}
     />
   );

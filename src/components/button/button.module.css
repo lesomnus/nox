@@ -27,8 +27,9 @@
     var(--button-hover-background, var(--ui-button-hover-background))
   );
 }
-.button[data-row-aware] {
-  background: var(--nox-row-button-background);
+:global([data-table-row]) .button:not([data-row-aware="false"]),
+.button[data-table-link]:not([data-row-aware="false"]),
+.button[data-row-aware="true"] {
   --nox-row-button-base: var(
     --button-background,
     var(--ui-table-button-background)

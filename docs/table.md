@@ -99,18 +99,16 @@ empty and loading examples.
 ## Buttons that follow a row
 
 Use [`LinkButton variant="table"`](link-button.md) for a row-aware navigation
-link with an optional second line. Opt in with `rowAware` on `Button` or
-`ButtonAnchor` for other controls inside a `TableRow`:
+link with an optional second line. A `TableRow` also applies its states
+automatically to `Button` and `ButtonAnchor`:
 
 ```tsx
 <TableRow selected={selected}>
   <TableCell>
-    <Button rowAware>Run</Button>
+    <Button>Run</Button>
   </TableCell>
   <TableCell>
-    <ButtonAnchor rowAware href="/workspace">
-      Workspace
-    </ButtonAnchor>
+    <ButtonAnchor href="/workspace">Workspace</ButtonAnchor>
   </TableCell>
 </TableRow>
 ```
@@ -127,8 +125,8 @@ A `SegmentedControl` inside a `TableRow` automatically uses the same row hover
 increment for its track. The active segment keeps its selection color, and inline
 controls retain their transparent track.
 
-Button row feedback is opt-in. Nested rows reset the row state, so an outer
-selection does not select controls in an inner row.
+The deprecated `rowAware` prop supports existing callers. Nested rows reset the
+row state, so an outer selection does not select controls in an inner row.
 `TableRow` may also be used inside a native `tbody` when an application owns the
 rest of its table layout.
 
@@ -142,8 +140,7 @@ Override these tokens on the table, a row or one control:
 | `--ui-table-button-hover-lift`     | Direct control hover emphasis             |
 | `--ui-table-button-tone-direction` | Theme direction applied to the increments |
 
-Use positive lift magnitudes; the theme direction handles light mode. A custom
-`--button-background` remains the base in every state. This opt-in mode derives
-hover surfaces from that base and the table tokens rather than the button's
-standalone hover color. Use **Components/Table → Row Aware Buttons** to compare
-default and custom bases with ordinary buttons beside them.
+Use positive lift magnitudes. The theme direction handles light mode. The table
+derives its hover surfaces from the control's `--button-background` and the table
+tokens. **Components/Table → Row Aware Buttons** shows the default and custom
+base colors.

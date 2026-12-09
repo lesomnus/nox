@@ -20,7 +20,7 @@ async function settle(row: Locator) {
 }
 
 for (const theme of ["dark", "light"] as const) {
-  test(`row-aware buttons preserve their bases and accumulate selection while hovered in ${theme}`, async ({
+  test(`table buttons automatically preserve their bases and accumulate selection while hovered in ${theme}`, async ({
     page,
   }) => {
     await page.goto(

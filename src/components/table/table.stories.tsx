@@ -265,7 +265,6 @@ export const RowAwareButtons: Story = {
               <TableHead scope="row">{name}</TableHead>
               <TableCell>
                 <Button
-                  rowAware
                   effect="none"
                   className={i ? styles.customBase : undefined}
                 >
@@ -274,7 +273,6 @@ export const RowAwareButtons: Story = {
               </TableCell>
               <TableCell>
                 <ButtonAnchor
-                  rowAware
                   effect="none"
                   href="#workspace"
                   className={i ? styles.customBase : undefined}
@@ -297,7 +295,9 @@ export const RowAwareButtons: Story = {
                 />
               </TableCell>
               <TableCell>
-                <Button effect="none">Independent</Button>
+                <Button rowAware={false} effect="none">
+                  Independent
+                </Button>
               </TableCell>
             </TableRow>
           ))}

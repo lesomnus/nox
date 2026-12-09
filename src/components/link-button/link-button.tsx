@@ -54,7 +54,6 @@ export function LinkButton(props: LinkButtonProps) {
       detail,
       inactive,
       pressTarget,
-      rowAware = true,
       children,
       className = "",
       ...anchor
@@ -64,9 +63,9 @@ export function LinkButton(props: LinkButtonProps) {
     return (
       <ButtonAnchor
         {...anchor}
-        rowAware={rowAware}
         pressTarget={pressLabel ? `.${styles.identity}` : pressTarget}
         className={`${styles.tableLink} ${className}`}
+        data-table-link=""
         data-inactive={inactive || undefined}
         data-link-label-press={pressLabel || undefined}
       >
