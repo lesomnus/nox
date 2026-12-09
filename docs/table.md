@@ -91,6 +91,7 @@ Theme tokens (override on a table or its scroll area):
 | `--ui-table-row-height`                | `44px`               |
 | `--ui-table-row-gap`                   | `--ui-control-inset` |
 | `--ui-table-cell-padding`              | `--ui-space`         |
+| `--ui-table-cell-padding-block`        | `--ui-control-inset` |
 
 Storybook **Components/Table** includes plain, selectable, editable, scrolling,
 empty and loading examples.

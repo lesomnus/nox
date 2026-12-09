@@ -45,14 +45,43 @@ outside it. The host owns confirmation and the action itself.
 
 Button options such as `effect="none"` and `effectOptions` remain available.
 
-All three forward native attributes, events, refs, className and style. Use native
-articles and accessible names to describe entries. Content typography, field layout,
-forms, data loading and business actions belong to the host; no resource schemas or
-API clients are required.
+Use `SectionHeading` as the first child of a `Section` or `TableSection` to share
+title typography and action placement. Both surfaces give the actions matching
+top and trailing insets. Toolbar buttons use the shared toolbar width and the
+heading places an 8px gap between actions. The title renders as `h2` by default.
+Use `titleAs` to change its level and `titleId` to label the section.
+
+```tsx
+<TableSection aria-labelledby="revision-heading">
+  <SectionHeading
+    title="Revisions"
+    titleId="revision-heading"
+    actions={
+      <>
+        <Button
+          variant="toolbar"
+          aria-label="Add revision"
+          onClick={addRevision}
+        >
+          +
+        </Button>
+        <ActionMenu label="Revision actions" items={revisionActions} />
+      </>
+    }
+  />
+  <TableScrollArea>{revisionTable}</TableScrollArea>
+</TableSection>
+```
+
+The layout components forward native attributes, events, refs, className and
+style. Use native articles and accessible names to describe entries. Field
+layout, forms, data loading and business actions belong to the host.
 
 Visual defaults live in `src/theme/tokens.css` under `--ui-section-*`. Override these
 tokens on a layout to adapt the shared widths, spacing, padding, colors and corner
-radii. The components inherit them without app-specific CSS selectors.
+radii. The `--ui-section-heading-*` tokens control the title font family, size,
+weight, line height, minimum header height, edge inset and action gap.
 
 Storybook **Layout/SectionLayout** includes grouped records, independent surfaces,
-start alignment, full width, conditional sections and whole-surface actions.
+matching headings, start alignment, full width, conditional sections and
+whole-surface actions.

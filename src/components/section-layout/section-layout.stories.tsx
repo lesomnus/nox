@@ -1,11 +1,21 @@
 import { useId, useRef, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
+  ActionMenu,
   Button,
   DescriptionList,
   Section,
   SectionGroup,
+  SectionHeading,
   SectionLayout,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  TableScrollArea,
+  TableSection,
 } from "@lesomnus/nox";
 import docs from "../../../docs/section-layout.md?raw";
 
@@ -90,6 +100,61 @@ export const Standalone: Story = {
         </Section>
       </>
     ),
+  },
+};
+export const Headings: Story = {
+  render: function Headings(args) {
+    const id = useId();
+    const headingActions = (name: string) => (
+      <>
+        <Button variant="toolbar" aria-label={`Add ${name}`}>
+          +
+        </Button>
+        <ActionMenu
+          label={`${name} actions`}
+          items={[{ label: "Details", run() {} }]}
+        />
+      </>
+    );
+    return (
+      <SectionLayout {...args}>
+        <SectionGroup>
+          <Section aria-labelledby={`${id}-sharing`}>
+            <SectionHeading
+              title="Sharing"
+              titleId={`${id}-sharing`}
+              actions={headingActions("sharing")}
+            />
+            <span>Manage workspace access.</span>
+          </Section>
+          <TableSection aria-labelledby={`${id}-revisions`}>
+            <SectionHeading
+              title="Revisions"
+              titleId={`${id}-revisions`}
+              actions={headingActions("revision")}
+            />
+            <TableScrollArea>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Revision</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  <TableRow>
+                    <TableCell>001</TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
+            </TableScrollArea>
+          </TableSection>
+          <Section aria-labelledby={`${id}-usage`}>
+            <SectionHeading title="Usage" titleId={`${id}-usage`} />
+            <span>Storage usage for this workspace.</span>
+          </Section>
+        </SectionGroup>
+      </SectionLayout>
+    );
   },
 };
 export const DynamicSections: Story = {

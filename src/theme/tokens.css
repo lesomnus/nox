@@ -171,6 +171,7 @@
   --ui-table-row-height: 44px;
   --ui-table-row-gap: var(--ui-control-inset);
   --ui-table-cell-padding: var(--ui-space);
+  --ui-table-cell-padding-block: var(--ui-control-inset);
   --ui-table-button-background: var(--ui-shade-32);
   --ui-table-button-row-hover-lift: 8;
   --ui-table-button-selected-lift: 28;
@@ -218,6 +219,13 @@
   --ui-section-group-gap: var(--ui-space);
   --ui-section-padding: calc(3 * var(--ui-space));
   --ui-section-content-gap: var(--ui-space);
+  --ui-section-heading-font-family: var(--ui-font-sans);
+  --ui-section-heading-font-size: 0.9375rem;
+  --ui-section-heading-font-weight: 600;
+  --ui-section-heading-line-height: 1.4;
+  --ui-section-heading-min-height: 1.5rem;
+  --ui-section-heading-inset: calc(2 * var(--ui-space));
+  --ui-section-heading-action-gap: calc(2 * var(--ui-space));
   --ui-setting-description-font-size: 11px;
   --ui-section-background: var(--ui-shade-24);
   --ui-section-radius: 10px;

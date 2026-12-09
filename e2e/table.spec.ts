@@ -22,6 +22,13 @@ test("native table exposes its caption, row headings and footer", async ({
     "Total tasks",
   ]);
   await expect(table.locator("tfoot")).toContainText("28");
+  for (const cell of [
+    table.locator("tbody th").first(),
+    table.locator("tbody td").first(),
+  ]) {
+    await expect(cell).toHaveCSS("padding-block-start", "2px");
+    await expect(cell).toHaveCSS("padding-block-end", "2px");
+  }
   await expect(table).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(table.locator("thead")).toHaveCSS(
     "background-color",

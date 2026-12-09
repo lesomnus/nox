@@ -33,10 +33,44 @@
   gap: var(--ui-section-group-gap);
 }
 .section {
-  padding: var(--ui-section-padding);
+  --nox-section-inline-padding: var(--ui-section-padding);
+  padding: var(--ui-section-padding) var(--nox-section-inline-padding);
   gap: var(--ui-section-content-gap);
   background: var(--ui-section-background);
   border-radius: var(--ui-section-radius);
+}
+.section:has(> .heading:first-child) {
+  padding-block-start: var(--ui-section-heading-inset);
+}
+.section > .heading:first-child {
+  margin-inline: calc(-1 * var(--nox-section-inline-padding));
+  padding-inline: var(--ui-section-padding) var(--ui-section-heading-inset);
+}
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  gap: var(--ui-section-padding);
+  min-block-size: var(--ui-section-heading-min-height);
+}
+.title {
+  min-inline-size: 0;
+  margin: 0;
+  font-family: var(--ui-section-heading-font-family);
+  font-size: var(--ui-section-heading-font-size);
+  font-weight: var(--ui-section-heading-font-weight);
+  line-height: var(--ui-section-heading-line-height);
+  overflow-wrap: anywhere;
+}
+.headingActions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: flex-start;
+  justify-content: flex-end;
+  gap: var(--ui-section-heading-action-gap);
 }
 .group > .section {
   border-radius: var(--ui-section-inner-radius);

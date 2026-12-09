@@ -1,10 +1,12 @@
 .section.section {
+  --nox-section-inline-padding: 0px;
   --nox-table-section-scroll-flex: initial;
   --nox-table-section-scroll-height: initial;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: var(--ui-section-group-gap) 0 var(--ui-section-padding);
+  padding: var(--ui-section-group-gap) var(--nox-section-inline-padding)
+    var(--ui-section-padding);
 }
 .section[data-table-section="fill"] {
   --nox-table-section-scroll-flex: 1;
@@ -45,8 +47,7 @@
 .cell,
 .body .head {
   height: calc(var(--ui-table-row-height) + var(--ui-table-row-gap));
-  padding: 0 var(--ui-table-cell-padding)
-    max(0px, calc(var(--ui-table-row-gap) - 1px));
+  padding: var(--ui-table-cell-padding-block) var(--ui-table-cell-padding);
   border-bottom: 1px solid transparent;
   vertical-align: middle;
 }

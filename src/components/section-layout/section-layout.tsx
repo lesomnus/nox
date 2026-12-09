@@ -1,4 +1,4 @@
-import type { ComponentPropsWithRef, CSSProperties } from "react";
+import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { Button, type ButtonProps } from "../button/button";
 import styles from "./section-layout.module.css";
 
@@ -15,6 +15,15 @@ export type SectionButtonProps = Omit<ButtonProps, "variant"> & {
   as: "button";
 };
 export type SectionProps = SectionSurfaceProps | SectionButtonProps;
+export type SectionHeadingProps = Omit<
+  ComponentPropsWithRef<"header">,
+  "title" | "children"
+> & {
+  title: ReactNode;
+  titleId?: string;
+  titleAs?: "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
+  actions?: ReactNode;
+};
 
 /** A bounded column with generous space between independent groups. */
 export function SectionLayout({
@@ -73,5 +82,24 @@ export function Section(props: SectionProps) {
       className={`${styles.section} ${className}`}
       data-section-layout="section"
     />
+  );
+}
+
+/** A title and optional actions with matching edge insets in a Section or TableSection. */
+export function SectionHeading({
+  title,
+  titleId,
+  titleAs: Title = "h2",
+  actions,
+  className = "",
+  ...props
+}: SectionHeadingProps) {
+  return (
+    <header {...props} className={`${styles.heading} ${className}`}>
+      <Title id={titleId} className={styles.title}>
+        {title}
+      </Title>
+      {actions && <div className={styles.headingActions}>{actions}</div>}
+    </header>
   );
 }

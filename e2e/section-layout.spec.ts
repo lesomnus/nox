@@ -93,6 +93,57 @@ test("standalone sections retain complete rounded surfaces", async ({
   }
 });
 
+test("section headings share typography, button size and edge insets", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto(
+    "/iframe.html?id=layout-sectionlayout--headings&viewMode=story",
+  );
+  const headerGeometry = (title: string) =>
+    page.getByRole("heading", { name: title, exact: true }).evaluate((node) => {
+      const section = node.closest("section")!.getBoundingClientRect();
+      const header = node.parentElement!.getBoundingClientRect();
+      const heading = node.getBoundingClientRect();
+      const buttons = Array.from(
+        node.parentElement!.querySelectorAll("button:not([role])"),
+        (button) => button.getBoundingClientRect(),
+      );
+      return {
+        header: {
+          height: header.height,
+          titleX: heading.left - section.left,
+          titleY: heading.top - section.top,
+          font: getComputedStyle(node).font,
+        },
+        top: buttons.at(-1)!.top - section.top,
+        right: section.right - buttons.at(-1)!.right,
+        widths: buttons.map((button) => button.width),
+        gap: buttons[1]!.left - buttons[0]!.right,
+      };
+    });
+  const sharing = await headerGeometry("Sharing");
+  expect(await headerGeometry("Revisions")).toEqual(sharing);
+  expect(sharing).toMatchObject({ top: 8, right: 8, gap: 8, widths: [48, 48] });
+  await expect(
+    page.getByRole("heading", { name: "Usage", exact: true }),
+  ).toHaveCSS("font-size", "15px");
+
+  const revisions = page.getByRole("region", {
+    name: "Revisions",
+    exact: true,
+  });
+  await revisions.evaluate((node) => {
+    node.style.setProperty("--ui-section-heading-inset", "10px");
+    node.style.setProperty("--ui-section-heading-font-size", "20px");
+  });
+  expect(await headerGeometry("Revisions")).toMatchObject({
+    top: 10,
+    right: 10,
+  });
+  await expect(revisions.getByRole("heading")).toHaveCSS("font-size", "20px");
+});
+
 test("conditional sections update the outer silhouette without changing the remaining surface", async ({
   page,
 }) => {
