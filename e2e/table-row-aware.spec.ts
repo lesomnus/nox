@@ -78,7 +78,7 @@ for (const theme of ["dark", "light"] as const) {
     expect(hoverDeltas[0]).toBe(hoverDeltas[1]);
   });
 
-  test(`segmented controls automatically follow the row hover in ${theme}`, async ({
+  test(`segmented controls automatically follow row hover and selection in ${theme}`, async ({
     page,
   }) => {
     await page.goto(
@@ -105,6 +105,18 @@ for (const theme of ["dark", "light"] as const) {
     await control.getByRole("radio", { name: "Edit" }).check();
     await expect(control.getByRole("radio", { name: "Edit" })).toBeChecked();
 
+    const checkbox = row.getByRole("checkbox", { name: "Select Default base" });
+    await checkbox.press("Space");
+    await expect(row).toHaveAttribute("aria-selected", "true");
+    await settle(row);
+    const selectedHover = await color(control);
+    expect(selectedHover).toEqual(await color(button));
+    expect(selectedHover).not.toEqual(hovered);
+    const selectedActive = await color(indicator);
+    expect(
+      selectedActive.map((channel, index) => channel - selectedHover[index]!),
+    ).toEqual(active.map((channel, index) => channel - hovered[index]!));
+
     const otherRow = page.getByRole("row", { name: /Custom base/ });
     const otherControl = otherRow.getByRole("radiogroup", {
       name: "Mode for Custom base",
@@ -114,7 +126,16 @@ for (const theme of ["dark", "light"] as const) {
     await settle(otherRow);
     expect(await color(otherControl)).toEqual(hovered);
     await settle(row);
+    expect(await color(control)).toEqual(await color(button));
+    expect(await color(control)).not.toEqual(selectedHover);
+    expect(await color(control)).not.toEqual(base);
+    expect(await color(indicator)).toEqual(selectedActive);
+    expect(await control.boundingBox()).toEqual(bounds);
+    await checkbox.press("Space");
+    await expect(row).toHaveAttribute("aria-selected", "false");
+    await settle(row);
     expect(await color(control)).toEqual(base);
+    expect(await color(indicator)).toEqual(active);
   });
 
   test(`table LinkButton keeps distinct row and link hover feedback in ${theme}`, async ({

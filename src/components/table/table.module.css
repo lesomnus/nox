@@ -78,14 +78,24 @@
   background: var(--ui-table-selected-hover-background);
 }
 .row :global(.segmented-control):not([data-size="inline"]) {
-  --segment-row-hover-lift: calc(
-    var(--nox-table-row-hovered) * var(--ui-table-button-row-hover-lift) *
+  --segment-row-selection-lift: calc(
+    var(--nox-table-row-selected) * var(--ui-table-button-selected-lift) *
       var(--ui-table-button-tone-direction)
   );
+  --segment-row-lift: calc(
+    var(--segment-row-selection-lift) + var(--nox-table-row-hovered) *
+      var(--ui-table-button-row-hover-lift) *
+      var(--ui-table-button-tone-direction)
+  );
+  --segment-indicator-background: rgb(
+    from var(--ui-shade-56) calc(r + var(--segment-row-selection-lift))
+      calc(g + var(--segment-row-selection-lift))
+      calc(b + var(--segment-row-selection-lift))
+  );
+  --segment-indicator-color-duration: var(--ui-button-background-duration);
   background-color: rgb(
-    from var(--ui-shade-32) calc(r + var(--segment-row-hover-lift))
-      calc(g + var(--segment-row-hover-lift))
-      calc(b + var(--segment-row-hover-lift))
+    from var(--ui-shade-32) calc(r + var(--segment-row-lift))
+      calc(g + var(--segment-row-lift)) calc(b + var(--segment-row-lift))
   );
   transition: background-color var(--ui-button-background-duration) ease-out;
 }

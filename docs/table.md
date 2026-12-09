@@ -121,9 +121,9 @@ level. Direct control hover adds stronger emphasis. Light mode reverses the
 direction. These changes share the button background transition, respect reduced
 motion, and do not change layout, click handlers or focus behavior.
 
-A `SegmentedControl` inside a `TableRow` automatically uses the same row hover
-increment for its track. The active segment keeps its selection color, and inline
-controls retain their transparent track.
+A `SegmentedControl` inside a `TableRow` applies the row hover and selection
+increments to its track. The selection increment also adjusts the active segment
+to keep it distinct from the track. Inline controls retain their transparent track.
 
 The deprecated `rowAware` prop supports existing callers. Nested rows reset the
 row state, so an outer selection does not select controls in an inner row.

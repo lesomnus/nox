@@ -30,8 +30,10 @@
   width: calc((100% - 2 * var(--ui-control-inset)) / var(--segment-count));
   transform: translateX(calc(100% * var(--segment-index)));
   border-radius: calc(6px - var(--ui-control-inset));
-  background: var(--ui-shade-56);
-  transition: transform 140ms ease-out;
+  background: var(--segment-indicator-background, var(--ui-shade-56));
+  transition:
+    transform 140ms ease-out,
+    background-color var(--segment-indicator-color-duration, 0s) ease-out;
   pointer-events: none;
 }
 .segmented_control :global(.segment) {
