@@ -172,6 +172,7 @@
   --ui-table-row-gap: var(--ui-control-inset);
   --ui-table-cell-padding: var(--ui-space);
   --ui-table-cell-padding-block: var(--ui-control-inset);
+  --ui-table-cell-edge-padding: calc(2 * var(--ui-space));
   --ui-table-button-background: var(--ui-shade-32);
   --ui-table-button-row-hover-lift: 8;
   --ui-table-button-selected-lift: 28;

@@ -29,6 +29,11 @@ defaults to `scope="col"`; use `scope="row"` for row headings. Column widths,
 and contents remain caller-controlled. Table layout defaults to native `auto`;
 set `style={{ tableLayout: "fixed" }}` when columns should have fixed widths.
 
+The first and last cells in each row get an 8px outer inset by default. Interior
+cell padding is 4px. For a row span that occupies an outer column, use
+`--ui-table-cell-padding` on the corresponding edge of the next cell in rows that
+share the span.
+
 `TableRow.selected` sets the selected appearance and `aria-selected`. Selection
 state, checkboxes, links, editing, sorting, pagination and row actions belong
 to the caller. Rows do not become clickable or focusable automatically.
@@ -92,6 +97,7 @@ Theme tokens (override on a table or its scroll area):
 | `--ui-table-row-gap`                   | `--ui-control-inset` |
 | `--ui-table-cell-padding`              | `--ui-space`         |
 | `--ui-table-cell-padding-block`        | `--ui-control-inset` |
+| `--ui-table-cell-edge-padding`         | `2 * --ui-space`     |
 
 Storybook **Components/Table** includes plain, selectable, editable, scrolling,
 empty and loading examples.

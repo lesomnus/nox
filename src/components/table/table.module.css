@@ -54,6 +54,12 @@
 .body .head {
   color: inherit;
 }
+:is(.head, .cell):first-child {
+  padding-inline-start: var(--ui-table-cell-edge-padding);
+}
+:is(.head, .cell):last-child {
+  padding-inline-end: var(--ui-table-cell-edge-padding);
+}
 .row {
   --nox-table-row-hovered: 0;
   --nox-table-row-selected: 0;
@@ -114,7 +120,7 @@
   border-top: 1px solid var(--ui-table-row-border);
 }
 .caption {
-  padding: calc(2 * var(--ui-space)) var(--ui-table-cell-padding);
+  padding: calc(2 * var(--ui-space)) var(--ui-table-cell-edge-padding);
   color: var(--ui-table-header-color);
   text-align: left;
 }

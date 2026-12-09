@@ -29,6 +29,17 @@ test("native table exposes its caption, row headings and footer", async ({
     await expect(cell).toHaveCSS("padding-block-start", "2px");
     await expect(cell).toHaveCSS("padding-block-end", "2px");
   }
+  for (const group of ["thead", "tbody", "tfoot"]) {
+    const cells = table.locator(`${group} tr`).first().locator(":scope > *");
+    await expect(cells.first()).toHaveCSS("padding-inline-start", "8px");
+    await expect(cells.first()).toHaveCSS("padding-inline-end", "4px");
+    await expect(cells.last()).toHaveCSS("padding-inline-start", "4px");
+    await expect(cells.last()).toHaveCSS("padding-inline-end", "8px");
+  }
+  await expect(table.locator("caption")).toHaveCSS(
+    "padding-inline-start",
+    "8px",
+  );
   await expect(table).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(table.locator("thead")).toHaveCSS(
     "background-color",
