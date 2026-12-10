@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type CSSProperties } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   ActionMenu,
@@ -8,6 +8,7 @@ import {
   SectionGroup,
   SectionHeading,
   SectionLayout,
+  SectionScrollArea,
   Table,
   TableBody,
   TableCell,
@@ -179,6 +180,84 @@ export const DynamicSections: Story = {
               </span>
             </Section>
           )}
+        </SectionGroup>
+      </SectionLayout>
+    );
+  },
+};
+
+export const BoundedSections: Story = {
+  render: function BoundedSections(args) {
+    const id = useId();
+    const states = ["Loading", "Loaded", "Empty", "Error"] as const;
+    const [state, setState] = useState<(typeof states)[number]>("Loading");
+    return (
+      <SectionLayout {...args}>
+        <div
+          style={{ display: "flex", flexWrap: "wrap", gap: "var(--ui-space)" }}
+        >
+          {states.map((value) => (
+            <Button key={value} onClick={() => setState(value)}>
+              {value}
+            </Button>
+          ))}
+        </div>
+        <SectionGroup
+          style={
+            {
+              "--ui-section-group-row-size": "clamp(12rem, 30svh, 18rem)",
+            } as CSSProperties
+          }
+        >
+          <Section
+            aria-labelledby={id + "-activity"}
+            aria-busy={state === "Loading"}
+          >
+            <SectionHeading title="Activity" titleId={id + "-activity"} />
+            <SectionScrollArea scrollbarLabel="Scroll activity">
+              {state === "Loading" && <p role="status">Loading activity…</p>}
+              {state === "Empty" && <p>No activity.</p>}
+              {state === "Error" && (
+                <p role="alert">Activity could not load.</p>
+              )}
+              {state === "Loaded" &&
+                Array.from({ length: 30 }, (_, index) => (
+                  <p key={index}>Event {index + 1}</p>
+                ))}
+            </SectionScrollArea>
+            <footer>Activity retention is 30 days.</footer>
+          </Section>
+          <TableSection fillHeight aria-labelledby={id + "-usage"}>
+            <SectionHeading title="Usage" titleId={id + "-usage"} />
+            <TableScrollArea scrollbarLabel="Scroll usage">
+              <Table aria-label="Storage" aria-busy={state === "Loading"}>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Project</TableHead>
+                    <TableHead>Records</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {state === "Loaded" ? (
+                    Array.from({ length: 30 }, (_, index) => (
+                      <TableRow key={index}>
+                        <TableHead scope="row">Project {index + 1}</TableHead>
+                        <TableCell>{index * 100}</TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={2}>
+                        {state === "Loading" && "Loading usage…"}
+                        {state === "Empty" && "No usage."}
+                        {state === "Error" && "Usage could not load."}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </TableScrollArea>
+          </TableSection>
         </SectionGroup>
       </SectionLayout>
     );

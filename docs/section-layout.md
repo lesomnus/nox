@@ -77,11 +77,53 @@ The layout components forward native attributes, events, refs, className and
 style. Use native articles and accessible names to describe entries. Field
 layout, forms, data loading and business actions belong to the host.
 
+## Bounded sections
+
+Set `--ui-section-group-row-size` on a `SectionGroup` to reserve the same block
+size for every automatically placed row. Use a CSS length or a value such as
+`clamp(15rem, 34svh, 20rem)` when the size should respond to the available height.
+A standalone section can set `block-size` on its own class.
+
+`SectionScrollArea` fills the remaining space as a direct child of a bounded
+`Section`. It shares the section surface and keeps headings and footers outside
+its viewport. It accepts the same props as `ScrollArea`. For a table, use
+`TableSection fillHeight` with `TableScrollArea` to retain table-specific
+insets, sticky headings and horizontal scrolling.
+
+```css
+.workspace-usage {
+  --ui-section-group-row-size: clamp(15rem, 34svh, 20rem);
+}
+```
+
+```tsx
+<SectionGroup className="workspace-usage">
+  <Section aria-labelledby="activity-heading" aria-busy={loading}>
+    <SectionHeading title="Activity" titleId="activity-heading" />
+    <SectionScrollArea scrollbarLabel="Scroll activity">
+      {activityContent}
+    </SectionScrollArea>
+  </Section>
+  <TableSection fillHeight aria-labelledby="usage-heading">
+    <SectionHeading title="Usage" titleId="usage-heading" />
+    <TableScrollArea scrollbarLabel="Scroll usage">
+      {usageContent}
+    </TableScrollArea>
+  </TableSection>
+</SectionGroup>
+```
+
+Render loading, empty, error and loaded content inside the same viewport. Set
+the grid columns in the host stylesheet using the space its content needs.
+The row size applies both when sections share a row and when they stack.
+Naturally sized content can reserve its space with a matching placeholder or
+a dedicated feedback area.
+
 Visual defaults live in `src/theme/tokens.css` under `--ui-section-*`. Override these
 tokens on a layout to adapt the shared widths, spacing, padding, colors and corner
 radii. The `--ui-section-heading-*` tokens control the title font family, size,
 weight, line height, minimum header height, edge inset and action gap.
 
 Storybook **Layout/SectionLayout** includes grouped records, independent surfaces,
-matching headings, start alignment, full width, conditional sections and
+matching headings, bounded sections, start alignment, full width, conditional sections and
 whole-surface actions.

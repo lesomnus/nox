@@ -201,6 +201,65 @@ test("column alignment and maximum width can be configured independently", async
   expect(full.width).toBeCloseTo(full.available, 1);
 });
 
+test("bounded section geometry survives loading, overflow, empty and error states", async ({
+  page,
+}) => {
+  await page.goto(
+    "/iframe.html?id=layout-sectionlayout--bounded-sections&viewMode=story",
+  );
+  const activity = page.getByRole("region", { name: "Activity", exact: true });
+  const usage = page.getByRole("region", { name: "Usage", exact: true });
+  const heading = activity.getByRole("heading");
+  const footer = activity.locator("footer");
+  const viewport = activity.locator('[data-scroll-area="viewport"]');
+  const geometry = () =>
+    Promise.all(
+      [activity, usage, heading, footer, viewport].map((node) =>
+        node.boundingBox(),
+      ),
+    );
+
+  for (const size of [
+    { width: 1200, height: 960 },
+    { width: 320, height: 660 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.getByRole("button", { name: "Loading", exact: true }).click();
+    await expect(activity.getByRole("status")).toHaveText("Loading activity…");
+    const loading = await geometry();
+    expect(loading[0]!.height).toBe(loading[1]!.height);
+    expect(loading[0]!.height).toBeCloseTo(size.height * 0.3, 1);
+    await page.getByRole("button", { name: "Loaded", exact: true }).click();
+    await expect(
+      activity.getByText("Event 30", { exact: true }),
+    ).toBeAttached();
+    await expect(
+      usage.getByRole("rowheader", { name: "Project 30" }),
+    ).toBeAttached();
+    const scrollbar = activity.getByRole("scrollbar", {
+      name: "Scroll activity",
+    });
+    await expect(scrollbar).toBeAttached();
+    await expect(
+      usage.getByRole("scrollbar", { name: "Scroll usage" }),
+    ).toBeAttached();
+    await scrollbar.press("End");
+    await expect
+      .poll(() => viewport.evaluate((node) => node.scrollTop))
+      .toBeGreaterThan(0);
+    expect(await geometry()).toEqual(loading);
+    await page.getByRole("button", { name: "Empty", exact: true }).click();
+    await expect(activity.getByText("No activity.")).toBeAttached();
+    await expect(scrollbar).toHaveCount(0);
+    expect(await geometry()).toEqual(loading);
+    await page.getByRole("button", { name: "Error", exact: true }).click();
+    await expect(activity.getByRole("alert")).toHaveText(
+      "Activity could not load.",
+    );
+    expect(await geometry()).toEqual(loading);
+  }
+});
+
 test.describe("action sections", () => {
   test("the full surface renders InkSparkle and preserves native release, focus and disabled behavior", async ({
     page,

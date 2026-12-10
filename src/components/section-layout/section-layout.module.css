@@ -31,6 +31,7 @@
 }
 .group {
   gap: var(--ui-section-group-gap);
+  grid-auto-rows: var(--ui-section-group-row-size, auto);
 }
 .section {
   --nox-section-inline-padding: var(--ui-section-padding);
@@ -38,6 +39,18 @@
   gap: var(--ui-section-content-gap);
   background: var(--ui-section-background);
   border-radius: var(--ui-section-radius);
+}
+.section:has(> .scroll) {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+}
+.section:has(> .scroll) > :not(.scroll) {
+  flex: none;
+}
+.section > .scroll[data-scroll-area] {
+  --ui-scroll-area-background: var(--ui-section-background);
+  --ui-scroll-area-content-inset: 0px;
 }
 .section:has(> .heading:first-child) {
   padding-block-start: var(--ui-section-heading-inset);

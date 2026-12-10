@@ -1,5 +1,6 @@
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { Button, type ButtonProps } from "../button/button";
+import { ScrollArea, type ScrollAreaProps } from "../scroll-area/scroll-area";
 import styles from "./section-layout.module.css";
 
 export type SectionLayoutProps = ComponentPropsWithRef<"div"> & {
@@ -83,6 +84,14 @@ export function Section(props: SectionProps) {
       data-section-layout="section"
     />
   );
+}
+
+/** Fills the body of a height-constrained Section while its heading stays in place. */
+export function SectionScrollArea({
+  className = "",
+  ...props
+}: ScrollAreaProps) {
+  return <ScrollArea {...props} className={`${styles.scroll} ${className}`} />;
 }
 
 /** A title and optional actions with matching edge insets in a Section or TableSection. */

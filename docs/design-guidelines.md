@@ -82,6 +82,20 @@ on scroll entry. Use a top-left spatial base delay for a value's first changed
 character and bounded random delays for its remaining characters. Honor reduced
 motion through AnimatedText's shared preference handling.
 
+## Stable layout during loading
+
+Keep the position and size of sections, controls and their neighbors stable as
+data loads, refreshes, returns empty or fails. Keep headings and actions in
+place. Reserve space with placeholders that match the final layout or give a
+variable-length body a bounded slot and let its contents scroll. Put status
+and error feedback inside the same slot or in an area reserved for feedback.
+
+Size the slot for the available space and the content it needs to hold. A
+viewport or container resize can reflow the layout. Choose column thresholds
+from the minimum usable width of the relevant controls and tables. Use CSS
+grid or container queries for layouts embedded in a parent whose size can
+vary independently. See [bounded sections](section-layout.md#bounded-sections).
+
 ## Fixed-width numeric displays
 
 Use shared numeric components rather than formatting metrics independently.
