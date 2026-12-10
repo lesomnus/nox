@@ -77,6 +77,7 @@ export function Button({
   );
   return (
     <button
+      data-nox-focus-ring=""
       {...props}
       aria-busy={busy || props["aria-busy"]}
       aria-disabled={busy || props["aria-disabled"]}
@@ -159,6 +160,7 @@ export const ButtonAnchor = forwardRef<HTMLAnchorElement, ButtonAnchorProps>(
     );
     return (
       <a
+        data-nox-focus-ring=""
         {...props}
         {...sparkle.events}
         ref={ref}

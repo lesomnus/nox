@@ -18,7 +18,7 @@
   padding: 6px 10px;
   cursor: pointer;
   touch-action: manipulation;
-  transition: background-color var(--ui-button-background-duration) ease-out;
+  --nox-focus-background-duration: var(--ui-button-background-duration);
 }
 .button:not(:disabled):hover,
 .button:not(:disabled):where([aria-haspopup="menu"][aria-expanded="true"]) {
@@ -73,10 +73,10 @@
   --button-hover-background: var(--ui-button-outline-hover-background);
   --button-active-background: var(--ui-button-outline-active-background);
   /* An inset stroke keeps the label and outer dimensions identical. */
-  box-shadow: inset 0 0 0 1px var(--ui-button-outline-border);
+  --ui-control-shadow: inset 0 0 0 1px var(--ui-button-outline-border);
 }
 .button[data-variant="outline"]:not(:disabled):hover {
-  box-shadow: inset 0 0 0 1px var(--ui-button-outline-hover-border);
+  --ui-control-shadow: inset 0 0 0 1px var(--ui-button-outline-hover-border);
 }
 .button[data-effect="none"]:is(
     [data-variant="solid"],
@@ -87,10 +87,6 @@
 .button:disabled {
   opacity: 0.4;
   cursor: default;
-}
-.button:focus-visible {
-  outline: 2px solid var(--ui-shade-237);
-  outline-offset: 2px;
 }
 .button:not(:disabled):active > .button_content,
 .button[data-loading] > .button_content {
@@ -145,7 +141,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .button {
-    transition: none;
+    --nox-focus-background-duration: 0ms;
   }
   .button_content,
   .button:not(:disabled):active > .button_content,

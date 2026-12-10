@@ -1,5 +1,6 @@
 .surface {
   --search-border-width: 1px;
+  --ui-focus-ring-radius: var(--ui-dialog-radius);
   font-size: 14px;
   color: var(--ui-shade-237);
   background: var(--ui-dialog-background);
@@ -51,7 +52,6 @@
   padding: 0;
   color: var(--ui-muted);
   font: 12px/1 var(--ui-font-mono);
-  box-shadow: none;
 }
 .modes button.mode[aria-pressed="true"] {
   background: var(--ui-selected);

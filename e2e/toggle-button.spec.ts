@@ -11,11 +11,11 @@ test("toolbar toggle changes its border and icon without resizing in both themes
     await expect(button).toHaveAttribute("aria-pressed", "false");
     const before = await button.boundingBox();
     const icon = await button.locator("svg").innerHTML();
-    await expect(button).toHaveCSS("box-shadow", "none");
+    await expect(button).not.toHaveCSS("box-shadow", /1px inset/);
     await button.click();
     await expect(button).toHaveAttribute("aria-pressed", "true");
     expect(await button.boundingBox()).toEqual(before);
-    await expect(button).not.toHaveCSS("box-shadow", "none");
+    await expect(button).toHaveCSS("box-shadow", /1px inset/);
     expect(await button.locator("svg").innerHTML()).not.toBe(icon);
     await button.press("Space");
     await expect(button).toHaveAttribute("aria-pressed", "false");

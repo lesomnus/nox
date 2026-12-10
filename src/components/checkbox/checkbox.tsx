@@ -49,6 +49,7 @@ export function CheckboxIndicator({
       data-checked={checked || undefined}
       data-indeterminate={indeterminate || undefined}
       aria-hidden="true"
+      data-nox-focus-ring=""
     >
       <svg
         viewBox="0 0 18 18"

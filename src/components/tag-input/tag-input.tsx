@@ -316,6 +316,7 @@ export function TagInput({
       className={`${styles.input} ${className}`.trim()}
       ref={ref}
       data-tag-input=""
+      data-nox-focus-ring=""
       role="textbox"
       aria-label={label}
       aria-disabled={disabled || undefined}

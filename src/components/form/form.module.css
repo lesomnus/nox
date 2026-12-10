@@ -66,18 +66,7 @@
   ),
 .control > :global(.value-menu) :global(.setting-trigger) {
   border-radius: var(--ui-form-control-radius);
-  box-shadow: inset 0 0 0 1px var(--ui-form-control-border);
-}
-.control
-  > :is(
-    input,
-    textarea,
-    select,
-    [role="textbox"][aria-readonly="true"]
-  ):focus-visible,
-.control > :global(.value-menu) :global(.setting-trigger):focus-visible {
-  outline: 2px solid var(--ui-shade-160);
-  outline-offset: 2px;
+  --ui-control-shadow: inset 0 0 0 1px var(--ui-form-control-border);
 }
 .control > textarea {
   resize: vertical;

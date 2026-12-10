@@ -86,7 +86,12 @@ export function FormField({
       ) : (
         <span className={layout.term}>{content}</span>
       )}
-      <div className={`${layout.details} ${styles.control}`}>{children}</div>
+      <div
+        data-nox-form-control=""
+        className={`${layout.details} ${styles.control}`}
+      >
+        {children}
+      </div>
     </div>
   );
 }

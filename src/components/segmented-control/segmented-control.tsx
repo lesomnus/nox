@@ -52,6 +52,8 @@ export function SegmentedControl({
         <label
           key={option.value}
           className="segment"
+          data-nox-focus-ring="inset"
+          data-nox-focus-group=""
           data-muted={!!option.muted}
           title={option.label}
         >

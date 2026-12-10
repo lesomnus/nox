@@ -32,10 +32,6 @@
     transition: none;
   }
 }
-.item.item:focus-visible {
-  /* Keep the ring inside the row instead of clipping it at the scroll edges. */
-  outline-offset: -2px;
-}
 .label {
   position: relative;
   top: -1px;

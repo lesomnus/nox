@@ -1,0 +1,92 @@
+@property --nox-focus-extent {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+:root {
+  --ui-focus-ring-width: 3px;
+  --ui-focus-ring-stroke-width: 1px;
+  --ui-focus-ring-color: var(--ui-shade-237);
+  --ui-focus-ring-halo-color: color-mix(
+    in srgb,
+    var(--ui-focus-ring-color) 28%,
+    transparent
+  );
+  --ui-focus-ring-duration: 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ui-focus-ring-duration: 0ms;
+  }
+}
+
+:where(
+  [data-nox-focus-ring],
+  [data-nox-form-control]
+    > :is(
+      input:not(
+        [type="hidden"],
+        [type="checkbox"],
+        [type="radio"],
+        [type="range"]
+      ),
+      textarea,
+      select,
+      [role="textbox"][aria-readonly="true"]
+    )
+):not(:where([data-nox-focus-group] [data-nox-focus-ring="input"])) {
+  --nox-focus-extent: 0px;
+  /* The stroke covers the halo until the advancing edge extends past it. */
+  --nox-focus-shadow:
+    0 0 0 min(var(--nox-focus-extent), var(--ui-focus-ring-stroke-width))
+      var(--ui-focus-ring-color),
+    0 0 0 var(--nox-focus-extent) var(--ui-focus-ring-halo-color);
+  box-shadow:
+    var(--nox-focus-shadow), var(--ui-control-shadow, 0 0 0 transparent);
+  transition:
+    --nox-focus-extent var(--ui-focus-ring-duration) ease-out,
+    background-color var(--nox-focus-background-duration, 0ms) ease-out;
+
+  /* Leave the full ring inside surfaces that can meet a clipped edge. */
+  &:where(
+    [data-nox-focus-ring="inset"],
+    [data-menu-body] :is(button, a)[data-nox-focus-ring]
+  ) {
+    --nox-focus-outline-offset: -2px;
+    position: relative;
+    box-shadow: var(--ui-control-shadow, none);
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: var(--ui-focus-ring-width);
+      border-radius: max(
+        0.5px,
+        calc(
+          var(--ui-focus-ring-radius, var(--menu-inner-radius, 6px)) -
+            var(--ui-focus-ring-width)
+        )
+      );
+      box-shadow: var(--nox-focus-shadow);
+      pointer-events: none;
+    }
+  }
+
+  &:is(
+    :focus-visible,
+    [data-nox-focus-group]:has(> input:focus-visible),
+    [data-nox-focus-group]:has([data-nox-focus-ring="input"]:focus-visible),
+    input:is([type="checkbox"], [type="radio"]):focus-visible
+      + [data-nox-focus-ring]
+  ) {
+    --nox-focus-extent: var(--ui-focus-ring-width);
+    outline: none;
+
+    @media (forced-colors: active) {
+      outline: 2px solid Highlight;
+      outline-offset: var(--nox-focus-outline-offset, 0px);
+    }
+  }
+}

@@ -16,7 +16,7 @@
   background: var(--ui-shade-54);
   cursor: pointer;
   touch-action: manipulation;
-  transition: background 160ms ease-out;
+  --nox-focus-background-duration: 160ms;
 }
 .switch_control[data-variant="compact"] {
   --switch-thumb-travel: 12px;
@@ -52,10 +52,6 @@
 .switch_control[aria-checked="true"]:not(:disabled):hover {
   background: var(--ui-shade-237);
 }
-.switch_control:focus-visible {
-  outline: 2px solid var(--ui-shade-237);
-  outline-offset: 2px;
-}
 .switch_control:disabled {
   opacity: 0.4;
   cursor: default;
@@ -81,7 +77,9 @@
   background: var(--ui-shade-204);
 }
 @media (prefers-reduced-motion: reduce) {
-  .switch_control,
+  .switch_control {
+    --nox-focus-background-duration: 0ms;
+  }
   .thumb {
     transition: none;
   }

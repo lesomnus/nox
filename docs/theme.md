@@ -34,6 +34,19 @@ the previous root attributes and inline color scheme and removes subscriptions.
 Nox bundles Geist for prose and Geist Mono for fixed-width text. Applications
 can set `--ui-font-sans` and `--ui-font-mono` to choose their own font families.
 
+## Focus rings
+
+Controls draw a 1 px stroke with a softer halo that extends to 3 px. The
+visible edge expands outward on focus and retracts on blur. The ring appears
+immediately with reduced motion and uses the system highlight in forced colors.
+
+Custom controls can use `data-nox-focus-ring=""` on the focusable element.
+Use `data-nox-focus-ring="inset"` on a surface that would clip its ring and set
+`--ui-focus-ring-radius` to match the surface radius. Add
+`data-nox-focus-group=""` to draw the ring around a surface when its direct
+child input has keyboard focus. Use `--ui-control-shadow` for an existing
+shadow so it can be drawn together with the ring.
+
 ## Storage
 
 The default adapter stores the plain preference string in localStorage under

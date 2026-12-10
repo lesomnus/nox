@@ -30,6 +30,7 @@ export function RadioIndicator({
       className={`${styles.circle} ${styles.indicator} ${className}`}
       data-checked={checked || undefined}
       aria-hidden="true"
+      data-nox-focus-ring=""
     />
   );
 }

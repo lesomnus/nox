@@ -18,6 +18,8 @@ export function FindBar({
   return (
     <section
       role="search"
+      data-nox-focus-ring="inset"
+      data-nox-focus-group=""
       {...props}
       className={`${styles.surface} ${motion ? dialogEntranceClassName : ""} ${className}`}
       data-enter-effect={motion ? "fade" : undefined}
@@ -56,6 +58,7 @@ export function FindBarInput({
   return (
     <input
       type="search"
+      data-nox-focus-ring="input"
       autoComplete="off"
       aria-label={t("Search")}
       {...props}

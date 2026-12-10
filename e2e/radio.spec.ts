@@ -50,10 +50,11 @@ for (const theme of ["dark", "light"]) {
     await expect(spacious).toBeFocused();
     await expect(spacious).toBeChecked();
     await expect(comfortable).not.toBeChecked();
-    const outline = await spacious.evaluate(
-      (input) => getComputedStyle(input.nextElementSibling!).outlineStyle,
+    const indicator = spacious.locator("xpath=following-sibling::span");
+    await expect(indicator).toHaveCSS(
+      "box-shadow",
+      /0px 0px 0px 1px, .*0px 0px 0px 3px/,
     );
-    expect(outline).toBe("solid");
     await spacious.press("ArrowRight");
     await expect(compact).toBeFocused();
     await expect(compact).toBeChecked();

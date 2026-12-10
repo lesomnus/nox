@@ -280,6 +280,7 @@ export function SliderControl({
       aria-orientation={orientation}
       data-orientation={orientation}
       data-dragging={drag ? "" : undefined}
+      data-nox-focus-ring=""
       className={`${styles.control} ${className}`}
       style={
         {
@@ -376,6 +377,7 @@ export function SliderTick({
       {interactive ? (
         <button
           type="button"
+          data-nox-focus-ring="inset"
           className={styles.tickButton}
           aria-label={props["aria-label"] ?? props.title}
           aria-pressed={state.value === value}

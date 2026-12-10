@@ -34,15 +34,13 @@
 }
 .sectionItem.sectionItem {
   --button-background: var(--ui-section-background);
+  --ui-focus-ring-radius: var(--ui-section-radius);
   border-radius: var(--ui-section-radius);
   padding: var(--value-padding-block) var(--value-padding-inline);
   font: inherit;
 }
 .sectionItem > :global(.button-content) {
   gap: calc(2 * var(--ui-space));
-}
-.sectionItem:focus-visible {
-  outline-offset: -2px;
 }
 .sectionTrailing {
   display: inline-flex;
@@ -86,7 +84,7 @@
   --ui-form-control-border: var(--ui-color-input-dirty-border);
 }
 .value_menu[data-dirty] :global(.setting-trigger) {
-  box-shadow: inset 0 0 0 1px var(--ui-form-control-border);
+  --ui-control-shadow: inset 0 0 0 1px var(--ui-form-control-border);
 }
 /* Position against resting content geometry, not the click's press-scale
    transition. A residual icon/text offset otherwise survives reopening. */

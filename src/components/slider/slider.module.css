@@ -93,10 +93,6 @@
   cursor: default;
 }
 
-.control:focus-visible {
-  outline: 1px solid var(--ui-control-focus-border, var(--ui-shade-136));
-  outline-offset: 2px;
-}
 .control[readonly] {
   cursor: default;
 }
@@ -204,10 +200,6 @@
 }
 .tickButton:not(:disabled):hover {
   background: var(--ui-button-hover-background);
-}
-.tickButton:focus-visible {
-  outline: 1px solid var(--ui-control-focus-border);
-  outline-offset: -1px;
 }
 .tickButton:disabled {
   cursor: default;

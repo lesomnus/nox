@@ -69,11 +69,17 @@ test("row groups scroll with the menu body and skip disabled actions with horizo
   await expect(actions.nth(2)).toBeFocused();
   await actions.nth(2).press("ArrowLeft");
   await expect(actions.nth(0)).toBeFocused();
-  const outlineExtent = await actions.nth(0).evaluate((node) => {
-    const style = getComputedStyle(node);
-    return parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
-  });
-  expect(outlineExtent).toBeLessThanOrEqual(0);
+  await expect
+    .poll(() =>
+      actions.nth(0).evaluate((node) => {
+        const ring = getComputedStyle(node, "::before");
+        return { inset: ring.top, shadow: ring.boxShadow };
+      }),
+    )
+    .toMatchObject({
+      inset: "3px",
+      shadow: expect.stringMatching(/0px 0px 0px 3px$/),
+    });
   const footer = page.locator('[data-menu-fixed="footer"]');
   const viewport = menu.locator('[data-scroll-area="viewport"]');
   const before = await footer.boundingBox();

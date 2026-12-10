@@ -20,10 +20,6 @@
   border-color: var(--ui-link-button-hover-border);
   color: var(--ui-text-value);
 }
-.link:focus-visible {
-  outline: 1px solid var(--ui-muted);
-  outline-offset: var(--ui-control-inset);
-}
 .label,
 .title,
 .detail {

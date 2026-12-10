@@ -112,10 +112,9 @@
   height: var(--ui-segmented-inline-item-height);
   border-radius: calc(0.5 * var(--ui-space));
 }
-.segmented_control :global(.segment):has(input:focus-visible) {
-  outline: 2px solid var(--ui-shade-237);
-  outline-offset: -2px;
-  border-radius: 4px;
+.segmented_control :global(.segment) {
+  --ui-focus-ring-radius: 4px;
+  border-radius: var(--ui-focus-ring-radius);
 }
 .segmented_control :global(.segment):has(input:disabled) {
   opacity: 0.4;

@@ -30,6 +30,7 @@ export function Switch({
       aria-busy={pending || undefined}
       aria-disabled={pending || undefined}
       data-pending={pending || undefined}
+      data-nox-focus-ring=""
       data-variant={variant}
       disabled={disabled}
       className={styles.switch_control}

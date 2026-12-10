@@ -512,6 +512,7 @@ export function ValueMenu({
     >
       <Row
         type="button"
+        data-nox-focus-ring={variant === "compact" ? "inset" : ""}
         className="setting-trigger"
         icon={valueIcon}
         trailing={selected?.trailing}

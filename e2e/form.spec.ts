@@ -113,15 +113,12 @@ for (const theme of ["dark", "light"]) {
     await expect(name).toBeFocused();
     await name.fill("Updated workspace");
     await name.press("Tab");
-    await expect(
-      page.getByRole("textbox", { name: "State", exact: true }),
-    ).toBeFocused();
-    await expect(
-      page.getByRole("textbox", { name: "State", exact: true }),
-    ).toHaveCSS("outline-width", "2px");
-    await expect(
-      page.getByRole("textbox", { name: "State", exact: true }),
-    ).toHaveCSS("outline-offset", "2px");
+    const state = page.getByRole("textbox", { name: "State", exact: true });
+    await expect(state).toBeFocused();
+    await expect(state).toHaveCSS(
+      "box-shadow",
+      /0px 0px 0px 1px, .*0px 0px 0px 3px/,
+    );
 
     await form.evaluate((root) =>
       root.style.setProperty("--ui-form-control-radius", "16px"),

@@ -60,10 +60,6 @@
 .control:hover .input:not(:disabled) + .box {
   border-color: var(--ui-shade-160);
 }
-.input:focus-visible + .box {
-  outline: 1px solid var(--ui-shade-160);
-  outline-offset: var(--ui-control-inset);
-}
 .input:disabled {
   cursor: default;
 }

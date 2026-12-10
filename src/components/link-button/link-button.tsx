@@ -87,7 +87,11 @@ export function LinkButton(props: LinkButtonProps) {
     ...anchor
   } = props;
   return (
-    <a {...anchor} className={`${styles.link} ${className}`}>
+    <a
+      data-nox-focus-ring=""
+      {...anchor}
+      className={`${styles.link} ${className}`}
+    >
       <span className={styles.label}>{children}</span>
       {decoration}
     </a>
