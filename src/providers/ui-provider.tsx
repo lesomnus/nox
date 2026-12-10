@@ -57,6 +57,7 @@ export type UIMessage =
   | "Reconnect"
   | "Copied"
   | "Copy"
+  | "Remove tag {tag}"
   | "About {label}"
   | "Copy failed"
   | "Clipboard access failed. Use the terminal context menu to copy.";

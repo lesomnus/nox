@@ -163,6 +163,13 @@ for device codes. Typing advances the visible caret; paste, autofill, native for
 submission and keyboard editing work with one unformatted value. See
 [PIN and device codes](docs/pin-input.md) and **Components/PinInput**.
 
+`TagInput` edits text and tags on a single line. Its controlled `value` is an
+array of `TagInputItem` objects with `kind: "tag"` for removable tags and
+`kind: "text"` for draft text. Commas and Enter commit tags. The arrow keys,
+Backspace, Shift selection, and pointer selection treat each tag as one item.
+Use `tagInputValues(value)` to collect tags and any remaining draft text for
+submission. See **Components/TagInput**.
+
 `DatePicker` selects single dates, multiple dates or continuous date ranges from
 an anchored Gregorian calendar. It exchanges date-only `YYYY-MM-DD` values,
 supports controlled/uncontrolled state, native form values/reset, bounds and

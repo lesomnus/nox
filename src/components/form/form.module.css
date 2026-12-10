@@ -33,6 +33,7 @@
     input:not([type="checkbox"], [type="radio"], [type="range"]),
     textarea,
     select,
+    [data-tag-input],
     [role="textbox"][aria-readonly="true"],
     :global(.value-menu)
   ) {
