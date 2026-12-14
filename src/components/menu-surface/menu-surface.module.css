@@ -73,3 +73,12 @@
 .surface :where(button, input) {
   letter-spacing: inherit;
 }
+
+@media (max-width: 850px) {
+  .surface[data-fill-on-narrow] {
+    /* Override inline horizontal placement while keeping the trigger's vertical placement. */
+    inset-inline: 2px !important;
+    inline-size: auto !important;
+    max-inline-size: none !important;
+  }
+}

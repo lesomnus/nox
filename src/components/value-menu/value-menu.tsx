@@ -536,6 +536,7 @@ export function ValueMenu({
       {open && (
         <MenuSurface
           anchor={trigger()}
+          fillOnNarrow={(offset ?? 0) >= 0}
           ref={menu}
           id={id}
           data-variant={variant}

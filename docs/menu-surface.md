@@ -50,6 +50,11 @@ zero. Standalone MenuItem retains its fallback button radius.
 
 ## Shared surface and supported features
 
+Dropdowns fill viewports up to 850px wide with 2px of space on each side. Custom
+menus built with `MenuSurface` can use `fillOnNarrow` for the same layout. Side
+menus, custom positioning, and menus with an outside scrollbar use anchored
+widths to keep their placement and room for the scrollbar.
+
 For navigation entries, compose `MenuItemAnchor` with native link props (or a
 router link adapter). It shares MenuItem's appearance, icon/trailing slots and
 press feedback while retaining hrefs, modified clicks and open-in-new-tab.

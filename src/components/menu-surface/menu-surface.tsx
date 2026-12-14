@@ -34,11 +34,14 @@ export function snapMenuPosition(node: HTMLElement) {
 export type MenuSurfaceProps = ComponentPropsWithRef<"div"> & {
   /** Trigger whose typography, button corners and nearest open dialog the popup should use. */
   anchor: HTMLElement | null | undefined;
+  /** Fill viewport widths up to 850px with a 2px inset at each side. */
+  fillOnNarrow?: boolean;
 };
 
 /** Portaled menu appearance; callers own placement, roles and interaction. */
 export function MenuSurface({
   anchor,
+  fillOnNarrow,
   ref,
   className = "",
   style,
@@ -160,6 +163,7 @@ export function MenuSurface({
     createPortal(
       <div
         {...props}
+        data-fill-on-narrow={fillOnNarrow || undefined}
         ref={surface}
         className={`${styles.surface} ${className}`}
         style={style}

@@ -160,6 +160,7 @@ export function AnchoredMenu({
     <MenuSurface
       id={id}
       anchor={anchor}
+      fillOnNarrow={placement !== "right"}
       ref={root}
       className={`${styles.menu} ${className}`}
       role={role}

@@ -374,6 +374,9 @@ export function ActionMenu({
       {open && (
         <MenuSurface
           anchor={trigger.current?.querySelector("button")}
+          fillOnNarrow={
+            placement !== "right" && !customPosition && (offset ?? 0) >= 0
+          }
           className={`${styles.action_menu_popup} ${motion && offset === undefined ? dialogStyles.entrance : ""} action-menu-popup`}
           data-placement={placement}
           data-enter-from={direction}
