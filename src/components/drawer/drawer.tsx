@@ -13,6 +13,7 @@ import { DrawerSideContext } from "./drawer-context";
 import styles from "./drawer.module.css";
 
 export type DrawerSide = "left" | "right" | "top" | "bottom";
+export type DrawerPresentation = "drawer" | "page-sheet";
 export type DrawerPanel = {
   id: string;
   children: ReactNode;
@@ -24,6 +25,8 @@ export type DrawerProps = Omit<ComponentProps<"dialog">, "open" | "onClose"> & {
   onClose: () => void;
   /** Called after exit, or if a visible drawer is unmounted. */
   onClosed?: () => void;
+  /** A page sheet fills the viewport from the bottom and scales the page behind it. */
+  presentation?: DrawerPresentation;
   side?: DrawerSide;
   /** Numbers are pixels; CSS lengths and percentages are also supported. */
   width?: CSSProperties["width"];
@@ -87,13 +90,14 @@ export function Drawer({
   open,
   onClose,
   onClosed,
-  side = "right",
+  presentation = "drawer",
+  side: drawerSide = "right",
   width,
   height,
   align = "center",
   inset,
-  container,
-  modal = true,
+  container: drawerContainer,
+  modal: drawerModal = true,
   panels,
   activePanel,
   dismissible = true,
@@ -110,6 +114,10 @@ export function Drawer({
   onKeyDown,
   ...props
 }: DrawerProps) {
+  const pageSheet = presentation === "page-sheet";
+  const side = pageSheet ? "bottom" : drawerSide;
+  const container = pageSheet ? undefined : drawerContainer;
+  const modal = pageSheet || drawerModal;
   const dialog = useRef<HTMLDialogElement>(null);
   const backdrop = useRef<HTMLDivElement>(null);
   const outside = useRef(false);
@@ -171,6 +179,32 @@ export function Drawer({
       });
     };
   }, [visible, modal]);
+
+  useLayoutEffect(() => {
+    if (!visible || !pageSheet) return;
+    const body = document.body;
+    const origin = "--nox-page-sheet-scroll-origin";
+    const position = () => {
+      body.style.setProperty(
+        origin,
+        `${Math.max(0, window.scrollY - body.offsetTop)}px`,
+      );
+    };
+    position();
+    window.addEventListener("scroll", position, { passive: true });
+    window.addEventListener("resize", position);
+    return () => {
+      window.removeEventListener("scroll", position);
+      window.removeEventListener("resize", position);
+      if (
+        !body.querySelector(
+          ':scope > [data-drawer-presentation="page-sheet"]:modal',
+        )
+      ) {
+        body.style.removeProperty(origin);
+      }
+    };
+  }, [visible, pageSheet]);
 
   useLayoutEffect(() => {
     if (previousPanel.current === selectedPanel) return;
@@ -283,6 +317,7 @@ export function Drawer({
       tabIndex={-1}
       className={`${styles.overlay} ${className}`}
       data-drawer="root"
+      data-drawer-presentation={presentation}
       data-side={side}
       data-align={align}
       data-modal={modal}
@@ -386,6 +421,16 @@ export function Drawer({
     </dialog>,
     document.body,
   );
+}
+
+export type PageSheetProps = Omit<
+  DrawerProps,
+  "presentation" | "side" | "width" | "height" | "align" | "container" | "modal"
+>;
+
+/** A modal surface that rises from the bottom with the current page behind it. */
+export function PageSheet(props: PageSheetProps) {
+  return <Drawer {...props} presentation="page-sheet" />;
 }
 
 function DrawerFrame({

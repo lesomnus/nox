@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   Button,
   Drawer,
+  PageSheet as PageSheetSurface,
   Card,
   ScrollArea,
   StippleBackground,
@@ -163,6 +164,38 @@ export const StrictLifecycle: Story = {
       <Example {...args} />
     </StrictMode>
   ),
+};
+
+function PageSheetExample({ scrolled = false }: { scrolled?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  return (
+    <>
+      <div
+        className={styles.launcher}
+        style={
+          scrolled ? { minHeight: "180dvh", paddingTop: "65dvh" } : undefined
+        }
+      >
+        <Button onClick={() => setOpen(true)}>Open page sheet</Button>
+      </div>
+      <PageSheetSurface open={open} onClose={close} aria-label="Task activity">
+        <Card
+          fill
+          title="Task activity"
+          close={close}
+          closeLabel="Close page sheet"
+        >
+          <p>Recent activity</p>
+        </Card>
+      </PageSheetSurface>
+    </>
+  );
+}
+
+export const PageSheet: Story = { render: () => <PageSheetExample /> };
+export const ScrolledPageSheet: Story = {
+  render: () => <PageSheetExample scrolled />,
 };
 
 function PanelExample() {

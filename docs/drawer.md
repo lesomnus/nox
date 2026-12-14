@@ -63,6 +63,33 @@ when no container is supplied; explicit typography in `style` takes precedence.
 `classNames.frame` / `classNames.backdrop` customize the corresponding
 Drawer slots, and `--ui-drawer-backdrop` changes its default 22% black dimming.
 
+## Page sheet
+
+`PageSheet` slides up from the bottom and keeps a strip of the receding page
+visible at the top. It uses a viewport-sized modal dialog. Use `Card fill` for
+the sheet surface with rounded top corners and a flush bottom edge.
+
+```tsx
+import { Card, PageSheet } from "@lesomnus/nox";
+
+<PageSheet open={open} onClose={close} aria-label="Activity">
+  <Card fill title="Activity" close={close} closeLabel="Close activity">
+    {content}
+  </Card>
+</PageSheet>;
+```
+
+For a responsive surface, keep one `Drawer` and set
+`presentation={compact ? "page-sheet" : "drawer"}` using the app's breakpoint.
+Page sheet presentation fills the available frame even when the drawer or its
+panels have a width or height. It uses modal focus and dismissal, with optional
+browser history behavior handled by the caller through `open` and `onClose`.
+
+Use `--ui-page-sheet-inset`, `--ui-page-sheet-radius`, `--ui-page-sheet-duration`,
+`--ui-page-sheet-background` and `--ui-page-sheet-page-background` to match the
+sheet and the page behind it to the app's styles. Reduced motion shows the
+stacked layout immediately.
+
 ## Content and lifecycle
 
 Drawer accepts arbitrary children. Card is optional and works on its own

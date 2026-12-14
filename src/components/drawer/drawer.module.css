@@ -88,6 +88,45 @@
   width: var(--drawer-width, 100%);
   height: var(--drawer-height, 320px);
 }
+.overlay[data-drawer-presentation="page-sheet"] .positioner {
+  inset: var(
+    --drawer-inset,
+    var(--ui-page-sheet-inset, clamp(24px, 5dvh, 40px) 2px 0)
+  );
+}
+.overlay[data-drawer-presentation="page-sheet"]:modal .frame {
+  width: 100%;
+  height: 100%;
+}
+.overlay[data-drawer-presentation="page-sheet"]
+  :is(.frame, :global(.floating-card[data-drawer-card])) {
+  border-radius: var(--ui-page-sheet-radius, calc(4 * var(--ui-space)))
+    var(--ui-page-sheet-radius, calc(4 * var(--ui-space))) 0 0;
+}
+.overlay[data-drawer-presentation="page-sheet"]
+  :global(.floating-card[data-drawer-card]) {
+  --card-radius: var(--ui-page-sheet-radius, calc(4 * var(--ui-space)));
+  --card-border-width: 0px;
+  --card-background: var(--ui-page-sheet-background, var(--ui-shade-24));
+}
+:root:has(> body > .overlay[data-drawer-presentation="page-sheet"]:modal) {
+  background: var(--ui-shade-0);
+}
+body:has(> .overlay[data-drawer-presentation="page-sheet"]:modal) {
+  background-color: var(--ui-page-sheet-page-background, var(--ui-shade-17));
+  transform-origin: center var(--nox-page-sheet-scroll-origin, 0px);
+  clip-path: inset(0 round var(--nox-page-sheet-rear-radius, 0px));
+}
+body:has(
+  > .overlay[data-drawer-presentation="page-sheet"][data-closing="false"]:modal
+) {
+  translate: 0 6px;
+  scale: 0.96;
+  --nox-page-sheet-rear-radius: var(
+    --ui-page-sheet-radius,
+    calc(4 * var(--ui-space))
+  );
+}
 .overlay[data-closing="true"] .backdrop {
   animation: dim-out var(--ui-dialog-exit-duration) ease-in both;
 }
@@ -140,6 +179,32 @@
   .frame[data-closing="true"] .content:not(:has(:global([data-drawer-card]))) {
     animation-play-state: paused;
     translate: var(--drawer-exit-x, 0px) var(--drawer-exit-y, 0px);
+  }
+
+  body:has(> .overlay[data-drawer-presentation="page-sheet"]:modal),
+  .overlay[data-drawer-presentation="page-sheet"] .frame {
+    transition-property: translate, scale, clip-path;
+    transition-duration: var(--ui-page-sheet-duration, 280ms);
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .overlay[data-drawer-presentation="page-sheet"] {
+    /* The backdrop and panel opacity keep the frame mounted during the slide. */
+    --ui-dialog-exit-duration: var(--ui-page-sheet-duration, 280ms);
+    --drawer-exit-y: 0px;
+  }
+  .overlay[data-drawer-presentation="page-sheet"] .content,
+  .overlay[data-drawer-presentation="page-sheet"]
+    :global([data-drawer-card] [data-enter-effect="reveal"]) {
+    animation: none;
+  }
+  .overlay[data-drawer-presentation="page-sheet"] .frame[data-closing="true"] {
+    translate: 0 100dvh;
+  }
+  @starting-style {
+    .overlay[data-drawer-presentation="page-sheet"]
+      .frame[data-closing="false"] {
+      translate: 0 100dvh;
+    }
   }
 }
 

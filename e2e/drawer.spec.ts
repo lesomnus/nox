@@ -17,6 +17,95 @@ async function open(
   return { drawer, launch, frame: drawer.locator('[data-drawer="frame"]') };
 }
 
+test("a page sheet fills the bottom and keeps the receding page visible", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(
+    "/iframe.html?id=components-drawer--page-sheet&viewMode=story",
+  );
+  const launch = page.getByRole("button", { name: "Open page sheet" });
+  await launch.click();
+  const sheet = page.getByRole("dialog", { name: "Task activity" });
+  const card = sheet.locator("[data-drawer-card]");
+  await expect(sheet).toHaveAttribute("data-side", "bottom");
+  await expect(sheet).toHaveAttribute("data-modal", "true");
+  expect(await sheet.boundingBox()).toEqual({
+    x: 0,
+    y: 0,
+    width: 390,
+    height: 844,
+  });
+  expect(await card.boundingBox()).toEqual({
+    x: 2,
+    y: 40,
+    width: 386,
+    height: 804,
+  });
+  await expect(card).toHaveCSS("border-top-width", "0px");
+  await expect(card).toHaveCSS("border-bottom-left-radius", "0px");
+  await expect(card).toHaveCSS("border-top-left-radius", "16px");
+  await expect(page.locator("body")).toHaveCSS("scale", "0.96");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator("body")).toHaveCSS("scale", "none");
+  await expect(launch).toBeFocused();
+});
+
+test("a page sheet keeps the current scroll position and slides as one surface", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(
+    "/iframe.html?id=components-drawer--scrolled-page-sheet&viewMode=story",
+  );
+  const launch = page.getByRole("button", { name: "Open page sheet" });
+  await expect(launch).toBeVisible();
+  const scroll = await launch.evaluate((node) => {
+    document.documentElement.style.setProperty(
+      "--ui-page-sheet-duration",
+      "750ms",
+    );
+    window.scrollTo(
+      0,
+      scrollY + node.getBoundingClientRect().top - innerHeight / 2,
+    );
+    return scrollY;
+  });
+  expect(scroll).toBeGreaterThan(0);
+  const before = (await launch.boundingBox())!;
+  await launch.click();
+  const sheet = page.getByRole("dialog", { name: "Task activity" });
+  const frame = page.locator(
+    '[data-drawer-presentation="page-sheet"] [data-drawer="frame"]',
+  );
+  await expect
+    .poll(async () =>
+      frame.evaluate((node) =>
+        node
+          .getAnimations()
+          .some(
+            (animation) =>
+              animation instanceof CSSTransition &&
+              animation.transitionProperty === "translate",
+          ),
+      ),
+    )
+    .toBe(true);
+  await expect.poll(async () => (await frame.boundingBox())?.y).toBe(40);
+  expect(await page.evaluate(() => scrollY)).toBe(scroll);
+  expect((await launch.boundingBox())?.y).toBeCloseTo(before.y * 0.96 + 6, 0);
+  await page.keyboard.press("Escape");
+  await expect(frame).toHaveAttribute("data-closing", "true");
+  await expect
+    .poll(async () => (await frame.boundingBox())?.y ?? 844)
+    .toBeGreaterThan(40);
+  await expect(sheet).toHaveCount(0);
+  expect(await page.evaluate(() => scrollY)).toBe(scroll);
+});
+
 for (const [name, side, width, height] of [
   ["default", "right", 420, undefined],
   ["left", "left", 340, 300],

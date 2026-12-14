@@ -207,9 +207,9 @@ bodies in place across loading, empty, error and loaded states.
 InkSparkle, press, disabled and keyboard behavior.
 
 `Drawer` places an independently sized surface near any viewport or container
-edge. Compose `Card` for the rounded cxz task-detail card, or supply a
-different surface. See [drawers](docs/drawer.md), **Components/Drawer** and
-**Components/Card**.
+edge. `PageSheet` uses a viewport modal that slides up while leaving a strip of
+the receding page visible. See [drawers and page sheets](docs/drawer.md),
+**Components/Drawer** and **Components/Card**.
 
 `PrefixValueMenu` combines leading text, an icon or another React node with a
 compact `ValueMenu` and a shared hover, focus and open background. Its `prefix`
