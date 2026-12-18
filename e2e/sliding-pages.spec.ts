@@ -114,7 +114,7 @@ test("the first page opens at full height inside a dialog", async ({
   const heights = await page
     .getByRole("button", { name: "Open wizard" })
     .evaluate(async (button) => {
-      button.click();
+      (button as HTMLButtonElement).click();
       const samples: number[] = [];
       for (let frame = 0; frame < 4; frame++) {
         await new Promise(requestAnimationFrame);
@@ -128,6 +128,48 @@ test("the first page opens at full height inside a dialog", async ({
   expect(heights.length).toBeGreaterThan(0);
   expect(heights.every((height) => height === 72)).toBe(true);
   await settled(viewport(page));
+});
+
+test("browser history follows wizard steps and resumes normal Back after dismissal", async ({
+  page,
+}) => {
+  const story =
+    "/iframe.html?id=components-slidingpages--in-dialog&viewMode=story";
+  const previous = `${story}&previous=1`;
+  const wizard = page.getByRole("dialog", { name: "Wizard", exact: true });
+  const openWizard = async () => {
+    await page.goto(story);
+    await page.getByRole("button", { name: "Open wizard" }).click();
+  };
+  const next = () =>
+    wizard.getByRole("button", { name: "Next", exact: true }).click();
+  const back = () =>
+    wizard.getByRole("button", { name: "Back", exact: true }).click();
+
+  await page.goto(previous);
+  await openWizard();
+  await next();
+  await next();
+  await expect(viewport(page)).toHaveAttribute("data-value", "third");
+  await expect(page).toHaveURL(story);
+  await back();
+  await expect(viewport(page)).toHaveAttribute("data-value", "second");
+  await page.goBack();
+  await expect(viewport(page)).toHaveAttribute("data-value", "first");
+  await page.goForward();
+  await expect(viewport(page)).toHaveAttribute("data-value", "second");
+  await page.goBack();
+  await expect(viewport(page)).toHaveAttribute("data-value", "first");
+  await page.goBack();
+  await expect(page).toHaveURL(previous);
+
+  await openWizard();
+  await next();
+  await next();
+  await page.keyboard.press("Escape");
+  await expect(wizard).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(previous);
 });
 
 test("auto size animates both axes, retargets rapid jumps and constrains pages after parent resize", async ({

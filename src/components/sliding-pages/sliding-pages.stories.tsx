@@ -247,14 +247,25 @@ function DialogExample() {
   const [value, setValue] = useState("first");
   return (
     <>
-      <Button onClick={() => setOpen(true)}>Open wizard</Button>
+      <Button
+        onClick={() => {
+          setValue("first");
+          setOpen(true);
+        }}
+      >
+        Open wizard
+      </Button>
       <Dialog open={open} onClose={() => setOpen(false)} aria-label="Wizard">
-        <SlidingPages value={value}>
+        <SlidingPages value={value} onValueChange={setValue}>
           <SlidingPage value="first" style={{ height: 72 }}>
             <Button onClick={() => setValue("second")}>Next</Button>
           </SlidingPage>
           <SlidingPage value="second" style={{ height: 160 }}>
             <Button onClick={() => setValue("first")}>Back</Button>
+            <Button onClick={() => setValue("third")}>Next</Button>
+          </SlidingPage>
+          <SlidingPage value="third" style={{ height: 200 }}>
+            <Button onClick={() => setValue("second")}>Back</Button>
           </SlidingPage>
         </SlidingPages>
       </Dialog>

@@ -14,7 +14,13 @@ import {
   type ReactElement,
   type RefObject,
 } from "react";
+import {
+  useSlidingPagesHistory,
+  type SlidingPagesHistory,
+} from "./sliding-pages-history";
 import styles from "./sliding-pages.module.css";
+
+export type { SlidingPagesHistory } from "./sliding-pages-history";
 
 export type SlidingPageProps = ComponentProps<"div"> & {
   value: string;
@@ -23,6 +29,10 @@ export type SlidingPageProps = ComponentProps<"div"> & {
 };
 export type SlidingPagesProps = Omit<ComponentProps<"div">, "children"> & {
   value: string;
+  /** Receives step changes from browser Back and Forward. */
+  onValueChange?: (value: string) => void;
+  /** Defaults to the viewport's browser history. */
+  history?: SlidingPagesHistory;
   children: ReactElement<SlidingPageProps> | ReactElement<SlidingPageProps>[];
   /** none requires a caller-sized viewport; height keeps its available width. */
   resize?: "none" | "height" | "both";
@@ -41,6 +51,8 @@ const Context = createContext<PagesContext | null>(null);
 /** A controlled, clipped page viewport. Navigation and validation belong to the host. */
 export function SlidingPages({
   value,
+  onValueChange,
+  history,
   children,
   resize = "height",
   orientation = "horizontal",
@@ -69,6 +81,7 @@ export function SlidingPages({
     null,
   );
   useImperativeHandle(ref, () => root.current!, []);
+  useSlidingPagesHistory(root, value, onValueChange, history);
   const register = useCallback((key: string, node: HTMLDivElement | null) => {
     if (node) nodes.current.set(key, node);
     else nodes.current.delete(key);

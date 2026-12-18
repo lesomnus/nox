@@ -13,7 +13,7 @@ import "@lesomnus/nox/styles.css";
 function Setup() {
   const [step, setStep] = useState("profile");
   return (
-    <SlidingPages value={step} resize="height" aria-label="Setup">
+    <SlidingPages value={step} onValueChange={setStep} resize="height" aria-label="Setup">
       <SlidingPage value="profile" aria-label="Profile">
         <label>
           Name <input name="name" />
@@ -29,6 +29,20 @@ function Setup() {
 }
 ```
 
+## Browser history
+
+Pair `value` with `onValueChange` for a navigable flow. Advancing records the step
+at the current URL. Browser Back and Forward request the matching value through
+`onValueChange`. Returning to a previously visited step through the host's Back
+button rewinds the same entries. Back from the starting step leaves the page
+as usual. Closing the containing dialog or unmounting the viewport rewinds to
+the entry where the flow began so Back resumes normal navigation.
+
+The default uses the viewport's browser history. Apps with their own router
+can pass its compatible history object as `history` so it sees the same entries.
+Render-only uses, such as a calendar displaying the selected month, can supply
+`value` alone.
+
 ## Viewport sizing
 
 - `resize="none"`: supply the viewport height with CSS or style. Width and
@@ -43,9 +57,9 @@ function Setup() {
 
 Content resizing, text wrapping, loaded images and validation messages are
 measured with ResizeObserver. Put page spacing on SlidingPage rather than on
-the viewport. SlidingPages supplies no card, background, radius or navigation;
-compose those with the host's existing surface. Its ref points to the viewport;
-a SlidingPage ref points to that page's div.
+the viewport. Compose the surface and navigation controls in the host.
+The SlidingPages ref points to the viewport. A SlidingPage ref points to
+that page's div.
 Measurements use layout dimensions, so a containing dialog's entrance scale
 does not distort the viewport's target size.
 
