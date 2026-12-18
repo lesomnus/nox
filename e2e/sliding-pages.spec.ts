@@ -105,6 +105,31 @@ test("auto height interpolates between measured sizes and follows changes inside
   expect(Math.abs((await bounds(root)).height - compact)).toBeLessThan(1);
 });
 
+test("the first page opens at full height inside a dialog", async ({
+  page,
+}) => {
+  await page.goto(
+    "/iframe.html?id=components-slidingpages--in-dialog&viewMode=story",
+  );
+  const heights = await page
+    .getByRole("button", { name: "Open wizard" })
+    .evaluate(async (button) => {
+      button.click();
+      const samples: number[] = [];
+      for (let frame = 0; frame < 4; frame++) {
+        await new Promise(requestAnimationFrame);
+        const root = document.querySelector(
+          "dialog[open] [data-sliding-pages]",
+        );
+        if (root) samples.push(parseFloat(getComputedStyle(root).height));
+      }
+      return samples;
+    });
+  expect(heights.length).toBeGreaterThan(0);
+  expect(heights.every((height) => height === 72)).toBe(true);
+  await settled(viewport(page));
+});
+
 test("auto size animates both axes, retargets rapid jumps and constrains pages after parent resize", async ({
   page,
 }) => {

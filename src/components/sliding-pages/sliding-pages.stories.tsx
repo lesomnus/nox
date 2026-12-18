@@ -2,6 +2,7 @@ import { StrictMode, useRef, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   Button,
+  Dialog,
   SlidingPage,
   SlidingPages,
   type SlidingPagesProps,
@@ -241,6 +242,26 @@ type Story = StoryObj<typeof meta>;
 
 export const FixedViewport: Story = {};
 export const AutoHeight: Story = { args: { resize: "height", style: {} } };
+function DialogExample() {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("first");
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Open wizard</Button>
+      <Dialog open={open} onClose={() => setOpen(false)} aria-label="Wizard">
+        <SlidingPages value={value}>
+          <SlidingPage value="first" style={{ height: 72 }}>
+            <Button onClick={() => setValue("second")}>Next</Button>
+          </SlidingPage>
+          <SlidingPage value="second" style={{ height: 160 }}>
+            <Button onClick={() => setValue("first")}>Back</Button>
+          </SlidingPage>
+        </SlidingPages>
+      </Dialog>
+    </>
+  );
+}
+export const InDialog: Story = { render: () => <DialogExample /> };
 export const AutoSize: Story = { args: { resize: "both", style: {} } };
 export const Vertical: Story = { args: { orientation: "vertical" } };
 export const RightToLeft: Story = { args: { dir: "rtl" } };

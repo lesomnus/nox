@@ -86,6 +86,9 @@ export function SlidingPages({
     let parentWidth = -1;
     const number = (text: string) => parseFloat(text) || 0;
     const measure = () => {
+      // A closed dialog or hidden ancestor has no layout to use as a starting size.
+      if (page.getClientRects().length === 0) return;
+
       const css = getComputedStyle(viewport);
       const chromeWidth =
         number(css.paddingLeft) +
