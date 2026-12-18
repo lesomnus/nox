@@ -177,6 +177,8 @@ export function Dialog({
           open &&
           event.target === event.currentTarget &&
           beyond(event.currentTarget, event.clientX, event.clientY);
+        // Keep focus in the modal until the backdrop click starts its exit.
+        if (outside.current && dismissible) event.preventDefault();
       }}
       onClick={(event) => {
         onClick?.(event);

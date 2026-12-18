@@ -12,6 +12,12 @@
 .dialog[data-closing="true"]::backdrop {
   animation: backdrop-exit var(--ui-dialog-exit-duration) ease-in both;
 }
+.dialog[data-closing="true"] > .fade_with_dialog {
+  animation: backdrop-exit var(--ui-dialog-exit-duration) ease-in both;
+}
+.dialog[data-closing="true"] > .fade_with_dialog .entrance {
+  animation-play-state: paused;
+}
 .appearance {
   background: var(--ui-dialog-background);
   -webkit-backdrop-filter: blur(var(--ui-dialog-blur));
@@ -220,6 +226,7 @@
   .entrance,
   .dialog::backdrop,
   .dialog[data-closing="true"]::backdrop,
+  .dialog[data-closing="true"] > .fade_with_dialog,
   .surface[data-closing="true"] {
     animation: none;
   }

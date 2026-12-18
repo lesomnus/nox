@@ -106,6 +106,40 @@ test("exit keeps the native modal until surface and backdrop finish, then restor
   await expect(page.getByRole("status")).toHaveText("Completed closes: 1");
 });
 
+test("a value menu stays in place and fades with a backdrop-dismissed dialog", async ({
+  page,
+}) => {
+  await page.goto(story("closing-motion"));
+  const launch = page.getByRole("button", { name: "Open dialog", exact: true });
+  await launch.click();
+  const dialog = page.locator("dialog");
+  await dialog.evaluate((node) =>
+    node.style.setProperty("--ui-dialog-exit-duration", "2s"),
+  );
+  await dialog.getByRole("combobox", { name: "Provider" }).click();
+  const menu = dialog.locator(".setting-menu");
+  await expect(menu).toHaveCSS("opacity", "1");
+  const before = await menu.boundingBox();
+  expect(before).not.toBeNull();
+
+  await page.mouse.move(1, 1);
+  await page.mouse.down();
+  await expect(menu).toBeVisible();
+  await page.mouse.up();
+  await expect(dialog).toHaveAttribute("data-closing", "true");
+  const opacity = await menu.evaluate((node) => {
+    const [exit] = node.getAnimations();
+    exit.pause();
+    exit.currentTime = 1000;
+    return Number(getComputedStyle(node).opacity);
+  });
+  expect(await menu.boundingBox()).toEqual(before);
+  expect(opacity).toBeGreaterThan(0);
+  expect(opacity).toBeLessThan(1);
+  await expect(dialog).toHaveCount(0);
+  await expect(launch).toBeFocused();
+});
+
 test("reopening cancels pending exit cleanup and reduced motion skips the exit", async ({
   page,
 }) => {

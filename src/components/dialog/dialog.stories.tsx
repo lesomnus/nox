@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
   ScrollArea,
+  ValueMenu,
 } from "@lesomnus/nox";
 import styles from "./dialog.stories.module.css";
 
@@ -85,6 +86,7 @@ export const ClosingMotion: Story = {
   render: function ClosingMotion(args) {
     const [open, setOpen] = useState(false);
     const [closed, setClosed] = useState(0);
+    const [provider, setProvider] = useState("google");
     return (
       <>
         <Button onClick={() => setOpen(true)}>Open dialog</Button>
@@ -101,6 +103,15 @@ export const ClosingMotion: Story = {
           <DialogBody>
             The surface and backdrop fade out together. The page stays modal
             until the animation finishes, then focus returns to the opener.
+            <ValueMenu
+              label="Provider"
+              value={provider}
+              choose={setProvider}
+              options={[
+                { value: "google", label: "Google" },
+                { value: "github", label: "GitHub" },
+              ]}
+            />
           </DialogBody>
           <DialogFooter>
             <Button onClick={() => setOpen(false)}>Close</Button>

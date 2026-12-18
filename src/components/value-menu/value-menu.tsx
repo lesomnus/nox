@@ -208,7 +208,10 @@ export function ValueMenu({
     setQueryEdited(false);
     setOpen(true);
   }
+  const closingDialog = () =>
+    root.current?.closest('dialog.dialog[data-closing="true"]');
   function close(restore = false) {
+    if (closingDialog()) return;
     action.clear();
     setOpen(false);
     setItemAligned(false);
@@ -218,7 +221,7 @@ export function ValueMenu({
   useLayoutEffect(() => {
     if (!open || !root.current || !menu.current) return;
     const position = () => {
-      if (!root.current || !menu.current) return;
+      if (!root.current || !menu.current || closingDialog()) return;
       if (alignItem && trigger()) {
         setItemAligned(
           positionSelectedMenu(menu.current, trigger()!, minMenuWidth),
@@ -336,7 +339,7 @@ export function ValueMenu({
     optionColumns,
   ]);
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!open || closingDialog()) return;
     if (searchable) {
       search.current?.focus({ preventScroll: true });
     } else {
@@ -361,6 +364,12 @@ export function ValueMenu({
   useEffect(() => {
     if (!open) return;
     const outside = (e: PointerEvent) => {
+      // Dialog reserves a backdrop press for its own click-to-dismiss.
+      if (
+        e.defaultPrevented &&
+        e.target === root.current?.closest("dialog.dialog")
+      )
+        return;
       if (
         !root.current?.contains(e.target as Node) &&
         !menu.current?.contains(e.target as Node) &&
@@ -544,7 +553,7 @@ export function ValueMenu({
           data-searchable={searchable}
           data-scrollbar-offset={offset}
           data-align-item-with-trigger={alignItem || undefined}
-          className={`${styles.setting_menu} ${dialogStyles.entrance} setting-menu ${!alignItem && up ? "opens-up" : ""} ${menuClassName}`}
+          className={`${styles.setting_menu} ${dialogStyles.entrance} ${dialogStyles.fade_with_dialog} setting-menu ${!alignItem && up ? "opens-up" : ""} ${menuClassName}`}
           data-enter-effect={itemAligned ? "anchored" : "fade"}
           onPointerDownCapture={(event) => {
             // Non-interactive rows must not blur the focused option/search field.
