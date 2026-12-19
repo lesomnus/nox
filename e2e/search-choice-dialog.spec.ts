@@ -17,12 +17,15 @@ test("search dialog has stable geometry, skips disabled results and restores rec
       (node) => getComputedStyle(node, "::before").content,
     ),
   ).toBe("none");
-  await expect(input).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const controls = input.locator("..");
+  await expect(controls.locator(":scope > svg")).toBeVisible();
+  await expect(input).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(controls).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const border = await surface.evaluate(
     (node) => getComputedStyle(node).borderColor,
   );
   await input.blur();
-  await expect(input).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(controls).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(surface).toHaveCSS("border-color", border);
   await input.focus();
   await expect(dialog.getByRole("option")).toHaveCount(0);

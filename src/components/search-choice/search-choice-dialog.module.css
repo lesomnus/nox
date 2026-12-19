@@ -16,16 +16,13 @@ dialog:has(.picker) {
 .picker:focus-within {
   border-color: var(--ui-shade-54);
 }
-.picker .input {
-  margin-inline-start: calc(-1 * var(--ui-space));
-  padding-inline: var(--ui-space);
-  border-radius: var(--menu-inner-radius);
-}
-.picker .input:focus {
+.controls:has(input:focus) {
+  border-radius: calc(var(--ui-dialog-radius) - var(--search-border-width))
+    calc(var(--ui-dialog-radius) - var(--search-border-width)) 0 0;
   background-color: var(--ui-shade-36);
 }
 @media (forced-colors: active) {
-  .picker .input:focus-visible {
+  .controls input:focus-visible {
     outline: 2px solid Highlight;
   }
 }
