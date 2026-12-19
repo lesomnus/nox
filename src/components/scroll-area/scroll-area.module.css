@@ -5,6 +5,8 @@
 .area {
   position: relative;
   isolation: isolate;
+  --scrollbar-horizontal-inset: initial;
+  --ui-scroll-area-content-inset: 0px;
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -32,10 +34,10 @@
 .area .viewport {
   border-radius: inherit;
 }
-.area[data-scrollbar-offset] .rail {
+.area[data-scrollbar-offset] > .rail {
   right: calc(var(--scrollbar-offset) - var(--ui-scroll-area-hit-size) / 2);
 }
-.area[data-scrollbar-offset] .horizontalRail {
+.area[data-scrollbar-offset] > .horizontalRail {
   bottom: calc(var(--scrollbar-offset) - var(--ui-scroll-area-hit-size) / 2);
 }
 .area .topFade {
@@ -67,23 +69,23 @@
   display: flow-root;
   padding-right: var(--ui-scroll-area-content-inset);
 }
-.area[data-scrollbar-side="left"] .content {
+.area[data-scrollbar-side="left"] > .viewport > .content {
   padding-left: var(--ui-scroll-area-content-inset);
   padding-right: 0;
 }
-.area[data-scrollbar-side="left"] .rail {
+.area[data-scrollbar-side="left"] > .rail {
   right: auto;
   left: var(--ui-scroll-area-rail-offset);
 }
-.area[data-scrollbar-side="left"][data-scrollbar-offset] .rail {
+.area[data-scrollbar-side="left"][data-scrollbar-offset] > .rail {
   left: calc(var(--scrollbar-offset) - var(--ui-scroll-area-hit-size) / 2);
 }
-.area[data-horizontal-overflow] .viewport {
+.area[data-horizontal-overflow] > .viewport {
   height: calc(
     100% - var(--scrollbar-horizontal-inset, var(--ui-scroll-area-hit-size))
   );
 }
-.area[data-horizontal-scrollbar] .content {
+.area[data-horizontal-scrollbar] > .viewport > .content {
   min-width: fit-content;
 }
 .horizontalRail {
@@ -152,7 +154,7 @@
   outline-offset: -2px;
   border-radius: var(--ui-scroll-area-handle-radius);
 }
-.area[data-horizontal-overflow] .bottomFade {
+.area[data-horizontal-overflow] > .bottomFade {
   bottom: var(--scrollbar-horizontal-inset, var(--ui-scroll-area-hit-size));
 }
 .rail {
