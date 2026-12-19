@@ -163,11 +163,10 @@ export function SearchChoiceList<T extends ValueOption>({
       aria-label={t("{label} choices", { label })}
       aria-busy={!!pending}
     >
-      <FindBarControls>
+      <FindBarControls className={styles.controls}>
         <FindBarIcon />
         <FindBarInput
           ref={inputRef}
-          className={styles.input}
           type="text"
           inputMode="search"
           role="combobox"
