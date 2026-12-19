@@ -5,6 +5,8 @@ export default defineConfig({
     lib: {
       entry: {
         index: "src/index.ts",
+        "icons/index": "src/icons/index.tsx",
+        "icons/semantic": "src/icons/semantic.ts",
         editor: "src/editor/index.ts",
         terminal: "src/terminal/index.ts",
       },

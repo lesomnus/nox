@@ -1,3 +1,4 @@
+import { MoreIcon } from "../../icons/semantic";
 import styles from "./action-menu.module.css";
 import dialogStyles from "../dialog-surface/dialog-surface.module.css";
 import {
@@ -357,19 +358,7 @@ export function ActionMenu({
           }
         }}
       >
-        {triggerContent ?? (
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 18 18"
-            aria-hidden="true"
-            fill="currentColor"
-          >
-            <circle cx="4" cy="9" r="1.5" />
-            <circle cx="9" cy="9" r="1.5" />
-            <circle cx="14" cy="9" r="1.5" />
-          </svg>
-        )}
+        {triggerContent ?? <MoreIcon size={18} />}
       </Button>
       {open && (
         <MenuSurface

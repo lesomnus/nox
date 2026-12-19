@@ -68,6 +68,9 @@ try {
   await writeFile(
     join(temporary, "main.tsx"),
     `
+    import { AddIcon } from "@lesomnus/nox/icons/semantic";
+    import { PlusIcon } from "@lesomnus/nox/icons";
+    if (AddIcon !== PlusIcon) throw new Error("Unexpected AddIcon mapping");
     import { createRoot } from "react-dom/client";
     import { ActionError, useAsyncAction, type ActionErrorProps, type AsyncActionState } from "@lesomnus/nox";
     const feedback: ActionErrorProps = {id: "save-error", title: "Save failed", anchor: null, placement: "top-start", highlightTrigger: false, onDismiss: () => {}, showRetry: true, onRetry: () => {}, pending: false, children: "Could not save"};
