@@ -1,3 +1,4 @@
+import { SearchIcon } from "../../icons/semantic";
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import { useUI } from "../../providers/ui-provider";
 import { Button } from "../button/button";
@@ -33,22 +34,7 @@ export function FindBarControls({
   return <div {...props} className={`${styles.controls} ${className}`} />;
 }
 export function FindBarIcon() {
-  return (
-    <svg
-      className={styles.icon}
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <circle cx="10.5" cy="10.5" r="6.5" />
-      <path d="m16 16 5 5" />
-    </svg>
-  );
+  return <SearchIcon className={styles.icon} />;
 }
 export function FindBarInput({
   className = "",

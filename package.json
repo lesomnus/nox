@@ -43,6 +43,24 @@
       "types": "./dist/editor/index.d.ts",
       "import": "./dist/editor.js",
       "default": "./dist/editor.js"
+    },
+    "./icons": {
+      "nox-source": {
+        "types": "./src/icons/index.tsx",
+        "default": "./src/icons/index.tsx"
+      },
+      "types": "./dist/icons/index.d.ts",
+      "import": "./dist/icons/index.js",
+      "default": "./dist/icons/index.js"
+    },
+    "./icons/semantic": {
+      "nox-source": {
+        "types": "./src/icons/semantic.ts",
+        "default": "./src/icons/semantic.ts"
+      },
+      "types": "./dist/icons/semantic.d.ts",
+      "import": "./dist/icons/semantic.js",
+      "default": "./dist/icons/semantic.js"
     }
   },
   "scripts": {

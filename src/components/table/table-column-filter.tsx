@@ -1,3 +1,4 @@
+import { FilterIcon } from "../../icons/semantic";
 import { useState } from "react";
 import { useUI } from "../../providers/ui-provider";
 import { Button, type ButtonProps } from "../button/button";
@@ -36,18 +37,7 @@ export function TableFilterButton({
       className={`${styles.trigger} ${className}`}
     >
       {label}
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 16 16"
-        fill={active ? "currentColor" : "none"}
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M2 3h12L9.5 8v4l-3 1V8z" />
-      </svg>
+      <FilterIcon size={14} fill={active ? "currentColor" : "none"} />
     </Button>
   );
 }

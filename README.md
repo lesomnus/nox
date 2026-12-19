@@ -8,6 +8,23 @@ Package: `@lesomnus/nox` · Repository: [lesomnus/nox](https://github.com/lesomn
 
 [Browse Storybook](https://lesomnus.github.io/nox/)
 
+Use semantic icons for actions and shape names for illustrations.
+The two entry points export the same SVG components.
+
+```tsx
+import { AddIcon } from "@lesomnus/nox/icons/semantic";
+import { PlusIcon } from "@lesomnus/nox/icons";
+
+<button aria-label="Add member">
+  <AddIcon />
+</button>;
+```
+
+See **Icons** in Storybook for the mapping. Icons inherit the text color and
+default to 16 pixels. Set `size` or pass SVG attributes to override their
+appearance. Label icon buttons on the button. For a standalone image,
+pass `aria-label` or `aria-labelledby` to the icon.
+
 For recoverable event handlers, see [handler failures](docs/handler-failures.md):
 `useAsyncAction`, `ActionError` and the shared Patterns/HandlerFailures recipes.
 
