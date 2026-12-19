@@ -186,6 +186,10 @@ from a fixed center outside its left edge. The bordered variant uses the shared
 narrow control inset. Value, timing and animation state belong to the host.
 See [progress indicators](docs/progress.md) and **Components/Progress**.
 
+`PageTransition` fades and shifts a page region while its toolbar stays in place.
+Use React state or provide transition types to your router. See
+[page transitions](docs/page-transition.md) and **Components/PageTransition**.
+
 `SlidingPages` and `SlidingPage` keep a multi-step form inside one clipped
 viewport. Control the active value, preserve page drafts and choose fixed size,
 animated height or animated width and height. They support directional slides,
