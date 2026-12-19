@@ -31,7 +31,14 @@ export type SearchChoiceListProps<T extends ValueOption = ValueOption> = {
   disabled?: boolean;
   loading?: boolean;
   unavailable?: string | undefined;
-  actions?: ReactNode;
+  /** Render a submit button that follows the same selection as Enter. */
+  actions?:
+    | ReactNode
+    | ((controls: {
+        submit(): void;
+        canSubmit: boolean;
+        pending: boolean;
+      }) => ReactNode);
   onChoose(option: T): void | Promise<unknown>;
   onEmptySubmit?(query: string): void;
   onError?(error: unknown, anchor: HTMLElement): void;
@@ -107,6 +114,8 @@ export function SearchChoiceList<T extends ValueOption>({
 }: SearchChoiceListProps<T>) {
   const { t } = useUI();
   const id = useId();
+  const localInput = useRef<HTMLInputElement>(null);
+  const input = inputRef ?? localInput;
   const [localQuery, setQuery] = useState("");
   const query = search?.query ?? localQuery;
   const stored = useRecentChoices(history ? undefined : historyKey);
@@ -156,6 +165,12 @@ export function SearchChoiceList<T extends ValueOption>({
       setSaving(false);
     }
   }
+  const target = selectable[Math.max(0, index)];
+  function submit(anchor: HTMLElement) {
+    if (pending || disabled) return;
+    if (target) void choose(target, anchor);
+    else if (!loading && term) onEmptySubmit?.(query);
+  }
   return (
     <FindBar
       className={styles.picker}
@@ -166,7 +181,7 @@ export function SearchChoiceList<T extends ValueOption>({
       <FindBarControls className={styles.controls}>
         <FindBarIcon />
         <FindBarInput
-          ref={inputRef}
+          ref={input}
           type="text"
           inputMode="search"
           role="combobox"
@@ -191,9 +206,7 @@ export function SearchChoiceList<T extends ValueOption>({
             if (pending || disabled || event.nativeEvent.isComposing) return;
             if (event.key === "Enter") {
               event.preventDefault();
-              const option = selectable[Math.max(0, index)];
-              if (option) void choose(option, event.currentTarget);
-              else if (!loading && term) onEmptySubmit?.(query);
+              submit(event.currentTarget);
               return;
             }
             if (
@@ -215,7 +228,19 @@ export function SearchChoiceList<T extends ValueOption>({
               ?.scrollIntoView({ block: "nearest" });
           }}
         />
-        {actions}
+        {typeof actions === "function"
+          ? actions({
+              submit: () => {
+                if (input.current) submit(input.current);
+              },
+              canSubmit:
+                !pending &&
+                !disabled &&
+                !!term &&
+                !!(target || (!loading && onEmptySubmit)),
+              pending: !!pending,
+            })
+          : actions}
       </FindBarControls>
       <MenuScrollArea
         id={id}

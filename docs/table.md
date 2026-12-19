@@ -150,3 +150,38 @@ Use positive lift magnitudes. The theme direction handles light mode. The table
 derives its hover surfaces from the control's `--button-background` and the table
 tokens. **Components/Table → Row Aware Buttons** shows the default and custom
 base colors.
+
+## Searchable column filters
+
+Place `TableColumnFilter` in a `TableHead`. Keep the selected value in the
+application and use it to filter rows or query the server. An empty string
+clears the filter. The trigger fills its funnel icon while a value is active.
+
+```tsx
+const [owner, setOwner] = useState("");
+const visible = rows.filter((row) => !owner || row.ownerId === owner);
+
+<TableHead>
+  <TableColumnFilter
+    label="Owner"
+    value={owner}
+    options={owners.map(({ id, name }) => ({ value: id, label: name }))}
+    onChange={setOwner}
+    historyKey="projects.owners"
+  />
+</TableHead>;
+```
+
+The dialog shows recent choices before typing. Omit `historyKey` to keep
+history in memory for the lifetime of the component. Scope persisted keys
+to the current user and workspace. Apply and Enter use the highlighted
+option or the first enabled match. Escape dismisses without changing the value.
+
+For remote search, pass `search={{ query, onQueryChange, results }}` and supply
+recent options in `options`. Reset the query in `onClosed`. The application
+owns validation, URL state and data fetching. See [SearchChoice](search-choice.md).
+
+Use `TableFilterButton` with `label`, `active` and `onClick` for a custom
+picker. If changing a filter remounts the table, keep a controlled
+`TableColumnFilterDialog` outside the table and pass `open`, `onClose` and
+the same filter props. This lets the dialog finish closing independently.
