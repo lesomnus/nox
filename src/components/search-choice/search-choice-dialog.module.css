@@ -1,0 +1,42 @@
+dialog:has(.picker) {
+  width: min(320px, calc(100vw - 4 * var(--ui-space)));
+}
+.picker {
+  --menu-inner-radius: max(
+    0px,
+    calc(
+      var(--ui-dialog-radius) - var(--search-border-width) -
+        var(--ui-control-inset)
+    )
+  );
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  block-size: min(280px, 70dvh);
+}
+.picker .results {
+  height: 100%;
+  max-height: none;
+  overflow-x: hidden;
+  clip-path: inset(
+    0 round 0 0
+      max(0px, calc(var(--ui-dialog-radius) - var(--search-border-width)))
+      max(0px, calc(var(--ui-dialog-radius) - var(--search-border-width)))
+  );
+}
+.results > [data-scroll-area="content"] {
+  padding-inline: var(--ui-control-inset);
+  --menu-body-footer-gap: var(--ui-control-inset);
+}
+.picker [role="option"][aria-selected="true"] {
+  background: var(--ui-menu-selected-background);
+}
+.label {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.label small {
+  color: var(--ui-muted);
+  font-size: 12px;
+}
