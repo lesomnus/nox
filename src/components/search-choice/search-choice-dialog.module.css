@@ -16,9 +16,15 @@ dialog:has(.picker) {
 .picker:focus-within {
   border-color: var(--ui-shade-54);
 }
+.picker .controls {
+  margin: var(--ui-space);
+  padding: 0;
+  border-radius: max(
+    0px,
+    calc(var(--ui-dialog-radius) - var(--search-border-width) - var(--ui-space))
+  );
+}
 .controls:has(input:focus) {
-  border-radius: calc(var(--ui-dialog-radius) - var(--search-border-width))
-    calc(var(--ui-dialog-radius) - var(--search-border-width)) 0 0;
   background-color: var(--ui-shade-36);
 }
 @media (forced-colors: active) {
