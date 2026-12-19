@@ -13,6 +13,22 @@ dialog:has(.picker) {
   grid-template-rows: auto minmax(0, 1fr);
   block-size: min(280px, 70dvh);
 }
+.picker:focus-within {
+  border-color: var(--ui-shade-54);
+}
+.picker .input {
+  margin-inline-start: calc(-1 * var(--ui-space));
+  padding-inline: var(--ui-space);
+  border-radius: var(--menu-inner-radius);
+}
+.picker .input:focus {
+  background-color: var(--ui-shade-36);
+}
+@media (forced-colors: active) {
+  .picker .input:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
 .picker .results {
   height: 100%;
   max-height: none;

@@ -10,6 +10,21 @@ test("search dialog has stable geometry, skips disabled results and restores rec
   const dialog = page.getByRole("dialog", { name: "Add member" });
   const input = dialog.getByRole("combobox");
   await expect(input).toBeFocused();
+  const surface = dialog.getByRole("search");
+  await expect(surface).toHaveCSS("box-shadow", "none");
+  expect(
+    await surface.evaluate(
+      (node) => getComputedStyle(node, "::before").content,
+    ),
+  ).toBe("none");
+  await expect(input).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const border = await surface.evaluate(
+    (node) => getComputedStyle(node).borderColor,
+  );
+  await input.blur();
+  await expect(input).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(surface).toHaveCSS("border-color", border);
+  await input.focus();
   await expect(dialog.getByRole("option")).toHaveCount(0);
   const height = await dialog.evaluate((node) => node.clientHeight);
   await input.fill("m");

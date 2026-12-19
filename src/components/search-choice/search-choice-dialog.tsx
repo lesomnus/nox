@@ -159,6 +159,7 @@ export function SearchChoiceList<T extends ValueOption>({
   return (
     <FindBar
       className={styles.picker}
+      data-nox-focus-ring={undefined}
       aria-label={t("{label} choices", { label })}
       aria-busy={!!pending}
     >
@@ -166,6 +167,7 @@ export function SearchChoiceList<T extends ValueOption>({
         <FindBarIcon />
         <FindBarInput
           ref={inputRef}
+          className={styles.input}
           type="text"
           inputMode="search"
           role="combobox"
