@@ -35,3 +35,36 @@ of the search field. Set `unavailable` to show a failure in the results area.
 
 Use `useRecentChoices(historyKey)` and pass its return value as `history` if
 the caller needs to resolve recent IDs before supplying options.
+
+## SearchChoiceDialog
+
+Use a fixed-height search surface when choosing a result completes the action.
+The input takes focus on open. An empty query shows the five most recently
+chosen values that are still in the catalog. Search matches label, description,
+value and searchText. Arrow keys skip disabled results. Enter chooses the
+highlighted result or the first enabled result. Escape dismisses the dialog.
+
+```tsx
+<SearchChoiceDialog
+  title="Add member"
+  label="Member"
+  open={open}
+  onClose={() => setOpen(false)}
+  historyKey={`members.${workspaceId}`}
+  options={people}
+  onChoose={(person) => addMember(person.value)}
+/>
+```
+
+Resolve the selection promise after the write succeeds. A rejection keeps the
+dialog open without changing history. Use onError for custom error feedback.
+Only values are persisted. Scope the history key to the viewer and workspace,
+or omit it for in-memory history.
+
+For remote data pass a shared useRecentChoices result as history, resolve its
+IDs into options, and pass search with query, onQueryChange and results for
+the current query. Clear the controlled query in onClosed. An empty-string
+option stays available below recent values without entering history.
+
+SearchChoiceList provides just the picker when the host needs to mount queries
+inside an existing frameless Dialog. In that case the host owns focus and closing.
