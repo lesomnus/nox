@@ -76,6 +76,7 @@ export * from "./components/description-list/description-list";
 export * from "./components/form/form";
 export * from "./components/tag-input/tag-input";
 export * from "./components/table/table";
+export * from "./components/table/table-column-filter";
 export * from "./components/navigation-panel/navigation-panel";
 export * from "./components/stipple-background/stipple-background";
 export * from "./components/image-viewer/image-viewer";

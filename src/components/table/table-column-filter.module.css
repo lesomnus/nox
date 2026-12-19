@@ -1,0 +1,15 @@
+button.trigger {
+  min-height: 0;
+  height: 24px;
+  padding: 0 6px;
+}
+.trigger :global(.button-content) {
+  gap: var(--ui-space);
+}
+button.trigger[aria-pressed="true"] {
+  --button-background: var(--ui-shade-48);
+  color: var(--ui-text-value);
+}
+dialog.dialog {
+  width: min(440px, calc(100vw - 4 * var(--ui-space)));
+}
