@@ -31,11 +31,16 @@ choose the initial element. Without it, the browser selects the initial focus.
 Use `dismissible={false}` when the caller wants to block Escape/backdrop dismissal.
 An empty dialog or one with no controls can retain focus on its own boundary.
 
-## Closing motion
+## Opening and closing motion
 
-Setting `open={false}` fades the surface and backdrop out together, with a small
-translation and scale that mirror the entrance. The native modal stays in the top
-layer until both animations finish: background controls remain inert, and focus
+The backdrop appears immediately with a 2px blur. The dialog fades in and
+scales from 95% to full size over 400ms. Its center stays fixed unless
+`anchored` sets the origin to the upper-left corner.
+
+Setting `open={false}` scales the dialog back to 95% and fades it out with
+the backdrop over 200ms. Changing direction mid-transition continues from
+the current scale and opacity. The native modal stays in the top layer until
+the exit finishes. Background controls remain inert, and focus
 returns to the opener after the exit. Controls inside the closing dialog are
 inert too, so repeated clicks cannot run an action again.
 
@@ -46,7 +51,8 @@ restoration, not for the initial `open={false}` state or an interrupted exit.
 Reopening during exit keeps the modal alive. Only the surface and backdrop are
 awaited; animated children cannot delay closing.
 
-`--ui-dialog-exit-duration` defaults to 180ms. Users who prefer reduced motion
+Set `--ui-modal-enter-duration` and `--ui-dialog-exit-duration` on the dialog
+to customize its timing. Users who prefer reduced motion
 skip both entrance and exit animations. The Closing Motion story demonstrates
 the difference between requesting a close and finishing it.
 

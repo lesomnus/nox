@@ -28,6 +28,38 @@ test("caller-owned Card and decoration share the modal lifecycle without a dupli
   await expect(launch).toBeFocused();
 });
 
+test("modal surfaces scale in place with a faster exit", async ({ page }) => {
+  await page.goto(story("closing-motion"));
+  await page.getByRole("button", { name: "Open dialog", exact: true }).click();
+  const dialog = page.locator("dialog");
+  const surface = dialog.locator('[data-motion="default"]');
+  await expect(surface).toHaveCSS("transition-duration", "0.4s");
+  await expect(surface).toHaveCSS("opacity", "1");
+  const exit = await dialog.evaluate(async (node) => {
+    const surface = node.querySelector<HTMLElement>('[data-motion="default"]')!;
+    node.querySelector<HTMLButtonElement>(".dialog-footer button")!.click();
+    await Promise.resolve();
+    const transform = surface
+      .getAnimations()
+      .find(
+        (a) =>
+          a instanceof CSSTransition && a.transitionProperty === "transform",
+      )!;
+    const effect = transform.effect as KeyframeEffect;
+    return {
+      duration: effect.getTiming().duration,
+      finalTransform: effect.getKeyframes().at(-1)?.transform,
+      backdrop: getComputedStyle(node, "::backdrop").animationDuration,
+    };
+  });
+  expect(exit).toEqual({
+    duration: 200,
+    finalTransform: "scale(0.95)",
+    backdrop: "0.2s",
+  });
+  await expect(dialog).toHaveCount(0);
+});
+
 test("exit keeps the native modal until surface and backdrop finish, then restores focus once", async ({
   page,
 }) => {
@@ -76,7 +108,7 @@ test("exit keeps the native modal until surface and backdrop finish, then restor
     modal: true,
     open: true,
     inert: true,
-    animations: 2,
+    animations: 3,
   });
   expect(state.opacity).toBeGreaterThan(0);
   expect(state.opacity).toBeLessThan(1);

@@ -9,11 +9,23 @@
   background: var(--ui-dialog-backdrop);
   animation: backdrop-enter var(--ui-dialog-enter-duration) ease-out both;
 }
+/* Only Dialog has a closing lifecycle. EditableValue shares the base class. */
+.dialog[data-closing] {
+  --ui-dialog-exit-duration: 200ms;
+  --ui-dialog-exit-easing: cubic-bezier(0.6, 0, 0.76, 0);
+  --ui-dialog-backdrop: rgb(0 0 0 / 80%);
+}
+.dialog[data-closing]::backdrop {
+  animation: none;
+  backdrop-filter: blur(2px);
+}
 .dialog[data-closing="true"]::backdrop {
-  animation: backdrop-exit var(--ui-dialog-exit-duration) ease-in both;
+  animation: backdrop-exit var(--ui-dialog-exit-duration)
+    var(--ui-dialog-exit-easing) both;
 }
 .dialog[data-closing="true"] > .fade_with_dialog {
-  animation: backdrop-exit var(--ui-dialog-exit-duration) ease-in both;
+  animation: backdrop-exit var(--ui-dialog-exit-duration)
+    var(--ui-dialog-exit-easing) both;
 }
 .dialog[data-closing="true"] > .fade_with_dialog .entrance {
   animation-play-state: paused;
@@ -167,8 +179,28 @@
 .surface[data-anchored="true"] {
   transform-origin: top left;
 }
-.surface[data-closing="true"] {
-  animation: exit var(--ui-dialog-exit-duration) ease-in both;
+/* Transitions reverse from the current frame if interrupted. */
+.surface[data-motion="default"] {
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .surface[data-motion="default"] {
+    transition-property: opacity, transform;
+    transition-duration: var(--ui-modal-enter-duration, 400ms);
+    transition-timing-function: cubic-bezier(0.24, 1, 0.4, 1);
+  }
+  .surface[data-motion="default"][data-closing="true"] {
+    opacity: 0;
+    transform: scale(0.95);
+    transition-duration: var(--ui-dialog-exit-duration);
+    transition-timing-function: var(--ui-dialog-exit-easing);
+  }
+  @starting-style {
+    .surface[data-motion="default"][data-closing="false"] {
+      opacity: 0;
+      transform: scale(0.95);
+    }
+  }
 }
 .surface[data-motion="from-right"] {
   animation-name: enter-from-right;
@@ -206,20 +238,6 @@
   to {
     opacity: 1;
     transform: none;
-  }
-}
-@keyframes exit {
-  from {
-    opacity: 1;
-    transform: none;
-  }
-  to {
-    opacity: 0;
-    transform: translate(
-        var(--enter-x, 0px),
-        var(--enter-y, var(--ui-dialog-enter-offset))
-      )
-      scale(0.985);
   }
 }
 @media (prefers-reduced-motion: reduce) {
