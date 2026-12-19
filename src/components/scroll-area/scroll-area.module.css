@@ -8,7 +8,7 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  overflow: visible;
   background: var(--ui-scroll-area-background);
 }
 .area[data-scrollbar-offset] {
@@ -28,9 +28,8 @@
         var(--scrollbar-offset)
     )
   );
-  overflow: visible;
 }
-.area[data-scrollbar-offset] .viewport {
+.area .viewport {
   border-radius: inherit;
 }
 .area[data-scrollbar-offset] .rail {
@@ -39,18 +38,18 @@
 .area[data-scrollbar-offset] .horizontalRail {
   bottom: calc(var(--scrollbar-offset) - var(--ui-scroll-area-hit-size) / 2);
 }
-.area[data-scrollbar-offset] .topFade {
+.area .topFade {
   border-top-left-radius: inherit;
   border-top-right-radius: inherit;
 }
-.area[data-scrollbar-offset] .bottomFade {
+.area .bottomFade {
   border-bottom-left-radius: inherit;
   border-bottom-right-radius: inherit;
 }
-.area[data-scrollbar-offset] :is(.thumb, .horizontalThumb):focus-visible {
+.area :is(.thumb, .horizontalThumb):focus-visible {
   outline: none;
 }
-.area[data-scrollbar-offset]
+.area
   :is(.thumb, .horizontalThumb):focus-visible
   :is(.handle, .horizontalHandle) {
   outline: 1px solid var(--ui-shade-204);

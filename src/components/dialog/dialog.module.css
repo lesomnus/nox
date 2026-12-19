@@ -31,18 +31,6 @@
   border-radius: inherit;
 }
 .dialog
-  :global(.card-body > [data-scroll-area="root"]:not([data-scrollbar-offset])) {
-  overflow: visible;
-}
-.dialog
-  :global(
-    .card-body
-      > [data-scroll-area="root"]:not([data-scrollbar-offset])
-      > [data-scroll-area="rail"]
-  ) {
-  --ui-scroll-area-rail-offset: calc(-8px - var(--ui-scroll-area-hit-size) / 2);
-}
-.dialog
   :global(
     .card-body > [data-scroll-area="root"] > [data-scroll-area="viewport"]
   ) {
