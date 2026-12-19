@@ -21,6 +21,9 @@ test("search dialog has stable geometry, skips disabled results and restores rec
   await expect(controls.locator(":scope > svg")).toBeVisible();
   await expect(input).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(controls).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(controls).toHaveCSS("margin", "4px");
+  await expect(controls).toHaveCSS("border-radius", "7px");
+  await expect(controls).toHaveCSS("height", "32px");
   const border = await surface.evaluate(
     (node) => getComputedStyle(node).borderColor,
   );
