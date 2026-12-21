@@ -53,3 +53,16 @@
     max-width: 30cqi;
   }
 }
+.search.search {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: var(--ui-shade-32);
+  border-radius: 7px;
+}
+.search .searchControls {
+  padding: 0 calc(2 * var(--ui-space)) 0 var(--ui-space);
+}
+.search .searchInput {
+  height: 28px;
+}
