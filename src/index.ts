@@ -88,3 +88,4 @@ export * from "./components/find-bar/find-bar";
 export * from "./components/activity-heatmap/activity-heatmap";
 export * from "./components/list-detail-pages/list-detail-pages";
 export * from "./components/app-shell/app-shell";
+export * from "./components/resource-page/resource-page";

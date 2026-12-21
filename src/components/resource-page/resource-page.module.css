@@ -1,0 +1,44 @@
+.frame {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  --nox-page-gap: calc(2 * var(--ui-space));
+  --nox-toolbar-min-height: 42px;
+  --nox-toolbar-background: var(--ui-shade-16);
+  --nox-toolbar-gutter: var(--ui-page-gutter, calc(9 * var(--ui-space)));
+}
+.body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  margin: 0;
+  padding: var(--nox-page-gap) var(--nox-toolbar-gutter) 0;
+}
+@container (max-width: 650px) {
+  .frame > * {
+    --nox-toolbar-gutter: var(--ui-section-padding);
+  }
+}
+.body[data-list-page] > [data-table-section] {
+  padding-block: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+.body[data-list-page] > [data-table-section] > [data-scroll-area] {
+  border-radius: inherit;
+}
+.details {
+  --ui-scroll-area-background: var(--ui-shade-16);
+}
+.sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ui-section-layout-gap);
+  padding-block-end: var(--nox-page-gap);
+}
