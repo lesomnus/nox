@@ -9,7 +9,10 @@
   gap: calc(2 * var(--ui-space));
   min-width: 0;
 
-  padding: var(--ui-space) var(--ui-control-inline-inset);
+  padding: var(--ui-space)
+    var(--nox-toolbar-gutter, var(--ui-control-inline-inset));
+  min-height: var(--nox-toolbar-min-height, 40px);
+  background: var(--nox-toolbar-background, var(--ui-shade-24));
   border-bottom: 1px solid var(--ui-shade-36);
 }
 .toolbar > .content {
@@ -26,14 +29,12 @@
   gap: var(--ui-space);
   margin-left: auto;
 }
-.toolbar {
-  padding-inline: var(--nox-toolbar-gutter, var(--ui-control-inline-inset));
-  min-height: var(--nox-toolbar-min-height, 40px);
-  background: var(--nox-toolbar-background, var(--ui-shade-24));
-}
 .toolbar[data-centered] {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) min(50%, 420px) minmax(0, 1fr);
+  grid-template-columns: minmax(auto, 1fr) minmax(0, min(50%, 420px)) minmax(
+      auto,
+      1fr
+    );
 }
 .center {
   min-width: 0;
