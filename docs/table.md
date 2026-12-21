@@ -1,5 +1,7 @@
 # Table
 
+See [App layout](app-layout.md) for ResourceTable, ResourceTableStatus and ResourceLink.
+
 Native table parts styled after cxz's project session list: a compact muted
 header, 44px rows, fine separators and separate hover/selected backgrounds.
 Import the parts from `@lesomnus/nox`.

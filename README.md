@@ -8,6 +8,8 @@ Package: `@lesomnus/nox` · Repository: [lesomnus/nox](https://github.com/lesomn
 
 [Browse Storybook](https://lesomnus.github.io/nox/)
 
+Start a console with [App layout and resource pages](docs/app-layout.md). The guide includes a checklist for developers and coding agents.
+
 Use semantic icons for actions and shape names for illustrations.
 The two entry points export the same SVG components.
 

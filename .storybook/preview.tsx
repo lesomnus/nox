@@ -20,7 +20,10 @@ const preview: Preview = {
         document.documentElement.dataset.uiTheme = context.globals.theme;
       }, [context.globals.theme]);
       return (
-        <div className="ui-showcase">
+        <div
+          className="ui-showcase"
+          style={context.parameters.fullWidth ? { width: "100%" } : undefined}
+        >
           <Story />
         </div>
       );
