@@ -1,5 +1,7 @@
 # Navigation and record details
 
+See [App layout](app-layout.md) for a complete list and detail screen using ResourceLink.
+
 These components bring the compact resource views refined in cxz into Nox.
 They accept ordinary React values and callbacks. They do not import a router,
 API schema, clipboard permission prompt, application translations, or storage.
@@ -88,7 +90,6 @@ See **Integration/RecordBrowser** for the components used together without an
 application stylesheet or service. Individual stories include empty, disabled,
 mixed, editable and light-theme cases. Source CSS tokens remain the source of
 truth for dimensions and spacing.
-
 
 RelativeTime supports a compact form while preserving locale and automatic clock updates:
 
