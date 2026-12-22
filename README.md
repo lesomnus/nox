@@ -527,10 +527,10 @@ failures and editor evaluation errors are reported in the editor surface.
 ## Independent previews
 
 The [published Storybook](https://lesomnus.github.io/nox/) follows `main`.
-The **Storybook Pages** workflow builds and deploys it on each push to `main`,
-and can also be run manually from GitHub Actions. GitHub Pages uses the
-**GitHub Actions** publishing source. Build output is uploaded as a deployment
-artifact; it is not committed to the repository.
+The **CI** workflow builds Storybook once and shares it between two Playwright
+runners. On pushes to `main` and manual runs on `main`, it also deploys the
+same build to GitHub Pages. Pages uses the **GitHub Actions** publishing source.
+The build output stays in Actions artifacts.
 
 `npm run storybook` imports only this package and documentation framing. Its
 stories demonstrate controls, value editing, menus, cards, injected translation,
