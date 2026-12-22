@@ -69,9 +69,10 @@ test("tokens and the open attribute support custom trigger appearances", async (
   await page.goto(styling);
   const border = page.getByRole("button", { name: "Custom border" });
   const tint = page.getByRole("button", { name: "Custom background" });
-  const original = await tint.evaluate(
-    (node) => getComputedStyle(node).backgroundColor,
-  );
+  const original = await tint.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return { background: style.backgroundColor, shadow: style.boxShadow };
+  });
   await border.click();
   await expect(page.getByRole("alert")).toBeVisible();
   expect(
@@ -81,17 +82,16 @@ test("tokens and the open attribute support custom trigger appearances", async (
   await expect(tint).toHaveAttribute("data-action-error-open", "true");
   await expect(tint).not.toHaveAttribute("data-action-error-highlight");
   await expect(border).not.toHaveAttribute("data-action-error-open");
-  expect(await tint.evaluate((node) => getComputedStyle(node).boxShadow)).toBe(
-    "none",
-  );
+  // The shared focus ring already supplies a shadow while the trigger is idle.
+  await expect(tint).toHaveCSS("box-shadow", original.shadow);
   await expect
     .poll(() => tint.evaluate((node) => getComputedStyle(node).backgroundColor))
-    .not.toBe(original);
+    .not.toBe(original.background);
   await page.getByRole("button", { name: "Dismiss error" }).click();
   await page.mouse.move(0, 0);
   await expect
     .poll(() => tint.evaluate((node) => getComputedStyle(node).backgroundColor))
-    .toBe(original);
+    .toBe(original.background);
 });
 
 test("dismissing an editor error keeps the edited draft and restores input focus", async ({
