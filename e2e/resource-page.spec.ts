@@ -95,3 +95,66 @@ test("keeps the empty state under the actual headers", async ({ page }) => {
   await expect(page.getByRole("columnheader")).toHaveCount(3);
   await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0);
 });
+
+test("reclaims the navigation width and keeps search between the actions", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open(page, "list");
+  const nav = page.getByRole("navigation");
+  const toggle = page.getByRole("button", { name: "Menu" });
+  const header = page.locator("#storybook-root header");
+  await expect(nav).toBeVisible();
+  for (const expanded of [true, false]) {
+    await expect(toggle).toHaveAttribute("aria-expanded", String(expanded));
+    const bar = (await header.boundingBox())!;
+    const start = (await toggle.boundingBox())!;
+    const search = (await page.getByRole("search").boundingBox())!;
+    const end = (await page
+      .getByRole("button", { name: "Refresh" })
+      .boundingBox())!;
+    const section = (await page.locator("[data-table-section]").boundingBox())!;
+    expect(bar.x).toBe(expanded ? 57 : 0);
+    expect(start.x).toBe(section.x);
+    expect(start.x + start.width).toBeLessThanOrEqual(search.x);
+    expect(search.x + search.width).toBeLessThanOrEqual(end.x);
+    expect(end.x + end.width).toBe(section.x + section.width);
+    await toggle.click();
+  }
+});
+
+test("long details scroll inside the page with equal top and bottom gaps", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await open(page, "long-detail");
+  const header = page.locator("#storybook-root header");
+  const group = page.locator('[data-section-layout="group"]');
+  await expect(group).toBeVisible();
+  const bar = (await header.boundingBox())!;
+  expect((await group.boundingBox())!.y - bar.y - bar.height).toBe(8);
+  const viewport = page.locator('main [data-scroll-area="viewport"]');
+  await viewport.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(page.getByText("Milestone 40")).toBeInViewport();
+  const bounds = (await group.boundingBox())!;
+  expect(640 - bounds.y - bounds.height).toBeCloseTo(8, 0);
+  expect(await header.boundingBox()).toEqual(bar);
+  expect(
+    await page.evaluate(() => [
+      document.documentElement.scrollWidth,
+      document.documentElement.scrollHeight,
+    ]),
+  ).toEqual([390, 640]);
+});
+
+test("standalone toolbar preserves its own dimensions", async ({ page }) => {
+  await page.goto(
+    "/iframe.html?id=layout-pagetoolbar--with-actions&viewMode=story",
+  );
+  const bar = page.locator("#storybook-root header");
+  await expect(bar).toHaveCSS("min-height", "40px");
+  await expect(bar).toHaveCSS("padding-inline-start", "6px");
+  await expect(bar).not.toHaveAttribute("data-centered");
+});

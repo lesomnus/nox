@@ -40,6 +40,8 @@
   min-width: 0;
   display: grid;
   justify-items: stretch;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 .toolbar[data-centered] > .actions {
   grid-column: 3;

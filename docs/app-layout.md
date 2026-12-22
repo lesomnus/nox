@@ -108,7 +108,10 @@ page toolbar is at least 42px tall, the gap above content is 8px, and the
 horizontal inset changes from 36px to 12px at a workspace width of 650px.
 A standalone PageToolbar keeps its original defaults. Use short leading
 labels and move secondary actions into ActionMenu when space is tight.
-Pass a navigation landmark whose width collapses when its contents are hidden.
+Use the leading slot for a menu toggle on narrow screens. Pass the navigation
+landmark to AppShell only while open, as in the List story. The workspace
+then fills the available width. The Long Detail story demonstrates scrolling
+a large group of sections while keeping the toolbar visible.
 
 Render ResourceTable directly under ListPage. Give at least one column
 `grow: true` to absorb surplus width. Each column retains its minimum width

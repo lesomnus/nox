@@ -32,9 +32,12 @@ const columns = [
 ];
 function Example({
   state = "ready",
+  long = false,
 }: {
+  long?: boolean;
   state?: "ready" | "loading" | "empty" | "error" | "detail";
 }) {
+  const [navigation, toggle] = useState(true);
   const [current, set] = useState(state);
   const [search, find] = useState("");
   const [count, show] = useState(40);
@@ -46,7 +49,6 @@ function Example({
         ) : (
           <PageSearch
             aria-label="Search"
-            style={{ minWidth: 0 }}
             value={search}
             onChange={(e) => find(e.target.value)}
           />
@@ -57,7 +59,9 @@ function Example({
       {current === "detail" ? (
         <Button onClick={() => set("ready")}>Back</Button>
       ) : (
-        "Projects"
+        <Button aria-expanded={navigation} onClick={() => toggle(!navigation)}>
+          Menu
+        </Button>
       )}
     </PageToolbar>
   );
@@ -65,12 +69,29 @@ function Example({
     ("Project " + n).toLowerCase().includes(search.toLowerCase()),
   );
   return (
-    <AppShell navigation={<nav style={{ width: 57 }} aria-label="Projects" />}>
+    <AppShell
+      navigation={
+        navigation && (
+          <nav
+            style={{ width: 57, padding: 4, boxSizing: "border-box" }}
+            aria-label="Projects"
+          >
+            <Button aria-label="Projects" onClick={() => set("ready")}>
+              P
+            </Button>
+          </nav>
+        )
+      }
+    >
       {current === "detail" ? (
         <DetailPage toolbar={toolbar}>
           <SectionGroup>
             <Section>Project</Section>
             <Section>Details</Section>
+            {long &&
+              Array.from({ length: 40 }, (_, i) => (
+                <Section key={i}>Milestone {i + 1}</Section>
+              ))}
           </SectionGroup>
         </DetailPage>
       ) : (
@@ -125,6 +146,9 @@ export const Loading: Story = { render: () => <Example state="loading" /> };
 export const Empty: Story = { render: () => <Example state="empty" /> };
 export const ErrorState: Story = { render: () => <Example state="error" /> };
 export const Detail: Story = { render: () => <Example state="detail" /> };
+export const LongDetail: Story = {
+  render: () => <Example state="detail" long />,
+};
 export const Reference: Story = {
   render: () => (
     <Table>
