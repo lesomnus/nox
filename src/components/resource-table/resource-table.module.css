@@ -1,0 +1,20 @@
+.name,
+.subtitle {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.subtitle {
+  font-size: var(--ui-table-font-size);
+}
+.scroll,
+.scroll > [data-scroll-area="viewport"] {
+  border-radius: inherit;
+}
+.notice {
+  text-align: center;
+  overflow-wrap: anywhere;
+  padding-block: var(--ui-section-padding);
+  color: var(--ui-muted);
+}

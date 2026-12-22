@@ -1,0 +1,160 @@
+import { expect, test, type Page } from "@playwright/test";
+const open = (page: Page, name: string) =>
+  page.goto(
+    "/iframe.html?id=layout-resource-pages--" + name + "&viewMode=story",
+  );
+const geometry = (page: Page) =>
+  page.locator("#storybook-root table").evaluate((table) => {
+    const th = table.querySelector("th")!,
+      td = table.querySelector("td")!;
+    return {
+      header: th.offsetHeight,
+      row: td.offsetHeight,
+      font: getComputedStyle(td).fontSize,
+      inset: getComputedStyle(td).paddingLeft,
+    };
+  });
+test("keeps default table density and stable columns while loading", async ({
+  page,
+}) => {
+  await open(page, "reference");
+  const defaults = await geometry(page);
+  await open(page, "loading");
+  const widths = () =>
+    page
+      .locator("#storybook-root th")
+      .evaluateAll((nodes) =>
+        nodes.map((n) => n.getBoundingClientRect().width),
+      );
+  await expect(page.locator("#storybook-root th")).toHaveCount(3);
+  const loading = await widths();
+  await open(page, "list");
+  await expect(page.getByText("Project 1", { exact: true })).toBeVisible();
+  expect(await geometry(page)).toEqual(defaults);
+  expect(defaults).toEqual({ header: 28, row: 46, font: "11px", inset: "8px" });
+  const title = page.getByText("Project 1", { exact: true });
+  const link = page.getByRole("link").first();
+  await expect(title).toHaveCSS(
+    "font-size",
+    await page.evaluate(
+      () => getComputedStyle(document.documentElement).fontSize,
+    ),
+  );
+  expect((await link.boundingBox())!.height).toBe(40);
+  const cell = page.locator("#storybook-root td").first();
+  expect((await link.boundingBox())!.y - (await cell.boundingBox())!.y).toBe(
+    2.5,
+  );
+  await expect(page.locator("#storybook-root td").nth(1)).toHaveCSS(
+    "padding-inline-start",
+    "4px",
+  );
+  await expect(page.locator("#storybook-root td").nth(2)).toHaveCSS(
+    "padding-inline-end",
+    "8px",
+  );
+  expect(await widths()).toEqual(loading);
+  expect(loading[0]).toBe(208);
+  expect(loading[2]).toBe(184);
+  const toolbar = await page.locator("#storybook-root header").boundingBox();
+  expect(toolbar!.height).toBe(42);
+  const input = await page.getByRole("search").boundingBox();
+  expect(
+    Math.abs(input!.x + input!.width / 2 - toolbar!.x - toolbar!.width / 2),
+  ).toBeLessThan(1);
+  const section = await page.locator("[data-table-section]").boundingBox();
+  expect(section!.y - toolbar!.y - toolbar!.height).toBe(8);
+  expect(section!.y + section!.height).toBe(page.viewportSize()!.height);
+  await page
+    .locator("[data-scroll-area=viewport]")
+    .first()
+    .evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await expect(page.getByText("Project 80", { exact: true })).toBeAttached();
+});
+test("keeps narrow tables within the page and supports detail and retry", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 680 });
+  await open(page, "error-state");
+  await page.getByRole("button", { name: "Retry" }).click();
+  const search = await page.getByRole("search").boundingBox();
+  const refresh = await page
+    .getByRole("button", { name: "Refresh" })
+    .boundingBox();
+  expect(search!.x + search!.width).toBeLessThanOrEqual(refresh!.x);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  await page.getByText("Project 1", { exact: true }).click();
+  await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
+});
+
+test("keeps the empty state under the actual headers", async ({ page }) => {
+  await open(page, "empty");
+  await expect(page.getByText("No projects")).toBeVisible();
+  await expect(page.getByRole("columnheader")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0);
+});
+
+test("reclaims the navigation width and keeps search between the actions", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open(page, "list");
+  const nav = page.getByRole("navigation");
+  const toggle = page.getByRole("button", { name: "Menu" });
+  const header = page.locator("#storybook-root header");
+  await expect(nav).toBeVisible();
+  for (const expanded of [true, false]) {
+    await expect(toggle).toHaveAttribute("aria-expanded", String(expanded));
+    const bar = (await header.boundingBox())!;
+    const start = (await toggle.boundingBox())!;
+    const search = (await page.getByRole("search").boundingBox())!;
+    const end = (await page
+      .getByRole("button", { name: "Refresh" })
+      .boundingBox())!;
+    const section = (await page.locator("[data-table-section]").boundingBox())!;
+    expect(bar.x).toBe(expanded ? 57 : 0);
+    expect(start.x).toBe(section.x);
+    expect(start.x + start.width).toBeLessThanOrEqual(search.x);
+    expect(search.x + search.width).toBeLessThanOrEqual(end.x);
+    expect(end.x + end.width).toBe(section.x + section.width);
+    await toggle.click();
+  }
+});
+
+test("long details scroll inside the page with equal top and bottom gaps", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await open(page, "long-detail");
+  const header = page.locator("#storybook-root header");
+  const group = page.locator('[data-section-layout="group"]');
+  await expect(group).toBeVisible();
+  const bar = (await header.boundingBox())!;
+  expect((await group.boundingBox())!.y - bar.y - bar.height).toBe(8);
+  const viewport = page.locator('main [data-scroll-area="viewport"]');
+  await viewport.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(page.getByText("Milestone 40")).toBeInViewport();
+  const bounds = (await group.boundingBox())!;
+  expect(640 - bounds.y - bounds.height).toBeCloseTo(8, 0);
+  expect(await header.boundingBox()).toEqual(bar);
+  expect(
+    await page.evaluate(() => [
+      document.documentElement.scrollWidth,
+      document.documentElement.scrollHeight,
+    ]),
+  ).toEqual([390, 640]);
+});
+
+test("standalone toolbar preserves its own dimensions", async ({ page }) => {
+  await page.goto(
+    "/iframe.html?id=layout-pagetoolbar--with-actions&viewMode=story",
+  );
+  const bar = page.locator("#storybook-root header");
+  await expect(bar).toHaveCSS("min-height", "40px");
+  await expect(bar).toHaveCSS("padding-inline-start", "6px");
+  await expect(bar).not.toHaveAttribute("data-centered");
+});

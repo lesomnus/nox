@@ -7,7 +7,7 @@ test("a column filter applies the highlighted result, remembers it and clears", 
   );
   const trigger = page.getByRole("button", { name: "Filter by owner" });
   const input = page.getByRole("combobox");
-  const rows = page.locator("tbody tr");
+  const rows = page.getByRole("table").locator("tbody tr");
   await trigger.click();
   await expect(input).toBeFocused();
   await input.fill("a");

@@ -8,10 +8,12 @@
   align-items: center;
   gap: calc(2 * var(--ui-space));
   min-width: 0;
-  min-height: 40px;
-  padding: var(--ui-space) var(--ui-control-inline-inset);
+
+  padding: var(--ui-space)
+    var(--nox-toolbar-gutter, var(--ui-control-inline-inset));
+  min-height: var(--nox-toolbar-min-height, 40px);
+  background: var(--nox-toolbar-background, var(--ui-shade-24));
   border-bottom: 1px solid var(--ui-shade-36);
-  background: var(--ui-shade-24);
 }
 .toolbar > .content {
   display: flex;
@@ -26,4 +28,43 @@
   align-items: center;
   gap: var(--ui-space);
   margin-left: auto;
+}
+.toolbar[data-centered] {
+  display: grid;
+  grid-template-columns: minmax(auto, 1fr) minmax(0, min(50%, 420px)) minmax(
+      auto,
+      1fr
+    );
+}
+.center {
+  min-width: 0;
+  display: grid;
+  justify-items: stretch;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.toolbar[data-centered] > .actions {
+  grid-column: 3;
+  justify-self: end;
+}
+@container (max-width: 650px) {
+  .toolbar[data-centered] {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .toolbar[data-centered] > .content {
+    max-width: 30cqi;
+  }
+}
+.search.search {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: var(--ui-shade-32);
+  border-radius: 7px;
+}
+.search .searchControls {
+  padding: 0 calc(2 * var(--ui-space)) 0 var(--ui-space);
+}
+.search .searchInput {
+  height: 28px;
 }

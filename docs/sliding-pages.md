@@ -1,5 +1,7 @@
 # SlidingPages
 
+For routed resource screens see [App layout](app-layout.md) and [ListDetailPages](list-detail-pages.md).
+
 A clipped viewport for changing steps without replacing the surrounding view.
 Compose direct, uniquely named SlidingPage children and control `value` from
 your own buttons, validation or router. Their order determines the slide
@@ -13,7 +15,12 @@ import "@lesomnus/nox/styles.css";
 function Setup() {
   const [step, setStep] = useState("profile");
   return (
-    <SlidingPages value={step} onValueChange={setStep} resize="height" aria-label="Setup">
+    <SlidingPages
+      value={step}
+      onValueChange={setStep}
+      resize="height"
+      aria-label="Setup"
+    >
       <SlidingPage value="profile" aria-label="Profile">
         <label>
           Name <input name="name" />

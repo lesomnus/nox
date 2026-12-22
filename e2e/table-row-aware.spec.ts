@@ -8,6 +8,20 @@ async function color(control: Locator) {
     return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
   });
 }
+// Focus and background transitions have independent durations.
+async function backgroundDuration(control: Locator) {
+  return control.evaluate((node) => {
+    const style = getComputedStyle(node);
+    const properties = style.transitionProperty.split(", ");
+    const durations = style.transitionDuration.split(", ");
+    const index = Math.max(
+      properties.lastIndexOf("background-color"),
+      properties.lastIndexOf("all"),
+    );
+    return index < 0 ? "0s" : durations[index % durations.length];
+  });
+}
+
 async function settle(row: Locator) {
   await row.evaluate(async (node) => {
     await Promise.all(
@@ -38,10 +52,9 @@ for (const theme of ["dark", "light"] as const) {
       const base = await color(button),
         standalone = await color(independent);
       expect(await color(link)).toEqual(base);
-      const duration = await button.evaluate(
-        (node) => getComputedStyle(node).transitionDuration,
-      );
-      await expect(row).toHaveCSS("transition-duration", duration);
+      const duration = await backgroundDuration(button);
+      expect(duration).not.toBe("0s");
+      expect(await backgroundDuration(row)).toBe(duration);
       await row.getByRole("rowheader", { name }).hover();
       await settle(row);
       const hover = await color(button);
@@ -196,12 +209,11 @@ test("row-aware background feedback respects reduced motion", async ({
     "/iframe.html?id=components-table--row-aware-buttons&viewMode=story",
   );
   const row = page.getByRole("row", { name: /Default base/ });
-  await expect(row).toHaveCSS("transition-duration", "0s");
-  await expect(
+  for (const control of [
+    row,
     row.getByRole("button", { name: "Action", exact: true }),
-  ).toHaveCSS("transition-duration", "0s");
-  await expect(row.getByRole("radiogroup")).toHaveCSS(
-    "transition-duration",
-    "0s",
-  );
+    row.getByRole("radiogroup"),
+  ]) {
+    expect(await backgroundDuration(control)).toBe("0s");
+  }
 });

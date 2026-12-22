@@ -1,5 +1,7 @@
 # Design guidelines
 
+For a complete console, start with [App layout and resource pages](app-layout.md).
+
 ## Mirror spacing across container edges
 
 When a button inside a toolbar or panel opens an adjacent popup, prefer equal
