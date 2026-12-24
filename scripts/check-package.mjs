@@ -27,6 +27,11 @@ try {
   );
   assert(archive.files.some(({ path }) => path === "dist/index.d.ts"));
   assert(archive.files.some(({ path }) => path === "dist/style.css"));
+  assert(
+    !archive.files.some(
+      ({ path }) => path.startsWith("apps/") || path.startsWith("tooling/"),
+    ),
+  );
   assert(archive.files.some(({ path }) => path === "src/index.ts"));
   await writeFile(
     join(temporary, "package.json"),
@@ -68,6 +73,8 @@ try {
   await writeFile(
     join(temporary, "main.tsx"),
     `
+    import { Stack, Text, Layer, LayerItem, Grid, GridItem, Box, Spacer, Divider, Image, AspectRatio } from "@lesomnus/nox";
+    const profile = <Stack gap="md"><Grid columns={2}><GridItem><Text>Title</Text></GridItem><Box /></Grid><Spacer/><Divider/><Layer><AspectRatio ratio="16 / 9"><Image alt="" /></AspectRatio><LayerItem anchor="top-left"/></Layer></Stack>;
     import { AddIcon } from "@lesomnus/nox/icons/semantic";
     import { PlusIcon } from "@lesomnus/nox/icons";
     if (AddIcon !== PlusIcon) throw new Error("Unexpected AddIcon mapping");

@@ -1,0 +1,25 @@
+.text {
+  margin: 0;
+  min-width: 0;
+}
+.body {
+  font-size: inherit;
+}
+.heading {
+  font-size: 1.2em;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.muted {
+  color: var(--ui-muted);
+}
+.mono {
+  font-family: var(--ui-font-mono);
+}
+.truncate {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
