@@ -4,8 +4,7 @@ import { presets, type ComponentName } from "../../../../tooling/catalog";
 export type Element = ts.JsxElement | ts.JsxSelfClosingElement;
 
 // Never move a child through an expression or a comment whose ownership is unclear.
-export function siblings(node: Element) {
-  const parent = node.parent;
+export function reorderableChildren(parent: ts.Node) {
   if (!ts.isJsxElement(parent)) return [];
   const children = parent.children.filter(
     (n) => !ts.isJsxText(n) || n.text.trim(),
@@ -18,7 +17,7 @@ export function siblings(node: Element) {
 }
 
 export function move(source: string, node: Element, to: Element) {
-  const group = siblings(node);
+  const group = reorderableChildren(node.parent);
   if (!group.includes(to))
     throw new Error("Only direct siblings can be reordered.");
   const ordered = [...group];

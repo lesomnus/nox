@@ -98,6 +98,7 @@ export type Layer = {
   name: ComponentName;
   line: number;
   depth: number;
+  reorderGroup?: string;
   container: boolean;
   opening: string;
   fields: Property[];

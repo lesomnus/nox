@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useLayoutEffect,
   useState,
   useRef,
@@ -54,17 +55,92 @@ const px: Record<string, string> = {
   radius: "border-radius",
 };
 
+// Layers are in depth-first order. Move the whole subtree to the visible gap.
+function stageMove(
+  base: Model["layers"],
+  from: number,
+  to: number,
+  slot: number,
+) {
+  let end = from + 1;
+  while (base[end]?.depth > base[from].depth) end++;
+  const next = base.slice();
+  const subtree = next.splice(from, end - from);
+  next.splice(slot + 1 - (from < to ? subtree.length : 0), 0, ...subtree);
+  return { base, next, from: base[from].id, to: base[to].id, after: from < to };
+}
+
 function Studio({ screen }: { screen: ScreenModule }) {
   const {
     default: Screen,
-    __nox: { layers, revision, file },
+    __nox: { layers: savedLayers, revision, file },
   } = screen;
   const [selected, select] = useState("");
+  const [pending, setPending] = useState<ReturnType<typeof stageMove>>();
+  const staged = pending?.base === savedLayers ? pending : undefined;
+  const layers = staged?.next ?? savedLayers;
   const active = layers.find((l) => l.id === selected) ?? layers[0];
   const [mode, setMode] = useState<"Design" | "Preview">("Design");
   const design = mode === "Design";
   const [history, setHistory] = useState<History>();
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  const busy = sending || !!staged;
+  const [moving, setMoving] = useState<Model["layers"][number]>();
+  const [rowHeight, setRowHeight] = useState(0);
+  const [over, setOver] = useState<number>();
+  const motion = useRef({ y: 0, direction: 0 });
+  const sourceIndex = moving ? layers.indexOf(moving) : -1;
+  const canDrop = (index: number) =>
+    design &&
+    !busy &&
+    sourceIndex >= 0 &&
+    sourceIndex !== index &&
+    moving?.reorderGroup &&
+    moving.reorderGroup === layers[index].reorderGroup;
+  function endMove() {
+    setMoving(undefined);
+    setOver(undefined);
+  }
+  const destination = over !== undefined && canDrop(over) ? over : undefined;
+  const after = destination !== undefined && sourceIndex < destination;
+  // A container and its descendants occupy a single slot in its parent.
+  let marker = destination;
+  if (after && moving && marker !== undefined) {
+    while (layers[marker + 1]?.depth > moving.depth) marker++;
+  }
+  const slot = marker === undefined ? undefined : after ? marker : marker - 1;
+  function locateDrop(e: React.DragEvent<HTMLDivElement>) {
+    if (!moving) return;
+    // Drag enter and drag over can repeat at the same point as rows animate.
+    const pointer = motion.current;
+    if (pointer.y !== e.clientY) {
+      pointer.direction = Math.sign(e.clientY - pointer.y);
+      pointer.y = e.clientY;
+    }
+    const target = e.target as Element;
+    const row = target.closest<HTMLElement>("[data-layer-index]");
+    let index = destination;
+    if (row) {
+      index = Number(row.dataset.layerIndex);
+      // The move command uses the final sibling index. Crossing a row back
+      // toward the source puts the gap on its near side in the original list.
+      const step = pointer.direction;
+      if (canDrop(index) && step === Math.sign(sourceIndex - index)) {
+        do {
+          index += step;
+        } while (layers[index].reorderGroup !== moving.reorderGroup);
+      }
+    } else if (target !== e.currentTarget && !target.closest(".layer-slot")) {
+      index = undefined;
+    }
+    if (index === undefined || !canDrop(index)) {
+      setOver(undefined);
+      return;
+    }
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    setOver(index);
+  }
   const [error, setError] = useState("");
   const stage = useRef<HTMLDivElement>(null);
   const art = useRef<HTMLDivElement>(null);
@@ -81,7 +157,7 @@ function Studio({ screen }: { screen: ScreenModule }) {
 
   async function send(command: Command) {
     if (busy) return;
-    setBusy(true);
+    setSending(true);
     setError("");
     try {
       const response = await fetch("/__nox/edit", {
@@ -90,11 +166,16 @@ function Studio({ screen }: { screen: ScreenModule }) {
         body: JSON.stringify(command),
       });
       if (!response.ok) throw new Error(await response.text());
-      setHistory(await response.json());
+      const result: History = await response.json();
+      setHistory(result);
+      // Identical siblings can swap without changing the file or triggering HMR.
+      if (command.type === "move" && result.revision === command.revision)
+        setPending(undefined);
     } catch (e) {
+      if (command.type === "move") setPending(undefined);
       setError(e instanceof Error ? e.message : "Edit failed");
     } finally {
-      setBusy(false);
+      setSending(false);
     }
   }
   const save: EditorActions["save"] = (name, value, at) =>
@@ -131,6 +212,35 @@ function Studio({ screen }: { screen: ScreenModule }) {
     );
     restore.current = () => node.style.setProperty(prop, before);
   };
+  // Vite can deliver the new screen before the POST response. Never replay
+  // the pending move on a fresh module. Node IDs follow source positions.
+  useLayoutEffect(() => {
+    if (!pending || staged) return;
+    const index = pending.next.findIndex((l) => l.id === selected);
+    if (index >= 0 && savedLayers.length === pending.next.length)
+      select(savedLayers[index].id);
+    setPending(undefined);
+  }, [pending, staged, savedLayers, selected]);
+
+  useLayoutEffect(() => {
+    if (!staged) return;
+    const find = (id: string) =>
+      art.current?.querySelector<HTMLElement>(`[data-nox-node="${id}"]`);
+    const node = find(staged.from);
+    const to = find(staged.to);
+    const parent = node?.parentNode;
+    if (!node || !to || !parent || parent !== to.parentNode) return;
+    const originalNext = node.nextSibling;
+    parent.insertBefore(node, staged.after ? to.nextSibling : to);
+    return () => {
+      if (
+        node.parentNode === parent &&
+        (!originalNext || originalNext.parentNode === parent)
+      )
+        parent.insertBefore(node, originalNext);
+    };
+  }, [staged]);
+
   useLayoutEffect(() => {
     const el = target(),
       parent = stage.current,
@@ -160,7 +270,7 @@ function Studio({ screen }: { screen: ScreenModule }) {
       restore.current?.();
       restore.current = null;
     };
-  }, [active, design, Screen]);
+  }, [active, design, Screen, staged]);
 
   useEffect(() => {
     const shortcut = (e: KeyboardEvent) => {
@@ -260,58 +370,79 @@ function Studio({ screen }: { screen: ScreenModule }) {
           }
         />
         <ScrollArea scrollbarLabel="Scroll layers">
-          <Stack gap={2} className="layer-list">
+          <Stack
+            className="layer-list"
+            data-staged={!!staged}
+            onDragLeave={(e) => {
+              if (
+                e.relatedTarget instanceof Node &&
+                e.currentTarget.contains(e.relatedTarget)
+              )
+                return;
+              setOver(undefined);
+            }}
+            onDragOver={locateDrop}
+            onDragEnter={locateDrop}
+            onDrop={(e) => {
+              if (!moving || destination === undefined || slot === undefined)
+                return;
+              e.preventDefault();
+              setPending(stageMove(layers, sourceIndex, destination, slot));
+              endMove();
+              void send({
+                type: "move",
+                id: moving.id,
+                to: layers[destination].id,
+                revision,
+              });
+            }}
+          >
             <Stack direction="row" align="center" gap="sm" padding="sm">
               <Text variant="muted">◇</Text>
               <Text truncate>{file}</Text>
             </Stack>
-            {layers.map((l) => (
-              <PanelItem
-                type="button"
-                effect="none"
-                key={l.id}
-                aria-pressed={active === l}
-                style={{ paddingLeft: 12 + l.depth * 14 }}
-                title={l.opening}
-                draggable={design && !busy && l.depth > 0}
-                onDragStart={(e) =>
-                  e.dataTransfer.setData(
-                    "application/x-nox-layer",
-                    JSON.stringify({ id: l.id, revision }),
-                  )
-                }
-                onDragOver={(e) => {
-                  if (e.dataTransfer.types.includes("application/x-nox-layer"))
-                    e.preventDefault();
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  const data = e.dataTransfer.getData(
-                    "application/x-nox-layer",
-                  );
-                  if (!data) return;
-                  const from = JSON.parse(data);
-                  if (from.id !== l.id)
-                    void send({
-                      type: "move",
-                      id: from.id,
-                      to: l.id,
-                      revision: from.revision,
-                    });
-                }}
-                onClick={() => {
-                  select(l.id);
-                  setMode("Design");
-                }}
-              >
-                <Text className="glyph" variant="mono" aria-hidden="true">
-                  {glyph[l.name]}
-                </Text>
-                {l.name}
-                <Text as="small" truncate variant="muted">
-                  {l.fields.find((f) => f.name === "content")?.value}
-                </Text>
-              </PanelItem>
+            {layers.map((l, index) => (
+              <Fragment key={l.id}>
+                <PanelItem
+                  type="button"
+                  data-layer-index={index}
+                  data-moving={moving === l}
+                  aria-pressed={active === l}
+                  style={{ paddingLeft: 12 + l.depth * 14 }}
+                  title={l.opening}
+                  draggable={design && !busy && !!l.reorderGroup}
+                  onDragStart={(e) => {
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData("application/x-nox-layer", l.id);
+                    setRowHeight(
+                      e.currentTarget.getBoundingClientRect().height,
+                    );
+                    motion.current = { y: e.clientY, direction: 0 };
+                    setMoving(l);
+                  }}
+                  onDragEnd={endMove}
+                  onClick={() => {
+                    select(l.id);
+                    setMode("Design");
+                  }}
+                >
+                  <Text className="glyph" variant="mono" aria-hidden="true">
+                    {glyph[l.name]}
+                  </Text>
+                  {l.name}
+                  <Text as="small" truncate variant="muted">
+                    {l.fields.find((f) => f.name === "content")?.value}
+                  </Text>
+                </PanelItem>
+                <Box
+                  aria-hidden="true"
+                  className="layer-slot"
+                  data-drop={
+                    slot === index ? (after ? "after" : "before") : undefined
+                  }
+                  height={slot === index ? rowHeight : 0}
+                />
+              </Fragment>
             ))}
           </Stack>
         </ScrollArea>

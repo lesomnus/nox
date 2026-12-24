@@ -38,6 +38,32 @@
 .inspector {
   border-left: 1px solid var(--line);
 }
+.layer-list {
+  --layer-gap: 2px;
+  overflow-anchor: none;
+}
+.layer-list [data-moving="true"] {
+  opacity: 0.5;
+}
+.layer-list[data-staged="true"] .layer-slot {
+  transition: none;
+}
+.layer-slot {
+  margin-top: var(--layer-gap);
+  border-radius: calc(2.5 * var(--ui-space));
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  transition:
+    height 160ms ease-out,
+    margin-bottom 160ms ease-out;
+}
+.layer-slot[data-drop] {
+  margin-bottom: var(--layer-gap);
+}
+@media (prefers-reduced-motion: reduce) {
+  .layer-slot {
+    transition: none;
+  }
+}
 .layer-list .button-content {
   gap: 8px;
   min-width: 0;

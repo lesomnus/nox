@@ -105,8 +105,53 @@ export default function Profile(){
     await page.getByLabel("content", { exact: true }).fill("New line");
     await page.getByLabel("content", { exact: true }).press("Enter");
     await expect(card.getByText("New line")).toBeVisible();
-    await layers.last().dragTo(layers.nth(1));
+    const pointAt = async (index: number) => {
+      const box = (await layers.nth(index).boundingBox())!;
+      await page.mouse.move(box.x + 40, box.y + box.height / 2, { steps: 6 });
+      await page.mouse.move(box.x + 41, box.y + box.height / 2);
+    };
+    const list = page.locator(".layer-list");
+    const saved = () => expect(list).toHaveAttribute("data-staged", "false");
+    const slot = page.locator(".layer-slot[data-drop]");
+    const rowHeight = (await layers.last().boundingBox())!.height;
+    const initialY = (await layers.nth(1).boundingBox())!.y;
+    await layers.last().hover();
+    await page.mouse.down();
+    await pointAt(1);
+    await expect(layers.last()).toHaveCSS("opacity", "0.5");
+    await expect(slot).toHaveAttribute("data-drop", "before");
+    await expect(slot).toHaveCSS("height", rowHeight + "px");
+    expect((await layers.nth(1).boundingBox())!.y).toBeCloseTo(
+      initialY + rowHeight + 2,
+    );
+    expect((await slot.boundingBox())!.y).toBeCloseTo(initialY);
+    await pointAt(2);
+    await expect(page.locator("[data-drop]")).toHaveCount(0);
+    await expect
+      .poll(async () => (await layers.nth(1).boundingBox())!.y)
+      .toBeCloseTo(initialY);
+    await pointAt(1);
+    await expect(slot).toHaveCSS("height", rowHeight + "px");
+    await page.mouse.up();
+    await expect(page.locator("[data-drop]")).toHaveCount(0);
     await expect(card.locator(":scope > *").first()).toHaveText("New line");
+    await saved();
+    await layers.nth(1).hover();
+    await page.mouse.down();
+    await pointAt(2);
+    // The nested Stack ends with a Text layer.
+    await expect(slot).toHaveAttribute("data-drop", "after");
+    await expect(slot).toHaveCSS("height", rowHeight + "px");
+    const lastChild = (await layers.nth(3).boundingBox())!;
+    expect((await slot.boundingBox())!.y).toBeCloseTo(
+      lastChild.y + lastChild.height + 2,
+    );
+    const slotBox = (await slot.boundingBox())!;
+    await page.mouse.move(slotBox.x + 40, slotBox.y + slotBox.height / 2);
+    await page.mouse.up();
+    await expect(card.locator(":scope > *").nth(1)).toHaveText("New line");
+    await expect(page.locator("[data-drop]")).toHaveCount(0);
+    await saved();
     expect(read()).toContain("onClick={() => setFollowing(!following)}");
     expect(read()).not.toContain("data-nox-node");
     await layers.first().click();
@@ -125,6 +170,54 @@ export default function Profile(){
     await layers.last().click();
     await choose("anchor", "bottom-right");
     await expect(badge).toHaveCSS("bottom", "0px");
+    // Cross just one pixel into the displaced row on the return trip.
+    writeFileSync(
+      file,
+      `import { Stack, Text } from "@lesomnus/nox";
+      export default function List(){return <Stack><Text>A</Text><Text>B</Text><Text>C</Text></Stack>}`,
+    );
+    await expect(card).toHaveText("ABC");
+    for (const [from, to, result] of [
+      [3, 1, "ACB"],
+      [1, 3, "CAB"],
+    ] as const) {
+      await layers.nth(from).hover();
+      await page.mouse.down();
+      await pointAt(to);
+      await expect(slot).toHaveCSS("height", rowHeight + "px");
+      const open = (await slot.boundingBox())!;
+      await page.mouse.move(open.x + 40, open.y + open.height / 2);
+      const displaced = (await layers.nth(to).boundingBox())!;
+      const y =
+        from > to ? displaced.y + 1 : displaced.y + displaced.height - 1;
+      await page.mouse.move(open.x + 40, y);
+      await page.mouse.move(open.x + 41, y);
+      await expect
+        .poll(async () => (await slot.boundingBox())?.y)
+        .toBeCloseTo(open.y + Math.sign(from - to) * (rowHeight + 2));
+      await page.mouse.up();
+      await expect(card).toHaveText(result);
+      await saved();
+      await expect(
+        page.locator(".layer-slot").filter({ visible: true }),
+      ).toHaveCount(0);
+    }
+    // Hold the write request to prove the UI moves before the file changes.
+    const beforeMove = read();
+    const request = new Promise<import("@playwright/test").Route>((resolve) => {
+      void page.route("**/__nox/edit", (route) => resolve(route), { times: 1 });
+    });
+    await layers.last().dragTo(layers.nth(1));
+    const paused = await request;
+    await expect(card).toHaveText("BCA");
+    await expect(layers.nth(1)).toContainText("B");
+    await expect(layers.nth(1)).toHaveCSS("opacity", "1");
+    expect(read()).toBe(beforeMove);
+    await paused.fulfill({ status: 409, body: "Source changed" });
+    await expect(page.getByRole("alert")).toContainText("Source changed");
+    await expect(card).toHaveText("CAB");
+    await expect(layers.nth(1)).toContainText("C");
+    await saved();
     const responsive = `import { Grid, Text } from "@lesomnus/nox";
     export default function Sample(){return <Grid columns={2} below={{width:480, columns:1}}><Text>A</Text><Text>B</Text></Grid>}`;
     writeFileSync(file, responsive);

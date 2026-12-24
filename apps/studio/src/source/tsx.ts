@@ -1,4 +1,4 @@
-import { move, insert, type Element } from "./structure";
+import { move, insert, reorderableChildren, type Element } from "./structure";
 import ts from "typescript";
 import { createHash } from "node:crypto";
 import {
@@ -161,6 +161,18 @@ export function inspect(source: string, file = "screen.tsx") {
     );
   }
   visit(ast);
+  // Only expose direct siblings the source rewriter can move safely.
+  const byElement = new Map(
+    layers.map((layer) => [elements.get(layer.id)!, layer]),
+  );
+  for (const [parent, layer] of byElement) {
+    if (!layer.container) continue;
+    const group = reorderableChildren(parent).flatMap(
+      (n) => byElement.get(n) ?? [],
+    );
+    if (group.length > 1)
+      for (const item of group) item.reorderGroup = layer.id;
+  }
   const model = { revision: revision(source), layers, file };
   function preview() {
     let code = source;
