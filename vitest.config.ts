@@ -10,7 +10,7 @@ export default defineConfig({
     include: [
       "src/**/*.test.ts",
       "src/**/*.test.tsx",
-      "apps/visual-editor/src/**/*.test.ts",
+      "apps/studio/src/**/*.test.ts",
     ],
   },
 });

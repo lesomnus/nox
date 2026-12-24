@@ -34,4 +34,4 @@ export default function Team() {
 
 ## Editing TSX
 
-In the Nox repository, run `npm run dev:editor`. Select the outer Stack and set Gap to 12. Press Enter and inspect the change to `apps/visual-editor/fixtures/profile.tsx`. Change the number in a code editor and save to see the reverse update. Work on a copy if you want to keep the original example unchanged.
+In the Nox repository, run `npm run dev:studio`. Select the outer Stack and set Gap to 12. Press Enter and inspect the change to `apps/studio/fixtures/profile.tsx`. Change the number in a code editor and save to see the reverse update. Work on a copy if you want to keep the original example unchanged.

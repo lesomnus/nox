@@ -10,7 +10,7 @@ const workspace = resolve(root, "../..");
 // Only a file explicitly chosen at startup can be edited. The browser never supplies a path or source text.
 const screen = resolve(
   workspace,
-  process.env.NOX_SCREEN ?? "apps/visual-editor/fixtures/profile.tsx",
+  process.env.NOX_SCREEN ?? "apps/studio/fixtures/profile.tsx",
 );
 export default defineConfig({
   root,

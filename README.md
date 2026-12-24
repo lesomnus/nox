@@ -8,8 +8,8 @@ Package: `@lesomnus/nox` · Repository: [lesomnus/nox](https://github.com/lesomn
 
 [Browse Storybook](https://lesomnus.github.io/nox/)
 
-Try the [layout primitives](docs/primitives.md) with `npm run dev:editor` in a checkout.
-The [local visual editor](https://github.com/lesomnus/nox/tree/main/apps/visual-editor) writes changes directly to the selected TSX file.
+Try the [layout primitives](docs/primitives.md) with `npm run dev:studio` in a checkout.
+[Nox Studio](https://github.com/lesomnus/nox/tree/main/apps/studio) writes changes directly to the selected TSX file.
 
 Start a console with [App layout and resource pages](docs/app-layout.md). The guide includes a checklist for developers and coding agents.
 

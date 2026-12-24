@@ -7,7 +7,7 @@ test("edits the TSX in both directions and guards external changes", async ({
   page,
 }, info) => {
   test.setTimeout(60000);
-  const root = resolve("apps/visual-editor");
+  const root = resolve("apps/studio");
   const dir = mkdtempSync(resolve(root, ".screen-"));
   const file = resolve(dir, "profile.tsx");
   const original = `import {useState} from "react";
@@ -44,7 +44,7 @@ export default function Profile(){
     const card = page.locator(".art > div");
     const read = () => readFileSync(file, "utf8");
     await expect(gap).toHaveValue("16", { timeout: 12000 });
-    await page.screenshot({ path: info.outputPath("editor.png") });
+    await page.screenshot({ path: info.outputPath("studio.png") });
     await gap.fill("12");
     await expect(card).toHaveCSS("gap", "12px");
     expect(read()).toBe(original);
