@@ -67,8 +67,10 @@
     "build": "vite build && npm run build:types",
     "build:types": "tsc -p tsconfig.build.json && node scripts/finalize-build.mjs",
     "dev": "node scripts/watch.mjs",
+    "dev:editor": "vite --config apps/visual-editor/vite.config.ts",
+    "test:editor": "playwright test --config apps/visual-editor/playwright.config.ts",
     "check": "tsc --noEmit",
-    "test": "vitest run src",
+    "test": "vitest run",
     "test:browser": "playwright test",
     "test:package": "node scripts/check-package.mjs",
     "storybook": "storybook dev -p 6008 --host 0.0.0.0 --no-open",
@@ -78,8 +80,8 @@
     "example:dist": "vite --config examples/consumer/vite.config.ts --mode dist",
     "example:build:source": "vite build --config examples/consumer/vite.config.ts --mode source",
     "example:build:dist": "vite build --config examples/consumer/vite.config.ts --mode dist",
-    "format": "prettier --write src .storybook e2e scripts examples docs *.ts *.json README.md",
-    "format:check": "prettier --check src .storybook e2e scripts examples docs *.ts *.json README.md",
+    "format": "prettier --write src apps tooling .storybook e2e scripts examples docs *.ts *.json README.md",
+    "format:check": "prettier --check src apps tooling .storybook e2e scripts examples docs *.ts *.json README.md",
     "prepack": "npm run build"
   },
   "peerDependencies": {

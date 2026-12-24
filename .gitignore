@@ -7,3 +7,4 @@ coverage/
 *.tgz
 core.*
 .env.local
+apps/visual-editor/.screen-*/

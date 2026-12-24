@@ -1,0 +1,359 @@
+:root {
+  color-scheme: dark;
+  --line: #2b2c30;
+  --dim: #999ba3;
+  --accent: #b7a3ff;
+}
+.studio {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr) 264px;
+  grid-template-rows: 52px minmax(0, 1fr) 28px;
+  height: 100dvh;
+  min-width: 720px;
+  color: #f0f0f1;
+  font-size: 13px;
+  background: #18191c;
+}
+.top,
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  grid-column: 1/-1;
+  padding: 0 16px;
+}
+.top {
+  border-bottom: 1px solid var(--line);
+  position: relative;
+}
+.top strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 15px;
+  letter-spacing: -0.04em;
+}
+.top b {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  background: var(--accent);
+  color: #1c172b;
+  transform: skewX(-8deg);
+  border-radius: 7px;
+  margin-right: 6px;
+  font-size: 17px;
+  font-weight: 850;
+}
+.top strong span {
+  font-weight: 400;
+  color: var(--dim);
+}
+.studio :is(aside, header.top, footer.status) :is(button, input, select) {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+}
+.studio :is(aside, header.top) button:hover:not(:disabled) {
+  background: #ffffff0a;
+}
+.studio :disabled {
+  opacity: 0.45;
+}
+.modes,
+.history {
+  display: flex;
+  gap: 3px;
+}
+.modes {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px;
+  background: #101113;
+  border-radius: 9px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.modes button {
+  height: 27px;
+  width: 76px;
+}
+.studio .top button[aria-pressed="true"] {
+  background: #303136;
+  color: white;
+}
+.history {
+  font-size: 21px;
+}
+.history button {
+  width: 34px;
+  height: 32px;
+}
+.studio aside {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #36373b transparent;
+}
+.studio aside h2 {
+  font-size: 12px;
+  font-weight: 550;
+  padding: 16px;
+  margin: 0;
+}
+.tree {
+  padding: 0 8px;
+  border-right: 1px solid var(--line);
+}
+.studio aside.tree h2 {
+  padding-left: 8px;
+}
+.tree button,
+.filename,
+.selected {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 31px;
+  width: 100%;
+  text-align: left;
+}
+.tree button span,
+.filename span,
+.selected span {
+  font: 14px var(--ui-font-mono);
+  color: var(--dim);
+  width: 15px;
+  text-align: center;
+}
+.studio .tree button[aria-pressed="true"] {
+  background: #342e49;
+  color: #ded5ff;
+}
+.tree button[aria-pressed="true"] span,
+.filename span,
+.selected span {
+  color: var(--accent);
+}
+.filename {
+  padding: 0 8px 6px;
+  box-sizing: border-box;
+  color: #d0d1d7;
+  font-size: 12px;
+}
+.stage {
+  background:
+    radial-gradient(#2b2c30 0.8px, transparent 1px) 50% 50%/16px 16px,
+    #101113;
+  position: relative;
+  display: flex;
+  overflow: auto;
+  padding: 48px;
+}
+.art {
+  margin: auto;
+  flex: none;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.stage:has(.outline) [data-nox-node] {
+  cursor: default;
+}
+.stage:has(.outline) [data-nox-node]:hover:not(:has([data-nox-node]:hover)) {
+  outline: 1px solid #b7a3ff90;
+  outline-offset: 1px;
+}
+.outline {
+  position: absolute;
+  pointer-events: none;
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+  color: var(--accent);
+  font: 11px var(--ui-font-mono);
+}
+.outline:before,
+.outline:after {
+  position: absolute;
+  white-space: nowrap;
+}
+.outline:before {
+  content: attr(data-label);
+  bottom: calc(100% + 9px);
+  left: -2px;
+}
+.outline:after {
+  content: attr(data-size);
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #382d54;
+  color: #e5ddff;
+  padding: 3px 7px;
+  border-radius: 5px;
+}
+.handle {
+  pointer-events: auto;
+  cursor: ew-resize;
+  position: absolute;
+  left: calc(100% - 5px);
+  top: calc(50% - 16px);
+  width: 16px;
+  height: 32px;
+  background: none;
+  border: 0;
+  padding: 0;
+  touch-action: none;
+}
+.handle:after {
+  content: "";
+  display: block;
+  margin: auto;
+  width: 5px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--accent);
+  border: 1px solid #251d3c;
+}
+.inspector {
+  border-left: 1px solid var(--line);
+}
+.selected {
+  padding: 0 16px 12px;
+  box-sizing: border-box;
+  font-size: 14px;
+  font-weight: 550;
+}
+.inspector fieldset {
+  border: 0;
+  border-block: 1px solid var(--line);
+  margin: 0;
+  padding: 15px 16px;
+  min-width: 0;
+  display: grid;
+  gap: 9px;
+}
+.inspector :is(label, .field) {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 42% minmax(0, 1fr);
+  font-size: 12px;
+  color: #bbbcc3;
+  min-height: 29px;
+}
+.inspector :is(label, .field) > span::first-letter {
+  text-transform: uppercase;
+}
+.studio .inspector :is(select, input[type="number"], .token) {
+  background: #25262a;
+  height: 30px;
+  color: #efeff3;
+  padding: 0 8px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.studio .inspector input[type="checkbox"] {
+  justify-self: end;
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+}
+.inspector code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.measure {
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+  background: #25262a;
+}
+.measure input,
+.token {
+  flex: 1;
+  font-variant-numeric: tabular-nums;
+}
+.studio .measure select,
+.measure small {
+  color: var(--dim);
+  font-size: 11px;
+  padding-right: 8px;
+}
+.measure:focus-within,
+.inspector select:focus-visible {
+  outline: 1px solid var(--accent);
+}
+.studio .measure :is(input, select):focus {
+  outline: 0;
+}
+.source h2 {
+  display: flex;
+  justify-content: space-between;
+}
+.source h2 span {
+  font-weight: 400;
+  color: var(--dim);
+}
+.source pre {
+  margin: 0 16px 16px;
+  padding: 12px;
+  font: 11px/1.6 var(--ui-font-mono);
+  color: #cec3ef;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #111215;
+  border-radius: 8px;
+}
+.status {
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 11px;
+}
+.studio .status button {
+  color: #ffa695;
+}
+.layers-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.studio .layers-title select {
+  width: 65px;
+  color: var(--accent);
+  font-size: 12px;
+  appearance: none;
+  cursor: pointer;
+  text-align: center;
+}
+.studio .layers-title select:disabled {
+  cursor: default;
+}
+.studio .layers-title select:hover:enabled {
+  background: #302845;
+}
+.studio .tree option {
+  color: white;
+  background: #24252a;
+}
+.studio .inspector input[type="text"] {
+  background: #25262a;
+  color: white;
+  cursor: text;
+  min-width: 0;
+  padding: 7px 8px;
+}
+
+.tree .caption {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dim);
+  font-size: 11px;
+}
+.studio .inspector input[type="number"] {
+  cursor: text;
+}

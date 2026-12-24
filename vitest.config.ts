@@ -6,5 +6,11 @@ export default defineConfig({
     conditions: ["nox-source", ...defaultClientConditions],
     dedupe: ["react", "react-dom"],
   },
-  test: { include: ["src/**/*.test.ts", "src/**/*.test.tsx"] },
+  test: {
+    include: [
+      "src/**/*.test.ts",
+      "src/**/*.test.tsx",
+      "apps/visual-editor/src/**/*.test.ts",
+    ],
+  },
 });
