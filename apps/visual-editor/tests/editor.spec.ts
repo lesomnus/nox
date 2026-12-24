@@ -10,7 +10,16 @@ test("edits the TSX in both directions and guards external changes", async ({
   const root = resolve("apps/visual-editor");
   const dir = mkdtempSync(resolve(root, ".screen-"));
   const file = resolve(dir, "profile.tsx");
-  const original = readFileSync(resolve(root, "fixtures/profile.tsx"), "utf8");
+  const original = `import {useState} from "react";
+import {Stack, Text, Button} from "@lesomnus/nox";
+export default function Profile(){
+  const [following,setFollowing]=useState(false);
+  const name="Lin Park";
+  return <Stack width={420} gap={16} padding={24} background="#232427">
+    <Stack direction="row"><Text>{name}</Text></Stack>
+    <Button type="button" onClick={() => setFollowing(!following)}>{following ? "Following" : "Follow"}</Button>
+  </Stack>;
+}`;
   writeFileSync(file, original);
   process.env.NOX_SCREEN = file;
   const server = await createServer({
@@ -21,7 +30,16 @@ test("edits the TSX in both directions and guards external changes", async ({
     await server.listen();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    page.setDefaultTimeout(5000);
     await page.goto("/");
+    const choose = async (name: string, value: string) => {
+      await page.getByRole("combobox", { name, exact: true }).click();
+      await page.getByRole("option", { name: value, exact: true }).click();
+    };
+    const insert = async (name: string) => {
+      await page.getByRole("button", { name: "Insert component" }).click();
+      await page.getByRole("menuitem", { name, exact: true }).click();
+    };
     const gap = page.getByRole("spinbutton", { name: "gap", exact: true });
     const card = page.locator(".art > div");
     const read = () => readFileSync(file, "utf8");
@@ -62,23 +80,26 @@ test("edits the TSX in both directions and guards external changes", async ({
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(card).toHaveCSS("width", "420px");
     expect(read()).toBe(external);
-    await page.getByLabel("gap unit").selectOption("sm");
+    await choose("gap unit", "sm");
     await expect(card).toHaveCSS("gap", "8px");
-    await page.getByLabel("gap unit").selectOption("px");
+    await choose("gap unit", "px");
     await gap.fill("14");
     await gap.press("Enter");
     await expect(card).toHaveCSS("gap", "14px");
+    await page.getByRole("checkbox", { name: "wrap" }).click();
+    await expect(card).toHaveCSS("flex-wrap", "wrap");
     await page.getByText("Lin Park", { exact: true }).click();
     await expect(page.locator(".selected")).toContainText("Text");
-    await page.getByRole("button", { name: "Preview", exact: true }).click();
+    await page.getByRole("radio", { name: "Preview" }).check();
+    await expect(page.locator(".outline")).toHaveCount(0);
     await page.getByRole("button", { name: "Follow", exact: true }).click();
     await expect(
       page.getByRole("button", { name: "Following", exact: true }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Design", exact: true }).click();
-    const layers = page.locator(".tree button");
+    await page.getByRole("radio", { name: "Design" }).check();
+    const layers = page.locator(".layer-list [aria-pressed]");
     await layers.first().click();
-    await page.getByLabel("Insert component").selectOption("Text");
+    await insert("Text");
     await expect(card.getByText("Text", { exact: true })).toBeVisible();
     await layers.last().click();
     await page.getByLabel("content", { exact: true }).fill("New line");
@@ -89,17 +110,20 @@ test("edits the TSX in both directions and guards external changes", async ({
     expect(read()).toContain("onClick={() => setFollowing(!following)}");
     expect(read()).not.toContain("data-nox-node");
     await layers.first().click();
-    await page.getByLabel("Insert component").selectOption("Layer");
+    await insert("Layer");
     await expect(card.locator(":scope > *").last()).toHaveCSS(
       "position",
       "relative",
     );
-    await layers.last().click();
-    await page.getByLabel("Insert component").selectOption("LayerItem");
+    await page
+      .locator(".layer-list")
+      .getByRole("button", { name: "Layer", exact: true })
+      .click();
+    await insert("LayerItem");
     const badge = card.locator(":scope > *").last().locator("div");
     await expect(badge).toHaveCSS("position", "absolute");
     await layers.last().click();
-    await page.getByLabel("anchor").selectOption("bottom-right");
+    await choose("anchor", "bottom-right");
     await expect(badge).toHaveCSS("bottom", "0px");
     const responsive = `import { Grid, Text } from "@lesomnus/nox";
     export default function Sample(){return <Grid columns={2} below={{width:480, columns:1}}><Text>A</Text><Text>B</Text></Grid>}`;

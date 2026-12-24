@@ -1,6 +1,13 @@
-import { useRef, useState, useEffect } from "react";
+import { useId, useRef, useState, useEffect } from "react";
 import type { Property } from "../../../tooling/catalog";
-import { spacing } from "../../../src/primitives/box/box";
+import {
+  Button,
+  Checkbox,
+  FormField,
+  Text,
+  ValueMenu,
+  spacing,
+} from "@lesomnus/nox";
 
 const defaults: Record<string, string> = {
   align: "stretch",
@@ -31,18 +38,22 @@ export function Control({
   useEffect(() => {
     setPixels(false);
   }, [revision]);
+  const id = useId();
+  const label = name[0].toUpperCase() + name.slice(1);
+  const row = { label, className: "studio-field" };
   if (locked)
     return (
-      <label title={locked}>
-        <span>{name}</span>
-        <code>{locked}</code>
-      </label>
+      <FormField {...row} title={locked}>
+        <Text as="code" variant="muted" truncate>
+          {locked}
+        </Text>
+      </FormField>
     );
   if (field.kind === "text")
     return (
-      <label>
-        <span>{name}</span>
+      <FormField {...row} htmlFor={id}>
         <input
+          id={id}
           aria-label={name}
           type="text"
           maxLength={512}
@@ -60,41 +71,34 @@ export function Control({
             setDraft(null);
           }}
         />
-      </label>
+      </FormField>
     );
-  if (field.kind === "choice")
+  if (field.kind === "choice") {
+    const fallback =
+      name === "variant" && field.options.includes("body")
+        ? "body"
+        : defaults[name];
     return (
-      <label>
-        <span>{name}</span>
-        <select
-          aria-label={name}
-          value={value === undefined ? "" : String(value ?? "")}
-          onChange={(e) => save(name, e.target.value, revision)}
-        >
-          {value === undefined && (
-            <option disabled value="">
-              {name === "variant" && field.options.includes("body")
-                ? "body"
-                : defaults[name]}
-            </option>
-          )}
-          {field.options.map((o) => (
-            <option key={o}>{o}</option>
-          ))}
-        </select>
-      </label>
+      <FormField {...row}>
+        <ValueMenu
+          label={name}
+          value={String(value ?? fallback ?? "")}
+          options={field.options.map((value) => ({ value, label: value }))}
+          choose={(next) => save(name, next, revision)}
+        />
+      </FormField>
     );
+  }
   if (field.kind === "boolean")
     return (
-      <label>
-        <span>{name}</span>
-        <input
+      <FormField {...row} htmlFor={id}>
+        <Checkbox
+          id={id}
           aria-label={name}
-          type="checkbox"
           checked={!!value}
           onChange={(e) => save(name, e.target.checked, revision)}
         />
-      </label>
+      </FormField>
     );
   const initial = token ? spacing[value as keyof typeof spacing] * 4 : value;
   function cancel() {
@@ -108,73 +112,82 @@ export function Control({
     cancel();
   }
   return (
-    <div className="field">
-      <span>{name}</span>
-      <div className="measure">
-        {token && !pixels ? (
-          <button
-            type="button"
-            className="token"
-            title="Convert to pixels"
-            onClick={() => setPixels(true)}
-          >
-            {value} · {initial}px
-          </button>
-        ) : (
-          <input
-            ref={input}
-            aria-label={name}
-            type="number"
-            min={field.min ?? 0}
-            step={field.min === undefined ? "any" : 1}
-            placeholder={
-              name === "width" || name === "height"
-                ? "Auto"
-                : name === "columns" || name === "span" || name === "rowSpan"
-                  ? "1"
-                  : "0"
+    <FormField
+      {...row}
+      htmlFor={id}
+      className={"studio-field " + (field.kind === "space" ? "unit-field" : "")}
+    >
+      {token && !pixels ? (
+        <Button
+          id={id}
+          type="button"
+          className="token"
+          title="Convert to pixels"
+          onClick={() => setPixels(true)}
+        >
+          {initial}px
+        </Button>
+      ) : (
+        <input
+          id={id}
+          ref={input}
+          aria-label={name}
+          type="number"
+          min={field.min ?? 0}
+          step={field.min === undefined ? "any" : 1}
+          placeholder={
+            name === "width" || name === "height"
+              ? "Auto"
+              : name === "columns" || name === "span" || name === "rowSpan"
+                ? "1"
+                : "0"
+          }
+          value={draft ?? String(initial ?? "")}
+          onChange={(e) => {
+            if (draft === null) base.current = revision;
+            setDraft(e.target.value);
+            preview(
+              name,
+              e.target.value && e.target.validity.valid
+                ? e.target.valueAsNumber
+                : null,
+            );
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") {
+              cancel();
+              requestAnimationFrame(() => input.current?.blur());
             }
-            value={draft ?? String(initial ?? "")}
-            onChange={(e) => {
-              if (draft === null) base.current = revision;
-              setDraft(e.target.value);
-              preview(
-                name,
-                e.target.value && e.target.validity.valid
-                  ? e.target.valueAsNumber
-                  : null,
-              );
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.currentTarget.blur();
-              if (e.key === "Escape") {
-                cancel();
-                requestAnimationFrame(() => input.current?.blur());
-              }
-            }}
-            onBlur={commit}
-          />
-        )}
-        {field.kind === "space" ? (
-          <select
-            aria-label={name + " unit"}
-            value={token && !pixels ? String(value) : "px"}
-            onChange={(e) => {
-              if (e.target.value === "px") setPixels(true);
-              else {
-                cancel();
-                save(name, e.target.value, revision);
-              }
-            }}
-          >
-            {["px", ...Object.keys(spacing)].map((unit) => (
-              <option key={unit}>{unit}</option>
-            ))}
-          </select>
-        ) : (
-          field.min === undefined && <small>px</small>
-        )}
-      </div>
-    </div>
+          }}
+          onBlur={commit}
+        />
+      )}
+      {field.kind === "space" ? (
+        <ValueMenu
+          label={name + " unit"}
+          variant="compact"
+          minMenuWidth={84}
+          value={token && !pixels ? String(value) : "px"}
+          options={["px", ...Object.keys(spacing)].map((unit) => ({
+            value: unit,
+            label: unit,
+          }))}
+          choose={(unit) => {
+            if (unit === "px") setPixels(true);
+            else {
+              cancel();
+              save(name, unit, revision);
+            }
+          }}
+        />
+      ) : (
+        field.min === undefined && (
+          <Text as="small" variant="muted" className="px">
+            px
+          </Text>
+        )
+      )}
+    </FormField>
   );
 }
