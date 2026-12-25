@@ -4,9 +4,125 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Nox Studio</title>
+    <!-- Shown until the modules have arrived, which takes a while after a restart. -->
+    <style>
+      .boot {
+        --back: #181818;
+        --canvas: #242424;
+        --line: #2c2c2c;
+        --text: #ededed;
+        --muted: #9a9a9a;
+        display: grid;
+        grid-template: 44px 1fr 28px / 248px 1fr 300px;
+        gap: 1px;
+        height: 100dvh;
+        background: var(--line);
+        color: var(--text);
+        font:
+          13px/20px system-ui,
+          sans-serif;
+      }
+      .boot[data-theme="light"] {
+        --back: #f7f7f7;
+        --canvas: #ebebeb;
+        --line: #e0e0e0;
+        --text: #1c1c1c;
+        --muted: #666;
+      }
+      .boot > * {
+        background: var(--back);
+      }
+      .boot > :is(:first-child, :last-child) {
+        grid-column: 1 / -1;
+      }
+      .boot > main {
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        padding: 0 16px;
+        background: var(--canvas);
+        text-align: center;
+      }
+      .boot p {
+        max-width: 40ch;
+        margin: 4px 0 0;
+        color: var(--muted);
+      }
+      .boot-late {
+        animation: boot-late 0s 4s both;
+      }
+      .boot i {
+        width: 18px;
+        height: 18px;
+        margin-bottom: 12px;
+        border: 2px solid var(--muted);
+        border-top-color: transparent;
+        border-radius: 50%;
+        animation: boot-turn 0.9s linear infinite;
+      }
+      .boot[data-failed] :is(i, .boot-late) {
+        display: none;
+      }
+      @keyframes boot-turn {
+        to {
+          rotate: 1turn;
+        }
+      }
+      @keyframes boot-late {
+        from {
+          visibility: hidden;
+        }
+      }
+      @media (max-width: 1000px) {
+        .boot {
+          grid-template-columns: 180px 1fr 240px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot i {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body style="margin: 0">
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <div id="root">
+      <div class="boot" id="boot">
+        <div></div>
+        <div></div>
+        <main role="status">
+          <i></i>
+          <strong id="boot-title">Starting Studio…</strong>
+          <p id="boot-text" class="boot-late">
+            The first start after a change of its packages takes a little
+            longer.
+          </p>
+        </main>
+        <div></div>
+        <div></div>
+      </div>
+    </div>
+    <script>
+      {
+        const boot = document.getElementById("boot");
+        let theme;
+        try {
+          theme = localStorage.getItem("nox.theme");
+        } catch {}
+        const light = matchMedia("(prefers-color-scheme: light)").matches;
+        if (theme === "light" || (theme === "system" && light))
+          boot.dataset.theme = "light";
+        window.bootFailed = () => {
+          boot.dataset.failed = "";
+          document.getElementById("boot-title").textContent =
+            "Studio could not load";
+          const text = document.getElementById("boot-text");
+          text.className = "";
+          text.textContent =
+            "Look at the terminal that runs Studio, then reload this page.";
+        };
+      }
+    </script>
+    <script type="module" src="/src/main.tsx" onerror="bootFailed()"></script>
   </body>
 </html>

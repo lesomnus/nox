@@ -1,4 +1,5 @@
 import type { ServerState } from "../client";
+import { useDisconnected } from "../toolbar/connection";
 import { speakerOf } from "../state/speaker";
 import { getSession, holderOf, useStudio } from "../state/store";
 
@@ -18,6 +19,13 @@ export function leaseOf(state: ServerState, document: string) {
 /** Whether this page can edit the open file, for the toolbar. */
 export function EditorBadge() {
   const holder = useStudio(holderOf);
+  const lost = useDisconnected();
+  if (lost)
+    return (
+      <span className="editor-badge" data-who="lost">
+        Disconnected
+      </span>
+    );
   const who = !holder ? "me" : holder.kind === "ai" ? "ai" : "other";
   const text = !holder
     ? "You can edit"

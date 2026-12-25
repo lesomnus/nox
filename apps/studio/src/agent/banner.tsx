@@ -16,10 +16,11 @@ const who = ({ label }: Holder) => label;
 /** Says who has the file while this page cannot edit, and how to get it back. */
 export function HolderBanner() {
   const holder = useStudio(holderOf);
+  const connected = useStudio((s) => s.edit.connected);
   const aside = useStudio((s) => s.panels.aside.open);
   // The task as the server has it, with its drafts.
   const task = useServer()?.tasks.find((t) => t.id === holder?.task?.id);
-  if (!holder) return null;
+  if (!holder || !connected) return null;
   const phase = task && taskPhase(task);
   const { mine } = holder;
   const text =
