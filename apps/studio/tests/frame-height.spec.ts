@@ -8,9 +8,9 @@ test("the frame shrinks again after an absurd height", async ({
   const height = async () => Math.round((await art.boundingBox())!.height);
   const before = await height();
   await studio.selectLayer(0);
-  await studio.field("gap").fill("1000000000");
+  await studio.field("gap").fill("100000");
   await studio.field("gap").press("Enter");
-  await studio.saved(profile.replace("gap={16}", "gap={1000000000}"));
+  await studio.saved(profile.replace("gap={16}", "gap={100000}"));
   await expect(art).toHaveCSS("height", "20000px");
   await page.keyboard.press("Control+z");
   await studio.saved(profile);

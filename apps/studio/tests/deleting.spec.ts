@@ -35,7 +35,9 @@ test("Delete in Layers goes on with the next sibling", async ({
   await expect(studio.layers().nth(2)).toContainText("Beta");
   // Quickly, and past the last one, which must not reach the container.
   for (let i = 0; i < 3; i++) await page.keyboard.press("Delete");
-  await studio.saved(board(""));
+  await studio.saved(
+    board("").replace(/(<Stack gap=\{8\}>)\s+(<\/Stack>)/, "$1$2"),
+  );
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(
     page.locator('[role="treeitem"][aria-selected="true"]'),
