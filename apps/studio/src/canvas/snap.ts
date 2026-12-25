@@ -1,5 +1,6 @@
 import type { Guide, Rect } from "../state/store";
 import { bottom, rectOf, right } from "./dom";
+import type { FrameNode } from "./mirror";
 import { flowAxis, flowChildren, type Axis } from "./spacing";
 
 /** How close on the screen something has to be to snap, in pixels. */
@@ -51,12 +52,10 @@ export function nearest<T>(
 }
 
 /** The area inside the borders and the padding. */
-function contentOf(node: Element): Rect {
+function contentOf(node: FrameNode): Rect {
   const r = rectOf(node);
-  const style = getComputedStyle(node);
-  const px = (side: string) =>
-    (parseFloat(style.getPropertyValue(`border-${side}-width`)) || 0) +
-    (parseFloat(style.getPropertyValue(`padding-${side}`)) || 0);
+  const { border, padding } = node.look;
+  const px = (side: keyof typeof border) => border[side] + padding[side];
   return {
     x: r.x + px("left"),
     y: r.y + px("top"),
@@ -70,13 +69,13 @@ function contentOf(node: Element): Rect {
  * which the element is as large as a sibling. Everything is measured before the drag.
  */
 export function sizeSnapper(
-  node: HTMLElement,
+  node: FrameNode,
   axis: Axis,
   sign: number,
   ratio: number,
 ) {
   const from = rectOf(node);
-  const parent = node.parentElement;
+  const parent = node.parent;
   if (!parent) return () => undefined;
   const siblings = flowChildren(parent)
     .filter((c) => c.node !== node)

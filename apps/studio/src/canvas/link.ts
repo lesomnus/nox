@@ -1,0 +1,185 @@
+import {
+  fetchVersion,
+  knownVersion,
+  type ScreenVersion,
+} from "../client/version";
+import {
+  screenOrigin,
+  type Box,
+  type Envelope,
+  type FrameState,
+  type FromFrame,
+  type Snapshot,
+  type ToFrame,
+  type Trial,
+} from "../frame/protocol";
+import { heightFor, Mirror, newHeight, type Height } from "./mirror";
+
+export type Heard = Exclude<
+  FromFrame,
+  { type: "document" | "ready" | "snapshot" | "measured" | "failed" }
+>;
+export type LinkEvents = {
+  /** New measurements, with the version they belong to. */
+  measured(link: FrameLink, version: ScreenVersion | undefined): void;
+  failed(link: FrameLink, revision: string, message: string): void;
+  heard(link: FrameLink, message: Heard): void;
+  /** The frame got another height. */
+  resized(): void;
+};
+/** An answer that takes longer does not come. The last measurements have to do. */
+const PATIENCE_MS = 1000;
+
+/** The connection to the document in one frame. */
+export class FrameLink {
+  mirror: Mirror | undefined;
+  height: Height = newHeight;
+  /** The focus is in a text field of the app. */
+  typing = false;
+  private ready = false;
+  /** The frame loads a document of Studio, and not one the app went to. */
+  private own = false;
+  private state: FrameState | undefined;
+  private sent = "";
+  private waiting = new Map<number, (trials: (Box | null)[]) => void>();
+  private keys = 0;
+  /** Snapshots are taken over in their order, also if one waits for its version. */
+  private queue: Promise<unknown> | undefined;
+
+  constructor(
+    readonly index: number,
+    readonly iframe: HTMLIFrameElement,
+    private events: LinkEvents,
+  ) {
+    window.addEventListener("message", this.receive);
+    iframe.addEventListener("load", this.loaded);
+  }
+
+  close() {
+    window.removeEventListener("message", this.receive);
+    this.iframe.removeEventListener("load", this.loaded);
+    this.settle();
+  }
+
+  /** Whether the frame shows the screen at its final height. */
+  get settled() {
+    return this.mirror?.snapshot.viewport === this.height.viewport;
+  }
+
+  show(state: FrameState) {
+    this.state = state;
+    if (!this.ready) return;
+    const text = JSON.stringify(state);
+    if (text === this.sent) return;
+    this.sent = text;
+    this.post({ type: "state", state });
+  }
+
+  post(message: ToFrame) {
+    const envelope: Envelope<ToFrame> = { nox: message };
+    this.iframe.contentWindow?.postMessage(envelope, screenOrigin(location));
+  }
+
+  /**
+   * Waits for measurements that include everything drawn until now, and for what elements would
+   * measure with other values.
+   */
+  measure(trials: Trial[] = []): Promise<(Box | null)[]> {
+    if (!this.ready || !this.mirror)
+      return Promise.resolve(trials.map(() => null));
+    const key = ++this.keys;
+    this.post({ type: "measure", key, trials });
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => answer([]), PATIENCE_MS);
+      const answer = (found: (Box | null)[]) => {
+        clearTimeout(timer);
+        this.waiting.delete(key);
+        resolve(trials.map((_, i) => found[i] ?? null));
+      };
+      this.waiting.set(key, answer);
+    });
+  }
+
+  private settle() {
+    for (const answer of [...this.waiting.values()]) answer([]);
+  }
+
+  private loaded = () => {
+    // The message of a document can come a moment after the event about it.
+    setTimeout(() => {
+      // The app got away. Its page has another origin, so nothing else is known about it.
+      if (!this.own && this.iframe.isConnected)
+        this.iframe.src = screenOrigin(location) + "/";
+      this.own = false;
+    }, 500);
+  };
+
+  private receive = (e: MessageEvent<Envelope<FromFrame>>) => {
+    if (
+      e.source !== this.iframe.contentWindow ||
+      e.origin !== screenOrigin(location)
+    )
+      return;
+    const message = e.data?.nox;
+    switch (message?.type) {
+      case undefined:
+        return;
+      case "document":
+        this.own = true;
+        this.ready = this.typing = false;
+        this.sent = "";
+        return this.settle();
+      case "ready":
+        this.ready = true;
+        if (this.state) this.show(this.state);
+        return;
+      case "snapshot":
+        return this.take(message.snapshot);
+      case "measured": {
+        const { key, snapshot, trials } = message;
+        return this.take(snapshot, () => this.waiting.get(key)?.(trials));
+      }
+      case "failed":
+        return this.events.failed(
+          this,
+          String(message.revision),
+          String(message.message),
+        );
+      case "focus":
+        this.typing = message.typing;
+    }
+    this.events.heard(this, message);
+  };
+
+  private take(snapshot: Snapshot, done = () => {}) {
+    const { revision } = snapshot;
+    const version = knownVersion(revision);
+    if (!this.queue && (version || !revision))
+      return this.accept(snapshot, version, done);
+    const turn = Promise.resolve(this.queue)
+      .then(() => knownVersion(revision) ?? fetchVersion(revision))
+      .then((version) => {
+        if (this.queue === turn) this.queue = undefined;
+        this.accept(snapshot, version, done);
+      });
+    this.queue = turn;
+  }
+
+  private accept(
+    snapshot: Snapshot,
+    version: ScreenVersion | undefined,
+    done: () => void,
+  ) {
+    // The frame made it up, or the version is too old to matter.
+    if (snapshot.revision && !version) return done();
+    this.mirror = new Mirror(this.index, snapshot);
+    const height = heightFor(this.height, snapshot, performance.now());
+    const changed =
+      height.viewport !== this.height.viewport ||
+      height.shown !== this.height.shown;
+    this.height = height;
+    this.events.measured(this, version);
+    if (changed) this.events.resized();
+    done();
+  }
+}

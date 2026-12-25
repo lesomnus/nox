@@ -16,6 +16,7 @@ import {
 import type { Layer } from "../../../../tooling/catalog";
 import { nameOfGroup, shiftLayer } from "../canvas/edits";
 import { reveal } from "../canvas/view";
+import { openable } from "../frame/protocol";
 import { Glyph } from "../icons";
 import {
   dragEdit,
@@ -34,6 +35,7 @@ import {
   useStudio,
 } from "../state/store";
 import type { NodeCommand } from "../../../../tooling/catalog";
+import { toggleShown } from "../state/actions";
 import { moveCommands } from "../state/arrange";
 import { fits } from "../state/nesting";
 import {
@@ -88,6 +90,7 @@ export function Layers() {
   const moving = drag?.id;
   const selection = useStudio((s) => s.selection);
   const selected = useStudio((s) => s.selected);
+  const opened = useStudio((s) => s.opened.ids);
   const hovered = useStudio((s) => s.hovered);
   const design = useStudio((s) => s.mode === "design");
   const staged = useStudio((s) => !!s.staged);
@@ -502,6 +505,25 @@ export function Layers() {
                   <span className="layer-name">{l.name}</span>
                   <span className="layer-text">{contentOf(l)}</span>
                   <Badges layer={l} />
+                  {design && openable.includes(l.name) && (
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      className="layer-open"
+                      aria-pressed={opened.includes(l.id)}
+                      aria-label={`Show ${l.name} while designing`}
+                      title="Show while designing. This does not change the file."
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleShown(l.id);
+                      }}
+                    >
+                      <Glyph
+                        name={opened.includes(l.id) ? "eye" : "eyeOff"}
+                        size={14}
+                      />
+                    </button>
+                  )}
                 </div>
                 <div
                   aria-hidden="true"

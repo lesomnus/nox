@@ -1,0 +1,111 @@
+import type { Box, Look, Snapshot } from "../frame/protocol";
+
+/**
+ * An element of the screen as it was measured last. The screen has another origin, so Studio never
+ * touches its elements. Positions are those inside the frame.
+ */
+export class FrameNode {
+  parent: FrameNode | undefined;
+  children: FrameNode[] = [];
+  constructor(
+    readonly frame: number,
+    readonly id: string | undefined,
+    readonly box: Box,
+    readonly look: Look,
+    /** The text nodes directly inside it. */
+    readonly texts: readonly string[],
+    readonly empty: boolean,
+  ) {}
+  /** Itself or the closest element around it that is a layer. */
+  layer(): FrameNode | undefined {
+    return this.id ? this : this.parent?.layer();
+  }
+  *inside(): Generator<FrameNode> {
+    yield this;
+    for (const child of this.children) yield* child.inside();
+  }
+}
+
+/** The elements of one frame in document order. */
+export class Mirror {
+  readonly nodes: readonly FrameNode[];
+  private layers = new Map<string, FrameNode[]>();
+  constructor(
+    readonly frame: number,
+    readonly snapshot: Snapshot,
+  ) {
+    const nodes: FrameNode[] = [];
+    for (const { parent, id, box, look, texts, empty } of snapshot.nodes) {
+      const node = new FrameNode(
+        frame,
+        id,
+        box,
+        snapshot.looks[look],
+        texts ?? [],
+        !!empty,
+      );
+      node.parent = nodes[parent];
+      node.parent?.children.push(node);
+      nodes.push(node);
+      if (!id) continue;
+      const copies = this.layers.get(id);
+      if (copies) copies.push(node);
+      else this.layers.set(id, [node]);
+    }
+    this.nodes = nodes;
+  }
+  get revision() {
+    return this.snapshot.revision;
+  }
+  copies(id: string): readonly FrameNode[] {
+    return this.layers.get(id) ?? [];
+  }
+}
+
+/** The viewport of a frame. Pages that are taller make the frame grow. */
+export const VIEWPORT = 800;
+export type Height = {
+  /** The height of the document in the frame, which `100vh` stands for. */
+  viewport: number;
+  /** How much of it the canvas shows. */
+  shown: number;
+  /** How often in a row the page wanted more than it had just been given. */
+  chases: number;
+  /** The page scrolls in the frame. Its height then, and when that was found out. */
+  capped?: { page: number; at: number };
+};
+export const newHeight: Height = { viewport: VIEWPORT, shown: 80, chases: 0 };
+const CHASES = 4;
+const RETRY_MS = 10_000;
+/**
+ * How tall a frame should be after a measurement. A page is shown as a whole. `100vh` would then
+ * mean the height of the page, which makes a page with more than that grow without an end. Such
+ * a page keeps the viewport of a device and scrolls in it.
+ */
+export function heightFor(
+  before: Height,
+  { content, viewport, covered }: Snapshot,
+  now: number,
+): Height {
+  // Measured before the last change of the height arrived.
+  if (viewport !== before.viewport) return before;
+  const page = Math.ceil(content - 0.01);
+  if (page <= VIEWPORT) {
+    // What is fixed to the viewport needs all of it.
+    const shown = covered ? VIEWPORT : Math.max(80, page);
+    return { viewport: VIEWPORT, shown, chases: 0 };
+  }
+  const { capped, chases } = before;
+  // An edit can have removed the reason.
+  if (capped && (page === capped.page || now - capped.at < RETRY_MS))
+    return { ...before, capped: { ...capped, page } };
+  if (page <= viewport) return { viewport: page, shown: page, chases: 0 };
+  if (!capped && chases >= CHASES)
+    return {
+      viewport: VIEWPORT,
+      shown: VIEWPORT,
+      chases: 0,
+      capped: { page: 0, at: now },
+    };
+  return { viewport: page, shown: page, chases: chases + 1 };
+}

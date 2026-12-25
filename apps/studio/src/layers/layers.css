@@ -114,6 +114,21 @@
   flex: none;
   display: grid;
 }
+.layer-open {
+  flex: none;
+  display: grid;
+  padding: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--ui-muted);
+}
+.layer-open:hover {
+  background: var(--ui-hover);
+}
+.layer-open[aria-pressed="true"] {
+  color: var(--studio-accent-text);
+}
 .layer-slot {
   border-radius: 5px;
   background: color-mix(in srgb, var(--studio-accent) 16%, transparent);

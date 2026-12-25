@@ -7,7 +7,8 @@ import {
   setState,
 } from "../state/store";
 import { pathTo } from "../state/tree";
-import { artAt, dom, hitPath, identify } from "./dom";
+import { artAt, dom, hitPath, identify, inside, pointIn, rectOf } from "./dom";
+import type { FrameNode } from "./mirror";
 
 type Press = { clientX: number; clientY: number };
 
@@ -22,12 +23,12 @@ function pick(press: Press, how: "level" | "inside" | "deepest") {
   const last = path.length - 1;
   if (how === "deepest") return path[last];
   const state = getState();
-  const trail = pathTo(state.model.layers, state.selected);
+  const whole = pathTo(state.model.layers, state.selected);
+  // A dialog is not inside the elements around it, so its path starts with itself.
+  const start = whole.findIndex((l) => l.id === path[0].id);
+  const trail = start < 0 ? [] : whole.slice(start);
   let common = 0;
-  while (
-    common < trail.length &&
-    path[common]?.dataset.noxNode === trail[common].id
-  )
+  while (common < trail.length && path[common]?.id === trail[common].id)
     common++;
   const within = trail.length > 0 && common === trail.length;
   // The root works like a frame: its children are directly clickable.
@@ -71,27 +72,19 @@ function textFields(id: string) {
   });
 }
 /** The property whose text is under the pointer, or the first one that can be seen. */
-function textFieldAt(press: Press, node: HTMLElement, id: string) {
+function textFieldAt(press: Press, node: FrameNode, id: string) {
   const fields = textFields(id);
   const shown = fields.filter((f) => textNode(node, String(f.value)));
-  const hit = shown.find((f) => {
-    const r = textNode(node, String(f.value))!.getBoundingClientRect();
-    return (
-      r.left <= press.clientX &&
-      press.clientX <= r.right &&
-      r.top <= press.clientY &&
-      press.clientY <= r.bottom
-    );
-  });
+  const point = pointIn(press);
+  const hit = shown.find((f) =>
+    inside(rectOf(textNode(node, String(f.value))!), point),
+  );
   return (hit ?? shown[0] ?? fields.find((f) => f.name === "content"))?.name;
 }
 /** The element that shows a text, which can be the component itself. */
-export function textNode(node: HTMLElement, text: string) {
-  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
-  while (walker.nextNode()) {
-    const { data, parentElement } = walker.currentNode as Text;
-    if (parentElement && data.trim() === text.trim()) return parentElement;
-  }
+export function textNode(node: FrameNode, text: string) {
+  for (const inner of node.inside())
+    if (inner.texts.some((own) => own.trim() === text.trim())) return inner;
 }
 /** Type into a layer. The property defaults to the first text it has. */
 export function editText(id: string, name = textFields(id)[0]?.name) {

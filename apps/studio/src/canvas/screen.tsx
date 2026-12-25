@@ -1,88 +1,106 @@
-import { useLayoutEffect, useMemo, useState } from "react";
-import { ScreenBoundary } from "../client/react";
-import type { EditSession } from "../client";
-import { isInline } from "../state/nesting";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { onVersion } from "../client/version";
+import { screenOrigin } from "../frame/protocol";
 import { useStudio } from "../state/store";
-import { dom, watchGeometry } from "./dom";
+import { dom, frameStarts, useGeometry } from "./dom";
+import { adoptActive, leaveScreen, linkEvents } from "./frames";
+import { FrameLink } from "./link";
+import { newHeight } from "./mirror";
 import { draw } from "./preview";
-import { frameStarts } from "./view";
 
-/** The running screen at one width. Studio adds attributes and styles, never elements. */
+/**
+ * The running screen at one width, in a document and an origin of its own. An edit never loads the
+ * document again: the frame follows the file by itself. See `src/frame`.
+ */
 function Frame({
-  edit,
   index,
   width,
   left,
 }: {
-  edit: EditSession;
   index: number;
   width: number;
   left: number;
 }) {
-  const screen = useStudio((s) => s.screen);
+  useGeometry();
   const design = useStudio((s) => s.mode === "design");
   const inert = useStudio((s) => s.mode === "design" && !s.passing);
   const active = useStudio((s) => s.frame === index);
-  const [art] = useState(() => ({
-    get current() {
-      return dom.arts[index];
-    },
-    set current(node) {
-      dom.arts[index] = node;
-    },
-  }));
-  // Stays the same element, so that Studio never renders the app on its own account.
-  const running = useMemo(
-    () => <ScreenBoundary edit={edit} root={art} screen={screen} />,
-    [edit, screen, art],
-  );
-  useLayoutEffect(
-    () => (art.current ? watchGeometry(art.current) : undefined),
-    [art],
-  );
+  const iframe = useRef<HTMLIFrameElement>(null);
+  const [silent, setSilent] = useState(false);
+  useLayoutEffect(() => {
+    const link = new FrameLink(index, iframe.current!, linkEvents);
+    dom.links[index] = link;
+    draw();
+    const timer = setTimeout(() => setSilent(!link.mirror), 15_000);
+    return () => {
+      clearTimeout(timer);
+      link.close();
+      dom.links[index] = null;
+    };
+  }, [index]);
+  const link = dom.links[index];
+  const { shown, viewport } = link?.height ?? newHeight;
   return (
     <div
-      ref={art}
+      ref={(node) => {
+        dom.arts[index] = node;
+      }}
       className="art"
       data-frame={index}
       data-active={active}
       data-design={design || undefined}
-      inert={inert}
-      style={{ width, left }}
+      data-ready={link?.settled || undefined}
+      style={{ width, left, height: shown }}
     >
-      {running}
+      <iframe
+        ref={iframe}
+        title={`Screen at ${width} pixels`}
+        src={screenOrigin(location) + "/"}
+        // Without permission to replace this page or to open others. It has another origin than
+        // Studio, so its own origin gives it nothing of Studio's.
+        sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-pointer-lock"
+        inert={inert}
+        style={{ width, height: viewport }}
+      />
+      {silent && !link?.mirror && (
+        <p className="frame-silent" role="alert">
+          The screen does not load. It needs the address{" "}
+          <code>{screenOrigin(location)}</code>, which this browser may not
+          reach.
+        </p>
+      )}
     </div>
   );
 }
 
 /** Every frame with the screen in it. */
-export function Artboard({ edit }: { edit: EditSession }) {
-  const screen = useStudio((s) => s.screen);
-  const overlay = useStudio((s) => s.edit.overlay);
-  const layers = useStudio((s) => s.model.layers);
+export function Artboard() {
+  const edit = useStudio((s) => s.edit);
+  const model = useStudio((s) => s.model);
   const frames = useStudio((s) => s.frames);
+  const frame = useStudio((s) => s.frame);
+  const mode = useStudio((s) => s.mode);
+  const passing = useStudio((s) => s.passing);
+  const opened = useStudio((s) => s.opened);
   const starts = frameStarts(frames);
-  useLayoutEffect(draw, [overlay, screen, frames]);
-
-  // An empty container has no size, so give it one while designing.
-  const empty = layers
-    .filter((l) => l.container && !isInline(l))
-    .map((l) => `.art[data-design] [data-nox-node="${l.id}"]:empty`)
-    .join(",");
-  return (
-    <>
-      {empty && (
-        <style>{`${empty}{min-width:48px;min-height:32px;outline:1px dashed var(--studio-empty);outline-offset:-1px}`}</style>
-      )}
-      {frames.map((width, index) => (
-        <Frame
-          key={index}
-          edit={edit}
-          index={index}
-          width={width}
-          left={starts[index]}
-        />
-      ))}
-    </>
-  );
+  useLayoutEffect(draw, [edit, model, frames, frame, mode, passing, opened]);
+  useLayoutEffect(adoptActive, [frame]);
+  useLayoutEffect(() => {
+    if (mode === "design" && !passing) leaveScreen();
+  }, [mode, passing]);
+  useEffect(() => {
+    const theme = new MutationObserver(draw);
+    theme.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-ui-theme"],
+    });
+    const forget = onVersion(draw);
+    return () => {
+      theme.disconnect();
+      forget();
+    };
+  }, []);
+  return frames.map((width, index) => (
+    <Frame key={index} index={index} width={width} left={starts[index]} />
+  ));
 }

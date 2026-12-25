@@ -22,7 +22,7 @@ export function TextEditor({ id }: { id: string }) {
   }, []);
   if (!node || !layer) return null;
   const rect = rectOf(node);
-  const style = getComputedStyle(node);
+  const { text: style, padding } = node.look;
   const close = () => setState({ editing: undefined });
   return (
     <textarea
@@ -39,13 +39,10 @@ export function TextEditor({ id }: { id: string }) {
         width: Math.max(rect.width + 2, 60),
         height: rect.height,
         transform: `scale(${view.zoom})`,
-        font: style.font,
-        letterSpacing: style.letterSpacing,
-        lineHeight: style.lineHeight,
-        textAlign: style.textAlign as "left",
-        color: style.color,
-        paddingLeft: style.paddingLeft,
-        paddingTop: style.paddingTop,
+        ...style,
+        textAlign: style?.textAlign as "left",
+        paddingLeft: padding.left,
+        paddingTop: padding.top,
       }}
       onPointerDown={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}

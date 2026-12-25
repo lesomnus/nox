@@ -12,8 +12,8 @@ import type {
   EditSession,
   EditState,
   NodeCommand,
-  RunningScreen,
 } from "../client";
+import { knownVersion, type ScreenVersion } from "../client/version";
 import type { PanelSlot } from "../panels/registry";
 import {
   areSiblings,
@@ -79,7 +79,6 @@ export type Drag =
     };
 export type PanelState = { size: number; open: boolean; tab: string };
 export type StudioState = {
-  screen: RunningScreen;
   /** The layers and the text of the version on the canvas, which can be a draft. */
   model: Model;
   source: string;
@@ -120,6 +119,10 @@ export type StudioState = {
   /** A sibling move that the canvas does not show yet. */
   staged?: StagedMove;
   notice?: { tone: "error" | "info"; text: string };
+  /** Dialogs, drawers and menus that are shown open while designing. The source says nothing of it. */
+  opened: { ids: readonly string[]; revision: string };
+  /** Where the app wanted to go. The canvas stays. */
+  away?: { url: string; newTab: boolean };
 };
 
 let state: StudioState;
@@ -344,8 +347,7 @@ function settled({ busy }: EditState) {
 }
 
 /** Show a version of the screen that is about to be, or already is, on the canvas. */
-export function showScreen(screen: RunningScreen) {
-  const { model, source } = screen;
+export function showScreen({ model, source }: ScreenVersion) {
   const edit = session.getState();
   if (!state) {
     const saved = load<SavedScreen>("screen:" + model.file);
@@ -360,7 +362,6 @@ export function showScreen(screen: RunningScreen) {
     const frames = (saved.frames ?? []).filter(Number.isFinite);
     const several = frames[frame] === frameWidth;
     state = {
-      screen,
       model,
       source,
       edit,
@@ -377,6 +378,7 @@ export function showScreen(screen: RunningScreen) {
       rulers: load<{ rulers: boolean }>("canvas").rulers ?? true,
       bare: false,
       panels: restorePanels(),
+      opened: { ids: [], revision: model.revision },
     };
     return;
   }
@@ -386,13 +388,21 @@ export function showScreen(screen: RunningScreen) {
     anchor = { ids: selection, revision: model.revision };
   const same = model.revision === state.model.revision;
   setState({
-    screen,
     model,
     source,
     edit,
     staged: staging(edit, model),
     ...selecting(selection),
     hovered: same ? state.hovered : "",
+    ...(!same && {
+      opened: {
+        ids: state.opened.ids.flatMap(
+          (id) =>
+            nameIn(id, state.opened.revision, model.revision, model) || [],
+        ),
+        revision: model.revision,
+      },
+    }),
   });
 }
 
@@ -649,6 +659,28 @@ export function current(id: string, revision: string) {
   const index = anchor.revision === revision ? anchor.ids.indexOf(id) : -1;
   return state.selection[index] ?? "";
 }
+/** What a layer of one version is called in another one, which a frame can show already. */
+export function nameIn(id: string, from: string, to: string, next?: Model) {
+  if (from === to) return id;
+  if (to === state.model.revision) return current(id, from);
+  if (session.connects(from, to)) return session.resolve(id, from, to) ?? "";
+  const layers = (revision: string) =>
+    revision === next?.revision
+      ? next.layers
+      : (session.modelOf(revision) ?? knownVersion(revision)?.model)?.layers;
+  const [before, after] = [layers(from), layers(to)];
+  return before && after ? followLayer(before, after, id) : "";
+}
+/** Show a dialog, drawer or menu open while designing, or stop that. */
+export function toggleOpened(id: string) {
+  const { ids, revision } = state.opened;
+  setState({
+    opened: {
+      ids: ids.includes(id) ? ids.filter((o) => o !== id) : [...ids, id],
+      revision,
+    },
+  });
+}
 /** Move a layer to the position of a sibling. */
 export function move(id: string, to: string) {
   if (id !== to) return run({ type: "move", id, to });
@@ -738,9 +770,6 @@ export const retagLayers = (ids: readonly string[], name: string) =>
     { summary: `Change to ${name}` },
   );
 export const labelOfItem = (name: string) => paletteItem(name)?.label ?? name;
-/** Render the version on the canvas once more, for example after a click made it throw. */
-export const retry = () => setState({ screen: { ...state.screen } });
-
 type Recent = { files: string[] };
 export const recentFiles = () => load<Recent>("recent").files ?? [];
 /** Open another TSX file of the workspace. The dev server reloads every Studio page then. */

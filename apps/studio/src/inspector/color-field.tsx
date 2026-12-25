@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from "react";
 import { ColorPicker } from "@lesomnus/nox";
+import { dom } from "../canvas/dom";
 import {
   clearPreview,
   cssOf,
@@ -17,7 +18,11 @@ import { labelOf } from "./sections";
 /** Channels of a color as the browser draws it with the current theme. */
 function channels(value: Value | undefined) {
   if (value === undefined) return undefined;
-  const css = resolveCss("color", cssOf(value, "color"))?.color ?? "";
+  const known = cssOf(value, "color");
+  const css =
+    dom.link?.mirror?.snapshot.tokens[known] ??
+    resolveCss("color", known)?.color ??
+    "";
   const [r, g, b, a = 1] = (css.match(/[\d.]+/g) ?? []).map(Number);
   return css.startsWith("rgb") ? { r, g, b, a } : undefined;
 }

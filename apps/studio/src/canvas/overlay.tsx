@@ -21,6 +21,7 @@ import {
   bottom,
   contains,
   dom,
+  frameStarts,
   nodeOf,
   nodesOf,
   overlaps,
@@ -37,6 +38,7 @@ import {
   type Edge,
 } from "./edits";
 import { startGesture } from "./gesture";
+import type { FrameNode } from "./mirror";
 import { pickAt } from "./pick";
 import { carriedSlot } from "./preview";
 import { childrenOf, pathTo } from "../state/tree";
@@ -49,7 +51,7 @@ import {
   spacingRegions,
 } from "./spacing";
 import { TextEditor } from "./text-editor";
-import { frameStarts, selectionRect } from "./view";
+import { selectionRect } from "./view";
 
 /** Overlays are laid out in screen pixels so strokes stay sharp at any zoom. */
 function useScreenRect() {
@@ -99,7 +101,7 @@ function Handles({ layer }: { layer: Layer }) {
   });
 }
 
-function Spacing({ layer, node }: { layer: Layer; node: HTMLElement }) {
+function Spacing({ layer, node }: { layer: Layer; node: FrameNode }) {
   const place = useScreenRect();
   const zoom = useStudio((s) => s.view.zoom);
   const drag = useStudio((s) => s.drag);
@@ -251,7 +253,7 @@ function InsertButtons({ layer }: { layer: Layer }) {
   if (!search("").some(({ name }) => fits(layers, layer, name))) return null;
   const children = flowChildren(node);
   const box = rectOf(node);
-  if (!node.childNodes.length) {
+  if (node.empty) {
     const { left, top, width, height } = place(box);
     return (
       <button
@@ -319,7 +321,7 @@ function FrameChrome({ index, start }: { index: number; start: number }) {
   const active = useStudio((s) => s.frame === index);
   const file = useStudio((s) => s.model.file);
   const none = useStudio((s) => !s.selected);
-  const height = dom.arts[index]?.offsetHeight ?? 0;
+  const height = dom.links[index]?.height.shown ?? 0;
   const which = several ? ` at ${width}` : "";
   const resize = (next: number) => {
     const width = Math.max(160, Math.min(2560, Math.round(next)));
@@ -425,11 +427,12 @@ function Echoes() {
   const place = useScreenRect();
   const frame = useStudio((s) => s.frame);
   const selection = useStudio((s) => s.selection);
-  return dom.arts.flatMap((art, i) =>
-    i === frame || !art?.isConnected
+  const frames = useStudio((s) => s.frames);
+  return frames.flatMap((_, i) =>
+    i === frame
       ? []
       : selection.flatMap((id) =>
-          nodesOf(id, art).map((node, j) => (
+          nodesOf(id, i).map((node, j) => (
             <div
               key={`${i} ${id} ${j}`}
               className="twin echo"
@@ -453,7 +456,7 @@ export function Overlay({ alt }: { alt: boolean }) {
   const frames = useStudio((s) => s.frames);
   useStudio((s) => s.frame);
   // New screens arrive with new elements.
-  useStudio((s) => s.screen);
+  useStudio((s) => s.model);
   const zoom = useStudio((s) => s.view.zoom);
   const several = selection.length > 1;
   const copies = selected ? nodesOf(selected.id) : [];

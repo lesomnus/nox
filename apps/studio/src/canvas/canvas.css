@@ -39,13 +39,24 @@
 .art {
   position: absolute;
   top: 0;
-  display: flow-root;
-  min-height: 80px;
+  overflow: hidden;
   background: var(--studio-frame);
-  color: var(--ui-shade-237);
-  font-size: 14px;
-  line-height: 1.45;
   box-shadow: 0 0 0 1px var(--studio-line);
+}
+.art > iframe {
+  display: block;
+  border: 0;
+}
+.art > iframe[inert] {
+  pointer-events: none;
+}
+.frame-silent {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 16px;
+  color: var(--ui-muted);
+  font: 13px/1.5 var(--ui-font-sans);
 }
 .world:has(.art + .art) .art[data-active="true"] {
   box-shadow: 0 0 0 1px
@@ -57,7 +68,8 @@
 .viewport[data-passing] .overlay * {
   pointer-events: none;
 }
-.problem-notice {
+.problem-notice,
+.away-notice {
   position: absolute;
   z-index: 3;
   left: 50%;
@@ -75,15 +87,28 @@
   font-size: 12px;
   line-height: 17px;
 }
+.away-notice {
+  border-color: var(--studio-line-strong);
+}
+.away-notice code {
+  overflow-wrap: anywhere;
+  font-family: var(--ui-font-mono);
+  font-size: 11px;
+}
+.away-notice a {
+  color: var(--studio-accent-text);
+}
 .problem-notice > .glyph {
   flex: none;
   margin-top: 1px;
   color: var(--ui-action-error-color);
 }
-.problem-notice > div {
+.problem-notice > div,
+.away-notice > div {
   min-width: 0;
 }
-.problem-notice p {
+.problem-notice p,
+.away-notice p {
   margin: 0;
   color: var(--ui-muted);
 }

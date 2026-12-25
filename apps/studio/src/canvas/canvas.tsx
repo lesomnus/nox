@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import {
   getState,
   hover,
@@ -11,15 +10,15 @@ import {
   toggleSelected,
   useStudio,
 } from "../state/store";
-import { settleScreen, type EditSession } from "../client";
-import { dom, inScreen } from "./dom";
+import { isTextField } from "../frame/keys";
+import { artAt, dom } from "./dom";
 import { locateInsert, startMarquee, startMove } from "./edits";
 import { cancelGesture, gestureActive, startGesture } from "./gesture";
+import { leaveScreen, typingInScreen } from "./frames";
 import { Overlay } from "./overlay";
 import { drillInto, enterFrame, hoverAt, pickAt } from "./pick";
 import { Artboard } from "./screen";
-import { frameCenter, panBy, zoomBy, zoomToFit } from "./view";
-import { isTextField } from "../toolbar/shortcuts";
+import { fitWhenLoaded, frameCenter, panBy, zoomBy } from "./view";
 import "./canvas.css";
 
 /** Track Alt for distances and for using the app, and Space for the hand tool. */
@@ -35,7 +34,9 @@ function useModifiers() {
         if (over.current) e.preventDefault();
         setHeld((h) => ({ ...h, alt: down }));
         const { mode } = getState();
-        if (!down) letGo();
+        // A click just before the release may still be on its way to the frame.
+        if (!down)
+          void dom.link?.measure().then(() => altDown.current || letGo());
         else if (over.current && mode === "design" && !gestureActive())
           setState({ passing: true });
       }
@@ -52,21 +53,25 @@ function useModifiers() {
       if (!down || free) setHeld((h) => ({ ...h, space: down }));
     };
     const reset = () => {
+      // The focus went into a frame, which is a window of its own.
+      if (document.hasFocus()) return;
       altDown.current = false;
       setHeld({ alt: false, space: false });
       letGo();
     };
+    // The browser tells where the focus is after the event.
+    const later = () => setTimeout(reset);
     // Text that got the focus from an Alt+click keeps it, until something else does.
     const left = () => requestAnimationFrame(() => !altDown.current && letGo());
     window.addEventListener("focusout", left);
     window.addEventListener("keydown", change);
     window.addEventListener("keyup", change);
-    window.addEventListener("blur", reset);
+    window.addEventListener("blur", later);
     return () => {
       window.removeEventListener("focusout", left);
       window.removeEventListener("keydown", change);
       window.removeEventListener("keyup", change);
-      window.removeEventListener("blur", reset);
+      window.removeEventListener("blur", later);
     };
   }, []);
   return { ...held, over };
@@ -74,29 +79,19 @@ function useModifiers() {
 
 /** Stop passing clicks to the app, unless one of them led into a text field. */
 function letGo() {
-  const { activeElement: focused } = document;
-  const typing = isTextField(focused) && inScreen(focused);
-  if (getState().passing && !typing) setState({ passing: false });
+  if (getState().passing && !typingInScreen()) setState({ passing: false });
 }
 
-/** Whether something under the pointer can scroll in the wheel direction. */
-function scrolls(target: EventTarget | null, dx: number, dy: number) {
-  for (
-    let node = target instanceof Element ? target : null;
-    node && !node.classList.contains("art");
-    node = node.parentElement
-  ) {
-    const { overflowX, overflowY } = getComputedStyle(node);
-    const free = (value: string) => value === "auto" || value === "scroll";
-    if (dy && free(overflowY) && node.scrollHeight > node.clientHeight)
-      return true;
-    if (dx && free(overflowX) && node.scrollWidth > node.clientWidth)
-      return true;
-  }
-  return false;
+/** Scroll a page that does not fit into its frame, until it is at its end. */
+function scrollFrame(at: WheelEvent, by: number) {
+  const link = dom.links[dom.arts.indexOf(artAt(at, null))];
+  const { y, max } = link?.mirror?.snapshot.scroll ?? { y: 0, max: 0 };
+  if (!link || (by < 0 ? y <= 0 : y >= max - 1)) return false;
+  link.post({ type: "scroll", by: by / getState().view.zoom });
+  return true;
 }
 
-export function Canvas({ edit }: { edit: EditSession }) {
+export function Canvas() {
   const design = useStudio((s) => s.mode === "design");
   const view = useStudio((s) => s.view);
   const passing = useStudio((s) => s.passing);
@@ -105,7 +100,7 @@ export function Canvas({ edit }: { edit: EditSession }) {
   const { alt, space, over } = useModifiers();
 
   useLayoutEffect(() => {
-    if (!getState().viewReady) zoomToFit();
+    if (!getState().viewReady) fitWhenLoaded();
     // A window that changes its size keeps a centered frame in the center.
     const sizeNow = () => ({
       width: dom.viewport?.clientWidth ?? 0,
@@ -135,7 +130,6 @@ export function Canvas({ edit }: { edit: EditSession }) {
     const node = viewport.current;
     const wheel = (e: WheelEvent) => {
       const zooming = e.ctrlKey || e.metaKey;
-      if (!zooming && !design && scrolls(e.target, e.deltaX, e.deltaY)) return;
       e.preventDefault();
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
       if (zooming) {
@@ -143,10 +137,9 @@ export function Canvas({ edit }: { edit: EditSession }) {
         return zoomBy(Math.exp(-step * 0.01), e);
       }
       const sideways = e.shiftKey && !e.deltaX;
-      panBy(
-        -(sideways ? e.deltaY : e.deltaX) * unit,
-        sideways ? 0 : -e.deltaY * unit,
-      );
+      const by = sideways ? 0 : e.deltaY * unit;
+      if (design && by && scrollFrame(e, by)) return;
+      panBy(-(sideways ? e.deltaY : e.deltaX) * unit, -by);
     };
     // React registers wheel listeners as passive, which cannot stop page zoom.
     node?.addEventListener("wheel", wheel, { passive: false });
@@ -203,8 +196,6 @@ export function Canvas({ edit }: { edit: EditSession }) {
         hover("");
       }}
       onPointerDownCapture={(e) => {
-        // A drag starts from what is measured now.
-        flushSync(settleScreen);
         if (e.pointerType === "touch" && design) {
           touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
           if (touches.current.size === 2) {
@@ -215,7 +206,7 @@ export function Canvas({ edit }: { edit: EditSession }) {
         }
         // Text that got the focus from an Alt+click keeps it until a click without Alt.
         if (passing && !e.altKey) {
-          (document.activeElement as HTMLElement | null)?.blur();
+          leaveScreen();
           setState({ passing: false });
         }
         if (e.button !== 1 && !space) return;
@@ -337,7 +328,7 @@ export function Canvas({ edit }: { edit: EditSession }) {
           transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,
         }}
       >
-        <Artboard edit={edit} />
+        <Artboard />
       </div>
       <Overlay alt={alt} />
       <PointerBadge />

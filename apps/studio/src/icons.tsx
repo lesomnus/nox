@@ -160,6 +160,15 @@ const paths = {
   gap: <path d="M3 3v10M13 3v10M6.5 8h3" />,
   padding: <path d="M2.5 2.5h11v11h-11zM5.5 5.5h5v5h-5z" />,
   radius: <path d="M3 13V8a5 5 0 0 1 5-5h5" />,
+  eye: (
+    <>
+      <path d="M1.8 8S4 4 8 4s6.2 4 6.2 4-2.2 4-6.2 4-6.2-4-6.2-4z" />
+      <circle cx="8" cy="8" r="1.8" />
+    </>
+  ),
+  eyeOff: (
+    <path d="M1.8 8S4 4 8 4s6.2 4 6.2 4-2.2 4-6.2 4-6.2-4-6.2-4zM3 13 13 3" />
+  ),
   alert: <path d="M8 2.5 14 13H2zM8 6.5V9M8 11h0" />,
 } satisfies Record<string, ReactNode>;
 

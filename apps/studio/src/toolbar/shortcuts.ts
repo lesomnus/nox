@@ -1,3 +1,4 @@
+import { isTextField, reservedKey } from "../frame/keys";
 import { gestureActive } from "../canvas/gesture";
 import { nudge, shiftSelection } from "../canvas/edits";
 import { dom, inScreen } from "../canvas/dom";
@@ -26,16 +27,6 @@ import {
 } from "../state/actions";
 import { copySelection, cutSelection, paste } from "../state/clipboard";
 import { siblingsOf } from "../state/tree";
-
-export function isTextField(target: EventTarget | null) {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable) return true;
-  if (target instanceof HTMLInputElement)
-    return !["checkbox", "radio", "range", "button"].includes(target.type);
-  return (
-    target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement
-  );
-}
 
 export { mod };
 /** Shown in the help dialog. Keep next to the handlers below. */
@@ -123,24 +114,13 @@ export function handleShortcut(e: KeyboardEvent) {
   const command = e.ctrlKey || e.metaKey;
   const key = e.key.toLowerCase();
   if (e.defaultPrevented || gestureActive() || state.dialog) return;
-  if (command && key === "e") {
+  const reserved = reservedKey(e);
+  if (reserved) {
     e.preventDefault();
-    setMode(state.mode === "design" ? "preview" : "design");
-    return;
-  }
-  if (command && key === "o") {
-    e.preventDefault();
-    setState({ dialog: "open" });
-    return;
-  }
-  if (command && (key === "/" || e.code === "Slash")) {
-    e.preventDefault();
-    setState({ dialog: "actions" });
-    return;
-  }
-  if (command && e.code === "Backslash") {
-    e.preventDefault();
-    setState({ bare: !state.bare });
+    if (reserved === "mode")
+      setMode(state.mode === "design" ? "preview" : "design");
+    else if (reserved === "bare") setState({ bare: !state.bare });
+    else setState({ dialog: reserved });
     return;
   }
   if (inScreen(target)) return;

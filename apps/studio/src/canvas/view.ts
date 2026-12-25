@@ -1,5 +1,5 @@
 import { getState, setState, type Rect, type View } from "../state/store";
-import { dom, framesShown, nodeOf, rectOf, union } from "./dom";
+import { dom, frameStarts, nodeOf, rectOf, toClient, union } from "./dom";
 
 export const minZoom = 0.1;
 export const maxZoom = 8;
@@ -7,6 +7,7 @@ const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
 
 export function panBy(dx: number, dy: number) {
+  fitting = false;
   const { view } = getState();
   setState({ view: { ...view, x: view.x + dx, y: view.y + dy } });
 }
@@ -17,6 +18,7 @@ export function zoomTo(
 ) {
   const box = dom.viewport?.getBoundingClientRect();
   if (!box) return;
+  fitting = false;
   const { view } = getState();
   const next = clamp(zoom, minZoom, maxZoom);
   const x = at ? at.clientX - box.x : box.width / 2;
@@ -64,30 +66,36 @@ function show(rect: Rect, limit: number, margin = 64) {
   };
   setState({ view, viewReady: true });
 }
-const FRAME_GAP = 80;
-/** Where each frame starts on the canvas. */
-export function frameStarts(frames: readonly number[]) {
-  let x = 0;
-  return frames.map((width) => {
-    const start = x;
-    x += width + FRAME_GAP;
-    return start;
-  });
-}
+const heightOf = (frame: number) => dom.links[frame]?.height.shown ?? 80;
 /** The area with every frame. */
 function framesRect(): Rect {
   const { frames } = getState();
   const starts = frameStarts(frames);
-  const rects = framesShown().map((art, i) => ({
+  const rects = frames.map((_, i) => ({
     x: starts[i],
     y: 0,
     width: frames[i],
-    height: art.offsetHeight,
+    height: heightOf(i),
   }));
   return rects.length ? union(rects) : { x: 0, y: 0, width: 0, height: 0 };
 }
 /** Fit every frame. Never enlarge a small screen beyond its real size. */
 export const zoomToFit = () => show(framesRect(), 1);
+let fitting = false;
+/** Fit every frame once each has loaded and has its height. */
+export function fitWhenLoaded() {
+  zoomToFit();
+  fitting = true;
+  framesMeasured();
+}
+/** Call it when a frame was measured. */
+export function framesMeasured() {
+  revealAwaited();
+  const loaded = getState().frames.every((_, i) => dom.links[i]?.settled);
+  if (!fitting || !loaded) return;
+  fitting = false;
+  zoomToFit();
+}
 /** The middle of all frames, in pixels from the corner of the canvas. */
 export function frameCenter() {
   const { view } = getState();
@@ -110,12 +118,34 @@ export function zoomToSelection() {
   if (rect) show(rect, 4, 96);
 }
 
+let awaited: { id: string; revision: string } | undefined;
+/** Bring something into view as soon as the frame shows it, such as a dialog that opens. */
+export function revealWhenShown(id: string) {
+  awaited = { id, revision: getState().model.revision };
+  revealAwaited();
+}
+function revealAwaited() {
+  if (!awaited) return;
+  if (awaited.revision !== getState().model.revision)
+    return void (awaited = undefined);
+  const node = nodeOf(awaited.id);
+  const box = dom.viewport?.getBoundingClientRect();
+  if (!node?.box.width || !box) return;
+  awaited = undefined;
+  const r = toClient(rectOf(node));
+  const shift = (start: number, end: number, min: number, max: number) =>
+    start < min || end > max ? (min + max) / 2 - (start + end) / 2 : 0;
+  const dx = shift(r.left, r.right, box.left, box.right);
+  const dy = shift(r.top, r.bottom, box.top, box.bottom);
+  if (dx || dy) panBy(dx, dy);
+}
+
 /** Pan just enough to bring a layer picked elsewhere into view. */
 export function reveal(id: string) {
   const node = nodeOf(id);
   const box = dom.viewport?.getBoundingClientRect();
   if (!node || !box) return;
-  const r = node.getBoundingClientRect();
+  const r = toClient(rectOf(node));
   const margin = 32;
   const shift = (start: number, end: number, min: number, max: number) =>
     end < min + margin || start > max - margin
