@@ -1,10 +1,18 @@
 import styles from "./segmented-control.module.css";
-import { useId, type CSSProperties, type ReactNode } from "react";
+import {
+  useId,
+  type ComponentPropsWithRef,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import type { ValueOption } from "../value-menu/value-menu";
 
 // Native radios provide arrow-key navigation; equal grid cells keep the
 // sliding selection indicator independent of text length.
-export type SegmentedControlProps = {
+export type SegmentedControlProps = Omit<
+  ComponentPropsWithRef<"div">,
+  "role" | "onChange" | "children"
+> & {
   label: string;
   value: string;
   options: (ValueOption & {
@@ -27,6 +35,9 @@ export function SegmentedControl({
   size = "default",
   iconOnly = false,
   onChange,
+  className = "",
+  style,
+  ...props
 }: SegmentedControlProps) {
   const name = useId();
   const index = Math.max(
@@ -35,7 +46,8 @@ export function SegmentedControl({
   );
   return (
     <div
-      className={`${styles.segmented_control} segmented-control`}
+      {...props}
+      className={`${styles.segmented_control} segmented-control ${className}`}
       role="radiogroup"
       aria-label={label}
       data-value={value}
@@ -44,6 +56,7 @@ export function SegmentedControl({
         {
           "--segment-count": options.length,
           "--segment-index": index,
+          ...style,
         } as CSSProperties
       }
     >

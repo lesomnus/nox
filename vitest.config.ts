@@ -23,6 +23,7 @@ export default defineConfig({
       "apps/studio/src/**/*.test.ts",
       "apps/studio/agent/**/*.test.ts",
       "tooling/**/*.test.ts",
+      "tooling/**/*.test.tsx",
     ],
   },
 });

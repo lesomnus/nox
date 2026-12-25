@@ -1,0 +1,60 @@
+import {
+  componentNames,
+  presets,
+  type ComponentName,
+} from "../../../tooling/catalog";
+import { expect, test } from "./studio";
+
+/** The starting points of these components in one screen, each with a ref. */
+const screen = (names: readonly ComponentName[]) => {
+  const elements = names.map((name) => {
+    const code = presets[name](name).replace("open={false}", "open={true}");
+    return `      ${code.replace(`<${name}`, `<${name} ref={seen("${name}")}`)}`;
+  });
+  return `import {${names.join(", ")}} from "@lesomnus/nox";
+const seen = (name: string) => (element: Element | null) => {
+  if (element) (globalThis.seenRefs ??= {})[name] = element;
+};
+export default function Screen() {
+  return <div>
+${elements.join("\n")}
+  </div>;
+}
+`;
+};
+const portals: ComponentName[] = ["Dialog", "Drawer"];
+const inline = componentNames.filter((name) => !portals.includes(name));
+
+/** Names without an element that carries their mark, and names whose ref is another element. */
+const problems = (names: readonly ComponentName[]) => {
+  const { seenRefs = {} } = globalThis as unknown as {
+    seenRefs?: Record<string, Element>;
+  };
+  return names.flatMap((name, index) => {
+    const node = document.querySelector(`[data-nox-node="n${index}"]`);
+    if (!node) return [`${name} drops data-nox-node`];
+    return seenRefs[name] === node ? [] : [`${name} has its ref elsewhere`];
+  });
+};
+
+test.describe("every component", () => {
+  test.use({ source: screen(inline) });
+  test("can be found on the canvas and passes its ref", async ({ studio }) => {
+    await expect(studio.layers()).toHaveCount(inline.length);
+    expect(await studio.page.evaluate(problems, inline)).toEqual([]);
+    for (const name of ["Switch", "SegmentedControl", "ValueMenu"] as const) {
+      await studio.selectLayer(inline.indexOf(name));
+      await expect(studio.selection()).toBeVisible();
+    }
+  });
+});
+
+for (const name of portals)
+  test.describe(name, () => {
+    test.use({ source: screen([name]) });
+    test("passes its mark and its ref to what it opens", async ({ studio }) => {
+      await expect
+        .poll(() => studio.page.evaluate(problems, [name]))
+        .toEqual([]);
+    });
+  });
