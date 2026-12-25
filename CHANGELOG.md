@@ -20,5 +20,6 @@ Changes to `@lesomnus/nox`, the component library. The format follows [Keep a Ch
 ### Changed
 
 - `FormField` labels an `input`, `textarea` or `select` that is its only child, without `htmlFor`. It renders a `label` instead of a `span` and gives the control an `id` if it has none. A control with `aria-label` or `aria-labelledby` stays as it was.
+- Form controls outside a card have the background `shade-32` instead of `shade-17`, by the token `--ui-form-control-background`. In the dark theme they could hardly be told from the page. It applies to `FormField`, the value controls of `DescriptionList`, and `TagInput`.
 
-The exports, defaults and styles of existing components are the same as before.
+Apart from that, the exports, defaults and styles of existing components are the same as before.

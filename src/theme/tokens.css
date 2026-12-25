@@ -341,7 +341,7 @@
   --ui-control-inset: 2px;
   --ui-badged-icon-gap: 1.5px;
   --ui-control-inline-inset: 6px;
-  --ui-form-control-background: var(--ui-shade-17);
+  --ui-form-control-background: var(--ui-shade-32);
   --ui-form-control-border: transparent;
   --ui-form-control-radius: 10px;
   --ui-form-control-padding-block: calc(3 * var(--ui-space));
