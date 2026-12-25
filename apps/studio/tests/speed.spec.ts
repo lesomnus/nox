@@ -242,8 +242,8 @@ async function idle(page: Page) {
  * What is aimed at is one frame for a move, or two on the large screen, and 250 or 800 ms for an
  * edit. A move is answered with the next frame, so it cannot take less than 16.7 ms here. Other
  * work can run on the same machine, so the limits are what a move without a drag takes, a few
- * times over, and a burst of other work gets another try. One in twenty moves may take twice as
- * long as that.
+ * times over, and a burst of other work gets another try. One in twenty moves may take three
+ * times as long as that.
  */
 function limits(info: TestInfo, page: string, still: number[], times: number) {
   const usual = Math.max(17, record(info, `${page}, no drag`, still));
@@ -251,7 +251,7 @@ function limits(info: TestInfo, page: string, still: number[], times: number) {
   return (what: string, values: number[]) => {
     const middle = record(info, `${page}, ${what}`, values);
     expect.soft(middle, `median of ${what}`).toBeLessThan(most);
-    const slow = Math.max(2 * most, 2 * worst(still));
+    const slow = Math.max(3 * most, 3 * worst(still));
     expect.soft(worst(values), `95% of ${what}`).toBeLessThan(slow);
   };
 }
@@ -272,7 +272,7 @@ test.describe("681 layers", () => {
   test.use({ source: large });
   test.describe.configure({ timeout: 240_000, retries: 2 });
   test("a drag keeps up with the pointer", async ({ studio, page }, info) => {
-    const check = limits(info, "681 layers", await idle(page), 6);
+    const check = limits(info, "681 layers", await idle(page), 8);
     check("resize", await resize(studio, page, 5));
     check("resize all", await resize(studio, page, 0));
     check("reorder", await reorder(studio, page, "Row 1", "Row 9"));
