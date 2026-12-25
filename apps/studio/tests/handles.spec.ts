@@ -42,7 +42,7 @@ test.describe("a box with little padding", () => {
     await page.mouse.down();
     await page.mouse.move(middle[0], y + 8, { steps: 4 });
     await page.mouse.up();
-    await expect.poll(studio.read).toMatch(/paddingTop=\{12\}|top: 12/);
+    await expect.poll(studio.read).toContain("padding={12}");
     expect(studio.read()).toContain("height={120}");
 
     // They stay at the edge while the box follows a drag.
@@ -76,12 +76,9 @@ test.describe("zoomed out", () => {
     page,
   }) => {
     await page.keyboard.press("Control+0");
-    const zoom = page.getByRole("button", { name: "Zoom" });
-    const percent = async () => parseInt((await zoom.textContent())!);
-    const levels = new Set<string>();
-    for (let tries = 0; tries < 12 && (await percent()) > 15; tries++) {
+    for (const level of ["75%", "50%", "25%"]) {
       await page.keyboard.press("Control+Minus");
-      levels.add((await zoom.textContent())!);
+      await expect(page.locator(".zoom")).toHaveText(level);
       await studio.click(studio.node(2), { modifiers: ["ControlOrMeta"] });
       await expect(studio.layers().nth(2)).toHaveAttribute(
         "aria-selected",
@@ -100,8 +97,7 @@ test.describe("zoomed out", () => {
       }
       // Too small to resize by hand.
       const { height } = await studio.box(studio.node(2));
-      await expect(page.locator(".handle")).toHaveCount(height < 6 ? 0 : 8);
+      await expect(page.locator(".handle")).toHaveCount(height < 8 ? 0 : 8);
     }
-    expect(levels.size).toBeGreaterThan(2);
   });
 });

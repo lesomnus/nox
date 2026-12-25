@@ -128,7 +128,7 @@ const edges: { name: string; edge: Edge }[] = [
 const NO_BOX: Rect = { x: 0, y: 0, width: 0, height: 0 };
 const HANDLE = 9;
 /** Below this on the screen, a box that is zoomed out has no handles, or they would be all there is. */
-const TINY = 6;
+const TINY = 8;
 /** An element is small if one of its sides is shorter, in its own pixels or on the screen. */
 const SMALL = 32;
 /**
@@ -149,7 +149,7 @@ function handleRoom(
     if (small)
       return {
         size: Math.max(3, Math.min(HANDLE, shown / 3)),
-        inside: shown < TINY ? -3 : 0,
+        inside: shown < 6 ? -3 : 0,
       };
     return padded
       ? { size: 6, inside: 1 }

@@ -111,10 +111,11 @@ test("T and what is typed are one step to undo", async ({ studio, page }) => {
   await expect.poll(studio.read).toContain("<Text>Hello</Text>");
   // A later change of the same text is a step of its own.
   const added = studio.read();
-  await page.getByRole("treeitem", { name: /Hello/ }).last().click();
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.type("Bye");
+  const text = studio.screen().getByText("Hello", { exact: true });
+  await studio.click(text, { modifiers: ["ControlOrMeta"] });
+  await studio.click(text, { clickCount: 2 });
+  await expect(page.locator(".text-editor")).toHaveValue("Hello");
+  await page.locator(".text-editor").fill("Bye");
   await page.keyboard.press("Enter");
   await expect.poll(studio.read).toContain("<Text>Bye</Text>");
   await page.keyboard.press("Control+z");

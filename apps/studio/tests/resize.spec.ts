@@ -24,9 +24,9 @@ test("a handle previews live, cancels with Escape and saves once", async ({
   }
   const edge = studio.button("Resize right");
   const box = (await edge.boundingBox())!;
-  await page.mouse.move(box.x + 4, box.y + 40);
+  await page.mouse.move(box.x + 1, box.y + 40);
   await page.mouse.down();
-  await page.mouse.move(box.x - 36, box.y + 40, { steps: 4 });
+  await page.mouse.move(box.x - 39, box.y + 40, { steps: 4 });
   await page.mouse.up();
   await studio.saved(profile.replace("width={420}", "width={400}"));
 });
