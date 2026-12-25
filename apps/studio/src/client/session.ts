@@ -132,6 +132,10 @@ const translated = (
     const target = to(command.to);
     return target === null ? null : { ...command, id, to: target };
   }
+  if (command.type === "wrap" && command.to !== undefined) {
+    const last = to(command.to);
+    return last === null ? null : { ...command, id, to: last };
+  }
   if (command.type === "reparent") {
     const parent = to(command.parent);
     return parent === null ? null : { ...command, id, parent };
@@ -225,9 +229,32 @@ export class EditSession {
     return this.apply({ type: "reparent", id, parent, index }, options);
   }
 
-  /** Puts a new container around a node. */
-  wrap(id: string, name: string, options?: EditOptions) {
-    return this.apply({ type: "wrap", id, name }, options);
+  /** Puts a new container around a node, or around it and its siblings up to `to`. */
+  wrap(
+    id: string,
+    name: string,
+    { to, ...options }: EditOptions & { to?: string } = {},
+  ) {
+    return this.apply({ type: "wrap", id, name, to }, options);
+  }
+
+  /** Removes a container and keeps what is inside. */
+  unwrap(id: string, options?: EditOptions) {
+    return this.apply({ type: "unwrap", id }, options);
+  }
+
+  /** Turns a container into another one, with the properties both of them have. */
+  retag(id: string, name: string, options?: EditOptions) {
+    return this.apply({ type: "retag", id, name }, options);
+  }
+
+  /** Inserts JSX of catalog components with literal properties. */
+  paste(
+    id: string,
+    source: string,
+    { index, ...options }: EditOptions & { index?: number } = {},
+  ) {
+    return this.apply({ type: "paste", id, source, index }, options);
   }
 
   duplicate(id: string, options?: EditOptions) {
@@ -856,6 +883,12 @@ function summarize(commands: NodeCommand[]) {
       return `Insert ${first.name}`;
     case "wrap":
       return `Wrap in ${first.name}`;
+    case "unwrap":
+      return "Unwrap a container";
+    case "retag":
+      return `Change to ${first.name}`;
+    case "paste":
+      return "Paste";
     case "duplicate":
       return "Duplicate a layer";
     case "remove":

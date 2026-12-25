@@ -10,6 +10,8 @@ export type Change = { start: number; end: number; text: string };
 export type Edited = {
   source: string;
   locate: (at: number) => number | undefined;
+  /** The start of an element that stays the same node under another name. */
+  renamed?: number;
 };
 
 export const unchanged = (source: string): Edited => ({
@@ -43,7 +45,8 @@ export const isElement = (node: ts.Node): node is Element =>
   ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node);
 
 const isBlank = (text: string) => !text.trim();
-const newlineOf = (source: string) => (source.includes("\r\n") ? "\r\n" : "\n");
+export const newlineOf = (source: string) =>
+  source.includes("\r\n") ? "\r\n" : "\n";
 const stepOf = (indent: string) => (indent.includes("\t") ? "\t" : "  ");
 const beforeOnLine = (source: string, at: number) =>
   source.slice(source.lastIndexOf("\n", at - 1) + 1, at);
@@ -51,7 +54,7 @@ const afterOnLine = (source: string, at: number) => {
   const end = source.indexOf("\n", at);
   return source.slice(at, end < 0 ? source.length : end);
 };
-const indentOf = (source: string, at: number) =>
+export const indentOf = (source: string, at: number) =>
   /^[ \t]*/.exec(beforeOnLine(source, at))![0];
 const startsLine = (source: string, at: number) =>
   isBlank(beforeOnLine(source, at));
@@ -124,7 +127,7 @@ export const insertion = (
  * Move the lines after the first to another indentation. `verbatim` holds
  * strings and templates, whose line breaks are part of the value.
  */
-function reindent(
+export function reindent(
   source: string,
   { start, end }: Range,
   to: string,

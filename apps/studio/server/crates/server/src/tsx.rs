@@ -82,9 +82,14 @@ impl Engine for TsxEngine {
                 DesignCommand::Set { id, .. }
                 | DesignCommand::Unset { id, .. }
                 | DesignCommand::Insert { id, .. }
-                | DesignCommand::Wrap { id, .. }
+                | DesignCommand::Unwrap { id }
+                | DesignCommand::Retag { id, .. }
+                | DesignCommand::Paste { id, .. }
                 | DesignCommand::Duplicate { id }
                 | DesignCommand::Remove { id } => vec![id],
+                DesignCommand::Wrap { id, to, .. } => {
+                    [Some(id), to.as_ref()].into_iter().flatten().collect()
+                }
                 DesignCommand::Move { id, to } | DesignCommand::Reparent { id, parent: to, .. } => {
                     vec![id, to]
                 }

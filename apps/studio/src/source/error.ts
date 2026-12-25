@@ -8,6 +8,7 @@ export type EditErrorCode =
   | "required_property"
   | "invalid_value"
   | "invalid_index"
+  | "invalid_snippet"
   | "not_container"
   | "not_child"
   | "shared_node"

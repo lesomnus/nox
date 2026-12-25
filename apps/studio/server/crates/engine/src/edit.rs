@@ -20,6 +20,8 @@ impl Change {
 #[derive(Debug)]
 pub struct Edited {
     pub source: String,
+    /// The start of an element that stays the same node under another name.
+    pub renamed: Option<usize>,
     relocation: Relocation,
 }
 
@@ -67,6 +69,7 @@ impl Edited {
         changes.sort_by_key(|c| c.range.start);
         Self {
             source: apply(source, &changes),
+            renamed: None,
             relocation: Relocation::Changes(changes),
         }
     }
@@ -88,6 +91,7 @@ impl Edited {
         around.sort_by_key(|c| c.range.start);
         Self {
             source: apply(source, &around),
+            renamed: None,
             relocation: Relocation::Element {
                 range,
                 start,
@@ -114,6 +118,7 @@ impl Edited {
         result += slice(source, end, source.len());
         Self {
             source: result,
+            renamed: None,
             relocation: Relocation::Subtrees(subtrees),
         }
     }
@@ -167,7 +172,7 @@ pub fn extend_import(source: &str, import: &Import, name: &str) -> Option<Change
 
 const BLANKS: [char; 2] = [' ', '\t'];
 
-fn newline(source: &str) -> &'static str {
+pub fn newline(source: &str) -> &'static str {
     if source.contains("\r\n") {
         "\r\n"
     } else {
@@ -189,7 +194,7 @@ fn after_on_line(source: &str, at: usize) -> &str {
     &after[..after.find('\n').unwrap_or(after.len())]
 }
 
-fn indent_of(source: &str, at: usize) -> &str {
+pub fn indent_of(source: &str, at: usize) -> &str {
     let line = before_on_line(source, at);
     &line[..line.len() - line.trim_start_matches(BLANKS).len()]
 }
@@ -207,7 +212,7 @@ fn is_block(source: &str, range: Range) -> bool {
 #[derive(Debug)]
 pub struct Placement {
     at: usize,
-    indent: String,
+    pub indent: String,
     before: String,
     after: String,
 }
@@ -274,7 +279,7 @@ impl Placement {
 }
 
 /// Moves the lines after the first to another indentation, except inside `verbatim` text.
-fn reindent(source: &str, range: Range, to: &str, verbatim: &[Range]) -> Vec<Change> {
+pub fn reindent(source: &str, range: Range, to: &str, verbatim: &[Range]) -> Vec<Change> {
     let from = indent_of(source, range.start);
     if from == to {
         return Vec::new();

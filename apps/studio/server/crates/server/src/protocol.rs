@@ -211,6 +211,9 @@ pub enum Operation {
     Move,
     Reparent,
     Wrap,
+    Unwrap,
+    Retag,
+    Paste,
     Duplicate,
     Remove,
 }

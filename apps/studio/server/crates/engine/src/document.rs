@@ -5,12 +5,15 @@ use sha2::{Digest, Sha256};
 
 use crate::catalog::Catalog;
 use crate::catalog::Preset;
-use crate::edit::{Change, Edited, Placement, copy, extend_import, removal, surround};
+use crate::edit::{
+    Change, Edited, Placement, copy, extend_import, indent_of, newline, reindent, removal, surround,
+};
 use crate::error::EditError;
 use crate::model::{Action, Layer, Model, NodeRemap, Property, Value};
 use crate::parse::{Attribute, Child, Element, Initializer, Literal, Parsed, Range, Tag, parse};
 use crate::print;
 use crate::scope::Scopes;
+use crate::snippet::Snippet;
 
 pub fn revision(source: &str) -> String {
     Sha256::digest(source.as_bytes())
@@ -191,7 +194,7 @@ impl<'a> Document<'a> {
         };
         let mut attributes = named(element, key);
         if let Some((_, value)) = attributes.next() {
-            property.value = self.literal(value);
+            property.value = literal(self.source, value);
             let valid = property
                 .value
                 .as_ref()
@@ -221,27 +224,6 @@ impl<'a> Document<'a> {
             }
         }
         property
-    }
-
-    fn literal(&self, value: &Option<(Range, Initializer)>) -> Option<Value> {
-        let Some((range, initializer)) = value else {
-            return Some(Value::Boolean(true));
-        };
-        match initializer {
-            Initializer::Quoted => {
-                let inner = Range {
-                    start: range.start + 1,
-                    end: range.end - 1,
-                };
-                let raw = inner.of(self.source);
-                // Entities are decoded at runtime, so the raw text is not the value.
-                (!has_entity(raw)).then(|| Value::Text(raw.into()))
-            }
-            Initializer::Expression(_, Literal::Boolean(value)) => Some(Value::Boolean(*value)),
-            Initializer::Expression(_, Literal::Number(value)) => Some(Value::Number(*value)),
-            Initializer::Expression(_, Literal::Text(value)) => Some(Value::Text(value.clone())),
-            Initializer::Expression(_, Literal::Other) | Initializer::Other => None,
-        }
     }
 
     fn content(&self, element: &Element) -> Option<String> {
@@ -316,7 +298,10 @@ impl<'a> Document<'a> {
             Action::Insert { id, name, index } => self.insert(id, name, *index),
             Action::Move { id, to } => self.reorder(id, to),
             Action::Reparent { id, parent, index } => self.reparent(id, parent, *index),
-            Action::Wrap { id, name } => self.wrap(id, name),
+            Action::Wrap { id, name, to } => self.wrap(id, name, to.as_ref().unwrap_or(id)),
+            Action::Unwrap { id } => self.unwrap(id),
+            Action::Retag { id, name } => self.retag(id, name),
+            Action::Paste { id, source, index } => self.paste(id, source, *index),
             Action::Duplicate { id } => {
                 let (_, element) = self.child(id)?;
                 Ok(self.edited(copy(self.source, element.range)))
@@ -496,13 +481,8 @@ impl<'a> Document<'a> {
         ))
     }
 
-    /// The preset with the name its component has at `at`, and the import it may need.
-    fn snippet(
-        &self,
-        preset: &Preset,
-        at: usize,
-    ) -> Result<(String, String, Option<Change>), EditError> {
-        let name = preset.component();
+    /// The name a component has at `at`, and the import it may need.
+    fn reference(&self, name: &str, at: usize) -> Result<(String, Option<Change>), EditError> {
         let scopes = Scopes::new(&self.parsed);
         let visible = |local: &str| !scopes.is_declared(local, at);
         let existing = self
@@ -514,9 +494,8 @@ impl<'a> Document<'a> {
                     .find(|local| visible(local))
                     .map(|local| format!("{local}.{name}"))
             });
-        let snippet = |tag: &str| preset.template.replace("{tag}", tag);
         if let Some(tag) = existing {
-            return Ok((snippet(&tag), tag, None));
+            return Ok((tag, None));
         }
         if self.parsed.names.contains(name) {
             return Err(EditError::NameConflict(name.into()));
@@ -525,7 +504,17 @@ impl<'a> Document<'a> {
             .imports()
             .find_map(|import| extend_import(self.source, import, name))
             .ok_or(EditError::MissingImport)?;
-        Ok((snippet(name), name.into(), Some(import)))
+        Ok((name.into(), Some(import)))
+    }
+
+    /// The code of a preset, the tag in it and the import it may need.
+    fn snippet(
+        &self,
+        preset: &Preset,
+        at: usize,
+    ) -> Result<(String, String, Option<Change>), EditError> {
+        let (tag, import) = self.reference(preset.component(), at)?;
+        Ok((preset.template.replace("{tag}", &tag), tag, import))
     }
 
     fn insert(&self, id: &str, name: &str, index: Option<usize>) -> Result<Edited, EditError> {
@@ -585,24 +574,66 @@ impl<'a> Document<'a> {
         ))
     }
 
-    fn wrap(&self, id: &str, name: &str) -> Result<Edited, EditError> {
-        let (layer, element) = self.find(id)?;
+    fn layer_at(&self, range: Range) -> Option<&Layer> {
+        let mut layers = self.model.layers.iter().zip(&self.elements);
+        layers
+            .find(|(_, index)| self.parsed.elements[**index].range == range)
+            .map(|(layer, _)| layer)
+    }
+
+    /// The component directly around an element.
+    fn around(&self, element: &Element) -> Option<&str> {
+        let parent = self.parent(element)?;
+        self.layer_at(parent.range).map(|layer| layer.name.as_str())
+    }
+
+    /// Whether every component among these elements can be directly inside `parent`.
+    fn all_fit(&self, parent: &str, mut elements: impl Iterator<Item = Range>) -> bool {
+        elements.all(|range| {
+            self.layer_at(range)
+                .is_none_or(|layer| self.catalog.accepts(parent, &layer.name))
+        })
+    }
+
+    /// The children that are not blank text, and where they are.
+    fn visible<'e>(&self, element: &'e Element) -> Vec<(&'e Child, Range)> {
+        let children = element.children.iter().zip(element.places.iter().copied());
+        children
+            .filter(|(child, range)| {
+                !matches!(child, Child::Text(_)) || !print::is_blank(range.of(self.source))
+            })
+            .collect()
+    }
+
+    fn wrap(&self, id: &str, name: &str, to: &str) -> Result<Edited, EditError> {
+        let (_, element) = self.find(id)?;
+        let (_, last) = self.find(to)?;
         if !self.is_fixed(id) {
             return Err(EditError::SharedNode);
         }
-        let around = self.parent(element).and_then(|parent| {
-            let mut layers = self.model.layers.iter().zip(&self.elements);
-            layers
-                .find(|(_, index)| self.parsed.elements[**index].range == parent.range)
-                .map(|(layer, _)| layer.name.as_str())
-        });
+        let mut run = vec![element.range];
+        if element.range != last.range {
+            let parent = self.parent(element).ok_or(EditError::NotSiblings)?;
+            let children = self.visible(parent);
+            let place = |e: &Element| children.iter().position(|(_, range)| *range == e.range);
+            let (Some(from), Some(to)) = (place(element), place(last)) else {
+                return Err(EditError::NotSiblings);
+            };
+            let between = &children[from.min(to)..=from.max(to)];
+            // Never take code along whose ownership is unclear.
+            if !between.iter().all(|(c, _)| matches!(c, Child::Element(_))) {
+                return Err(EditError::NotSiblings);
+            }
+            run = between.iter().map(|(_, range)| *range).collect();
+        }
+        let around = self.around(element);
         let is_container = |name| self.catalog.component(name).is_some_and(|c| c.container);
         let preset = self
             .catalog
             .preset(name)
             .filter(|preset| {
                 is_container(preset.component())
-                    && self.catalog.accepts(preset.component(), &layer.name)
+                    && self.all_fit(preset.component(), run.iter().copied())
                     && around.is_none_or(|parent| preset.fits(parent))
             })
             .ok_or(EditError::UnavailableComponent)?;
@@ -613,14 +644,166 @@ impl<'a> Document<'a> {
             .strip_suffix(&close)
             .filter(|open| open.ends_with('>'))
             .ok_or(EditError::UnavailableComponent)?;
-        let mut changes = surround(
-            self.source,
-            element.range,
-            open,
-            &close,
-            &self.parsed.verbatim,
-        );
+        let range = Range {
+            start: element.range.start.min(last.range.start),
+            end: element.range.end.max(last.range.end),
+        };
+        let mut changes = surround(self.source, range, open, &close, &self.parsed.verbatim);
         changes.extend(import);
+        Ok(Edited::new(self.source, changes))
+    }
+
+    fn unwrap(&self, id: &str) -> Result<Edited, EditError> {
+        let (layer, element) = self.find(id)?;
+        if !self.is_fixed(id) {
+            return Err(EditError::SharedNode);
+        }
+        if !layer.container {
+            return Err(EditError::NotContainer);
+        }
+        let content = self.visible(element);
+        // Where code expects one value, one element has to remain.
+        if layer.index.is_none() && !matches!(content[..], [(Child::Element(_), _)]) {
+            return Err(EditError::NotChild);
+        }
+        if let Some(around) = self.around(element)
+            && !self.all_fit(around, element.elements())
+        {
+            return Err(EditError::UnavailableComponent);
+        }
+        let outer = element.range;
+        let (Some((_, first)), Some((_, last))) = (content.first(), content.last()) else {
+            return Ok(self.edited(removal(self.source, outer)));
+        };
+        // White space next to the tags goes away with them.
+        let text = Range {
+            start: first.start,
+            end: last.end,
+        }
+        .of(self.source);
+        let inner = Range {
+            start: last.end - text.trim_start_matches(print::is_space).len(),
+            end: first.start + text.trim_end_matches(print::is_space).len(),
+        };
+        let cut = |start, end| Change {
+            range: Range { start, end },
+            text: String::new(),
+        };
+        let mut changes = vec![cut(outer.start, inner.start)];
+        changes.extend(reindent(
+            self.source,
+            inner,
+            indent_of(self.source, outer.start),
+            &self.parsed.verbatim,
+        ));
+        changes.push(cut(inner.end, outer.end));
+        Ok(Edited::new(self.source, changes))
+    }
+
+    fn retag(&self, id: &str, name: &str) -> Result<Edited, EditError> {
+        let (layer, element) = self.find(id)?;
+        if !self.is_fixed(id) {
+            return Err(EditError::SharedNode);
+        }
+        if !layer.container {
+            return Err(EditError::NotContainer);
+        }
+        let next = self
+            .catalog
+            .component(name)
+            .filter(|component| component.container)
+            .ok_or(EditError::UnavailableComponent)?;
+        if next.name == layer.name {
+            return Ok(Edited::new(self.source, Vec::new()));
+        }
+        let holds_text = |(child, _): &(&Child, Range)| matches!(child, Child::Text(_));
+        let is_required = |spec: &Map<String, Json>| spec.get("required") == Some(&true.into());
+        let fits = self
+            .around(element)
+            .is_none_or(|parent| self.catalog.accepts(parent, name))
+            && self.all_fit(name, element.elements())
+            && (next.text || !self.visible(element).iter().any(holds_text))
+            && next
+                .fields
+                .iter()
+                .all(|f| !is_required(&f.spec) || named(element, &f.name).next().is_some());
+        if !fits {
+            return Err(EditError::UnavailableComponent);
+        }
+        let (tag, import) = self.reference(name, element.range.start)?;
+        let keeps = |property: &Property| {
+            let Some(field) = next.fields.iter().find(|f| f.name == property.name) else {
+                return false;
+            };
+            let target = Property {
+                spec: field.spec.clone(),
+                name: field.name.clone(),
+                value: None,
+                locked: None,
+            };
+            // Rules for other widths name properties of the old component.
+            target.kind() != "breakpoints"
+                && match (&property.locked, &property.value) {
+                    (Some(_), _) => target.kind() == property.kind(),
+                    (None, Some(value)) => target.accepts(value, self.catalog),
+                    (None, None) => false,
+                }
+        };
+        let mut changes = Vec::from_iter(import);
+        let mut previous = element.name_end;
+        for attribute in &element.attributes {
+            let range = attribute.range();
+            let start = std::mem::replace(&mut previous, range.end);
+            let Attribute::Named { name, .. } = attribute else {
+                continue;
+            };
+            let mut fields = layer.fields.iter().filter(|f| f.name != "content");
+            if fields.find(|f| f.name == *name).is_none_or(keeps) {
+                continue;
+            }
+            let gap = Range {
+                start,
+                end: range.start,
+            };
+            let commented = !print::is_blank(gap.of(self.source));
+            changes.push(Change {
+                range: Range {
+                    start: if commented { range.start } else { start },
+                    end: range.end,
+                },
+                text: String::new(),
+            });
+        }
+        let names = [Some(element.name), element.closing_name];
+        changes.extend(names.into_iter().flatten().map(|range| Change {
+            range,
+            text: tag.clone(),
+        }));
+        let mut edited = Edited::new(self.source, changes);
+        edited.renamed = Some(element.range.start);
+        Ok(edited)
+    }
+
+    fn paste(&self, id: &str, text: &str, index: Option<usize>) -> Result<Edited, EditError> {
+        let (layer, element) = self.find(id)?;
+        if !layer.container {
+            return Err(EditError::NotContainer);
+        }
+        let snippet = Snippet::read(text, self.catalog)?;
+        let accepts = |name: &String| self.catalog.accepts(&layer.name, name);
+        if !snippet.roots.iter().all(accepts) {
+            return Err(EditError::UnavailableComponent);
+        }
+        let target = self.placement(element, index)?;
+        let mut changes = Vec::new();
+        let mut tags = HashMap::new();
+        for name in snippet.names() {
+            let (tag, import) = self.reference(name, element.range.start)?;
+            changes.extend(import);
+            tags.insert(name, tag);
+        }
+        let code = snippet.print(&tags, &target.indent, newline(self.source));
+        changes.push(target.insert(&code));
         Ok(Edited::new(self.source, changes))
     }
 
@@ -663,7 +846,9 @@ impl<'a> Document<'a> {
                 to: edited
                     .locate(self.start(index))
                     .and_then(|at| by_start.get(&at))
-                    .filter(|target| target.name == layer.name)
+                    .filter(|target| {
+                        target.name == layer.name || edited.renamed == Some(self.start(index))
+                    })
                     .map(|target| target.id.clone()),
             })
             .collect()
@@ -678,6 +863,28 @@ fn named<'e>(
         Attribute::Named { name, range, value } if name == key => Some((*range, value)),
         _ => None,
     })
+}
+
+/// The value of an attribute that never changes.
+pub fn literal(source: &str, value: &Option<(Range, Initializer)>) -> Option<Value> {
+    let Some((range, initializer)) = value else {
+        return Some(Value::Boolean(true));
+    };
+    match initializer {
+        Initializer::Quoted => {
+            let inner = Range {
+                start: range.start + 1,
+                end: range.end - 1,
+            };
+            let raw = inner.of(source);
+            // Entities are decoded at runtime, so the raw text is not the value.
+            (!has_entity(raw)).then(|| Value::Text(raw.into()))
+        }
+        Initializer::Expression(_, Literal::Boolean(value)) => Some(Value::Boolean(*value)),
+        Initializer::Expression(_, Literal::Number(value)) => Some(Value::Number(*value)),
+        Initializer::Expression(_, Literal::Text(value)) => Some(Value::Text(value.clone())),
+        Initializer::Expression(_, Literal::Other) | Initializer::Other => None,
+    }
 }
 
 /// Whether the text has a character reference such as `&amp;` or `&#38;`.
@@ -773,10 +980,18 @@ impl Tracker {
     pub fn translate(&self, action: &Action) -> Result<Action, EditError> {
         let mut action = action.clone();
         match &mut action {
+            Action::Wrap { id, to, .. } => {
+                *id = self.current(id)?;
+                if let Some(to) = to {
+                    *to = self.current(to)?;
+                }
+            }
             Action::Set { id, .. }
             | Action::Unset { id, .. }
             | Action::Insert { id, .. }
-            | Action::Wrap { id, .. }
+            | Action::Unwrap { id }
+            | Action::Retag { id, .. }
+            | Action::Paste { id, .. }
             | Action::Duplicate { id }
             | Action::Remove { id } => *id = self.current(id)?,
             Action::Move { id, to } | Action::Reparent { id, parent: to, .. } => {

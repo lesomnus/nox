@@ -142,3 +142,16 @@ fn models_and_commands_survive_json() {
         command
     );
 }
+
+#[test]
+fn a_deep_snippet_fits_on_the_stack_of_a_request() {
+    let source = "import { Box } from \"@lesomnus/nox\";\nexport default () => <Box></Box>;\n";
+    let paste = |snippet: String| {
+        let command = json!({ "type": "paste", "id": "n0", "source": snippet });
+        apply(source, &serde_json::from_value(command).unwrap())
+    };
+    let nested = format!("{}{}", "<Box>".repeat(200), "</Box>".repeat(200));
+    assert!(paste(nested).is_ok());
+    assert!(paste("<Box>".repeat(400)).is_err());
+    assert!(paste("<Box>".repeat(100_000)).is_err());
+}
