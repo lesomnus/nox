@@ -206,7 +206,11 @@ function check() {
     if (changed === undefined) return next();
     if (changed) touch();
   };
-  const next = () => requestIdleCallback(go, { timeout: 100 });
+  // Safari has no requestIdleCallback.
+  const next = () =>
+    "requestIdleCallback" in window
+      ? requestIdleCallback(go, { timeout: 100 })
+      : setTimeout(() => go({ didTimeout: true, timeRemaining: () => 0 }), 50);
   setTimeout(() => mine === checking && next(), 150);
 }
 function report() {
