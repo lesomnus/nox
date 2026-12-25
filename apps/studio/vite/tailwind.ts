@@ -8,6 +8,10 @@ import type { TailwindTheme } from "../src/state/tailwind";
 export const isThemeFile = (file: string) =>
   /\.css$|(^|\/)tailwind\.config\.[cm]?[jt]s$/.test(file);
 
+/** Where the theme can be, also if it is not there yet. Vite follows the style sheets it serves. */
+export const themeFiles = (root: string) =>
+  ["js", "cjs", "mjs", "ts"].map((e) => join(root, `tailwind.config.${e}`));
+
 const pixels = (value: unknown) => {
   const [, digits, unit] =
     /^(-?[\d.]+)(px|rem)?$/.exec(String(value).trim()) ?? [];
@@ -137,12 +141,12 @@ export function themeFromCss(sheets: readonly string[]): TailwindTheme {
 
 /** Before that, a module had it. */
 function themeFromConfig(root: string, from: NodeJS.Require): TailwindTheme {
-  const path = ["js", "cjs", "mjs", "ts"]
-    .map((extension) => join(root, `tailwind.config.${extension}`))
-    .find(existsSync);
+  const path = themeFiles(root).find(existsSync);
   const plain = <T>(module: { default?: T } & T): T => module.default ?? module;
   const resolveConfig = plain(from("tailwindcss/resolveConfig"));
   const loadConfig = plain(from("tailwindcss/loadConfig"));
+  // It may have changed since the last time.
+  if (path) delete from.cache[path];
   const { theme = {}, prefix } = resolveConfig(
     path ? plain(loadConfig(path)) : { content: [] },
   );

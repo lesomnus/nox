@@ -11,7 +11,7 @@ import {
   type Scanned,
 } from "./components";
 import { formatFiles, isFormatFile, readFormats } from "./format";
-import { isThemeFile, readTheme } from "./tailwind";
+import { isThemeFile, readTheme, themeFiles } from "./tailwind";
 import type { Log } from "./edit-server";
 
 export type AppOptions = {
@@ -133,7 +133,12 @@ export class LiveApp {
         "tsconfig.json",
         "node_modules/.package-lock.json",
       ].map((name) => join(root, name));
-      const files = [...own, ...formatFiles(root), ...this.files].map(slashes);
+      const files = [
+        ...own,
+        ...formatFiles(root),
+        ...(this.info.tailwind ? themeFiles(root) : []),
+        ...this.files,
+      ].map(slashes);
       const fresh = files.filter((file) => !this.watched.has(file));
       for (const file of fresh) this.watched.add(file);
       // A directory tells about new files as well, but the root may hold much else.
