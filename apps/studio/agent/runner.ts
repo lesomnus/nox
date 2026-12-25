@@ -100,6 +100,7 @@ function configured(): Provider | null {
 const refuse = (code: string, message: string) =>
   new StudioError(code, message);
 
+const titleOf = (text: string) => text.trim().replace(/\s+/g, " ").slice(0, 80);
 const shorten = (title: string) =>
   title.length > 32 ? title.slice(0, 31).trimEnd() + "…" : title;
 
@@ -173,7 +174,7 @@ export class AgentRunner {
   async start(message: Message) {
     const { prompt, approver } = message;
     const provider = await this.ready(prompt);
-    const title = prompt.trim().replace(/\s+/g, " ").slice(0, 80);
+    const title = titleOf(prompt);
     const chat: Chat = {
       id: randomUUID(),
       title,
@@ -190,6 +191,15 @@ export class AgentRunner {
       rmSync(this.pictures(chat.id), { recursive: true, force: true });
       throw e;
     }
+  }
+
+  /** Gives a conversation another title, which a restart keeps. */
+  rename(id: string, given: unknown) {
+    const chat = this.get(id);
+    const title = typeof given === "string" ? titleOf(given) : "";
+    if (!title) throw refuse("invalid_request", "A title needs some text.");
+    chat.title = title;
+    this.save(chat);
   }
 
   /** The next message of the person. */

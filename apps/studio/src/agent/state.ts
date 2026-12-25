@@ -10,6 +10,7 @@ import {
   openTask,
   pictureUrl,
   publishSelection,
+  renameChat,
   startChat,
   StudioError,
   type AgentStatus,
@@ -234,6 +235,15 @@ function advance(chat: Chat) {
     mentions: [...state.queue.flatMap((q) => q.mentions), ...state.mentions],
     pictures: [...state.queue.flatMap((q) => q.pictures), ...state.pictures],
   });
+}
+export async function retitleChat(id: string, title: string) {
+  try {
+    await renameChat(id, title);
+    set({ problem: undefined });
+  } catch (e) {
+    set({ problem: problemOf(e) });
+  }
+  await refreshChats();
 }
 export async function removeChat(id: string) {
   try {
