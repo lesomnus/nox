@@ -587,3 +587,64 @@ fn every_design_command_can_join_a_batch() {
     ]}]);
     assert_eq!(run(stale).unwrap_err().error.code(), "stale_revision");
 }
+
+/// Parentheses around JSX belong to its layout, but the code next to it does not.
+#[test]
+fn the_layout_of_an_edit_needs_no_permission_for_logic() {
+    let scope = |targets: Json, allow: Json| -> Scope {
+        serde_json::from_value(json!({ "targets": targets, "allow": allow })).unwrap()
+    };
+    let insert = |source: &str, scope: &Scope| {
+        let command = json!({ "type": "insert", "id": "n0", "name": "Text" });
+        let commands = [serde_json::from_value(command).unwrap()];
+        edit_batch(source, "", scope, &commands).map_err(|e| e.error.code())
+    };
+    let source = "import { Stack, Text } from \"@lesomnus/nox\";\n\
+        export const Card = () => <Stack gap={8} />;\n";
+    let expected = "import { Stack, Text } from \"@lesomnus/nox\";\n\
+        export const Card = () => (\n  <Stack gap={8}>\n    <Text>Text</Text>\n  </Stack>\n);\n";
+    for target in [
+        json!("file"),
+        json!({ "component": "Card" }),
+        json!({ "jsx": "Card" }),
+    ] {
+        let edited = insert(source, &scope(json!([target]), json!({ "jsx": true })));
+        assert_eq!(edited.expect("jsx is allowed").source, expected, "{target}");
+        let denied = insert(source, &scope(json!([target]), json!({ "logic": true })));
+        assert_eq!(denied.err(), Some("operation_denied"));
+    }
+    let other = scope(json!([{ "component": "Other" }]), json!({ "jsx": true }));
+    assert_eq!(insert(source, &other).err(), Some("out_of_scope"));
+}
+
+/// Whoever may only change JSX cannot hide a change of the code around it behind parentheses.
+#[test]
+fn code_next_to_parentheses_is_logic() {
+    let scope: Scope = serde_json::from_value(json!({
+        "targets": ["file"], "allow": { "jsx": true },
+    }))
+    .unwrap();
+    let source = "export const Card = () => { return open && (<p>a</p>); };\n";
+    let replace = |code: &str| {
+        let command = json!({ "type": "replace_declaration", "symbol": "Card", "code": code });
+        let commands = [serde_json::from_value(command).unwrap()];
+        edit_batch(source, "", &scope, &commands)
+            .map(|e| e.source)
+            .map_err(|e| e.error.code())
+    };
+    let code = |inner: &str| format!("const Card = () => {{ return {inner}; }};");
+    for fine in ["open && <p>a</p>", "open && (\n  <p>b</p>\n)"] {
+        let output = replace(&code(fine)).expect(fine);
+        assert!(output.contains(fine), "{output}");
+    }
+    for logic in [
+        "(<p>a</p>)",
+        "open && f(<p>a</p>)",
+        "open && (g(), <p>a</p>)",
+        "open && (/* c */ <p>a</p>)",
+        "open || (<p>a</p>)",
+        "open && ((<p>a</p>), g)",
+    ] {
+        assert_eq!(replace(&code(logic)), Err("operation_denied"), "{logic}");
+    }
+}

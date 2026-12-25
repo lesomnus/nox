@@ -56,9 +56,21 @@ describe("arranging several layers", () => {
   });
   it("gathers scattered siblings in one container", () => {
     expect(after(wrapCommands(layers, ["n4", "n1", "n3"], "Box")!)).toBe(
-      row(
-        `<Box padding={12}>${t("a", "c", "d")}</Box>${t("b")}<Box>${t("e")}</Box>`,
-      ),
+      `import { Box, Stack, Text } from "@lesomnus/nox";
+export default () => (
+  <Stack>
+    <Box padding={12}>
+      <Text>a</Text>
+      <Text>c</Text>
+      <Text>d</Text>
+    </Box>
+    <Text>b</Text>
+    <Box>
+      <Text>e</Text>
+    </Box>
+  </Stack>
+);
+`,
     );
     expect(wrapCommands(layers, ["n1", "n6"], "Box")).toBeUndefined();
   });

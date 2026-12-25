@@ -58,7 +58,7 @@ describe("structure", () => {
   it("inserts imported aliases and preserves non-Nox children", () => {
     const input = screen("");
     expect(inspect(input).insert("n0", "Stack")).toBe(
-      input.replace("</Row>", "<Row gap={8}></Row></Row>"),
+      input.replace("</Row>", "<Row gap={8} /></Row>"),
     );
     const output = inspect(input).insert("n0", "Divider");
     expect(output).toContain(
