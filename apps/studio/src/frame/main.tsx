@@ -94,7 +94,7 @@ let last = "";
 let measuring = false;
 /**
  * Whether something is on its way to another place, such as a dialog that opens. Nothing tells
- * where it is meanwhile, so it is measured in every frame. What never ends, such as a spinner,
+ * where it is meanwhile, so it is measured again and again. What never ends, such as a spinner,
  * does not count.
  */
 const moves = () =>
@@ -114,7 +114,8 @@ const snapshot = () =>
 function report() {
   measuring = false;
   if (between) return;
-  if (moves()) touch();
+  // Not in every frame, because Studio has to draw what it hears.
+  if (moves()) setTimeout(touch, 50);
   const next = snapshot();
   const text = JSON.stringify(next);
   if (text === last) return;
