@@ -309,13 +309,7 @@ export function TextField({ layer, field }: FieldProps) {
         aria-label={spokenName(field.name)}
         type="text"
         maxLength={512}
-        placeholder={
-          isMixed(field)
-            ? "Mixed"
-            : field.default === undefined
-              ? ""
-              : String(field.default)
-        }
+        placeholder={isMixed(field) ? "Mixed" : String(field.default ?? "None")}
         data-idle={!typing}
         value={draft ?? String(field.value ?? "")}
         onChange={(e) => start(e.target.value)}

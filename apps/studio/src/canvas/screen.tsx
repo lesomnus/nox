@@ -55,6 +55,7 @@ const Frame = memo(function Frame({
       data-frame={index}
       data-active={active}
       data-design={design || undefined}
+      data-blank={phase === 0 || undefined}
       data-ready={phase === 2 || undefined}
       style={{ width, left, height: shown }}
     >

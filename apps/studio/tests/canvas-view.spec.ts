@@ -229,3 +229,34 @@ test.describe("a small window", () => {
     await expect.poll(hidden).toBeLessThan(0);
   });
 });
+
+test.describe("the name of a hovered element", () => {
+  test.use({
+    source: `import { Stack, Text } from "@lesomnus/nox";
+export default function Names() {
+  return (
+    <Stack gap={8} padding={40} width={400}>
+      <Stack direction="row" gap={8}>
+        <Text>Lin</Text>
+        <Text>Park</Text>
+      </Stack>
+    </Stack>
+  );
+}
+`,
+  });
+  test("is not drawn over the size of the selection", async ({
+    studio,
+    page,
+  }) => {
+    await studio.selectLayer(2);
+    const badge = page.locator(".selection .size-badge");
+    await expect(badge).toBeVisible();
+    await studio.layers().nth(1).hover();
+    await expect(page.locator(".hover .name-tag")).toHaveText("Stack");
+    await expect(badge).toBeHidden();
+    // The other text is out of its way.
+    await studio.layers().nth(0).hover();
+    await expect(badge).toBeVisible();
+  });
+});
