@@ -1,0 +1,90 @@
+import { board, line } from "./board";
+import { expect, test } from "./studio";
+
+test.use({ source: board() });
+
+test("a typed value is saved when the selection or the mode changes", async ({
+  studio,
+  page,
+}) => {
+  const withGap = (gap: number) => board().replace("gap={8}", `gap={${gap}}`);
+  const canvas = (await page.locator(".viewport").boundingBox())!;
+  await studio.selectLayer(1);
+  await studio.field("gap").fill("42");
+  await page.mouse.click(canvas.x + 40, canvas.y + 40);
+  await studio.saved(withGap(42));
+
+  // Another element, by pressing on it.
+  await studio.selectLayer(1);
+  await studio.field("gap").fill("43");
+  const delta = await studio.center(studio.node(6));
+  await page.mouse.click(delta.x, delta.y);
+  await studio.saved(withGap(43));
+  await expect(studio.layers().nth(5)).toHaveAttribute("aria-selected", "true");
+
+  // The mode, without the pointer.
+  await studio.selectLayer(1);
+  await studio.field("gap").fill("44");
+  await page.keyboard.press("Control+e");
+  await studio.saved(withGap(44)).catch(() => {});
+  expect(studio.read()).toBe(withGap(44));
+  await page.keyboard.press("Control+e");
+
+  await studio.selectLayer(5);
+  await page.getByRole("textbox", { name: "background" }).fill("#123456");
+  await page.mouse.click(delta.x, canvas.y + 40);
+  await studio.saved(
+    withGap(44).replace(
+      "<Box padding={16}>",
+      '<Box padding={16} background="#123456">',
+    ),
+  );
+});
+
+test("text typed on the canvas is saved by a click elsewhere", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(3);
+  await page.locator(".viewport").focus();
+  await page.keyboard.press("Enter");
+  await page.locator(".text-editor").fill("Second");
+  const delta = await studio.center(studio.node(6));
+  await page.mouse.click(delta.x, delta.y);
+  await studio.saved(
+    board(line("Alpha", ' size="sm"') + line("Second") + line("Gamma")),
+  );
+});
+
+test("numbers take math and refusals are explained", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(1);
+  const gap = studio.field("gap");
+  for (const [typed, value] of [
+    ["8+8", 16],
+    ["24*2", 48],
+    ["100/3", 33.33],
+  ] as const) {
+    await gap.fill(typed);
+    await expect(studio.node(1)).toHaveCSS("row-gap", `${value}px`);
+    await gap.press("Enter");
+    await studio.saved(board().replace("gap={8}", `gap={${value}}`));
+  }
+  const saved = studio.read();
+  const reason = page.locator(".field-reason");
+  await gap.fill("-5");
+  await gap.press("Enter");
+  await expect(reason).toHaveText("Gap cannot be negative.");
+  await gap.fill("abc");
+  await expect(reason).toHaveCount(0);
+  await gap.press("Enter");
+  await expect(reason).toContainText("“abc” is not a number, a token (xs, sm");
+  await expect(gap).toHaveValue("33.33");
+  const background = page.getByRole("textbox", { name: "background" });
+  await background.fill("#12");
+  await background.press("Enter");
+  await expect(reason.last()).toContainText("“#12” is not a theme color");
+  expect(studio.read()).toBe(saved);
+});

@@ -158,7 +158,7 @@ export const layerById = (s: StudioState, id: string): Layer | undefined =>
 export const activeLayer = (s: StudioState) => layerById(s, s.selected);
 export const isBusy = (s: StudioState) =>
   s.edit.busy || s.edit.overlay.length > 0;
-export const canUndo = (s: StudioState) => s.edit.canUndo;
+export const canUndo = (s: StudioState) => s.edit.canUndo || s.edit.busy;
 export const canRedo = (s: StudioState) => s.edit.canRedo;
 /** The path of the screen in the workspace without its directories. */
 export const nameOf = (file: string) => file.split("/").at(-1)!;
@@ -247,6 +247,19 @@ const staging = (
   return stageMove(layers, move.id, move.to);
 };
 
+// When a refusal appeared, and for which version of the file.
+let refused: { since: number; revision: string } | undefined;
+/** A refusal explains one version of the file. Drop it once a later one is saved. */
+function forgetRefusal({ conflict, error, savedRevision, busy }: EditState) {
+  if (!conflict && !error) return (refused = undefined);
+  const now = Date.now();
+  refused ??= { since: now, revision: savedRevision };
+  if (refused.revision === savedRevision || busy) return;
+  // The change that caused a conflict can be announced after it.
+  if (now - refused.since > 1000) session.dismiss();
+  else refused.revision = savedRevision;
+}
+
 /** Follow the edit server. Call it before the first `showScreen`. */
 export function connect(edit: EditSession) {
   session = edit;
@@ -267,9 +280,17 @@ export function connect(edit: EditSession) {
       staged: staging(next, state.model),
       ...settled(next),
     });
+    forgetRefusal(next);
   });
+  let epoch = client.state?.epoch;
   client.listen((message) => {
-    if (!state || message.type !== "event") return;
+    if (!state) return;
+    if (client.state && client.state.epoch !== epoch) {
+      if (epoch)
+        notify("The edit server restarted. The undo history was lost.");
+      epoch = client.state.epoch;
+    }
+    if (message.type !== "event") return;
     if (message.event !== "document.changed") return;
     const { document, origin } = message.data;
     if (document.id !== edit.document) return;
@@ -375,10 +396,20 @@ export function showScreen(screen: RunningScreen) {
   });
 }
 
+/**
+ * A field saves what was typed when it loses the focus. That has to happen before the selection
+ * or the mode changes, because the field goes away with them.
+ */
+function settleInput() {
+  const { activeElement: input } = document;
+  if (input instanceof HTMLElement && input.dataset.idle === "false")
+    input.blur();
+}
 export const select = (selected: string, instance = 0) =>
   selectAll(selected ? [selected] : [], instance);
 /** Select several layers. What is inside another one of them is left out. */
 export function selectAll(ids: readonly string[], instance = 0) {
+  settleInput();
   const last = ids.at(-1);
   const outer = outermost(layersOf(state), ids);
   const selection =
@@ -428,8 +459,9 @@ export const hover = (hovered: string) => {
   if (hovered !== state.hovered) setState({ hovered });
 };
 export const setMode = (mode: Mode) => {
-  if (mode !== state.mode)
-    setState({ mode, hovered: "", editing: undefined, passing: false });
+  if (mode === state.mode) return;
+  settleInput();
+  setState({ mode, hovered: "", editing: undefined, passing: false });
 };
 export const setPanel = (slot: PanelSlot, patch: Partial<PanelState>) =>
   setState({
@@ -490,10 +522,13 @@ export function run(
   );
 }
 
+// Edits that are still being saved can be undone as well. The session waits for them.
 export const undo = () =>
   canUndo(state) ? finish(session.undo(), here()) : undefined;
 export const redo = () =>
-  canRedo(state) ? finish(session.redo(), here()) : undefined;
+  canRedo(state) || state.edit.busy
+    ? finish(session.redo(), here())
+    : undefined;
 const here = () => ({ layers: state.model.layers, at: state.model.revision });
 export const dismiss = () => {
   session.dismiss();

@@ -78,7 +78,7 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [["Enter"], "Select the children, or edit text"],
       [["Shift", "Enter"], "Select the parent"],
       [["Esc"], "Select the parent"],
-      [["Tab"], "Next sibling"],
+      [["Tab"], "Next sibling, and after the last one the next control"],
       [["Shift", "Tab"], "Previous sibling"],
       [["Alt", "Hover"], "Measure distances"],
       [["Alt", "Click"], "Use the app without leaving Design"],
@@ -106,12 +106,14 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
   },
 ];
 
+/** Returns false at the last sibling, where Tab goes on to the next control of the page. */
 const step = (by: 1 | -1) => {
   const { model, selected } = getState();
   const siblings = siblingsOf(model.layers, selected);
   const index = siblings.findIndex((l) => l.id === selected);
-  const next = siblings[(index + by + siblings.length) % siblings.length];
+  const next = siblings[index + by];
   if (next) select(next.id);
+  return !!next;
 };
 
 /** Window-level shortcuts. Fields, menus and the running app keep their keys. */
@@ -210,7 +212,8 @@ export function handleShortcut(e: KeyboardEvent) {
         if (!selectChildren()) editText(layer.id);
       });
     case "Tab":
-      return run(() => step(e.shiftKey ? -1 : 1));
+      if (step(e.shiftKey ? -1 : 1)) e.preventDefault();
+      return;
     case "ArrowLeft":
       return run(() => nudge(layer, -1, 0, e.shiftKey));
     case "ArrowRight":

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   getState,
   hover,
@@ -10,14 +11,14 @@ import {
   toggleSelected,
   useStudio,
 } from "../state/store";
-import type { EditSession } from "../client";
+import { settleScreen, type EditSession } from "../client";
 import { dom, inScreen } from "./dom";
 import { locateInsert, startMarquee, startMove } from "./edits";
 import { cancelGesture, gestureActive, startGesture } from "./gesture";
 import { Overlay } from "./overlay";
 import { drillInto, enterFrame, hoverAt, pickAt } from "./pick";
 import { Artboard } from "./screen";
-import { panBy, zoomBy, zoomToFit } from "./view";
+import { frameCenter, panBy, zoomBy, zoomToFit } from "./view";
 import { isTextField } from "../toolbar/shortcuts";
 import "./canvas.css";
 
@@ -105,6 +106,30 @@ export function Canvas({ edit }: { edit: EditSession }) {
 
   useLayoutEffect(() => {
     if (!getState().viewReady) zoomToFit();
+    // A window that changes its size keeps a centered frame in the center.
+    const sizeNow = () => ({
+      width: dom.viewport?.clientWidth ?? 0,
+      height: dom.viewport?.clientHeight ?? 0,
+    });
+    let size = sizeNow();
+    const observer = new ResizeObserver(() => (size = sizeNow()));
+    if (dom.viewport) observer.observe(dom.viewport);
+    const resize = () => {
+      const next = sizeNow();
+      const center = frameCenter();
+      const move = (axis: "x" | "y", length: "width" | "height") =>
+        Math.abs(center[axis] - size[length] / 2) < 2
+          ? (next[length] - size[length]) / 2
+          : 0;
+      const [dx, dy] = [move("x", "width"), move("y", "height")];
+      size = next;
+      if (dx || dy) panBy(dx, dy);
+    };
+    window.addEventListener("resize", resize);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", resize);
+    };
   }, []);
   useEffect(() => {
     const node = viewport.current;
@@ -178,6 +203,8 @@ export function Canvas({ edit }: { edit: EditSession }) {
         hover("");
       }}
       onPointerDownCapture={(e) => {
+        // A drag starts from what is measured now.
+        flushSync(settleScreen);
         if (e.pointerType === "touch" && design) {
           touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
           if (touches.current.size === 2) {

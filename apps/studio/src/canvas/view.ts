@@ -74,18 +74,28 @@ export function frameStarts(frames: readonly number[]) {
     return start;
   });
 }
-/** Fit every frame. Never enlarge a small screen beyond its real size. */
-export function zoomToFit() {
+/** The area with every frame. */
+function framesRect(): Rect {
   const { frames } = getState();
-  const rects = framesShown().map(
-    (art, i): Rect => ({
-      x: frameStarts(frames)[i],
-      y: 0,
-      width: frames[i],
-      height: art.offsetHeight,
-    }),
-  );
-  if (rects.length) show(union(rects), 1);
+  const starts = frameStarts(frames);
+  const rects = framesShown().map((art, i) => ({
+    x: starts[i],
+    y: 0,
+    width: frames[i],
+    height: art.offsetHeight,
+  }));
+  return rects.length ? union(rects) : { x: 0, y: 0, width: 0, height: 0 };
+}
+/** Fit every frame. Never enlarge a small screen beyond its real size. */
+export const zoomToFit = () => show(framesRect(), 1);
+/** The middle of all frames, in pixels from the corner of the canvas. */
+export function frameCenter() {
+  const { view } = getState();
+  const { width, height } = framesRect();
+  return {
+    x: view.x + (width / 2) * view.zoom,
+    y: view.y + (height / 2) * view.zoom,
+  };
 }
 /** Bounds of everything that is selected in the active frame. */
 export function selectionRect() {

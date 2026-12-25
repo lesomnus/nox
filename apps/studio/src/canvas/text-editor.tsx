@@ -28,6 +28,7 @@ export function TextEditor({ id }: { id: string }) {
     <textarea
       ref={input}
       className="text-editor"
+      data-idle="false"
       aria-label={`Edit ${layer.name} text`}
       defaultValue={value}
       maxLength={512}

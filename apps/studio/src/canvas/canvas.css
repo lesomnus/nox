@@ -193,6 +193,14 @@
   top: calc(100% + 7px);
   translate: -50% 0;
 }
+.size-badge[data-side="above"] {
+  top: auto;
+  bottom: calc(100% + 7px);
+}
+.size-badge[data-side="inside"] {
+  top: auto;
+  bottom: 5px;
+}
 .pointer-badge {
   left: 0;
   top: 0;
@@ -388,7 +396,6 @@
   color: var(--studio-accent-text);
 }
 .frame-label .frame-size {
-  opacity: 0.7;
   font-variant-numeric: tabular-nums;
 }
 .frame-edge {

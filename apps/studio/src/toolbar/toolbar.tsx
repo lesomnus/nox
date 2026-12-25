@@ -54,7 +54,7 @@ function ZoomMenu() {
   const rulers = useStudio((s) => s.rulers);
   return (
     <ActionMenu
-      label="Zoom"
+      label={`Zoom ${Math.round(zoom * 100)}%`}
       triggerClassName="zoom"
       triggerContent={<>{Math.round(zoom * 100)}%</>}
       items={[

@@ -11,6 +11,7 @@ export { applyOverlay, type StyleOf, type Styles } from "./overlay";
 export {
   evaluated,
   followScreen,
+  settleScreen,
   type RunningScreen,
   type ScreenModule,
 } from "./screen";

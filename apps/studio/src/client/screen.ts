@@ -31,6 +31,13 @@ const Missing = () => {
 const nothing = () => null;
 export type ScreenModule = { default?: ComponentType };
 
+let arriving: (() => void) | undefined;
+/**
+ * Finishes showing a version that React has rendered, instead of in the next frame. Call it
+ * before measuring the screen, because edits on top of that version are not drawn until then.
+ */
+export const settleScreen = () => arriving?.();
+
 export type Follower = {
   /** For `import.meta.hot.accept("@screen", …)`, when the state cannot be kept. */
   replace(module: unknown): void;
@@ -71,9 +78,15 @@ export function followScreen(
     // React renders synchronously after this returns. A hidden page gets no animation frames.
     let done = false;
     const finish = () => {
-      if (!done) present(now);
+      if (done) return;
       done = true;
+      if (arriving === finish) arriving = undefined;
+      present(now);
     };
+    // Not before React had its turn.
+    queueMicrotask(() => {
+      if (!done) arriving = finish;
+    });
     requestAnimationFrame(finish);
     setTimeout(finish, 50);
   });

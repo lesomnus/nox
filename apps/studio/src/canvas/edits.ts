@@ -12,6 +12,7 @@ import {
   layerById,
   move,
   notify,
+  pendingValues,
   run,
   select,
   selectAll,
@@ -75,6 +76,11 @@ export const editable = (layer: Layer | undefined, name: string) => {
   const field = fieldOf(layer, name);
   return !!field && !field.locked;
 };
+/** The value of a property, including an edit that is still being saved. */
+function valueNow(layer: Layer, name: string) {
+  const pending = pendingValues(getState().edit.overlay, layer.id);
+  return name in pending ? pending[name] : fieldOf(layer, name)?.value;
+}
 const describe = (value: Value) =>
   isToken(value, "space")
     ? `${value} · ${toPixels(value, "space")}`
@@ -193,8 +199,9 @@ export function startSpacing(
   if (!field || field.locked) return click();
   const { view } = getState();
   const drag = dragProps(layer.id);
-  const start = toPixels(field.value, "space");
-  const token = isToken(field.value, "space");
+  const value = valueNow(layer, name);
+  const start = toPixels(value, "space");
+  const token = isToken(value, "space");
   const elsewhere = spacingElsewhere(layer.id, name);
   const tokens = tokensOf("space").map((name) => ({
     name,
@@ -471,8 +478,8 @@ function startOffset(press: Press, layer: Layer) {
   if (!editable(layer, "x") || !editable(layer, "y")) return;
   const anchor = String(fieldOf(layer, "anchor")?.value ?? "top-left");
   const start = {
-    x: Number(fieldOf(layer, "x")?.value ?? 0),
-    y: Number(fieldOf(layer, "y")?.value ?? 0),
+    x: Number(valueNow(layer, "x") ?? 0),
+    y: Number(valueNow(layer, "y") ?? 0),
   };
   // Offsets are measured inward from the anchored edges. Negative ones hang outside.
   const sx = anchor.endsWith("right") ? -1 : 1;
@@ -628,7 +635,7 @@ export function nudge(layer: Layer, dx: number, dy: number, large: boolean) {
     const anchor = String(fieldOf(layer, "anchor")?.value ?? "top-left");
     const next: Record<string, number> = {};
     const add = (name: "x" | "y", delta: number) => {
-      const value = Number(fieldOf(layer, name)?.value ?? 0) + delta * step;
+      const value = Number(valueNow(layer, name) ?? 0) + delta * step;
       if (delta) next[name] = value;
     };
     add("x", anchor.endsWith("right") ? -dx : dx);
@@ -655,7 +662,13 @@ export function shiftSelection(by: 1 | -1) {
 export function shiftLayer(layer: Layer, by: number) {
   const siblings = orderable(layer);
   const to = siblings[siblings.findIndex((l) => l.id === layer.id) + by];
-  if (to) void move(layer.id, to.id);
+  if (to) return void move(layer.id, to.id);
+  // Comments and code between siblings split them into groups, which a drag also crosses.
+  const { layers } = getState().model;
+  if (!isLoose(layer) && siblingsOf(layers, layer.id).length > 1)
+    return void areLoose([layer.id]);
+  const commands = shiftCommands(layers, [layer.id], by < 0 ? -1 : 1);
+  if (commands.length) void run(commands, { summary: "Move a layer" });
 }
 
 /** Find where a palette item would land under the pointer, or why it cannot. */

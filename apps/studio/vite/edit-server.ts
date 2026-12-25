@@ -91,11 +91,15 @@ export type EditServerOptions = {
 /** A crash within this time after a restart is not worth another restart. */
 const HEALTHY_MS = 60_000;
 
+/** `stopped` means that it ended and does not come back without `restart`. */
+export type ServerStatus = "running" | "starting" | "stopped";
+
 /** The Rust edit server as a child process. It ends with this process in any case. */
 export class EditServer {
   private address: Address | undefined;
   private child: ChildProcess | undefined;
   private closing = false;
+  private stopped = false;
   private restarted = 0;
 
   private constructor(
@@ -113,6 +117,23 @@ export class EditServer {
   /** Undefined while the server is down. */
   get current() {
     return this.address;
+  }
+
+  get status(): ServerStatus {
+    return this.address ? "running" : this.stopped ? "stopped" : "starting";
+  }
+
+  /** Starts a server that ended for good. */
+  async restart() {
+    if (!this.stopped || this.closing) return;
+    this.stopped = false;
+    this.restarted = Date.now();
+    try {
+      await this.spawn();
+    } catch (e) {
+      this.stopped = true;
+      throw e;
+    }
   }
 
   get pid() {
@@ -174,13 +195,15 @@ export class EditServer {
     // Ctrl+C reaches the server at the same time as Vite.
     if (code === 0 || signal === "SIGINT") {
       log.info("The edit server was stopped.");
+      this.stopped = true;
       return;
     }
     const how = signal ? `by ${signal}` : `with code ${code}`;
     if (Date.now() - this.restarted < HEALTHY_MS) {
       log.error(
-        `The edit server ended again ${how}. Editing is off until you restart Vite.`,
+        `The edit server ended again ${how}. Editing is off until you restart it in Studio or restart Vite.`,
       );
+      this.stopped = true;
       return;
     }
     log.error(
@@ -189,7 +212,10 @@ export class EditServer {
     this.restarted = Date.now();
     this.spawn().then(
       () => log.info("The edit server is running again."),
-      (e: Error) => log.error(e.message),
+      (e: Error) => {
+        this.stopped = true;
+        log.error(e.message);
+      },
     );
   }
 }

@@ -23,6 +23,7 @@ import {
   dom,
   nodeOf,
   nodesOf,
+  overlaps,
   rectOf,
   right,
   useGeometry,
@@ -38,6 +39,7 @@ import {
 import { startGesture } from "./gesture";
 import { pickAt } from "./pick";
 import { carriedSlot } from "./preview";
+import { childrenOf, pathTo } from "../state/tree";
 import { Rulers } from "./rulers";
 import {
   flowAxis,
@@ -336,7 +338,7 @@ function FrameChrome({ index, start }: { index: number; start: number }) {
         <button
           type="button"
           className="frame-label"
-          aria-label={`Select frame ${nameOf(file)}${which}`}
+          aria-label={`${nameOf(file).replace(/\.tsx$/, "")} ${width} × ${height}, select frame`}
           aria-pressed={none && active}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => {
@@ -400,6 +402,24 @@ function FrameChrome({ index, start }: { index: number; start: number }) {
   );
 }
 
+/** Where the size fits without covering what is next to the selection. */
+function badgeSide(id: string, box: Rect, zoom: number) {
+  const layers = layersOf(getState());
+  const path = pathTo(layers, id);
+  // What surrounds the selection does not count. Its other children do.
+  const near = path
+    .slice(0, -1)
+    .flatMap((l) => childrenOf(layers, l.id).filter((c) => !path.includes(c)));
+  const rects = near.flatMap((l) => nodesOf(l.id).map(rectOf));
+  const size = { width: 80 / zoom, height: 18 / zoom };
+  const x = box.x + (box.width - size.width) / 2;
+  const free = (y: number) =>
+    !rects.some((r) => overlaps(r, { x, y, ...size }));
+  if (free(bottom(box) + 7 / zoom)) return "below";
+  if (free(box.y - 7 / zoom - size.height)) return "above";
+  return box.height > 3 * size.height ? "inside" : "below";
+}
+
 /** The same elements in the other frames. */
 function Echoes() {
   const place = useScreenRect();
@@ -434,6 +454,7 @@ export function Overlay({ alt }: { alt: boolean }) {
   useStudio((s) => s.frame);
   // New screens arrive with new elements.
   useStudio((s) => s.screen);
+  const zoom = useStudio((s) => s.view.zoom);
   const several = selection.length > 1;
   const copies = selected ? nodesOf(selected.id) : [];
   const node = copies[instance] ?? copies[0];
@@ -522,7 +543,10 @@ export function Overlay({ alt }: { alt: boolean }) {
                 >
                   <Handles layer={selected} />
                   {!(alt && over) && (
-                    <span className="size-badge">
+                    <span
+                      className="size-badge"
+                      data-side={badgeSide(selected.id, box, zoom)}
+                    >
                       {Math.round(box.width)} × {Math.round(box.height)}
                     </span>
                   )}
