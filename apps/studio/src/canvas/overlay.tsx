@@ -1,6 +1,8 @@
 import type { PointerEvent } from "react";
 import type { Layer } from "../../../../tooling/catalog";
+import { useMarks } from "../state/marks";
 import {
+  isLocked,
   nameOf,
   labelOfItem,
   layerById,
@@ -253,6 +255,22 @@ function FrameChrome() {
   );
 }
 
+/** What the agent changed so far, to see where it works. */
+function Marks() {
+  const place = useScreenRect();
+  const marks = useMarks();
+  return [...marks].flatMap(([id, mark]) =>
+    nodesOf(id).map((node, index) => (
+      <div
+        key={`${id}-${index}`}
+        className="agent-mark"
+        data-mark={mark}
+        style={place(rectOf(node))}
+      />
+    )),
+  );
+}
+
 export function Overlay({ alt }: { alt: boolean }) {
   useGeometry();
   const place = useScreenRect();
@@ -262,6 +280,7 @@ export function Overlay({ alt }: { alt: boolean }) {
   const hovered = useStudio((s) => layerById(s, s.hovered));
   const drag = useStudio((s) => s.drag);
   const editing = useStudio((s) => s.editing);
+  const locked = useStudio(isLocked);
   // New screens arrive with new elements.
   useStudio((s) => s.screen);
   const copies = selected ? nodesOf(selected.id) : [];
@@ -287,6 +306,7 @@ export function Overlay({ alt }: { alt: boolean }) {
       <FrameChrome />
       {design && (
         <>
+          <Marks />
           {selected && node && box && !moving && editing !== selected.id && (
             <>
               {copies
@@ -298,7 +318,7 @@ export function Overlay({ alt }: { alt: boolean }) {
                     style={place(rectOf(copy))}
                   />
                 ))}
-              {!alt && drag?.kind !== "insert" && (
+              {!alt && !locked && drag?.kind !== "insert" && (
                 <Spacing layer={selected} node={node} />
               )}
               <div
@@ -309,7 +329,7 @@ export function Overlay({ alt }: { alt: boolean }) {
                 )}
                 style={place(box)}
               >
-                <Handles layer={selected} />
+                {!locked && <Handles layer={selected} />}
                 {!(alt && over) && (
                   <span className="size-badge">
                     {Math.round(box.width)} × {Math.round(box.height)}

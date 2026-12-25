@@ -153,6 +153,16 @@ const paths = {
   gap: <path d="M3 3v10M13 3v10M6.5 8h3" />,
   padding: <path d="M2.5 2.5h11v11h-11zM5.5 5.5h5v5h-5z" />,
   radius: <path d="M3 13V8a5 5 0 0 1 5-5h5" />,
+  agent: (
+    <path d="M7 3c.6 3 1.7 4.100 4.700 4.700-3 .6-4.100 1.700-4.700 4.700-.6-3-1.700-4.100-4.700-4.700C5.300 7.100 6.400 6 7 3zM12.500 2v3M14 3.500h-3M12.500 11.500v2.500M13.700 12.700h-2.500" />
+  ),
+  check: <path d="m3.5 8.500 3 3 6-7" />,
+  add: <path d="M8 3.500v9M3.500 8h9" />,
+  stop: <rect x="4" y="4" width="8" height="8" rx="1.500" />,
+  send: <path d="M8 13V3M4 7l4-4 4 4" />,
+  history: (
+    <path d="M3 8a5 5 0 1 0 1.600-3.700M3 3v2.500h2.500M8 5.500V8l2 1.500" />
+  ),
   alert: <path d="M8 2.5 14 13H2zM8 6.5V9M8 11h0" />,
 } satisfies Record<string, ReactNode>;
 

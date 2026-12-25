@@ -35,22 +35,22 @@
   color: var(--ui-shade-119);
   user-select: none;
 }
-.code [data-kind="comment"] {
+:is(.code, .diff) [data-kind="comment"] {
   color: var(--code-comment);
 }
-.code [data-kind="string"] {
+:is(.code, .diff) [data-kind="string"] {
   color: var(--code-string);
 }
-.code [data-kind="number"] {
+:is(.code, .diff) [data-kind="number"] {
   color: var(--code-number);
 }
-.code [data-kind="keyword"] {
+:is(.code, .diff) [data-kind="keyword"] {
   color: var(--code-keyword);
 }
-.code [data-kind="tag"] {
+:is(.code, .diff) [data-kind="tag"] {
   color: var(--code-tag);
 }
-.code [data-kind="attr"] {
+:is(.code, .diff) [data-kind="attr"] {
   color: var(--code-attr);
 }
 

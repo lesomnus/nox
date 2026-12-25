@@ -1,0 +1,53 @@
+import { expect, it } from "vitest";
+import { layerNames, toolAnswer, toolSteps, toolTitle } from "./prompt";
+
+const names = layerNames(
+  JSON.stringify({
+    layers: [
+      { id: "n0", name: "Stack" },
+      { id: "n1", name: "Text" },
+    ],
+  }),
+)!;
+const steps = (...commands: unknown[]) =>
+  toolSteps("studio_edit", { commands }, names);
+
+it("tells what an edit does by the names of the elements", () => {
+  expect(
+    steps(
+      { type: "set", id: "n0", name: "gap", value: 8 },
+      { type: "set", id: "n1", name: "content", value: "Hello\n there" },
+      {
+        type: "batch",
+        commands: [
+          { type: "wrap", id: "n1", name: "Box" },
+          { type: "remove", id: "n9" },
+        ],
+      },
+      { type: "replace_body", symbol: "Card.save", code: "{}" },
+    ),
+  ).toEqual([
+    "Changed gap on Stack to 8",
+    "Changed the text of Text to “Hello there”",
+    "Put Box around Text",
+    "Removed an element",
+    "Rewrote `Card.save`",
+  ]);
+});
+
+it("survives what a model may send", () => {
+  expect(toolSteps("studio_edit", undefined, names)).toEqual([]);
+  expect(steps({})).toEqual(["Rewrote a part of the code"]);
+  expect(layerNames("no JSON")).toBeUndefined();
+  expect(toolTitle("studio_read", { path: "src/a/card.tsx" })).toBe(
+    "Read card.tsx",
+  );
+});
+
+it("adds the answer of the person to a question", () => {
+  const answer = (text: string) =>
+    toolAnswer("studio_request_scope", JSON.stringify({ answer: text }));
+  expect(answer("denied")).toBe("You refused");
+  expect(answer("none yet")).toBeUndefined();
+  expect(toolAnswer("studio_read", "{}")).toBeUndefined();
+});

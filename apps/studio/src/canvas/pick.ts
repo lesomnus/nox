@@ -1,4 +1,11 @@
-import { getState, hover, layerById, select, setState } from "../state/store";
+import {
+  getState,
+  hover,
+  isLocked,
+  layerById,
+  select,
+  setState,
+} from "../state/store";
 import { pathTo } from "../state/tree";
 import { hitPath, identify } from "./dom";
 
@@ -49,5 +56,5 @@ export function drillInto(press: Press) {
   const content = layerById(state, id)?.fields.find(
     (f) => f.name === "content",
   );
-  if (content && !content.locked) setState({ editing: id });
+  if (content && !content.locked && !isLocked(state)) setState({ editing: id });
 }

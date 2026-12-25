@@ -1,3 +1,5 @@
+import { ChatPanel } from "../agent/chat-panel";
+import { HistoryPanel } from "../history/history-panel";
 import { CodePanel } from "../code/code-panel";
 import { IssuesPanel } from "../code/issues-panel";
 import { Glyph } from "../icons";
@@ -44,4 +46,19 @@ registerPanel({
   icon: <IssueCount />,
   component: IssuesPanel,
 });
-// Register an assistant with slot "aside" and a task history with slot "bottom".
+registerPanel({
+  id: "history",
+  title: "History",
+  slot: "bottom",
+  order: 20,
+  icon: <Glyph name="history" size={14} />,
+  component: HistoryPanel,
+});
+registerPanel({
+  id: "assistant",
+  title: "Assistant",
+  slot: "aside",
+  order: 0,
+  icon: <Glyph name="agent" size={14} />,
+  component: ChatPanel,
+});

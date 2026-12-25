@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { ResizeHandle } from "@lesomnus/nox";
+import { CanvasRunCard, HolderBanner } from "./agent/banner";
 import { Canvas } from "./canvas/canvas";
 import { ProblemNotice } from "./canvas/problem-notice";
 import { dom } from "./canvas/dom";
@@ -19,7 +20,7 @@ const limits: Record<PanelSlot, { min: number; max: number; size: number }> = {
   left: { min: 200, max: 420, size: 248 },
   right: { min: 240, max: 440, size: 272 },
   bottom: { min: 120, max: 560, size: 220 },
-  aside: { min: 260, max: 560, size: 320 },
+  aside: { min: 280, max: 640, size: 340 },
 };
 /** The handle sits on the inner edge, so right and bottom panels grow backwards. */
 function PanelHandle({ slot, label }: { slot: PanelSlot; label: string }) {
@@ -44,7 +45,8 @@ export function Studio({ edit }: { edit: EditSession }) {
   const preview = useStudio((s) => s.mode === "preview");
   const bottom = panels.bottom.open && panelsIn("bottom").length > 0;
   const aside = panels.aside.open && panelsIn("aside").length > 0;
-  useEffect(() => {
+  // Before the first paint, so that no key is lost once the screen shows.
+  useLayoutEffect(() => {
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
@@ -87,6 +89,8 @@ export function Studio({ edit }: { edit: EditSession }) {
             <Canvas edit={edit} />
             <ProblemNotice />
             <ErrorNotice />
+            <HolderBanner />
+            <CanvasRunCard />
           </div>
           {bottom && (
             <>

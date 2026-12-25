@@ -72,6 +72,18 @@ const frameRect = (): Rect => ({
 });
 /** Fit the frame. Never enlarge a small screen beyond its real size. */
 export const zoomToFit = () => show(frameRect(), 1);
+/** Whether the whole width of the frame is in view in a canvas of this width. */
+export function frameFits(width: number) {
+  const { view, frameWidth } = getState();
+  return view.x >= 0 && view.x + frameWidth * view.zoom <= width;
+}
+/** Centers the frame in a narrower canvas, and makes it smaller only if it has to be. */
+export function bringBack(width: number) {
+  const { view, frameWidth } = getState();
+  const free = width - frameWidth * view.zoom;
+  if (free < 32) zoomToFit();
+  else setState({ view: { ...view, x: Math.round(free / 2) } });
+}
 export function zoomToSelection() {
   const { selected, instance } = getState();
   const node = nodeOf(selected, instance);

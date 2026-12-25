@@ -3,6 +3,7 @@ import {
   getState,
   hover,
   insert,
+  isLocked,
   layerById,
   select,
   setState,
@@ -15,7 +16,7 @@ import { cancelGesture, gestureActive, startGesture } from "./gesture";
 import { Overlay } from "./overlay";
 import { drillInto, hoverAt, pickAt } from "./pick";
 import { Artboard } from "./screen";
-import { panBy, zoomBy, zoomToFit } from "./view";
+import { bringBack, frameFits, panBy, zoomBy, zoomToFit } from "./view";
 import { isTextField } from "../toolbar/shortcuts";
 import "./canvas.css";
 
@@ -103,6 +104,19 @@ export function Canvas({ edit }: { edit: EditSession }) {
 
   useLayoutEffect(() => {
     if (!getState().viewReady) zoomToFit();
+  }, []);
+  useLayoutEffect(() => {
+    // A panel that opens over the screen would hide what somebody works on.
+    const pane = viewport.current!;
+    let width = pane.clientWidth;
+    const sizes = new ResizeObserver(() => {
+      const before = width;
+      width = pane.clientWidth;
+      if (width < before && frameFits(before) && !frameFits(width))
+        bringBack(width);
+    });
+    sizes.observe(pane);
+    return () => sizes.disconnect();
   }, []);
   useEffect(() => {
     const node = viewport.current;
@@ -214,7 +228,7 @@ export function Canvas({ edit }: { edit: EditSession }) {
         }
         select(hit.id, hit.instance);
         const layer = layerById(getState(), hit.id);
-        if (layer) startMove(e, layer);
+        if (layer && !isLocked(getState())) startMove(e, layer);
       }}
       onDoubleClick={(e) => {
         if (design && !e.altKey && !(e.target as Element).closest(".handle"))

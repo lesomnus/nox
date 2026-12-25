@@ -7,6 +7,7 @@ import {
   type Diagnostic,
   type DraftFile,
   type EditCommand,
+  type HistoryEntry,
   type Lease,
   type LeaseGrant,
   type NodeCommand,
@@ -328,12 +329,13 @@ export class EditSession {
     };
   }
 
-  undo() {
-    return this.travel("history.undo");
+  /** Takes back the last change of this document, or a certain one with all its files. */
+  undo(entry?: HistoryEntry) {
+    return this.travel("history.undo", entry);
   }
 
-  redo() {
-    return this.travel("history.redo");
+  redo(entry?: HistoryEntry) {
+    return this.travel("history.redo", entry);
   }
 
   /**
@@ -572,18 +574,23 @@ export class EditSession {
 
   private async travel(
     op: "history.undo" | "history.redo",
+    entry?: HistoryEntry,
   ): Promise<EditResult> {
     this.conflict = this.error = null;
     return this.enqueue(async () => {
       const { client, document } = this;
       const step = async (documents: string[]) =>
-        client.call(op, { document, leases: await this.acquire(documents) });
+        client.call(op, {
+          ...(entry ? { entry: entry.id } : { document }),
+          leases: await this.acquire(documents),
+        });
       const before = client.state!.documents[document]?.revision;
-      const done = await step([document]).catch((e) => {
+      const files = entry?.documents.map((d) => d.document) ?? [document];
+      const done = await step(files).catch((e) => {
         // The step also changed other files.
         const { documents } = e instanceof StudioError ? e.details : {};
         if (e.code !== "lease_required" || !Array.isArray(documents)) throw e;
-        return step([...new Set([document, ...documents])]);
+        return step([...new Set([...files, ...documents])]);
       });
       await client.reached(done.seq);
       const { revision } = client.state!.documents[document];

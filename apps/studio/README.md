@@ -21,7 +21,47 @@ Press `?` for every shortcut.
 
 One drag is one undo step. If the file changes in another editor, Studio shows the new version, ends a drag and rejects an edit that started from the old one.
 
+History in the status bar, or `H`, lists what was saved, newest first. A drag, an edit and a whole request to the assistant are one entry each. Open an entry for the changes per file and the code. Its Undo and Redo, like Ctrl/Cmd+Z and Shift+Ctrl/Cmd+Z, take back or repeat the entry with all its files. If a file is saved outside Studio, the entries that contain it cannot be undone any more and say so.
+
+One session edits a file at a time. A window has the file during a drag, until an edit is saved, and while an agent works on its request. In every other window the controls are disabled meanwhile, the toolbar says who is editing, and selecting, zooming and Preview still work.
+
 Zoom, frame width, panel sizes and the selection are kept in this browser's localStorage. They are never written to the product.
+
+## The assistant
+
+Open it with the Assistant button or Ctrl/Cmd+J, and ask for a change in your own words. “This” means the selected element, which you see above the request and can remove there.
+
+![A request that added a button, with its summary and code](docs/assistant.png)
+
+1. **Scope** — The switches under the request say what the agent may do: change layout and text, write custom elements, add behavior, and change imports from the listed modules. The first one limits it to the component around the selection or allows the whole file. If a request needs more, the agent asks and tells why. If you refuse, it goes on inside the first scope or stops.
+2. **Work** — The canvas follows the draft. Changed elements have an orange outline there and a dot in Layers. Your controls are disabled meanwhile. **Stop** discards the draft and gives you the file back.
+3. **New code** — Code that the agent wrote runs only after you choose **Run code**. Until then the canvas shows the version without it. A change of layout or text by itself shows at once.
+4. **Result** — Nothing is written to the file until you choose **Save**. **Discard** leaves it as it was. Another message goes on with the same draft. After saving, one Undo takes back everything the request did.
+
+### Set it up
+
+Studio is complete without an assistant. To turn it on, start Studio with one of these:
+
+| Variable                    | Effect                                                                              |
+| --------------------------- | ----------------------------------------------------------------------------------- |
+| `ANTHROPIC_API_KEY=…`       | Requests go to Claude with your key                                                 |
+| `NOX_STUDIO_CLAUDE_LOGIN=1` | Uses your Claude Code login. **This tells the model your account's email address**  |
+| `NOX_STUDIO_AGENT=scripted` | A demo without a model or a network. It knows the suggested requests and a few more |
+
+The model gets your request, the conversation, the selection, and the source, layers and paths of the files that it reads with the Studio tools. It has no shell, no other files and no web access. Conversations are stored in the state directory, not in the product.
+
+`NOX_STUDIO_EXECUTION_POLICY` decides about new code: `ask` (default), `trusted-session` to run it without a question, or `never` to run it only after it is saved.
+
+**An agent you already use** can connect over MCP. The panel shows the command for Claude Code and the configuration for others, also under **Connect an external agent…** in the menu of conversations. The agent then appears at the top of the panel. It gets a file only when you send it a request there, with the same scope and review.
+
+### Limits
+
+- A scope holds for edits through Studio. An agent with its own file or shell tools can write files directly. Studio notices that but cannot prevent it.
+- Code that you run is not in a sandbox. It can do everything the Studio page can.
+- The agent works on one file unless you grant it more, and it has no picture of the canvas.
+- A review can be answered only in the window that made the request.
+
+[agent/README.md](agent/README.md) describes the MCP tools, the model settings and what is sent.
 
 ## Another screen
 
@@ -50,6 +90,8 @@ The editor is a dev-only Vite app. `server` holds the edit server, the only writ
 | `code/`      | The read-only source panel                                           |
 | `panels/`    | The panel registry and the resizable areas                           |
 | `toolbar/`   | Toolbar, shortcuts, help and status bar                              |
+| `agent/`     | The assistant: requests, conversation, review cards                  |
+| `history/`   | Saved changes, current work and who edits which file                 |
 | `source/`    | The TypeScript edit engine, the reference for tests                  |
 
 Overlays live in a separate layer above the screen. While designing, the screen is `inert` and hit testing uses element bounds, so Studio never adds elements between the screen's own.
@@ -68,10 +110,10 @@ Every edit is one command from `tooling/catalog`. The response tells where each 
 import { registerPanel } from "./panels/registry";
 
 registerPanel({
-  id: "chat",
-  title: "AI chat",
-  slot: "aside", // or "left", "right", "bottom"
-  component: Chat,
+  id: "notes",
+  title: "Notes",
+  slot: "bottom", // or "left", "right", "aside"
+  component: Notes,
 });
 ```
 
@@ -81,8 +123,6 @@ Register before the app renders, for example in `panels/builtin.tsx`. `aside` is
 
 Run `npm run check`, `npm test`, and `npm run test:studio` (Playwright Chromium). Each browser test edits a temporary copy on its own port and compares the exact file text. Set `NOX_CHROMIUM` for a local Chromium executable.
 
+The tests never use your key or login: they start Studio with the assistant off or scripted. `NOX_STUDIO_SCRIPTED_PACE` is the pause between the steps of the scripted agent in milliseconds.
+
 The tests build the edit server first; `NOX_SKIP_STUDIO_SERVER=1 npm test` leaves out the tests that need it.
-
-## AI agents
-
-An AI agent can edit the open screen in the same tasks as the UI: from a chat in Studio, or as an MCP client you already use. It works on a draft inside a scope you choose, its code runs only after you allow it, and one undo takes back a whole request. See [agent/README.md](agent/README.md).

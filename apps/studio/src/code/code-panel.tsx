@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { ScrollArea, useTheme } from "@lesomnus/nox";
-import { paletteForTheme } from "@lesomnus/nox/editor";
+import { ScrollArea } from "@lesomnus/nox";
 import { select, useStudio } from "../state/store";
 import { useProblems } from "../state/issues";
 import { lineAt } from "../state/source";
+import { useCodeColors } from "./colors";
 import { highlightLines } from "./highlight";
 import { onShowCode } from "./reveal";
 import "./code.css";
@@ -17,7 +17,7 @@ export function CodePanel() {
   const shown = useStudio((s) => s.source);
   const model = useStudio((s) => s.model);
   const selected = useStudio((s) => s.selected);
-  const { theme } = useTheme();
+  const colors = useCodeColors();
   const viewport = useRef<HTMLDivElement>(null);
   const lines = useMemo(() => highlightLines(source), [source]);
   const ranges = useMemo(
@@ -56,7 +56,6 @@ export function CodePanel() {
   /** The innermost element that covers a line. */
   const layerAt = (line: number) =>
     ranges.filter((r) => r.first <= line && r.last >= line).at(-1)?.id ?? "";
-  const palette = paletteForTheme("muted", theme);
   return (
     <ScrollArea
       viewportRef={viewport}
@@ -64,16 +63,7 @@ export function CodePanel() {
       scrollbarLabel="Scroll code"
       horizontalScrollbarLabel="Scroll code horizontally"
       className="code"
-      style={
-        {
-          "--code-comment": palette.comment,
-          "--code-string": palette.string,
-          "--code-number": palette.number,
-          "--code-keyword": palette.keyword,
-          "--code-tag": palette.title,
-          "--code-attr": palette.attr,
-        } as React.CSSProperties
-      }
+      style={colors}
     >
       <pre aria-label={`Source of ${model.file}`}>
         {lines.map((tokens, index) => {

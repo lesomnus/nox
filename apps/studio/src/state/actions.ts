@@ -1,6 +1,13 @@
 import type { Layer } from "../../../../tooling/catalog";
 import type { ActionMenuItem } from "@lesomnus/nox";
-import { isLoose, layerById, getState, restructure, wrapIn } from "./store";
+import {
+  isLocked,
+  isLoose,
+  layerById,
+  getState,
+  restructure,
+  wrapIn,
+} from "./store";
 import { componentOf, refusal } from "./nesting";
 import { parentOf } from "./tree";
 
@@ -26,22 +33,24 @@ export const wrapSelection = (id: string, name = "Stack") => {
 
 /** What can be done to one layer, for menus. */
 export function layerActions(layer: Layer): ActionMenuItem[] {
-  const loose = isLoose(layer);
+  const locked = isLocked(getState());
+  const loose = isLoose(layer) && !locked;
+  const wraps = (name: string) => !locked && canWrap(layer, name);
   return [
     {
       label: "Wrap in Stack",
       shortcut: ["Shift", "A"],
-      disabled: !canWrap(layer, "Stack"),
+      disabled: !wraps("Stack"),
       run: () => void wrapSelection(layer.id, "Stack"),
     },
     {
       label: "Wrap in Row",
-      disabled: !canWrap(layer, "Stack"),
+      disabled: !wraps("Stack"),
       run: () => void wrapSelection(layer.id, "nox.preset.row"),
     },
     {
       label: "Wrap in Box",
-      disabled: !canWrap(layer, "Box"),
+      disabled: !wraps("Box"),
       run: () => void wrapSelection(layer.id, "Box"),
     },
     {
