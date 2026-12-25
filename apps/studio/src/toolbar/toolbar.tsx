@@ -12,6 +12,7 @@ import { panelsIn } from "../panels/registry";
 import {
   canRedo,
   canUndo,
+  isLocked,
   openInsert,
   redo,
   setMode,
@@ -20,6 +21,8 @@ import {
   undo,
   useStudio,
 } from "../state/store";
+import { toggleAssistant } from "../agent/state";
+import { EditorBadge } from "../history/lease";
 import { FrameWidth } from "./frame-width";
 import { ScreenMenu } from "./screen-menu";
 import { mod } from "./shortcuts";
@@ -81,8 +84,9 @@ function ZoomMenu() {
 
 export function Toolbar() {
   const mode = useStudio((s) => s.mode);
-  const undoable = useStudio(canUndo);
-  const redoable = useStudio(canRedo);
+  const locked = useStudio(isLocked);
+  const undoable = useStudio(canUndo) && !locked;
+  const redoable = useStudio(canRedo) && !locked;
   const aside = useStudio((s) => s.panels.aside.open);
   const { theme, setPreference } = useTheme();
   const assistants = panelsIn("aside");
@@ -156,7 +160,10 @@ export function Toolbar() {
               variant="solid"
               className="aside-toggle"
               aria-pressed={aside}
-              onClick={() => setPanel("aside", { open: !aside })}
+              title={`${assistants[0].title} (${mod}+J)`}
+              onClick={() =>
+                aside ? setPanel("aside", { open: false }) : toggleAssistant()
+              }
             >
               {assistants[0].icon}
               {assistants[0].title}
@@ -171,10 +178,11 @@ export function Toolbar() {
       </div>
       <span className="divide" />
       <ScreenMenu />
+      <EditorBadge />
       <Button
         type="button"
         className="insert"
-        disabled={!design}
+        disabled={!design || locked}
         title="Insert component (/)"
         onClick={() => openInsert()}
       >

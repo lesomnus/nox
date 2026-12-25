@@ -10,14 +10,17 @@ type Use = (
   name: string,
   input?: Record<string, unknown>,
 ) => Promise<Record<string, any>>;
+/** Waits as long as a person would need to follow, and ends with the turn. */
+type Pause = () => Promise<void>;
 type Script = {
   request: RegExp;
-  run(use: Use, match: RegExpMatchArray): Promise<string>;
+  run(use: Use, match: RegExpMatchArray, pause: Pause): Promise<string>;
 };
 
 /** The file of the task and the component that may change. */
 async function target(use: Use) {
-  const { may_change } = await use("studio_task");
+  const { may_change, error } = await use("studio_task");
+  if (error) throw new Error(error.message);
   const { path, components } = may_change.targets[0];
   return { may: may_change, path, component: components?.[0] };
 }
@@ -33,7 +36,105 @@ async function edit(
   return result;
 }
 
+/** What a follow button can be inside a scope without code. */
+async function plainButton(use: Use, path: string) {
+  const { may_change } = await use("studio_task");
+  const { revision, layers } = await use("studio_read", { path });
+  const stack = layers.find((l: Layer) => l.name === "Stack");
+  if (!may_change.operations.includes("insert") || !stack)
+    return "I could not add the button without that permission.";
+  await edit(use, path, revision, [
+    { type: "insert", id: stack.id, name: "Button" },
+  ]);
+  return "I added a button, but it does nothing yet. Without that permission I cannot give it a behavior.";
+}
+
+/** The Stack somebody means by “this”: the selected one, the one around it, or the first. */
+async function meantStack(use: Use, path: string, layers: Layer[]) {
+  const { selections } = await use("studio_selection");
+  const node = selections.find(
+    (s: { path: string; of_my_task: boolean }) =>
+      s.of_my_task && s.path === path,
+  )?.node;
+  const at = layers.findIndex((l) => l.id === node);
+  let depth = layers[at]?.depth ?? 0;
+  if (layers[at]?.name === "Stack") return layers[at];
+  for (let i = at; i >= 0; i--) {
+    if (layers[i].depth < depth && layers[i].name === "Stack") return layers[i];
+    depth = Math.min(depth, layers[i].depth);
+  }
+  return layers.find((l) => l.name === "Stack");
+}
+
+const smaller: Record<string, string> = {
+  xxl: "xl",
+  xl: "lg",
+  lg: "md",
+  md: "sm",
+  sm: "xs",
+};
+const tighter = (value: unknown) =>
+  typeof value === "number"
+    ? Math.max(2, Math.round(value / 4) * 2)
+    : (smaller[String(value)] ?? value);
+
 const scripts: Script[] = [
+  {
+    request: /compact|tighter/i,
+    async run(use, _, pause) {
+      const { path } = await target(use);
+      const read = await use("studio_read", { path });
+      const stack = await meantStack(use, path, read.layers);
+      if (!stack) return "There is no Stack here that I could make smaller.";
+      let { revision } = read;
+      let { id } = stack;
+      const changed: string[] = [];
+      for (const name of ["gap", "padding"]) {
+        const value = stack.properties[name];
+        const next = tighter(value);
+        if (value === undefined || next === value) continue;
+        const command = { type: "set", id, name, value: next };
+        const done = await edit(use, path, revision, [command]);
+        revision = done.revision;
+        id =
+          done.renamed_nodes?.find((n: { from: string }) => n.from === id)
+            ?.to ?? id;
+        changed.push(`**${name}** is ${next} instead of ${value}`);
+        await pause();
+      }
+      await use("studio_preview");
+      if (!changed.length) return "This section is already compact.";
+      return `This section is more compact now:\n\n${changed.map((c) => `- ${c}`).join("\n")}`;
+    },
+  },
+  {
+    request: /stack .*below (\d+)/i,
+    async run(use, [, width], pause) {
+      const { may, path } = await target(use);
+      if (!may.code.includes("jsx")) {
+        const { answer } = await use("studio_request_scope", {
+          reason: "A rule for narrow screens is written in the code.",
+          code: ["jsx"],
+        });
+        if (answer !== "approved")
+          return "I could not add the rule without that permission.";
+      }
+      const { revision, layers } = await use("studio_read", { path });
+      const rows = layers.filter(
+        (l: Layer) => l.name === "Stack" && l.properties.direction === "row",
+      );
+      const meant = await meantStack(use, path, layers);
+      const row = rows.find((l: Layer) => l.id === meant?.id) ?? rows[0];
+      if (!row) return "I found no row that could be stacked.";
+      const code = `{ width: ${width}, direction: "column", align: "stretch" }`;
+      await edit(use, path, revision, [
+        { type: "set_attribute", id: row.id, name: "below", code },
+      ]);
+      await pause();
+      await use("studio_preview");
+      return `This row becomes a column when it is narrower than ${width}px. Try the 320 frame.`;
+    },
+  },
   {
     request: /follow button/i,
     async run(use) {
@@ -47,8 +148,7 @@ const scripts: Script[] = [
           imports,
           code,
         });
-        if (answer !== "approved")
-          return "I could not add the button without that permission.";
+        if (answer !== "approved") return plainButton(use, path);
       }
       const include = ["layers", "outline"];
       const read = await use("studio_read", { path, include });
@@ -153,16 +253,26 @@ export class Scripted implements Provider {
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
     };
+    const pause = () =>
+      new Promise<void>((resolve) => {
+        // Read each time, because a test sets it after Vite has started.
+        const pace = Number(process.env.NOX_STUDIO_SCRIPTED_PACE ?? 400);
+        const timer = setTimeout(resolve, pace);
+        turn.signal.addEventListener("abort", () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
     try {
       const { mcp } = turn;
       const env = { ...(process.env as Record<string, string>), ...mcp.env };
       await client.connect(new StdioClientTransport({ ...mcp, env }));
       for (const script of scripts) {
         const match = turn.message.match(script.request);
-        if (match) return await say(await script.run(use, match));
+        if (match) return await say(await script.run(use, match, pause));
       }
       await say(
-        "I am a script and know three requests: “add a follow button”, “make the gap larger” and “change the title to …”.",
+        "I am a script and know these requests:\n\n- Add a follow button\n- Make this section more compact\n- Stack these fields below 480px\n- Make the gap larger\n- Change the title to …",
       );
     } finally {
       await client.close();

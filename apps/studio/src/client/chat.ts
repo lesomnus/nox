@@ -7,8 +7,8 @@ import {
   type Selection,
   type TaskState,
 } from "./protocol";
-import { delegateTask } from "./review";
-import { isActive } from "./state";
+import { delegateTask, shorten } from "./review";
+import { isActive, type ServerState } from "./state";
 
 export type AgentStatus = {
   /** Who answers a chat. */
@@ -46,6 +46,8 @@ type EventData =
       name: string;
       title: string;
       state: ToolState;
+      /** What an edit does, one line per command. */
+      steps?: string[];
       detail?: string;
     }
   | { type: "error"; message: string }
@@ -62,6 +64,8 @@ export type ChatInfo = {
   title: string;
   createdAt: number;
   running: boolean;
+  /** The AI session of the chat, if it has one now. */
+  session: string | null;
 };
 
 export type ChatPart =
@@ -72,6 +76,7 @@ export type ChatPart =
       name: string;
       title: string;
       state: ToolState;
+      steps?: string[];
       detail?: string;
     }
   | { type: "error"; message: string };
@@ -117,8 +122,9 @@ function change(turn: ChatTurn, event: ChatEvent): ChatTurn {
       return { ...turn, parts: [...parts.slice(0, -1), { ...last, text }] };
     }
     case "tool": {
-      const { call, name, title, state, detail } = event;
-      const part: ChatPart = { type: "tool", call, name, title, state, detail };
+      const { call, name, title, state, steps, detail } = event;
+      const tool = { call, name, title, state, steps, detail };
+      const part: ChatPart = { type: "tool", ...tool };
       const at = parts.findIndex((p) => p.type === "tool" && p.call === call);
       return {
         ...turn,
@@ -348,8 +354,24 @@ export const sendMessage = (chat: Chat, prompt: string, scope: Permissions) =>
   chat.send(prompt, scope);
 export const cancelChat = (chat: Chat) => chat.cancel();
 
+/**
+ * The task a turn worked on, while the server knows it. A restarted server gives its IDs out again,
+ * so the task also has to be about what a turn asked for.
+ */
+export function taskOfTurn(
+  state: ServerState,
+  turns: ChatTurn[],
+  { task: id, turn }: ChatTurn,
+) {
+  const task = id ? state.tasks.find((t) => t.id === id) : undefined;
+  const asked = (t: ChatTurn) =>
+    t.task === id && t.turn <= turn && shorten(t.prompt) === task?.summary;
+  return turns.some(asked) ? task : undefined;
+}
+
 /** The task of the last turn, if it is still open. */
-export function openTask(client: StudioClient, chat: ChatState) {
-  const id = chat.turns.filter((t) => t.task).at(-1)?.task;
-  return client.state?.tasks.find((t) => t.id === id && isActive(t));
+export function openTask(client: StudioClient, { turns }: ChatState) {
+  const last = turns.filter((t) => t.task).at(-1);
+  const task = last && client.state && taskOfTurn(client.state, turns, last);
+  return task && isActive(task) ? task : undefined;
 }

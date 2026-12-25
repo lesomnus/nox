@@ -484,3 +484,18 @@
 .field-pair .field-reason {
   margin-left: 0;
 }
+.inspector-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  /* Longer than a quick edit of another session. */
+  transition: opacity 120ms;
+}
+.inspector-fields:disabled {
+  opacity: 0.6;
+  transition-delay: 250ms;
+}
+.inspector-fields:disabled label {
+  pointer-events: none;
+}

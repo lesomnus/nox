@@ -287,6 +287,37 @@ async fn permissions_of_design_and_code_do_not_stand_in_for_each_other() {
 }
 
 #[tokio::test]
+async fn a_batch_inside_of_a_mixed_batch_needs_its_own_permissions() {
+    let it = delegated(ExecutionPolicy::TrustedSession, json!({})).await;
+    let import = json!({ "type": "add_import", "module": "react", "name": "useState" });
+    let inner = |last: Value| {
+        let set = json!({ "type": "set", "id": "n0", "name": "gap", "value": 9 });
+        json!({ "type": "batch", "commands": [set, last] })
+    };
+    let state =
+        json!({ "type": "add_state", "component": "ProfileCard", "name": "open", "init": "false" });
+    let remove = inner(json!({ "type": "remove", "id": "n2" }));
+    let (code, details) = it.refused(json!([import, state, remove])).await;
+    assert_eq!(
+        (code.as_str(), &details["index"]),
+        ("operation_denied", &json!(2))
+    );
+    let footer = inner(json!({ "type": "set", "id": "n3", "name": "content", "value": "x" }));
+    assert_eq!(
+        it.refused(json!([import, state, footer])).await.0,
+        "out_of_scope"
+    );
+    assert_eq!(it.shown().await["source"], PROFILE);
+
+    let insert = inner(json!({ "type": "insert", "id": "n0", "name": "Button" }));
+    it.batch(&it.file, json!([import, state, insert])).await;
+    let shown = it.shown().await["source"].as_str().unwrap().to_owned();
+    for part in ["gap={9}", "<Button", "[open, setOpen]"] {
+        assert!(shown.contains(part), "{part}: {shown}");
+    }
+}
+
+#[tokio::test]
 async fn targets_can_be_a_handler_or_the_jsx_of_a_component() {
     let (server, human, ai) = {
         let source = PROFILE.replace("박린 🎨\";", "박린 🎨\";\n  const save = () => {};");

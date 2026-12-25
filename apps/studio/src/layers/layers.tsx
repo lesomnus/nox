@@ -22,6 +22,7 @@ import {
   getState,
   hover,
   insert,
+  isLocked,
   isLoose,
   isSelected,
   layersOf,
@@ -33,6 +34,7 @@ import {
   toggleSelected,
   useStudio,
 } from "../state/store";
+import { useMarks } from "../state/marks";
 import type { NodeCommand } from "../../../../tooling/catalog";
 import { moveCommands } from "../state/arrange";
 import { fits } from "../state/nesting";
@@ -90,6 +92,8 @@ export function Layers() {
   const selected = useStudio((s) => s.selected);
   const hovered = useStudio((s) => s.hovered);
   const design = useStudio((s) => s.mode === "design");
+  const locked = useStudio(isLocked);
+  const marks = useMarks();
   const staged = useStudio((s) => !!s.staged);
   const inserting = useStudio((s) =>
     s.drag?.kind === "insert" ? s.drag : undefined,
@@ -448,7 +452,10 @@ export function Layers() {
                   style={{ "--depth": l.depth } as React.CSSProperties}
                   title={`${l.name}${contentOf(l) ? ` “${contentOf(l)}”` : ""}, line ${l.line}`}
                   draggable={
-                    design && !filter && (!!l.reorderGroup || isLoose(l))
+                    design &&
+                    !locked &&
+                    !filter &&
+                    (!!l.reorderGroup || isLoose(l))
                   }
                   onDragStart={(e) => {
                     e.dataTransfer.effectAllowed = "move";
@@ -501,6 +508,22 @@ export function Layers() {
                   <Glyph name={iconOf(l)} size={14} />
                   <span className="layer-name">{l.name}</span>
                   <span className="layer-text">{contentOf(l)}</span>
+                  {marks.has(l.id) && (
+                    <span
+                      className="layer-mark"
+                      role="img"
+                      aria-label={
+                        marks.get(l.id) === "added"
+                          ? "Added by the agent"
+                          : "Changed by the agent"
+                      }
+                      title={
+                        marks.get(l.id) === "added"
+                          ? "Added by the agent"
+                          : "Changed by the agent"
+                      }
+                    />
+                  )}
                   <Badges layer={l} />
                 </div>
                 <div

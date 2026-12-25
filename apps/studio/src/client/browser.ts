@@ -29,6 +29,8 @@ export async function connectStudio({ label = "Studio" } = {}) {
  * change, because the page was not connected yet.
  */
 export async function keepFresh(rendered: () => string) {
+  // From here on Vite's messages arrive, so that no change falls between the check and them.
+  await connected();
   const stale = async () => {
     const response = await fetch("/__nox/screen");
     const { revision }: { revision: string } = await response.json();
@@ -39,3 +41,14 @@ export async function keepFresh(rendered: () => string) {
   await new Promise((resolve) => setTimeout(resolve, 1000));
   if (await stale()) location.reload();
 }
+
+/** Waits until Vite answers over its own connection. Its client holds messages back until then. */
+const connected = () =>
+  new Promise<void>((resolve) => {
+    const { hot } = import.meta;
+    if (!hot) return resolve();
+    hot.on(CONNECTED, () => resolve());
+    hot.send(CONNECTED);
+    setTimeout(resolve, 5000);
+  });
+const CONNECTED = "nox:connected";

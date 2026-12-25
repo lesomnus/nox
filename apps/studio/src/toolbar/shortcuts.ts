@@ -1,3 +1,4 @@
+import { toggleAssistant } from "../agent/state";
 import { gestureActive } from "../canvas/gesture";
 import { nudge, shiftSelection } from "../canvas/edits";
 import { dom, inScreen } from "../canvas/dom";
@@ -49,6 +50,8 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [["/"], "Insert a component"],
       [[mod, "/"], "Find any command, component or screen"],
       [["C"], "Show or hide code"],
+      [["H"], "Show or hide history"],
+      [[mod, "J"], "Ask the assistant"],
       [[mod, "O"], "Open a file"],
       [[mod, "Z"], "Undo"],
       [[mod, "Shift", "Z"], "Redo"],
@@ -128,6 +131,11 @@ export function handleShortcut(e: KeyboardEvent) {
     setMode(state.mode === "design" ? "preview" : "design");
     return;
   }
+  if (command && key === "j") {
+    e.preventDefault();
+    toggleAssistant();
+    return;
+  }
   if (command && key === "o") {
     e.preventDefault();
     setState({ dialog: "open" });
@@ -182,13 +190,13 @@ export function handleShortcut(e: KeyboardEvent) {
   if (key === "?") return run(() => setState({ dialog: "help" }));
   if (key === "v") return run(() => setMode("design"));
   if (key === "p") return run(() => setMode("preview"));
-  if (key === "c")
+  const docked = { c: "code", h: "history" }[key];
+  if (docked) {
+    const { open, tab } = state.panels.bottom;
     return run(() =>
-      setPanel("bottom", {
-        open: !(state.panels.bottom.open && state.panels.bottom.tab === "code"),
-        tab: "code",
-      }),
+      setPanel("bottom", { open: !(open && tab === docked), tab: docked }),
     );
+  }
   if (state.mode !== "design") return;
   if (key === "/") return run(() => openInsert());
   if (e.shiftKey && key === "a" && state.selected)

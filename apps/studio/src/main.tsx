@@ -1,16 +1,18 @@
 import { createRoot } from "react-dom/client";
 import { ThemeProvider } from "@lesomnus/nox";
 import "@lesomnus/nox/styles.css";
+import { startAssistant } from "./agent/state";
 import { Studio } from "./app";
 import { undraw } from "./canvas/preview";
 import { connectStudio, followScreen, keepFresh } from "./client";
+import { watchHistory } from "./history/lost";
 import "./panels/builtin";
 import { connect, getState, showScreen } from "./state/store";
 import "./studio.css";
 
 const root = createRoot(document.getElementById("root")!);
 try {
-  const { edit } = await connectStudio();
+  const { client, edit } = await connectStudio();
   // A screen that throws while it loads must not keep Studio from opening.
   const first = await import("@screen").catch(() => undefined);
   connect(edit);
@@ -20,6 +22,8 @@ try {
       <Studio edit={edit} />
     </ThemeProvider>,
   );
+  watchHistory(client);
+  void startAssistant();
   import.meta.hot?.accept("@screen", (next) => follower.replace(next));
   if (first) void keepFresh(() => getState().model.revision);
 } catch (e) {

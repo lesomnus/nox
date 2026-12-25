@@ -320,6 +320,36 @@
   text-align: right;
   color: var(--ui-muted);
 }
+.editor-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline: 2px 6px;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--ui-muted);
+}
+.editor-badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--studio-live);
+}
+.editor-badge[data-who="ai"]::before {
+  background: var(--studio-agent);
+}
+.editor-badge[data-who="other"]::before {
+  background: var(--ui-muted);
+}
+.aside-toggle > * {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.aside-toggle[aria-pressed="true"] .glyph {
+  color: var(--studio-agent-text);
+}
 /* Menus are as dense as the panels, and tall enough to show every action of a layer. */
 .action-menu-popup.action-menu-popup {
   --ui-action-menu-width: 236px;

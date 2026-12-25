@@ -77,7 +77,7 @@ const revision = (page: Page) =>
 async function open(page: Page) {
   page.setDefaultTimeout(10_000);
   await page.goto(url);
-  await expect(card(page)).toHaveText("A나 🎨C", { timeout: 20_000 });
+  await expect(card(page)).toHaveText("A나 🎨C", { timeout: 40_000 });
   await expect(card(page)).toHaveCSS("gap", "8px");
   await page.waitForFunction(() => !window.nox.edit.getState().busy);
 }

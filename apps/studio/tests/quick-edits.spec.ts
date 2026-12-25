@@ -11,7 +11,6 @@ test.describe("drags in quick succession", () => {
     studio,
     page,
   }) => {
-    test.setTimeout(60_000);
     // The answers of the edit server fall between the drags.
     let turn = 0;
     await page.route("**/__nox/server/v1/rpc", async (route) => {

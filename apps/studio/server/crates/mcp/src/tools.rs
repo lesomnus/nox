@@ -194,13 +194,16 @@ pub fn list() -> Vec<Value> {
     ]
 }
 
-const OPERATIONS: [&str; 8] = [
+const OPERATIONS: [&str; 11] = [
     "set",
     "unset",
     "insert",
     "move",
     "reparent",
     "wrap",
+    "unwrap",
+    "retag",
+    "paste",
     "duplicate",
     "remove",
 ];
@@ -228,11 +231,12 @@ fn command() -> Value {
         "properties": {
             "type": { "enum": types },
             "id": text("Node ID, such as n2. All design commands, set_attribute and insert_jsx."),
-            "name": text("Property (set, unset), component or preset (insert, wrap), attribute (set_attribute), state variable (add_state), or exported name (add_import, remove_import)."),
+            "name": text("Property (set, unset), component or preset (insert, wrap), component (retag), attribute (set_attribute), state variable (add_state), or exported name (add_import, remove_import)."),
             "value": { "type": ["string", "number", "boolean"], "description": "set: the new value." },
-            "to": text("move: the sibling whose place the node takes."),
+            "to": text("move: the sibling whose place the node takes. wrap: the last of several siblings to put into the container."),
             "parent": text("reparent: node ID of the new container."),
-            "index": { "type": "integer", "minimum": 0, "description": "insert, reparent, insert_jsx: the place among the children. The end if omitted." },
+            "index": { "type": "integer", "minimum": 0, "description": "insert, reparent, paste, insert_jsx: the place among the children. The end if omitted." },
+            "source": text("paste: elements as JSX. Only catalog components under their own names, with literal properties."),
             "component": text("add_state, add_function, add_const: the component that gets it."),
             "symbol": text("replace_body, replace_declaration, remove_declaration: a name from the outline."),
             "code": text("TSX. One element, expression, declaration, or block with braces, depending on the type."),

@@ -85,7 +85,8 @@ export async function delegateTask(
   return begun.task;
 }
 
-const shorten = (text: string) => {
+/** A request as one line, which is how the history names it. */
+export const shorten = (text: string) => {
   const line = text.trim().replace(/\s+/g, " ");
   return line.length > 160 ? line.slice(0, 159) + "…" : line;
 };
@@ -184,19 +185,30 @@ export const aiSessions = (state: ServerState) =>
 
 const verbs = { added: "Added", modified: "Changed", removed: "Removed" };
 
-/** One line per change, such as "Added ProfileCard.toggleFollow". */
-export function describeChanges({
+export type ChangeLine = { kind: keyof typeof verbs; text: string };
+/** What changed, in lines such as "Added ProfileCard.toggleFollow". */
+export function changeLines({
   symbolsChanged,
   importsAdded,
   importsRemoved,
-}: ChangeSummary) {
+}: ChangeSummary): ChangeLine[] {
   const symbol = (name: string) =>
     name.endsWith(".jsx") ? `the layout of ${name.slice(0, -4)}` : name;
   return [
-    ...symbolsChanged.map((s) => `${verbs[s.change]} ${symbol(s.name)}`),
-    ...importsAdded.map((i) => `Imported ${i.name} from ${i.module}`),
-    ...importsRemoved.map(
-      (i) => `No longer imports ${i.name} from ${i.module}`,
-    ),
+    ...symbolsChanged.map((s) => ({
+      kind: s.change,
+      text: `${verbs[s.change]} ${symbol(s.name)}`,
+    })),
+    ...importsAdded.map((i) => ({
+      kind: "added" as const,
+      text: `Imported ${i.name} from ${i.module}`,
+    })),
+    ...importsRemoved.map((i) => ({
+      kind: "removed" as const,
+      text: `No longer imports ${i.name} from ${i.module}`,
+    })),
   ];
 }
+/** The same lines as plain text. */
+export const describeChanges = (change: ChangeSummary) =>
+  changeLines(change).map((line) => line.text);
