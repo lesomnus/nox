@@ -7,7 +7,7 @@ test("the app keeps its state while its source changes", async ({
   studio,
   page,
 }) => {
-  const follow = page.locator(".art button");
+  const follow = studio.screen().locator("button");
   await page.keyboard.press("p");
   await follow.click();
   await expect(follow).toHaveText("Following");
@@ -31,7 +31,7 @@ test("Alt passes clicks to the app while designing", async ({
   page,
 }) => {
   await studio.selectLayer(0);
-  const follow = page.locator(".art button");
+  const follow = studio.screen().locator("button");
   const { x, y } = await studio.center(follow);
   await page.mouse.move(x, y);
   await page.keyboard.down("Alt");
@@ -67,12 +67,15 @@ test.describe("a form", () => {
     studio,
     page,
   }) => {
-    const input = page.locator("#detail-name");
+    const input = studio.screen().locator("#detail-name");
     await input.scrollIntoViewIfNeeded();
     const { x, y } = await studio.center(input);
     await page.mouse.move(x, y);
     await page.keyboard.down("Alt");
+    await expect(page.locator(".viewport")).toHaveAttribute("data-passing");
     await page.mouse.click(x, y);
+    // The frame gets the click in its own process.
+    await expect(input).toBeFocused();
     await page.keyboard.up("Alt");
     await page.keyboard.press("Control+a");
     await page.keyboard.type("Someone else");
@@ -97,7 +100,7 @@ test("a syntax error is listed with its line and keeps the screen", async ({
   const notice = page.locator(".problem-notice");
   await expect(notice).toContainText("syntax error");
   await expect(page.locator(".save-state")).toContainText("problem");
-  await expect(page.locator(".art")).toContainText("Lin Park");
+  await expect(studio.screen().locator("body")).toContainText("Lin Park");
   await notice
     .getByRole("button", { name: /Line 8/ })
     .first()

@@ -105,7 +105,7 @@ test("Alt+drag leaves the original and places a copy", async ({
 }) => {
   await studio.selectLayer(3);
   const from = await studio.center(studio.node(3));
-  const delta = (await studio.node(6).boundingBox())!;
+  const delta = await studio.box(studio.node(6));
   await page.mouse.move(from.x, from.y);
   await page.keyboard.down("Alt");
   await page.mouse.down();

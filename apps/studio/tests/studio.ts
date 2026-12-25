@@ -1,4 +1,9 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import {
+  test as base,
+  expect,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createServer } from "vite";
@@ -16,6 +21,13 @@ export default function Profile(){
   </Stack>;
 }`;
 
+type ClickOptions = {
+  modifiers?: ("Alt" | "Shift" | "Control" | "ControlOrMeta")[];
+  /** From the top-left corner of the element. */
+  at?: { x: number; y: number };
+  button?: "left" | "middle" | "right";
+  clickCount?: number;
+};
 /** One Studio server on a free port, editing a temporary copy of a screen. */
 export class Studio {
   constructor(
@@ -31,8 +43,65 @@ export class Studio {
     await expect(this.page.locator(".save-state")).toContainText("Saved to");
   }
   layers = () => this.page.getByRole("treeitem");
-  node = (index: number) =>
-    this.page.locator(`.art [data-nox-node="n${index}"]`);
+  /** The document in a frame. Without a number, the frame that is being edited. */
+  screen = (frame?: number) =>
+    this.page.frameLocator(
+      `.art[data-${frame === undefined ? 'active="true"' : `frame="${frame}"`}] iframe`,
+    );
+  node = (index: number, frame?: number) =>
+    this.screen(frame).locator(`[data-nox-node="n${index}"]`);
+  /** Every frame shows the screen at its final size. */
+  async loaded() {
+    await expect(this.page.locator(".art:not([data-ready])")).toHaveCount(0, {
+      timeout: 20000,
+    });
+  }
+  /**
+   * Where an element is in the window. Playwright does not see that the canvas scales a frame of
+   * another origin.
+   */
+  async box(target: Locator) {
+    const handle = (await target.elementHandle())!;
+    const frame = (await handle.ownerFrame())!;
+    if (frame === this.page.mainFrame()) return (await target.boundingBox())!;
+    const outer = await (
+      await frame.frameElement()
+    ).evaluate((iframe) => {
+      const { offsetWidth } = iframe as HTMLElement;
+      const { x, y, width } = (iframe as HTMLElement).getBoundingClientRect();
+      return { x, y, scale: width / offsetWidth };
+    });
+    const inner = await handle.evaluate((node) => {
+      const { x, y, width, height } = (
+        node as unknown as Element
+      ).getBoundingClientRect();
+      return { x, y, width, height };
+    });
+    return {
+      x: outer.x + inner.x * outer.scale,
+      y: outer.y + inner.y * outer.scale,
+      width: inner.width * outer.scale,
+      height: inner.height * outer.scale,
+    };
+  }
+  /** Click where an element is. While designing, the canvas gets the click and not the element. */
+  async click(
+    target: Locator,
+    { modifiers = [], at, ...options }: ClickOptions = {},
+  ) {
+    const box = await this.box(target);
+    for (const key of modifiers) await this.page.keyboard.down(key);
+    await this.page.mouse.click(
+      box.x + (at?.x ?? box.width / 2),
+      box.y + (at?.y ?? box.height / 2),
+      options,
+    );
+    for (const key of modifiers) await this.page.keyboard.up(key);
+  }
+  async hover(target: Locator) {
+    const { x, y } = await this.center(target);
+    await this.page.mouse.move(x, y);
+  }
   selection = () => this.page.locator(".selection");
   field = (name: string) =>
     this.page.getByRole("spinbutton", { name, exact: true });
@@ -45,12 +114,12 @@ export class Studio {
       "true",
     );
   }
-  async center(target: ReturnType<Page["locator"]>) {
-    const box = (await target.boundingBox())!;
+  async center(target: Locator) {
+    const box = await this.box(target);
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   }
   /** Press at the center of an element and move, leaving the button down. */
-  async dragBy(target: ReturnType<Page["locator"]>, dx: number, dy: number) {
+  async dragBy(target: Locator, dx: number, dy: number) {
     const { x, y } = await this.center(target);
     await this.page.mouse.move(x, y);
     await this.page.mouse.down();
@@ -85,6 +154,7 @@ export const test = base.extend<{ source: string; studio: Studio }>({
       await page.goto(url);
       const studio = new Studio(page, url, file);
       await expect(studio.layers().first()).toBeVisible({ timeout: 20000 });
+      await studio.loaded();
       page.setDefaultTimeout(5000);
       await use(studio);
       expect(errors).toEqual([]);

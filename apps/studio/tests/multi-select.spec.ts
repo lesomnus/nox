@@ -26,8 +26,8 @@ test("Shift+click adds and removes, and a box surrounds the group", async ({
   await pick(studio, 2, 4);
   await expect(page.locator(".member")).toHaveCount(2);
   const box = (await studio.selection().boundingBox())!;
-  const first = (await studio.node(2).boundingBox())!;
-  const last = (await studio.node(4).boundingBox())!;
+  const first = await studio.box(studio.node(2));
+  const last = await studio.box(studio.node(4));
   expect(box.y).toBeCloseTo(first.y, 0);
   expect(box.y + box.height).toBeCloseTo(last.y + last.height, 0);
   await expect(page.locator(".handle")).toHaveCount(0);
@@ -45,8 +45,8 @@ test("dragging over empty canvas selects what the rectangle touches", async ({
   studio,
   page,
 }) => {
-  const list = (await studio.node(1).boundingBox())!;
-  const beta = (await studio.node(3).boundingBox())!;
+  const list = await studio.box(studio.node(1));
+  const beta = await studio.box(studio.node(3));
   const frame = (await page.locator(".art").boundingBox())!;
   // Around both containers.
   await page.mouse.move(frame.x - 30, frame.y + 10);
@@ -179,7 +179,7 @@ test("a group drags to another container together", async ({
 }) => {
   await pick(studio, 2, 3);
   const from = await studio.center(studio.node(3));
-  const delta = (await studio.node(6).boundingBox())!;
+  const delta = await studio.box(studio.node(6));
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(delta.x + 5, delta.y + 2, { steps: 8 });
