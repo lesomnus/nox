@@ -1,4 +1,11 @@
-import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   FindBar,
   FindBarControls,
@@ -7,25 +14,35 @@ import {
   ScrollArea,
 } from "@lesomnus/nox";
 import type { Layer } from "../../../../tooling/catalog";
-import { shiftLayer } from "../canvas/edits";
+import { nameOfGroup, shiftLayer } from "../canvas/edits";
 import { reveal } from "../canvas/view";
 import { Glyph } from "../icons";
 import {
+  dragEdit,
   getState,
   hover,
   insert,
   isLoose,
+  isSelected,
   layersOf,
-  move,
-  reparent,
-  restructure,
+  removeLayers,
   select,
+  selectAll,
   setMode,
   setState,
+  toggleSelected,
   useStudio,
 } from "../state/store";
+import type { NodeCommand } from "../../../../tooling/catalog";
+import { moveCommands } from "../state/arrange";
 import { fits } from "../state/nesting";
-import { childrenOf, parentOf, pathTo, subtreeEnd } from "../state/tree";
+import {
+  childrenOf,
+  outermost,
+  parentOf,
+  pathTo,
+  subtreeEnd,
+} from "../state/tree";
 import "./layers.css";
 
 const contentOf = (layer: Layer) =>
@@ -53,8 +70,23 @@ type Nest = {
   edge: "inside" | "before" | "after";
 };
 
+/** A drag of rows. The canvas shows its result while the tree keeps the order from the start. */
+type RowDrag = {
+  /** The row under the pointer. Other selected rows come along. */
+  id: string;
+  ids: readonly string[];
+  layers: Layer[];
+  revision: string;
+  edit: ReturnType<typeof dragEdit>;
+  shown: string;
+};
+
 export function Layers() {
-  const layers = useStudio(layersOf);
+  const live = useStudio(layersOf);
+  const [drag, setDrag] = useState<RowDrag>();
+  const layers = drag?.layers ?? live;
+  const moving = drag?.id;
+  const selection = useStudio((s) => s.selection);
   const selected = useStudio((s) => s.selected);
   const hovered = useStudio((s) => s.hovered);
   const design = useStudio((s) => s.mode === "design");
@@ -64,7 +96,6 @@ export function Layers() {
   );
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState("");
-  const [moving, setMoving] = useState<string>();
   const [over, setOver] = useState<string>();
   const [nest, setNest] = useState<Nest>();
   const [rowHeight, setRowHeight] = useState(0);
@@ -105,7 +136,7 @@ export function Layers() {
   }, [selected]);
   useLayoutEffect(() => {
     list.current
-      ?.querySelector('[aria-selected="true"]')
+      ?.querySelector(`[data-layer="${selected}"]`)
       ?.scrollIntoView({ block: "nearest" });
   }, [selected, rows]);
 
@@ -116,16 +147,39 @@ export function Layers() {
       else next.add(id);
       return next;
     });
+  const pivot = useRef("");
   const choose = (id: string) => {
     setMode("design");
     select(id);
     reveal(id);
+    pivot.current = id;
   };
+  /** Shift selects the rows from the last chosen one to this. Ctrl/Cmd adds or removes one. */
+  function click(e: React.MouseEvent, id: string) {
+    if (e.ctrlKey || e.metaKey) {
+      setMode("design");
+      toggleSelected(id);
+      pivot.current = id;
+      return;
+    }
+    const from = rows.findIndex(
+      (l) => l.id === (pivot.current || selected || id),
+    );
+    if (!e.shiftKey || from < 0) return choose(id);
+    const to = rows.findIndex((l) => l.id === id);
+    const range = rows.slice(Math.min(from, to), Math.max(from, to) + 1);
+    // Rows deeper than the shallowest one belong to it or to one of its siblings.
+    const depth = Math.min(...range.map((l) => l.depth));
+    const ids = range.filter((l) => l.depth === depth).map((l) => l.id);
+    setMode("design");
+    selectAll(ids.includes(id) ? [...ids.filter((i) => i !== id), id] : ids);
+  }
 
   const source = rows.findIndex((l) => l.id === moving);
   const group = rows[source]?.reorderGroup;
   const canDrop = (index: number) =>
     design &&
+    drag?.ids.length === 1 &&
     !!group &&
     source !== index &&
     group === rows[index]?.reorderGroup;
@@ -139,10 +193,51 @@ export function Layers() {
       : after
         ? subtreeEnd(rows, destination) - 1
         : destination - 1;
-  function endMove() {
-    setMoving(undefined);
+  const dropped = drag && (nest ?? destination) !== undefined;
+  const commands: NodeCommand[] = !drag
+    ? []
+    : nest
+      ? moveCommands(layers, drag.ids, nest)
+      : destination !== undefined
+        ? [{ type: "move", id: drag.id, to: rows[destination].id }]
+        : [];
+  const wanted = JSON.stringify(commands);
+  const parentOfDrop = nest?.parent;
+  // Show the place in the app as soon as the marker in the tree moves.
+  useEffect(() => {
+    if (!drag) return;
+    if (wanted !== drag.shown) {
+      drag.shown = wanted;
+      const next = JSON.parse(wanted) as NodeCommand[];
+      // The same gesture goes back to where it started, so it stays one step.
+      if (next.length || drag.edit.started())
+        drag.edit.update(
+          next.length ? next : [{ type: "move", id: drag.id, to: drag.id }],
+        );
+    }
+    setState({
+      drag: {
+        kind: "move",
+        name: nameOfGroup(
+          drag.ids.flatMap((id) => drag.layers.find((l) => l.id === id) ?? []),
+        ),
+        at: drag.revision,
+        parent: parentOfDrop,
+      },
+    });
+  }, [drag, wanted, parentOfDrop]);
+  /** Let go of the rows. Without a place under the pointer everything goes back. */
+  function endMove(drop: boolean) {
+    if (!drag) return;
+    if (drop && commands.length) {
+      // The pointer can be faster than the effect above.
+      if (wanted !== drag.shown) drag.edit.update(commands);
+      void drag.edit.commit();
+    } else drag.edit.cancel();
+    setDrag(undefined);
     setOver(undefined);
     setNest(undefined);
+    setState({ drag: undefined });
   }
   const point = (next: Nest | undefined) =>
     setNest((before) =>
@@ -154,9 +249,7 @@ export function Layers() {
     const index = rows.findIndex((l) => l.id === row?.dataset.layer);
     const layer = rows[index];
     if (!row || !layer) return;
-    const from = layers.findIndex((l) => l.id === moving);
-    const at = layers.indexOf(layer);
-    if (from >= 0 && at >= from && at < subtreeEnd(layers, from)) return;
+    if (pathTo(layers, layer.id).some((l) => drag?.ids.includes(l.id))) return;
     const box = row.getBoundingClientRect();
     const place = (e.clientY - box.top) / box.height;
     const parent = parentOf(layers, layer.id);
@@ -203,8 +296,12 @@ export function Layers() {
   function locateDrop(e: React.DragEvent<HTMLDivElement>) {
     if (inserting) return void locateInsert(e);
     if (!moving) return;
-    const mover = rows[source];
-    const place = isLoose(mover) ? locateNest(e, mover.name) : undefined;
+    const movers = layers.filter((l) => drag!.ids.includes(l.id));
+    const places = movers.every(isLoose)
+      ? movers.map((l) => locateNest(e, l.name))
+      : [];
+    const same = new Set(places.map((p) => JSON.stringify(p))).size === 1;
+    const place = same ? places[0] : undefined;
     point(place);
     if (place) {
       e.preventDefault();
@@ -246,7 +343,8 @@ export function Layers() {
     if (e.ctrlKey || e.metaKey) return;
     const focus = (next?: Layer) => {
       if (!next) return;
-      choose(next.id);
+      if (e.shiftKey) toggleSelected(next.id);
+      else choose(next.id);
       list.current
         ?.querySelector<HTMLElement>(`[data-layer="${next.id}"]`)
         ?.focus();
@@ -270,7 +368,7 @@ export function Layers() {
     } else if (e.key === "Enter" || e.key === " ") choose(layer.id);
     else if (e.key === "Escape") select("");
     else if (e.key === "Delete" || e.key === "Backspace")
-      void restructure("remove", layer.id);
+      void removeLayers(isSelected(layer.id) ? selection : [layer.id]);
     else return;
     e.preventDefault();
     e.stopPropagation();
@@ -298,6 +396,7 @@ export function Layers() {
           ref={list}
           role="tree"
           aria-label="Layers"
+          aria-multiselectable="true"
           className="layer-list"
           data-staged={staged}
           onPointerLeave={() => hover("")}
@@ -322,18 +421,9 @@ export function Layers() {
               if (place) void insert(place.parent, inserting.name, place.index);
               return;
             }
-            if (moving && nest) {
-              e.preventDefault();
-              endMove();
-              select(moving);
-              void reparent(moving, nest.parent, nest.index);
-              return;
-            }
-            if (!moving || destination === undefined) return;
+            if (!dropped) return;
             e.preventDefault();
-            endMove();
-            select(moving);
-            void move(moving, rows[destination].id);
+            endMove(true);
           }}
         >
           {rows.map((l, index) => {
@@ -345,11 +435,14 @@ export function Layers() {
                   role="treeitem"
                   className="layer"
                   data-layer={l.id}
-                  data-moving={moving === l.id}
+                  data-moving={drag?.ids.includes(l.id) ?? false}
                   data-hovered={hovered === l.id}
                   data-nest={nest?.row === l.id ? nest.edge : undefined}
                   aria-level={l.depth + 1}
-                  aria-selected={selected === l.id}
+                  aria-selected={
+                    // The tree shows the order from before the drag.
+                    drag ? drag.ids.includes(l.id) : selection.includes(l.id)
+                  }
                   aria-expanded={parent ? open : undefined}
                   tabIndex={tabStop === l.id ? 0 : -1}
                   style={{ "--depth": l.depth } as React.CSSProperties}
@@ -364,11 +457,30 @@ export function Layers() {
                       e.currentTarget.getBoundingClientRect().height,
                     );
                     motion.current = { y: e.clientY, direction: 0 };
-                    setMoving(l.id);
+                    const { layers, revision } = getState().model;
+                    if (!isSelected(l.id)) select(l.id);
+                    const ids = outermost(layers, getState().selection);
+                    const edit = dragEdit(
+                      ids.length > 1 ? `Move ${ids.length} layers` : undefined,
+                    );
+                    setDrag({
+                      id: l.id,
+                      ids,
+                      layers,
+                      revision,
+                      edit,
+                      shown: "[]",
+                    });
                   }}
-                  onDragEnd={endMove}
+                  onDragEnd={() => endMove(false)}
+                  onContextMenu={(e) => {
+                    if (!design) return;
+                    e.preventDefault();
+                    if (!isSelected(l.id)) select(l.id);
+                    setState({ menu: { x: e.clientX, y: e.clientY } });
+                  }}
                   onPointerEnter={() => design && hover(l.id)}
-                  onClick={() => choose(l.id)}
+                  onClick={(e) => click(e, l.id)}
                   onKeyDown={(e) => keys(e, l, index)}
                 >
                   <button

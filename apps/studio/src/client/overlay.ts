@@ -41,6 +41,8 @@ export function applyOverlay(
   root: ParentNode,
   commands: EditCommand[],
   styleOf: StyleOf = numbers,
+  /** A selector in front of every rule, if the page shows the screen more than once. */
+  scope = "",
 ) {
   const restore: (() => void)[] = [];
   const find = (id: string) => root.querySelector<HTMLElement>(selector(id));
@@ -55,7 +57,7 @@ export function applyOverlay(
     // A value from a text field cannot end the rule: this parses one rule or none.
     try {
       sheet.sheet!.insertRule(
-        `${selector(id)}{${body.join(";")}}`,
+        `${scope}${selector(id)}{${body.join(";")}}`,
         sheet.sheet!.cssRules.length,
       );
     } catch {

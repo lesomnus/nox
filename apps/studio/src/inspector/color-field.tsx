@@ -11,6 +11,7 @@ import {
 import { valid } from "../source/value";
 import { setProps, type Value } from "../state/store";
 import { reset, Row, useDraft, type FieldProps } from "./fields";
+import { isMixed } from "./merge";
 import { labelOf } from "./sections";
 
 /** Channels of a color as the browser draws it with the current theme. */
@@ -82,7 +83,9 @@ export function ColorField({ layer, field }: FieldProps) {
             aria-label={name}
             type="text"
             maxLength={256}
-            placeholder={name === "color" ? "Inherit" : "None"}
+            placeholder={
+              isMixed(field) ? "Mixed" : name === "color" ? "Inherit" : "None"
+            }
             data-idle={draft === undefined}
             aria-invalid={
               (!!draft?.trim() && !allowed(draft.trim())) || undefined
@@ -109,7 +112,8 @@ export function ColorField({ layer, field }: FieldProps) {
                 return;
               }
               const text = draft.trim();
-              if (text === "" && value !== undefined) void save(undefined);
+              if (text === "" && (value !== undefined || isMixed(field)))
+                void save(undefined);
               else if (allowed(text)) void save(text);
               else cancel();
             }}

@@ -12,6 +12,7 @@ import { panelsIn } from "../panels/registry";
 import {
   canRedo,
   canUndo,
+  openInsert,
   redo,
   setMode,
   setPanel,
@@ -50,6 +51,7 @@ function IconButton({
 function ZoomMenu() {
   const zoom = useStudio((s) => s.view.zoom);
   const selected = useStudio((s) => !!s.selected);
+  const rulers = useStudio((s) => s.rulers);
   return (
     <ActionMenu
       label="Zoom"
@@ -59,12 +61,18 @@ function ZoomMenu() {
         { label: "Zoom in", shortcut: [mod, "+"], run: () => zoomStep(1) },
         { label: "Zoom out", shortcut: [mod, "-"], run: () => zoomStep(-1) },
         { label: "Zoom to 100%", shortcut: [mod, "0"], run: () => zoomTo(1) },
-        { label: "Zoom to fit", shortcut: ["⇧", "1"], run: zoomToFit },
+        { label: "Fit all", shortcut: ["⇧", "1"], run: zoomToFit },
         {
           label: "Zoom to selection",
           shortcut: ["⇧", "2"],
           disabled: !selected,
           run: zoomToSelection,
+        },
+        {
+          label: "Rulers",
+          shortcut: ["⇧", "R"],
+          checked: rulers,
+          run: () => setState({ rulers: !rulers }),
         },
       ]}
     />
@@ -131,6 +139,12 @@ export function Toolbar() {
             }
           />
           <IconButton
+            icon="search"
+            label="Quick actions"
+            shortcut={`${mod}+/`}
+            onClick={() => setState({ dialog: "actions" })}
+          />
+          <IconButton
             icon="help"
             label="Keyboard shortcuts"
             shortcut="?"
@@ -162,7 +176,7 @@ export function Toolbar() {
         className="insert"
         disabled={!design}
         title="Insert component (/)"
-        onClick={() => setState({ dialog: "insert" })}
+        onClick={() => openInsert()}
       >
         <AddIcon />
         Insert

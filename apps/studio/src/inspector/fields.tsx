@@ -8,6 +8,7 @@ import {
 } from "@lesomnus/nox";
 import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import type { Layer, Property } from "../../../../tooling/catalog";
+import { nodeOf, rectOf } from "../canvas/dom";
 import { startGesture } from "../canvas/gesture";
 import {
   clearPreview,
@@ -23,6 +24,9 @@ import { Glyph } from "../icons";
 import { valid } from "../source/value";
 import {
   dragProps,
+  getState,
+  idsOf,
+  setEach,
   setProps,
   useStudio,
   type PropsDrag,
@@ -30,6 +34,7 @@ import {
 } from "../state/store";
 import { attributeLine } from "../state/source";
 import { ColorField } from "./color-field";
+import { isMixed } from "./merge";
 import { labelOf } from "./sections";
 
 export type FieldProps = { layer: Layer; field: Property };
@@ -80,7 +85,7 @@ export function Row({
   );
 }
 export const reset = (layer: Layer, field: Property) =>
-  field.value !== undefined &&
+  (field.value !== undefined || isMixed(field)) &&
   !field.locked &&
   !field.required &&
   field.name !== "content" &&
@@ -173,7 +178,13 @@ export function TextField({ layer, field }: FieldProps) {
         aria-label={field.name}
         type="text"
         maxLength={512}
-        placeholder={field.default === undefined ? "" : String(field.default)}
+        placeholder={
+          isMixed(field)
+            ? "Mixed"
+            : field.default === undefined
+              ? ""
+              : String(field.default)
+        }
         data-idle={draft === undefined}
         value={draft ?? String(field.value ?? "")}
         onChange={(e) => start(e.target.value)}
@@ -196,7 +207,8 @@ export function TextField({ layer, field }: FieldProps) {
 export function ChoiceField({ layer, field }: FieldProps) {
   if (field.kind !== "choice") return null;
   const value = field.value ?? field.default;
-  const own = String(value ?? "");
+  const mixed = isMixed(field);
+  const own = mixed ? "" : String(value ?? "");
   const icons = layer.name === "Icon" && field.name === "name";
   const options = field.options.includes(own)
     ? field.options
@@ -206,7 +218,7 @@ export function ChoiceField({ layer, field }: FieldProps) {
       <ValueMenu
         label={field.name}
         value={own}
-        display={own ? undefined : "Auto"}
+        display={mixed ? "Mixed" : own ? undefined : "Auto"}
         muted={field.value === undefined}
         searchable={icons}
         options={options.map((value) => ({
@@ -229,7 +241,8 @@ export function BooleanField({ layer, field }: FieldProps) {
       <Checkbox
         id={id}
         aria-label={field.name}
-        checked={!!(field.value ?? field.default)}
+        checked={!isMixed(field) && !!(field.value ?? field.default)}
+        indeterminate={isMixed(field)}
         onChange={(e) =>
           void setProps(layer.id, { [field.name]: e.target.checked })
         }
@@ -238,6 +251,13 @@ export function BooleanField({ layer, field }: FieldProps) {
   );
 }
 
+function sizeNow(id: string, name: string) {
+  const { instance, selection } = getState();
+  const node = nodeOf(id, selection.length > 1 ? 0 : instance);
+  if (!node) return 0;
+  const { width, height } = rectOf(node);
+  return Math.round(name === "height" ? height : width);
+}
 const sizing = [
   { value: "fixed", label: "Fixed", icon: <Glyph name="fixed" size={14} /> },
   { value: "hug", label: "Hug", icon: <Glyph name="hug" size={14} /> },
@@ -334,17 +354,20 @@ export function NumberField({
       cancel,
     });
   }
-  const placeholder = keyword
-    ? String(Math.round(measured ?? 0))
-    : fallback !== undefined
-      ? String(fallback)
-      : measured !== undefined
-        ? String(Math.round(measured))
-        : (field.kind === "space" && name !== "basis") || name === "radius"
-          ? "0"
-          : /^(min|max)[WH]/.test(name)
-            ? "None"
-            : "Auto";
+  const mixed = isMixed(field);
+  const placeholder = mixed
+    ? "Mixed"
+    : keyword
+      ? String(Math.round(measured ?? 0))
+      : fallback !== undefined
+        ? String(fallback)
+        : measured !== undefined
+          ? String(Math.round(measured))
+          : (field.kind === "space" && name !== "basis") || name === "radius"
+            ? "0"
+            : /^(min|max)[WH]/.test(name)
+              ? "None"
+              : "Auto";
   const plain = draft === undefined && !token;
   const control = (
     <div className="number" data-token={token && draft === undefined}>
@@ -395,7 +418,9 @@ export function NumberField({
           }
           const next = parse(draft);
           const clear =
-            draft.trim() === "" && value !== undefined && !field.required;
+            draft.trim() === "" &&
+            (value !== undefined || mixed) &&
+            !field.required;
           if (next === undefined && !clear) cancel();
           else void save(next);
         }}
@@ -406,7 +431,13 @@ export function NumberField({
           variant="compact"
           minMenuWidth={112}
           value={token && draft === undefined ? String(value) : "px"}
-          display={plain && typeof value === "string" ? "css" : undefined}
+          display={
+            mixed && draft === undefined
+              ? "–"
+              : plain && typeof value === "string"
+                ? "css"
+                : undefined
+          }
           options={[
             { value: "px", label: "px" },
             ...names.map((unit) => ({
@@ -447,13 +478,23 @@ export function NumberField({
           size="compact"
           iconOnly
           value={
-            value === undefined ? "auto" : keyword ? String(value) : "fixed"
+            mixed
+              ? ""
+              : value === undefined
+                ? "auto"
+                : keyword
+                  ? String(value)
+                  : "fixed"
           }
           options={sizing}
           onChange={(next) =>
-            void setProps(layer.id, {
-              [name]: next === "fixed" ? Math.round(measured ?? 0) : next,
-            })
+            // Every element keeps the size it has now.
+            void setEach(
+              idsOf(layer.id).map((id) => [
+                id,
+                { [name]: next === "fixed" ? sizeNow(id, name) : next },
+              ]),
+            )
           }
         />
       )}

@@ -3,17 +3,19 @@ import {
   getState,
   hover,
   insert,
+  isSelected,
   layerById,
   select,
   setState,
+  toggleSelected,
   useStudio,
 } from "../state/store";
 import type { EditSession } from "../client";
-import { dom } from "./dom";
-import { locateInsert, startMove } from "./edits";
+import { dom, inScreen } from "./dom";
+import { locateInsert, startMarquee, startMove } from "./edits";
 import { cancelGesture, gestureActive, startGesture } from "./gesture";
 import { Overlay } from "./overlay";
-import { drillInto, hoverAt, pickAt } from "./pick";
+import { drillInto, enterFrame, hoverAt, pickAt } from "./pick";
 import { Artboard } from "./screen";
 import { panBy, zoomBy, zoomToFit } from "./view";
 import { isTextField } from "../toolbar/shortcuts";
@@ -72,7 +74,7 @@ function useModifiers() {
 /** Stop passing clicks to the app, unless one of them led into a text field. */
 function letGo() {
   const { activeElement: focused } = document;
-  const typing = isTextField(focused) && dom.art?.contains(focused);
+  const typing = isTextField(focused) && inScreen(focused);
   if (getState().passing && !typing) setState({ passing: false });
 }
 
@@ -80,7 +82,7 @@ function letGo() {
 function scrolls(target: EventTarget | null, dx: number, dy: number) {
   for (
     let node = target instanceof Element ? target : null;
-    node && node !== dom.art;
+    node && !node.classList.contains("art");
     node = node.parentElement
   ) {
     const { overflowX, overflowY } = getComputedStyle(node);
@@ -199,25 +201,66 @@ export function Canvas({ edit }: { edit: EditSession }) {
         if (touches.current.size === 2) return pinch(e);
         if (!design || gestureActive() || space) return;
         // Handles and gap regions explain themselves.
-        if ((e.target as Element).closest(".handle,.frame-edge,.frame-label"))
+        if (
+          (e.target as Element).closest(
+            ".handle,.frame-edge,.frame-title,.insert-slot,.insert-empty",
+          )
+        )
           return hover("");
         hoverAt(e, e.ctrlKey || e.metaKey);
       }}
       onPointerUp={release}
       onPointerCancel={release}
       onPointerDown={(e) => {
-        if (!design || e.button !== 0 || e.altKey) return;
+        if (!design || e.button !== 0) return;
+        enterFrame(e);
         const hit = pickAt(e, e.ctrlKey || e.metaKey);
-        if (!hit) {
-          select("");
+        const layer = hit && layerById(getState(), hit.id);
+        // Alt goes to the app, except for dragging a copy of what is selected.
+        if (e.altKey) {
+          if (layer?.index !== undefined && isSelected(layer.id))
+            startMove(e, layer);
           return;
         }
-        select(hit.id, hit.instance);
-        const layer = layerById(getState(), hit.id);
-        if (layer) startMove(e, layer);
+        const point = { clientX: e.clientX, clientY: e.clientY };
+        if (!hit || !layer) {
+          startMarquee(point, e.shiftKey, () => e.shiftKey || select(""));
+          return;
+        }
+        // The outermost layer cannot move, so a drag on its background selects instead.
+        if (!layer.depth && layer.index === undefined) {
+          if (!e.shiftKey) select(hit.id, hit.instance);
+          startMarquee(point, e.shiftKey, () => {
+            if (e.shiftKey) toggleSelected(hit.id, hit.instance);
+            else select(hit.id, hit.instance);
+          });
+          return;
+        }
+        if (e.shiftKey) return toggleSelected(hit.id, hit.instance);
+        if (!isSelected(hit.id)) select(hit.id, hit.instance);
+        else if (getState().selection.length === 1)
+          select(hit.id, hit.instance);
+        startMove(e, layer);
+      }}
+      onContextMenu={(e) => {
+        if (!design || passing) return;
+        e.preventDefault();
+        enterFrame(e);
+        const hit = pickAt(e, e.ctrlKey || e.metaKey);
+        if (!hit) select("");
+        else if (!isSelected(hit.id)) select(hit.id, hit.instance);
+        setState({ menu: { x: e.clientX, y: e.clientY } });
+      }}
+      onDragStart={(e) => {
+        // Links and images of the app would start a drag of their own.
+        if (design) e.preventDefault();
       }}
       onDoubleClick={(e) => {
-        if (design && !e.altKey && !(e.target as Element).closest(".handle"))
+        if (
+          design &&
+          !e.altKey &&
+          !(e.target as Element).closest(".handle,.insert-slot,.insert-empty")
+        )
           drillInto(e);
       }}
       onDragOver={(e) => {
@@ -259,6 +302,9 @@ export function Canvas({ edit }: { edit: EditSession }) {
       }}
     >
       <div
+        ref={(node) => {
+          dom.world = node;
+        }}
         className="world"
         style={{
           transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,

@@ -2,14 +2,19 @@ import { useLayoutEffect, useRef } from "react";
 import { getState, setProps, setState, useStudio } from "../state/store";
 import { fieldOf } from "./edits";
 import { nodeOf, rectOf } from "./dom";
+import { textNode } from "./pick";
 
 /** Edit literal text on top of the element that shows it. */
 export function TextEditor({ id }: { id: string }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const view = useStudio((s) => s.view);
   const layer = getState().model.layers.find((l) => l.id === id);
-  const node = nodeOf(id, getState().instance);
-  const value = String(fieldOf(layer, "content")?.value ?? "");
+  const name = useStudio((s) => s.editingField ?? "content");
+  const value = String(fieldOf(layer, name)?.value ?? "");
+  const owner = nodeOf(id, getState().instance);
+  // The text can be deeper inside, next to an icon for example.
+  const node =
+    owner && name !== "content" ? (textNode(owner, value) ?? owner) : owner;
   const revision = useRef(getState().model.revision);
   useLayoutEffect(() => {
     input.current?.focus();
@@ -58,7 +63,7 @@ export function TextEditor({ id }: { id: string }) {
         const text = e.currentTarget.value;
         close();
         if (text !== value)
-          void setProps(id, { content: text }, revision.current);
+          void setProps(id, { [name]: text }, revision.current);
       }}
     />
   );

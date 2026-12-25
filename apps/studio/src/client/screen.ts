@@ -91,6 +91,24 @@ export function followScreen(
     const same = { default: component };
     runtime.validateRefreshBoundaryAndEnqueueUpdate("screen", same, same);
   };
+  // Vite drops an update that comes before the module has subscribed, such as a save right after
+  // the page opened. A module that threw throws again here.
+  const catchUp = async (update: {
+    acceptedPath: string;
+    timestamp: number;
+  }) => {
+    const [path, query] = update.acceptedPath.split("?");
+    const version = `t=${update.timestamp}${query ? `&${query}` : ""}`;
+    try {
+      await import(/* @vite-ignore */ `${path}?${version}`);
+    } catch {
+      return threw();
+    }
+    const now = evaluated();
+    if (!now || now.count <= runs) return;
+    runs = now.count;
+    void refresh();
+  };
   hot?.on("vite:afterUpdate", ({ updates }) => {
     const now = evaluated();
     const path = now && decodeURI(new URL(now.url).pathname);
@@ -101,7 +119,7 @@ export function followScreen(
     if (now && now.count > runs) {
       runs++;
       void refresh();
-    } else threw();
+    } else void catchUp(updates.at(-1)!);
   });
   return {
     replace(module) {

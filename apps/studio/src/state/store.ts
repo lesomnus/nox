@@ -15,12 +15,22 @@ import type {
   RunningScreen,
 } from "../client";
 import type { PanelSlot } from "../panels/registry";
+import {
+  areSiblings,
+  copyCommands,
+  moveCommands,
+  wrapCommands,
+  type Place,
+} from "./arrange";
 import { load, save } from "./persist";
 import {
+  childrenOf,
   followLayer,
   indexOf,
-  newLayer,
+  newLayers,
+  outermost,
   parentOf,
+  pathTo,
   stageMove,
   type StagedMove,
 } from "./tree";
@@ -29,11 +39,36 @@ export type Mode = "design" | "preview";
 export type View = { x: number; y: number; zoom: number };
 export type Rect = { x: number; y: number; width: number; height: number };
 export type Value = string | number | boolean;
+/** A line that something being dragged lines up with, or a distance worth telling. */
+export type Guide = {
+  /** The direction in which positions are compared. The line of an `x` guide is vertical. */
+  axis: "x" | "y";
+  at: number;
+  start: number;
+  end: number;
+  label?: string;
+};
 export type Drag =
   /** A size, spacing or position drag of the selection. An empty label hides the pointer badge. */
-  | { kind: "value"; label: string; part?: string }
+  | {
+      kind: "value";
+      label: string;
+      part?: string;
+      guides?: Guide[];
+      /** Areas elsewhere that have the same size now. */
+      equal?: Rect[];
+    }
+  /** Selecting everything in a rectangle. */
+  | { kind: "marquee"; rect: Rect }
   /** `parent` is set when the element would leave its container. */
-  | { kind: "move"; name: string; line?: Rect; parent?: string }
+  | {
+      kind: "move";
+      name: string;
+      parent?: string;
+      /** The version `parent` belongs to. The canvas moves on during the drag. */
+      at: string;
+      copy?: boolean;
+    }
   /** `reason` tells why the container under the pointer refuses the element. */
   | {
       kind: "insert";
@@ -50,8 +85,10 @@ export type StudioState = {
   source: string;
   /** What the edit server knows about the file. It can be a step ahead of the canvas. */
   edit: EditState;
-  /** Empty when nothing is selected. */
+  /** The layer selected last. Empty when nothing is selected. */
   selected: string;
+  /** Every selected layer, with `selected` at the end. None is inside another one. */
+  selection: readonly string[];
   /** Which rendered copy was picked when one element renders several times. */
   instance: number;
   hovered: string;
@@ -61,11 +98,24 @@ export type StudioState = {
   view: View;
   /** Set once the canvas has fitted or restored its view. */
   viewReady: boolean;
+  /** The width of the frame that is being edited. */
   frameWidth: number;
+  /** The widths of all frames. Each shows the same screen. */
+  frames: readonly number[];
+  /** Which frame is being edited. */
+  frame: number;
+  rulers: boolean;
+  /** Only the canvas is shown. */
+  bare: boolean;
   panels: Record<PanelSlot, PanelState>;
-  dialog?: "help" | "insert" | "open";
-  /** Layer whose text is being edited on the canvas. */
+  dialog?: "help" | "insert" | "open" | "actions";
+  /** Where the insert dialog adds a component, unless it follows the selection. */
+  insertAt?: Place;
+  /** The menu for the selection, at this point of the page. */
+  menu?: { x: number; y: number };
+  /** Layer whose text is being edited on the canvas, and the property with the text. */
   editing?: string;
+  editingField?: string;
   drag?: Drag;
   /** A sibling move that the canvas does not show yet. */
   staged?: StagedMove;
@@ -78,9 +128,14 @@ export const getState = () => state;
 export function setState(patch: Partial<StudioState>) {
   const before = state;
   state = { ...state, ...patch };
+  if (patch.frameWidth && !patch.frames) {
+    const width = patch.frameWidth;
+    state.frames = state.frames.map((w, i) => (i === state.frame ? width : w));
+  }
   if (
     patch.view ||
     patch.frameWidth ||
+    patch.rulers !== undefined ||
     patch.panels ||
     patch.selected !== undefined
   )
@@ -121,15 +176,20 @@ export function pendingValues(overlay: readonly NodeCommand[], id: string) {
 type SavedScreen = {
   view: View;
   frameWidth: number;
+  frames: number[];
+  frame: number;
   selected: string;
   name: string;
 };
 function persist(before: StudioState) {
   if (state.panels !== before.panels) save("panels", state.panels);
-  const { view, viewReady, frameWidth, selected } = state;
+  if (state.rulers !== before.rulers) save("canvas", { rulers: state.rulers });
+  const { view, viewReady, frameWidth, frames, frame, selected } = state;
   save("screen:" + state.model.file, {
     view: viewReady ? view : undefined,
     frameWidth,
+    frames,
+    frame,
     selected,
     name: activeLayer(state)?.name,
   });
@@ -166,7 +226,14 @@ export const getSession = () => session;
 let picks = 0;
 // The selected layer with the version its ID belongs to. IDs are positions in one version, and
 // the canvas moves through many of them.
-let anchor = { id: "", revision: "" };
+let anchor: { ids: readonly string[]; revision: string } = {
+  ids: [],
+  revision: "",
+};
+const selecting = (selection: readonly string[]) => ({
+  selection,
+  selected: selection.at(-1) ?? "",
+});
 
 const staging = (
   { overlay }: EditState,
@@ -195,7 +262,11 @@ export function connect(edit: EditSession) {
       else notify("The file changed during the drag, so it was cancelled.");
     }
     const next = edit.getState();
-    setState({ edit: next, staged: staging(next, state.model) });
+    setState({
+      edit: next,
+      staged: staging(next, state.model),
+      ...settled(next),
+    });
   });
   client.listen((message) => {
     if (!state || message.type !== "event") return;
@@ -220,20 +291,35 @@ export function connect(edit: EditSession) {
   });
 }
 
-/** What the selected layer is called in the version on the canvas. */
-function selectedIn(model: Model) {
-  const { id, revision } = anchor;
-  if (revision === model.revision) return id;
-  if (session.connects(revision, model.revision))
-    return session.resolve(id, revision, model.revision) ?? "";
+/** What the selected layers are called in the version on the canvas. */
+function selectionIn(model: Model): readonly string[] {
+  const { ids, revision } = anchor;
+  if (revision === model.revision) return ids;
+  const known = (ids: readonly string[], from: string) =>
+    ids.flatMap((id) => session.resolve(id, from, model.revision) ?? []);
+  if (session.connects(revision, model.revision)) return known(ids, revision);
   const before = state.model.revision;
   if (session.connects(before, model.revision))
-    return session.resolve(state.selected, before, model.revision) ?? "";
+    return known(state.selection, before);
   // The canvas can be faster than the answer to an edit. A drag only reorders.
-  const index = state.staged ? indexOf(state.staged.next, state.selected) : -1;
-  if (index >= 0 && model.layers.length === state.staged!.next.length)
-    return model.layers[index].id;
-  return followLayer(state.model.layers, model.layers, state.selected);
+  const { staged } = state;
+  if (staged && model.layers.length === staged.next.length)
+    return state.selection.flatMap(
+      (id) => model.layers[indexOf(staged.next, id)]?.id ?? [],
+    );
+  return state.selection.flatMap(
+    (id) => followLayer(state.model.layers, model.layers, id) || [],
+  );
+}
+/** Correct a selection that was guessed because the canvas was faster than the edit server. */
+function settled({ busy }: EditState) {
+  const { revision } = state.model;
+  if (anchor.revision === revision) return;
+  if (session.connects(anchor.revision, revision)) {
+    const next = selectionIn(state.model);
+    return next.join() === state.selection.join() ? undefined : selecting(next);
+  }
+  if (!busy) anchor = { ids: state.selection, revision };
 }
 
 /** Show a version of the screen that is about to be, or already is, on the canvas. */
@@ -247,28 +333,36 @@ export function showScreen(screen: RunningScreen) {
     );
     const { x, y, zoom } = saved.view ?? {};
     const restored = [x, y, zoom].every(Number.isFinite) && !!zoom;
-    anchor = { id: selected?.id ?? "", revision: model.revision };
+    anchor = { ids: selected ? [selected.id] : [], revision: model.revision };
+    const frameWidth = number(saved.frameWidth, 480);
+    const frame = Math.max(0, number(saved.frame, 0));
+    const frames = (saved.frames ?? []).filter(Number.isFinite);
+    const several = frames[frame] === frameWidth;
     state = {
       screen,
       model,
       source,
       edit,
-      selected: anchor.id,
+      ...selecting(anchor.ids),
       instance: 0,
       hovered: "",
       mode: "design",
       passing: false,
       view: restored ? saved.view! : { x: 0, y: 0, zoom: 1 },
       viewReady: restored,
-      frameWidth: number(saved.frameWidth, 480),
+      frameWidth,
+      frames: several ? frames : [frameWidth],
+      frame: several ? frame : 0,
+      rulers: load<{ rulers: boolean }>("canvas").rulers ?? true,
+      bare: false,
       panels: restorePanels(),
     };
     return;
   }
-  const selected = selectedIn(model);
-  // Follow from here if the way from the original anchor is not known.
-  if (!session.connects(anchor.revision, model.revision))
-    anchor = { id: selected, revision: model.revision };
+  const selection = selectionIn(model);
+  // Follow from here if the way from the original anchor is not known, and will not be.
+  if (!session.connects(anchor.revision, model.revision) && !edit.busy)
+    anchor = { ids: selection, revision: model.revision };
   const same = model.revision === state.model.revision;
   setState({
     screen,
@@ -276,17 +370,60 @@ export function showScreen(screen: RunningScreen) {
     source,
     edit,
     staged: staging(edit, model),
-    selected,
+    ...selecting(selection),
     hovered: same ? state.hovered : "",
   });
 }
 
-export const select = (selected: string, instance = 0) => {
+export const select = (selected: string, instance = 0) =>
+  selectAll(selected ? [selected] : [], instance);
+/** Select several layers. What is inside another one of them is left out. */
+export function selectAll(ids: readonly string[], instance = 0) {
+  const last = ids.at(-1);
+  const outer = outermost(layersOf(state), ids);
+  const selection =
+    last && outer.includes(last)
+      ? [...outer.filter((id) => id !== last), last]
+      : outer;
   picks++;
-  anchor = { id: selected, revision: state.model.revision };
-  if (selected !== state.selected || instance !== state.instance)
-    setState({ selected, instance, editing: undefined });
-};
+  anchor = { ids: selection, revision: state.model.revision };
+  if (
+    selection.join() !== state.selection.join() ||
+    instance !== state.instance
+  )
+    setState({ ...selecting(selection), instance, editing: undefined });
+}
+/** Add a layer to the selection or take it out. It replaces layers around and inside it. */
+export function toggleSelected(id: string, instance = 0) {
+  const { selection } = state;
+  if (selection.includes(id))
+    return selectAll(selection.filter((other) => other !== id));
+  const layers = layersOf(state);
+  const above = pathTo(layers, id).map((l) => l.id);
+  selectAll(
+    [...selection.filter((other) => !above.includes(other)), id],
+    instance,
+  );
+}
+export const isSelected = (id: string) => state.selection.includes(id);
+/** Work in another frame. The same element stays selected. */
+export function setFrame(frame: number) {
+  if (frame !== state.frame && state.frames[frame])
+    setState({ frame, frames: state.frames, frameWidth: state.frames[frame] });
+}
+/** Show the screen at several widths. The frame closest to the current width stays active. */
+export function setFrames(frames: readonly number[], frame?: number) {
+  const { frameWidth } = state;
+  const nearest = frames.reduce(
+    (best, width, i) =>
+      Math.abs(width - frameWidth) < Math.abs(frames[best] - frameWidth)
+        ? i
+        : best,
+    0,
+  );
+  const next = frame ?? nearest;
+  setState({ frames, frame: next, frameWidth: frames[next] });
+}
 export const hover = (hovered: string) => {
   if (hovered !== state.hovered) setState({ hovered });
 };
@@ -298,12 +435,15 @@ export const setPanel = (slot: PanelSlot, patch: Partial<PanelState>) =>
   setState({
     panels: { ...state.panels, [slot]: { ...state.panels[slot], ...patch } },
   });
+/** Choose a component to insert here, or next to the selection. */
+export const openInsert = (insertAt?: Place) =>
+  setState({ dialog: "insert", insertAt });
 export const notify = (text: string, tone: "error" | "info" = "info") =>
   setState({ notice: { tone, text } });
 
-/** What to select afterwards. The selection follows its element otherwise. */
-type Follow = "new" | "parent" | undefined;
-type RunOptions = {
+/** Layers of the version before the edit to select afterwards, or what the edit added. */
+type Follow = "new" | readonly string[] | undefined;
+export type RunOptions = {
   /** The version the IDs belong to. */
   at?: string;
   follow?: Follow;
@@ -317,21 +457,19 @@ async function finish(
   follow?: Follow,
 ) {
   const started = picks;
-  const { selected } = state;
   const { notice } = state;
   if (notice?.tone === "error") setState({ notice: undefined });
   try {
     const { revision, nodes } = await saving;
     if (started !== picks || !follow) return true;
     const after = session.modelOf(revision);
-    if (follow === "parent")
-      anchor = {
-        id: parentOf(before.layers, selected)?.id ?? "",
-        revision: before.at,
-      };
+    if (follow !== "new") anchor = { ids: follow, revision: before.at };
     else if (after)
-      anchor = { id: newLayer(before.layers, after.layers, nodes), revision };
-    setState({ selected: selectedIn(state.model), instance: 0 });
+      anchor = {
+        ids: newLayers(before.layers, after.layers, nodes).filter(Boolean),
+        revision,
+      };
+    setState({ ...selecting(selectionIn(state.model)), instance: 0 });
     return true;
   } catch {
     return false;
@@ -339,7 +477,10 @@ async function finish(
 }
 
 // Edits run one at a time. Each may use the IDs of the version it was made for.
-function run(command: EditCommand | EditCommand[], options: RunOptions = {}) {
+export function run(
+  command: EditCommand | EditCommand[],
+  options: RunOptions = {},
+) {
   const { at = state.model.revision, follow, summary } = options;
   const { layers } = session.modelOf(at) ?? state.model;
   return finish(
@@ -365,24 +506,45 @@ const command = (id: string, name: string, value: Value | undefined) =>
     : ({ type: "set", id, name, value } as const);
 
 /**
- * Write properties of one element as a single undo step. An undefined value
+ * Properties of several layers are edited through one layer that stands for all of them. Its ID
+ * lists theirs, and everything that sets properties accepts it.
+ */
+export const groupId = (ids: readonly string[]) => ids.join(",");
+export const idsOf = (id: string) => id.split(",");
+
+/**
+ * Write properties of one element, or of a group, as a single undo step. An undefined value
  * returns the property to its default.
  */
-export function setProps(
+export const setProps = (
   id: string,
   values: Record<string, Value | undefined>,
   at = state.model.revision,
+) =>
+  setEach(
+    idsOf(id).map((id) => [id, values]),
+    at,
+  );
+/** Write different values to several elements as a single undo step. */
+export function setEach(
+  entries: readonly (readonly [
+    id: string,
+    values: Record<string, Value | undefined>,
+  ])[],
+  at = state.model.revision,
 ) {
   const { layers } = session.modelOf(at) ?? state.model;
-  const layer = layers.find((l) => l.id === id);
-  const pending =
-    at === state.model.revision ? pendingValues(state.edit.overlay, id) : {};
-  const commands = Object.entries(values).flatMap(([name, value]) => {
-    const field = layer?.fields.find((f) => f.name === name);
-    const before = name in pending ? pending[name] : field?.value;
-    return field && !field.locked && before !== value
-      ? [command(id, name, value)]
-      : [];
+  const commands = entries.flatMap(([id, values]) => {
+    const layer = layers.find((l) => l.id === id);
+    const pending =
+      at === state.model.revision ? pendingValues(state.edit.overlay, id) : {};
+    return Object.entries(values).flatMap(([name, value]) => {
+      const field = layer?.fields.find((f) => f.name === name);
+      const before = name in pending ? pending[name] : field?.value;
+      return field && !field.locked && before !== value
+        ? [command(id, name, value)]
+        : [];
+    });
   });
   clearPreview();
   return commands.length ? run(commands, { at }) : Promise.resolve(true);
@@ -407,29 +569,40 @@ export type PropsDrag = {
   update(values: Record<string, Value>): void;
   commit(): Promise<boolean>;
   cancel(): void;
+  /** Whether there was anything to show yet. */
+  started(): boolean;
 };
-/** Change properties of one element many times and save once. */
+/** Change properties of one element or a group many times and save once. */
 export function dragProps(id: string, summary?: string): PropsDrag {
-  const before = here();
-  const gesture = session.gesture({ at: before.at, summary });
+  const drag = dragEdit(summary);
   return {
+    ...drag,
     update: (values) =>
-      gesture.update(
-        Object.entries(values).map(([name, value]) => command(id, name, value)),
+      drag.update(
+        idsOf(id).flatMap((id) =>
+          Object.entries(values).map(([name, value]) =>
+            command(id, name, value),
+          ),
+        ),
       ),
-    commit: () => finish(gesture.commit(), before),
-    cancel: () => abandon(gesture),
   };
 }
 
-/** Try places among the siblings of a layer and save the last one. */
-export function dragMove(id: string) {
+/** Try arrangements in the running app and save the last one. IDs are those from the start. */
+export function dragEdit(summary?: string) {
   const before = here();
-  const gesture = session.gesture({ at: before.at });
+  let gesture: ReturnType<EditSession["gesture"]> | undefined;
   return {
-    update: (to: string) => gesture.update({ type: "move", id, to }),
-    commit: () => finish(gesture.commit(), before),
-    cancel: () => abandon(gesture),
+    update(commands: NodeCommand[]) {
+      gesture ??= session.gesture({ at: before.at, summary });
+      gesture.update(commands);
+    },
+    commit: () =>
+      gesture ? finish(gesture.commit(), before) : Promise.resolve(true),
+    cancel() {
+      if (gesture) abandon(gesture);
+    },
+    started: () => !!gesture,
   };
 }
 /** What a layer of an earlier version is called on the canvas. */
@@ -437,24 +610,28 @@ export function current(id: string, revision: string) {
   if (revision === state.model.revision) return id;
   if (session.connects(revision, state.model.revision))
     return session.resolve(id, revision, state.model.revision) ?? "";
-  // See `selectedIn`. Whoever is dragged is selected.
-  return state.selected;
+  // See `selectionIn`. Whoever is dragged is selected.
+  const index = anchor.revision === revision ? anchor.ids.indexOf(id) : -1;
+  return state.selection[index] ?? "";
 }
-/** The way back from the canvas to an earlier version. */
-export const original = (id: string, revision: string) =>
-  session.resolve(id, state.model.revision, revision) ?? id;
-
 /** Move a layer to the position of a sibling. */
 export function move(id: string, to: string) {
   if (id !== to) return run({ type: "move", id, to });
 }
-/** Move a layer into a container. `index` counts its JSX elements. */
-export const reparent = (
-  id: string,
-  parent: string,
-  index?: number,
-  at?: string,
-) => run({ type: "reparent", id, parent, index }, { at });
+const summaryOf = (what: string, { length }: readonly string[]) =>
+  length > 1 ? `${what} ${length} layers` : `${what} a layer`;
+/** Move layers into a container. */
+export function moveInto(ids: readonly string[], place: Place) {
+  const commands = moveCommands(state.model.layers, ids, place);
+  if (commands.length)
+    return run(commands, { summary: summaryOf("Move", ids) });
+}
+/** Copy layers of this screen to a container and select the copies. */
+export const copyInto = (ids: readonly string[], place: Place) =>
+  run(copyCommands(state.model.layers, ids, place), {
+    follow: outermost(state.model.layers, ids),
+    summary: summaryOf("Copy", ids),
+  });
 
 /** Add a palette item to a container and select it. */
 export const insert = (parent: string, name: string, index?: number) =>
@@ -463,23 +640,68 @@ export const insert = (parent: string, name: string, index?: number) =>
 /** Whether an element can be removed or moved without changing other code. */
 export const isLoose = (layer: Layer | undefined) => layer?.index !== undefined;
 
-export function restructure(type: "remove" | "duplicate", id: string) {
-  if (!isLoose(layerById(state, id))) {
-    notify(
-      "Code decides where this layer appears. Change it in the source instead.",
-    );
-    return;
-  }
+/** Whether these layers can be removed, moved and copied. Tells why not. */
+export function areLoose(ids: readonly string[]) {
+  if (ids.length && ids.every((id) => isLoose(layerById(state, id))))
+    return true;
+  notify(
+    "Code decides where this layer appears. Change it in the source instead.",
+  );
+  return false;
+}
+/** Remove layers and select what contained the first one. */
+export function removeLayers(given: readonly string[]) {
+  const { layers } = state.model;
+  const ids = outermost(layers, given);
+  if (!areLoose(ids)) return;
+  const parent = parentOf(layers, ids[0])?.id;
   return run(
-    { type, id },
+    ids.map((id) => ({ type: "remove", id })),
     {
-      follow: type === "remove" ? "parent" : "new",
+      follow: parent ? [parent] : [],
+      summary: summaryOf("Remove", ids),
     },
   );
 }
-/** Put a new container around a layer. */
-export const wrapIn = (id: string, name: string) =>
-  run({ type: "wrap", id, name }, { follow: "new" });
+/** Copy layers next to themselves and select the copies. */
+export function duplicateLayers(given: readonly string[]) {
+  const { layers } = state.model;
+  const ids = outermost(layers, given);
+  if (!areLoose(ids)) return;
+  const places = ids.map((id) => layerById(state, id)!.index!);
+  const parent = parentOf(layers, ids[0])?.id;
+  if (ids.length > 1 && parent && areSiblings(layers, ids))
+    return copyInto(ids, { parent, index: Math.max(...places) + 1 });
+  return run(
+    ids.map((id) => ({ type: "duplicate", id })),
+    { follow: "new", summary: summaryOf("Duplicate", ids) },
+  );
+}
+/** Put a new container around layers of one parent. */
+export function wrapLayers(ids: readonly string[], name: string) {
+  const commands = wrapCommands(state.model.layers, ids, name);
+  if (commands)
+    return run(commands, {
+      follow: "new",
+      summary: `Wrap in ${labelOfItem(name)}`,
+    });
+}
+/** Remove a container and leave its children in its place. */
+export function unwrapLayer(id: string) {
+  return run(
+    { type: "unwrap", id },
+    {
+      follow: childrenOf(state.model.layers, id).map((l) => l.id),
+      summary: `Unwrap ${layerById(state, id)?.name ?? "a layer"}`,
+    },
+  );
+}
+/** Turn containers into another kind. Properties that both have stay. */
+export const retagLayers = (ids: readonly string[], name: string) =>
+  run(
+    ids.map((id) => ({ type: "retag", id, name })),
+    { summary: `Change to ${name}` },
+  );
 export const labelOfItem = (name: string) => paletteItem(name)?.label ?? name;
 /** Render the version on the canvas once more, for example after a click made it throw. */
 export const retry = () => setState({ screen: { ...state.screen } });

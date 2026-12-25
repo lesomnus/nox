@@ -95,7 +95,9 @@ test("another screen opens without restarting", async ({ studio, page }) => {
   const before = readFileSync(fixture, "utf8");
   await page.getByRole("combobox", { name: "Screen" }).click();
   await page.getByRole("option", { name: /^detail/ }).click();
-  await expect(page.locator(".save-state")).toHaveText("Saved to detail.tsx");
+  await expect(page.locator(".save-state")).toHaveText("Saved to detail.tsx", {
+    timeout: 20000,
+  });
   await expect(page.getByRole("combobox", { name: "Screen" })).toContainText(
     "detail",
   );

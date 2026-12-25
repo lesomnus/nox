@@ -1,11 +1,26 @@
 import { useState } from "react";
-import { SegmentedControl } from "@lesomnus/nox";
-import { setState, useStudio } from "../state/store";
+import { Button, SegmentedControl } from "@lesomnus/nox";
+import { zoomToFit } from "../canvas/view";
+import { Glyph } from "../icons";
+import { getState, setFrames, setState, useStudio } from "../state/store";
 
 export const presets = [320, 480, 960];
+/** One frame, or one for every preset width. All of them can be edited. */
+export function toggleCompare() {
+  const { frames, frameWidth } = getState();
+  const several = frames.length > 1;
+  setFrames(
+    several
+      ? [frameWidth]
+      : [...new Set([...presets, frameWidth])].sort((a, b) => a - b),
+  );
+  // After the frames have their size.
+  requestAnimationFrame(zoomToFit);
+}
 /** Container widths to test a screen at. */
 export function FrameWidth() {
   const width = useStudio((s) => s.frameWidth);
+  const several = useStudio((s) => s.frames.length > 1);
   const [draft, setDraft] = useState<string>();
   const commit = () => {
     const next = Math.round(Number(draft));
@@ -41,6 +56,16 @@ export function FrameWidth() {
         />
         px
       </label>
+      <Button
+        type="button"
+        className="icon-button"
+        aria-label="Compare widths"
+        aria-pressed={several}
+        title="Show the screen at 320, 480 and 960 side by side"
+        onClick={toggleCompare}
+      >
+        <Glyph name="frames" />
+      </Button>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { getState, setState, type Rect, type View } from "../state/store";
-import { dom, nodeOf, rectOf } from "./dom";
+import { dom, framesShown, nodeOf, rectOf, union } from "./dom";
 
 export const minZoom = 0.1;
 export const maxZoom = 8;
@@ -64,18 +64,40 @@ function show(rect: Rect, limit: number, margin = 64) {
   };
   setState({ view, viewReady: true });
 }
-const frameRect = (): Rect => ({
-  x: 0,
-  y: 0,
-  width: getState().frameWidth,
-  height: dom.art?.offsetHeight ?? 0,
-});
-/** Fit the frame. Never enlarge a small screen beyond its real size. */
-export const zoomToFit = () => show(frameRect(), 1);
+const FRAME_GAP = 80;
+/** Where each frame starts on the canvas. */
+export function frameStarts(frames: readonly number[]) {
+  let x = 0;
+  return frames.map((width) => {
+    const start = x;
+    x += width + FRAME_GAP;
+    return start;
+  });
+}
+/** Fit every frame. Never enlarge a small screen beyond its real size. */
+export function zoomToFit() {
+  const { frames } = getState();
+  const rects = framesShown().map(
+    (art, i): Rect => ({
+      x: frameStarts(frames)[i],
+      y: 0,
+      width: frames[i],
+      height: art.offsetHeight,
+    }),
+  );
+  if (rects.length) show(union(rects), 1);
+}
+/** Bounds of everything that is selected in the active frame. */
+export function selectionRect() {
+  const { selection, instance } = getState();
+  const nodes = selection.flatMap(
+    (id) => nodeOf(id, selection.length > 1 ? 0 : instance) ?? [],
+  );
+  return nodes.length ? union(nodes.map(rectOf)) : undefined;
+}
 export function zoomToSelection() {
-  const { selected, instance } = getState();
-  const node = nodeOf(selected, instance);
-  if (node) show(rectOf(node), 4, 96);
+  const rect = selectionRect();
+  if (rect) show(rect, 4, 96);
 }
 
 /** Pan just enough to bring a layer picked elsewhere into view. */

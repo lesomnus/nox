@@ -1,9 +1,10 @@
-import type { Layer } from "../../../../tooling/catalog";
+import type { Layer, NodeCommand } from "../../../../tooling/catalog";
+import { copyCommands, moveCommands, shiftCommands } from "../state/arrange";
 import { fits, homeless, refusal } from "../state/nesting";
 import {
+  areLoose,
   cancelling,
-  current,
-  dragMove,
+  dragEdit,
   dragProps,
   getState,
   insert,
@@ -11,15 +12,34 @@ import {
   layerById,
   move,
   notify,
-  original,
-  reparent,
-  setProps,
+  run,
+  select,
+  selectAll,
+  setEach,
   setState,
+  type Guide,
   type Rect,
   type Value,
 } from "../state/store";
-import { indexOf, parentOf, siblingsOf, subtreeEnd } from "../state/tree";
-import { bottom, hitPath, nodeOf, pointIn, rectOf, right } from "./dom";
+import {
+  childrenOf,
+  outermost,
+  parentOf,
+  pathTo,
+  siblingsOf,
+} from "../state/tree";
+import {
+  bottom,
+  contains,
+  dom,
+  hitPath,
+  inside as within,
+  nodeOf,
+  overlaps,
+  pointIn,
+  rectOf,
+  right,
+} from "./dom";
 import { startGesture } from "./gesture";
 import {
   carry,
@@ -28,17 +48,21 @@ import {
   isToken,
   nearestToken,
   previewProps,
+  tokensOf,
   toPixels,
 } from "./preview";
+import { nearest, REACH, sizeSnapper, snapBox } from "./snap";
 import {
   flowAxis,
   flowChildren,
   flowIndex,
   flowLine,
+  spacingRegions,
   type Axis,
   type Side,
 } from "./spacing";
 
+type Point = { x: number; y: number };
 type Press = { clientX: number; clientY: number };
 const noDrag = () => {
   clearPreview();
@@ -55,6 +79,8 @@ const describe = (value: Value) =>
   isToken(value, "space")
     ? `${value} · ${toPixels(value, "space")}`
     : String(value);
+/** Ctrl/Cmd turns snapping off for as long as it is held. */
+const isFree = (event: PointerEvent) => event.ctrlKey || event.metaKey;
 
 export type Edge = { x: -1 | 0 | 1; y: -1 | 0 | 1 };
 
@@ -84,6 +110,8 @@ export function startResize(press: Press, layer: Layer, edge: Edge) {
   const vertical = !!edge.y && editable(layer, "height");
   const rx = horizontal ? edgeRatio(layer.id, node, "x", edge.x) : 1;
   const ry = vertical ? edgeRatio(layer.id, node, "y", edge.y) : 1;
+  const snapX = sizeSnapper(node, "x", edge.x, rx);
+  const snapY = sizeSnapper(node, "y", edge.y, ry);
   const drag = dragProps(layer.id, "Resize");
   startGesture(press, {
     cursor: !vertical
@@ -96,16 +124,23 @@ export function startResize(press: Press, layer: Layer, edge: Edge) {
     move: (event, dx, dy) => {
       let width = from.width + (dx * edge.x) / view.zoom / rx;
       let height = from.height + (dy * edge.y) / view.zoom / ry;
+      const guides: Guide[] = [];
       if (event.shiftKey && horizontal && vertical) {
         const scale = Math.max(width / from.width, height / from.height);
         width = from.width * scale;
         height = from.height * scale;
+      } else if (!isFree(event)) {
+        const x = horizontal ? snapX(width, view.zoom) : undefined;
+        const y = vertical ? snapY(height, view.zoom) : undefined;
+        width = x?.size ?? width;
+        height = y?.size ?? height;
+        guides.push(...(x?.guides ?? []), ...(y?.guides ?? []));
       }
       const values: Record<string, number> = {};
       if (horizontal) values.width = Math.max(1, Math.round(width));
       if (vertical) values.height = Math.max(1, Math.round(height));
       drag.update(values);
-      setState({ drag: { kind: "value", label: "", part: "size" } });
+      setState({ drag: { kind: "value", label: "", part: "size", guides } });
     },
     end: () => {
       noDrag();
@@ -118,7 +153,34 @@ export function startResize(press: Press, layer: Layer, edge: Edge) {
   });
 }
 
-/** Drag a gap or a padding region. Tokens step through the token scale. */
+/** The other gaps or paddings in this frame, to make spacing equal. */
+function spacingElsewhere(id: string, name: "gap" | "padding") {
+  const found: { px: number; rects: Rect[] }[] = [];
+  for (const layer of getState().model.layers) {
+    if (layer.id === id || !fieldOf(layer, name)) continue;
+    const node = nodeOf(layer.id);
+    const regions = node && spacingRegions(node);
+    for (const { rect, ...at } of regions?.[
+      name === "gap" ? "gaps" : "padding"
+    ] ?? []) {
+      const upright =
+        "axis" in at
+          ? at.axis === "y"
+          : at.side === "top" || at.side === "bottom";
+      const px = upright ? rect.height : rect.width;
+      if (px < 1) continue;
+      const same = found.find((f) => Math.abs(f.px - px) < 0.5);
+      if (same) same.rects.push(rect);
+      else found.push({ px: Math.round(px), rects: [rect] });
+    }
+  }
+  return found;
+}
+
+/**
+ * Drag a gap or a padding region. It snaps to the spacing tokens and to spacing elsewhere on the
+ * screen. A token stays a token, and Shift turns pixels into one.
+ */
 export function startSpacing(
   press: Press,
   layer: Layer,
@@ -133,6 +195,11 @@ export function startSpacing(
   const drag = dragProps(layer.id);
   const start = toPixels(field.value, "space");
   const token = isToken(field.value, "space");
+  const elsewhere = spacingElsewhere(layer.id, name);
+  const tokens = tokensOf("space").map((name) => ({
+    name,
+    px: toPixels(name, "space"),
+  }));
   const horizontal =
     "gap" in region
       ? region.gap === "x"
@@ -145,11 +212,27 @@ export function startSpacing(
     cursor: horizontal ? "ew-resize" : "ns-resize",
     move: (event, dx, dy) => {
       const delta = (sign * (horizontal ? dx : dy)) / view.zoom;
-      const step = event.shiftKey ? 10 : 1;
-      const px = Math.max(0, Math.round((start + delta) / step) * step);
-      const value = token ? nearestToken(px, "space") : px;
+      let px = Math.max(0, Math.round(start + delta));
+      const free = isFree(event);
+      if (!free)
+        px =
+          nearest([...tokens, ...elsewhere], (s) => s.px - px, 1.5)?.px ?? px;
+      const named = !free && (token || event.shiftKey);
+      const value = named ? nearestToken(px, "space") : px;
+      const shown = named ? toPixels(value, "space") : px;
+      const near = tokens.find((t) => t.px === px);
       drag.update({ [name]: value });
-      setState({ drag: { kind: "value", label: describe(value), part } });
+      setState({
+        drag: {
+          kind: "value",
+          label:
+            near && !named && !free
+              ? `${px} · Shift for ${near.name}`
+              : describe(value),
+          part,
+          equal: elsewhere.find((s) => s.px === shown)?.rects,
+        },
+      });
     },
     end: (moved) => {
       noDrag();
@@ -169,7 +252,7 @@ const orderable = (layer: Layer) =>
   );
 
 /** Turn a position among DOM children into one among the JSX elements. */
-function slotAt(parent: Layer, nodes: Element[], position: number) {
+export function slotAt(parent: Layer, nodes: Element[], position: number) {
   const { layers } = getState().model;
   const placeOf = (node: Element | undefined) => {
     const id = node?.getAttribute("data-nox-node");
@@ -189,13 +272,8 @@ function slotAt(parent: Layer, nodes: Element[], position: number) {
   return position ? undefined : 0;
 }
 /** Where a point falls inside a container, for a line and an insertion. */
-function locateSlot(
-  press: Press,
-  parent: Layer,
-  node: Element,
-  skip?: Element,
-) {
-  const children = flowChildren(node).filter((c) => c.node !== skip);
+function locateSlot(press: Press, parent: Layer, node: Element) {
+  const children = flowChildren(node);
   const rects = children.map((c) => c.rect);
   const axis = flowAxis(node);
   const position = flowIndex(rects, axis, pointIn(press));
@@ -209,96 +287,187 @@ function locateSlot(
   };
 }
 
-/** The innermost container under the pointer that can take a dragged layer. */
-function dropParent(press: Press, layer: Layer, node: HTMLElement) {
+type Target = {
+  layer: Layer;
+  rect: Rect;
+  /** Areas that hide the rest of the container. */
+  clips: Rect[];
+  node: HTMLElement;
+  axis: Axis;
+  children: { node: Element; rect: Rect }[];
+};
+/**
+ * The containers of the active frame before a drag. The app shows every position of the drag, so
+ * what is under the pointer keeps moving. Places are found in the arrangement from the start.
+ */
+function containersNow(): Target[] {
+  const { art } = dom;
+  if (!art) return [];
   const { layers } = getState().model;
-  const from = indexOf(layers, node.dataset.noxNode!);
-  const end = subtreeEnd(layers, from);
-  for (const target of hitPath(press, node).reverse()) {
-    const index = indexOf(layers, target.dataset.noxNode!);
-    if (index >= from && index < end) continue;
-    if (layers[index] && fits(layers, layers[index], layer.name))
-      return { parent: layers[index], node: target };
-  }
+  return [...art.querySelectorAll<HTMLElement>("[data-nox-node]")].flatMap(
+    (node) => {
+      const layer = layers.find((l) => l.id === node.dataset.noxNode);
+      if (!layer?.container) return [];
+      const clips: Rect[] = [];
+      for (let p = node.parentElement; p && p !== art; p = p.parentElement) {
+        const { overflowX, overflowY } = getComputedStyle(p);
+        if (overflowX !== "visible" || overflowY !== "visible")
+          clips.push(rectOf(p));
+      }
+      return [
+        {
+          layer,
+          node,
+          clips,
+          rect: rectOf(node),
+          axis: flowAxis(node),
+          children: flowChildren(node),
+        },
+      ];
+    },
+  );
+}
+/** Where a point falls among the children a container had, without those being dragged. */
+function slotIn(
+  { layer, node, children, axis }: Target,
+  point: Point,
+  skip: readonly string[],
+) {
+  const rest = children.filter(
+    (c) => !skip.includes(c.node.getAttribute("data-nox-node") ?? ""),
+  );
+  const rects = rest.map((c) => c.rect);
+  const position = flowIndex(rects, axis, point);
+  return {
+    index: slotAt(
+      layer,
+      rest.map((c) => c.node),
+      position,
+    ),
+    line: rects.length ? flowLine(node, rects, axis, position) : undefined,
+  };
 }
 
+/** What several layers are called while they are dragged. */
+export const nameOfGroup = (layers: readonly Layer[]) =>
+  layers.length === 1 ? layers[0].name : `${layers.length} layers`;
+
+/** Whether two arrangements can be told apart, for an edit that changes nothing. */
+const stays = (id: string): NodeCommand[] => [{ type: "move", id, to: id }];
+
 /**
- * Drag an element to a new place, or offset a LayerItem. Its siblings make room while it is among
- * them. Another container only shows where the element would go.
+ * Drag the selected layers to another place in the running app, or offset a LayerItem. With Alt
+ * copies are dragged. Nothing is written before the release.
  */
 export function startMove(press: Press, layer: Layer) {
-  const { view, model, instance } = getState();
-  if (layer.name === "LayerItem") return startOffset(press, layer);
-  const { revision } = model;
-  const node = nodeOf(layer.id, instance);
-  const home = parentOf(model.layers, layer.id);
-  const start = node && rectOf(node);
-  const siblings = orderable(layer);
+  const { view, model, instance, selection } = getState();
+  const { layers, revision } = model;
+  const ids = selection.includes(layer.id)
+    ? outermost(layers, selection)
+    : [layer.id];
+  const single = ids.length === 1;
+  if (single && layer.name === "LayerItem") return startOffset(press, layer);
+  const dragged = ids.flatMap((id) => layers.find((l) => l.id === id) ?? []);
+  const movable = dragged.every(isLoose);
+  const starts = ids.map((id) => {
+    const node = nodeOf(id, single ? instance : 0);
+    return node ? rectOf(node) : { x: 0, y: 0, width: 0, height: 0 };
+  });
+  const home = parentOf(layers, layer.id)?.id;
+  const siblings = single ? orderable(layer) : [];
   // Positions from before the drag, so that the siblings that make room do not move the targets.
   const rects = siblings.flatMap((l) => {
     const sibling = l.id === layer.id ? undefined : nodeOf(l.id, instance);
     return sibling ? [rectOf(sibling)] : [];
   });
-  const axis = node?.parentElement ? flowAxis(node.parentElement) : "y";
-  let order: ReturnType<typeof dragMove> | undefined;
-  let place = layer.id;
-  let drop: (() => unknown) | undefined;
-  const settle = () => {
-    order?.cancel();
-    order = undefined;
-    place = layer.id;
-  };
-  const show = (rest: { parent?: string; line?: Rect } = {}) =>
-    setState({ drag: { kind: "move", name: layer.name, ...rest } });
+  const parentNode = nodeOf(layer.id, instance)?.parentElement;
+  const axis = parentNode ? flowAxis(parentNode) : "y";
+  const inside = (id: string) =>
+    pathTo(layers, id).some((l) => ids.includes(l.id));
+  let targets: Target[] | undefined;
+  const drag = dragEdit();
+  let shown: NodeCommand[] = [];
+
+  function locate(point: Point, copy: boolean) {
+    targets ??= containersNow().filter(
+      (t) =>
+        !inside(t.layer.id) &&
+        dragged.every((l) => fits(layers, t.layer, l.name)),
+    );
+    // Later containers are inside earlier ones or painted above them.
+    const target = targets
+      .filter(
+        (t) => within(t.rect, point) && t.clips.every((c) => within(c, point)),
+      )
+      .at(-1);
+    const at = target?.layer.id;
+    if (!copy && siblings.length > 1 && (!at || at === home)) {
+      // The sibling now at this index is where the engine puts the element.
+      const to = siblings[flowIndex(rects, axis, point)]?.id;
+      const commands: NodeCommand[] =
+        to && to !== layer.id ? [{ type: "move", id: layer.id, to }] : [];
+      return { commands, parent: undefined };
+    }
+    if (!target || !at) return { commands: [], parent: undefined };
+    const slot = slotIn(target, point, copy ? [] : ids);
+    const place = { parent: at, index: slot.index };
+    const commands = copy
+      ? copyCommands(layers, ids, place)
+      : moveCommands(layers, ids, place);
+    return {
+      commands,
+      parent: at === home && !copy ? undefined : at,
+    };
+  }
   startGesture(press, {
     threshold: 4,
     cursor: "grabbing",
     move: (event, dx, dy) => {
-      drop = undefined;
-      if (!start || !isLoose(layer)) return show();
+      const name = nameOfGroup(dragged);
+      // Alt lets clicks through to the app, but this turned out to be a drag.
+      if (getState().passing) setState({ passing: false });
+      if (!movable)
+        return setState({ drag: { kind: "move", name, at: revision } });
+      const by = { x: dx / view.zoom, y: dy / view.zoom };
       carry(
-        layer.id,
+        ids,
         revision,
-        start.x + dx / view.zoom,
-        start.y + dy / view.zoom,
+        starts.map((r) => ({ x: r.x + by.x, y: r.y + by.y })),
       );
-      const moved = nodeOf(current(layer.id, revision), instance);
-      const target = moved && dropParent(event, layer, moved);
-      const inside = target && original(target.parent.id, revision);
-      if (siblings.length > 1 && (!target || inside === home?.id)) {
-        // The sibling now at this index is where the engine puts the element.
-        const to = siblings[flowIndex(rects, axis, pointIn(event))]?.id;
-        if (to && to !== place) {
-          order ??= dragMove(layer.id);
-          place = to;
-          order.update(to);
-        }
-        return show();
+      const copy = event.altKey;
+      const { commands, parent } = locate(pointIn(event), copy);
+      if (JSON.stringify(commands) !== JSON.stringify(shown)) {
+        shown = commands;
+        // The same gesture goes back to where it started, so it stays one step.
+        drag.update(commands.length ? commands : stays(layer.id));
       }
-      settle();
-      if (!target || !inside) return show();
-      const slot = locateSlot(event, target.parent, target.node, moved);
-      drop = () => reparent(layer.id, inside, slot.index, revision);
-      show({ parent: target.parent.id, line: slot.line });
+      setState({
+        drag: {
+          kind: "move",
+          name,
+          copy,
+          at: revision,
+          parent,
+        },
+      });
     },
-    end: (moved) => {
+    end: (moved, event) => {
       noDrag();
-      if (place !== layer.id) return void order?.commit();
-      settle();
-      if (!moved) return;
-      if (drop) void drop();
-      else if (!isLoose(layer) && layer.depth)
-        notify("Code decides where this layer appears. Move it in the source.");
+      if (shown.length) return void drag.commit();
+      drag.cancel();
+      // A press on one of several selected layers was a click after all.
+      if (!moved) event.altKey || select(layer.id, instance);
+      else if (!movable && layer.depth) void areLoose(ids);
     },
     cancel: () => {
       noDrag();
-      settle();
+      drag.cancel();
     },
   });
 }
 
 function startOffset(press: Press, layer: Layer) {
-  const { view } = getState();
+  const { view, instance } = getState();
   if (!editable(layer, "x") || !editable(layer, "y")) return;
   const anchor = String(fieldOf(layer, "anchor")?.value ?? "top-left");
   const start = {
@@ -308,31 +477,138 @@ function startOffset(press: Press, layer: Layer) {
   // Offsets are measured inward from the anchored edges. Negative ones hang outside.
   const sx = anchor.endsWith("right") ? -1 : 1;
   const sy = anchor.startsWith("bottom") ? -1 : 1;
+  const node = nodeOf(layer.id, instance);
+  const parent = node?.parentElement;
+  const from = node && rectOf(node);
+  const around = parent && rectOf(parent);
+  const others = [
+    ...(around ? [around] : []),
+    ...[...(parent?.children ?? [])].filter((c) => c !== node).map(rectOf),
+  ];
+  /** Distances to the edges of the Layer that the item is anchored to. */
+  const distances = (box: Rect): Guide[] => {
+    if (!around) return [];
+    const guides: Guide[] = [];
+    const line = (axis: Axis, a: number, b: number) => {
+      const [start, end] = a < b ? [a, b] : [b, a];
+      if (end - start >= 1)
+        guides.push({
+          axis,
+          at: axis === "y" ? box.y + box.height / 2 : box.x + box.width / 2,
+          start,
+          end,
+          label: String(Math.round(end - start)),
+        });
+    };
+    if (sx < 0) line("y", right(box), right(around));
+    else line("y", around.x, box.x);
+    if (sy < 0) line("x", bottom(box), bottom(around));
+    else line("x", around.y, box.y);
+    return guides;
+  };
   const drag = dragProps(layer.id, "Move");
+  const copying = dragEdit("Copy a layer");
+  let copied = false;
   startGesture(press, {
     threshold: 4,
     cursor: "grabbing",
-    move: (_, dx, dy) => {
+    move: (event, dx, dy) => {
+      if (getState().passing) setState({ passing: false });
+      let by = { x: dx / view.zoom, y: dy / view.zoom };
+      const guides: Guide[] = [];
+      const box = (): Rect => ({
+        ...from!,
+        x: from!.x + by.x,
+        y: from!.y + by.y,
+      });
+      if (from && !isFree(event)) {
+        const snap = snapBox(box(), others, REACH / view.zoom);
+        by = { x: by.x + snap.offset.x, y: by.y + snap.offset.y };
+        guides.push(...snap.guides);
+      }
+      if (from) guides.push(...distances(box()));
       const values = {
-        x: Math.round(start.x + (sx * dx) / view.zoom),
-        y: Math.round(start.y + (sy * dy) / view.zoom),
+        x: Math.round(start.x + sx * by.x),
+        y: Math.round(start.y + sy * by.y),
       };
-      drag.update(values);
+      // Decided once, because the two would be separate steps.
+      copied ||= event.altKey && isLoose(layer) && !drag.started();
+      if (copied)
+        copying.update([
+          { type: "duplicate", id: layer.id },
+          { type: "set", id: layer.id, name: "x", value: values.x },
+          { type: "set", id: layer.id, name: "y", value: values.y },
+        ]);
+      else drag.update(values);
       const label = `X ${values.x}, Y ${values.y}`;
-      setState({ drag: { kind: "value", label, part: "offset" } });
+      setState({ drag: { kind: "value", label, part: "offset", guides } });
     },
     end: () => {
       noDrag();
-      void drag.commit();
+      void (copied ? copying : drag).commit();
     },
     cancel: () => {
       noDrag();
       drag.cancel();
+      copying.cancel();
     },
   });
 }
 
-/** Arrow keys reorder along the parent's direction, or offset a LayerItem. */
+/** Select everything a rectangle touches. With `add` the earlier selection stays. */
+export function startMarquee(press: Press, add: boolean, click: () => void) {
+  const origin = pointIn(press);
+  const { selection } = getState();
+  startGesture(press, {
+    threshold: 4,
+    cursor: "crosshair",
+    move: (event) => {
+      const at = pointIn(event);
+      const rect = {
+        x: Math.min(origin.x, at.x),
+        y: Math.min(origin.y, at.y),
+        width: Math.abs(at.x - origin.x),
+        height: Math.abs(at.y - origin.y),
+      };
+      const found = layersIn(rect);
+      selectAll(add ? [...selection, ...found] : found);
+      setState({ drag: { kind: "marquee", rect } });
+    },
+    end: (moved) => {
+      setState({ drag: undefined });
+      if (!moved) click();
+    },
+    cancel: () => {
+      setState({ drag: undefined });
+      selectAll(selection);
+    },
+  });
+}
+/**
+ * The layers a rectangle means. A container that surrounds the rectangle is what it was drawn in,
+ * so its children count. The outermost layer is like a frame and only counts when enclosed.
+ */
+function layersIn(rect: Rect) {
+  const { layers } = getState().model;
+  const rects = new Map(
+    layers.flatMap((l): [string, Rect][] => {
+      const node = nodeOf(l.id);
+      const r = node && rectOf(node);
+      return r && (r.width || r.height) ? [[l.id, r]] : [];
+    }),
+  );
+  const touched = (list: readonly Layer[]): string[] =>
+    list.flatMap((l) => {
+      const box = rects.get(l.id);
+      if (!box || !overlaps(box, rect)) return [];
+      const children = childrenOf(layers, l.id);
+      const open = contains(box, rect) || (!l.depth && !contains(rect, box));
+      return open && children.length ? touched(children) : [l.id];
+    });
+  return touched(layers.filter((l) => !l.depth));
+}
+
+/** Arrow keys reorder along the parent's direction, or offset every selected LayerItem. */
 export function nudge(layer: Layer, dx: number, dy: number, large: boolean) {
   // Places are relative to what is there, so wait until a cancelled drag is gone.
   const wait = cancelling();
@@ -344,7 +620,10 @@ export function nudge(layer: Layer, dx: number, dy: number, large: boolean) {
     });
     return;
   }
-  if (layer.name === "LayerItem") {
+  const chosen = getState().selection.flatMap(
+    (id) => layerById(getState(), id) ?? [],
+  );
+  const offset = (layer: Layer): [string, Record<string, number>] => {
     const step = large ? 10 : 1;
     const anchor = String(fieldOf(layer, "anchor")?.value ?? "top-left");
     const next: Record<string, number> = {};
@@ -354,12 +633,23 @@ export function nudge(layer: Layer, dx: number, dy: number, large: boolean) {
     };
     add("x", anchor.endsWith("right") ? -dx : dx);
     add("y", anchor.startsWith("bottom") ? -dy : dy);
-    return void setProps(layer.id, next);
-  }
+    return [layer.id, next];
+  };
+  if (chosen.length && chosen.every((l) => l.name === "LayerItem"))
+    return void setEach(chosen.map(offset));
   const parent = nodeOf(layer.id)?.parentElement;
   if (!parent) return;
   const along = flowAxis(parent) === "x" ? dx : dy;
-  if (along) shiftLayer(layer, along);
+  if (along) shiftSelection(along < 0 ? -1 : 1);
+}
+/** Move the selected siblings one place towards the start or the end of their container. */
+export function shiftSelection(by: 1 | -1) {
+  const { selection, model } = getState();
+  const layer = layerById(getState(), selection[0] ?? "");
+  if (selection.length === 1 && layer) return shiftLayer(layer, by);
+  const commands = shiftCommands(model.layers, selection, by);
+  if (commands.length)
+    void run(commands, { summary: `Move ${selection.length} layers` });
 }
 /** Move a layer one place among its siblings. */
 export function shiftLayer(layer: Layer, by: number) {
@@ -397,6 +687,7 @@ export function insertTarget(name = "Text") {
     layer = parentOf(layers, layer.id)!;
   return layer as Layer | undefined;
 }
+/** Insert next to the selection. */
 export function insertAtSelection(name: string) {
   const target = insertTarget(name);
   if (!target) {

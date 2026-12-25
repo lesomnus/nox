@@ -1,12 +1,20 @@
-import type { PointerEvent } from "react";
+import type { CSSProperties, PointerEvent } from "react";
 import type { Layer } from "../../../../tooling/catalog";
+import { search } from "../palette/components";
+import { fits, isInline } from "../state/nesting";
 import {
+  current,
+  getState,
   nameOf,
   labelOfItem,
   layerById,
+  layersOf,
+  openInsert,
   select,
-  setState,
+  setFrame,
+  setFrames,
   useStudio,
+  type Guide,
   type Rect,
 } from "../state/store";
 import {
@@ -22,6 +30,7 @@ import {
 import {
   editable,
   fieldOf,
+  slotAt,
   startResize,
   startSpacing,
   type Edge,
@@ -29,8 +38,16 @@ import {
 import { startGesture } from "./gesture";
 import { pickAt } from "./pick";
 import { carriedSlot } from "./preview";
-import { spacingRegions } from "./spacing";
+import { Rulers } from "./rulers";
+import {
+  flowAxis,
+  flowChildren,
+  flowLine,
+  flowLines,
+  spacingRegions,
+} from "./spacing";
 import { TextEditor } from "./text-editor";
+import { frameStarts, selectionRect } from "./view";
 
 /** Overlays are laid out in screen pixels so strokes stay sharp at any zoom. */
 function useScreenRect() {
@@ -197,35 +214,165 @@ function Distances({ from, to }: { from: Rect; to: Rect }) {
   );
 }
 
-function FrameChrome() {
-  const { x, y, zoom } = useStudio((s) => s.view);
-  const width = useStudio((s) => s.frameWidth);
-  const file = useStudio((s) => s.model.file);
-  const none = useStudio((s) => !s.selected);
-  const height = dom.art?.offsetHeight ?? 0;
-  const resize = (next: number) =>
-    setState({ frameWidth: Math.max(160, Math.min(2560, Math.round(next))) });
+const guideRect = ({ axis, at, start, end }: Guide): Rect =>
+  axis === "x"
+    ? { x: at, y: start, width: 0, height: end - start }
+    : { x: start, y: at, width: end - start, height: 0 };
+/** What the dragged thing lines up with, and other places of the same size. */
+function Guides({ guides, equal }: { guides?: Guide[]; equal?: Rect[] }) {
+  const place = useScreenRect();
   return (
     <>
+      {equal?.map((rect, i) => (
+        <div key={`e${i}`} className="equal" style={place(rect)} />
+      ))}
+      {guides?.map((guide, i) => (
+        <div
+          key={i}
+          className="distance guide"
+          data-axis={guide.axis === "x" ? "y" : "x"}
+          style={place(guideRect(guide))}
+        >
+          {guide.label && <span>{guide.label}</span>}
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Buttons between the children of a container, and one inside a container without any. */
+function InsertButtons({ layer }: { layer: Layer }) {
+  const place = useScreenRect();
+  const layers = useStudio(layersOf);
+  const node = nodeOf(layer.id);
+  if (!node || isInline(layer) || !layer.container) return null;
+  if (!search("").some(({ name }) => fits(layers, layer, name))) return null;
+  const children = flowChildren(node);
+  const box = rectOf(node);
+  if (!node.childNodes.length) {
+    const { left, top, width, height } = place(box);
+    return (
       <button
         type="button"
-        className="frame-label"
-        aria-label={`Select frame ${nameOf(file)}`}
-        aria-pressed={none}
-        style={{ left: x, top: y - 26, maxWidth: Math.max(80, width * zoom) }}
+        className="insert-empty"
+        aria-label={`Add to empty ${layer.name}`}
+        style={{ left: left + width / 2, top: top + height / 2 }}
         onPointerDown={(e) => e.stopPropagation()}
-        onClick={() => select("")}
+        onClick={() => openInsert({ parent: layer.id })}
       >
-        <span>{nameOf(file).replace(/\.tsx$/, "")}</span>
-        <span className="frame-size">
-          {width} × {height}
-        </span>
+        + Add
       </button>
+    );
+  }
+  const axis = flowAxis(node);
+  const rects = children.map((c) => c.rect);
+  // Between the rows of a grid or of wrapped children there is no single place for a line.
+  if (!rects.length || flowLines(rects, axis).length > 1) return null;
+  const nodes = children.map((c) => c.node);
+  const outer = place(box);
+  return [...rects, undefined].map((_, position) => {
+    const line = place(flowLine(node, rects, axis, position));
+    const x = axis === "x";
+    // Outside the container, where neither handles nor spacing are.
+    const from = x ? outer.top - 13 : outer.left - 13;
+    const length = x
+      ? line.top + line.height - from
+      : line.left + line.width - from;
+    return (
+      <button
+        key={position}
+        type="button"
+        tabIndex={-1}
+        className="insert-slot"
+        data-axis={axis}
+        aria-label={`Insert into ${layer.name} at position ${position + 1}`}
+        title="Insert here"
+        style={
+          {
+            ...(x
+              ? { left: line.left, top: from }
+              : { left: from, top: line.top }),
+            "--length": `${length}px`,
+          } as CSSProperties
+        }
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={() =>
+          openInsert({
+            parent: layer.id,
+            index: slotAt(layer, nodes, position),
+          })
+        }
+      >
+        <span>+</span>
+      </button>
+    );
+  });
+}
+
+function FrameChrome({ index, start }: { index: number; start: number }) {
+  const { x: left, y, zoom } = useStudio((s) => s.view);
+  const x = left + start * zoom;
+  const width = useStudio((s) => s.frames[index]);
+  const several = useStudio((s) => s.frames.length > 1);
+  const active = useStudio((s) => s.frame === index);
+  const file = useStudio((s) => s.model.file);
+  const none = useStudio((s) => !s.selected);
+  const height = dom.arts[index]?.offsetHeight ?? 0;
+  const which = several ? ` at ${width}` : "";
+  const resize = (next: number) => {
+    const width = Math.max(160, Math.min(2560, Math.round(next)));
+    setFrames(
+      getState().frames.map((w, i) => (i === index ? width : w)),
+      index,
+    );
+  };
+  return (
+    <>
+      <div
+        className="frame-title"
+        data-active={several && active}
+        style={{ left: x, top: y - 26, maxWidth: Math.max(80, width * zoom) }}
+      >
+        <button
+          type="button"
+          className="frame-label"
+          aria-label={`Select frame ${nameOf(file)}${which}`}
+          aria-pressed={none && active}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => {
+            setFrame(index);
+            select("");
+          }}
+        >
+          <span>{nameOf(file).replace(/\.tsx$/, "")}</span>
+          <span className="frame-size">
+            {width} × {height}
+          </span>
+        </button>
+        {several && (
+          <button
+            type="button"
+            className="frame-close"
+            aria-label={`Close frame at ${width}`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => {
+              const { frames, frame } = getState();
+              const next = frames.filter((_, i) => i !== index);
+              setFrames(
+                next,
+                Math.min(frame - (index < frame ? 1 : 0), next.length - 1),
+              );
+            }}
+          >
+            ×
+          </button>
+        )}
+      </div>
       <div
         role="separator"
         tabIndex={0}
         aria-orientation="vertical"
-        aria-label="Resize frame"
+        aria-label={`Resize frame${which}`}
         aria-valuemin={160}
         aria-valuemax={2560}
         aria-valuenow={width}
@@ -245,11 +392,31 @@ function FrameChrome() {
             cursor: "ew-resize",
             move: (_, dx) => resize(width + dx / zoom),
             end: () => {},
-            cancel: () => setState({ frameWidth: width }),
+            cancel: () => resize(width),
           });
         }}
       />
     </>
+  );
+}
+
+/** The same elements in the other frames. */
+function Echoes() {
+  const place = useScreenRect();
+  const frame = useStudio((s) => s.frame);
+  const selection = useStudio((s) => s.selection);
+  return dom.arts.flatMap((art, i) =>
+    i === frame || !art?.isConnected
+      ? []
+      : selection.flatMap((id) =>
+          nodesOf(id, art).map((node, j) => (
+            <div
+              key={`${i} ${id} ${j}`}
+              className="twin echo"
+              style={place(rectOf(node))}
+            />
+          )),
+        ),
   );
 }
 
@@ -258,18 +425,29 @@ export function Overlay({ alt }: { alt: boolean }) {
   const place = useScreenRect();
   const design = useStudio((s) => s.mode === "design");
   const selected = useStudio((s) => layerById(s, s.selected));
+  const selection = useStudio((s) => s.selection);
   const instance = useStudio((s) => s.instance);
   const hovered = useStudio((s) => layerById(s, s.hovered));
   const drag = useStudio((s) => s.drag);
   const editing = useStudio((s) => s.editing);
+  const frames = useStudio((s) => s.frames);
+  useStudio((s) => s.frame);
   // New screens arrive with new elements.
   useStudio((s) => s.screen);
+  const several = selection.length > 1;
   const copies = selected ? nodesOf(selected.id) : [];
   const node = copies[instance] ?? copies[0];
-  const box = node && rectOf(node);
+  const box = several ? selectionRect() : node && rectOf(node);
   const over =
-    hovered && hovered !== selected && !drag ? nodeOf(hovered.id) : undefined;
-  const target = drag && drag.kind !== "value" ? drag.parent : undefined;
+    hovered && !selection.includes(hovered.id) && !drag
+      ? nodeOf(hovered.id)
+      : undefined;
+  const target =
+    drag?.kind === "insert"
+      ? drag.parent
+      : drag?.kind === "move" && drag.parent
+        ? current(drag.parent, drag.at)
+        : undefined;
   const dragged =
     drag?.kind === "insert"
       ? labelOfItem(drag.name)
@@ -280,37 +458,34 @@ export function Overlay({ alt }: { alt: boolean }) {
   const parent = useStudio((s) => (target ? layerById(s, target) : undefined));
   const container = target ? nodeOf(target) : undefined;
   const moving = drag?.kind === "move";
-  const slot = moving ? carriedSlot() : undefined;
-  const line = drag && drag.kind !== "value" ? drag.line : undefined;
+  const slot = moving ? (carriedSlot() ?? box) : undefined;
+  const line = drag?.kind === "insert" ? drag.line : undefined;
+  const starts = frameStarts(frames);
+  const plain = !alt && !drag && !editing;
   return (
     <div className="overlay">
-      <FrameChrome />
+      {frames.map((_, index) => (
+        <FrameChrome key={index} index={index} start={starts[index]} />
+      ))}
       {design && (
         <>
-          {selected && node && box && !moving && editing !== selected.id && (
+          {frames.length > 1 && <Echoes />}
+          {several && box && !moving && (
             <>
-              {copies
-                .filter((copy) => copy !== node)
-                .map((copy, index) => (
-                  <div
-                    key={index}
-                    className="twin"
-                    style={place(rectOf(copy))}
-                  />
-                ))}
-              {!alt && drag?.kind !== "insert" && (
-                <Spacing layer={selected} node={node} />
-              )}
-              <div
-                className="selection"
-                data-layer={selected.name}
-                data-locked={selected.fields.some(
-                  (f) => f.locked === "Shared expression",
-                )}
-                style={place(box)}
-              >
-                <Handles layer={selected} />
-                {!(alt && over) && (
+              {selection.map((id) => {
+                const node = nodeOf(id);
+                return (
+                  node && (
+                    <div
+                      key={id}
+                      className="member"
+                      style={place(rectOf(node))}
+                    />
+                  )
+                );
+              })}
+              <div className="selection" data-group="true" style={place(box)}>
+                {drag?.kind !== "marquee" && (
                   <span className="size-badge">
                     {Math.round(box.width)} × {Math.round(box.height)}
                   </span>
@@ -318,6 +493,43 @@ export function Overlay({ alt }: { alt: boolean }) {
               </div>
             </>
           )}
+          {selected &&
+            node &&
+            box &&
+            !several &&
+            !moving &&
+            editing !== selected.id && (
+              <>
+                {copies
+                  .filter((copy) => copy !== node)
+                  .map((copy, index) => (
+                    <div
+                      key={index}
+                      className="twin"
+                      style={place(rectOf(copy))}
+                    />
+                  ))}
+                {!alt && drag?.kind !== "insert" && (
+                  <Spacing layer={selected} node={node} />
+                )}
+                <div
+                  className="selection"
+                  data-layer={selected.name}
+                  data-locked={selected.fields.some(
+                    (f) => f.locked === "Shared expression",
+                  )}
+                  style={place(box)}
+                >
+                  <Handles layer={selected} />
+                  {!(alt && over) && (
+                    <span className="size-badge">
+                      {Math.round(box.width)} × {Math.round(box.height)}
+                    </span>
+                  )}
+                </div>
+                {plain && <InsertButtons layer={selected} />}
+              </>
+            )}
           {over && hovered && alt && box ? (
             <Distances from={box} to={rectOf(over)} />
           ) : (
@@ -335,13 +547,12 @@ export function Overlay({ alt }: { alt: boolean }) {
               style={place(rectOf(container))}
             >
               <span className="name-tag">
-                {reason ?? `${dragged} → ${parent?.name}`}
+                {reason ??
+                  `${drag?.kind === "move" && drag.copy ? "Copy " : ""}${dragged} → ${parent?.name}`}
               </span>
             </div>
           )}
-          {slot && !container && (
-            <div className="drop-slot" style={place(slot)} />
-          )}
+          {slot && <div className="drop-slot" style={place(slot)} />}
           {line && (
             <div
               className="drop-line"
@@ -349,9 +560,16 @@ export function Overlay({ alt }: { alt: boolean }) {
               style={place(line)}
             />
           )}
+          {drag?.kind === "value" && (
+            <Guides guides={drag.guides} equal={drag.equal} />
+          )}
+          {drag?.kind === "marquee" && (
+            <div className="marquee" style={place(drag.rect)} />
+          )}
           {editing && <TextEditor key={editing} id={editing} />}
         </>
       )}
+      <Rulers />
     </div>
   );
 }
