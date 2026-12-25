@@ -67,7 +67,7 @@ async fn one_drag_is_one_undo_step() {
     assert_eq!(server.text("card.tsx"), changed);
     let entry = &done["entry"];
     assert_eq!(
-        events.wait("history.changed").await["history"]["undo"],
+        events.wait("history.changed").await["history"]["undo"][&human.session],
         *entry
     );
 
@@ -119,6 +119,8 @@ async fn an_ai_task_over_several_files_is_one_undo_step() {
     // The file that did not change is not part of the entry.
     assert_eq!(entry["documents"].as_array().unwrap().len(), 2);
 
+    // The approver undoes it, not some other window.
+    assert_eq!(entry["owner"], human.session);
     let held = leases(&human, &[&a, &b]).await;
     assert_eq!(ai.err("history.undo", held.clone()).await, "forbidden");
     for _ in 0..3 {
@@ -166,7 +168,13 @@ async fn undo_needs_every_lease_and_no_open_task() {
     assert_eq!(reply["error"]["code"], "lease_required");
     let needed = reply["error"]["details"]["documents"].as_array().unwrap();
     assert_eq!(needed.len(), 2);
-    assert_eq!(other.err("history.undo", stale.clone()).await, "lease_held");
+    assert_eq!(
+        other.err("history.undo", stale.clone()).await,
+        "history_empty"
+    );
+    let mut named = stale.clone();
+    named["entry"] = history(&human).await["entries"][0]["id"].clone();
+    assert_eq!(other.err("history.undo", named).await, "lease_held");
     human.ok("lease.release", stale.clone()).await;
     let held = leases(&human, &[&a, &b]).await;
     assert_eq!(human.err("history.undo", stale).await, "lease_stale");
@@ -235,7 +243,7 @@ async fn a_new_change_ends_the_redo_branch_of_its_files() {
     for _ in 0..3 {
         human.ok("history.undo", held.clone()).await;
     }
-    assert_eq!(history(&human).await["undo"], Value::Null);
+    assert_eq!(history(&human).await["undo"], json!({}));
     change(&human, &[(&a, "x")]).await;
     // The entry of a and b is gone, and so is the one that built on its b. c is unrelated.
     let left = history(&human).await;
@@ -300,6 +308,136 @@ async fn history_has_a_limit() {
     );
     human.ok("history.undo", held).await;
     assert_eq!(server.text("a.tsx"), "a2");
+}
+
+const SCREEN: &str = r#"import { Box, Button, Stack, Text } from "@lesomnus/nox";
+export default function Screen() {
+  return (
+    <Stack gap={8}>
+      <Box padding={4}>
+        <Text>one</Text>
+      </Box>
+      <Button size="small">two</Button>
+    </Stack>
+  );
+}
+"#;
+
+/// Saves the document with one piece of text replaced, and gives the file back.
+async fn replace(client: &Client, document: &Document, from: &str, to: &str) -> Value {
+    let now = client.read(&document.id).await;
+    assert_eq!(now.source.matches(from).count(), 1, "{from}");
+    let done = client.save(&now, &now.source.replace(from, to)).await;
+    release(client, document).await;
+    done["entry"].clone()
+}
+
+async fn release(client: &Client, document: &Document) {
+    let held = leases(client, &[document]).await;
+    client.ok("lease.release", held).await;
+}
+
+/// Undoes or redoes, and gives the file back.
+async fn step(client: &Client, op: &str, document: &Document, extra: Value) -> Value {
+    let mut params = leases(client, &[document]).await;
+    for (name, value) in extra.as_object().unwrap() {
+        params[name] = value.clone();
+    }
+    let reply = client.call(op, params).await;
+    release(client, document).await;
+    reply
+}
+
+#[tokio::test]
+async fn a_session_undoes_only_its_own_entries() {
+    let server = Server::tsx(&[("s.tsx", SCREEN)]).await;
+    let (x, y) = (server.client("human").await, server.client("human").await);
+    let s = x.open("s.tsx").await;
+    let gap = replace(&x, &s, "gap={8}", "gap={16}").await;
+    let size = replace(&y, &s, "small", "large").await;
+    let next = history(&x).await["undo"].clone();
+    assert_eq!(next, json!({ &x.session: gap, &y.session: size }));
+
+    let text = || server.text("s.tsx");
+    let undone = step(&x, "history.undo", &s, json!({})).await;
+    assert_eq!(undone["result"]["entry"]["id"], gap, "{undone}");
+    assert_eq!(text(), SCREEN.replace("small", "large"));
+    let again = step(&x, "history.undo", &s, json!({})).await;
+    assert_eq!(again["error"]["code"], "history_empty");
+
+    // The change of the other one goes away under what can be redone.
+    step(&y, "history.undo", &s, json!({})).await;
+    assert_eq!(text(), SCREEN);
+    step(&x, "history.redo", &s, json!({})).await;
+    assert_eq!(text(), SCREEN.replace("gap={8}", "gap={16}"));
+    // A new change of the other one does not end the redo branch of this one.
+    step(&x, "history.undo", &s, json!({})).await;
+    replace(&y, &s, "padding={4}", "padding={2}").await;
+    let redone = step(&x, "history.redo", &s, json!({})).await;
+    assert_eq!(redone["ok"], true, "{redone}");
+    assert!(text().contains("gap={16}") && text().contains("padding={2}"));
+}
+
+#[tokio::test]
+async fn undo_asks_before_it_touches_a_layer_that_somebody_else_changed() {
+    let server = Server::tsx(&[("s.tsx", SCREEN)]).await;
+    let (x, y) = (server.client("human").await, server.client("human").await);
+    let s = x.open("s.tsx").await;
+    replace(&x, &s, "padding={4}", "padding={4} width=\"fill\"").await;
+    replace(&y, &s, "padding={4}", "padding={2}").await;
+    let after = server.text("s.tsx");
+    let refused = step(&x, "history.undo", &s, json!({})).await;
+    assert_eq!(refused["error"]["code"], "history_conflict");
+    assert_eq!(refused["error"]["details"]["force"], true, "{refused}");
+    assert_eq!(refused["error"]["details"]["others"], json!(["test 2"]));
+    assert_eq!(server.text("s.tsx"), after);
+    let forced = step(&x, "history.undo", &s, json!({ "force": true })).await;
+    assert_eq!(forced["ok"], true, "{forced}");
+    assert_eq!(
+        server.text("s.tsx"),
+        SCREEN.replace("padding={4}", "padding={2}")
+    );
+}
+
+#[tokio::test]
+async fn undo_never_loses_the_work_of_somebody_else() {
+    let server = Server::tsx(&[("s.tsx", SCREEN)]).await;
+    let (x, y) = (server.client("human").await, server.client("human").await);
+    let s = x.open("s.tsx").await;
+    // The same value, and work inside of what would go away.
+    let import = "Text } from";
+    for (from, to, theirs, instead) in [
+        ("gap={8}", "gap={16}", "gap={16}", "gap={24}"),
+        (
+            "</Button>\n",
+            "</Button>\n      <Stack><Text>new</Text></Stack>\n",
+            "new",
+            "newer",
+        ),
+        // The import is needed by what the other one added.
+        (
+            import,
+            "Text, Grid } from",
+            "</Box>\n",
+            "</Box>\n      <Grid />\n",
+        ),
+    ] {
+        replace(&x, &s, from, to).await;
+        replace(&y, &s, theirs, instead).await;
+        let after = server.text("s.tsx");
+        for force in [false, true] {
+            let refused = step(&x, "history.undo", &s, json!({ "force": force })).await;
+            assert_eq!(refused["error"]["code"], "history_conflict", "{refused}");
+            assert_eq!(refused["error"]["details"]["force"], false, "{refused}");
+        }
+        assert_eq!(server.text("s.tsx"), after);
+        // Their own undo is fine, and then so is this one.
+        for client in [&y, &x] {
+            let undone = step(client, "history.undo", &s, json!({})).await;
+            assert_eq!(undone["ok"], true, "{undone}");
+        }
+        assert_eq!(server.text("s.tsx"), SCREEN);
+    }
 }
 
 /// Documents in the order the server writes them.

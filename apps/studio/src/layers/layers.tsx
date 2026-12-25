@@ -33,6 +33,7 @@ import {
   toggleSelected,
   useStudio,
 } from "../state/store";
+import { colorOf, useOthers, type Other } from "../state/others";
 import type { NodeCommand } from "../../../../tooling/catalog";
 import { moveCommands } from "../state/arrange";
 import { fits } from "../state/nesting";
@@ -61,6 +62,19 @@ function Badges({ layer }: { layer: Layer }) {
     </span>
   );
 }
+
+/** Who else has selected this layer. */
+const Visitors = ({ others }: { others: Other[] }) =>
+  others.map((other) => (
+    <span
+      key={other.id}
+      className="layer-visitor"
+      role="img"
+      aria-label={`Selected by ${other.label}`}
+      title={`Selected by ${other.label}`}
+      style={{ background: colorOf(other) }}
+    />
+  ));
 
 /** A place between or inside rows, for an element that changes its container. */
 type Nest = {
@@ -94,6 +108,7 @@ export function Layers() {
   const inserting = useStudio((s) =>
     s.drag?.kind === "insert" ? s.drag : undefined,
   );
+  const others = useOthers();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState("");
   const [over, setOver] = useState<string>();
@@ -502,6 +517,7 @@ export function Layers() {
                   <span className="layer-name">{l.name}</span>
                   <span className="layer-text">{contentOf(l)}</span>
                   <Badges layer={l} />
+                  <Visitors others={others.filter((o) => o.layer === l.id)} />
                 </div>
                 <div
                   aria-hidden="true"

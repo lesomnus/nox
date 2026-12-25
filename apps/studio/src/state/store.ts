@@ -142,7 +142,7 @@ export function setState(patch: Partial<StudioState>) {
     persist(before);
   for (const notify of listeners) notify();
 }
-const subscribe = (notify: () => void) => {
+export const subscribe = (notify: () => void) => {
   listeners.add(notify);
   return () => void listeners.delete(notify);
 };
@@ -525,6 +525,11 @@ export function run(
 // Edits that are still being saved can be undone as well. The session waits for them.
 export const undo = () =>
   canUndo(state) ? finish(session.undo(), here()) : undefined;
+/** Do what the edit server refused because somebody else changed the same layers since. */
+export function undoAnyway() {
+  const { anyway } = state.edit.error ?? {};
+  if (anyway) return finish(session[anyway.op](anyway.entry), here());
+}
 export const redo = () =>
   canRedo(state) || state.edit.busy
     ? finish(session.redo(), here())

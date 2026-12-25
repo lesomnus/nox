@@ -43,11 +43,15 @@ export type Edit = { document: string; revision: string } & (
 /** What a node is called after an edit. `to` is null when it is gone. */
 export type NodeRemap = { from: string; to: string | null };
 
-export type SessionKind = "human" | "ai";
+/** A `tool` serves the others, such as the development server. Nobody needs to see it. */
+export type SessionKind = "human" | "ai" | "tool";
 export type Session = {
   id: string;
   kind: SessionKind;
+  /** Different from those of all other open sessions. */
   label: string;
+  /** From 0 to 7. */
+  color: number;
   connected: boolean;
 };
 export type ServerDocument = {
@@ -205,6 +209,8 @@ export type HistoryEntry = {
   summary: string;
   task: string | null;
   actor: string;
+  /** The session that undoes it: the actor, or the approver of an AI session. */
+  owner: string;
   by: Author;
   at: number;
   undone: boolean;
@@ -216,8 +222,9 @@ export type HistoryEntry = {
 };
 export type History = {
   entries: HistoryEntry[];
-  undo: string | null;
-  redo: string | null;
+  /** The next entry of each session that has one. */
+  undo: Record<string, string>;
+  redo: Record<string, string>;
 };
 export type Diagnostic = { message: string; line?: number; column?: number };
 export type Stage = "transform" | "render";
@@ -289,7 +296,13 @@ export type ServerMessage =
 
 type Revisions = { document: string; revision: string }[];
 type Travel = {
-  params: { leases: LeaseGrant[]; document?: string; entry?: string };
+  params: {
+    leases: LeaseGrant[];
+    document?: string;
+    entry?: string;
+    /** Also if somebody else changed the same nodes since. */
+    force?: boolean;
+  };
   result: { entry: HistoryEntry; documents: Revisions };
 };
 type None = Record<string, never>;

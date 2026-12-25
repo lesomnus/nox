@@ -34,6 +34,9 @@ pub struct Settings {
     pub state_dir: PathBuf,
     /// How long a session without an event stream may stay silent.
     pub session_ttl: u64,
+    /// How long a session may be without its event stream before it loses what it holds. A reload
+    /// takes less.
+    pub away_grace: u64,
     /// The lease duration unless a request names one.
     pub lease_ttl: u64,
     /// How long a file may be gone before it counts as deleted.
@@ -67,6 +70,7 @@ impl Settings {
             state_dir: root.join(STATE_DIR),
             root,
             session_ttl: 5 * 60_000,
+            away_grace: 1_200,
             lease_ttl: 60_000,
             missing_grace: 300,
             poll_every: 2_000,
@@ -282,6 +286,7 @@ impl Core {
             return;
         };
         session.connections = session.connections.saturating_add_signed(change);
+        session.streamed |= change > 0;
         session.last_seen = now;
         let view = session.view();
         self.emit("session.changed", json!({ "session": view }));
@@ -311,6 +316,9 @@ impl Core {
         let now = self.clock.now();
         for id in self.sessions.lapsed(now, self.settings.session_ttl) {
             self.end_session(&id, "expired");
+        }
+        for id in self.sessions.away(now, self.settings.away_grace) {
+            self.release_all(&id, "disconnected");
         }
         self.expire_leases();
         self.settle_missing();
@@ -540,6 +548,7 @@ impl Core {
             "Save".into(),
             None,
             actor.clone(),
+            actor.id.clone(),
             Vec::new(),
             written,
         ));

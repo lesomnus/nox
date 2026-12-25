@@ -114,6 +114,12 @@
   flex: none;
   display: grid;
 }
+.layer-visitor {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
 .layer-slot {
   border-radius: 5px;
   background: color-mix(in srgb, var(--studio-accent) 16%, transparent);

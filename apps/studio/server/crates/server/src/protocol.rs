@@ -106,6 +106,9 @@ pub struct Empty {}
 pub enum SessionKind {
     Human,
     Ai,
+    /// A program that serves the others, such as the development server. It reads and reports,
+    /// and nobody is told that it is there.
+    Tool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -467,14 +470,17 @@ pub struct HistoryRead {
     pub entry: String,
 }
 
-/// Without `entry`, the latest entry that can be undone or redone, optionally only among those
-/// that changed `document`.
+/// Without `entry`, the latest entry of the caller that can be undone or redone, optionally only
+/// among those that changed `document`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HistoryStep {
     pub entry: Option<String>,
     pub document: Option<String>,
     pub leases: Vec<LeaseGrant>,
+    /// Apply it although somebody else has changed the same nodes since.
+    #[serde(default)]
+    pub force: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]

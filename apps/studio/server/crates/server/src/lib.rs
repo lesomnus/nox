@@ -10,6 +10,7 @@ mod history;
 pub mod http;
 mod journal;
 mod leases;
+mod merge;
 mod preview;
 pub mod protocol;
 mod selection;

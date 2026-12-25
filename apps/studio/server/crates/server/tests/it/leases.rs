@@ -161,23 +161,33 @@ async fn a_lease_expires_unless_it_is_renewed() {
     }
 }
 
+/// Waits until everybody knows whether the session has an event stream.
+async fn connected(watcher: &mut Events, client: &Client, connected: bool) {
+    loop {
+        let session = watcher.wait("session.changed").await["session"].clone();
+        if session["id"] == client.session && session["connected"] == connected {
+            return;
+        }
+    }
+}
+
 #[tokio::test]
-async fn a_disconnected_owner_keeps_the_lease_only_until_it_expires() {
+async fn a_session_that_comes_back_at_once_keeps_its_lease() {
     let server = Server::start(&[("a.tsx", "a")]).await;
     let (x, y) = (server.client("human").await, server.client("human").await);
     let a = x.open("a.tsx").await;
+    let mut watcher = y.subscribe().await;
     let stream = x.subscribe().await;
     let token = x.acquire(&a.id).await;
-    let want = json!({ "documents": [a.id] });
     drop(stream);
-
-    // Reconnecting in time continues with the same lease.
-    server.clock.advance(50_000);
-    assert_eq!(y.err("lease.acquire", want.clone()).await, "lease_held");
+    connected(&mut watcher, &x, false).await;
+    server.clock.advance(1_000);
+    server.studio.tick();
     let stream = x.subscribe().await;
     assert_eq!(stream.snapshot["state"]["leases"][0]["token"], token);
-    assert_eq!(stream.snapshot["state"]["leases"][0]["expiresInMs"], 10_000);
-    assert_eq!(x.acquire(&a.id).await, token);
+    server.clock.advance(10_000);
+    server.studio.tick();
+    assert_eq!(x.owner(&a).await.as_ref(), Some(&x.session));
 
     // An open stream alone does not renew.
     server.clock.advance(60_000);
@@ -186,8 +196,89 @@ async fn a_disconnected_owner_keeps_the_lease_only_until_it_expires() {
         x.err("document.save", save(&a, token, "late")).await,
         "lease_held"
     );
-    y.ok("session.close", json!({})).await;
+}
+
+#[tokio::test]
+async fn a_session_that_goes_away_frees_its_files_and_discards_its_drag() {
+    let server = Server::start(&[("a.tsx", "a"), ("b.tsx", "b")]).await;
+    let (x, y) = (server.client("human").await, server.client("human").await);
+    let (a, b) = (x.open("a.tsx").await, x.open("b.tsx").await);
+    let mut watcher = y.subscribe().await;
+    let stream = x.subscribe().await;
+    let task = begin(&x, &x, &[&a]).await;
+    x.batch(&task, json!([set(&a, "a", "dragged")])).await;
+    x.acquire(&b.id).await;
+    drop(stream);
+    connected(&mut watcher, &x, false).await;
+    server.clock.advance(1_200);
+    server.studio.tick();
+    let mut free = Vec::new();
+    for _ in 0..2 {
+        let change = watcher.wait("lease.changed").await;
+        assert_eq!(change["reason"], "disconnected");
+        assert_eq!(change["lease"], Value::Null);
+        free.push(change["document"].as_str().unwrap().to_owned());
+    }
+    free.sort();
+    let mut both = vec![a.id.clone(), b.id.clone()];
+    both.sort();
+    assert_eq!(free, both);
+    y.acquire(&a.id).await;
+    assert_eq!(server.text("a.tsx"), "a");
+    assert_eq!(
+        x.err("task.preview", json!({ "task": task })).await,
+        "task_closed"
+    );
+    // The session itself goes on, for a tab that slept.
+    x.acquire(&b.id).await;
+}
+
+#[tokio::test]
+async fn a_client_without_a_stream_keeps_its_lease() {
+    let server = Server::start(&[("a.tsx", "a")]).await;
+    let x = server.client("human").await;
+    let a = x.open("a.tsx").await;
     x.acquire(&a.id).await;
+    server.clock.advance(50_000);
+    server.studio.tick();
+    assert_eq!(x.owner(&a).await.as_ref(), Some(&x.session));
+}
+
+#[tokio::test]
+async fn sessions_have_distinct_names_and_colors() {
+    let server = Server::start(&[("a.tsx", "a")]).await;
+    let x = server.client("human").await;
+    let mut seen = Vec::new();
+    for (kind, label) in [
+        ("human", "Window 1"),
+        ("human", "Window 1"),
+        ("human", ""),
+        ("ai", "Claude 5"),
+        ("ai", "Claude 5"),
+    ] {
+        let params = json!({ "kind": kind, "label": label });
+        let session = x.ok("session.open", params).await["session"].clone();
+        seen.push((
+            session["label"].as_str().unwrap().to_owned(),
+            session["color"].as_u64().unwrap(),
+        ));
+    }
+    let labels: Vec<_> = seen.iter().map(|s| s.0.as_str()).collect();
+    assert_eq!(
+        labels,
+        ["Window 1", "Window 2", "Window", "Claude 5", "Claude 5 (2)"]
+    );
+    let colors: std::collections::BTreeSet<_> = seen.iter().map(|s| s.1).collect();
+    assert_eq!(colors.len(), 5);
+}
+
+#[tokio::test]
+async fn a_tool_session_reads_and_never_edits() {
+    let server = Server::start(&[("a.tsx", "a")]).await;
+    let tool = server.client("tool").await;
+    let a = tool.open("a.tsx").await;
+    let want = json!({ "documents": [a.id] });
+    assert_eq!(tool.err("lease.acquire", want).await, "forbidden");
 }
 
 #[tokio::test]

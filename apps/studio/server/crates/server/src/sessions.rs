@@ -1,6 +1,6 @@
 //! Client sessions and the stored responses that make requests idempotent.
 
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use serde_json::{Value, json};
 
@@ -10,9 +10,14 @@ pub struct Session {
     pub id: String,
     pub key: String,
     pub kind: SessionKind,
+    /// Different from the labels of all other open sessions.
     pub label: String,
+    /// Which of the client's colors marks what this session does.
+    pub color: usize,
     pub last_seen: u64,
     pub connections: u32,
+    /// Whether it ever had an event stream.
+    pub streamed: bool,
 }
 
 impl Session {
@@ -21,10 +26,14 @@ impl Session {
             "id": self.id,
             "kind": self.kind,
             "label": self.label,
+            "color": self.color,
             "connected": self.connections > 0,
         })
     }
 }
+
+/// How many colors a client needs to tell sessions apart.
+const COLORS: usize = 8;
 
 #[derive(Default)]
 pub struct Sessions {
@@ -36,14 +45,65 @@ impl Sessions {
     pub fn open(&mut self, key: String, kind: SessionKind, label: String, now: u64) -> &Session {
         self.next += 1;
         let id = format!("s-{}", self.next);
+        let label = self.distinct(kind, label);
+        // Nobody looks at the color of a tool.
+        let color = match kind {
+            SessionKind::Tool => 0,
+            _ => self.free_color(),
+        };
         self.by_id.entry(id.clone()).or_insert(Session {
             id,
             key,
             kind,
             label,
+            color,
             last_seen: now,
             connections: 0,
+            streamed: false,
         })
+    }
+
+    /// The label, or one like it that no open session has. Windows count on; the name of an agent
+    /// can end with a number of its own.
+    fn distinct(&self, kind: SessionKind, label: String) -> String {
+        let label = match (label.trim(), kind) {
+            ("", SessionKind::Human) => "Window".to_owned(),
+            ("", SessionKind::Ai) => "AI agent".to_owned(),
+            ("", SessionKind::Tool) => "Tool".to_owned(),
+            (label, _) => label.to_owned(),
+        };
+        let base = match (kind, label.rsplit_once(' ')) {
+            (SessionKind::Human, Some((base, end))) if end.parse::<u32>().is_ok() => base,
+            _ => &label,
+        };
+        let numbered = |number: usize| match kind {
+            SessionKind::Human => format!("{base} {number}"),
+            _ => format!("{label} ({number})"),
+        };
+        let mut free = true;
+        let mut taken = HashSet::new();
+        for session in self.by_id.values() {
+            free &= session.label != label;
+            let rest = session.label.strip_prefix(base).unwrap_or_default();
+            let digits = rest.trim_matches([' ', '(', ')']);
+            taken.extend(digits.parse::<usize>());
+        }
+        if free {
+            return label;
+        }
+        let number = (2..).find(|n| !taken.contains(n)).unwrap_or(2);
+        numbered(number)
+    }
+
+    fn free_color(&self) -> usize {
+        let mut used = [false; COLORS];
+        for session in self.by_id.values() {
+            if session.kind != SessionKind::Tool {
+                used[session.color % COLORS] = true;
+            }
+        }
+        let next = self.by_id.len() % COLORS;
+        used.iter().position(|used| !used).unwrap_or(next)
     }
 
     pub fn by_key(&mut self, key: &str) -> Option<&mut Session> {
@@ -72,6 +132,14 @@ impl Sessions {
             .values()
             .filter(|s| s.connections == 0 && now.saturating_sub(s.last_seen) >= ttl)
             .map(|s| s.id.clone())
+            .collect()
+    }
+
+    /// Sessions whose event streams have all ended and that have been silent for `grace` since.
+    pub fn away(&self, now: u64, grace: u64) -> Vec<String> {
+        self.lapsed(now, grace)
+            .into_iter()
+            .filter(|id| self.by_id.get(id).is_some_and(|s| s.streamed))
             .collect()
     }
 }

@@ -144,6 +144,29 @@
   background: var(--ui-hover);
   color: var(--ui-shade-237);
 }
+.people {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  white-space: nowrap;
+}
+.people li::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--person);
+}
+.people li[data-holds] {
+  color: var(--ui-shade-237);
+  font-weight: 600;
+}
 .save-state::before {
   content: "";
   display: inline-block;

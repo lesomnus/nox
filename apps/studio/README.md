@@ -22,7 +22,11 @@ Press `?` for every shortcut, or Ctrl/Cmd+/ to find any command, component or sc
 - **Use the app** — Hold Alt over the canvas to click and type in the app without leaving Design. Press P or Ctrl/Cmd+E for Preview, which hides the editor, and V to return. The app keeps its state while you edit, as with React Fast Refresh. It starts over if the file exports something besides components, or if the hooks of a component change.
 - **Problems** — If the file has a syntax error or the screen throws, the canvas keeps the last version that worked. The errors are listed with their lines, and a click opens the line in the Code panel.
 
-One drag is one undo step. Undo waits for an edit that is still being saved. If the file changes in another editor, Studio shows the new version, ends a drag and rejects an edit that started from the old one.
+One drag is one undo step. Undo waits for an edit that is still being saved, and takes back only what this window did, or an AI agent on its behalf. If another window changed the same layer since, Studio says so, and offers **Undo anyway** if both changes fit together.
+
+Windows are called Window 1, Window 2 and so on, and an AI session has the name of its agent and chat. While others are here, the status bar lists them with their colors. The one that is changing the file is bold, and a dot in Layers marks what each has selected. A window that closes in the middle of a drag gives the file back within 2 seconds.
+
+If the file changes in another editor, Studio shows the new version, ends a drag and rejects an edit that started from the old one.
 
 Zoom, frame widths, panel sizes and the selection are kept in this browser's localStorage. They are never written to the product.
 

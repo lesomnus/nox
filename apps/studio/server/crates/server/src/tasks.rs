@@ -1106,9 +1106,10 @@ impl Core {
             })
             .collect();
         let origin = json!({ "kind": "commit", "session": task.actor.id, "task": id });
-        let (summary, actor, commands) = (
+        let (summary, actor, owner, commands) = (
             task.summary.clone(),
             task.actor.clone(),
+            task.approver.clone(),
             task.commands.clone(),
         );
         let written = self.write(changes, origin)?;
@@ -1120,6 +1121,7 @@ impl Core {
             summary,
             Some(id.to_owned()),
             actor,
+            owner,
             commands,
             written,
         ));

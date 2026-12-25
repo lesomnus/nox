@@ -74,7 +74,7 @@ describe("state", () => {
         documents: [],
         leases: [],
         tasks: [],
-        history: { entries: [], undo: null, redo: null },
+        history: { entries: [], undo: {}, redo: {} },
         diagnostics: [],
         selections: [],
         policy: { execution: "ask" as const },

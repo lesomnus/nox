@@ -16,7 +16,12 @@ import {
 } from "./protocol";
 import { isActive, working } from "./state";
 
-export type Problem = { code: string; message: string };
+export type Problem = {
+  code: string;
+  message: string;
+  /** Somebody else changed the same nodes since. `undo(entry)` or `redo(entry)` does it anyway. */
+  anyway?: { op: "undo" | "redo"; entry: string };
+};
 export type EditResult = {
   /** The revision on disk after the edit. */
   revision: string;
@@ -146,6 +151,19 @@ const translated = (
   }
   return { ...command, id };
 };
+
+/** Whether two states tell the same. A model can be large, and its revision stands for it. */
+function alike(a: EditState, b: EditState) {
+  const { model, ...rest } = a;
+  const { model: before, ...others } = b;
+  return (
+    model.revision === before.revision &&
+    model.file === before.file &&
+    a.source === b.source &&
+    JSON.stringify({ ...rest, source: "" }) ===
+      JSON.stringify({ ...others, source: "" })
+  );
+}
 
 /** Edits one document the way a user interface does. */
 export class EditSession {
@@ -366,13 +384,17 @@ export class EditSession {
     };
   }
 
-  /** Takes back the latest step, after the edits that are still being saved. Without one, nothing. */
-  undo() {
-    return this.travel("history.undo");
+  /**
+   * Takes back the latest step of this session, after the edits that are still being saved.
+   * Without one, nothing. Pass the entry of a refusal to do it although somebody else changed the
+   * same nodes since.
+   */
+  undo(anyway?: string) {
+    return this.travel("undo", anyway);
   }
 
-  redo() {
-    return this.travel("history.redo");
+  redo(anyway?: string) {
+    return this.travel("redo", anyway);
   }
 
   /**
@@ -496,8 +518,13 @@ export class EditSession {
     const outside =
       code === "revision_conflict" ||
       (code === "task_closed" && changedOutside.has(String(details.reason)));
+    const { force, entry, op } = details;
+    const anyway =
+      code === "history_conflict" && force
+        ? { op: op as "undo" | "redo", entry: String(entry) }
+        : undefined;
     if (outside) this.conflict = { code, message: conflict().message };
-    else this.error = { code, message };
+    else this.error = { code, message, ...(anyway && { anyway }) };
   }
 
   private async perform(gesture: {
@@ -616,7 +643,8 @@ export class EditSession {
   }
 
   private async travel(
-    op: "history.undo" | "history.redo",
+    op: "undo" | "redo",
+    anyway?: string,
   ): Promise<EditResult> {
     this.conflict = this.error = null;
     return this.enqueue(async () => {
@@ -625,12 +653,17 @@ export class EditSession {
       // Asked again here, because the edits before this one in the queue are saved now.
       const possible = client.state!.history.entries.some(
         (e) =>
-          e.undone === (op === "history.redo") &&
+          e.owner === client.session &&
+          e.undone === (op === "redo") &&
           e.documents.some((d) => d.document === document),
       );
       if (!possible) return { revision: before ?? "", nodes: [] };
       const step = async (documents: string[]) =>
-        client.call(op, { document, leases: await this.acquire(documents) });
+        client.call(`history.${op}`, {
+          document,
+          leases: await this.acquire(documents),
+          ...(anyway && { entry: anyway, force: true }),
+        });
       const done = await step([document]).catch((e) => {
         // The step also changed other files.
         const { documents } = e instanceof StudioError ? e.details : {};
@@ -852,8 +885,10 @@ export class EditSession {
   private derive(shown: Shown): EditState {
     const { client, document } = this;
     const server = client.state!;
-    const entries = server.history.entries.filter((e) =>
-      e.documents.some((d) => d.document === document),
+    const entries = server.history.entries.filter(
+      (e) =>
+        e.owner === client.session &&
+        e.documents.some((d) => d.document === document),
     );
     const lease = server.leases[document];
     const current = working(server, document);
@@ -898,7 +933,7 @@ export class EditSession {
     // Keep the last model until the next one is there and has no syntax errors.
     const shown = latest && !latest.diagnostics.length ? latest : this.state;
     const next = this.derive({ ...shown, diagnostics: [] });
-    if (JSON.stringify(next) === JSON.stringify(this.state)) return;
+    if (this.state && alike(next, this.state)) return;
     this.state = next;
     for (const listener of [...this.subscribers]) listener();
   }

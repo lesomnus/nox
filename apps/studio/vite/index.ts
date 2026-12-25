@@ -54,6 +54,7 @@ export function noxStudio({
       // The address changes when the server is started again.
       url: () => server.current?.url ?? "http://127.0.0.1:0",
       token: () => server.current?.token ?? "",
+      kind: "tool",
       label: "Vite",
     });
     close = async () => {
