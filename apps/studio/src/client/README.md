@@ -47,7 +47,7 @@ The page imports the screen from `@screen`. While someone edits, that module is 
    onEscape: gesture.cancel();
    ```
 
-   `update` takes the position relative to the **start** of the gesture, with the IDs from the start. Call it as often as the pointer moves; positions that arrive faster than the server answers are skipped. An open gesture holds the lease, so do not leave one open while nothing moves.
+   `update` takes the position relative to the **start** of the gesture, with the IDs from the start. Call it as often as the pointer moves; positions that arrive faster than the server answers are skipped. With `drawn: true`, for a caller that draws the overlay itself, versions of the screen are made less often while the pointer moves. An open gesture holds the lease, so do not leave one open while nothing moves.
 
 6. **Keep the selection.** Node IDs are positions in one revision. `edit.resolve(id, from, to)` gives the ID in another revision, or null if the node is gone. `edit.connects(from, to)` is false if somebody else made the change. Edits also return `nodes`.
 
@@ -127,7 +127,7 @@ List `aiTasks(state)`. `task.by.label` is the agent and `task.summary` the reque
 
 ### History panel
 
-`state.history.entries` is oldest first. Each has `summary`, `by` (`kind` and `label`), `at`, `undone`, and `documents` with `path` and `changes`, which can be null. `describeChanges` works here too. `history.undo` and `history.redo` name the next entry in each direction. `readHistory(client, entry.id)` returns `files` with `before` and `after` for a diff. `edit.undo()` and `edit.redo()` go through the entries of the open screen, and an AI task over several files is one step.
+`state.history.entries` is oldest first. Each has `summary`, `by` (`kind` and `label`), `at`, `undone`, and `documents` with `path` and `changes`, which can be null. `describeChanges` works here too. `history.undo` and `history.redo` name the next entry in each direction. `readHistory(client, entry.id)` returns `files` with `before` and `after` for a diff. `edit.undo()` and `edit.redo()` go through the entries of this session in the order they were made, also those of other files, and an AI task over several files is one step.
 
 `edit.undo()` and `edit.redo()` move through the entries whose `owner` is this session. If somebody else changed the same nodes since, `edit.getState().error` explains it, and `error.anyway` is there if the step still fits. `edit.undo(error.anyway.entry)` then does it.
 
