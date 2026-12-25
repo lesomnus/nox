@@ -258,7 +258,10 @@ export function leaveField(
   const input = e.currentTarget;
   if (!typing) return input.blur();
   cancel();
-  requestAnimationFrame(() => input.select());
+  requestAnimationFrame(() => {
+    // Selecting takes the focus, and somebody may be in another field already.
+    if (document.activeElement === input) input.select();
+  });
 }
 
 export function TextField({ layer, field }: FieldProps) {
