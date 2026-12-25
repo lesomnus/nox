@@ -12,8 +12,10 @@ Press `?` for every shortcut.
 
 - **Canvas** — Scroll or hold Space and drag to pan. Ctrl/Cmd+scroll zooms at the pointer. Drag the frame's right edge or pick 320, 480 or 960 to test the screen at another width.
 - **Select** — Click an element, double-click to go inside it, press Esc for its parent and Tab for its next sibling. Ctrl/Cmd+click selects the innermost element. Hold Alt and hover to measure distances.
-- **Change** — Drag the selection's handles, the hatched gap and padding regions, or a property label. Arrow keys change a number by 1, or 10 with Shift. A spacing token stays a token until you choose `px` or type a number. Nothing is written until you release or press Enter, and Esc cancels.
-- **Arrange** — Drag an element on the canvas or in Layers to reorder it among its siblings. Drag from Components, or press `/`, to insert. New elements go to the end of the container.
+- **Change** — Drag the selection's handles, the hatched gap and padding regions, or a property label. Arrow keys change a number by 1, or 10 with Shift. A token stays a token until you choose `px` or type a number, and a field also takes a token name or a CSS value such as `50%`. Nothing is written until you release or press Enter, and Esc cancels. Clear a field, or use the `×` next to its label, to remove the property.
+- **Size** — Each axis is Fixed, Hug or Fill. Colors come from the theme or the picker. Less common properties are under **More**. Responsive `below` rules are summarized and link to their line.
+- **Arrange** — Drag an element on the canvas or in Layers to reorder it or to move it into another container. In Layers, the middle of a row means inside and its edges mean next to it. Drag from Components, or press `/`, to insert next to the selection. Shift+A wraps the selection in a Stack, Ctrl/Cmd+D duplicates it and Delete removes it. A container that cannot hold a component says why.
+- **Check** — Issues in the status bar counts missing labels and alternative text, unconnected handlers, nesting problems and unused imports. Deleting the last use of a component leaves its import, which appears here.
 - **Preview** — Press P or Ctrl/Cmd+E to use the app itself, and V to return. Component state may reset when a saved change reloads the screen.
 
 One drag is one undo step. If the file changes in another editor, Studio shows the new version, clears its undo history and rejects an edit that started from the old one.
@@ -22,29 +24,31 @@ Zoom, frame width, panel sizes and the selection are kept in this browser's loca
 
 ## Another screen
 
-Set `NOX_SCREEN` to the path of a trusted TSX module inside this checkout, relative to the repository root. For example, copy the fixture and run `NOX_SCREEN=apps/studio/fixtures/copy.tsx npm run dev:studio`. Only that file is writable through the editor. Use a local development machine and keep the server on loopback. A screen runs as application code in the same page as Studio.
+The menu next to the Studio name switches between the screens in `fixtures/`. Studio reloads and starts a new undo history.
 
-The screen must default-export a component runnable without props. Import editable components from `@lesomnus/nox` by name or as a namespace. The editor recognizes aliases. Keep any required providers in the screen. The inspector edits static literals and explicitly supported properties. Dynamic values, spread props and JSX inside function calls are read-only; the inspector shows the expression and its line. A component declared in the same file is read-only when it is rendered from more than one place or inside a function call, since one edit would change every instance. Nested components defined in other files are opaque. Reordering is restricted to sibling elements separated by whitespace. The editor does not track arbitrary render branches, component instances or external stylesheets. Use simple screens with one rendered instance per source element.
+To open another file, set `NOX_SCREEN` to the path of a trusted TSX module inside this checkout, relative to the repository root. For example, `NOX_SCREEN=apps/studio/copy.tsx npm run dev:studio` adds that file to the menu and opens it. Only the files in the menu are writable through the editor. The browser picks a name from that list and never supplies a path. Use a local development machine and keep the server on loopback. A screen runs as application code in the same page as Studio.
+
+The screen must default-export a component runnable without props. Import editable components from `@lesomnus/nox` by name or as a namespace. The editor recognizes aliases. Keep any required providers in the screen. The inspector edits static literals and explicitly supported properties. Dynamic values, spread props and JSX inside function calls are read-only; the inspector shows the expression and its line. A component declared in the same file is read-only when it is rendered from more than one place or inside a function call, since one edit would change every instance. Nested components defined in other files are opaque. An element that code places, such as one inside a condition or a list, cannot be moved, duplicated or deleted. The editor does not track arbitrary render branches, component instances or external stylesheets. Use simple screens with one rendered instance per source element.
 
 ## Development
 
 The editor is a dev-only Vite app. The server maps JSX source ranges and adds selection attributes to the preview. It validates a revision and a typed command before changing the corresponding source range. No editing metadata is written to the component.
 
-| Directory    | Contents                                                                    |
-| ------------ | --------------------------------------------------------------------------- |
-| `state/`     | The store, the edit queue, layer tree helpers, persistence and engine flags |
-| `canvas/`    | View, hit testing, overlays and the drag gestures                           |
-| `inspector/` | Property sections and fields, generated from `tooling/catalog`              |
-| `layers/`    | The layer tree                                                              |
-| `palette/`   | The Components panel and quick insert                                       |
-| `code/`      | The read-only source panel                                                  |
-| `panels/`    | The panel registry and the resizable areas                                  |
-| `toolbar/`   | Toolbar, shortcuts, help and status bar                                     |
-| `source/`    | The TSX edit engine used by the dev server                                  |
+| Directory    | Contents                                                                             |
+| ------------ | ------------------------------------------------------------------------------------ |
+| `state/`     | The store, the edit queue, layer tree helpers, nesting and issue checks, persistence |
+| `canvas/`    | View, hit testing, overlays and the drag gestures                                    |
+| `inspector/` | Property sections and fields, generated from `tooling/catalog`                       |
+| `layers/`    | The layer tree                                                                       |
+| `palette/`   | The Components panel and quick insert                                                |
+| `code/`      | The read-only source panel                                                           |
+| `panels/`    | The panel registry and the resizable areas                                           |
+| `toolbar/`   | Toolbar, shortcuts, help and status bar                                              |
+| `source/`    | The TSX edit engine used by the dev server                                           |
 
 Overlays live in a separate layer above the screen. While designing, the screen is `inert` and hit testing uses element bounds, so Studio never adds elements between the screen's own.
 
-`state/engine.ts` lists commands the engine does not accept yet and which of them the UI already uses. Set a flag to `true` once the server supports that command.
+Every edit is one command from `tooling/catalog`. The response tells where each layer went, so the selection can follow it. Several properties changed together are one `batch`, which is written completely or not at all.
 
 ### The edit engine
 

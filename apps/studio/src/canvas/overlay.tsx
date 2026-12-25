@@ -132,6 +132,7 @@ function Spacing({ layer, node }: { layer: Layer; node: HTMLElement }) {
               tabIndex={-1}
               className="spacing"
               data-kind="gap"
+              data-closed={size < 1}
               data-axis={axis}
               data-active={part === "gap"}
               data-locked={!editable(layer, "gap")}

@@ -27,12 +27,12 @@ export function ScreenMenu() {
       <ValueMenu
         label="Screen"
         variant="compact"
-        minMenuWidth={220}
+        minMenuWidth={180}
         value={list.current}
         options={list.screens.map((path) => ({
           value: path,
           label: labelOf(path),
-          description: path,
+          searchText: path,
         }))}
         choose={async (name) => {
           if (isBusy(getState())) return;

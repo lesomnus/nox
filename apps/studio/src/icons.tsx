@@ -157,8 +157,8 @@ const paths = {
 } satisfies Record<string, ReactNode>;
 
 const alike: Record<string, GlyphName> = {
-  Row: "StackRow",
   "nox.preset.row": "StackRow",
+  "nox.preset.column": "Stack",
   "nox.preset.wrap": "wrap",
   "nox.preset.align": "StackRow",
   "nox.preset.padding": "padding",

@@ -97,13 +97,13 @@
 }
 .layer-name {
   flex: 0 1 auto;
-  min-width: 40px;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .layer-text {
-  flex: 1 1 0;
+  flex: 1 100000 0;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -107,11 +107,7 @@ export type {
   Size,
 } from "./primitives/layout-props";
 export type { Below, BelowRules } from "./primitives/use-below";
-export {
-  Box,
-  type BoxProps,
-  type SurfaceProps,
-} from "./primitives/box/box";
+export { Box, type BoxProps, type SurfaceProps } from "./primitives/box/box";
 export * from "./primitives/stack/stack";
 export * from "./primitives/text/text";
 export * from "./primitives/grid/grid";

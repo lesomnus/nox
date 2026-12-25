@@ -322,7 +322,11 @@ export function NumberField({
       ? String(fallback)
       : measured !== undefined
         ? String(Math.round(measured))
-        : "Auto";
+        : (field.kind === "space" && name !== "basis") || name === "radius"
+          ? "0"
+          : /^(min|max)[WH]/.test(name)
+            ? "None"
+            : "Auto";
   const plain = draft === undefined && !token;
   const control = (
     <div className="number" data-token={token && draft === undefined}>

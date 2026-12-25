@@ -84,7 +84,7 @@ export function ColorField({ layer, field }: FieldProps) {
             aria-label={name}
             type="text"
             maxLength={256}
-            placeholder="None"
+            placeholder={name === "color" ? "Inherit" : "None"}
             data-idle={draft === undefined}
             aria-invalid={
               (!!draft?.trim() && !allowed(draft.trim())) || undefined

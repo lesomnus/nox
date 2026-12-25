@@ -215,6 +215,9 @@
   opacity: 1;
   background-color: color-mix(in srgb, var(--ink) 40%, transparent);
 }
+.overlay .spacing[data-closed="true"]:not(:hover, [data-active="true"]) {
+  opacity: 0;
+}
 .spacing[data-axis="x"] {
   cursor: ew-resize;
 }

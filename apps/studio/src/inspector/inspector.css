@@ -411,6 +411,7 @@
 }
 .color-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   min-width: 0;
   padding: 10px;
@@ -463,4 +464,14 @@
 }
 .breakpoints code {
   color: var(--ui-shade-237);
+}
+.inspector .field-control > .value-menu {
+  --value-row-height: 28px;
+  height: 28px;
+}
+.inspector .field-control > .value-menu > [role="combobox"] {
+  min-height: 28px;
+  height: 28px;
+  padding-block: 0;
+  font-size: 12px;
 }
