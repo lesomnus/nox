@@ -190,6 +190,8 @@ pub struct Element {
     pub tag: Tag,
     /// `<>…</>`, which has no tag.
     pub fragment: bool,
+    /// Inside an `<svg>`, whose parts mean nothing on their own.
+    pub drawing: bool,
     /// The tag name in the opening tag, without type arguments.
     pub name: Range,
     pub opening: Range,
@@ -368,6 +370,7 @@ pub fn parse(source: &str) -> Parsed {
         conditions: 0,
         scopes: Vec::new(),
         calls: 0,
+        drawings: 0,
         ignored: HashSet::new(),
         called: HashSet::new(),
     };
@@ -848,6 +851,8 @@ struct Reader<'s> {
     scopes: Vec<Range>,
     /// The number of enclosing calls.
     calls: usize,
+    /// The number of enclosing `<svg>`.
+    drawings: usize,
     /// Positions of identifiers that do not use the value, such as the object of a member access.
     ignored: HashSet<u32>,
     /// Positions of identifiers that the innermost call uses only once.
@@ -1349,6 +1354,7 @@ impl<'a> Visit<'a> for Reader<'_> {
             JSXElementName::Identifier(id) => Tag::Html(id.name.to_string()),
             _ => Tag::Other,
         };
+        let is_drawing = matches!(&tag, Tag::Html(name) if name == "svg");
         let name = opening.name.span();
         let name_end = opening.type_arguments.as_ref().map_or(name, |t| t.span);
         let (outer, context) = self.context(it.span);
@@ -1356,6 +1362,7 @@ impl<'a> Visit<'a> for Reader<'_> {
             range: it.span.into(),
             tag,
             fragment: false,
+            drawing: self.drawings > 0,
             name: name.into(),
             opening: opening.span.into(),
             name_end: name_end.end as usize,
@@ -1373,7 +1380,9 @@ impl<'a> Visit<'a> for Reader<'_> {
             slots: slots(&it.children),
             held: held(&opening.attributes, self.source),
         });
+        self.drawings += usize::from(is_drawing);
         walk::walk_jsx_element(self, it);
+        self.drawings -= usize::from(is_drawing);
     }
 
     fn visit_jsx_fragment(&mut self, it: &JSXFragment<'a>) {
@@ -1383,6 +1392,7 @@ impl<'a> Visit<'a> for Reader<'_> {
             range: it.span.into(),
             tag: Tag::Other,
             fragment: true,
+            drawing: false,
             name: opening,
             opening,
             name_end: opening.end,

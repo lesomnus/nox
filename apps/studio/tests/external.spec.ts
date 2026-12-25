@@ -204,10 +204,8 @@ test("edits touch only their own characters, and undo restores the file", async 
     "-\t\t\t<Stack gap={16} padding={8}   width={360}>",
     "+\t\t\t<Stack gap={20} padding={8}   width={360}>",
     '-\t\t\t\t\t<Button type="button" loading={saving} onClick={() => void save()}>Save</Button>',
-    // On one line it would be 98 columns wide, and the project has none of its own settings.
-    '+\t\t\t\t\t<Button type="button" loading={saving} onClick={() => void save()}>',
-    "+\t\t\t\t\t\tSave changes",
-    "+\t\t\t\t\t</Button>",
+    // It has 98 columns, and the project allows 100.
+    '+\t\t\t\t\t<Button type="button" loading={saving} onClick={() => void save()}>Save changes</Button>',
   ]);
   await studio.button("Undo").click();
   await expect.poll(() => app.diff().length).toBe(2);
@@ -669,8 +667,8 @@ test("a screen that needs properties gets them from Studio, and not from its fil
     .getByRole("alert")
     .filter({ hasText: "could not render" });
   await expect(notice).toBeVisible();
-  await notice.getByRole("button", { name: "Preview props…" }).click();
-  const dialog = page.getByRole("dialog", { name: "Preview props" });
+  await notice.getByRole("button", { name: "Preview states…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Preview states" });
   await expect(dialog).toContainText(
     "invoice: { number: string; lines: Line[]; }",
   );
@@ -693,7 +691,115 @@ test("a screen that needs properties gets them from Studio, and not from its fil
   await expect(screen.getByText("Invoice R-7")).toBeVisible({
     timeout: 60_000,
   });
-  expect(app.git("status", "--porcelain")).toBe("");
+
+  // A second situation, next to the first.
+  const toolbar = page.getByRole("toolbar", { name: "Studio" });
+  const state = (name: string) =>
+    toolbar.getByRole("button", { name: `Preview state: ${name}` });
+  await state("Default").click();
+  await page.getByRole("menuitem", { name: "Edit states…" }).click();
+  await dialog.getByRole("button", { name: "Add state" }).click();
+  const name = dialog.getByRole("textbox", { name: "Name of the state" });
+  await expect(name).toHaveValue("Empty");
+  await name.fill("Default");
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Two states");
+  await name.fill("Empty");
+  await json.fill('{ "invoice": { "number": "R-8", "lines": [] } }');
+  if (process.env.SHOTS)
+    await page.screenshot({ path: `${process.env.SHOTS}/states-dialog.png` });
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await expect(screen.getByText("Total: 0")).toBeVisible();
+  await state("Empty").click();
+  await page.getByRole("menuitemcheckbox", { name: "Default" }).click();
+  await expect(screen.getByText("Total: 13")).toBeVisible();
+
+  await state("Default").click();
+  await page.getByRole("menuitemcheckbox", { name: "Compare states" }).click();
+  await expect(page.locator(".art")).toHaveCount(2);
+  await expect(studio.screen(0).getByText("Total: 13")).toBeVisible();
+  await expect(studio.screen(1).getByText("Total: 0")).toBeVisible();
+  const label = page.getByRole("button", { name: /^Empty .*select frame$/ });
+  await label.click();
+  await expect(state("Empty")).toBeVisible();
+  if (process.env.SHOTS)
+    await page.screenshot({ path: `${process.env.SHOTS}/states.png` });
+  // An edit in one of them is in all.
+  await studio.screen(1).getByText("Invoice R-8").click();
+  await page.keyboard.press("Escape");
+  await studio.field("padding").fill("20");
+  await studio.field("padding").press("Enter");
+  await expect.poll(() => app.diff().join()).toContain("padding={20}");
+  await page.getByRole("button", { name: "Close frame of Default" }).click();
+  await expect(page.locator(".art")).toHaveCount(1);
+  await expect(screen.getByText("Total: 0")).toBeVisible();
+
+  // The setup can render the screen on its own, and the state is still what it gets.
+  const setup = app.read("studio/setup.tsx").replace(
+    "screens: {",
+    `screens: {
+		'src/screens/invoice.tsx': {
+			render: ({ Screen, props }) => (
+				<Screen note={\`Passed: \${Object.keys(props)}\`} invoice={{ number: 'S-1', lines: [] }} />
+			),
+		},`,
+  );
+  writeFileSync(join(app.root, "studio/setup.tsx"), setup);
+  await page.reload();
+  await expect(screen.getByText("Invoice R-8")).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(screen.getByText("Passed: invoice")).toBeVisible();
+  await state("Empty").click();
+  await page.getByRole("menuitemcheckbox", { name: "As set up" }).click();
+  await expect(screen.getByText("Invoice S-1")).toBeVisible();
+  expect(app.git("status", "--porcelain")).not.toContain("preview-states");
+});
+
+test("new code is written as the formatter of the app would, also after its settings change", async ({
+  app,
+  studio,
+}) => {
+  const { page } = studio;
+  await open(studio, "orders");
+  const read = () => app.read("src/screens/orders.tsx");
+  const before = read();
+  const insert = async () => {
+    await studio.layers().first().click();
+    await page.keyboard.press("/");
+    const find = page.getByRole("combobox", { name: "Find a component" });
+    await find.fill("tabs");
+    await page.keyboard.press("Enter");
+  };
+  await insert();
+  await expect.poll(read).toContain("\t{ id: 'one', label: 'One' },");
+  expect(read()).toContain('aria-label="Views"');
+  await studio.button("Undo").click();
+  await expect.poll(read).toBe(before);
+
+  const settings = {
+    useTabs: true,
+    semi: false,
+    singleQuote: true,
+    jsxSingleQuote: true,
+    bracketSpacing: false,
+    trailingComma: "none",
+  };
+  writeFileSync(join(app.root, ".prettierrc.json"), JSON.stringify(settings));
+  const known = async () =>
+    (await (await fetch(new URL("/__nox/app", page.url()))).json()).format;
+  await expect
+    .poll(known)
+    .toMatchObject({
+      default: { jsxSingleQuote: true, trailingComma: "none" },
+    });
+  await insert();
+  await expect
+    .poll(read)
+    .toMatch(
+      /\t\{id: 'one', label: 'One'\},\n\t+\{id: 'two', label: 'Two'\}\n/,
+    );
+  expect(read()).toContain("aria-label='Views'");
 });
 
 test("another version of Nox is offered as it is, and the difference is explained", async ({

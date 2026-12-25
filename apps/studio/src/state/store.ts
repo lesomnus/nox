@@ -188,7 +188,7 @@ export type StudioState = {
   panels: Record<PanelSlot, PanelState>;
   /** The assistant gets its own column next to the properties, where there is room. */
   split: boolean;
-  dialog?: "help" | "insert" | "open" | "actions" | "shared" | "props";
+  dialog?: "help" | "insert" | "open" | "actions" | "shared" | "states";
   /** What somebody has to agree to, because an edit of this layer changes more than one element. */
   asking?: { layer: string; consent: readonly Consent[]; place: boolean };
   /** Where the insert dialog adds a component, unless it follows the selection. */
@@ -206,8 +206,12 @@ export type StudioState = {
   drag?: Drag;
   /** A sibling move that the canvas does not show yet. */
   staged?: StagedMove;
-  /** What the canvas passes to each screen, by path. Typed in Studio, and in no file of the app. */
-  previewProps: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  /** What the canvas can pass to each screen, by path. Typed in Studio, and in no file of the app. */
+  previewStates: Readonly<Record<string, readonly PreviewState[]>>;
+  /** The name of the one that is shown. Empty: only what the setup gives. Default: the first. */
+  shownState?: string;
+  /** The one of every frame, while they show several. */
+  frameStates?: readonly string[];
   notice?: {
     tone: "error" | "info";
     text: string;
@@ -225,6 +229,23 @@ export type StudioState = {
   away?: { url: string; newTab: boolean };
 };
 
+/** What the app would pass to a screen in one situation. */
+export type PreviewState = {
+  name: string;
+  props: Readonly<Record<string, unknown>>;
+};
+/** What a frame passes to the screen. */
+export function shownPreview(
+  s: StudioState,
+  frame = s.frame,
+): PreviewState | undefined {
+  const states = s.previewStates[s.model.file] ?? [];
+  const name = s.frameStates?.[frame] ?? s.shownState;
+  return name === ""
+    ? undefined
+    : (states.find((state) => state.name === name) ?? states[0]);
+}
+
 let state: StudioState;
 const listeners = new Set<() => void>();
 export const getState = () => state;
@@ -233,11 +254,16 @@ export function setState(patch: Partial<StudioState>) {
   state = { ...state, ...patch };
   if (patch.frameWidth && !patch.frames) {
     const width = patch.frameWidth;
-    state.frames = state.frames.map((w, i) => (i === state.frame ? width : w));
+    // Several states are easier to compare at one width.
+    state.frames = state.frames.map((w, i) =>
+      state.frameStates || i === state.frame ? width : w,
+    );
   }
   if (
     patch.view ||
     patch.frameWidth ||
+    "shownState" in patch ||
+    "frameStates" in patch ||
     patch.rulers !== undefined ||
     "screenTheme" in patch ||
     patch.panels ||
@@ -321,6 +347,8 @@ type SavedScreen = {
   frameWidth: number;
   frames: number[];
   frame: number;
+  shownState: string;
+  frameStates: string[];
   selected: string;
   name: string;
 };
@@ -331,11 +359,14 @@ function persist(before: StudioState) {
   if (rulers !== before.rulers || screenTheme !== before.screenTheme)
     save("canvas", { rulers, screenTheme });
   const { view, viewReady, frameWidth, frames, frame, selected } = state;
+  const { shownState, frameStates } = state;
   save("screen:" + state.model.file, {
     view: viewReady ? view : undefined,
     frameWidth,
     frames,
     frame,
+    shownState,
+    frameStates,
     selected,
     name: activeLayer(state)?.name,
   });
@@ -632,7 +663,12 @@ export function showScreen({ model: shown, source }: ScreenVersion) {
       instance: 0,
       hovered: "",
       pick: 0,
-      previewProps: {},
+      previewStates: {},
+      shownState: saved.shownState,
+      frameStates:
+        several && saved.frameStates?.length === frames.length
+          ? saved.frameStates
+          : undefined,
       mode: "design",
       passing: false,
       view: restored ? saved.view! : { x: 0, y: 0, zoom: 1 },
@@ -736,7 +772,11 @@ export function setFrame(frame: number) {
     });
 }
 /** Show the screen at several widths. The frame closest to the current width stays active. */
-export function setFrames(frames: readonly number[], frame?: number) {
+export function setFrames(
+  frames: readonly number[],
+  frame?: number,
+  frameStates?: readonly string[],
+) {
   const { frameWidth } = state;
   const nearest = frames.reduce(
     (best, width, i) =>
@@ -746,7 +786,13 @@ export function setFrames(frames: readonly number[], frame?: number) {
     0,
   );
   const next = frame ?? nearest;
-  setState({ below: undefined, frames, frame: next, frameWidth: frames[next] });
+  setState({
+    below: undefined,
+    frames,
+    frame: next,
+    frameWidth: frames[next],
+    frameStates,
+  });
 }
 export const hover = (hovered: string) => {
   if (hovered !== state.hovered) setState({ hovered });

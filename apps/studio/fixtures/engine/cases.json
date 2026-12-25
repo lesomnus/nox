@@ -11405,9 +11405,9 @@
   {
     "name": "html: unwraps",
     "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
-    "command": { "type": "unwrap", "id": "h7" },
+    "command": { "type": "unwrap", "id": "h5" },
     "expect": {
-      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <li>One</li>\n      <li>Two</li>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <Button type=\"button\">Save</Button>\n      <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
     }
   },
   {
@@ -11675,6 +11675,19 @@
           "container": true,
           "label": "Empty",
           "fields": [{ "name": "aria-label", "value": "Empty" }]
+        },
+        {
+          "id": "h11",
+          "name": "br",
+          "html": true,
+          "line": 23,
+          "start": 771,
+          "end": 777,
+          "openingEnd": 777,
+          "depth": 1,
+          "index": 0,
+          "container": false,
+          "fields": []
         }
       ]
     }
@@ -11682,7 +11695,7 @@
   {
     "name": "html: marks its elements",
     "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
-    "expectPreview": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main data-nox-node=\"h0\" className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 data-nox-node=\"h1\" className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong data-nox-node=\"h2\">there</strong>\n      </h1>\n      <p data-nox-node=\"h3\">Some text</p>\n      <img data-nox-node=\"h4\" src=\"/a.png\" alt=\"A\" width={120} />\n      <div data-nox-node=\"h5\" style={wide ? {} : undefined}>\n        <Button data-nox-node=\"n0\" type=\"button\">Save</Button>\n        <input data-nox-node=\"h6\" type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul data-nox-node=\"h7\" style={{ ...css, color: \"red\" }}>\n        <li data-nox-node=\"h8\">One</li>\n        <li data-nox-node=\"h9\">Two</li>\n      </ul>\n      <Stack data-nox-node=\"n1\">\n        <section data-nox-node=\"h10\" aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    "expectPreview": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main data-nox-node=\"h0\" className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 data-nox-node=\"h1\" className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong data-nox-node=\"h2\">there</strong>\n      </h1>\n      <p data-nox-node=\"h3\">Some text</p>\n      <img data-nox-node=\"h4\" src=\"/a.png\" alt=\"A\" width={120} />\n      <div data-nox-node=\"h5\" style={wide ? {} : undefined}>\n        <Button data-nox-node=\"n0\" type=\"button\">Save</Button>\n        <input data-nox-node=\"h6\" type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul data-nox-node=\"h7\" style={{ ...css, color: \"red\" }}>\n        <li data-nox-node=\"h8\">One</li>\n        <li data-nox-node=\"h9\">Two</li>\n      </ul>\n      <Stack data-nox-node=\"n1\">\n        <section data-nox-node=\"h10\" aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br data-nox-node=\"h11\" />\n      </my-tag>\n    </main>\n  );\n}\n"
   },
   {
     "name": "project: knows its components",
@@ -15578,8 +15591,7 @@
       "type": "list",
       "name": "rows",
       "op": "insert",
-      "value": { "count": 1 },
-      "path": []
+      "value": { "count": 1 }
     },
     "expect": { "error": true, "code": "invalid_value" }
   },
@@ -15682,7 +15694,6 @@
       "name": "rows",
       "op": "insert",
       "value": { "count": 1, "label": "New" },
-      "path": [],
       "index": 1
     },
     "expect": {
@@ -15787,8 +15798,7 @@
       "type": "list",
       "name": "rows",
       "op": "insert",
-      "value": { "label": "New" },
-      "path": []
+      "value": { "label": "New" }
     },
     "expect": {
       "output": "import { Chart } from \"./chart\";\nexport default () => (\n  <Chart\n    names={[\"One\", 'Two', three]}\n    rows={[\n      { label: \"First\", count: 3 }, // the first\n      { label: \"Second\", tags: [\"a\", \"b\"], onClick: () => go() },\n      { \"aria-label\": \"x\", label: `Third` },\n      ...more,\n      { label: \"New\" },\n    ]}\n    meta={{ title: \"All\", size: { w: 1 } }}\n    grid={[[1, 2], [3]]}\n    level={7}\n    onPick={pick}\n  />\n);\n"
@@ -16103,8 +16113,7 @@
       "type": "list",
       "name": "grid",
       "op": "insert",
-      "value": [5],
-      "path": []
+      "value": [5]
     },
     "expect": {
       "output": "import { Chart } from \"./chart\";\nexport default () => (\n  <Chart\n    names={[\"One\", 'Two', three]}\n    rows={[\n      { label: \"First\", count: 3 }, // the first\n      { label: \"Second\", tags: [\"a\", \"b\"], onClick: () => go() },\n      { \"aria-label\": \"x\", label: `Third` },\n      ...more,\n    ]}\n    meta={{ title: \"All\", size: { w: 1 } }}\n    grid={[[1, 2], [3], [5]]}\n    level={7}\n    onPick={pick}\n  />\n);\n"
@@ -16208,8 +16217,7 @@
       "type": "list",
       "name": "grid",
       "op": "insert",
-      "value": [],
-      "path": []
+      "value": []
     },
     "expect": {
       "output": "import { Chart } from \"./chart\";\nexport default () => (\n  <Chart\n    names={[\"One\", 'Two', three]}\n    rows={[\n      { label: \"First\", count: 3 }, // the first\n      { label: \"Second\", tags: [\"a\", \"b\"], onClick: () => go() },\n      { \"aria-label\": \"x\", label: `Third` },\n      ...more,\n    ]}\n    meta={{ title: \"All\", size: { w: 1 } }}\n    grid={[[1, 2], [3], []]}\n    level={7}\n    onPick={pick}\n  />\n);\n"
@@ -16418,8 +16426,7 @@
       "type": "list",
       "name": "rows",
       "op": "remove",
-      "index": 0,
-      "path": []
+      "index": 0
     },
     "expect": {
       "output": "import { Chart } from \"./chart\";\nexport default () => (\n  <Chart\n    names={[\"One\", 'Two', three]}\n    rows={[\n      { label: \"Second\", tags: [\"a\", \"b\"], onClick: () => go() },\n      { \"aria-label\": \"x\", label: `Third` },\n      ...more,\n    ]}\n    meta={{ title: \"All\", size: { w: 1 } }}\n    grid={[[1, 2], [3]]}\n    level={7}\n    onPick={pick}\n  />\n);\n"
@@ -16523,8 +16530,7 @@
       "type": "list",
       "name": "rows",
       "op": "remove",
-      "index": 1,
-      "path": []
+      "index": 1
     },
     "expect": { "error": true, "code": "locked_property" }
   },
@@ -16837,8 +16843,7 @@
       "name": "rows",
       "op": "move",
       "index": 0,
-      "to": 2,
-      "path": []
+      "to": 2
     },
     "expect": {
       "output": "import { Chart } from \"./chart\";\nexport default () => (\n  <Chart\n    names={[\"One\", 'Two', three]}\n    rows={[\n      { label: \"Second\", tags: [\"a\", \"b\"], onClick: () => go() },\n      { \"aria-label\": \"x\", label: `Third` },\n      { label: \"First\", count: 3 }, // the first\n      ...more,\n    ]}\n    meta={{ title: \"All\", size: { w: 1 } }}\n    grid={[[1, 2], [3]]}\n    level={7}\n    onPick={pick}\n  />\n);\n"
@@ -16943,8 +16948,7 @@
       "name": "rows",
       "op": "move",
       "index": 3,
-      "to": 0,
-      "path": []
+      "to": 0
     },
     "expect": {
       "output": "import { Chart } from \"./chart\";\nexport default () => (\n  <Chart\n    names={[\"One\", 'Two', three]}\n    rows={[\n      ...more,\n      { label: \"First\", count: 3 }, // the first\n      { label: \"Second\", tags: [\"a\", \"b\"], onClick: () => go() },\n      { \"aria-label\": \"x\", label: `Third` },\n    ]}\n    meta={{ title: \"All\", size: { w: 1 } }}\n    grid={[[1, 2], [3]]}\n    level={7}\n    onPick={pick}\n  />\n);\n"
@@ -17155,8 +17159,7 @@
       "name": "rows",
       "op": "move",
       "index": 0,
-      "to": 4,
-      "path": []
+      "to": 4
     },
     "expect": { "error": true, "code": "invalid_index" }
   },
@@ -17259,8 +17262,7 @@
       "name": "rows",
       "op": "move",
       "index": 1,
-      "to": 1,
-      "path": []
+      "to": 1
     },
     "expect": {
       "output": "import { Chart } from \"./chart\";\nexport default () => (\n  <Chart\n    names={[\"One\", 'Two', three]}\n    rows={[\n      { label: \"First\", count: 3 }, // the first\n      { label: \"Second\", tags: [\"a\", \"b\"], onClick: () => go() },\n      { \"aria-label\": \"x\", label: `Third` },\n      ...more,\n    ]}\n    meta={{ title: \"All\", size: { w: 1 } }}\n    grid={[[1, 2], [3]]}\n    level={7}\n    onPick={pick}\n  />\n);\n"
@@ -17365,8 +17367,7 @@
       "name": "meta",
       "op": "move",
       "index": 0,
-      "to": 1,
-      "path": []
+      "to": 1
     },
     "expect": { "error": true, "code": "invalid_path" }
   },
@@ -19365,8 +19366,7 @@
       "type": "list",
       "name": "rows",
       "op": "insert",
-      "value": { "label": "One" },
-      "path": []
+      "value": { "label": "One" }
     },
     "expect": {
       "output": "import { Chart } from \"./chart\";\nexport default () => <Chart rows={[{ label: \"One\" }]} names={[]} />;\n"
@@ -19470,8 +19470,7 @@
       "type": "list",
       "name": "grid",
       "op": "insert",
-      "value": [1],
-      "path": []
+      "value": [1]
     },
     "expect": {
       "output": "import { Chart } from \"./chart\";\nexport default () => <Chart names={[]} grid={[[1]]} />;\n"
@@ -19575,8 +19574,7 @@
       "type": "list",
       "name": "names",
       "op": "insert",
-      "value": "One",
-      "path": []
+      "value": "One"
     },
     "expect": {
       "output": "import { Chart } from \"./chart\";\nexport default () => <Chart names={[\"One\"]} />;\n"
@@ -19987,8 +19985,7 @@
       "type": "list",
       "name": "names",
       "op": "remove",
-      "index": 0,
-      "path": []
+      "index": 0
     },
     "expect": {
       "output": "import { Chart } from \"./chart\";\nexport default () => <Chart names={[]} />;\n"
@@ -20092,8 +20089,7 @@
       "type": "list",
       "name": "names",
       "op": "remove",
-      "index": 0,
-      "path": []
+      "index": 0
     },
     "expect": {
       "output": "import { Chart } from \"./chart\";\nexport default () => <Chart names={[/* a */ ]} />;\n"
@@ -20198,8 +20194,7 @@
       "name": "rows",
       "op": "move",
       "index": 0,
-      "to": 3,
-      "path": []
+      "to": 3
     },
     "expect": {
       "output": "import { Chart } from \"./chart\";\nexport default () => (\n  <Chart\n    names={[\"One\", 'Two', three]}\n    rows={[\n      { label: \"Second\", tags: [\"a\", \"b\"], onClick: () => go() },\n      { \"aria-label\": \"x\", label: `Third` },\n      { label: 'Last' }, /* end */\n      { label: \"First\", count: 3 } // the first\n    ]}\n    meta={{ title: \"All\", size: { w: 1 } }}\n    grid={[[1, 2], [3]]}\n    level={7}\n    onPick={pick}\n  />\n);\n"
@@ -20303,8 +20298,7 @@
       "type": "list",
       "name": "rows",
       "op": "remove",
-      "index": 3,
-      "path": []
+      "index": 3
     },
     "expect": {
       "output": "import { Chart } from \"./chart\";\nexport default () => (\n  <Chart\n    names={[\"One\", 'Two', three]}\n    rows={[\n      { label: \"First\", count: 3 }, // the first\n      { label: \"Second\", tags: [\"a\", \"b\"], onClick: () => go() },\n      { \"aria-label\": \"x\", label: `Third` },\n    ]}\n    meta={{ title: \"All\", size: { w: 1 } }}\n    grid={[[1, 2], [3]]}\n    level={7}\n    onPick={pick}\n  />\n);\n"
@@ -20409,8 +20403,7 @@
       "name": "names",
       "op": "move",
       "index": 2,
-      "to": 0,
-      "path": []
+      "to": 0
     },
     "expect": {
       "output": "import { Chart } from \"./chart\";\nexport default () => (\n  <Chart\n    names={[three, \"One\", 'Two']}\n    rows={[\n      { label: \"First\", count: 3 }, // the first\n      { label: \"Second\", tags: [\"a\", \"b\"], onClick: () => go() },\n      { \"aria-label\": \"x\", label: `Third` },\n      ...more,\n    ]}\n    meta={{ title: \"All\", size: { w: 1 } }}\n    grid={[[1, 2], [3]]}\n    level={7}\n    onPick={pick}\n  />\n);\n"
@@ -20634,6 +20627,883 @@
     },
     "expect": {
       "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack title=\"a\" gap={x(\"b\")}>\n    <Text data-nox-name=\"c\">A</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "tags: a section becomes an article",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "retag", "id": "h16", "name": "article" },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <article id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </article>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "tags: a heading becomes another one",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "retag", "id": "h17", "name": "h3" },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h3 className=\"t\">Title</h3>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "tags: a heading becomes a paragraph",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "retag", "id": "h17", "name": "p" },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <p className=\"t\">Title</p>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "tags: a span becomes strong",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "retag", "id": "h20", "name": "strong" },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <strong style={{ color: \"red\" }}>word</strong>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "tags: a span in a paragraph cannot become a paragraph",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "retag", "id": "h20", "name": "p" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "tags: a paragraph in a section can become a span",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "retag", "id": "h18", "name": "span" },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <span>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </span>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "tags: a list gets numbers",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "retag", "id": "h13", "name": "ol" },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ol>\n      <li>One</li>\n      <li>Two</li>\n    </ol>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "tags: a cell becomes a heading of its row",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "retag", "id": "h9", "name": "th" },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <th>Ink</th>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "tags: the same tag changes nothing",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "retag", "id": "h17", "name": "h2" },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "tags: a section cannot become a paragraph",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "retag", "id": "h16", "name": "p" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "tags: a heading cannot become a component",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "retag", "id": "h17", "name": "Text" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "tags: a container cannot become a tag",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nexport default () => <Stack />;\n",
+    "command": { "type": "retag", "id": "n0", "name": "div" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "tags: an element without an end tag",
+    "source": "export default () => <div className=\"a\" />;\n",
+    "command": { "type": "retag", "id": "h0", "name": "section" },
+    "expect": {
+      "output": "export default () => <section className=\"a\" />;\n"
+    }
+  },
+  {
+    "name": "tags: rows change places",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "move", "id": "h8", "to": "h11" },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Paper</td>\n        </tr>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "tags: cells change places",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "move", "id": "h9", "to": "h10" },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>4</td>\n          <td>Ink</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "tags: a cell goes to another row",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "reparent", "id": "h9", "parent": "h11" },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n          <td>Ink</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "tags: a row goes to the head",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "reparent", "id": "h11", "index": 0, "parent": "h3" },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <td>Paper</td>\n        </tr>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "tags: a row stays in a table",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "reparent", "id": "h8", "parent": "h16" },
+    "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "tags: a cell stays in a row",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "reparent", "id": "h9", "parent": "h7" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "tags: an item stays in a list",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "reparent", "id": "h14", "parent": "h0" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "tags: a list holds only items",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "reparent", "id": "h17", "parent": "h13" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "tags: a cell holds what a page does",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "reparent", "id": "h17", "parent": "h9" },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink<h2 className=\"t\">Title</h2></td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "tags: a button holds no blocks",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "reparent", "id": "h13", "parent": "h21" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "tags: a button holds no other button",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "insert", "id": "h21", "name": "Button" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "tags: a component does not go between rows",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "insert", "id": "h7", "name": "Text" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "tags: a component goes into a cell",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "insert", "id": "h9", "name": "Text" },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink<Text>Text</Text></td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "tags: wrapping an item would break its list",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "wrap", "id": "h14", "name": "Stack" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "tags: unwrapping a list would leave its items",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "unwrap", "id": "h13" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "tags: duplicates a row",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "duplicate", "id": "h8" },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "tags: removes a row",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "remove", "id": "h8" },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "tags: removes a line break",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": { "type": "remove", "id": "h19" },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "tags: a line break has no attributes to set",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "h19",
+      "name": "className",
+      "value": "x"
+    },
+    "expect": { "error": true, "code": "unknown_property" }
+  },
+  {
+    "name": "tags: a component of the app can be a row",
+    "source": "import { Row } from \"./row\";\nexport default () => (\n  <main>\n    <Row />\n    <table>\n      <tbody></tbody>\n    </table>\n  </main>\n);\n",
+    "command": { "type": "reparent", "id": "x0", "parent": "h2" },
+    "expect": {
+      "output": "import { Row } from \"./row\";\nexport default () => (\n  <main>\n    <table>\n      <tbody>\n        <Row />\n      </tbody>\n    </table>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "tags: the parts of a drawing are layers",
+    "source": "import { Mark } from \"./mark\";\nexport default () => (\n  <main>\n    <svg width=\"24\" height={24} viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\">\n      <g id=\"g\">\n        <path d=\"M0 0\" />\n        {marks.map((m) => (\n          <circle key={m} r={m} />\n        ))}\n      </g>\n      <text>Label</text>\n      <Mark />\n    </svg>\n    <p>\n      One <svg><path d=\"M1\" /></svg> two\n    </p>\n  </main>\n);\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "h0",
+          "name": "main",
+          "html": true,
+          "line": 3,
+          "start": 56,
+          "end": 397,
+          "openingEnd": 62,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 3)",
+            "line": 3
+          },
+          "container": true,
+          "fields": []
+        },
+        {
+          "id": "h1",
+          "name": "svg",
+          "html": true,
+          "line": 4,
+          "start": 67,
+          "end": 329,
+          "openingEnd": 149,
+          "depth": 1,
+          "index": 0,
+          "container": false,
+          "fields": [
+            { "name": "width", "value": 24 },
+            { "name": "height", "value": 24 },
+            { "name": "viewBox", "value": "0 0 24 24" },
+            { "name": "fill", "value": "none" },
+            { "name": "stroke", "value": "currentColor" }
+          ],
+          "reorderGroup": "h0"
+        },
+        {
+          "id": "h2",
+          "name": "g",
+          "html": true,
+          "drawing": true,
+          "line": 5,
+          "start": 156,
+          "end": 278,
+          "openingEnd": 166,
+          "depth": 2,
+          "placement": {
+            "by": "drawing",
+            "reason": "Part of a drawing",
+            "line": 5
+          },
+          "container": false,
+          "locked": "Part of a drawing",
+          "fields": []
+        },
+        {
+          "id": "h3",
+          "name": "path",
+          "html": true,
+          "drawing": true,
+          "line": 6,
+          "start": 175,
+          "end": 192,
+          "openingEnd": 192,
+          "depth": 3,
+          "placement": {
+            "by": "drawing",
+            "reason": "Part of a drawing",
+            "line": 6
+          },
+          "container": false,
+          "locked": "Part of a drawing",
+          "fields": []
+        },
+        {
+          "id": "h4",
+          "name": "circle",
+          "html": true,
+          "drawing": true,
+          "line": 8,
+          "start": 231,
+          "end": 255,
+          "openingEnd": 255,
+          "depth": 3,
+          "placement": {
+            "by": "drawing",
+            "reason": "Part of a drawing",
+            "line": 8
+          },
+          "container": false,
+          "locked": "Part of a drawing",
+          "repeated": true,
+          "fields": []
+        },
+        {
+          "id": "h5",
+          "name": "text",
+          "html": true,
+          "drawing": true,
+          "line": 11,
+          "start": 285,
+          "end": 303,
+          "openingEnd": 291,
+          "depth": 2,
+          "placement": {
+            "by": "drawing",
+            "reason": "Part of a drawing",
+            "line": 11
+          },
+          "container": false,
+          "locked": "Part of a drawing",
+          "fields": []
+        },
+        {
+          "id": "x0",
+          "name": "Mark",
+          "external": true,
+          "module": "./mark",
+          "line": 12,
+          "start": 310,
+          "end": 318,
+          "openingEnd": 318,
+          "depth": 2,
+          "index": 2,
+          "container": false,
+          "fields": []
+        },
+        {
+          "id": "h6",
+          "name": "p",
+          "html": true,
+          "line": 14,
+          "start": 334,
+          "end": 387,
+          "openingEnd": 337,
+          "depth": 1,
+          "index": 1,
+          "container": false,
+          "label": "One",
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "locked": "One <svg><path d=\"M1\" /></svg> two",
+              "line": 15
+            },
+            { "kind": "text", "name": "content.0", "value": "One " },
+            {
+              "kind": "text",
+              "name": "content.1",
+              "locked": "<svg><path d=\"M1\" /></svg>",
+              "line": 15
+            },
+            { "kind": "text", "name": "content.2", "value": " two" }
+          ],
+          "reorderGroup": "h0"
+        },
+        {
+          "id": "h7",
+          "name": "svg",
+          "html": true,
+          "line": 15,
+          "start": 348,
+          "end": 374,
+          "openingEnd": 353,
+          "depth": 2,
+          "index": 0,
+          "container": false,
+          "fields": []
+        },
+        {
+          "id": "h8",
+          "name": "path",
+          "html": true,
+          "drawing": true,
+          "line": 15,
+          "start": 353,
+          "end": 368,
+          "openingEnd": 368,
+          "depth": 3,
+          "placement": {
+            "by": "drawing",
+            "reason": "Part of a drawing",
+            "line": 15
+          },
+          "container": false,
+          "locked": "Part of a drawing",
+          "fields": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "tags: a table and a line break are layers",
+    "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "h0",
+          "name": "main",
+          "html": true,
+          "line": 2,
+          "start": 25,
+          "end": 688,
+          "openingEnd": 31,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 2)",
+            "line": 2
+          },
+          "container": true,
+          "fields": []
+        },
+        {
+          "id": "h1",
+          "name": "table",
+          "html": true,
+          "line": 3,
+          "start": 36,
+          "end": 359,
+          "openingEnd": 43,
+          "depth": 1,
+          "index": 0,
+          "container": true,
+          "fields": [],
+          "reorderGroup": "h0"
+        },
+        {
+          "id": "h2",
+          "name": "caption",
+          "html": true,
+          "line": 4,
+          "start": 50,
+          "end": 75,
+          "openingEnd": 59,
+          "depth": 2,
+          "index": 0,
+          "container": false,
+          "label": "Prices",
+          "fields": [{ "kind": "text", "name": "content", "value": "Prices" }],
+          "reorderGroup": "h1"
+        },
+        {
+          "id": "h3",
+          "name": "thead",
+          "html": true,
+          "line": 5,
+          "start": 82,
+          "end": 194,
+          "openingEnd": 89,
+          "depth": 2,
+          "index": 1,
+          "container": true,
+          "fields": [],
+          "reorderGroup": "h1"
+        },
+        {
+          "id": "h4",
+          "name": "tr",
+          "html": true,
+          "line": 6,
+          "start": 98,
+          "end": 179,
+          "openingEnd": 102,
+          "depth": 3,
+          "index": 0,
+          "container": true,
+          "fields": []
+        },
+        {
+          "id": "h5",
+          "name": "th",
+          "html": true,
+          "line": 7,
+          "start": 113,
+          "end": 126,
+          "openingEnd": 117,
+          "depth": 4,
+          "index": 0,
+          "container": true,
+          "label": "Name",
+          "fields": [{ "kind": "text", "name": "content", "value": "Name" }],
+          "reorderGroup": "h4"
+        },
+        {
+          "id": "h6",
+          "name": "th",
+          "html": true,
+          "line": 8,
+          "start": 137,
+          "end": 165,
+          "openingEnd": 155,
+          "depth": 4,
+          "index": 1,
+          "container": true,
+          "label": "Price",
+          "fields": [
+            { "kind": "text", "name": "content", "value": "Price" },
+            { "name": "className", "value": "n" }
+          ],
+          "reorderGroup": "h4"
+        },
+        {
+          "id": "h7",
+          "name": "tbody",
+          "html": true,
+          "line": 11,
+          "start": 201,
+          "end": 346,
+          "openingEnd": 208,
+          "depth": 2,
+          "index": 2,
+          "container": true,
+          "fields": [],
+          "reorderGroup": "h1"
+        },
+        {
+          "id": "h8",
+          "name": "tr",
+          "html": true,
+          "line": 12,
+          "start": 217,
+          "end": 279,
+          "openingEnd": 221,
+          "depth": 3,
+          "index": 0,
+          "container": true,
+          "fields": [],
+          "reorderGroup": "h7"
+        },
+        {
+          "id": "h9",
+          "name": "td",
+          "html": true,
+          "line": 13,
+          "start": 232,
+          "end": 244,
+          "openingEnd": 236,
+          "depth": 4,
+          "index": 0,
+          "container": true,
+          "label": "Ink",
+          "fields": [{ "kind": "text", "name": "content", "value": "Ink" }],
+          "reorderGroup": "h8"
+        },
+        {
+          "id": "h10",
+          "name": "td",
+          "html": true,
+          "line": 14,
+          "start": 255,
+          "end": 265,
+          "openingEnd": 259,
+          "depth": 4,
+          "index": 1,
+          "container": true,
+          "label": "4",
+          "fields": [{ "kind": "text", "name": "content", "value": "4" }],
+          "reorderGroup": "h8"
+        },
+        {
+          "id": "h11",
+          "name": "tr",
+          "html": true,
+          "line": 16,
+          "start": 288,
+          "end": 331,
+          "openingEnd": 292,
+          "depth": 3,
+          "index": 1,
+          "container": true,
+          "fields": [],
+          "reorderGroup": "h7"
+        },
+        {
+          "id": "h12",
+          "name": "td",
+          "html": true,
+          "line": 17,
+          "start": 303,
+          "end": 317,
+          "openingEnd": 307,
+          "depth": 4,
+          "index": 0,
+          "container": true,
+          "label": "Paper",
+          "fields": [{ "kind": "text", "name": "content", "value": "Paper" }]
+        },
+        {
+          "id": "h13",
+          "name": "ul",
+          "html": true,
+          "line": 21,
+          "start": 364,
+          "end": 416,
+          "openingEnd": 368,
+          "depth": 1,
+          "index": 1,
+          "container": true,
+          "fields": [],
+          "reorderGroup": "h0"
+        },
+        {
+          "id": "h14",
+          "name": "li",
+          "html": true,
+          "line": 22,
+          "start": 375,
+          "end": 387,
+          "openingEnd": 379,
+          "depth": 2,
+          "index": 0,
+          "container": true,
+          "label": "One",
+          "fields": [{ "kind": "text", "name": "content", "value": "One" }],
+          "reorderGroup": "h13"
+        },
+        {
+          "id": "h15",
+          "name": "li",
+          "html": true,
+          "line": 23,
+          "start": 394,
+          "end": 406,
+          "openingEnd": 398,
+          "depth": 2,
+          "index": 1,
+          "container": true,
+          "label": "Two",
+          "fields": [{ "kind": "text", "name": "content", "value": "Two" }],
+          "reorderGroup": "h13"
+        },
+        {
+          "id": "h16",
+          "name": "section",
+          "html": true,
+          "line": 25,
+          "start": 421,
+          "end": 678,
+          "openingEnd": 460,
+          "depth": 1,
+          "index": 2,
+          "container": false,
+          "locked": "Spread props",
+          "fields": [{ "name": "id", "value": "a", "locked": "Spread props" }],
+          "reorderGroup": "h0"
+        },
+        {
+          "id": "h17",
+          "name": "h2",
+          "html": true,
+          "line": 26,
+          "start": 467,
+          "end": 495,
+          "openingEnd": 485,
+          "depth": 2,
+          "index": 0,
+          "container": false,
+          "label": "Title",
+          "fields": [
+            { "kind": "text", "name": "content", "value": "Title" },
+            { "name": "className", "value": "t" }
+          ]
+        },
+        {
+          "id": "h18",
+          "name": "p",
+          "html": true,
+          "line": 27,
+          "start": 502,
+          "end": 594,
+          "openingEnd": 505,
+          "depth": 2,
+          "index": 1,
+          "container": false,
+          "label": "First",
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "locked": "First<br /> second <span style={{ color: \"red\" }}>word</span>",
+              "line": 28
+            },
+            { "kind": "text", "name": "content.0", "value": "First" },
+            {
+              "kind": "text",
+              "name": "content.1",
+              "locked": "<br />",
+              "line": 28
+            },
+            { "kind": "text", "name": "content.2", "value": "second " },
+            {
+              "kind": "text",
+              "name": "content.3",
+              "locked": "<span style={{ color: \"red\" }}>word</span>",
+              "line": 29
+            }
+          ]
+        },
+        {
+          "id": "h19",
+          "name": "br",
+          "html": true,
+          "line": 28,
+          "start": 519,
+          "end": 525,
+          "openingEnd": 525,
+          "depth": 3,
+          "index": 0,
+          "container": false,
+          "fields": []
+        },
+        {
+          "id": "h20",
+          "name": "span",
+          "html": true,
+          "line": 29,
+          "start": 541,
+          "end": 583,
+          "openingEnd": 572,
+          "depth": 3,
+          "index": 1,
+          "container": false,
+          "label": "word",
+          "fields": [
+            { "kind": "text", "name": "content", "value": "word" },
+            {
+              "name": "style",
+              "parts": [{ "name": "color", "value": "red" }],
+              "source": "{ color: \"red\" }"
+            }
+          ]
+        },
+        {
+          "id": "h21",
+          "name": "button",
+          "html": true,
+          "line": 31,
+          "start": 601,
+          "end": 663,
+          "openingEnd": 623,
+          "depth": 2,
+          "index": 2,
+          "container": true,
+          "fields": [{ "name": "type", "value": "button" }]
+        },
+        {
+          "id": "h22",
+          "name": "span",
+          "html": true,
+          "line": 32,
+          "start": 632,
+          "end": 647,
+          "openingEnd": 638,
+          "depth": 3,
+          "index": 0,
+          "container": false,
+          "label": "Go",
+          "fields": [{ "kind": "text", "name": "content", "value": "Go" }]
+        }
+      ]
+    }
+  },
+  {
+    "name": "tags: a drawing gets a size",
+    "source": "import { Mark } from \"./mark\";\nexport default () => (\n  <main>\n    <svg width=\"24\" height={24} viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\">\n      <g id=\"g\">\n        <path d=\"M0 0\" />\n        {marks.map((m) => (\n          <circle key={m} r={m} />\n        ))}\n      </g>\n      <text>Label</text>\n      <Mark />\n    </svg>\n    <p>\n      One <svg><path d=\"M1\" /></svg> two\n    </p>\n  </main>\n);\n",
+    "command": { "type": "set", "id": "h1", "name": "width", "value": 32 },
+    "expect": {
+      "output": "import { Mark } from \"./mark\";\nexport default () => (\n  <main>\n    <svg width={32} height={24} viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\">\n      <g id=\"g\">\n        <path d=\"M0 0\" />\n        {marks.map((m) => (\n          <circle key={m} r={m} />\n        ))}\n      </g>\n      <text>Label</text>\n      <Mark />\n    </svg>\n    <p>\n      One <svg><path d=\"M1\" /></svg> two\n    </p>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "tags: a drawing gets a color",
+    "source": "import { Mark } from \"./mark\";\nexport default () => (\n  <main>\n    <svg width=\"24\" height={24} viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\">\n      <g id=\"g\">\n        <path d=\"M0 0\" />\n        {marks.map((m) => (\n          <circle key={m} r={m} />\n        ))}\n      </g>\n      <text>Label</text>\n      <Mark />\n    </svg>\n    <p>\n      One <svg><path d=\"M1\" /></svg> two\n    </p>\n  </main>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "h1",
+      "name": "fill",
+      "value": "currentColor"
+    },
+    "expect": {
+      "output": "import { Mark } from \"./mark\";\nexport default () => (\n  <main>\n    <svg width=\"24\" height={24} viewBox=\"0 0 24 24\" fill=\"currentColor\" stroke=\"currentColor\">\n      <g id=\"g\">\n        <path d=\"M0 0\" />\n        {marks.map((m) => (\n          <circle key={m} r={m} />\n        ))}\n      </g>\n      <text>Label</text>\n      <Mark />\n    </svg>\n    <p>\n      One <svg><path d=\"M1\" /></svg> two\n    </p>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "tags: a drawing gets a wider line",
+    "source": "import { Mark } from \"./mark\";\nexport default () => (\n  <main>\n    <svg width=\"24\" height={24} viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\">\n      <g id=\"g\">\n        <path d=\"M0 0\" />\n        {marks.map((m) => (\n          <circle key={m} r={m} />\n        ))}\n      </g>\n      <text>Label</text>\n      <Mark />\n    </svg>\n    <p>\n      One <svg><path d=\"M1\" /></svg> two\n    </p>\n  </main>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "h1",
+      "name": "strokeWidth",
+      "value": 1.5
+    },
+    "expect": {
+      "output": "import { Mark } from \"./mark\";\nexport default () => (\n  <main>\n    <svg width=\"24\" height={24} viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" strokeWidth={1.5}>\n      <g id=\"g\">\n        <path d=\"M0 0\" />\n        {marks.map((m) => (\n          <circle key={m} r={m} />\n        ))}\n      </g>\n      <text>Label</text>\n      <Mark />\n    </svg>\n    <p>\n      One <svg><path d=\"M1\" /></svg> two\n    </p>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "tags: a part of a drawing has nothing to set",
+    "source": "import { Mark } from \"./mark\";\nexport default () => (\n  <main>\n    <svg width=\"24\" height={24} viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\">\n      <g id=\"g\">\n        <path d=\"M0 0\" />\n        {marks.map((m) => (\n          <circle key={m} r={m} />\n        ))}\n      </g>\n      <text>Label</text>\n      <Mark />\n    </svg>\n    <p>\n      One <svg><path d=\"M1\" /></svg> two\n    </p>\n  </main>\n);\n",
+    "command": { "type": "set", "id": "h3", "name": "d", "value": "M1 1" },
+    "expect": { "error": true, "code": "unknown_property" }
+  },
+  {
+    "name": "tags: a part of a drawing stays",
+    "source": "import { Mark } from \"./mark\";\nexport default () => (\n  <main>\n    <svg width=\"24\" height={24} viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\">\n      <g id=\"g\">\n        <path d=\"M0 0\" />\n        {marks.map((m) => (\n          <circle key={m} r={m} />\n        ))}\n      </g>\n      <text>Label</text>\n      <Mark />\n    </svg>\n    <p>\n      One <svg><path d=\"M1\" /></svg> two\n    </p>\n  </main>\n);\n",
+    "command": { "type": "remove", "id": "h3" },
+    "expect": { "error": true, "code": "shared_node" }
+  },
+  {
+    "name": "tags: a part of a drawing does not move",
+    "source": "import { Mark } from \"./mark\";\nexport default () => (\n  <main>\n    <svg width=\"24\" height={24} viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\">\n      <g id=\"g\">\n        <path d=\"M0 0\" />\n        {marks.map((m) => (\n          <circle key={m} r={m} />\n        ))}\n      </g>\n      <text>Label</text>\n      <Mark />\n    </svg>\n    <p>\n      One <svg><path d=\"M1\" /></svg> two\n    </p>\n  </main>\n);\n",
+    "command": { "type": "reparent", "id": "h3", "parent": "h0" },
+    "expect": { "error": true, "code": "shared_node" }
+  },
+  {
+    "name": "tags: a drawing takes no component",
+    "source": "import { Mark } from \"./mark\";\nexport default () => (\n  <main>\n    <svg width=\"24\" height={24} viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\">\n      <g id=\"g\">\n        <path d=\"M0 0\" />\n        {marks.map((m) => (\n          <circle key={m} r={m} />\n        ))}\n      </g>\n      <text>Label</text>\n      <Mark />\n    </svg>\n    <p>\n      One <svg><path d=\"M1\" /></svg> two\n    </p>\n  </main>\n);\n",
+    "command": { "type": "insert", "id": "h1", "name": "Text" },
+    "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "tags: a drawing moves",
+    "source": "import { Mark } from \"./mark\";\nexport default () => (\n  <main>\n    <svg width=\"24\" height={24} viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\">\n      <g id=\"g\">\n        <path d=\"M0 0\" />\n        {marks.map((m) => (\n          <circle key={m} r={m} />\n        ))}\n      </g>\n      <text>Label</text>\n      <Mark />\n    </svg>\n    <p>\n      One <svg><path d=\"M1\" /></svg> two\n    </p>\n  </main>\n);\n",
+    "command": { "type": "move", "id": "h1", "to": "h6" },
+    "expect": {
+      "output": "import { Mark } from \"./mark\";\nexport default () => (\n  <main>\n    <p>\n      One <svg><path d=\"M1\" /></svg> two\n    </p>\n    <svg width=\"24\" height={24} viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\">\n      <g id=\"g\">\n        <path d=\"M0 0\" />\n        {marks.map((m) => (\n          <circle key={m} r={m} />\n        ))}\n      </g>\n      <text>Label</text>\n      <Mark />\n    </svg>\n  </main>\n);\n"
     }
   }
 ]

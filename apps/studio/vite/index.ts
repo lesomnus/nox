@@ -12,7 +12,7 @@ import { infoOf, type LiveApp } from "./live-app";
 import { separateOrigins } from "./origins";
 import { APP_EVENT } from "../src/client/version";
 import { JSX_SOURCE, WorkingFiles } from "./preview";
-import { PreviewProps } from "./preview-props";
+import { PreviewStates } from "./preview-states";
 import { isOwnPage, PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
 import { Screens } from "./screens";
 
@@ -196,12 +196,12 @@ export function noxStudio({
           })
           .end(JSON.stringify(found ?? null));
       });
-      const props = new PreviewProps(
+      const states = new PreviewStates(
         resolve(stateDir ?? join(workspace, ".nox-studio")),
       );
       vite.middlewares.use(
-        "/__nox/preview-props",
-        (req, res) => void props.handle(req, res),
+        "/__nox/preview-states",
+        (req, res) => void states.handle(req, res),
       );
       vite.middlewares.use("/__nox/app", (_, res) =>
         res

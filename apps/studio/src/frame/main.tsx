@@ -310,6 +310,7 @@ function receive(message: ToFrame) {
       const before = state;
       ({ state } = message);
       const changed =
+        before?.situation !== state.situation ||
         JSON.stringify(before?.props) !== JSON.stringify(state.props);
       if (changed) giveProps((given = state.props));
       begin();
@@ -384,7 +385,13 @@ function Frame() {
   }, [now]);
   return (
     <ThemeProvider storage={theme}>
-      <ScreenBoundary edit={host} root={root} screen={now} props={given} />
+      <ScreenBoundary
+        edit={host}
+        root={root}
+        screen={now}
+        props={given}
+        situation={state?.situation}
+      />
     </ThemeProvider>
   );
 }

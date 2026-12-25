@@ -58,7 +58,27 @@ pub struct Component {
     /// Takes input, so it cannot contain another one that does.
     #[serde(default)]
     pub interactive: bool,
+    /// Only for a tag of HTML.
+    #[serde(flatten)]
+    pub content: Content,
     pub fields: Vec<Field>,
+}
+
+/// What HTML says about a tag. Matches `HtmlInfo` in `tooling/catalog/html.ts`.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct Content {
+    /// Its categories. Without any, it belongs only where `holds` names it.
+    #[serde(default)]
+    pub is: Vec<String>,
+    /// The categories and the tags that it takes as children.
+    #[serde(default)]
+    pub holds: Vec<String>,
+    /// Those with the same word can stand in for each other.
+    #[serde(default)]
+    pub swap: Option<String>,
+    /// It has nothing to edit.
+    #[serde(default)]
+    pub still: bool,
 }
 
 /// Matches `htmlData` in `tooling/catalog/html.ts`.
@@ -380,6 +400,9 @@ impl Catalog {
             serde_json::from_str(json).map_err(|e| CatalogError(e.to_string()))?;
         for tag in &mut catalog.html.tags {
             tag.open = true;
+            if tag.content.still {
+                continue;
+            }
             tag.fields.extend(catalog.html.common.iter().cloned());
         }
         for component in catalog
@@ -418,9 +441,48 @@ impl Catalog {
         by_id.or_else(|| self.presets.iter().find(|preset| preset.name == name))
     }
 
-    /// Whether `parent` can directly contain `child`. Either is missing when it is not in the
-    /// catalog.
+    fn html(&self, name: Option<&str>) -> Option<&Component> {
+        self.tag(name?).map(|index| &self.html.tags[index])
+    }
+
+    /// Whether HTML allows it. A component of Nox goes wherever content does. What any other
+    /// component shows is unknown, so it can be anywhere.
+    fn allows(&self, parent: Option<&str>, child: Option<&str>) -> bool {
+        let (outer, inner) = (self.html(parent), self.html(child));
+        if (parent, child) == (Some("form"), Some("form")) {
+            return false;
+        }
+        let (Some(parent), Some(child)) = (parent, child) else {
+            return true;
+        };
+        let takes_input = |tag: Option<&Component>, name: &str| {
+            tag.or_else(|| self.component(name))
+                .is_some_and(|it| it.interactive)
+        };
+        if (outer.is_some() || inner.is_some())
+            && takes_input(outer, parent)
+            && takes_input(inner, child)
+        {
+            return false;
+        }
+        match (outer, inner) {
+            (Some(outer), Some(inner)) => (outer.content.holds.iter())
+                .any(|held| held == child || inner.content.is.contains(held)),
+            (Some(outer), None) => (outer.content.holds.iter())
+                .any(|held| matches!(held.as_str(), "flow" | "phrasing")),
+            (None, Some(inner)) => !inner.content.is.is_empty(),
+            (None, None) => true,
+        }
+    }
+
+    /// Whether `parent` can directly contain `child`. Either is missing when nothing is known about
+    /// it.
     pub(crate) fn accepts(&self, parent: Option<&str>, child: Option<&str>) -> bool {
+        if !self.allows(parent, child) {
+            return false;
+        }
+        let parent = parent.filter(|name| self.tag(name).is_none());
+        let child = child.filter(|name| self.tag(name).is_none());
         match (parent, child) {
             (_, Some(child)) => self.preset(child).is_some_and(|preset| preset.fits(parent)),
             (Some(parent), None) => self.component(parent).is_some_and(|c| c.open),

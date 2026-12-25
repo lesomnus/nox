@@ -1,7 +1,9 @@
 import {
+  htmlInfo,
   infoOf,
   nestingProblem,
   paletteItem,
+  swapsOf,
   type Layer,
 } from "../../../../tooling/catalog";
 import { ownItem } from "./app";
@@ -14,6 +16,9 @@ export const isForeign = (layer: Layer) =>
 /** The name for the rules of the catalog. */
 export const catalogName = (layer: Layer) =>
   isForeign(layer) ? "" : layer.name;
+/** The same, or the tag for the rules of HTML. */
+const ruledName = (layer: Layer) =>
+  layer.html && !layer.drawing ? layer.name : catalogName(layer);
 const props = (layer: Layer) =>
   Object.fromEntries(
     layer.fields.flatMap((f) =>
@@ -54,10 +59,10 @@ export function refusal(
   // A fragment holds what the layer around it does.
   const around = pathTo(layers, parent.id).filter((l) => !l.fragment);
   const ancestors = around.map((l) => ({
-    name: catalogName(l),
+    name: ruledName(l),
     props: props(l),
   }));
-  if (slot && !component) return;
+  if (slot && (!component || htmlInfo(component))) return;
   const problem = nestingProblem(component, ancestors, slot);
   if (problem || slot) return problem;
   if (!parent.container)
@@ -68,13 +73,22 @@ export function refusal(
 }
 /** The plain containers, which can stand in for each other. */
 export const boxes = ["Stack", "Grid", "Box"] as const;
-/** Whether a container can become another kind where it is and with what it holds. */
+/** What a layer could be instead, if its place and its content allow it. */
+export const kindsFor = (layer: Layer): readonly string[] =>
+  layer.html && !layer.drawing
+    ? swapsOf(layer.name)
+    : isForeign(layer)
+      ? []
+      : boxes.some((b) => b === layer.name)
+        ? boxes.filter((b) => b !== layer.name)
+        : [];
+/** Whether a layer can become another kind where it is and with what it holds. */
 export function canBecome(
   layers: readonly Layer[],
   layer: Layer,
   name: Layer["name"],
 ) {
-  if (!boxes.some((b) => b === layer.name) || layer.name === name) return false;
+  if (!kindsFor(layer).includes(name)) return false;
   const parent = parentOf(layers, layer.id);
   // The way to it is all that counts.
   const next = pathTo(layers, layer.id).map((l) =>

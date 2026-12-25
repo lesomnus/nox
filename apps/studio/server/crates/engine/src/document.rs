@@ -51,6 +51,8 @@ enum Origin {
     },
     /// With an index into the elements of HTML in the catalog.
     Html(usize),
+    /// A part of an `<svg>`, with its position among the elements.
+    Drawing(usize),
     Fragment,
 }
 
@@ -214,7 +216,7 @@ impl<'a> Document<'a> {
             };
             let (letter, count) = match origin {
                 Origin::Catalog(_) => ("n", &mut known),
-                Origin::Html(_) => ("h", &mut tags),
+                Origin::Html(_) | Origin::Drawing(_) => ("h", &mut tags),
                 _ => ("x", &mut others),
             };
             let id = format!("{letter}{count}");
@@ -294,6 +296,12 @@ impl<'a> Document<'a> {
         let (object, member) = match &element.tag {
             Tag::Name(name) => (name.as_str(), None),
             Tag::Member(object, name) => (object.as_str(), Some(name.as_str())),
+            Tag::Html(_) if element.drawing => {
+                return self
+                    .parsed
+                    .element_at(element.range.start)
+                    .map(Origin::Drawing);
+            }
             Tag::Html(name) => return self.catalog.tag(name).map(Origin::Html),
             Tag::Other => return None,
         };
@@ -339,7 +347,10 @@ impl<'a> Document<'a> {
 
     fn specs<'d>(&'d self, element: &'d Element, origin: &Origin) -> Specs<'d> {
         let mut specs: Specs = match origin {
-            Origin::Fragment => return Vec::new(),
+            Origin::Fragment | Origin::Drawing(_) => return Vec::new(),
+            Origin::Html(index) if self.catalog.html.tags[*index].content.still => {
+                return Vec::new();
+            }
             Origin::Catalog(_) | Origin::Html(_) => {
                 let fields = self.component(origin).map(|c| c.fields.as_slice());
                 let fields = fields.unwrap_or_default().iter();
@@ -409,13 +420,17 @@ impl<'a> Document<'a> {
         let is_fragment = matches!(origin, Origin::Fragment);
         let spread = element.has_spread();
         let shared = scopes.shared_at(start);
-        let fixed = !element.repeated && shared.is_none();
+        let is_drawing = matches!(origin, Origin::Drawing(_));
+        let fixed = !element.repeated && shared.is_none() && !is_drawing;
         let scope = match shared {
+            _ if is_drawing => None,
             Some(_) => Some(LayerScope::Definition),
             None => element.repeated.then_some(LayerScope::Template),
         };
         // The widest reason wins.
-        let everywhere = if shared.is_some() {
+        let everywhere = if is_drawing {
+            Some("Part of a drawing")
+        } else if shared.is_some() {
             Some("Shared component")
         } else if spread {
             Some("Spread props")
@@ -435,7 +450,9 @@ impl<'a> Document<'a> {
         };
         let content = match component {
             Some(component) => component.text.then_some(!component.open),
-            None => (!is_fragment).then_some(own.is_some_and(|c| c.text && !c.container)),
+            None => {
+                (!is_fragment && !is_drawing).then_some(own.is_some_and(|c| c.text && !c.container))
+            }
         };
         let content = content.map(|only| {
             let is_layer = |range: Range| {
@@ -446,11 +463,18 @@ impl<'a> Document<'a> {
         });
         let (fields, text) = content.unwrap_or_default();
         let mut fields: Vec<Property> = fields.into_iter().map(|f| lock(f, false)).collect();
-        if component.is_none() || !element.attributes.is_empty() {
+        if !is_drawing && (component.is_none() || !element.attributes.is_empty()) {
             for (name, spec) in self.specs(element, origin) {
                 let mut attributes = named(element, name);
                 let mut field = match attributes.next() {
-                    Some(attribute) => self.property(name, spec, attribute),
+                    Some(attribute) => {
+                        let field = self.property(name, spec, attribute);
+                        if matches!(origin, Origin::Html(_)) {
+                            self.number(field, spec)
+                        } else {
+                            field
+                        }
+                    }
                     None if component.is_some() => continue,
                     None => Property {
                         name: name.into(),
@@ -491,9 +515,10 @@ impl<'a> Document<'a> {
         let container = match component {
             Some(component) => component.container,
             None => {
-                is_fragment
-                    || own.is_some_and(|c| c.container)
-                    || element.elements().next().is_some()
+                !is_drawing
+                    && (is_fragment
+                        || own.is_some_and(|c| c.container)
+                        || element.elements().next().is_some())
             }
         } && !(element.attributes.iter())
             .any(|a| a.name().is_none_or(|name| name == "children"));
@@ -508,6 +533,10 @@ impl<'a> Document<'a> {
                 Origin::Fragment => "Fragment".into(),
                 Origin::External { name, .. } => name.clone(),
                 Origin::Local(index) => self.parsed.declarations[*index].name.clone(),
+                Origin::Drawing(index) => match &self.parsed.elements[*index].tag {
+                    Tag::Html(name) => name.clone(),
+                    _ => String::new(),
+                },
                 Origin::Catalog(_) | Origin::Html(_) => {
                     component.map(|c| c.name.clone()).unwrap_or_default()
                 }
@@ -543,7 +572,8 @@ impl<'a> Document<'a> {
             external: false,
             module: None,
             project: None,
-            html: matches!(origin, Origin::Html(_)),
+            html: matches!(origin, Origin::Html(_) | Origin::Drawing(_)),
+            drawing: matches!(origin, Origin::Drawing(_)),
             fragment: is_fragment,
             fields,
         };
@@ -561,10 +591,16 @@ impl<'a> Document<'a> {
                 layer.module = Some(module.clone());
                 layer.project = self.own(origin).map(|c| c.id.clone());
             }
-            Origin::Catalog(_) | Origin::Html(_) | Origin::Fragment => {}
+            Origin::Catalog(_) | Origin::Html(_) | Origin::Drawing(_) | Origin::Fragment => {}
         }
         if !(fixed && is_direct) {
-            layer.placement = if let Some(shared) = shared {
+            layer.placement = if layer.drawing {
+                Some(Reason {
+                    by: "drawing".into(),
+                    reason: "Part of a drawing".into(),
+                    line,
+                })
+            } else if let Some(shared) = shared {
                 let line = self.lines.at(shared.at);
                 let name = &shared.name;
                 Some(Reason {
@@ -690,6 +726,30 @@ impl<'a> Document<'a> {
             property.line = Some(self.lines.at(written.unwrap_or(range).start));
         }
         property
+    }
+
+    /// An attribute of HTML says the same with `width="24"` as with `width={24}`.
+    fn number(&self, property: Property, spec: &Spec) -> Property {
+        let Some(Value::Text(text)) = &property.value else {
+            return property;
+        };
+        let is_digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+        let is_number = match text.split_once('.') {
+            Some((whole, rest)) => is_digits(whole) && is_digits(rest),
+            None => is_digits(text),
+        };
+        if spec.kind != Kind::Number || property.locked.is_none() || !is_number {
+            return property;
+        }
+        match text.parse().map(Value::Number) {
+            Ok(value) if spec.accepts(&value, self.catalog) => Property {
+                value: Some(value),
+                locked: None,
+                line: None,
+                ..property
+            },
+            _ => property,
+        }
     }
 
     /// Never move a child through an expression or a comment whose ownership is unclear.
@@ -1070,7 +1130,12 @@ impl<'a> Document<'a> {
         let index = self.elements[layer];
         let element = &self.parsed.elements[index];
         let origin = (self.origins[index].as_ref())
-            .filter(|origin| !matches!(origin, Origin::Html(_) | Origin::Fragment))
+            .filter(|origin| {
+                !matches!(
+                    origin,
+                    Origin::Html(_) | Origin::Drawing(_) | Origin::Fragment
+                )
+            })
             .ok_or(EditError::UnknownProperty)?;
         let specs = self.specs(element, origin);
         let spec = spec_of(&specs, name).ok_or(EditError::UnknownProperty)?;
@@ -1506,7 +1571,7 @@ impl<'a> Document<'a> {
     /// The catalog name of a layer. The name of any other component means nothing to the catalog.
     fn known(&self, layer: usize) -> Option<&str> {
         let layer = &self.model.layers[layer];
-        let is_known = !layer.html && !layer.local && !layer.external && !layer.fragment;
+        let is_known = !layer.drawing && !layer.local && !layer.external && !layer.fragment;
         is_known.then_some(layer.name.as_str())
     }
 
@@ -1865,6 +1930,9 @@ impl<'a> Document<'a> {
     fn retag(&self, id: &str, name: &str, scope: Option<LayerScope>) -> Result<Edited, EditError> {
         let position = self.single(id, scope)?;
         let (layer, element) = (&self.model.layers[position], self.element(position));
+        if layer.html {
+            return self.retag_html(position, name);
+        }
         if !self.access[position].container {
             return Err(EditError::NotContainer);
         }
@@ -1942,6 +2010,34 @@ impl<'a> Document<'a> {
             range,
             text: tag.clone(),
         }));
+        let mut edited = Edited::new(&self.source, changes).touching(vec![element.range.start]);
+        edited.renamed = Some(element.range.start);
+        Ok(edited)
+    }
+
+    /// Tags that can stand in for each other have the same attributes, so all of them stay.
+    fn retag_html(&self, position: usize, name: &str) -> Result<Edited, EditError> {
+        let (layer, element) = (&self.model.layers[position], self.element(position));
+        if name == layer.name {
+            return Ok(Edited::new(&self.source, Vec::new()));
+        }
+        let swap = |name: &str| {
+            let tag = &self.catalog.html.tags[self.catalog.tag(name)?];
+            tag.content.swap.as_deref()
+        };
+        let fits = swap(name).is_some_and(|word| swap(&layer.name) == Some(word))
+            && self.stays(position, Some(name))
+            && self.all_fit(Some(name), shown(element));
+        if !fits {
+            return Err(EditError::UnavailableComponent);
+        }
+        let names = [Some(element.name), element.closing_name];
+        let changes = (names.into_iter().flatten())
+            .map(|range| Change {
+                range,
+                text: name.into(),
+            })
+            .collect();
         let mut edited = Edited::new(&self.source, changes).touching(vec![element.range.start]);
         edited.renamed = Some(element.range.start);
         Ok(edited)

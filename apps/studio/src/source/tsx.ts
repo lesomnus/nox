@@ -10,6 +10,7 @@ import {
   infoOf,
   moduleOf,
   nestingProblem,
+  swapsOf,
   noProject,
   paletteItem,
   specifierOf,
@@ -215,11 +216,25 @@ export function inspect(
   };
   const lineOf = (at: number) => ast.getLineAndCharacterOfPosition(at).line + 1;
 
+  /** Whether an element is inside an `<svg>`, whose parts mean nothing on their own. */
+  function inDrawing(node: ts.Node) {
+    for (let n = node.parent; n; n = n.parent)
+      if (ts.isJsxElement(n) && n.openingElement.tagName.getText(ast) === "svg")
+        return true;
+    return false;
+  }
+
   /** What an element with a tag of the catalog, the file or another module is. */
   type Kind = Partial<
     Pick<
       WireLayer,
-      "html" | "local" | "definition" | "external" | "module" | "fragment"
+      | "html"
+      | "drawing"
+      | "local"
+      | "definition"
+      | "external"
+      | "module"
+      | "fragment"
     >
   > & { name: string; declaration?: ts.Node; own?: ProjectComponent };
   function kindOf(node: Element): Kind | undefined {
@@ -229,7 +244,9 @@ export function inspect(
     const object = member ? tag.expression : tag;
     if (!ts.isIdentifier(object)) return;
     if (!member && isIntrinsic(object.text))
-      return htmlInfo(object.text) && { name: object.text, html: true };
+      return inDrawing(node)
+        ? { name: object.text, html: true, drawing: true }
+        : htmlInfo(object.text) && { name: object.text, html: true };
     const declared = resolve(object.text, tag.getStart(ast));
     if (declared)
       return member
@@ -262,7 +279,12 @@ export function inspect(
   }
 
   function specsOf(kind: Kind, tag?: ts.JsxOpeningLikeElement) {
-    if (kind.fragment) return new Map<string, PropField>();
+    if (
+      kind.fragment ||
+      kind.drawing ||
+      (kind.html && htmlInfo(kind.name)!.still)
+    )
+      return new Map<string, PropField>();
     if (!kind.html && !kind.local && !kind.external)
       return new Map(
         Object.entries(fieldsOf(components[kind.name as ComponentName])),
@@ -304,6 +326,21 @@ export function inspect(
     return field;
   }
 
+  /** An attribute of HTML says the same with `width="24"` as with `width={24}`. */
+  function readNumber(
+    field: WireProperty,
+    spec: PropField,
+    attr?: ts.JsxAttribute,
+  ) {
+    const text = attr && literalOf(attr);
+    if (spec.kind !== "number" || typeof text !== "string") return;
+    if (field.locked === undefined || !/^\d+(\.\d+)?$/.test(text)) return;
+    if (!valid(spec, Number(text))) return;
+    field.value = Number(text);
+    delete field.locked;
+    delete field.line;
+  }
+
   const infos: Info[] = [];
   const byId = new Map<string, Info>();
   const byElement = new Map<ts.Node, Info>();
@@ -319,25 +356,29 @@ export function inspect(
     const start = node.getStart(ast);
     const { declaration: _, own, name, ...flags } = kind;
     const foreign = !!(kind.local || kind.external || kind.fragment);
-    const html = kind.html ? htmlInfo(name) : undefined;
+    const html = kind.html && !kind.drawing ? htmlInfo(name) : undefined;
     const attrs = tag?.attributes.properties ?? [];
     const spread = attrs.some((a) => ts.isJsxSpreadAttribute(a));
     const shared = sharedAt(start);
-    const fixed = !repeated && !shared;
-    const scope: LayerScope | undefined = shared
-      ? "definition"
-      : repeated
-        ? "template"
-        : undefined;
+    const fixed = !repeated && !shared && !kind.drawing;
+    const scope: LayerScope | undefined = kind.drawing
+      ? undefined
+      : shared
+        ? "definition"
+        : repeated
+          ? "template"
+          : undefined;
     const specs = specsOf(kind, tag);
     // The widest reason wins.
-    const everywhere = shared
-      ? "Shared component"
-      : spread
-        ? "Spread props"
-        : repeated
-          ? "Shared expression"
-          : undefined;
+    const everywhere = kind.drawing
+      ? "Part of a drawing"
+      : shared
+        ? "Shared component"
+        : spread
+          ? "Spread props"
+          : repeated
+            ? "Shared expression"
+            : undefined;
     /** Its own source says more about a property than the reason all of them share. */
     const lock = (field: WireProperty, byTag: boolean): WireProperty => {
       const reason = byTag || !spread ? everywhere : scope && everywhere;
@@ -351,7 +392,10 @@ export function inspect(
     };
     const fields: WireProperty[] = [];
     const content =
-      tag && !kind.fragment && (foreign || (html ? html.text : holdsText(name)))
+      tag &&
+      !kind.fragment &&
+      !kind.drawing &&
+      (foreign || (html ? html.text : holdsText(name)))
         ? contentOf(
             source,
             node,
@@ -367,6 +411,7 @@ export function inspect(
       const [attr, second] = tag ? attributesNamed(tag, key) : [];
       if (!attr && !foreign) continue;
       const field = attr ? read(key, spec, attr) : { name: key };
+      if (html) readNumber(field, spec, attr);
       const alien = foreign || (html && !Object.hasOwn(html.props, key));
       if (second) {
         field.locked = "Duplicate attribute";
@@ -384,7 +429,9 @@ export function inspect(
           ? !!own?.container || children.some(isElement)
           : html
             ? html.container
-            : containers.includes(name as ComponentName))) &&
+            : kind.drawing
+              ? false
+              : containers.includes(name as ComponentName))) &&
       !attrs.some(
         (a) => ts.isJsxSpreadAttribute(a) || attributeName(a) === "children",
       );
@@ -394,7 +441,7 @@ export function inspect(
       ...(slot && { index: slot.index }),
       ...(removable && { removable }),
     };
-    const letter = foreign ? "x" : html ? "h" : "n";
+    const letter = foreign ? "x" : kind.html ? "h" : "n";
     const id = `${letter}${count[letter]++}`;
     const layer: WireLayer = {
       id,
@@ -410,15 +457,21 @@ export function inspect(
       ...(fixed && isElement(node.parent)
         ? undefined
         : {
-            placement: shared
+            placement: kind.drawing
               ? {
-                  by: "component",
-                  reason: `Inside ${shared.name}, which is used more than once (line ${lineOf(shared.at)})`,
-                  line: lineOf(shared.at),
+                  by: "drawing",
+                  reason: "Part of a drawing",
+                  line: lineOf(start),
                 }
-              : repeated
-                ? callAround(node)
-                : placementOf(node),
+              : shared
+                ? {
+                    by: "component",
+                    reason: `Inside ${shared.name}, which is used more than once (line ${lineOf(shared.at)})`,
+                    line: lineOf(shared.at),
+                  }
+                : repeated
+                  ? callAround(node)
+                  : placementOf(node),
           }),
       container: fixed && container,
       ...(label && { label }),
@@ -733,9 +786,9 @@ export function inspect(
     if (!found.container || !isOpen(found, scope)) throw notContainer();
     return found;
   }
-  /** The catalog name of a layer. The name of any other component means nothing to the catalog. */
+  /** The catalog name or the tag of a layer. The name of any other component means nothing to the catalog. */
   const known = (layer: WireLayer | undefined) =>
-    !layer || layer.html || layer.local || layer.external || layer.fragment
+    !layer || layer.drawing || layer.local || layer.external || layer.fragment
       ? ""
       : layer.name;
   /** Whether a layer can hold a component. A fragment holds what the layer around it does. */
@@ -746,7 +799,7 @@ export function inspect(
   ): boolean {
     if (!slot && parent?.layer.fragment) return stays(parent, name, true);
     // What the catalog does not know can be an icon as well as anything else.
-    if (slot && !name) return true;
+    if (slot && (!name || htmlInfo(name))) return true;
     return !nestingProblem(name, [known(parent?.layer)], slot);
   }
   /** Whether a component can be where a layer is. `always` also where code decides that. */
@@ -1158,6 +1211,7 @@ export function inspect(
     retag(id: string, name: string, scope?: LayerScope): Edited {
       const info = open(id, scope);
       const { layer, node, tag, specs } = info;
+      if (tag && layer.html) return retagHtml(info, name);
       if (!info.container) throw notContainer();
       // The catalog cannot tell what the properties of any other component mean.
       if (!tag || !known(layer) || !containers.includes(name as ComponentName))
@@ -1276,6 +1330,33 @@ export function inspect(
       };
     },
   };
+  /** Tags that can stand in for each other have the same attributes, so all of them stay. */
+  function retagHtml(info: Info, name: string): Edited {
+    const { layer, node, tag } = info;
+    if (name === layer.name) return unchanged(source);
+    if (
+      !swapsOf(layer.name).includes(name) ||
+      !stays(info, name) ||
+      !inside(node).every((l) => !nestingProblem(known(l.layer), [name]))
+    )
+      throw unavailable();
+    const names = [
+      tag!,
+      ...(ts.isJsxElement(node) ? [node.closingElement] : []),
+    ];
+    return {
+      ...applyChanges(
+        source,
+        names.map(({ tagName }) => ({
+          start: tagName.getStart(ast),
+          end: tagName.end,
+          text: name,
+        })),
+      ),
+      renamed: layer.start,
+      touched: [layer.start],
+    };
+  }
   function removeAttribute(
     node: Element,
     tag: ts.JsxOpeningLikeElement,

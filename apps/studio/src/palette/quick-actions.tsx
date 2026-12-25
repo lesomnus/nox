@@ -22,6 +22,8 @@ import {
 } from "../state/store";
 import { pathTo } from "../state/tree";
 import { toggleCompare } from "../toolbar/frame-width";
+import { toggleCompareStates } from "../toolbar/state-menu";
+import { showPreview, statesOf } from "../state/preview-states";
 import { search } from "./components";
 import { Finder, type Finding } from "./finder";
 
@@ -39,8 +41,20 @@ function commands(): Finding[] {
     ["Zoom to selection", zoomToSelection, !!state.selected],
     ["Zoom to 100%", () => zoomTo(1)],
     [
-      state.frames.length > 1 ? "Show one frame" : "Compare widths",
+      state.frames.length > 1 && !state.frameStates
+        ? "Show one frame"
+        : "Compare widths",
       toggleCompare,
+    ],
+    ["Edit preview states", () => setState({ dialog: "states" })],
+    ...statesOf(state).map(({ name }): [string, () => unknown] => [
+      `Preview state: ${name}`,
+      () => showPreview(name),
+    ]),
+    [
+      state.frameStates ? "Show one preview state" : "Compare preview states",
+      toggleCompareStates,
+      !!statesOf(state).length,
     ],
     [
       state.rulers ? "Hide rulers" : "Show rulers",

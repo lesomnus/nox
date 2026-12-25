@@ -54,6 +54,7 @@ const alike = (a: WireLayer, b: WireLayer | undefined) =>
   a.external === b.external &&
   a.fragment === b.fragment &&
   a.html === b.html &&
+  a.drawing === b.drawing &&
   equal(a.fields, b.fields);
 
 /**

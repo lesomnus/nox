@@ -112,6 +112,9 @@ pub struct Layer {
     /// An element of HTML. Its `name` is the tag.
     #[serde(default, skip_serializing_if = "is_false")]
     pub html: bool,
+    /// A part of an `<svg>`. It can be selected, and only the source changes it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub drawing: bool,
     /// Has no element of its own on the screen.
     #[serde(default, skip_serializing_if = "is_false")]
     pub fragment: bool,

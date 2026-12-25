@@ -1,4 +1,5 @@
 import type { ComponentInfo } from "./component";
+import { contentProblem, htmlInfo } from "./html";
 
 /** An element as an editor sees it. Unknown props hold any other value. */
 export type ScreenNode = {
@@ -15,13 +16,11 @@ export type Problem = {
   message: string;
 };
 
-const htmlControls = ["button", "a", "input", "select", "textarea"];
-
 export function rules(infos: Readonly<Record<string, ComponentInfo>>) {
   const info = (name: string): ComponentInfo | undefined =>
     Object.hasOwn(infos, name) ? infos[name] : undefined;
   const interactive = (node: ScreenNode) =>
-    htmlControls.includes(node.name) ||
+    !!htmlInfo(node.name)?.interactive ||
     !!info(node.name)?.interactive ||
     (node.name === "Section" && node.props?.as === "button");
 
@@ -52,6 +51,13 @@ export function rules(infos: Readonly<Record<string, ComponentInfo>>) {
       if (accepts !== "any" && !accepts.includes(node.name))
         return `The ${slot} of ${parent.name} can only hold ${accepts.join(", ")}.`;
     }
+    if (slot === "children" && parent) {
+      const nox = !!target || node.name === "text";
+      const problem = contentProblem(node.name, parent.name, nox);
+      if (problem) return problem;
+    }
+    if (node.name === "form" && path.some((a) => a.name === "form"))
+      return "A form cannot be inside another form.";
     if (interactive(node)) {
       const outer = [...path].reverse().find(interactive);
       if (outer)

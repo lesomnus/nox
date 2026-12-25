@@ -79,7 +79,11 @@ export async function readFormats(
   await prettier?.clearConfigCache();
   const configs = new Map<string, Promise<EditorConfig | undefined>>();
   const formatOf = async (file: string): Promise<Format> => {
-    if (!prettier) return known(await editorSettings(file, configs));
+    if (!prettier) {
+      const own = await plainSettings(file);
+      const settings = known(await editorSettings(file, configs));
+      return own ? { ...usual, ...settings, ...known(own) } : settings;
+    }
     try {
       const config = await prettier.resolveConfig(file, { editorconfig: true });
       // Without any settings, nobody may be using Prettier.
@@ -100,6 +104,21 @@ export async function readFormats(
     default: first,
     ...(special.length && { files: Object.fromEntries(special) }),
   };
+}
+
+/** The settings of Prettier in JSON, where it is not installed. Overrides need Prettier itself. */
+async function plainSettings(file: string) {
+  for (let directory = dirname(file); ; directory = dirname(directory)) {
+    for (const name of [".prettierrc.json", ".prettierrc"])
+      try {
+        const text = await readFile(join(directory, name), "utf8");
+        return JSON.parse(text) as Record<string, unknown>;
+      } catch {
+        // There is none, or it is not JSON.
+      }
+    if (dirname(directory) === directory || existsSync(join(directory, ".git")))
+      return;
+  }
 }
 
 type EditorConfig = {

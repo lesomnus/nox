@@ -9,6 +9,7 @@ import {
   idsOf,
   nameIn,
   propCommands,
+  shownPreview,
   type Rect,
   type Value,
 } from "../state/store";
@@ -90,9 +91,9 @@ function strays(revision: string) {
 }
 /** Tell every frame what to draw. A frame draws only what belongs to the version it shows. */
 export function draw() {
-  const { edit, mode, passing, opened, frame, instance, model } = getState();
+  const state = getState();
+  const { edit, mode, passing, opened, frame, instance, model } = state;
   const design = mode === "design";
-  const props = getState().previewProps[model.file];
   const session = getSession();
   // A frame can show the next version before Studio hears of it.
   const revisions = new Set([
@@ -132,7 +133,15 @@ export function draw() {
           : [],
       };
     });
-    link.show({ theme: themeNow(), design, passing, plans, props });
+    const preview = shownPreview(state, index);
+    link.show({
+      theme: themeNow(),
+      design,
+      passing,
+      plans,
+      props: preview?.props,
+      situation: preview?.name,
+    });
   });
 }
 const themeNow = () =>

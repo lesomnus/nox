@@ -103,6 +103,19 @@ max_line_length = off
     });
   });
 
+  it("come from JSON for Prettier where it is not installed", async () => {
+    write(".editorconfig", "[*]\nindent_size = 4\nmax_line_length = 90\n");
+    write(".prettierrc.json", '{ "singleQuote": true, "printWidth": 70 }');
+    expect((await read("src/a.tsx")).default).toEqual({
+      useTabs: false,
+      tabWidth: 4,
+      printWidth: 70,
+      semi: true,
+      singleQuote: true,
+      jsxSingleQuote: false,
+    });
+  });
+
   it("reads the patterns of .editorconfig", () => {
     const cases: [string, string, boolean][] = [
       ["*", "a/b.tsx", true],

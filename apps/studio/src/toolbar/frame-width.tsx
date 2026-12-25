@@ -7,8 +7,8 @@ import { getState, setFrames, setState, useStudio } from "../state/store";
 export const presets = [320, 480, 960];
 /** One frame, or one for every preset width. All of them can be edited. */
 export function toggleCompare() {
-  const { frames, frameWidth } = getState();
-  const several = frames.length > 1;
+  const { frames, frameWidth, frameStates } = getState();
+  const several = frames.length > 1 && !frameStates;
   setFrames(
     several
       ? [frameWidth]
@@ -20,7 +20,7 @@ export function toggleCompare() {
 /** Container widths to test a screen at. `plain` leaves the presets to a menu. */
 export function FrameWidth({ plain = false }: { plain?: boolean }) {
   const width = useStudio((s) => s.frameWidth);
-  const several = useStudio((s) => s.frames.length > 1);
+  const several = useStudio((s) => s.frames.length > 1 && !s.frameStates);
   const [draft, setDraft] = useState<string>();
   const commit = () => {
     const next = Math.round(Number(draft));

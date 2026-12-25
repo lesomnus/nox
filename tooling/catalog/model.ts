@@ -64,6 +64,7 @@ export type Placement = {
     | "call"
     | "loop"
     | "prop"
+    | "drawing"
     | "variable"
     | "expression"
     | "root";
@@ -137,6 +138,8 @@ export type WireLayer = {
   project?: string;
   /** An element of HTML. Its `name` is the tag. */
   html?: boolean;
+  /** A part of an `<svg>`. It can be selected, and only the source changes it. */
+  drawing?: boolean;
   /** Has no element of its own on the screen. */
   fragment?: boolean;
   /** Properties that are present in the source. All of them if the catalog does not know the component. */

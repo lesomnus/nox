@@ -63,7 +63,7 @@ export default defineSetup({
 
 A screen that throws because the app passes it something can be fixed in two ways:
 
-- **In Studio** — **Preview props…** in the error, or in the inspector while nothing is selected, takes JSON. The dialog lists the properties with their types. The values are kept in `preview-props.json` in the state directory, for this machine only. They win over those of the setup, and do not reach a screen with `render`.
+- **In Studio** — **Preview states…** in the error, or in the inspector while nothing is selected, takes JSON for any number of named situations, such as _Empty_, _Loading_ and _Error_. The dialog lists the properties with their types. The menu in the toolbar switches between the states, and **Compare states** shows them side by side. They are kept in `preview-states.json` in the state directory, for this machine only. Their values win over those of the setup, and over what `render` passes to `Screen`.
 - **In the setup module** — For everybody who works on the app, and for values that JSON does not have.
 
 Replace providers that load data with ones that hold an example. A session, a router and a query cache look like this:

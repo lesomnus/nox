@@ -2793,51 +2793,369 @@
       }
     ],
     "tags": [
-      { "name": "div", "container": true, "text": true, "fields": [] },
-      { "name": "section", "container": true, "text": true, "fields": [] },
-      { "name": "main", "container": true, "text": true, "fields": [] },
-      { "name": "article", "container": true, "text": true, "fields": [] },
-      { "name": "aside", "container": true, "text": true, "fields": [] },
-      { "name": "header", "container": true, "text": true, "fields": [] },
-      { "name": "footer", "container": true, "text": true, "fields": [] },
-      { "name": "nav", "container": true, "text": true, "fields": [] },
-      { "name": "figure", "container": true, "text": true, "fields": [] },
-      { "name": "figcaption", "container": true, "text": true, "fields": [] },
-      { "name": "address", "container": true, "text": true, "fields": [] },
-      { "name": "blockquote", "container": true, "text": true, "fields": [] },
-      { "name": "ul", "container": true, "text": true, "fields": [] },
-      { "name": "ol", "container": true, "text": true, "fields": [] },
-      { "name": "li", "container": true, "text": true, "fields": [] },
-      { "name": "dl", "container": true, "text": true, "fields": [] },
-      { "name": "dt", "container": true, "text": true, "fields": [] },
-      { "name": "dd", "container": true, "text": true, "fields": [] },
-      { "name": "fieldset", "container": true, "text": true, "fields": [] },
-      { "name": "details", "container": true, "text": true, "fields": [] },
-      { "name": "p", "container": false, "text": true, "fields": [] },
-      { "name": "h1", "container": false, "text": true, "fields": [] },
-      { "name": "h2", "container": false, "text": true, "fields": [] },
-      { "name": "h3", "container": false, "text": true, "fields": [] },
-      { "name": "h4", "container": false, "text": true, "fields": [] },
-      { "name": "h5", "container": false, "text": true, "fields": [] },
-      { "name": "h6", "container": false, "text": true, "fields": [] },
-      { "name": "span", "container": false, "text": true, "fields": [] },
-      { "name": "strong", "container": false, "text": true, "fields": [] },
-      { "name": "b", "container": false, "text": true, "fields": [] },
-      { "name": "em", "container": false, "text": true, "fields": [] },
-      { "name": "i", "container": false, "text": true, "fields": [] },
-      { "name": "u", "container": false, "text": true, "fields": [] },
-      { "name": "s", "container": false, "text": true, "fields": [] },
-      { "name": "small", "container": false, "text": true, "fields": [] },
-      { "name": "mark", "container": false, "text": true, "fields": [] },
-      { "name": "code", "container": false, "text": true, "fields": [] },
-      { "name": "pre", "container": false, "text": true, "fields": [] },
-      { "name": "legend", "container": false, "text": true, "fields": [] },
-      { "name": "summary", "container": false, "text": true, "fields": [] },
-      { "name": "caption", "container": false, "text": true, "fields": [] },
+      {
+        "name": "div",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "swap": "section",
+        "fields": []
+      },
+      {
+        "name": "section",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "swap": "section",
+        "fields": []
+      },
+      {
+        "name": "article",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "swap": "section",
+        "fields": []
+      },
+      {
+        "name": "main",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "swap": "section",
+        "fields": []
+      },
+      {
+        "name": "aside",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "swap": "section",
+        "fields": []
+      },
+      {
+        "name": "header",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "swap": "section",
+        "fields": []
+      },
+      {
+        "name": "footer",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "swap": "section",
+        "fields": []
+      },
+      {
+        "name": "nav",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "swap": "section",
+        "fields": []
+      },
+      {
+        "name": "address",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "fields": []
+      },
+      {
+        "name": "blockquote",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "fields": []
+      },
+      {
+        "name": "figure",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "fields": []
+      },
+      {
+        "name": "fieldset",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["legend", "flow"],
+        "fields": []
+      },
+      {
+        "name": "details",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["summary", "flow"],
+        "fields": []
+      },
+      {
+        "name": "figcaption",
+        "container": true,
+        "text": true,
+        "is": [],
+        "holds": ["flow"],
+        "fields": []
+      },
+      {
+        "name": "ul",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["li"],
+        "swap": "list",
+        "fields": []
+      },
+      {
+        "name": "ol",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["li"],
+        "swap": "list",
+        "fields": []
+      },
+      {
+        "name": "li",
+        "container": true,
+        "text": true,
+        "is": [],
+        "holds": ["flow"],
+        "fields": []
+      },
+      {
+        "name": "dl",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["dt", "dd", "div"],
+        "fields": []
+      },
+      {
+        "name": "dt",
+        "container": true,
+        "text": true,
+        "is": [],
+        "holds": ["flow"],
+        "swap": "term",
+        "fields": []
+      },
+      {
+        "name": "dd",
+        "container": true,
+        "text": true,
+        "is": [],
+        "holds": ["flow"],
+        "swap": "term",
+        "fields": []
+      },
+      {
+        "name": "p",
+        "container": false,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "h1",
+        "container": false,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "h2",
+        "container": false,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "h3",
+        "container": false,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "h4",
+        "container": false,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "h5",
+        "container": false,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "h6",
+        "container": false,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "pre",
+        "container": false,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["phrasing"],
+        "fields": []
+      },
+      {
+        "name": "span",
+        "container": false,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "strong",
+        "container": false,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "em",
+        "container": false,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "b",
+        "container": false,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "i",
+        "container": false,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "u",
+        "container": false,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "s",
+        "container": false,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "small",
+        "container": false,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "mark",
+        "container": false,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "code",
+        "container": false,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "legend",
+        "container": false,
+        "text": true,
+        "is": [],
+        "holds": ["phrasing"],
+        "fields": []
+      },
+      {
+        "name": "summary",
+        "container": false,
+        "text": true,
+        "is": [],
+        "holds": ["phrasing"],
+        "fields": []
+      },
+      {
+        "name": "caption",
+        "container": false,
+        "text": true,
+        "is": [],
+        "holds": ["flow"],
+        "fields": []
+      },
       {
         "name": "form",
         "container": true,
         "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
         "fields": [
           { "name": "action", "kind": "text" },
           { "name": "name", "kind": "text" }
@@ -2847,6 +3165,9 @@
         "name": "a",
         "container": true,
         "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["flow"],
+        "interactive": true,
         "fields": [
           { "name": "href", "kind": "text" },
           {
@@ -2861,6 +3182,9 @@
         "name": "button",
         "container": true,
         "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "interactive": true,
         "fields": [
           {
             "name": "type",
@@ -2876,12 +3200,16 @@
         "name": "label",
         "container": true,
         "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
         "fields": [{ "name": "htmlFor", "kind": "text" }]
       },
       {
         "name": "img",
         "container": false,
         "text": false,
+        "is": ["flow", "phrasing"],
+        "holds": [],
         "fields": [
           { "name": "src", "kind": "text" },
           { "name": "alt", "kind": "text" },
@@ -2894,6 +3222,9 @@
         "name": "input",
         "container": false,
         "text": false,
+        "is": ["flow", "phrasing"],
+        "holds": [],
+        "interactive": true,
         "fields": [
           {
             "name": "type",
@@ -2931,6 +3262,9 @@
         "name": "textarea",
         "container": false,
         "text": false,
+        "is": ["flow", "phrasing"],
+        "holds": [],
+        "interactive": true,
         "fields": [
           { "name": "name", "kind": "text" },
           { "name": "value", "kind": "text" },
@@ -2946,21 +3280,106 @@
         "name": "select",
         "container": false,
         "text": false,
+        "is": ["flow", "phrasing"],
+        "holds": [],
+        "interactive": true,
         "fields": [
           { "name": "name", "kind": "text" },
           { "name": "disabled", "kind": "boolean", "default": false }
         ]
       },
-      { "name": "hr", "container": false, "text": false, "fields": [] },
-      { "name": "table", "container": false, "text": false, "fields": [] },
-      { "name": "thead", "container": false, "text": false, "fields": [] },
-      { "name": "tbody", "container": false, "text": false, "fields": [] },
-      { "name": "tfoot", "container": false, "text": false, "fields": [] },
-      { "name": "tr", "container": false, "text": false, "fields": [] },
+      {
+        "name": "hr",
+        "container": false,
+        "text": false,
+        "is": ["flow"],
+        "holds": [],
+        "fields": []
+      },
+      {
+        "name": "br",
+        "container": false,
+        "text": false,
+        "is": ["flow", "phrasing"],
+        "holds": [],
+        "still": true,
+        "fields": []
+      },
+      {
+        "name": "svg",
+        "container": false,
+        "text": false,
+        "is": ["flow", "phrasing"],
+        "holds": [],
+        "fields": [
+          { "name": "width", "kind": "number", "unit": "px", "css": true },
+          { "name": "height", "kind": "number", "unit": "px", "css": true },
+          { "name": "viewBox", "kind": "text" },
+          {
+            "name": "fill",
+            "kind": "color",
+            "css": true,
+            "keywords": ["none"]
+          },
+          {
+            "name": "stroke",
+            "kind": "color",
+            "css": true,
+            "keywords": ["none"]
+          },
+          { "name": "strokeWidth", "kind": "number", "unit": "ratio" }
+        ]
+      },
+      {
+        "name": "table",
+        "container": true,
+        "text": false,
+        "is": ["flow"],
+        "holds": ["caption", "thead", "tbody", "tfoot"],
+        "fields": []
+      },
+      {
+        "name": "thead",
+        "container": true,
+        "text": false,
+        "is": [],
+        "holds": ["tr"],
+        "swap": "rows",
+        "fields": []
+      },
+      {
+        "name": "tbody",
+        "container": true,
+        "text": false,
+        "is": [],
+        "holds": ["tr"],
+        "swap": "rows",
+        "fields": []
+      },
+      {
+        "name": "tfoot",
+        "container": true,
+        "text": false,
+        "is": [],
+        "holds": ["tr"],
+        "swap": "rows",
+        "fields": []
+      },
+      {
+        "name": "tr",
+        "container": true,
+        "text": false,
+        "is": [],
+        "holds": ["th", "td"],
+        "fields": []
+      },
       {
         "name": "th",
         "container": true,
         "text": true,
+        "is": [],
+        "holds": ["flow"],
+        "swap": "cell",
         "fields": [
           { "name": "colSpan", "kind": "number", "unit": "count", "min": 1 },
           { "name": "rowSpan", "kind": "number", "unit": "count", "min": 1 }
@@ -2970,6 +3389,9 @@
         "name": "td",
         "container": true,
         "text": true,
+        "is": [],
+        "holds": ["flow"],
+        "swap": "cell",
         "fields": [
           { "name": "colSpan", "kind": "number", "unit": "count", "min": 1 },
           { "name": "rowSpan", "kind": "number", "unit": "count", "min": 1 }
