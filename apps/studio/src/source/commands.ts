@@ -13,7 +13,8 @@ export type SourceCommand = { revision?: string } & (
 type Inspected = ReturnType<typeof inspect>;
 
 function perform({ operations }: Inspected, command: NodeCommand) {
-  const { id, scope } = command;
+  const { id } = command;
+  const scope = "scope" in command ? command.scope : undefined;
   switch (command.type) {
     case "set":
       return operations.set(id, command.name, command.value, command);
@@ -39,6 +40,8 @@ function perform({ operations }: Inspected, command: NodeCommand) {
       return operations.duplicate(id, scope);
     case "remove":
       return operations.remove(id, scope);
+    case "renumber":
+      return operations.renumber(id);
   }
 }
 
@@ -64,6 +67,7 @@ function flatten(commands: SourceCommand[], expected: string): NodeCommand[] {
       case "paste":
       case "duplicate":
       case "remove":
+      case "renumber":
         return [command];
     }
     throw new EditError(

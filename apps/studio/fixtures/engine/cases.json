@@ -9353,7 +9353,9 @@
       "id": "n1",
       "source": "<Stack below={{ width: 1, gap: 2 }}></Stack>"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "output": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nconst Row = ({ children }: { children: unknown }) => <Stack>{children}</Stack>;\nexport default () => (\n  <Stack>\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n    <Row title=\"x\">\n      <Text>C</Text>\n    </Row>\n    <Chart />\n    <Text>D &amp; E</Text>\n    <Stack below={{ width: 1, gap: 2 }}></Stack>\n  </Stack>\n);\n"
+    }
   },
   {
     "name": "paste: rejects invalid CSS",
@@ -10905,6 +10907,72 @@
     "command": { "type": "wrap", "id": "n1", "name": "Dialog" },
     "expect": {
       "output": "import { Stack, Text, Dialog } from \"@lesomnus/nox\";\n\nexport default function Card() {\n  return (\n    <Stack gap={8}>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "paste: takes static arrays and rules",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Grid columns={[\"1fr\", 200]} below={[{ width: 480, columns: 1 }]}><Text>Two</Text></Grid>"
+    },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n    <Grid columns={[\"1fr\", 200]} below={[{ width: 480, columns: 1 }]}>\n      <Text>Two</Text>\n    </Grid>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "paste: refuses a rule with code in it",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Grid below={{ width: 480, columns: count }} />"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "renumber: gives a second ID a number and its references follow",
+    "source": "import { FormField, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <FormField label=\"Name\" htmlFor=\"name\">\n      <Text id=\"name\">One</Text>\n    </FormField>\n    <FormField label=\"Other\" htmlFor=\"name\">\n      <Text id=\"name\" aria-describedby=\"name hint\">Two</Text>\n    </FormField>\n    <Text id=\"hint\">Hint</Text>\n  </Stack>\n);\n",
+    "command": { "type": "renumber", "id": "n4" },
+    "expect": {
+      "output": "import { FormField, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <FormField label=\"Name\" htmlFor=\"name\">\n      <Text id=\"name\">One</Text>\n    </FormField>\n    <FormField label=\"Other\" htmlFor=\"name-2\">\n      <Text id=\"name-2\" aria-describedby=\"name-2 hint\">Two</Text>\n    </FormField>\n    <Text id=\"hint\">Hint</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "renumber: leaves the first element with an ID alone",
+    "source": "import { FormField, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <FormField label=\"Name\" htmlFor=\"name\">\n      <Text id=\"name\">One</Text>\n    </FormField>\n    <FormField label=\"Other\" htmlFor=\"name\">\n      <Text id=\"name\" aria-describedby=\"name hint\">Two</Text>\n    </FormField>\n    <Text id=\"hint\">Hint</Text>\n  </Stack>\n);\n",
+    "command": { "type": "renumber", "id": "n2" },
+    "expect": {
+      "output": "import { FormField, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <FormField label=\"Name\" htmlFor=\"name\">\n      <Text id=\"name\">One</Text>\n    </FormField>\n    <FormField label=\"Other\" htmlFor=\"name\">\n      <Text id=\"name\" aria-describedby=\"name hint\">Two</Text>\n    </FormField>\n    <Text id=\"hint\">Hint</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "renumber: continues after the numbers that are taken",
+    "source": "import { FormField, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <FormField label=\"Name\" htmlFor=\"name\">\n      <Text id=\"name\">One</Text>\n    </FormField>\n    <FormField label=\"Other\" htmlFor=\"name\">\n      <Text id=\"name\" aria-describedby=\"name hint\">Two</Text>\n    </FormField>\n    <Text id=\"name-2\">Hint</Text>\n  </Stack>\n);\n",
+    "command": { "type": "renumber", "id": "n4" },
+    "expect": {
+      "output": "import { FormField, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <FormField label=\"Name\" htmlFor=\"name\">\n      <Text id=\"name\">One</Text>\n    </FormField>\n    <FormField label=\"Other\" htmlFor=\"name-3\">\n      <Text id=\"name-3\" aria-describedby=\"name-3 hint\">Two</Text>\n    </FormField>\n    <Text id=\"name-2\">Hint</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "renumber: unknown element",
+    "source": "import { FormField, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <FormField label=\"Name\" htmlFor=\"name\">\n      <Text id=\"name\">One</Text>\n    </FormField>\n    <FormField label=\"Other\" htmlFor=\"name\">\n      <Text id=\"name\" aria-describedby=\"name hint\">Two</Text>\n    </FormField>\n    <Text id=\"hint\">Hint</Text>\n  </Stack>\n);\n",
+    "command": { "type": "renumber", "id": "n9" },
+    "expect": { "error": true, "code": "unknown_node" }
+  },
+  {
+    "name": "list: writes a new rule in the order of the catalog",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nexport default () => <Stack>x</Stack>;\n",
+    "command": {
+      "type": "list",
+      "id": "n0",
+      "name": "below",
+      "op": "insert",
+      "value": { "gap": 4, "direction": "row", "width": 320 }
+    },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack below={{ width: 320, direction: \"row\", gap: 4 }}>x</Stack>\n);\n"
     }
   }
 ]

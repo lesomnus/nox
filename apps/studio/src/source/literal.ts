@@ -134,8 +134,13 @@ export function normal(field: PropField, value: AnyValue): AnyValue {
   if (Array.isArray(value))
     return value.map((rule) => normal(field, rule)) as AnyValue;
   const fields = membersOf(field);
+  // JSON does not promise an order, so a new rule has the one of the catalog.
+  const order = Object.keys(fields);
+  const place = (name: string) =>
+    order.includes(name) ? order.indexOf(name) : order.length;
+  const members = Object.entries(value).sort(([a], [b]) => place(a) - place(b));
   return Object.fromEntries(
-    Object.entries(value).map(([name, member]) => [
+    members.map(([name, member]) => [
       name,
       Object.hasOwn(fields, name)
         ? normal(fields[name], member as AnyValue)

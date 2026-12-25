@@ -11,7 +11,7 @@ use crate::edit::{
     removal, surround,
 };
 use crate::error::EditError;
-use crate::ids::{Use, duplicate_ids, ids_in, rename_ids};
+use crate::ids::{Use, duplicate_ids, ids_in, rename_ids, renumber_ids};
 use crate::literal::{Structure, check, first_part, is_structured, normal, scalar};
 use crate::model::{
     Action, Definition, Layer, LayerScope, ListChange, Model, NodeRemap, Placement as Reason,
@@ -834,6 +834,16 @@ impl<'a> Document<'a> {
                 let edited = self.edited(Some(copy(&self.source, slot.range, &renamed)));
                 Ok(edited.touching(vec![parent.range.start]))
             }
+            Action::Renumber { id } => {
+                let own = self.element(self.position(id)?).range;
+                let holds = |e: &&Element| e.range.start <= own.start && own.end <= e.range.end;
+                // From the inside out.
+                let around: Vec<Range> = (self.parsed.elements.iter().filter(holds))
+                    .map(|e| e.range)
+                    .rev()
+                    .collect();
+                Ok(Edited::new(&self.source, renumber_ids(&self.ids, &around)))
+            }
             Action::Remove { id, scope } => {
                 let layer = self.single(id, *scope)?;
                 if self.parents[self.elements[layer]].is_none()
@@ -1653,7 +1663,7 @@ impl Units {
 pub struct Lines(Vec<usize>);
 
 impl Lines {
-    fn new(source: &str) -> Self {
+    pub fn new(source: &str) -> Self {
         let ends = source.char_indices().filter_map(|(at, c)| {
             let end = at + c.len_utf8();
             match c {
@@ -1710,7 +1720,8 @@ impl Tracker {
             | Action::Retag { id, .. }
             | Action::Paste { id, .. }
             | Action::Duplicate { id, .. }
-            | Action::Remove { id, .. } => *id = self.current(id)?,
+            | Action::Remove { id, .. }
+            | Action::Renumber { id } => *id = self.current(id)?,
             Action::Move { id, to, .. } | Action::Reparent { id, parent: to, .. } => {
                 *id = self.current(id)?;
                 *to = self.current(to)?;

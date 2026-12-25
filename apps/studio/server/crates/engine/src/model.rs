@@ -413,6 +413,11 @@ pub enum Action {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scope: Option<LayerScope>,
     },
+    /// Gives the static IDs of an element that another one has already a new number. References next
+    /// to it follow. Solves a `duplicate_id`.
+    Renumber {
+        id: String,
+    },
     /// All of the commands or none. Their IDs refer to the source before the batch.
     Batch {
         commands: Vec<Command>,

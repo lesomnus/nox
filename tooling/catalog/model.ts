@@ -247,7 +247,12 @@ export type NodeCommand =
       scope?: LayerScope;
     }
   | { type: "duplicate"; id: string; scope?: LayerScope }
-  | { type: "remove"; id: string; scope?: LayerScope };
+  | { type: "remove"; id: string; scope?: LayerScope }
+  /**
+   * Give the static IDs of an element that another one has already a new number. References next
+   * to it follow. Solves a `duplicate_id`.
+   */
+  | { type: "renumber"; id: string };
 export type EditCommand =
   | NodeCommand
   /** All of the commands or none. Their IDs refer to the source before the batch. */

@@ -47,6 +47,15 @@ fn member_of<'s>(spec: &'s Spec, name: &str) -> Option<&'s Spec> {
         .map(|(_, spec)| spec)
 }
 
+/// The place of a member in the catalog.
+fn order_of(spec: &Spec, name: &str) -> Option<usize> {
+    if name == "width" {
+        return Some(0);
+    }
+    let place = spec.fields.iter().position(|(n, _)| n == name);
+    place.map(|i| i + 1)
+}
+
 fn refused(refusal: Refusal) -> EditError {
     match refusal {
         Refusal::Value => EditError::InvalidValue,
@@ -81,7 +90,10 @@ pub fn normal(spec: &Spec, value: &Value) -> Value {
                     .map_or_else(|| value.clone(), |member| normal(member, value));
                 (name.clone(), value)
             };
-            Value::Record(Members(members.iter().map(member).collect()))
+            // JSON does not promise an order, so a new rule has the one of the catalog.
+            let mut members: Vec<_> = members.iter().map(member).collect();
+            members.sort_by_key(|(name, _)| order_of(spec, name).unwrap_or(usize::MAX));
+            Value::Record(Members(members))
         }
         _ => value.clone(),
     }
@@ -321,14 +333,7 @@ impl<'d> Structure<'d> {
             let Step::Name(name) = step else {
                 return Err(EditError::InvalidPath);
             };
-            let order = |name: &str| match name {
-                "width" => Some(0),
-                _ => spec
-                    .fields
-                    .iter()
-                    .position(|(n, _)| n == name)
-                    .map(|i| i + 1),
-            };
+            let order = |name: &str| order_of(spec, name);
             // After the last member that comes before it in the catalog.
             let own = order(name);
             let before = holder.parts.iter().rposition(|p| {

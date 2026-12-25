@@ -53,29 +53,63 @@ export function idsIn(ast: ts.SourceFile) {
   return uses;
 }
 
+const within = ({ start, end }: Range, use: Range) =>
+  start <= use.start && use.end <= end;
+const defined = (uses: readonly Use[]) =>
+  new Set(uses.filter((u) => u.defines).map((u) => u.text));
+/** A name next to an ID that nothing has yet: `name-2` continues with `name-3`. */
+function nextName(text: string, taken: Set<string>) {
+  const base = text.replace(/-\d+$/, "") || text;
+  let number = 2;
+  while (taken.has(`${base}-${number}`)) number++;
+  taken.add(`${base}-${number}`);
+  return `${base}-${number}`;
+}
+const renamed = (use: Use, names: ReadonlyMap<string, string>): Change[] => {
+  const text = use.text
+    .split(" ")
+    .map((id) => names.get(id) ?? id)
+    .join(" ");
+  return text === use.text ? [] : [{ start: use.start, end: use.end, text }];
+};
+
 /** Gives the IDs that a copy of the range defines new names, wherever the copy uses them. */
-export function renameIds(
-  uses: readonly Use[],
-  { start, end }: Range,
-): Change[] {
-  const taken = new Set(uses.filter((u) => u.defines).map((u) => u.text));
-  const inside = uses.filter((u) => start <= u.start && u.end <= end);
+export function renameIds(uses: readonly Use[], range: Range): Change[] {
+  const taken = defined(uses);
+  const inside = uses.filter((u) => within(range, u));
   const names = new Map<string, string>();
-  for (const { defines, text } of inside) {
-    if (!defines || !text || names.has(text)) continue;
-    const base = text.replace(/-\d+$/, "") || text;
-    let number = 2;
-    while (taken.has(`${base}-${number}`)) number++;
-    names.set(text, `${base}-${number}`);
-    taken.add(`${base}-${number}`);
-  }
-  return inside.flatMap((use) => {
-    const text = use.text
-      .split(" ")
-      .map((id) => names.get(id) ?? id)
-      .join(" ");
-    return text === use.text ? [] : [{ start: use.start, end: use.end, text }];
+  for (const { defines, text } of inside)
+    if (defines && text && !names.has(text))
+      names.set(text, nextName(text, taken));
+  return inside.flatMap((use) => renamed(use, names));
+}
+
+/**
+ * Gives the IDs of an element that something before it has already new names. `around` is the
+ * element and those around it, from the inside out. References follow in the widest of them where
+ * no other element has the ID.
+ */
+export function renumberIds(
+  uses: readonly Use[],
+  around: readonly Range[],
+): Change[] {
+  const taken = defined(uses);
+  const changes = uses.flatMap((use, i) => {
+    if (!use.defines || !use.text || !within(around[0], use)) return [];
+    const same = uses.filter((u) => u.defines && u.text === use.text);
+    if (!uses.slice(0, i).some((u) => same.includes(u))) return [];
+    const own = around.filter(
+      (range) => !same.some((u) => u !== use && within(range, u)),
+    );
+    const names = new Map([[use.text, nextName(use.text, taken)]]);
+    const widest = own.at(-1);
+    return uses
+      .filter((u) => u === use || (!u.defines && widest && within(widest, u)))
+      .flatMap((u) => renamed(u, names));
   });
+  return changes
+    .filter((c, i) => changes.findIndex((o) => o.start === c.start) === i)
+    .sort((a, b) => a.start - b.start);
 }
 
 /** IDs that more than one element has at the same time. */

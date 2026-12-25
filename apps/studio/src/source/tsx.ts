@@ -29,7 +29,7 @@ import {
 import { declaredProps, inferField, isHidden } from "./component";
 import { changeContent, contentOf } from "./content";
 import { EditError } from "./error";
-import { duplicateIds, idsIn, renameIds } from "./ids";
+import { duplicateIds, idsIn, renameIds, renumberIds } from "./ids";
 import {
   applyChanges,
   copy,
@@ -982,6 +982,14 @@ export function inspect(
         ...applyChanges(source, [copy(source, slot, renameIds(ids, slot))]),
         touched: [slot.parent.getStart(ast)],
       };
+    },
+    renumber(id: string): Edited {
+      const { node } = find(id);
+      const around: Range[] = [];
+      for (let n: ts.Node = node; n; n = n.parent)
+        if (isElement(n)) around.push({ start: n.getStart(ast), end: n.end });
+      const changes = renumberIds(ids, around);
+      return changes.length ? applyChanges(source, changes) : unchanged(source);
     },
     remove(id: string, scope?: LayerScope): Edited {
       const { layer, node, slot } = open(id, scope);
