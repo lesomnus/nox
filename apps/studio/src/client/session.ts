@@ -299,6 +299,12 @@ export class EditSession {
     return session;
   }
 
+  /** Says in the history what commands do that come without a summary. */
+  describe: (
+    commands: readonly NodeCommand[],
+    layers?: readonly Layer[],
+  ) => string = changeOf;
+
   private constructor(
     readonly client: StudioClient,
     readonly document: string,
@@ -739,7 +745,7 @@ export class EditSession {
           const begun = await client.call("task.begin", {
             summary:
               gesture.summary ??
-              summarize(next, this.modelOf(pending.base)?.layers),
+              this.describe(next, this.modelOf(pending.base)?.layers),
             targets: [{ document }],
             operations: OPERATIONS,
             leases,
@@ -871,7 +877,7 @@ export class EditSession {
     commands: readonly AnyCommand[],
     pending: Pending,
     // Commands about code always come with a summary.
-    summary = summarize(
+    summary = this.describe(
       commands as readonly NodeCommand[],
       this.modelOf(pending.base)?.layers,
     ),
@@ -1236,49 +1242,14 @@ export class EditSession {
   }
 }
 
-/** What a person reads in the history. */
-function summarize(
+/** What a person reads in the history, unless the page knows better words. */
+function changeOf(
   commands: readonly NodeCommand[],
   layers: readonly Layer[] = [],
 ) {
-  const [first] = commands;
   const ids = [...new Set(commands.map((c) => c.id))];
-  const layer = layers.find((l) => l.id === first?.id);
+  if (ids.length > 1) return `Change ${ids.length} layers`;
+  const layer = layers.find((l) => l.id === ids[0]);
   const name = layer?.fields.find((f) => f.name === nameAttribute)?.value;
-  const it =
-    ids.length > 1
-      ? `${ids.length} layers`
-      : String(name || layer?.name || "a layer").slice(0, 60);
-  const alike = commands.every(
-    (c) =>
-      c.type === first.type &&
-      (!isProperty(c) || !isProperty(first) || c.name === first.name),
-  );
-  if (commands.every(isProperty) && !alike) return `Change ${it}`;
-  // How a copy is put somewhere else.
-  if (commands.every((c) => c.type === "duplicate" || c.type === "reparent"))
-    if (!alike) return `Copy ${it}`;
-  if (!alike) return `Change ${commands.length} things`;
-  switch (first?.type) {
-    case "set":
-      return `Set ${first.name} on ${it}`;
-    case "unset":
-      return `Reset ${first.name} on ${it}`;
-    case "insert":
-      return `Insert ${first.name}`;
-    case "wrap":
-      return `Wrap ${it} in ${first.name}`;
-    case "unwrap":
-      return `Unwrap ${it}`;
-    case "retag":
-      return `Change ${it} to ${first.name}`;
-    case "paste":
-      return "Paste";
-    case "duplicate":
-      return `Duplicate ${it}`;
-    case "remove":
-      return `Remove ${it}`;
-    default:
-      return `Move ${it}`;
-  }
+  return `Change ${String(name || layer?.name || "a layer").slice(0, 60)}`;
 }

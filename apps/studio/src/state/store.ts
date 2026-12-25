@@ -32,6 +32,7 @@ import {
   type Place,
 } from "./arrange";
 import { ownItem } from "./app";
+import { summarize } from "./summary";
 import { isRun, keepEdges } from "./runs";
 import { isUtility, liftUtilities, sourceName, withUtilities } from "./html";
 import {
@@ -543,6 +544,8 @@ let disconnect = () => {};
 export function connect(edit: EditSession) {
   disconnect();
   session = edit;
+  edit.describe = (commands, layers = []) =>
+    summarize(commands, layers, labelOfItem);
   const { client } = edit;
   const unsubscribe = edit.subscribe(() => {
     if (!state) return;
@@ -1594,7 +1597,7 @@ export const retagLayers = (given: readonly string[], name: string) =>
   onOutermost(given, false, (ids) =>
     run(
       ids.map((id) => ({ type: "retag", id, name })),
-      { summary: `${summaryOf("Change", ids)} to ${name}` },
+      { summary: `${summaryOf("Change", ids)} to ${labelOfItem(name)}` },
     ),
   );
 export const labelOfItem = (name: string) => {
