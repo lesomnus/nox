@@ -33,12 +33,43 @@ test.describe("sizes and offsets", () => {
     await page.keyboard.press("Escape");
     await page.mouse.up();
     await expect(page.locator(".guide")).toHaveCount(0);
+    // The handles are back at their places, too.
+    await expect(studio.selection()).toHaveCSS("width", "120px");
 
     await page.keyboard.down("Control");
     await studio.dragBy(studio.button("Resize right"), 77, 0);
     await expect(studio.node(2)).toHaveCSS("width", "197px");
     await page.mouse.up();
     await page.keyboard.up("Control");
+    await studio.saved(source.replace("width={120}", "width={197}"));
+  });
+
+  test("a drag right after a cancelled one starts from the restored size", async ({
+    studio,
+    page,
+  }) => {
+    await page.keyboard.press("Control+0");
+    await studio.selectLayer(2);
+    await studio.dragBy(studio.button("Resize right"), 77, 0);
+    await expect(studio.selection()).toHaveCSS("width", "200px");
+    // All at once, before the canvas can show that the first drag is over.
+    await studio.button("Resize right").evaluate((handle) => {
+      const { x, y } = handle.getBoundingClientRect();
+      const send = (target: Element, type: string, by: number) =>
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            clientX: x + by,
+            clientY: y,
+            ctrlKey: true,
+            bubbles: true,
+          }),
+        );
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      send(handle, "pointerdown", 0);
+      send(document.body, "pointermove", 77);
+    });
+    await expect(studio.node(2)).toHaveCSS("width", "197px");
+    await page.mouse.up();
     await studio.saved(source.replace("width={120}", "width={197}"));
   });
 

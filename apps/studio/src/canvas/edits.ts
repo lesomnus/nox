@@ -5,6 +5,7 @@ import { fits, homeless, refusal } from "../state/nesting";
 import {
   areLoose,
   cancelling,
+  current,
   dragEdit,
   dragProps,
   getState,
@@ -122,7 +123,33 @@ async function edgeRatio(
   return ratio > 0.2 ? ratio : 1;
 }
 
-export function startResize(press: Press, layer: Layer, edge: Edge) {
+/**
+ * Starts a drag from what is there without the one that was just cancelled. What the pointer does
+ * until the canvas shows that is done over.
+ */
+function onceBack(press: Press, layer: Layer, start: (layer: Layer) => void) {
+  const wait = cancelling();
+  if (!wait) return start(layer);
+  const { revision } = getState().model;
+  const events: { move?: PointerEvent; end?: PointerEvent } = {};
+  let over = false;
+  startGesture(press, {
+    move: (event) => (events.move = event),
+    end: (_, event) => (events.end = event),
+    cancel: () => (over = true),
+  });
+  void wait.then(() => {
+    const now = layerById(getState(), current(layer.id, revision));
+    if (over || !now) return;
+    start(now);
+    for (const event of [events.move, events.end])
+      if (event) document.documentElement.dispatchEvent(event);
+  });
+}
+
+export const startResize = (press: Press, layer: Layer, edge: Edge) =>
+  onceBack(press, layer, (layer) => resize(press, layer, edge));
+function resize(press: Press, layer: Layer, edge: Edge) {
   const { instance, view } = getState();
   const node = nodeOf(layer.id, instance);
   if (!node) return;
