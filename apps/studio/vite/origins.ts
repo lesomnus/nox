@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
 import type { ViteDevServer } from "vite";
 import { SCREEN_HOST } from "../src/frame/protocol";
+import { isLoopback, isOwnPage } from "./proxy";
 
 const page = fileURLToPath(new URL("../src/frame/frame.html", import.meta.url));
 
@@ -11,6 +12,19 @@ const port = ({ headers: { host = "" } }: IncomingMessage) =>
 /** Whether a request is for the origin that runs the screen's code. */
 export const isScreenHost = (req: IncomingMessage) =>
   req.headers.host === SCREEN_HOST + port(req);
+
+/**
+ * Addresses of Vite and its plugins that do something, such as `/__open-in-editor`. The ones of
+ * Studio check for themselves who asks. Connect ignores the case of a path, and so does this.
+ */
+const internal = (path: string) =>
+  path.startsWith("/__") && !path.startsWith("/__nox/");
+/** Whether a page of this server asks, and not a link, an image or a script of another site. */
+const isOwnRequest = (req: IncomingMessage) =>
+  isLoopback(req) &&
+  (req.headers.origin === undefined
+    ? req.headers["sec-fetch-site"] === "same-origin"
+    : isOwnPage(req));
 
 /** A page to look at, and not a module or data that a page asks for. */
 const isDocument = ({ headers }: IncomingMessage) =>
@@ -30,6 +44,10 @@ export async function separateOrigins(
   res: ServerResponse,
   next: (error?: unknown) => void,
 ) {
+  const path = (req.url ?? "/").split("?")[0].toLowerCase();
+  // Vite answers these to anybody. Opening a file in the editor of this machine is for Studio only.
+  if (internal(path) && (isScreenHost(req) || !isOwnRequest(req)))
+    return void res.writeHead(403).end();
   if (!isScreenHost(req)) {
     res.setHeader("content-security-policy", "frame-ancestors 'self'");
     res.setHeader("x-frame-options", "SAMEORIGIN");
@@ -42,7 +60,6 @@ export async function separateOrigins(
     .map((host) => `http://${host}${port(req)}`)
     .join(" ");
   res.setHeader("content-security-policy", `frame-ancestors ${studio}`);
-  const path = (req.url ?? "/").split("?")[0];
   // The version of the screen is all that a frame may ask for.
   if (path.startsWith("/__nox/") && path !== "/__nox/screen")
     return void res.writeHead(403).end();
