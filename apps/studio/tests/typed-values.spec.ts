@@ -81,10 +81,56 @@ test("numbers take math and refusals are explained", async ({
   await expect(reason).toHaveCount(0);
   await gap.press("Enter");
   await expect(reason).toContainText("“abc” is not a number, a token (xs, sm");
+  // It stays to be corrected, and Escape takes it back.
+  await expect(gap).toHaveValue("abc");
+  await gap.press("Escape");
   await expect(gap).toHaveValue("33.33");
+  await expect(reason).toHaveCount(0);
   const background = page.getByRole("textbox", { name: "background" });
   await background.fill("#12");
   await background.press("Enter");
   await expect(reason.last()).toContainText("“#12” is not a theme color");
   expect(studio.read()).toBe(saved);
+});
+
+test("Enter saves and stays in the field, and Tab goes to the next one", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(1);
+  const selected = studio.layers().nth(1);
+  const gap = studio.field("gap");
+  await gap.fill("12");
+  await gap.press("Enter");
+  await studio.saved(board().replace("gap={8}", "gap={12}"));
+  await expect(gap).toBeFocused();
+  // Without a click in between.
+  await gap.press("ArrowUp");
+  await gap.press("Enter");
+  await studio.saved(board().replace("gap={8}", "gap={13}"));
+  await page.keyboard.press("Tab");
+  await expect(gap).not.toBeFocused();
+  await expect(page.locator(".inspector-section :focus")).toHaveCount(1);
+  await expect(selected).toHaveAttribute("aria-selected", "true");
+
+  // Undo is for the file while nothing is being typed.
+  await gap.focus();
+  await page.keyboard.press("Control+z");
+  await studio.saved(board().replace("gap={8}", "gap={12}"));
+
+  // After a refusal, Escape restores the field, and what is typed next is for the same layer.
+  await gap.fill("abc");
+  await gap.press("Enter");
+  await expect(page.locator(".field-reason")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(gap).toHaveValue("12");
+  await expect(gap).toBeFocused();
+  await expect(selected).toHaveAttribute("aria-selected", "true");
+  await gap.fill("9");
+  await gap.press("Enter");
+  await studio.saved(board().replace("gap={8}", "gap={9}"));
+  // Without anything typed it leaves the field, and still not the layer.
+  await page.keyboard.press("Escape");
+  await expect(gap).not.toBeFocused();
+  await expect(selected).toHaveAttribute("aria-selected", "true");
 });

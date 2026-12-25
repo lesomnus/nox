@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { SegmentedControl } from "@lesomnus/nox";
 import type { Layer } from "../../../../tooling/catalog";
-import type { FrameNode } from "../canvas/mirror";
+import { nodeOf, useMeasured } from "../canvas/dom";
 import { spacingRegions } from "../canvas/spacing";
 import { Glyph } from "../icons";
 import {
@@ -50,7 +50,13 @@ const pairs: Record<"axes" | "sides", [prefix: string, side: Side][]> = {
 };
 
 /** One value for all sides, one per axis, or one per side. Others inherit what they show. */
-export function Padding({ layer, node }: { layer: Layer; node?: FrameNode }) {
+export function Padding({
+  layer,
+  instance,
+}: {
+  layer: Layer;
+  instance: number;
+}) {
   const least = paddingMode(layer);
   const [wanted, want] = useState<PaddingMode>("all");
   const order: PaddingMode[] = ["all", "axes", "sides"];
@@ -68,12 +74,23 @@ export function Padding({ layer, node }: { layer: Layer; node?: FrameNode }) {
     if (entries.length) void setEach(entries);
     else notify("Code decides about the padding of this layer.");
   }
+  const sizes = useMeasured(() => {
+    const node = layer.id.includes(",")
+      ? undefined
+      : nodeOf(layer.id, instance);
+    if (!node || mode === "all") return "";
+    return spacingRegions(node)
+      .padding.map(({ side, rect }) =>
+        [
+          side,
+          side === "left" || side === "right" ? rect.width : rect.height,
+        ].join(),
+      )
+      .join(" ");
+  });
   const measured = (side: Side) => {
-    const found = node && spacingRegions(node).padding;
-    const rect = found?.find((p) => p.side === side)?.rect;
-    return (
-      rect && (side === "left" || side === "right" ? rect.width : rect.height)
-    );
+    const found = sizes.split(" ").find((size) => size.startsWith(side));
+    return found ? Number(found.split(",")[1]) : undefined;
   };
   const field = (name: string) => layer.fields.find((f) => f.name === name);
   const all = field("padding");

@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { ActionMenu, Button, ScrollArea } from "@lesomnus/nox";
 import { AddIcon, MoreIcon } from "@lesomnus/nox/icons/semantic";
 import { nameAttribute, type Layer } from "../../../../tooling/catalog";
 import { insertTarget } from "../canvas/edits";
 import { selectionActions } from "../state/actions";
-import { nodeOf, rectOf, useGeometry } from "../canvas/dom";
+import { nodeOf, rectOf, useMeasured } from "../canvas/dom";
 import { showCode } from "../code/reveal";
 import { Glyph } from "../icons";
 import { iconOf } from "../layers/row";
@@ -147,64 +147,35 @@ function ChangeComponent({ chosen }: { chosen: readonly Layer[] }) {
   );
 }
 
-const autoNames = [
-  "direction",
-  "align",
-  "justify",
-  "gap",
-  "wrap",
-  "rowGap",
-  "columnGap",
-];
-function Properties({
+/** What is selected, what can be done to it, and the way out of it. */
+const Title = memo(function Title({
   chosen,
-  more,
-  onMore,
+  layers,
+  locked,
 }: {
   chosen: readonly Layer[];
-  more: readonly SectionName[];
-  onMore: (name: SectionName) => void;
+  layers: readonly Layer[];
+  locked: boolean;
 }) {
-  const layer = useLive(chosen);
   const [saved] = chosen;
   const several = chosen.length > 1;
   const names = new Set(chosen.map((l) => l.name));
-  usePreviewCleanup();
-  useGeometry();
-  const instance = useStudio((s) => s.instance);
-  const layers = useStudio(layersOf);
-  const node = several ? undefined : nodeOf(layer.id, instance);
-  const box = node && rectOf(node);
-  /** The size of all of them, if it is the same. */
-  const common = (axis: "width" | "height") => {
-    const sizes = chosen.map((l) => {
-      const node = nodeOf(l.id);
-      return node && Math.round(rectOf(node)[axis]);
-    });
-    return sizes.every((size) => size === sizes[0]) ? sizes[0] : "mixed";
-  };
-  const measured: Record<string, number | "mixed" | undefined> = {
-    width: several ? common("width") : box?.width,
-    height: several ? common("height") : box?.height,
-  };
-  const parents = several ? [] : pathTo(layers, layer.id).slice(0, -1);
-  const auto = names.size === 1 && layer.name === "Stack";
+  const parents = several ? [] : pathTo(layers, saved.id).slice(0, -1);
   const loose = chosen.every(isLoose);
-  const locked = useStudio(isLocked);
   return (
     <>
       <header className="inspector-title">
         <Glyph name={names.size > 1 ? "Layer" : iconOf(saved)} />
         <h2>{several ? `${chosen.length} layers` : nameOfLayer(saved)}</h2>
-        {(several ? names.size === 1 : nameOfLayer(saved) !== layer.name) && (
-          <small>{layer.name}</small>
+        {(several ? names.size === 1 : nameOfLayer(saved) !== saved.name) && (
+          <small>{saved.name}</small>
         )}
         {!locked && <ChangeComponent chosen={chosen} />}
         {!several && !locked && insertTarget() === saved && (
           <Button
             type="button"
             className="icon-button"
-            aria-label={`Insert into ${layer.name}`}
+            aria-label={`Insert into ${saved.name}`}
             title="Insert component (/)"
             onClick={() => openInsert()}
           >
@@ -233,6 +204,61 @@ function Properties({
           ))}
         </nav>
       )}
+    </>
+  );
+});
+
+const autoNames = [
+  "direction",
+  "align",
+  "justify",
+  "gap",
+  "wrap",
+  "rowGap",
+  "columnGap",
+];
+function Properties({
+  chosen,
+  more,
+  onMore,
+}: {
+  chosen: readonly Layer[];
+  more: readonly SectionName[];
+  onMore: (name: SectionName) => void;
+}) {
+  const layer = useLive(chosen);
+  const several = chosen.length > 1;
+  const names = new Set(chosen.map((l) => l.name));
+  usePreviewCleanup();
+  const instance = useStudio((s) => s.instance);
+  const layers = useStudio(layersOf);
+  /** The size of all of them, if it is the same. */
+  const common = (axis: "width" | "height") => {
+    const sizes = chosen.map((l) => {
+      const node = nodeOf(l.id);
+      return node && Math.round(rectOf(node)[axis]);
+    });
+    return sizes.every((size) => size === sizes[0]) ? sizes[0] : "mixed";
+  };
+  const sizeOf = (axis: "width" | "height") => {
+    if (several) return common(axis);
+    const node = nodeOf(layer.id, instance);
+    return node && rectOf(node)[axis];
+  };
+  /** What a field without a number of its own shows. The others need not follow a drag. */
+  const missing = (axis: "width" | "height") => {
+    const value = layer.fields.find((f) => f.name === axis)?.value;
+    return typeof value === "number" ? undefined : sizeOf(axis);
+  };
+  const measured: Record<string, number | "mixed" | undefined> = {
+    width: useMeasured(() => missing("width")),
+    height: useMeasured(() => missing("height")),
+  };
+  const auto = names.size === 1 && layer.name === "Stack";
+  const locked = useStudio(isLocked);
+  return (
+    <>
+      <Title chosen={chosen} layers={layers} locked={locked} />
       {/* The values stay readable while somebody else has the file. */}
       <fieldset className="inspector-fields" disabled={locked}>
         {sections.map((name) => {
@@ -288,7 +314,7 @@ function Properties({
                 )}
               </h3>
               {autoSection && <AutoLayout layer={layer} />}
-              {padding && <Padding layer={layer} node={node} />}
+              {padding && <Padding layer={layer} instance={instance} />}
               {visible
                 .filter((f) => !offsets.includes(f) && f.name !== "below")
                 .map((f) => (
@@ -330,12 +356,15 @@ function Properties({
           </p>
         </section>
       )}
-      {!several && <Source layer={layer} />}
+      {!several && <Source line={layer.line} opening={layer.opening} />}
     </>
   );
 }
 
-function Source({ layer }: { layer: Layer }) {
+const Source = memo(function Source({
+  line,
+  opening,
+}: Pick<Layer, "line" | "opening">) {
   const file = useStudio((s) => s.model.file);
   return (
     <section className="inspector-section source" aria-label="Source">
@@ -345,15 +374,15 @@ function Source({ layer }: { layer: Layer }) {
           type="button"
           data-nox-focus-ring=""
           title={`${file}. Show in the Code panel`}
-          onClick={() => showCode(layer.line)}
+          onClick={() => showCode(line)}
         >
-          {nameOf(file)}:{layer.line}
+          {nameOf(file)}:{line}
         </button>
       </h3>
-      <pre>{dedent(layer.opening)}</pre>
+      <pre>{dedent(opening)}</pre>
     </section>
   );
-}
+});
 
 /** The opening tag starts mid-line, so only its later lines are indented. */
 function dedent(text: string) {
