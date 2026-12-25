@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { ResizeHandle } from "@lesomnus/nox";
 import { AwayNotice } from "./canvas/away-notice";
-import { CanvasRunCard, HolderBanner } from "./agent/banner";
+import { HolderBanner } from "./agent/banner";
 import { Canvas } from "./canvas/canvas";
 import { ContextMenu } from "./canvas/context-menu";
 import { ProblemNotice } from "./canvas/problem-notice";
@@ -131,7 +131,6 @@ export function Studio() {
             <ProblemNotice />
             <ErrorNotice />
             <HolderBanner />
-            <CanvasRunCard />
             <LostNotice />
           </div>
           {bottom && (

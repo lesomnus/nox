@@ -252,7 +252,11 @@ export function toolPlaces(
   const { path, commands } = (input ?? {}) as Input;
   if (name !== "studio_edit" || !Array.isArray(commands)) return undefined;
   try {
-    const { revision, renamed_nodes: renamed = [] } = JSON.parse(result);
+    const {
+      revision,
+      renamed_nodes: renamed = [],
+      layers = [],
+    } = JSON.parse(result);
     const now = new Map<string, string | null>(
       renamed.map((r: { from: string; to?: string }) => [r.from, r.to ?? null]),
     );
@@ -260,13 +264,35 @@ export function toolPlaces(
       if (c.type === "batch" && Array.isArray(c.commands))
         return c.commands.flatMap(find);
       const id = typeof c.id === "string" ? c.id : null;
-      return id && now.has(id) ? now.get(id)! : id;
+      const node = id && now.has(id) ? now.get(id)! : id;
+      const made =
+        c.type === "insert"
+          ? c.name
+          : c.type === "insert_jsx" &&
+            /^\s*<([\w.]+)/.exec(String(c.code))?.[1];
+      return made ? (childOf(layers, node, made) ?? node) : node;
     };
     if (typeof revision !== "string" || typeof path !== "string") return;
     return { path, revision, nodes: commands.flatMap(find) };
   } catch {
     return undefined;
   }
+}
+
+/** The last child with a name, which is where a new element goes unless told otherwise. */
+function childOf(
+  layers: { id: string; name: string; depth: number }[],
+  parent: string | null,
+  name: unknown,
+) {
+  const at = layers.findIndex((l) => l.id === parent);
+  if (at < 0) return undefined;
+  const { depth } = layers[at];
+  const next = layers.findIndex((l, i) => i > at && l.depth <= depth);
+  return layers
+    .slice(at + 1, next < 0 ? undefined : next)
+    .filter((l) => l.depth === depth + 1 && l.name === name)
+    .at(-1)?.id;
 }
 
 /** What came of a call, where its title leaves that open. */

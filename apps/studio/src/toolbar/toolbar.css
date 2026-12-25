@@ -296,6 +296,9 @@
   }
 }
 @media (max-width: 1239px) {
+  .editor-badge {
+    max-width: 104px;
+  }
   .studio-mode .segment {
     padding: 0 9px !important;
   }
@@ -348,6 +351,10 @@
   pointer-events: none;
 }
 
+.editor-badge > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .editor-badge {
   display: flex;
   align-items: center;
@@ -359,6 +366,7 @@
 }
 .editor-badge::before {
   content: "";
+  flex: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;

@@ -4,17 +4,25 @@ import {
   Chat,
   defaultScope,
   delegateTask,
+  deleteChat,
   listChats,
+  openTask,
+  pictureUrl,
   publishSelection,
   startChat,
   StudioError,
   type AgentStatus,
+  type Attachment,
   type ChatInfo,
+  type ChatTurn,
+  type Mention,
   type Permissions,
   type Selection,
+  type Task,
 } from "../client";
 import { load, save } from "../state/persist";
 import {
+  current,
   getSession,
   getState,
   setPanel,
@@ -34,6 +42,20 @@ export type ScopeChoice = {
   /** Modules whose imports may change. */
   imports: string[];
 };
+/** A picture that goes with the next message. */
+export type PictureDraft = {
+  /** A new one in base64, or the name of one the conversation has. */
+  source: Attachment;
+  /** Its address for this page. */
+  url: string;
+};
+/** A message that waits until the agent is done with the one before. */
+export type Queued = {
+  id: number;
+  prompt: string;
+  mentions: Mention[];
+  pictures: PictureDraft[];
+};
 export type AssistantState = {
   /** Undefined until the service answered. */
   status?: AgentStatus;
@@ -44,9 +66,17 @@ export type AssistantState = {
   external: string;
   /** What was published for “this”. */
   selection: Selection | null;
-  /** The person took the selection out of the request. */
-  dropped: boolean;
+  /** Selected layers that the person took out of the request, by their IDs. */
+  dropped: readonly string[];
   draft: string;
+  /** Layers and files named with `@`. */
+  mentions: Mention[];
+  pictures: PictureDraft[];
+  queue: Queued[];
+  /** The last message, which is being changed. */
+  editing?: number;
+  /** The list of conversations is shown in place of one. */
+  browsing: boolean;
   scope: ScopeChoice;
   sending: boolean;
   /** Why the last request could not start. */
@@ -64,8 +94,12 @@ let state: AssistantState = {
   chats: [],
   external: "",
   selection: null,
-  dropped: false,
+  dropped: [],
   draft: "",
+  mentions: [],
+  pictures: [],
+  queue: [],
+  browsing: false,
   scope: initial,
   sending: false,
 };
@@ -114,8 +148,8 @@ let published = "";
 /** Tells AI sessions what the person selected. */
 function publish() {
   const { client, document } = getSession();
-  const { selected, model } = getState();
-  const node = state.dropped ? undefined : selected || undefined;
+  const { model } = getState();
+  const node = meant().at(-1);
   const key = JSON.stringify([document, model.revision, node]);
   if (key === published) return publishing;
   published = key;
@@ -136,34 +170,136 @@ function publish() {
   });
   return publishing;
 }
-export function dropSelection() {
-  set({ dropped: true });
+/** The selected layers that the request is about, with the one selected last at the end. */
+export const meant = () =>
+  getState().selection.filter((id) => !state.dropped.includes(id));
+export function dropSelection(id: string) {
+  set({ dropped: [...state.dropped, id] });
   void publish();
 }
+
+/** The version whose node ID a mention has. The canvas can move on before it is sent. */
+const versions = new WeakMap<Mention, string>();
+const upToDate = (mentions: Mention[]) =>
+  mentions.flatMap((m): Mention[] => {
+    const revision = versions.get(m);
+    if (m.kind === "file" || !revision) return [m];
+    const node = current(m.node, revision);
+    return node ? [{ ...m, node }] : [];
+  });
+export function addMention(mention: Mention) {
+  versions.set(mention, getState().model.revision);
+  const key = JSON.stringify(mention);
+  if (!state.mentions.some((m) => JSON.stringify(m) === key))
+    set({ mentions: [...state.mentions, mention] });
+}
+export const setMentions = (mentions: Mention[]) => set({ mentions });
+export const setPictures = (pictures: PictureDraft[]) => set({ pictures });
+export const unqueue = (id: number) =>
+  set({ queue: state.queue.filter((q) => q.id !== id) });
+export const browse = (browsing: boolean) => set({ browsing });
 
 export async function refreshChats() {
   const chats = await listChats().catch(() => undefined);
   if (chats) set({ chats });
 }
-function open(chat: Chat | undefined) {
+function show(chat: Chat | undefined) {
   if (state.chat !== chat) state.chat?.close();
   save("assistant", { chat: chat?.id });
-  set({ chat, external: "", problem: undefined });
+  if (state.chat !== chat) {
+    unfollow();
+    if (chat) unfollow = chat.subscribe(() => advance(chat));
+    set({ queue: [], editing: undefined });
+  }
+  set({ chat, external: "", problem: undefined, browsing: false });
 }
+let unfollow = () => {};
+/** Sends what waits once the agent is done, unless the person stopped it. */
+function advance(chat: Chat) {
+  const { turns, running } = chat.getState();
+  const [next, ...queue] = state.queue;
+  if (running || state.sending || !next || state.chat !== chat) return;
+  const outcome = turns.at(-1)?.outcome;
+  if (outcome && ["review", "answered", "saved"].includes(outcome)) {
+    set({ queue });
+    return void send(next.prompt, next);
+  }
+  // Nothing is lost, but the person has to look first.
+  const prompts = state.queue.map((q) => q.prompt);
+  set({
+    queue: [],
+    draft: [...prompts, state.draft].filter(Boolean).join("\n\n"),
+    mentions: [...state.queue.flatMap((q) => q.mentions), ...state.mentions],
+    pictures: [...state.queue.flatMap((q) => q.pictures), ...state.pictures],
+  });
+}
+export async function removeChat(id: string) {
+  try {
+    await deleteChat(id);
+    if (state.chat?.id === id) {
+      show(undefined);
+      set({ browsing: true });
+    }
+    set({ problem: undefined });
+  } catch (e) {
+    set({ problem: problemOf(e) });
+  }
+  await refreshChats();
+}
+
+/** Puts the last message back into the field, to send it once more in another form. */
+export function editTurn(turn: ChatTurn) {
+  if (!state.chat) return;
+  set({ editing: turn.turn, draft: turn.prompt, ...again(state.chat, turn) });
+  focusComposer();
+}
+export const stopEditing = () =>
+  set({ editing: undefined, draft: "", mentions: [], pictures: [] });
+const again = (chat: Chat, { mentions, images }: ChatTurn) => ({
+  mentions,
+  pictures: images.map((name) => ({
+    source: { name },
+    url: pictureUrl(chat.id, name),
+  })),
+});
+export function retryTurn(turn: ChatTurn) {
+  if (state.chat)
+    return send(turn.prompt, {
+      ...again(state.chat, turn),
+      replaces: turn.turn,
+    });
+}
+/** Asks once more for everything a task was about, after the file changed under it. */
+export function retryTask(task: Task) {
+  const { chat } = state;
+  const turns = chat?.getState().turns.filter((t) => t.task === task.id) ?? [];
+  if (!chat || !turns.length) return send(task.summary, { again: true });
+  const context = turns.map((turn) => again(chat, turn));
+  // The node IDs of the old version mean something else now.
+  const files = context
+    .flatMap((c) => c.mentions)
+    .filter((m) => m.kind === "file");
+  return send(turns.map((t) => t.prompt).join("\n\n"), {
+    mentions: files,
+    pictures: context.flatMap((c) => c.pictures).slice(0, PICTURES_MAX),
+    again: true,
+  });
+}
+export const PICTURES_MAX = 4;
 export const openChat = (id: string) => {
-  if (state.chat?.id !== id) open(new Chat(getSession().client, id));
+  if (state.chat?.id !== id) show(new Chat(getSession().client, id));
   else set({ external: "" });
 };
-export const newChat = () => open(undefined);
+export const newChat = () => show(undefined);
 
 /** Loads what a chat needs and keeps the selection published. Call it once, after the store. */
 export async function startAssistant() {
-  let last = getState().selected;
+  let last = getState().selection.join();
   let timer = 0;
   onStudio(() => {
-    const { selected } = getState();
-    if (selected !== last && state.dropped) set({ dropped: false });
-    last = selected;
+    const now = getState().selection.join();
+    if (now !== last && state.dropped.length) set({ dropped: [] });
+    last = now;
     clearTimeout(timer);
     timer = window.setTimeout(publish, 80);
   });
@@ -191,34 +327,114 @@ const problemOf = (e: unknown) => {
     return "Somebody else is editing this file. Try again when they are done.";
   return e instanceof Error ? e.message : String(e);
 };
+type Sending = {
+  mentions?: Mention[];
+  pictures?: PictureDraft[];
+  replaces?: number;
+  again?: boolean;
+};
+let queued = 0;
+/** Sends what is in the field. While the agent works, it waits there for its turn. */
+export function sendDraft() {
+  const { draft, mentions, pictures, chat, external, editing } = state;
+  const prompt = draft.trim();
+  if (!prompt) return;
+  const running = !external && chat?.getState().running;
+  if (running || state.sending) {
+    const next = { id: ++queued, prompt, mentions, pictures };
+    set({ queue: [...state.queue, next] });
+    return set({ draft: "", mentions: [], pictures: [] });
+  }
+  set({ draft: "", mentions: [], pictures: [], editing: undefined });
+  return send(prompt, { mentions, pictures, replaces: editing }, () => {
+    if (state.draft) return;
+    set({ draft: prompt, mentions, pictures, editing });
+  });
+}
+
+/** Every selected layer besides the one that “this” means. */
+function others(): Mention[] {
+  const { layers, file } = getState().model;
+  return meant()
+    .slice(0, -1)
+    .flatMap((id) => {
+      const layer = layers.find((l) => l.id === id);
+      return layer
+        ? { kind: "layer" as const, path: file, node: id, name: layer.name }
+        : [];
+    });
+}
+/** Adds the files the person named to what may change. */
+async function widen(scope: Permissions, mentions: Mention[]) {
+  const { client } = getSession();
+  const files = mentions.filter((m) => m.kind === "file" && m.write);
+  const targets = [...scope.targets];
+  for (const { path } of files) {
+    const { document } = await client.call("document.open", { path });
+    const at = targets.findIndex((t) => t.document === document.id);
+    // The whole file, also where only a component of it was meant before.
+    if (at < 0) targets.push({ document: document.id });
+    else targets[at] = { document: document.id };
+  }
+  return { ...scope, targets };
+}
+
 /** Sends a request with the scope on the screen, to the chat or to an agent elsewhere. */
-export async function send(prompt: string) {
-  const text = prompt.trim();
-  if (!text || state.sending) return;
-  const fromDraft = prompt === state.draft;
-  set({ sending: true, problem: undefined, ...(fromDraft && { draft: "" }) });
+export async function send(
+  text: string,
+  { mentions: named = [], pictures = [], replaces, again }: Sending = {},
+  failed = () => {},
+) {
+  const prompt = text.trim();
+  if (!prompt || state.sending) return;
+  set({ sending: true, problem: undefined, browsing: false });
   try {
     await publish();
     const { client } = getSession();
-    const scope = permissions(state);
     const { external, chat } = state;
-    if (external)
-      await delegateTask(client, { summary: text, actor: external, scope });
-    else if (chat) await chat.send(text, scope);
+    const open = chat && !external && openTask(client, chat.getState());
+    const wide = await widen(permissions(state), open ? [] : named);
+    // An open request keeps its permissions. The agent can ask for more.
+    const writable = open ? open.targets : wide.targets;
+    const pathOf = (document: string) =>
+      client.state?.documents[document]?.path;
+    const mentions = [...others(), ...upToDate(named)].map((m) =>
+      m.kind === "file"
+        ? { ...m, write: writable.some((t) => pathOf(t.document) === m.path) }
+        : m,
+    );
+    const extras = {
+      mentions,
+      images: pictures.map((p) => p.source),
+      replaces,
+      again,
+    };
+    if (external) {
+      const points = mentions.map((m) =>
+        m.kind === "file" ? m.path : `${m.name} (${m.node})`,
+      );
+      const summary = [prompt, points.join(", ")].filter(Boolean).join(" — ");
+      await delegateTask(client, { summary, actor: external, scope: wide });
+    } else if (chat) await chat.send(prompt, wide, extras);
     else {
-      const started = await startChat(client, { prompt: text, scope });
-      open(started);
+      const typing = document.activeElement?.id === composer;
+      show(await startChat(client, { prompt, scope: wide, ...extras }));
+      // The conversation has a field of its own.
+      if (typing) focusComposer();
     }
   } catch (e) {
-    const draft = state.draft || !fromDraft ? {} : { draft: text };
-    set({ problem: problemOf(e), ...draft });
+    failed();
+    set({ problem: problemOf(e) });
   } finally {
     set({ sending: false });
     void refreshChats();
+    if (state.chat) advance(state.chat);
   }
 }
 
 const composer = "assistant-input";
+const focusComposer = () =>
+  requestAnimationFrame(() => document.getElementById(composer)?.focus());
 export const composerId = composer;
 /** Opens the panel with the cursor in the request, or closes it from there. */
 export function toggleAssistant() {

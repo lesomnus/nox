@@ -1,0 +1,196 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./studio";
+
+const source = `import { Stack, Text } from "@lesomnus/nox";
+
+export default function ProfileCard() {
+  return (
+    <Stack gap={16} padding={24} width={400}>
+      <Stack direction="row" gap={12}>
+        <Text>Lin Park</Text>
+        <Text variant="muted">Designer</Text>
+      </Stack>
+    </Stack>
+  );
+}
+`;
+test.use({ source, agent: "scripted" });
+
+const parts = (page: Page) => ({
+  input: page.getByRole("textbox", { name: "Request" }),
+  chat: page.getByRole("log", { name: "Conversation" }),
+  dock: page.getByRole("region", { name: "Ready for you to review" }),
+  draft: page.getByRole("region", { name: "Changes in this draft" }),
+  bar: page.getByRole("group", { name: "Draft on the canvas" }),
+  art: page.frameLocator(".art iframe"),
+  button: (name: string) => page.getByRole("button", { name, exact: true }),
+});
+async function ask(page: Page, prompt: string) {
+  const { input } = parts(page);
+  if (!(await input.isVisible())) await page.keyboard.press("Control+j");
+  await input.fill(prompt);
+  await input.press("Enter");
+}
+/** Nothing of an element is outside of the window or under something else. */
+async function inSight(page: Page, name: string) {
+  const target = parts(page).dock.getByRole("button", { name });
+  const reachable = await target.evaluate((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+    return node.contains(hit);
+  });
+  expect(reachable).toBe(true);
+}
+
+test("while the agent works, the person looks around and writes the next message", async ({
+  studio,
+  page,
+}) => {
+  process.env.NOX_STUDIO_SCRIPTED_PACE = "2500";
+  try {
+    const { input, bar, dock, chat, art, button } = parts(page);
+    await studio.selectLayer(0);
+    await ask(page, "Make this section more compact");
+    await expect(button("Stop").first()).toBeVisible();
+    await expect(input).toBeFocused();
+
+    // The next message waits, and so does one that is taken back.
+    await input.fill("Make the gap larger");
+    await input.press("Enter");
+    await input.fill("Change the title to Nobody");
+    await input.press("Enter");
+    const waiting = page.getByRole("list", { name: "Waiting messages" });
+    await expect(waiting.getByRole("listitem")).toHaveCount(2);
+    await button("Do not send “Change the title to Nobody”").click();
+    await expect(waiting).toContainText("Make the gap larger");
+
+    // Selecting, panning and trying the screen need no lease.
+    await studio.selectLayer(2);
+    await expect(page.getByRole("group", { name: "About" })).toContainText(
+      "Text",
+    );
+    const before = await studio.box(studio.node(0));
+    const { x, y } = (await page.locator(".viewport").boundingBox())!;
+    await page.mouse.move(x + 60, y + 60);
+    await page.mouse.wheel(0, 60);
+    await expect
+      .poll(async () => (await studio.box(studio.node(0))).y)
+      .toBeLessThan(before.y - 30);
+    await page.getByRole("radio", { name: "Preview" }).check();
+    await expect(page.locator('.studio[data-mode="preview"]')).toBeVisible();
+    await page.getByRole("radio", { name: "Design" }).check();
+    await expect(button("Stop").first()).toBeVisible();
+
+    // Then the waiting message refines the same draft.
+    await expect(waiting).toHaveCount(0, { timeout: 15_000 });
+    await expect(chat).toContainText("The gap is 16px now.");
+    await expect(dock).toHaveCount(1);
+    await expect(bar).toContainText("Draft in profile.tsx");
+    await expect(art.locator('[data-nox-node="n0"]')).toHaveCSS("gap", "16px");
+    expect(studio.read()).toBe(source);
+    await bar.getByRole("button", { name: "Save" }).click();
+    await expect.poll(studio.read).toContain("gap={16} padding={12}");
+    await expect(dock).toHaveCount(0);
+  } finally {
+    delete process.env.NOX_STUDIO_SCRIPTED_PACE;
+  }
+});
+
+test("save and discard stay in sight below a long conversation", async ({
+  studio,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 640 });
+  const { chat, dock, button } = parts(page);
+  await studio.selectLayer(0);
+  await ask(page, "Hello");
+  await expect(chat).toContainText("I am a script");
+  // Nothing was drafted, so nothing was discarded.
+  await expect(chat).not.toContainText("Discarded");
+  await ask(page, "Add a follow button");
+  // The question about new code has one place.
+  await expect(button("Run code")).toHaveCount(1);
+  await expect(button("Run code")).toBeInViewport({ ratio: 1 });
+  // The canvas leads there when the chat is closed.
+  await page.getByRole("tab", { name: "Properties" }).click();
+  await expect(button("Run code")).toHaveCount(0);
+  await button("Review code").click();
+  await button("Run code").click();
+  await expect(dock).toBeVisible();
+  await inSight(page, "Save");
+  await inSight(page, "Discard");
+  // The newest message is there without scrolling, until the person goes back.
+  await expect(parts(page).draft).toBeInViewport();
+  const toEnd = button("Go to the latest message");
+  await expect(toEnd).toHaveCount(0);
+  await chat.hover();
+  await page.mouse.wheel(0, -2000);
+  await expect(toEnd).toBeVisible();
+  await inSight(page, "Save");
+  await toEnd.click();
+  await expect(toEnd).toHaveCount(0);
+});
+
+test("changes open at the width of the window and select what they are about", async ({
+  studio,
+  page,
+}) => {
+  const { dock, draft, button, chat } = parts(page);
+  await studio.selectLayer(3);
+  await ask(page, "Add a follow button");
+  // The code can be read before it runs.
+  await button("Read it first").click();
+  await expect(page.getByRole("dialog")).toContainText("const toggleFollow");
+  await button("Close changes").click();
+  await button("Run code").click();
+  await expect(dock).toBeVisible();
+
+  await draft.getByRole("button", { name: /Changed the layout/ }).click();
+  const added = page.getByRole("treeitem", { name: /Button/ });
+  await expect(added).toHaveAttribute("aria-selected", "true");
+  await studio.selectLayer(2);
+  await chat.getByRole("button", { name: "Added Button to Stack" }).click();
+  await expect(added).toHaveAttribute("aria-selected", "true");
+
+  await draft.getByRole("button", { name: "Compare" }).click();
+  const dialog = page.getByRole("dialog");
+  const table = dialog.getByRole("group", { name: /^Changes in / });
+  await expect(table).toHaveAttribute("data-style", "split");
+  await expect(dialog).toContainText("1 of 3");
+  expect((await table.boundingBox())!.width).toBeGreaterThan(1000);
+  await button("Next change").click();
+  await expect(dialog).toContainText("2 of 3");
+  await expect(table.locator("[data-current]")).toContainText(
+    "useState(false)",
+  );
+  await dialog.getByRole("radio", { name: "Unified" }).check();
+  await expect(table).toHaveAttribute("data-style", "unified");
+  await expect(table).toContainText("setFollowing((value) => !value);");
+  await button("Close changes").click();
+  await expect(dialog).toHaveCount(0);
+  // The choice stays.
+  await draft.getByRole("button", { name: "Compare" }).click();
+  await expect(table).toHaveAttribute("data-style", "unified");
+});
+
+test("a request that lost its draft to another editor is sent again", async ({
+  studio,
+  page,
+}) => {
+  const { chat, dock, button, art } = parts(page);
+  await studio.selectLayer(0);
+  await ask(page, "Make this section more compact");
+  await expect(dock).toBeVisible();
+  const newer = source.replace("Designer", "Engineer");
+  studio.write(newer);
+  await expect(chat).toContainText("was saved outside Studio");
+  await expect(dock).toHaveCount(0);
+  await expect(art.getByText("Engineer")).toBeVisible();
+  await button("Try again on the new version").click();
+  await expect(dock).toBeVisible();
+  await expect(art.locator('[data-nox-node="n0"]')).toHaveCSS("gap", "8px");
+  await dock.getByRole("button", { name: "Save" }).click();
+  await studio.saved(
+    newer.replace("gap={16} padding={24}", "gap={8} padding={12}"),
+  );
+});

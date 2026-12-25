@@ -23,7 +23,7 @@ export function EditorBadge() {
   if (lost)
     return (
       <span className="editor-badge" data-who="lost">
-        Disconnected
+        <span>Disconnected</span>
       </span>
     );
   const who = !holder ? "me" : holder.kind === "ai" ? "ai" : "other";
@@ -42,11 +42,11 @@ export function EditorBadge() {
         who === "other"
           ? `${holder?.label} is editing this file. You can look around until it is done.`
           : who === "ai"
-            ? "You can look around until it is done."
+            ? `${text}. You can look around until it is done.`
             : "This page can edit the open file."
       }
     >
-      {text}
+      <span>{text}</span>
     </span>
   );
 }

@@ -5,11 +5,11 @@ import {
   getSession,
   holderOf,
   notify,
-  setPanel,
   useStudio,
   type Holder,
 } from "../state/store";
-import { RunCard, useServer } from "./task-card";
+import { showAssistant } from "./state";
+import { countOf, Decide, useServer } from "./task-card";
 
 const who = ({ label }: Holder) => label;
 
@@ -23,17 +23,52 @@ export function HolderBanner() {
   if (!holder || !connected) return null;
   const phase = task && taskPhase(task);
   const { mine } = holder;
+  const pending = task?.execution === "pending" && phase !== "asks_scope";
   const text =
     phase === "review"
-      ? mine
-        ? `${who(holder)} is done. Save or discard its changes to go on editing.`
-        : `Changes by ${who(holder)} wait for review. View only.`
-      : phase === "asks_scope" && mine
-        ? `${who(holder)} asks for permission`
-        : mine
-          ? `${who(holder)} is editing. Stop to take over.`
-          : `${who(holder)} is editing. View only.`;
-  const waits = phase === "review" || phase === "asks_scope";
+      ? `Changes by ${who(holder)} wait for review. View only.`
+      : pending
+        ? mine
+          ? "New code waits for you"
+          : `New code by ${who(holder)} waits for the window that asked. View only.`
+        : phase === "asks_scope" && mine
+          ? `${who(holder)} asks for permission`
+          : mine
+            ? `${who(holder)} is editing. You can look around, or stop it.`
+            : `${who(holder)} is editing. View only.`;
+  if (phase === "review" && mine && task)
+    return (
+      <div
+        className="holder-banner review-banner"
+        role="group"
+        aria-label="Draft on the canvas"
+        data-kind={holder.kind}
+      >
+        <Glyph name="agent" size={14} />
+        <span>
+          {pending
+            ? "New code waits for you"
+            : task.execution === "denied"
+              ? "Shown without its new code"
+              : countOf(task)}
+        </span>
+        {pending ? (
+          <Button type="button" className="primary" onClick={showAssistant}>
+            Review code
+          </Button>
+        ) : (
+          <>
+            {!aside && (
+              <Button type="button" onClick={showAssistant}>
+                Open chat
+              </Button>
+            )}
+            <Decide task={task} />
+          </>
+        )}
+      </div>
+    );
+  const waits = phase === "review" || phase === "asks_scope" || pending;
   return (
     <div className="holder-banner" role="status" data-kind={holder.kind}>
       {waits ? (
@@ -43,7 +78,7 @@ export function HolderBanner() {
       )}
       <span>{text}</span>
       {mine && waits && !aside && (
-        <Button type="button" onClick={() => setPanel("aside", { open: true })}>
+        <Button type="button" onClick={showAssistant}>
           Review
         </Button>
       )}
@@ -61,14 +96,19 @@ const stop = (task: TaskWithDrafts) =>
     notify(e.message, "error"),
   );
 
-/** New code that does not run yet, on the canvas that does not show it. */
-export function CanvasRunCard() {
-  const id = useStudio((s) => holderOf(s)?.task?.id);
-  const task = useServer()?.tasks.find((t) => t.id === id);
-  if (task?.execution !== "pending" || task.expansion) return null;
+/** The mark of the assistant, with a dot while something there waits for this person. */
+export function AssistantIcon() {
+  const holder = useStudio(holderOf);
+  const task = useServer()?.tasks.find((t) => t.id === holder?.task?.id);
+  const waits =
+    holder?.mine &&
+    task &&
+    (task.expansion ||
+      task.state === "submitted" ||
+      task.execution === "pending");
   return (
-    <div className="canvas-card">
-      <RunCard task={task} canvas />
-    </div>
+    <span className="assistant-icon" data-waits={waits ? "" : undefined}>
+      <Glyph name="agent" size={14} />
+    </span>
   );
 }

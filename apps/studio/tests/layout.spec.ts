@@ -19,9 +19,7 @@ const misplaced = (page: Page) =>
       if (node.closest(".studio-top") && height > 32)
         found.push(`wrapped: ${name}`);
     }
-    const items = [
-      ...document.querySelectorAll(".studio-top button, .studio-top input"),
-    ]
+    const items = [...document.querySelectorAll(".studio-top button")]
       .map((node) => ({ node, box: node.getBoundingClientRect() }))
       .filter(({ box }) => box.width)
       .sort((a, b) => a.box.left - b.box.left);

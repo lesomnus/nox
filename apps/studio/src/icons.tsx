@@ -128,6 +128,17 @@ const paths = {
   tabs: <path d="M2.5 6h11v6.5h-11zM2.5 6V3.5H7L8 6" />,
   panelLeft: <path d="M2.5 3.5h11v9h-11zM6 3.5v9M10.5 6.5 9 8l1.5 1.5" />,
   panelRight: <path d="M2.5 3.5h11v9h-11zM10 3.5v9M5.5 6.5 7 8 5.5 9.5" />,
+  at: (
+    <path d="M10.5 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM10.5 5.5V9a1.5 1.5 0 0 0 3 0V8a5.5 5.5 0 1 0-2.2 4.4" />
+  ),
+  pencil: <path d="m3 13 .7-2.9 7-7 2.2 2.2-7 7zM9.3 4.5l2.2 2.2" />,
+  trash: (
+    <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v3.5M9 7v3.5" />
+  ),
+  expand: <path d="M9.5 3H13v3.5M13 3 9 7M6.5 13H3V9.5M3 13l4-4" />,
+  down: <path d="M8 3v10M4 9l4 4 4-4" />,
+  up: <path d="M8 13V3M4 7l4-4 4 4" />,
+  chats: <path d="M3 3.5h10v7H7L4.5 13v-2.5H3zM5.5 6h5M5.5 8.2h3" />,
   offline: (
     <path d="M2 6.5a9 9 0 0 1 4-2.2M10 4.3a9 9 0 0 1 4 2.2M4.5 9a5 5 0 0 1 3-1.4M11.5 9 11 8.6M8 12h0M3 3l10 10" />
   ),

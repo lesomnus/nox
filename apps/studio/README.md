@@ -17,13 +17,13 @@ Press `?` for every shortcut, or Ctrl/Cmd+/ to find any command, component or sc
 - **Snap** — A size snaps to the parent and to its siblings, and an offset to the edges and the middle of its Layer. Red lines show what it meets. Gaps and padding snap to the spacing tokens and to spacing elsewhere on the screen, which is marked while it is equal. A drag writes pixels, and holding Shift writes the token next to the pointer. A token stays a token. Ctrl/Cmd turns snapping off.
 - **Padding** — One value for all sides, one per axis, or one per side. The buttons next to **Sides** switch. Going back to fewer values keeps those of the left and the top. The primitives have no margin: the `gap` of the container puts space between elements.
 - **Size** — Each axis is Fixed, Hug or Fill. Colors come from the theme or the picker. Less common properties are under **More**. Responsive `below` rules are summarized and link to their line.
-- **Arrange** — Drag an element on the canvas or in Layers to reorder it or to move it into another container. In Layers, the middle of a row means inside and its edges mean next to it. Drag from Components, or press `/`, to insert next to the selection. The app shows the new layout before you release. The dots beside a selected container insert between its children, and an empty container offers **Add**. Shift+A wraps the selection in a Stack, Ctrl/Cmd+Backspace unwraps it, Ctrl/Cmd+D duplicates it and Delete removes it. **Change component** turns a Stack, Grid or Box into another and keeps the properties both have. A right click offers all of this. A container that cannot hold a component says why.
+- **Arrange** — Drag an element on the canvas or in Layers to reorder it or to move it into another container. In Layers, the middle of a row means inside and its edges mean next to it. Drag from Components, or press `/`, to insert next to the selection. The app shows the new layout before you release. The dots beside a selected container insert between its children, and an empty container offers **Add**. Shift+A wraps the selection in a Stack, Ctrl/Cmd+Backspace unwraps it, Ctrl/Cmd+D duplicates it and Delete removes it. **Change component** turns a Stack, Grid or Box into another and keeps the properties both have. A right click offers all of this. A container that cannot hold a component says why. A new Dialog or Drawer has a title and content, is selected and is shown while designing.
 - **Name** — Double-click a row in Layers or press F2 to name a layer. Layers, its search and the inspector use the name. It is written as `data-nox-name`, which the app ignores. An empty name removes it.
 - **Copy** — Ctrl/Cmd+C, X and V copy layers as TSX, so they can go to another screen or into an editor. Alt+drag places a copy. A copy on the same screen keeps its code. From elsewhere, only Nox components with fixed values are pasted, and other text becomes a Text.
 - **Check** — Issues in the status bar counts missing labels and alternative text, unconnected handlers, nesting problems and unused imports. Deleting the last use of a component leaves its import, which appears here.
 - **Use the app** — Hold Alt over the canvas to click and type in the app without leaving Design. Press P or Ctrl/Cmd+E for Preview, which hides the editor, and V to return. The app keeps its state while you edit, as with React Fast Refresh. It starts over if the file exports something besides components, or if the hooks of a component change. A link or a form that would leave the screen does nothing, and Studio shows where it goes.
 - **Dialogs and menus** — A Dialog, Drawer, ValueMenu or DatePicker has an eye in Layers, and **Show while designing** in its menu. It keeps that component open in Design so that you can select and edit what is inside. The file does not change, and the app decides again in Preview.
-- **Problems** — If the file has a syntax error or the screen throws, the canvas keeps the last version that worked. The errors are listed with their lines, and a click opens the line in the Code panel.
+- **Problems** — If the file has a syntax error or the screen throws, the canvas keeps the last version that worked. The errors are listed with their lines, and a click opens the line in the Code panel. An import of something that a module does not export is named with its file and line.
 
 One drag is one undo step. Undo waits for an edit that is still being saved, and takes back only what this window did, or an AI agent on its behalf. If another window changed the same layer since, Studio says so, and offers **Undo anyway** if both changes fit together.
 
@@ -35,18 +35,28 @@ History in the status bar, or `H`, lists what was saved, newest first. A drag, a
 
 One session edits a file at a time. A window has the file during a drag, until an edit is saved, and while an agent works on its request. In every other window the controls are disabled meanwhile, the toolbar says who is editing, and selecting, zooming and Preview still work.
 
+**Panels** — Drag the edge of a side panel to resize it, or hide it with the button in its corner. Properties and Assistant are tabs. The button above them shows them side by side where the window has room. The canvas always keeps at least 320 px, and a narrow window has the rest of the toolbar in a menu.
+
 Zoom, frame widths, panel sizes and the selection are kept in this browser's localStorage. They are never written to the product.
 
 ## The assistant
 
-Open it with the Assistant button or Ctrl/Cmd+J, and ask for a change in your own words. “This” means the selected element, which you see above the request and can remove there.
+Open it with the Assistant button or Ctrl/Cmd+J, and ask for a change in your own words. “This” means the selected element, which you see above the request and can remove there. With several selected elements, each one is listed.
 
 ![A request that added a button, with its summary and code](docs/assistant.png)
 
 1. **Scope** — The switches under the request say what the agent may do: change layout and text, write custom elements, add behavior, and change imports from the listed modules. The first one limits it to the component around the selection or allows the whole file. If a request needs more, the agent asks and tells why. If you refuse, it goes on inside the first scope or stops.
-2. **Work** — The canvas follows the draft. Changed elements have an orange outline there and a dot in Layers. Your controls are disabled meanwhile. **Stop** discards the draft and gives you the file back.
-3. **New code** — Code that the agent wrote runs only after you choose **Run code**. Until then the canvas shows the version without it. A change of layout or text by itself shows at once.
-4. **Result** — Nothing is written to the file until you choose **Save**. **Discard** leaves it as it was. Another message goes on with the same draft. After saving, one Undo takes back everything the request did.
+2. **Work** — The canvas follows the draft. Changed elements have an orange outline there and a dot in Layers. You can select, zoom, pan and use Preview meanwhile, but not change the file. A message that you send waits until the agent is done. **Stop** discards the draft and gives you the file back.
+3. **New code** — Code that the agent wrote runs only after you choose **Run code**. The question is in the chat, and the canvas has a button that leads there. Until then the canvas shows the version without it. A change of layout or text by itself shows at once.
+4. **Result** — Nothing is written to the file until you choose **Save**. **Discard** leaves it as it was. Both are above the request and on the canvas. Another message goes on with the same draft. **Compare** shows the code before and after at the width of the window, and a change of the layout selects its elements. After saving, **Undo this change** takes back everything the request did.
+
+More to give the agent:
+
+- **Pictures** — Paste or drop up to four into the request, or choose them with the button beside **Send**. Studio makes them smaller before it sends them.
+- **Layers and files** — Type `@` and a part of the name. A file is for reading until you press **read only** next to it, which adds it to the files that the agent may change. The request then lists all of them, and one review covers them.
+- **Its own eyes** — The agent can take a picture of the screen, of one element, or of the screen at another width. You see the same picture in the chat.
+
+If you or another editor save the file while the agent works, its draft no longer fits and is discarded. **Try again on the new version** sends the same request once more. The pencil below your last message lets you change it, and what the message did is taken back. Earlier conversations are behind the button at the top of the panel. The number of tokens stands below an answer, with the cost if the provider tells it.
 
 ### Set it up
 
@@ -62,13 +72,14 @@ The model gets your request, the conversation, the selection, and the source, la
 
 `NOX_STUDIO_EXECUTION_POLICY` decides about new code: `ask` (default), `trusted-session` to run it without a question, or `never` to run it only after it is saved.
 
-**An agent you already use** can connect over MCP. The panel shows the command for Claude Code and the configuration for others, also under **Connect an external agent…** in the menu of conversations. The agent then appears at the top of the panel. It gets a file only when you send it a request there, with the same scope and review.
+**An agent you already use** can connect over MCP. The panel shows the command for Claude Code and the configuration for others, also behind the link button at the top of it. The agent then appears at the top of the panel. It gets a file only when you send it a request there, with the same scope and review.
 
 ### Limits
 
 - A scope holds for edits through Studio. An agent with its own file or shell tools can write files directly. Studio notices that but cannot prevent it.
 - Code that you run can do what the screen can: use the network and read the source files that Vite serves. It cannot reach the edit server or your keys. See [The screen runs elsewhere](#the-screen-runs-elsewhere).
-- The agent works on one file unless you grant it more, and it has no picture of the canvas.
+- A finished draft waits for Save or Discard before you can change the file yourself.
+- The agent can take pictures only of the screen that is open in the window that asked. They lack iframes of other sites, and a layout that a script computes from the width of the window looks as it does on the canvas.
 - A review can be answered only in the window that made the request.
 
 [agent/README.md](agent/README.md) describes the MCP tools, the model settings and what is sent.
@@ -100,10 +111,12 @@ Studio is served from `http://127.0.0.1:6010`. The screen is in iframes from `ht
 | `src/canvas/mirror.ts`            | The elements of a frame as they were measured last, for hit testing, overlays, drags |
 
 - **What the screen's code can reach.** It has no session key and no token, and its origin answers no request to the edit server, the agent or the screen list. It can read the source files that Vite serves, and it can use the network. The iframe is sandboxed, so it cannot replace Studio's page or open windows. Studio takes the layers and the text of a version from Vite, never from the frame, and ignores input that a frame reports at a time when the person is not using the app.
+- **What the screen's code cannot start.** Vite has endpoints with effects, such as `/__open-in-editor`. Only a page of Studio gets an answer from them, not the screen and not another site.
 - **Who can frame what.** Only Studio can frame the screen, and only Studio's own origin can frame Studio.
 - **Coordinates.** A frame reports positions inside its own viewport. `rectOf` adds where the frame starts on the canvas, and the view adds zoom and pan. A frame reports again when anything in it moves.
 - **Versions.** Node IDs belong to one version, and a frame can show the next one before Studio hears of it. So Studio sends what to draw for each version that may come, and a snapshot names the version it was measured in.
 - **Height.** The viewport of a frame is 800 px high, and grows with a longer page so that all of it is shown. If the page grows with its viewport, as with `100vh` and something below it, the frame stays at 800 px and scrolls. The canvas shows only the part of a short page that has content, unless something is fixed to the viewport.
+- **Pictures.** `src/frame/capture.ts` draws the page for the agent. It copies the document with its styles, fonts and images into an SVG file, lays that out in a hidden frame at the width that was asked for, and draws it on a canvas. This needs no other program and no network, and the frame that you see stays as it is. The screen makes the picture itself, so its code could make up another one.
 - **Edits.** A frame is not loaded again for an edit. It follows the file with React Fast Refresh.
 - **Dialogs.** The screen module gets its JSX runtime from `src/frame/jsx-dev-runtime.ts`, which passes `open` to the dialogs and drawers that are shown while designing. Menus keep their state to themselves, so their buttons are pressed.
 
@@ -151,7 +164,7 @@ registerPanel({
 });
 ```
 
-Register before the app renders, for example in `panels/builtin.tsx`. `aside` is a column right of the properties and gets a toolbar button. `bottom` panels open from the status bar. Read state with `useStudio` from `state/store.ts` and change properties with `setProps`, which shares the undo history.
+Register before the app renders, for example in `panels/builtin.tsx`. `right` and `aside` are tabs of one area until somebody shows them side by side. `aside` gets a toolbar button. `bottom` panels open from the status bar. Read state with `useStudio` from `state/store.ts` and change properties with `setProps`, which shares the undo history.
 
 ### Tests
 

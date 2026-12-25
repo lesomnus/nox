@@ -25,6 +25,7 @@ import { toggleAssistant } from "../agent/state";
 import { EditorBadge } from "../history/lease";
 import { showPanel } from "../panels/slot";
 import { useWindowWidth } from "../panels/width";
+import { useDisconnected } from "./connection";
 import { FrameWidth, presets, toggleCompare } from "./frame-width";
 import { ScreenMenu } from "./screen-menu";
 import { mod } from "./shortcuts";
@@ -144,7 +145,8 @@ export function Toolbar() {
   const left = useStudio((s) => s.panels.left.open);
   const right = useStudio((s) => s.panels.right.open || s.panels.aside.open);
   const mode = useStudio((s) => s.mode);
-  const locked = useStudio(isLocked);
+  const lost = useDisconnected();
+  const locked = useStudio(isLocked) || lost;
   const undoable = useStudio(canUndo) && !locked;
   const redoable = useStudio(canRedo) && !locked;
   const aside = useStudio((s) => s.panels.aside.open);
