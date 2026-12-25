@@ -197,6 +197,46 @@ async function space(studio: Studio, page: Page) {
   return times;
 }
 
+/** How long it takes from a press on the canvas until Layers shows what was selected. */
+async function selects(studio: Studio, page: Page) {
+  const chosen = () =>
+    page.locator('[role="treeitem"][aria-selected="true"]').first();
+  const times: number[] = [];
+  for (let i = 1; i <= 12; i++) {
+    const text = studio.screen().getByText(`Row ${i % 8}`, { exact: true });
+    const { x, y } = await studio.center(text);
+    await page.keyboard.down("ControlOrMeta");
+    await page.mouse.move(x, y);
+    // Asked from inside the page, which has to listen before the press.
+    await page.evaluate(() => {
+      const now = () =>
+        document.querySelector<HTMLElement>(
+          '[role="treeitem"][aria-selected="true"]',
+        )?.dataset.layer;
+      const before = now();
+      delete document.documentElement.dataset.took;
+      const begin = () => {
+        const started = performance.now();
+        const look = () => {
+          const { dataset } = document.documentElement;
+          if (now() && now() !== before)
+            dataset.took = String(performance.now() - started);
+          else requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      };
+      addEventListener("pointerdown", begin, { capture: true, once: true });
+    });
+    await page.mouse.click(x, y);
+    await page.keyboard.up("ControlOrMeta");
+    await expect(chosen()).toContainText(`Row ${i % 8}`);
+    const took = await page.locator("html").getAttribute("data-took");
+    times.push(Number(took));
+  }
+  // The first ones also load code.
+  return times.slice(2);
+}
+
 /** How long Studio takes from Enter in a field until it is idle and shows the new version. */
 async function edits(studio: Studio, page: Page) {
   await studio.selectLayer(0);
@@ -278,6 +318,10 @@ test.describe("681 layers", () => {
     check("reorder", await reorder(studio, page, "Row 1", "Row 9"));
     check("move", await move(studio, page));
     check("spacing", await space(studio, page));
+  });
+  test("a click selects soon", async ({ studio, page }, info) => {
+    const times = await selects(studio, page);
+    expect.soft(record(info, "681 layers, select", times)).toBeLessThan(500);
   });
   test("an edit is done soon", async ({ studio, page }, info) => {
     const times = await edits(studio, page);
