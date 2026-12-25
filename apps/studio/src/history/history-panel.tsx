@@ -12,6 +12,7 @@ import { Changes } from "../agent/changes";
 import { pathIn, TravelButton, useServer } from "../agent/task-card";
 import { kindsOf, placesOf } from "../agent/words";
 import { Glyph } from "../icons";
+import { speakerOf } from "../state/speaker";
 import { getSession, isLocked, nameOf, useStudio } from "../state/store";
 import { leaseOf } from "./lease";
 import { useLost } from "./lost";
@@ -83,7 +84,7 @@ export function HistoryPanel() {
 }
 
 const authorOf = ({ actor, by }: Pick<HistoryEntry, "actor" | "by">) =>
-  actor === getSession().client.session ? "You" : by.label;
+  actor === getSession().client.session ? "You" : speakerOf(by.label);
 
 function Entry({
   entry,

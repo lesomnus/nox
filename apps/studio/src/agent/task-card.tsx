@@ -14,6 +14,7 @@ import {
   type TaskWithDrafts,
 } from "../client";
 import { useServerState } from "../client/react";
+import { speakerOf } from "../state/speaker";
 import { Glyph } from "../icons";
 import { getSession, nameOf, travel } from "../state/store";
 import { Changes } from "./changes";
@@ -200,7 +201,7 @@ export function RunCard({
       <p>
         {denied
           ? "The canvas shows the version without it. Run it after all, or discard the changes."
-          : `${task.by.label} wrote new code. Until you run it, the canvas shows the version without it.`}
+          : `${speakerOf(task.by.label)} wrote new code. Until you run it, the canvas shows the version without it.`}
         {!canvas &&
           !denied &&
           " It can do everything this page can, so look at it if you are not sure."}
@@ -244,7 +245,7 @@ function ScopeRequest({ task }: { task: TaskWithDrafts }) {
   return (
     <Card
       icon={<Glyph name="lock" size={14} />}
-      title={`${task.by.label} asks for more`}
+      title={`${speakerOf(task.by.label)} asks for more`}
       tone="ask"
     >
       <blockquote>{expansion.reason}</blockquote>

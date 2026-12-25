@@ -26,6 +26,7 @@ import {
   wrapCommands,
   type Place,
 } from "./arrange";
+import { speakerOf } from "./speaker";
 import { load, save } from "./persist";
 import {
   childrenOf,
@@ -252,12 +253,17 @@ const holders = new WeakMap<EditState, Holder | null>();
 function findHolder({ lease, pendingTask: task }: EditState): Holder | null {
   const { client } = session;
   if (task && task.actor !== client.session)
-    return { ...task.by, task, mine: task.approver === client.session };
+    return {
+      kind: task.by.kind,
+      label: speakerOf(task.by.label),
+      task,
+      mine: task.approver === client.session,
+    };
   if (!lease || lease.mine) return null;
   const owner = client.state?.sessions[lease.owner];
   return {
     kind: owner?.kind ?? "human",
-    label: owner?.label ?? "Somebody",
+    label: speakerOf(owner?.label ?? "Somebody"),
     mine: false,
   };
 }

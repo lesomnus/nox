@@ -1,3 +1,4 @@
+import { speakerOf } from "../state/speaker";
 import type { Permissions, Task } from "../client";
 
 const list = (items: string[]) =>
@@ -56,7 +57,7 @@ export function endOf({ state, reason, by }: Task) {
       return "The file was deleted, so this draft was discarded.";
     case "expired":
     case "session_closed":
-      return `${by.label} stopped working. Its draft was discarded and you can edit again.`;
+      return `${speakerOf(by.label)} stopped working. Its draft was discarded and you can edit again.`;
     case "reclaimed":
     case "released":
       return "The file was taken back, so this draft was discarded.";

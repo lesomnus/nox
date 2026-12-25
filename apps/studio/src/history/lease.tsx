@@ -1,4 +1,5 @@
 import type { ServerState } from "../client";
+import { speakerOf } from "../state/speaker";
 import { getSession, holderOf, useStudio } from "../state/store";
 
 /** Who may change a file, seen from this page. */
@@ -10,7 +11,7 @@ export function leaseOf(state: ServerState, document: string) {
   const owner = state.sessions[lease.owner];
   return {
     who: owner?.kind === "ai" ? ("ai" as const) : ("other" as const),
-    text: `${owner?.label ?? "Somebody"} is editing`,
+    text: `${speakerOf(owner?.label ?? "Somebody")} is editing`,
   };
 }
 
