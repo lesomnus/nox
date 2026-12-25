@@ -87,6 +87,47 @@ for (const [name, source] of [
     });
   });
 
+test.describe("the card of an empty screen", () => {
+  test.use({ source: nothing });
+  test("leaves the names of the frames free", async ({ studio, page }) => {
+    const over = async () => {
+      const box = (await card(page).locator("> div").boundingBox())!;
+      const labels = await page.locator(".frame-title").all();
+      const boxes = await Promise.all(labels.map((l) => l.boundingBox()));
+      const canvas = (await page
+        .getByRole("region", { name: "Canvas" })
+        .boundingBox())!;
+      const inside =
+        box.y >= canvas.y &&
+        box.y + box.height <= canvas.y + canvas.height &&
+        box.x >= canvas.x &&
+        box.x + box.width <= canvas.x + canvas.width;
+      const covers = boxes.some(
+        (l) =>
+          l!.x < box.x + box.width &&
+          box.x < l!.x + l!.width &&
+          l!.y < box.y + box.height &&
+          box.y < l!.y + l!.height,
+      );
+      return { inside, covers };
+    };
+    const good = { inside: true, covers: false };
+    await expect(card(page)).toBeVisible();
+    await expect.poll(over).toEqual(good);
+    await studio.button("Compare widths").click();
+    await expect(page.locator(".frame-title")).toHaveCount(3);
+    await expect.poll(over).toEqual(good);
+    // Where nothing fits below the frame, it goes above the name.
+    await page.getByRole("region", { name: "Canvas" }).hover();
+    await page.mouse.wheel(0, -200);
+    await expect.poll(over).toEqual(good);
+    await studio.resize(1000, 560);
+    await page.locator(".viewport").focus();
+    await page.keyboard.press("Shift+Digit1");
+    await expect.poll(over).toEqual(good);
+  });
+});
+
 test.describe("a screen with an empty element of HTML", () => {
   test.use({ source: nothing.replace("null", "<main></main>") });
   test("gets a template inside it", async ({ studio, page }) => {
