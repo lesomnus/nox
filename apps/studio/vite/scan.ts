@@ -3,7 +3,12 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, relative, resolve } from "node:path";
 import type * as TS from "typescript";
-import { moduleOf, noProject, type PropField } from "../../../tooling/catalog";
+import {
+  moduleOf,
+  noProject,
+  type PropField,
+  type Variant,
+} from "../../../tooling/catalog";
 import type { ComponentSetup } from "../package/index.mjs";
 import {
   aliasesOf,
@@ -116,6 +121,7 @@ function settings(
 /** How deep the parts of a property are described. */
 const MAX_DEPTH = 3;
 const MAX_MEMBERS = 24;
+const MAX_VARIANTS = 12;
 
 /** What stays while the files change, so that only those have to be read again. */
 type Service = {
@@ -373,7 +379,111 @@ function describe(
       return names.length + 1 < parts.length
         ? { kind: "number", signed: true }
         : { kind: "number", signed: true, ...keywords };
-    if (parts.length === 1) return structureOf(now, around);
+    return parts.length === 1
+      ? structureOf(now, around)
+      : variantsOf(now, around);
+  }
+  const literalOf = (type: TS.Type) =>
+    type.isStringLiteral() || type.isNumberLiteral()
+      ? type.value
+      : type.flags & ts.TypeFlags.BooleanLiteral
+        ? type === checker.getTrueType()
+        : undefined;
+  /** Several objects with a member whose value tells which of them it is. */
+  function variantsOf(
+    type: TS.Type,
+    around: readonly TS.Type[],
+  ): PropField | undefined {
+    const parts = partsOf(type);
+    if (parts.length > MAX_VARIANTS) return;
+    const objects = parts.map((part) => structureOf(part, around));
+    const fits = objects.filter((o) => o?.kind === "object");
+    if (fits.length < parts.length) return;
+    /** The values that a member has in each of them, if they are constants. */
+    const valuesOf = (name: string) =>
+      parts.map((part) => {
+        const member = part.getProperty(name);
+        if (!member || member.flags & ts.SymbolFlags.Optional) return [];
+        const values = partsOf(checker.getTypeOfSymbol(member)).map(literalOf);
+        return values.filter((v) => v !== undefined).length === values.length
+          ? (values as (string | number | boolean)[])
+          : [];
+      });
+    const by = Object.keys(fits[0].fields).find((name) => {
+      const values = valuesOf(name);
+      const all = values.flat();
+      return (
+        values.every((v) => v.length) &&
+        new Set(all.map(String)).size === all.length
+      );
+    });
+    if (by === undefined) return;
+    const cases = valuesOf(by).flatMap((values, i) =>
+      values.map((value): Variant => {
+        const { fields, partial } = fits[i];
+        return { value, fields, ...(partial && { partial }) };
+      }),
+    );
+    const names = [
+      ...new Set(fits.flatMap(({ fields }) => Object.keys(fields))),
+    ];
+    const fields: Record<string, PropField> = {};
+    const mixed = new Set<string>();
+    for (const name of names) {
+      const own = fits.flatMap(({ fields }) => fields[name] ?? []);
+      const member = joined(own);
+      if (!member) {
+        mixed.add(name);
+        continue;
+      }
+      const { required: _, ...rest } = member;
+      fields[name] = {
+        ...rest,
+        ...(own.length === fits.length &&
+          own.every((f) => f.required) && { required: true }),
+      } as PropField;
+    }
+    // The engine would refuse a member that has no single description.
+    const known = cases.map((c) => ({
+      ...c,
+      fields: Object.fromEntries(
+        Object.entries(c.fields).filter(([name]) => !mixed.has(name)),
+      ),
+      ...(Object.entries(c.fields).some(
+        ([name, f]) => mixed.has(name) && f.required,
+      ) && { partial: true }),
+    }));
+    return {
+      kind: "object",
+      fields,
+      ...(known.every((c) => c.partial) && { partial: true }),
+      variants: { by, cases: known },
+    };
+  }
+  /** One description for the members of several objects that have the same name. */
+  function joined(all: readonly PropField[]): PropField | undefined {
+    const [first] = all;
+    if (all.every((f) => f.kind === "choice"))
+      return {
+        ...first,
+        kind: "choice",
+        options: [...new Set(all.flatMap((f) => f.options))],
+      } as PropField;
+    if (all.every((f) => f.kind === "number" && f.allowed))
+      return {
+        ...first,
+        kind: "number",
+        allowed: [
+          ...new Set(
+            all.flatMap((f) => (f.kind === "number" && f.allowed) || []),
+          ),
+        ],
+      } as PropField;
+    const shape = (field: PropField) => {
+      const { required: _, description: __, ...rest } = field;
+      return JSON.stringify(rest);
+    };
+    return all.every((f) => shape(f) === shape(first)) ? first : undefined;
   }
   /** An array or an object that a file can hold as a literal. */
   function structureOf(

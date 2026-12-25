@@ -1,4 +1,9 @@
-import type { Layer, Path, Property } from "../../../../tooling/catalog";
+import {
+  components,
+  type Layer,
+  type Path,
+  type Property,
+} from "../../../../tooling/catalog";
 import { splitName } from "../state/parts";
 
 export const sections = [
@@ -54,7 +59,7 @@ export function sectionOf(
   { name, kind, filled }: Property,
 ): SectionName {
   if (kind === "slot" || filled) return "Slots";
-  if (layer.name === "Text" && text.split(" ").includes(name))
+  if (isNox(layer) && layer.name === "Text" && text.split(" ").includes(name))
     return "Typography";
   if (layer.html && htmlSections.has(name)) return htmlSections.get(name)!;
   if (known.has(name)) return known.get(name)!;
@@ -88,41 +93,58 @@ export const isRare = (layer: Layer, field: Property) =>
       : rare.has(field.name) &&
         !(layer.name !== "Image" && field.name === "placeholder")));
 
-const labels: Record<string, string> = {
+/** What Studio adds itself, or what means the same everywhere. */
+const shared: Record<string, string> = {
   content: "Text",
+  "aria-label": "Accessible label",
+};
+const ofHtml: Record<string, string> = {
   src: "URL",
   alt: "Alt text",
   href: "Link",
-  "aria-label": "Accessible label",
-  name: "Icon",
+};
+const ofNox: Record<string, string> = {
+  ...ofHtml,
   as: "Element",
-  x: "X",
-  y: "Y",
   paddingX: "Horizontal",
   paddingY: "Vertical",
-  minWidth: "Min width",
-  maxWidth: "Max width",
-  minHeight: "Min height",
-  maxHeight: "Max height",
-  alignSelf: "Align self",
-  justifySelf: "Justify self",
 };
-const plain = (name: string) =>
-  labels[name] ??
+/** Names that mean something else in every component. */
+const ofComponent: Record<string, Record<string, string>> = {
+  Icon: { name: "Icon" },
+};
+const inWords = (name: string) =>
   name[0].toUpperCase() +
-    name.slice(1).replace(/[A-Z]/g, (c) => " " + c.toLowerCase());
+  name.slice(1).replace(/[A-Z]/g, (c) => " " + c.toLowerCase());
+/** Whether Nox has the component, and not the app or HTML. */
+export const isNox = (layer: Layer) =>
+  !layer.project && !layer.html && Object.hasOwn(components, layer.name);
+/**
+ * Studio knows what a property of Nox and of HTML means. One of the app keeps the name that it has
+ * there, whatever it is: a `name` is no icon, and an `as` may be anything.
+ */
+function ownLabel(layer: Layer, name: string) {
+  const known = [
+    shared,
+    ...(layer.html ? [ofHtml] : []),
+    ...(isNox(layer) ? [ofComponent[layer.name] ?? {}, ofNox] : []),
+  ].find((labels) => Object.hasOwn(labels, name));
+  return known ? known[name] : inWords(name);
+}
 /** Also for a part, which has a name such as `below/0/columns/1`. */
 const isTrack = (name: string, path: Path) =>
   name === "below" ? path.length > 1 : /^(columns|rows|grid)/.test(name);
-export function labelOf(given: string) {
+export function labelOf(given: string, layer: Layer) {
   const { name, path } = splitName(given);
   const last = path.at(-1);
+  if (last === undefined) return ownLabel(layer, name);
   if (typeof last === "number")
     return `${isTrack(name, path) ? "Track" : "Item"} ${last + 1}`;
   // Images and drawings also have an attribute with this name.
   if (name === "style" && (last === "width" || last === "height"))
-    return `${plain(last)} in style`;
-  return plain(last ?? name);
+    return `${inWords(last)} in style`;
+  // A rule has the properties of its layer. Members of an object have names of their own.
+  return name === "below" ? ownLabel(layer, last) : inWords(last);
 }
 /** What a screen reader calls a field. It tells the parts of a layer apart. */
 export function spokenName(given: string) {

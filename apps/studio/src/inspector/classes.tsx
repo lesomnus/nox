@@ -28,7 +28,11 @@ export function ClassesField({ layer, field }: FieldProps) {
     if (more.length) save([...classes, ...more]);
   };
   return (
-    <Row label={labelOf(field.name)} htmlFor={id} onReset={reset(layer, field)}>
+    <Row
+      label={labelOf(field.name, layer)}
+      htmlFor={id}
+      onReset={reset(layer, field)}
+    >
       <div className="classes">
         {classes.length > 0 && (
           <ul aria-label="Classes">

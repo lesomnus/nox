@@ -1,17 +1,28 @@
 import { useState } from "react";
-import { ActionMenu, Button } from "@lesomnus/nox";
+import { ActionMenu, Button, ValueMenu } from "@lesomnus/nox";
 import { AddIcon, CloseIcon } from "@lesomnus/nox/icons/semantic";
 import type {
+  Layer,
   NodeCommand,
+  Part,
   PropField,
   Property,
+  Scalar,
   Value,
+  Variant,
 } from "../../../../tooling/catalog";
 import { showCode } from "../code/reveal";
 import { Glyph } from "../icons";
+import { valid } from "../source/value";
 import { attributeLine } from "../state/source";
-import { partName, partOf, splitName } from "../state/parts";
-import { run, setProps } from "../state/store";
+import {
+  membersOf,
+  partName,
+  partOf,
+  splitName,
+  variantOf,
+} from "../state/parts";
+import { nameOfLayer, run, setProps } from "../state/store";
 import { Field, LockedField, Row, type FieldProps } from "./fields";
 import { labelOf, spokenName } from "./sections";
 
@@ -35,17 +46,38 @@ export function starter(spec: PropField): Value | undefined {
     case "list":
       return [] as Value;
     case "object": {
-      if (spec.partial) return;
-      const members = Object.entries(spec.fields)
-        .filter(([, field]) => field.required)
-        .map(([name, field]) => [name, starter(field)] as const);
-      return members.some(([, value]) => value === undefined)
-        ? undefined
-        : (Object.fromEntries(members) as Value);
+      if (!spec.variants) return needed(spec);
+      for (const variant of spec.variants.cases) {
+        const value = needed(variant, [], {
+          [spec.variants.by]: variant.value,
+        });
+        if (value !== undefined) return value;
+      }
+      return;
     }
     default:
       return;
   }
+}
+
+/** The members that an object cannot do without. It keeps those of `parts` that fit. */
+function needed(
+  { fields, partial }: Pick<Variant, "fields" | "partial">,
+  parts: readonly Part[] = [],
+  given: Readonly<Record<string, Scalar>> = {},
+): Value | undefined {
+  if (partial) return;
+  const members = Object.entries(fields)
+    .filter(([, field]) => field.required)
+    .map(([name, field]) => {
+      if (Object.hasOwn(given, name)) return [name, given[name]] as const;
+      const old = parts.find((p) => p.name === name)?.value;
+      const kept = old !== undefined && valid(field, old);
+      return [name, kept ? old : starter(field)] as const;
+    });
+  return members.some(([, value]) => value === undefined)
+    ? undefined
+    : (Object.fromEntries(members) as Value);
 }
 
 type ListEdit =
@@ -53,19 +85,19 @@ type ListEdit =
   | { op: "remove"; index: number }
   | { op: "move"; index: number; to: number };
 /** Lists change item by item, so that everything else in them stays as it is written. */
-function edit(id: string, given: string, change: ListEdit) {
+function edit(layer: Layer, given: string, change: ListEdit) {
   const { name, path } = splitName(given);
-  const what = labelOf(given).toLowerCase();
+  const what = labelOf(given, layer).toLowerCase();
   const done = { insert: "Add to", remove: "Remove from", move: "Reorder" };
   return run(
     {
       type: "list",
-      id,
+      id: layer.id,
       name,
       ...change,
       ...(path.length && { path }),
     } as NodeCommand,
-    { summary: `${done[change.op]} ${what}` },
+    { summary: `${done[change.op]} ${what} of ${nameOfLayer(layer)}` },
   );
 }
 
@@ -82,16 +114,22 @@ const titleOf = (field: Property): string =>
 function Members({ layer, field }: FieldProps) {
   if (field.kind !== "object") return null;
   const parts = field.parts ?? [];
-  const known = Object.keys(field.fields);
-  const own = known.filter((name) => parts.some((p) => p.name === name));
+  const fields = membersOf(field, parts);
+  const known = Object.keys(fields);
+  const by = field.variants?.by;
+  const own = known.filter(
+    (name) => name !== by && parts.some((p) => p.name === name),
+  );
   const unset = known.filter(
-    (name) => !own.includes(name) && starter(field.fields[name]) !== undefined,
+    (name) =>
+      name !== by && !own.includes(name) && starter(fields[name]) !== undefined,
   );
   const others = parts.filter(
-    (p) => p.name === undefined || !known.includes(p.name),
+    (p) => p.name === undefined || (p.name !== by && !known.includes(p.name)),
   );
   return (
     <>
+      {by !== undefined && <VariantField layer={layer} field={field} />}
       {own.map((name) => {
         const inner = partOf(layer, partName(field.name, name));
         return inner && <Field key={name} layer={layer} field={inner} />;
@@ -120,15 +158,56 @@ function Members({ layer, field }: FieldProps) {
             </>
           }
           items={unset.map((name) => ({
-            label: labelOf(name),
+            label: labelOf(partName(field.name, name), layer),
             run: () =>
               void setProps(layer.id, {
-                [partName(field.name, name)]: starter(field.fields[name]),
+                [partName(field.name, name)]: starter(fields[name]),
               }),
           }))}
         />
       )}
     </>
+  );
+}
+
+const hasCode = (part: Part): boolean =>
+  part.locked !== undefined || !!part.parts?.some(hasCode);
+/** Which of several objects it is. Another one has other members, so all of it is written anew. */
+function VariantField({ layer, field }: FieldProps) {
+  if (field.kind !== "object" || !field.variants) return null;
+  const { parts = [], variants } = field;
+  const { by, cases } = variants;
+  const name = partName(field.name, by);
+  const own = variantOf(field, parts);
+  const isFixed = parts.some(hasCode);
+  const options = cases.flatMap((variant) => {
+    const value = needed(variant, parts, { [by]: variant.value });
+    // An editor cannot make up what the others need.
+    return variant === own || (value !== undefined && !isFixed)
+      ? [
+          {
+            value: String(variant.value),
+            label: String(variant.value),
+            object: value,
+          },
+        ]
+      : [];
+  });
+  return (
+    <Row label={labelOf(name, layer)}>
+      <ValueMenu
+        label={spokenName(name)}
+        value={own ? String(own.value) : ""}
+        display={own ? undefined : "Unknown"}
+        options={options.map(({ value, label }) => ({ value, label }))}
+        choose={(value) => {
+          if (value === String(own?.value)) return;
+          const chosen = options.find((o) => o.value === value);
+          if (chosen?.object !== undefined)
+            void setProps(layer.id, { [field.name]: chosen.object });
+        }}
+      />
+    </Row>
   );
 }
 
@@ -149,7 +228,7 @@ function Remove({ layer, field }: FieldProps) {
 /** An object that the file holds as a literal. */
 export function ObjectField({ layer, field }: FieldProps) {
   if (field.kind !== "object") return null;
-  const label = labelOf(field.name);
+  const label = labelOf(field.name, layer);
   if (!field.parts) {
     const first = starter(field);
     return (
@@ -188,11 +267,11 @@ export function ListField({ layer, field }: FieldProps) {
   const [closed, setClosed] = useState<readonly number[]>([]);
   if (field.kind !== "list") return null;
   const { name, parts = [], item } = field;
-  const label = labelOf(name);
+  const label = labelOf(name, layer);
   const spoken = spokenName(name);
   const first = starter(item);
   const move = (index: number, to: number) =>
-    edit(layer.id, name, { op: "move", index, to });
+    edit(layer, name, { op: "move", index, to });
   return (
     <div className="structure" role="group" aria-label={label}>
       <header>
@@ -212,7 +291,7 @@ export function ListField({ layer, field }: FieldProps) {
               : "Add an item"
           }
           onClick={() =>
-            void edit(layer.id, name, { op: "insert", value: first! })
+            void edit(layer, name, { op: "insert", value: first! })
           }
         >
           <AddIcon />
@@ -282,9 +361,7 @@ export function ListField({ layer, field }: FieldProps) {
                 aria-label={`Remove ${words}`}
                 title={part.locked ? "Set in code" : "Remove"}
                 disabled={part.locked !== undefined}
-                onClick={() =>
-                  void edit(layer.id, name, { op: "remove", index })
-                }
+                onClick={() => void edit(layer, name, { op: "remove", index })}
               >
                 <CloseIcon size={12} />
               </Button>
@@ -325,7 +402,7 @@ export function FunctionField({ layer, field }: FieldProps) {
     : layer.line;
   const spoken = spokenName(field.name);
   return (
-    <Row label={labelOf(field.name)}>
+    <Row label={labelOf(field.name, layer)}>
       <button
         type="button"
         className="locked"

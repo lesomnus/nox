@@ -50,7 +50,7 @@ import { ColorField } from "./color-field";
 import { calculate } from "./math";
 import { BreakpointsField, TracksField } from "./responsive";
 import { isMixed } from "./merge";
-import { labelOf, spokenName } from "./sections";
+import { isNox, labelOf, spokenName } from "./sections";
 import { SlotField, UseElement } from "./slot-field";
 import { FunctionField, ListField, ObjectField } from "./structure";
 
@@ -171,7 +171,7 @@ export function LockedField({ layer, field }: FieldProps) {
   const line = field.line ?? attributeLine(layer, field.name);
   if (field.unlock)
     return (
-      <Row label={labelOf(field.name)}>
+      <Row label={labelOf(field.name, layer)}>
         <button
           type="button"
           className="locked"
@@ -189,7 +189,7 @@ export function LockedField({ layer, field }: FieldProps) {
       </Row>
     );
   return (
-    <Row label={labelOf(field.name)}>
+    <Row label={labelOf(field.name, layer)}>
       <button
         type="button"
         className="locked"
@@ -306,7 +306,11 @@ export function TextField({ layer, field }: FieldProps) {
   const { draft, typing, start, cancel, save } = useDraft(layer, field.name);
   const id = useId();
   return (
-    <Row label={labelOf(field.name)} htmlFor={id} onReset={reset(layer, field)}>
+    <Row
+      label={labelOf(field.name, layer)}
+      htmlFor={id}
+      onReset={reset(layer, field)}
+    >
       <input
         id={id}
         aria-label={spokenName(field.name)}
@@ -345,12 +349,12 @@ export function ChoiceField({ layer, field }: FieldProps) {
   const value = field.value ?? field.default;
   const mixed = isMixed(field);
   const own = mixed ? "" : String(value ?? "");
-  const icons = layer.name === "Icon" && field.name === "name";
+  const icons = isNox(layer) && layer.name === "Icon" && field.name === "name";
   const options = field.options.includes(own)
     ? field.options
     : [...(own ? [own] : []), ...field.options];
   return (
-    <Row label={labelOf(field.name)} onReset={reset(layer, field)}>
+    <Row label={labelOf(field.name, layer)} onReset={reset(layer, field)}>
       <ValueMenu
         label={spokenName(field.name)}
         value={own}
@@ -379,7 +383,7 @@ function AllowedField({ layer, field }: FieldProps) {
   const numbers = (field.allowed ?? []).map(String);
   const options = [...numbers, ...(field.keywords ?? [])];
   return (
-    <Row label={labelOf(field.name)} onReset={reset(layer, field)}>
+    <Row label={labelOf(field.name, layer)} onReset={reset(layer, field)}>
       <ValueMenu
         label={spokenName(field.name)}
         value={own}
@@ -399,7 +403,11 @@ function AllowedField({ layer, field }: FieldProps) {
 export function BooleanField({ layer, field }: FieldProps) {
   const id = useId();
   return (
-    <Row label={labelOf(field.name)} htmlFor={id} onReset={reset(layer, field)}>
+    <Row
+      label={labelOf(field.name, layer)}
+      htmlFor={id}
+      onReset={reset(layer, field)}
+    >
       <Checkbox
         id={id}
         aria-label={spokenName(field.name)}
@@ -530,9 +538,9 @@ export const NumberField = memo(function NumberField({
     if (Number.isFinite(number))
       return number < min
         ? min > 0
-          ? `${labelOf(name)} has to be at least ${min}.`
-          : `${labelOf(name)} cannot be negative.`
-        : `${labelOf(name)} has to be a whole number.`;
+          ? `${labelOf(name, layer)} has to be at least ${min}.`
+          : `${labelOf(name, layer)} cannot be negative.`
+        : `${labelOf(name, layer)} has to be a whole number.`;
     const kinds = [
       "a number",
       ...(field.keywords ? [field.keywords.join(" or ")] : []),
@@ -625,7 +633,7 @@ export const NumberField = memo(function NumberField({
         <label
           htmlFor={id}
           className="number-prefix"
-          title={`${labelOf(name)}. Drag to change`}
+          title={`${labelOf(name, layer)}. Drag to change`}
           onPointerDown={scrub}
         >
           {prefix}
@@ -713,7 +721,7 @@ export const NumberField = memo(function NumberField({
   return (
     <>
       <Row
-        label={labelOf(name)}
+        label={labelOf(name, layer)}
         htmlFor={id}
         onPointerDown={scrub}
         onReset={reset(layer, field)}

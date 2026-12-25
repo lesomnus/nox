@@ -346,7 +346,7 @@ function Properties({
                     data-nox-focus-ring=""
                     aria-expanded={open}
                     aria-label={`${open ? "Fewer" : "More"} ${label.toLowerCase()} properties`}
-                    title={hidden.map((f) => labelOf(f.name)).join(", ")}
+                    title={hidden.map((f) => labelOf(f.name, layer)).join(", ")}
                     onClick={() => onMore(name)}
                   >
                     {open ? "Less" : "More"}

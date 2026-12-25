@@ -822,7 +822,12 @@
   min-width: 0;
 }
 .structure-value > .field {
-  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+.structure-value .field-label > * {
+  /* A number with its word never gets long, and says nothing without either. */
+  overflow: visible;
+  white-space: nowrap;
 }
 .structure-add {
   display: inline-flex;

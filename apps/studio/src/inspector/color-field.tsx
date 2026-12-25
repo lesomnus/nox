@@ -126,7 +126,11 @@ export function ColorField({ layer, field }: FieldProps) {
   };
   return (
     <>
-      <Row label={labelOf(name)} htmlFor={id} onReset={reset(layer, field)}>
+      <Row
+        label={labelOf(name, layer)}
+        htmlFor={id}
+        onReset={reset(layer, field)}
+      >
         <div
           className="number color"
           data-token={isThemed(value) && draft === undefined}
