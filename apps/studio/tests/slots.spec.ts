@@ -70,15 +70,18 @@ test("a component in a slot is replaced and removed from the inspector", async (
   const find = page.getByRole("combobox", { name: "Find a component" });
   await find.fill("divider");
   await find.press("Enter");
+  // The import of what is gone goes as well, and the shorter list fits on a line.
+  const now = (names: string, props: string) =>
+    toolbar(props).replace(/^import \{[^}]*\}/, `import { ${names} }`);
   await studio.saved(
-    toolbar(" actions={<Divider />}").replace(
-      "  Text,\n",
-      "  Text,\n  Divider,\n",
+    now(
+      "LinkButton, PageToolbar, Stack, Text, Divider",
+      " actions={<Divider />}",
     ),
   );
   await studio.layers().filter({ hasText: "PageToolbar" }).click();
   await page.getByRole("button", { name: "Remove actions" }).click();
-  await studio.saved(toolbar("").replace("  Text,\n", "  Text,\n  Divider,\n"));
+  await studio.saved(now("LinkButton, PageToolbar, Stack, Text", ""));
   await expect(
     page.getByRole("button", { name: "Insert into actions", exact: true }),
   ).toBeVisible();

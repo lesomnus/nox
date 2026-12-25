@@ -64,6 +64,10 @@ test("dragging a gap or a padding changes the class", async ({
   await drag("Padding top", 9);
   // The CSS of the new class is not there yet, and the page shows it anyway.
   await expect(main).toHaveCSS("padding-top", "24px");
+  // Neither is it when the page shows the draft that has the class.
+  await expect(main).toHaveClass(/p-6/);
+  await page.waitForTimeout(1000);
+  await expect(main).toHaveCSS("padding-top", "24px");
   await page.mouse.up();
   let now = source.replace(" p-4 md", " p-6 md");
   await studio.saved(now);

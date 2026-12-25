@@ -381,18 +381,17 @@ export function stepsOf(theme: TailwindTheme) {
     : [];
   return [...counted, ...named].map(([name, px]) => ({ name, px }));
 }
-/** The style that a changed class list shows before its CSS is there. */
-export function changedStyles(
-  before: readonly string[],
-  after: readonly string[],
+/** The styles that come from some of the classes, with the CSS of the colors. */
+export function stylesOf(
+  classes: readonly string[],
   theme: TailwindTheme,
+  counts: (name: string) => boolean,
 ): Record<string, Value> {
-  const old = readUtilities(before, theme);
   return Object.fromEntries(
-    [...readUtilities(after, theme)].flatMap(([prop, { value }]) =>
-      old.get(prop)?.value === value
-        ? []
-        : [[prop, own(theme.colors, String(value)) ?? value]],
+    [...readUtilities(classes, theme)].flatMap(([prop, { value, utility }]) =>
+      counts(utility)
+        ? [[prop, own(theme.colors, String(value)) ?? value]]
+        : [],
     ),
   );
 }

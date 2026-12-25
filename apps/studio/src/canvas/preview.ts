@@ -1,7 +1,8 @@
 import { themeTokens, type ThemeTokenKind } from "@lesomnus/nox";
+import type { Layer } from "../../../../tooling/catalog";
 import type { NodeCommand } from "../client";
 import { appInfo } from "../state/app";
-import { changedStyles, splitClasses } from "../state/tailwind";
+import { splitClasses, stylesOf } from "../state/tailwind";
 import { knownVersion, latestVersion } from "../client/version";
 import type { Plan } from "../frame/protocol";
 import { cssOf, isToken } from "../frame/styles";
@@ -91,42 +92,76 @@ function strays(revision: string) {
     )
   );
 }
-/**
- * Tailwind writes the CSS of a class when a file has it. Until then, the style that a new class
- * stands for is drawn.
- */
-function withStyles(command: NodeCommand, revision: string): NodeCommand[] {
-  const theme = appInfo().utilities;
-  if (
-    !theme ||
-    command.type !== "set" ||
-    command.name !== "className" ||
-    typeof command.value !== "string"
-  )
-    return [command];
+/** What the classes of the saved file were, and which ones it got a moment ago. */
+const built = {
+  revision: "",
+  classes: new Set<string>(),
+  fresh: new Set<string>(),
+};
+/** How long Tailwind may take after a save. */
+const BUILD_MS = 1500;
+const layersAt = (revision: string) => {
   const { model } = getState();
-  const { id } = command;
-  const layer = (
-    model.revision === revision
-      ? model
-      : (getSession().modelOf(revision) ?? knownVersion(revision)?.model)
-  )?.layers.find((l) => l.id === id);
-  if (!layer?.html) return [command];
-  const now = layer.fields.find((f) => f.name === "className")?.value;
-  const styles = changedStyles(
-    splitClasses(String(now ?? "")),
-    splitClasses(command.value),
-    theme,
+  return model.revision === revision
+    ? model.layers
+    : (getSession().modelOf(revision) ?? knownVersion(revision)?.model)?.layers;
+};
+const classNames = (layer: Layer) =>
+  splitClasses(
+    String(layer.fields.find((f) => f.name === "className")?.value ?? ""),
   );
-  return [
-    command,
-    ...Object.entries(styles).map(
-      ([name, value]): NodeCommand => ({
-        ...{ type: "set", id, name: "style" },
-        ...{ path: [name], value },
-      }),
+function followSaved(revision: string) {
+  if (built.revision === revision) return;
+  const layers = layersAt(revision);
+  if (!layers) return;
+  const now = new Set(layers.flatMap((l) => (l.html ? classNames(l) : [])));
+  if (built.revision)
+    for (const name of now)
+      if (!built.classes.has(name)) {
+        built.fresh.add(name);
+        setTimeout(() => built.fresh.delete(name) && draw(), BUILD_MS);
+      }
+  Object.assign(built, { revision, classes: now });
+}
+/**
+ * Tailwind writes the CSS of a class when the file has it, which it does not during a drag. Until
+ * then, the style that a new class stands for is drawn.
+ */
+function classStyles(
+  commands: readonly NodeCommand[],
+  revision: string,
+): NodeCommand[] {
+  const theme = appInfo().utilities;
+  if (!theme) return [];
+  const given = new Map(
+    commands.flatMap((c) =>
+      (c.type === "set" || c.type === "unset") && c.name === "className"
+        ? [[c.id, c.type === "set" ? String(c.value) : ""] as const]
+        : [],
     ),
-  ];
+  );
+  return (layersAt(revision) ?? []).flatMap((layer) => {
+    if (!layer.html) return [];
+    const own = given.get(layer.id);
+    const classes = own === undefined ? classNames(layer) : splitClasses(own);
+    const isNew = (name: string) =>
+      !built.classes.has(name) || built.fresh.has(name);
+    if (!classes.some(isNew)) return [];
+    // What `style` says wins over every class.
+    const styled = (name: string) =>
+      layer.fields.some(
+        (f) =>
+          (f.name === name || f.name === `style/${name}`) &&
+          f.value !== undefined &&
+          f.utility === undefined,
+      );
+    return Object.entries(stylesOf(classes, theme, isNew)).flatMap(
+      ([name, value]): NodeCommand[] =>
+        styled(name)
+          ? []
+          : [{ type: "set", id: layer.id, name: "style", path: [name], value }],
+    );
+  });
 }
 /** Tell every frame what to draw. A frame draws only what belongs to the version it shows. */
 export function draw() {
@@ -134,6 +169,7 @@ export function draw() {
   const { edit, mode, passing, opened, frame, instance, model } = state;
   const design = mode === "design";
   const session = getSession();
+  if (appInfo().utilities) followSaved(edit.savedRevision);
   // A frame can show the next version before Studio hears of it.
   const revisions = new Set([
     model.revision,
@@ -147,17 +183,18 @@ export function draw() {
     const start = frameStart(index);
     const plans = [...revisions].map((revision): Plan => {
       const names = (from: string, id: string) => nameIn(id, from, revision);
+      const commands = [
+        ...(revision === model.revision
+          ? edit.overlay
+          : session.overlayAt(revision)),
+        ...local.commands.flatMap((c) => {
+          const id = names(local.revision, c.id);
+          return id ? [{ ...c, id }] : [];
+        }),
+      ];
       return {
         revision,
-        commands: [
-          ...(revision === model.revision
-            ? edit.overlay
-            : session.overlayAt(revision)),
-          ...local.commands.flatMap((c) => {
-            const id = names(local.revision, c.id);
-            return id ? [{ ...c, id }] : [];
-          }),
-        ].flatMap((c) => withStyles(c, revision)),
+        commands: [...commands, ...classStyles(commands, revision)],
         ...(carried &&
           index === frame && {
             carried: {

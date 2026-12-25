@@ -4,10 +4,10 @@ import { noApp } from "../../vite/app";
 import { setApp } from "./app";
 import { isUtility, readModel, withUtilities } from "./html";
 import {
-  changedStyles,
   isVariant,
   readUtilities,
   splitClasses,
+  stylesOf,
   writeUtilities,
   type TailwindTheme,
 } from "./tailwind";
@@ -134,12 +134,10 @@ describe("utilities of Tailwind", () => {
   });
 
   it("tells what a new class shows before its CSS is there", () => {
-    const styles = (a: string, b: string) =>
-      changedStyles(splitClasses(a), splitClasses(b), theme);
-    expect(styles("p-4 gap-2", "p-6 gap-2 text-red-500")).toEqual({
-      padding: 24,
-      color: "#ef4444",
-    });
+    const isNew = (name: string) => name !== "gap-2";
+    expect(
+      stylesOf(splitClasses("p-6 gap-2 text-red-500"), theme, isNew),
+    ).toEqual({ padding: 24, color: "#ef4444" });
   });
 });
 
