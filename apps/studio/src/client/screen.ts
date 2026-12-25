@@ -91,14 +91,20 @@ export function followScreen(
     const same = { default: component };
     runtime.validateRefreshBoundaryAndEnqueueUpdate("screen", same, same);
   };
-  hot?.on("vite:afterUpdate", ({ updates }) => {
+  hot?.on("vite:afterUpdate", async ({ updates }) => {
     const now = evaluated();
     const path = now && decodeURI(new URL(now.url).pathname);
-    if (path && !updates.some((u) => decodeURI(u.acceptedPath) === path))
-      return;
+    const update = updates.find((u) => decodeURI(u.acceptedPath) === path);
+    if (path && !update) return;
     // Vite cannot update a module that never ran.
     if (!first) return location.reload();
-    if (now && now.count > runs) {
+    // Vite skips an update that comes before the module subscribed. This runs it then, and gives
+    // the same error again if it threw.
+    if (update && now && now.count <= runs)
+      await import(
+        /* @vite-ignore */ `${update.acceptedPath}?t=${update.timestamp}`
+      ).catch(() => {});
+    if ((evaluated()?.count ?? 0) > runs) {
       runs++;
       void refresh();
     } else threw();
