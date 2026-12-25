@@ -33,6 +33,7 @@ import {
 import { paddingOf } from "../state/padding";
 import {
   bottom,
+  clipsOf,
   contains,
   dom,
   hitPath,
@@ -44,13 +45,13 @@ import {
   right,
 } from "./dom";
 import { startGesture } from "./gesture";
+import type { FrameNode } from "./mirror";
 import {
   carry,
   clearPreview,
   putDown,
   isToken,
   nearestToken,
-  previewProps,
   tokensOf,
   toPixels,
 } from "./preview";
@@ -96,13 +97,19 @@ export type Edge = { x: -1 | 0 | 1; y: -1 | 0 | 1 };
  * How far the grabbed edge moves per pixel of size. A centered element grows
  * in both directions, so its edge covers half the distance.
  */
-function edgeRatio(id: string, node: HTMLElement, axis: Axis, sign: number) {
+async function edgeRatio(
+  id: string,
+  node: FrameNode,
+  axis: Axis,
+  sign: number,
+): Promise<number> {
   const name = axis === "x" ? "width" : "height";
   const probe = 10;
-  const before = rectOf(node);
-  previewProps(id, { [name]: Math.round(before[name]) + probe });
-  const after = rectOf(node);
-  clearPreview();
+  const before = node.box;
+  const values = { [name]: Math.round(before[name]) + probe };
+  const { instance } = getState();
+  const [after] = (await dom.link?.measure([{ id, instance, values }])) ?? [];
+  if (!after) return 1;
   const edge = (r: typeof before) =>
     axis === "x" ? (sign > 0 ? right(r) : r.x) : sign > 0 ? bottom(r) : r.y;
   const ratio = (sign * (edge(after) - edge(before))) / probe;
@@ -116,10 +123,21 @@ export function startResize(press: Press, layer: Layer, edge: Edge) {
   const from = rectOf(node);
   const horizontal = !!edge.x && editable(layer, "width");
   const vertical = !!edge.y && editable(layer, "height");
-  const rx = horizontal ? edgeRatio(layer.id, node, "x", edge.x) : 1;
-  const ry = vertical ? edgeRatio(layer.id, node, "y", edge.y) : 1;
-  const snapX = sizeSnapper(node, "x", edge.x, rx);
-  const snapY = sizeSnapper(node, "y", edge.y, ry);
+  let [rx, ry] = [1, 1];
+  let snapX = sizeSnapper(node, "x", edge.x, rx);
+  let snapY = sizeSnapper(node, "y", edge.y, ry);
+  let latest: (() => void) | undefined;
+  // The frame answers in a moment. What was dragged until then is done over.
+  const known = Promise.all([
+    horizontal ? edgeRatio(layer.id, node, "x", edge.x) : 1,
+    vertical ? edgeRatio(layer.id, node, "y", edge.y) : 1,
+  ]).then((ratios) => {
+    if (ratios[0] === rx && ratios[1] === ry) return;
+    [rx, ry] = ratios;
+    snapX = sizeSnapper(node, "x", edge.x, rx);
+    snapY = sizeSnapper(node, "y", edge.y, ry);
+    latest?.();
+  });
   const drag = dragProps(layer.id, "Resize");
   startGesture(press, {
     cursor: !vertical
@@ -129,7 +147,8 @@ export function startResize(press: Press, layer: Layer, edge: Edge) {
         : edge.x === edge.y
           ? "nwse-resize"
           : "nesw-resize",
-    move: (event, dx, dy) => {
+    move: function move(event, dx, dy) {
+      latest = () => move(event, dx, dy);
       let width = from.width + (dx * edge.x) / view.zoom / rx;
       let height = from.height + (dy * edge.y) / view.zoom / ry;
       const guides: Guide[] = [];
@@ -151,10 +170,13 @@ export function startResize(press: Press, layer: Layer, edge: Edge) {
       setState({ drag: { kind: "value", label: "", part: "size", guides } });
     },
     end: () => {
-      noDrag();
-      void drag.commit();
+      void known.then(() => {
+        noDrag();
+        void drag.commit();
+      });
     },
     cancel: () => {
+      latest = undefined;
       noDrag();
       drag.cancel();
     },
@@ -265,10 +287,14 @@ const orderable = (layer: Layer) =>
   );
 
 /** Turn a position among DOM children into one among the JSX elements. */
-export function slotAt(parent: Layer, nodes: Element[], position: number) {
+export function slotAt(
+  parent: Layer,
+  nodes: readonly FrameNode[],
+  position: number,
+) {
   const { layers } = getState().model;
-  const placeOf = (node: Element | undefined) => {
-    const id = node?.getAttribute("data-nox-node");
+  const placeOf = (node: FrameNode | undefined) => {
+    const id = node?.id;
     const layer = id ? layers.find((l) => l.id === id) : undefined;
     return layer && parentOf(layers, layer.id)?.id === parent.id
       ? layer.index
@@ -285,7 +311,7 @@ export function slotAt(parent: Layer, nodes: Element[], position: number) {
   return position ? undefined : 0;
 }
 /** Where a point falls inside a container, for a line and an insertion. */
-function locateSlot(press: Press, parent: Layer, node: Element) {
+function locateSlot(press: Press, parent: Layer, node: FrameNode) {
   const children = flowChildren(node);
   const rects = children.map((c) => c.rect);
   const axis = flowAxis(node);
@@ -305,40 +331,30 @@ type Target = {
   rect: Rect;
   /** Areas that hide the rest of the container. */
   clips: Rect[];
-  node: HTMLElement;
+  node: FrameNode;
   axis: Axis;
-  children: { node: Element; rect: Rect }[];
+  children: { node: FrameNode; rect: Rect }[];
 };
 /**
  * The containers of the active frame before a drag. The app shows every position of the drag, so
  * what is under the pointer keeps moving. Places are found in the arrangement from the start.
  */
 function containersNow(): Target[] {
-  const { art } = dom;
-  if (!art) return [];
   const { layers } = getState().model;
-  return [...art.querySelectorAll<HTMLElement>("[data-nox-node]")].flatMap(
-    (node) => {
-      const layer = layers.find((l) => l.id === node.dataset.noxNode);
-      if (!layer?.container) return [];
-      const clips: Rect[] = [];
-      for (let p = node.parentElement; p && p !== art; p = p.parentElement) {
-        const { overflowX, overflowY } = getComputedStyle(p);
-        if (overflowX !== "visible" || overflowY !== "visible")
-          clips.push(rectOf(p));
-      }
-      return [
-        {
-          layer,
-          node,
-          clips,
-          rect: rectOf(node),
-          axis: flowAxis(node),
-          children: flowChildren(node),
-        },
-      ];
-    },
-  );
+  return (dom.link?.mirror?.nodes ?? []).flatMap((node) => {
+    const layer = node.id && layers.find((l) => l.id === node.id);
+    if (!layer || !layer.container) return [];
+    return [
+      {
+        layer,
+        node,
+        clips: clipsOf(node),
+        rect: rectOf(node),
+        axis: flowAxis(node),
+        children: flowChildren(node),
+      },
+    ];
+  });
 }
 /** Where a point falls among the children a container had, without those being dragged. */
 function slotIn(
@@ -346,9 +362,7 @@ function slotIn(
   point: Point,
   skip: readonly string[],
 ) {
-  const rest = children.filter(
-    (c) => !skip.includes(c.node.getAttribute("data-nox-node") ?? ""),
-  );
+  const rest = children.filter((c) => !skip.includes(c.node.id ?? ""));
   const rects = rest.map((c) => c.rect);
   const position = flowIndex(rects, axis, point);
   return {
@@ -393,7 +407,7 @@ export function startMove(press: Press, layer: Layer) {
     const sibling = l.id === layer.id ? undefined : nodeOf(l.id, instance);
     return sibling ? [rectOf(sibling)] : [];
   });
-  const parentNode = nodeOf(layer.id, instance)?.parentElement;
+  const parentNode = nodeOf(layer.id, instance)?.parent;
   const axis = parentNode ? flowAxis(parentNode) : "y";
   const inside = (id: string) =>
     pathTo(layers, id).some((l) => ids.includes(l.id));
@@ -491,12 +505,12 @@ function startOffset(press: Press, layer: Layer) {
   const sx = anchor.endsWith("right") ? -1 : 1;
   const sy = anchor.startsWith("bottom") ? -1 : 1;
   const node = nodeOf(layer.id, instance);
-  const parent = node?.parentElement;
+  const parent = node?.parent;
   const from = node && rectOf(node);
   const around = parent && rectOf(parent);
   const others = [
     ...(around ? [around] : []),
-    ...[...(parent?.children ?? [])].filter((c) => c !== node).map(rectOf),
+    ...(parent?.children ?? []).filter((c) => c !== node).map(rectOf),
   ];
   /** Distances to the edges of the Layer that the item is anchored to. */
   const distances = (box: Rect): Guide[] => {
@@ -650,7 +664,7 @@ export function nudge(layer: Layer, dx: number, dy: number, large: boolean) {
   };
   if (chosen.length && chosen.every((l) => l.name === "LayerItem"))
     return void setEach(chosen.map(offset));
-  const parent = nodeOf(layer.id)?.parentElement;
+  const parent = nodeOf(layer.id)?.parent;
   if (!parent) return;
   const along = flowAxis(parent) === "x" ? dx : dy;
   if (along) shiftSelection(along < 0 ? -1 : 1);
@@ -688,7 +702,7 @@ export function locateInsert(
   const { layers } = getState().model;
   let refusedBy: { refused: string; reason: string } | undefined;
   for (const node of hitPath(press).reverse()) {
-    const layer = layers.find((l) => l.id === node.dataset.noxNode);
+    const layer = layers.find((l) => l.id === node.id);
     if (!layer) continue;
     const problem = refusal(layers, layer, name);
     if (!problem)

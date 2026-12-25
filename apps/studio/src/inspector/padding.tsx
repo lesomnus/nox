@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { SegmentedControl } from "@lesomnus/nox";
 import type { Layer } from "../../../../tooling/catalog";
+import type { FrameNode } from "../canvas/mirror";
 import { spacingRegions } from "../canvas/spacing";
 import { Glyph } from "../icons";
 import {
@@ -49,7 +50,7 @@ const pairs: Record<"axes" | "sides", [prefix: string, side: Side][]> = {
 };
 
 /** One value for all sides, one per axis, or one per side. Others inherit what they show. */
-export function Padding({ layer, node }: { layer: Layer; node?: HTMLElement }) {
+export function Padding({ layer, node }: { layer: Layer; node?: FrameNode }) {
   const least = paddingMode(layer);
   const [wanted, want] = useState<PaddingMode>("all");
   const order: PaddingMode[] = ["all", "axes", "sides"];

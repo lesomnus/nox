@@ -104,10 +104,7 @@ test("each window undoes its own edits and asks before touching others", async (
   const mine = profile.replace("width={420}", "width={500}");
   await studio.saved(mine);
   // The other window has nothing to undo.
-  await expect(other.page.locator(".art [data-nox-node=n0]")).toHaveCSS(
-    "width",
-    "500px",
-  );
+  await expect(other.node(0)).toHaveCSS("width", "500px");
   await expect(other.button("Undo")).toBeDisabled();
   await undo(other);
   expect(studio.read()).toBe(mine);

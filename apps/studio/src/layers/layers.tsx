@@ -17,6 +17,7 @@ import {
 import type { Layer } from "../../../../tooling/catalog";
 import { nameOfGroup, shiftLayer } from "../canvas/edits";
 import { reveal } from "../canvas/view";
+import { openable } from "../frame/protocol";
 import {
   dragEdit,
   getState,
@@ -42,6 +43,7 @@ import {
 import { useOthers } from "../state/others";
 import { useMarks } from "../state/marks";
 import type { NodeCommand } from "../../../../tooling/catalog";
+import { toggleShown } from "../state/actions";
 import { moveCommands } from "../state/arrange";
 import { fits } from "../state/nesting";
 import {
@@ -83,6 +85,7 @@ export function Layers() {
   const moving = drag?.id;
   const selection = useStudio((s) => s.selection);
   const selected = useStudio((s) => s.selected);
+  const opened = useStudio((s) => s.opened.ids);
   const hovered = useStudio((s) => s.hovered);
   const design = useStudio((s) => s.mode === "design");
   const locked = useStudio(isLocked);
@@ -432,6 +435,7 @@ export function Layers() {
     },
     grab,
     release: () => endMove(false),
+    expose: toggleShown,
     rename: (id) => rename(id),
     renamed(id, name) {
       setRenaming(undefined);
@@ -450,6 +454,7 @@ export function Layers() {
     menu: (...args) => latest.current.menu(...args),
     grab: (...args) => latest.current.grab(...args),
     release: (...args) => latest.current.release(...args),
+    expose: (...args) => latest.current.expose(...args),
     rename: (...args) => latest.current.rename(...args),
     renamed: (...args) => latest.current.renamed(...args),
   }));
@@ -533,6 +538,11 @@ export function Layers() {
                     (!!l.reorderGroup || isLoose(l))
                   }
                   renaming={renaming === l.id}
+                  exposed={
+                    design && openable.includes(l.name)
+                      ? opened.includes(l.id)
+                      : undefined
+                  }
                   mark={marks.get(l.id)}
                   others={others.filter((o) => o.layer === l.id)}
                   drop={dropping ? (after ? "after" : "before") : undefined}

@@ -1,7 +1,7 @@
 import { memo, useEffect, useState } from "react";
 import { useStudio } from "../state/store";
-import { dom } from "./dom";
-import { frameStarts, selectionRect } from "./view";
+import { dom, frameStarts } from "./dom";
+import { selectionRect } from "./view";
 
 const SIZE = 20;
 /** A ruler has hundreds of lines, and most changes on the canvas do not move them. */

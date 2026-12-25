@@ -10,7 +10,7 @@ Run `npm ci` and `npm run dev:studio` at the repository root. This also builds a
 
 Press `?` for every shortcut, or Ctrl/Cmd+/ to find any command, component or screen by name.
 
-- **Canvas** — Scroll or hold Space and drag to pan. Ctrl/Cmd+scroll zooms at the pointer. Drag the frame's right edge or pick 320, 480 or 960 to test the screen at another width. **Compare widths** shows all of them side by side. Each frame runs the same screen, with its own state, and you can select and edit in any of them. Rulers measure from the frame you work in and mark the selection. Shift+R hides them, and Ctrl/Cmd+\ hides everything but the canvas.
+- **Canvas** — Scroll or hold Space and drag to pan. Ctrl/Cmd+scroll zooms at the pointer. Drag the frame's right edge or pick 320, 480 or 960 to test the screen at another width. **Compare widths** shows all of them side by side. Each frame runs the same screen in a viewport of that width, with its own state, and you can select and edit in any of them. Rulers measure from the frame you work in and mark the selection. Shift+R hides them, and Ctrl/Cmd+\ hides everything but the canvas.
 - **Select** — Click an element, double-click to go inside it, press Esc for its parent and Tab for its next sibling. After the last sibling, Tab goes on to the next control of the page. Ctrl/Cmd+click selects the innermost element. Hold Alt and hover to measure distances. Shift+click adds an element, and so does dragging a rectangle from an empty part of the canvas. In Layers, Shift takes a range and Ctrl/Cmd a single row. Enter selects the children.
 - **Several layers** — The inspector shows the properties they share, with **Mixed** where they differ. A change, a drag, Delete, Duplicate or Shift+A applies to all of them as one step.
 - **Change** — Drag the selection's handles, the hatched gap and padding regions, or a property label. Arrow keys change a number by 1, or 10 with Shift. A token stays a token until you choose `px` or type a number, and a field also takes a token name, a CSS value such as `50%` or simple math such as `24*2`. Studio says why it does not take a value. The running app follows a drag, but nothing is written until you release or press Enter, and Esc cancels. Clear a field, or use the `×` next to its label, to remove the property.
@@ -21,7 +21,8 @@ Press `?` for every shortcut, or Ctrl/Cmd+/ to find any command, component or sc
 - **Name** — Double-click a row in Layers or press F2 to name a layer. Layers, its search and the inspector use the name. It is written as `data-nox-name`, which the app ignores. An empty name removes it.
 - **Copy** — Ctrl/Cmd+C, X and V copy layers as TSX, so they can go to another screen or into an editor. Alt+drag places a copy. A copy on the same screen keeps its code. From elsewhere, only Nox components with fixed values are pasted, and other text becomes a Text.
 - **Check** — Issues in the status bar counts missing labels and alternative text, unconnected handlers, nesting problems and unused imports. Deleting the last use of a component leaves its import, which appears here.
-- **Use the app** — Hold Alt over the canvas to click and type in the app without leaving Design. Press P or Ctrl/Cmd+E for Preview, which hides the editor, and V to return. The app keeps its state while you edit, as with React Fast Refresh. It starts over if the file exports something besides components, or if the hooks of a component change.
+- **Use the app** — Hold Alt over the canvas to click and type in the app without leaving Design. Press P or Ctrl/Cmd+E for Preview, which hides the editor, and V to return. The app keeps its state while you edit, as with React Fast Refresh. It starts over if the file exports something besides components, or if the hooks of a component change. A link or a form that would leave the screen does nothing, and Studio shows where it goes.
+- **Dialogs and menus** — A Dialog, Drawer, ValueMenu or DatePicker has an eye in Layers, and **Show while designing** in its menu. It keeps that component open in Design so that you can select and edit what is inside. The file does not change, and the app decides again in Preview.
 - **Problems** — If the file has a syntax error or the screen throws, the canvas keeps the last version that worked. The errors are listed with their lines, and a click opens the line in the Code panel.
 
 One drag is one undo step. Undo waits for an edit that is still being saved, and takes back only what this window did, or an AI agent on its behalf. If another window changed the same layer since, Studio says so, and offers **Undo anyway** if both changes fit together.
@@ -66,7 +67,7 @@ The model gets your request, the conversation, the selection, and the source, la
 ### Limits
 
 - A scope holds for edits through Studio. An agent with its own file or shell tools can write files directly. Studio notices that but cannot prevent it.
-- Code that you run is not in a sandbox. It can do everything the Studio page can.
+- Code that you run can do what the screen can: use the network and read the source files that Vite serves. It cannot reach the edit server or your keys. See [The screen runs elsewhere](#the-screen-runs-elsewhere).
 - The agent works on one file unless you grant it more, and it has no picture of the canvas.
 - A review can be answered only in the window that made the request.
 
@@ -76,7 +77,7 @@ The model gets your request, the conversation, the selection, and the source, la
 
 The menu next to the Studio name switches between the screens in `fixtures/`. **Open file…** in it, or Ctrl/Cmd+O, searches the TSX files of this checkout. Type parts of the name or the path, choose with the arrow keys and press Enter. Recent files come first. Files that cannot be shown say why, such as one that exports no component by default. Studio's own sources, dependencies and ignored files are left out. A file that is only ignored still opens by its whole path. Every open Studio page switches to it. Zoom and selection are kept per file. `NOX_SCREEN=apps/studio/copy.tsx npm run dev:studio` starts with that file.
 
-The edit server refuses paths outside the checkout, files that are not TSX and Studio's own sources. Open only files you trust. Use a local development machine and keep the server on loopback. A screen runs as application code in the same page as Studio.
+The edit server refuses paths outside the checkout, files that are not TSX and Studio's own sources. Open only files you trust. Use a local development machine and keep the server on loopback. A screen runs in frames of another origin than Studio, which keeps its code away from the edit server. See [The screen runs elsewhere](#the-screen-runs-elsewhere).
 
 The screen must default-export a component runnable without props. Import editable components from `@lesomnus/nox` by name or as a namespace. The editor recognizes aliases. Keep any required providers in the screen. The inspector edits static literals and explicitly supported properties. Dynamic values, spread props and JSX inside function calls are read-only; the inspector shows the expression and its line. A component declared in the same file is read-only when it is rendered from more than one place or inside a function call, since one edit would change every instance. Nested components defined in other files are opaque. An element that code places, such as one inside a condition or a list, cannot be moved, duplicated or deleted. The editor does not track arbitrary render branches, component instances or external stylesheets. Use simple screens with one rendered instance per source element.
 
@@ -85,6 +86,26 @@ The screen must default-export a component runnable without props. Import editab
 The editor is a dev-only Vite app. `server` holds the edit server, the only writer of the files. It maps JSX source ranges and validates a revision and a typed command before it changes the corresponding range. [PROTOCOL.md](server/PROTOCOL.md) specifies it. No editing metadata is written to the component, apart from names you give to layers.
 
 `vite` holds the Vite plugin. It starts the server and stops it with Vite, forwards the browser's requests to it, and serves the draft of an open task instead of the file, so that others see it before it is saved. `src/client` is the browser's side; its [README](src/client/README.md) explains how a page uses it.
+
+### The screen runs elsewhere
+
+Studio is served from `http://127.0.0.1:6010`. The screen is in iframes from `http://screen.localhost:6010`, which the same Vite server answers. Browsers resolve every name below `localhost` to this machine and treat it as another site, so the screen has its own process, storage, styles and viewport. If a browser cannot reach that address, the frame says so.
+
+| Part                              | Does                                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------------------ |
+| `vite/origins.ts`                 | Tells the two origins apart and sets who may frame which                             |
+| `src/frame/protocol.ts`           | The messages between Studio and a frame. Nothing else crosses                        |
+| `src/frame/`                      | The document in the frame: runs the screen, draws drafts, measures, forwards input   |
+| `src/canvas/link.ts`, `frames.ts` | Studio's end: one `FrameLink` per frame                                              |
+| `src/canvas/mirror.ts`            | The elements of a frame as they were measured last, for hit testing, overlays, drags |
+
+- **What the screen's code can reach.** It has no session key and no token, and its origin answers no request to the edit server, the agent or the screen list. It can read the source files that Vite serves, and it can use the network. The iframe is sandboxed, so it cannot replace Studio's page or open windows. Studio takes the layers and the text of a version from Vite, never from the frame, and ignores input that a frame reports at a time when the person is not using the app.
+- **Who can frame what.** Only Studio can frame the screen, and only Studio's own origin can frame Studio.
+- **Coordinates.** A frame reports positions inside its own viewport. `rectOf` adds where the frame starts on the canvas, and the view adds zoom and pan. A frame reports again when anything in it moves.
+- **Versions.** Node IDs belong to one version, and a frame can show the next one before Studio hears of it. So Studio sends what to draw for each version that may come, and a snapshot names the version it was measured in.
+- **Height.** The viewport of a frame is 800 px high, and grows with a longer page so that all of it is shown. If the page grows with its viewport, as with `100vh` and something below it, the frame stays at 800 px and scrolls. The canvas shows only the part of a short page that has content, unless something is fixed to the viewport.
+- **Edits.** A frame is not loaded again for an edit. It follows the file with React Fast Refresh.
+- **Dialogs.** The screen module gets its JSX runtime from `src/frame/jsx-dev-runtime.ts`, which passes `open` to the dialogs and drawers that are shown while designing. Menus keep their state to themselves, so their buttons are pressed.
 
 - Only one edit server can run per checkout. If another Studio is open, a second one exits and says so. `NOX_STUDIO_STATE_DIR` gives the second one a separate state directory. Use it only if the two do not edit the same files.
 - A server that crashes is started again, and the undo history is lost. If it crashes twice within a minute, Studio offers a button that starts it.
@@ -100,11 +121,12 @@ The editor is a dev-only Vite app. `server` holds the edit server, the only writ
 | `code/`      | The read-only source panel                                      |
 | `panels/`    | The panel registry and the resizable areas                      |
 | `toolbar/`   | Toolbar, shortcuts, help and status bar                         |
+| `frame/`     | The document that runs the screen, in its own origin            |
 | `agent/`     | The assistant: requests, conversation, review cards             |
 | `history/`   | Saved changes, current work and who edits which file            |
 | `source/`    | The TypeScript edit engine, the reference for tests             |
 
-Overlays live in a separate layer above the screen. While designing, the screen is `inert` and hit testing uses element bounds, so Studio never adds elements between the screen's own.
+Overlays live in a separate layer above the frames. While designing, a frame is `inert` and hit testing uses element bounds, so Studio never adds elements between the screen's own.
 
 Every edit is one command from `tooling/catalog`. The response tells where each layer went, so the selection can follow it. Several commands made together are one step, which is written completely or not at all. A drag sends its positions to a draft that every page previews, and saves once. A change without a drag is a single `task.run` request.
 

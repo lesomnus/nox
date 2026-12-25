@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef } from "react";
 import { ResizeHandle } from "@lesomnus/nox";
+import { AwayNotice } from "./canvas/away-notice";
 import { CanvasRunCard, HolderBanner } from "./agent/banner";
 import { Canvas } from "./canvas/canvas";
 import { ContextMenu } from "./canvas/context-menu";
 import { ProblemNotice } from "./canvas/problem-notice";
 import { dom } from "./canvas/dom";
 import { panBy } from "./canvas/view";
-import type { EditSession } from "./client";
 import { QuickActions } from "./palette/quick-actions";
 import { QuickInsert } from "./palette/quick-insert";
 import { panelsIn, type PanelSlot } from "./panels/registry";
@@ -43,7 +43,7 @@ function PanelHandle({ slot, label }: { slot: PanelSlot; label: string }) {
   );
 }
 
-export function Studio({ edit }: { edit: EditSession }) {
+export function Studio() {
   const panels = useStudio((s) => s.panels);
   const mode = useStudio((s) => s.mode);
   const bare = useStudio((s) => s.bare);
@@ -98,7 +98,8 @@ export function Studio({ edit }: { edit: EditSession }) {
           }}
         >
           <div className="canvas-area">
-            <Canvas edit={edit} />
+            <Canvas />
+            <AwayNotice />
             <ProblemNotice />
             <ErrorNotice />
             <HolderBanner />

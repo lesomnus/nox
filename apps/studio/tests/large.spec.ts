@@ -47,9 +47,12 @@ test("an edit of a screen with 501 layers is fast", async ({
     select: [] as number[],
   };
   const idle = () =>
-    expect(page.locator(".save-state")).toContainText("Saved to", {
-      timeout: 20_000,
-    });
+    expect(page.locator(".save-state:not([data-behind])")).toContainText(
+      "Saved to",
+      {
+        timeout: 20_000,
+      },
+    );
   const gap = studio.field("gap");
   let edits = 0;
   // The first edit also loads code, so it does not count.

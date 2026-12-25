@@ -9,6 +9,7 @@ import type { Model } from "../../../tooling/catalog";
 import type { StudioClient } from "../src/client/client";
 import type { Diagnostic, Result } from "../src/client/protocol";
 import { working } from "../src/client/state";
+import { VERSION_EVENT, type ScreenVersion } from "../src/client/version";
 import type { Screen } from "./screens";
 
 type Version = {
@@ -16,7 +17,11 @@ type Version = {
   code: string;
   /** Runs after the code. It can be long, so the other plugins do not get to see it. */
   tail?: string;
+  shown?: ScreenVersion;
 };
+const VERSION_LIMIT = 200;
+/** The name that the screen module gives its JSX runtime. */
+export const JSX_SOURCE = "@nox-studio/screen";
 
 /**
  * Serves open documents from the edit server's memory instead of from the disk. The screen also
@@ -30,6 +35,8 @@ export class WorkingFiles {
   private tried = new Map<string, string>();
   /** Files whose latest version could not be transformed. */
   private failing = new Set<string>();
+  /** Versions of the screen that browsers got, by revision. */
+  private versions = new Map<string, ScreenVersion>();
   private running: Promise<void> | undefined;
   private again = false;
   private stop: () => void;
@@ -81,10 +88,27 @@ export class WorkingFiles {
     return this.files.get(this.screenId)?.revision;
   }
 
+  /** The given version, or the latest one. */
+  version(revision: string | null) {
+    return this.versions.get(revision ?? this.revision ?? "");
+  }
+
+  private publish({ shown }: Version) {
+    if (!shown) return;
+    const { revision } = shown.model;
+    this.versions.delete(revision);
+    this.versions.set(revision, shown);
+    if (this.versions.size > VERSION_LIMIT)
+      this.versions.delete(this.versions.keys().next().value!);
+    // Studio has it before a frame can show the version.
+    this.vite.ws.send({ type: "custom", event: VERSION_EVENT, data: shown });
+  }
+
   /** Marks another document as the screen. */
   async show(screen: Screen) {
     const before = this.screenId;
     this.screen = screen;
+    this.versions.clear();
     for (const id of [before, this.screenId]) {
       this.files.delete(id);
       this.tried.delete(id);
@@ -155,7 +179,12 @@ export class WorkingFiles {
     let problems: Diagnostic[] = [];
     if (screen) {
       const shown = await this.client.call("document.preview", { document });
-      next = { revision: shown.revision, ...moduleOf(shown) };
+      const { model, source } = shown;
+      next = {
+        revision: shown.revision,
+        ...moduleOf(shown),
+        shown: { model, source },
+      };
       problems = shown.diagnostics;
     }
     this.tried.set(id, next.revision);
@@ -168,11 +197,16 @@ export class WorkingFiles {
       await this.report(document, next.revision, problems);
     if (!problems.length) {
       this.failing.delete(id);
+      this.publish(next);
       // Browsers already have a version that came back.
       return !same;
     }
     this.failing.add(id);
-    if (!before && screen) this.files.set(id, this.placeholder(next));
+    if (!before && screen) {
+      const empty = this.placeholder(next);
+      this.files.set(id, empty);
+      this.publish(empty);
+    }
     return false;
   }
 
@@ -218,7 +252,12 @@ export class WorkingFiles {
   private placeholder({ revision }: Version): Version {
     const model: Model = { revision, layers: [], file: this.screen.path };
     const code = `export default function Screen() { return null }\n`;
-    return { revision, code, tail: register(model, "") };
+    return {
+      revision,
+      code,
+      tail: register(model, ""),
+      shown: { model, source: "" },
+    };
   }
 
   private async report(
@@ -273,8 +312,12 @@ const register = (model: Model, source: string) =>
  */
 function moduleOf({ code, model, source }: Result<"document.preview">) {
   const end = code.lastIndexOf("\nexport const __nox=");
+  // On the first line, so that the others keep their numbers. The file's own choice wins.
+  const runtime = code.includes("@jsxImportSource")
+    ? ""
+    : `/** @jsxImportSource ${JSX_SOURCE} */ `;
   return {
-    code: end < 0 ? code : code.slice(0, end) + "\n",
+    code: runtime + (end < 0 ? code : code.slice(0, end) + "\n"),
     tail: register(model, source),
   };
 }

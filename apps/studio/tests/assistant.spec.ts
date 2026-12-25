@@ -44,7 +44,7 @@ const parts = (page: Page) => ({
   chat: page.getByRole("log", { name: "Conversation" }),
   banner: page.locator(".holder-banner"),
   badge: page.locator(".editor-badge"),
-  art: page.locator(".art"),
+  art: page.frameLocator(".art iframe"),
   gap: page.getByRole("spinbutton", { name: "gap", exact: true }),
   button: (name: string) => page.getByRole("button", { name, exact: true }),
 });
@@ -190,7 +190,7 @@ test("a granted permission lets the agent go on", async ({ studio, page }) => {
     .getByRole("button", { name: "Run code" })
     .click();
   // The row is in a frame of 400px.
-  const row = page.locator('.art [data-nox-node="n1"]');
+  const row = page.frameLocator(".art iframe").locator('[data-nox-node="n1"]');
   await expect(row).toHaveCSS("flex-direction", "column");
   await button("Save").click();
   const rule = 'below={{ width: 480, direction: "column", align: "stretch" }}';

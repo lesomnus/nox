@@ -11,7 +11,7 @@ test("dragging on the canvas shows an insertion line and moves once", async ({
   page,
 }) => {
   await studio.selectLayer(3);
-  const target = (await studio.node(1).boundingBox())!;
+  const target = await studio.box(studio.node(1));
   const from = await studio.center(studio.node(3));
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();

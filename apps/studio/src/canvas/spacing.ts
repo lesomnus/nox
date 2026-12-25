@@ -1,5 +1,6 @@
 import type { Rect } from "../state/store";
 import { bottom, rectOf, right, union } from "./dom";
+import type { FrameNode } from "./mirror";
 
 export type Axis = "x" | "y";
 export type Side = "top" | "right" | "bottom" | "left";
@@ -7,25 +8,19 @@ export type SpacingRegions = {
   padding: { side: Side; rect: Rect }[];
   gaps: { axis: Axis; rect: Rect }[];
 };
-const px = (value: string) => parseFloat(value) || 0;
 
 /** Children that take part in the parent's layout, with their bounds. */
-export function flowChildren(parent: Element) {
-  return [...parent.children]
-    .filter((child) => {
-      const { position, display } = getComputedStyle(child);
-      return (
-        position !== "absolute" && position !== "fixed" && display !== "none"
-      );
-    })
+export function flowChildren(parent: FrameNode) {
+  return parent.children
+    .filter(
+      ({ look: { position, display } }) =>
+        position !== "absolute" && position !== "fixed" && display !== "none",
+    )
     .map((node) => ({ node, rect: rectOf(node) }));
 }
-export function flowAxis(parent: Element): Axis {
-  const { display, flexDirection } = getComputedStyle(parent);
+export function flowAxis({ look: { display, direction } }: FrameNode): Axis {
   if (display.includes("grid")) return "x";
-  return display.includes("flex") && flexDirection.startsWith("row")
-    ? "x"
-    : "y";
+  return display.includes("flex") && direction.startsWith("row") ? "x" : "y";
 }
 /** Consecutive children that share a row (or a column, on the y axis). */
 export function flowLines(rects: Rect[], axis: Axis) {
@@ -45,22 +40,17 @@ export function flowLines(rects: Rect[], axis: Axis) {
 }
 
 /** Bounds of an element's padding and of the gaps between its children. */
-export function spacingRegions(node: Element): SpacingRegions {
-  const style = getComputedStyle(node);
+export function spacingRegions(node: FrameNode): SpacingRegions {
+  const { look } = node;
+  const { border, padding: pad } = look;
   const outer = rectOf(node);
   const inner = {
-    x: outer.x + px(style.borderLeftWidth),
-    y: outer.y + px(style.borderTopWidth),
-    width: outer.width - px(style.borderLeftWidth) - px(style.borderRightWidth),
-    height:
-      outer.height - px(style.borderTopWidth) - px(style.borderBottomWidth),
+    x: outer.x + border.left,
+    y: outer.y + border.top,
+    width: outer.width - border.left - border.right,
+    height: outer.height - border.top - border.bottom,
   };
-  const [top, end, foot, start] = [
-    px(style.paddingTop),
-    px(style.paddingRight),
-    px(style.paddingBottom),
-    px(style.paddingLeft),
-  ];
+  const { top, right: end, bottom: foot, left: start } = pad;
   const content = {
     x: inner.x + start,
     y: inner.y + top,
@@ -74,24 +64,25 @@ export function spacingRegions(node: Element): SpacingRegions {
     { side: "right", rect: { ...content, x: right(content), width: end } },
   ];
   const gaps: SpacingRegions["gaps"] = [];
-  const columnGap = px(style.columnGap);
-  const rowGap = px(style.rowGap);
-  if (style.display.includes("grid")) {
+  const { columnGap, rowGap } = look;
+  if (look.display.includes("grid")) {
     const tracks = (value: string) =>
-      value === "none" ? [] : value.split(" ").map(px);
+      value === "none"
+        ? []
+        : value.split(" ").map((size) => parseFloat(size) || 0);
     let x = content.x;
-    for (const width of tracks(style.gridTemplateColumns).slice(0, -1)) {
+    for (const width of tracks(look.columns).slice(0, -1)) {
       x += width;
       gaps.push({ axis: "x", rect: { ...content, x, width: columnGap } });
       x += columnGap;
     }
     let y = content.y;
-    for (const height of tracks(style.gridTemplateRows).slice(0, -1)) {
+    for (const height of tracks(look.rows).slice(0, -1)) {
       y += height;
       gaps.push({ axis: "y", rect: { ...content, y, height: rowGap } });
       y += rowGap;
     }
-  } else if (style.display.includes("flex")) {
+  } else if (look.display.includes("flex")) {
     const axis = flowAxis(node);
     const lines = flowLines(
       flowChildren(node).map((c) => c.rect),
@@ -166,7 +157,7 @@ export function flowIndex(
 }
 /** A line between siblings where a dropped element would land. */
 export function flowLine(
-  parent: Element,
+  parent: FrameNode,
   rects: Rect[],
   axis: Axis,
   index: number,

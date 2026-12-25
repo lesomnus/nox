@@ -57,6 +57,8 @@ export type RowHandlers = {
   menu(e: React.MouseEvent, id: string): void;
   grab(e: React.DragEvent, id: string): void;
   release(): void;
+  /** Show it while designing, or stop that. */
+  expose(id: string): void;
   rename(id: string): void;
   /** Without a name, everything stays. */
   renamed(id: string, name?: string): void;
@@ -78,6 +80,8 @@ type RowProps = Looks & {
   tabStop: boolean;
   draggable: boolean;
   renaming: boolean;
+  /** Whether it is shown while designing, if it is something that opens. */
+  exposed?: boolean;
   /** What the agent did to it. */
   mark?: Mark;
   others: Other[];
@@ -145,6 +149,7 @@ export const Row = memo(
     tabStop,
     draggable,
     renaming,
+    exposed,
     mark,
     others,
     drop,
@@ -234,6 +239,23 @@ export const Row = memo(
             >
               <Glyph name={repeated ? "repeat" : "lock"} size={12} />
             </span>
+          )}
+          {exposed !== undefined && (
+            <button
+              type="button"
+              tabIndex={-1}
+              className="layer-open"
+              aria-pressed={exposed}
+              aria-label={`Show ${name} while designing`}
+              title="Show while designing. This does not change the file."
+              onClick={(e) => {
+                e.stopPropagation();
+                handlers.expose(id);
+              }}
+              onDoubleClick={(e) => e.stopPropagation()}
+            >
+              <Glyph name={exposed ? "eye" : "eyeOff"} size={14} />
+            </button>
           )}
           {others.map((other) => (
             <span

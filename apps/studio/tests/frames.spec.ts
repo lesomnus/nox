@@ -15,14 +15,15 @@ test("frames of several widths show and edit the same screen", async ({
   await expect(arts).toHaveCount(3);
   for (const [i, width] of ["320px", "480px", "960px"].entries())
     await expect(arts.nth(i)).toHaveCSS("width", width);
+  await studio.loaded();
   // All of them are in view.
   const canvas = (await page.locator(".viewport").boundingBox())!;
   const last = (await arts.nth(2).boundingBox())!;
   expect(last.x + last.width).toBeLessThan(canvas.x + canvas.width);
 
   // A click in another frame works there.
-  const inner = arts.nth(2).locator('[data-nox-node="n1"]');
-  const at = (await inner.boundingBox())!;
+  await studio.loaded();
+  const at = await studio.box(studio.node(1, 2));
   await page.mouse.click(at.x + 4, at.y + 4);
   await expect(arts.nth(2)).toHaveAttribute("data-active", "true");
   const box = (await studio.selection().boundingBox())!;
@@ -30,10 +31,7 @@ test("frames of several widths show and edit the same screen", async ({
   await expect(page.locator(".echo")).toHaveCount(2);
   await studio.field("gap").fill("30");
   for (const i of [0, 1, 2])
-    await expect(arts.nth(i).locator('[data-nox-node="n1"]')).toHaveCSS(
-      "row-gap",
-      "30px",
-    );
+    await expect(studio.node(1, i)).toHaveCSS("row-gap", "30px");
   await studio.field("gap").press("Enter");
   await studio.saved(board().replace("gap={8}", "gap={30}"));
 
@@ -61,7 +59,7 @@ test("rulers measure from the frame and mark the selection", async ({
   await studio.selectLayer(1);
   const marks = page.locator('.ruler[data-axis="x"] text[data-mark]');
   await expect(marks).toHaveText(["20", "380"]);
-  const node = (await studio.node(1).boundingBox())!;
+  const node = await studio.box(studio.node(1));
   const mark = (await page
     .locator('.ruler[data-axis="x"] .ruler-mark')
     .boundingBox())!;
