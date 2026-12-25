@@ -12,7 +12,8 @@ import {
   activeLayer,
   groupId,
   isLocked,
-  isLoose,
+  isRemovable,
+  layerNow,
   layersOf,
   nameOf,
   nameOfLayer,
@@ -21,13 +22,16 @@ import {
   select,
   setMode,
   useStudio,
+  whyFixed,
   withPending,
 } from "../state/store";
+import { isRun, runsOf } from "../state/runs";
 import { boxes, canBecome } from "../state/nesting";
 import { isMixed, mergeLayers } from "./merge";
 import { pathTo } from "../state/tree";
 import { FrameWidth } from "../toolbar/frame-width";
 import { AutoLayout } from "./auto-layout";
+import { MixedContent } from "./content";
 import { Field, NumberField, usePreviewCleanup } from "./fields";
 import { hasSides, isPadding, Padding } from "./padding";
 import {
@@ -37,6 +41,8 @@ import {
   sections,
   type SectionName,
 } from "./sections";
+import { AppliesTo } from "./responsive";
+import { SharedBadge } from "./shared";
 import "./inspector.css";
 
 export function Inspector() {
@@ -113,9 +119,13 @@ function ScreenProperties() {
 /** Show values while they are dragged on the canvas or being written. */
 function useLive(chosen: readonly Layer[]) {
   const overlay = useStudio((s) => s.edit.overlay);
+  const below = useStudio((s) => s.below);
   return useMemo(
-    () => mergeLayers(chosen.map((layer) => withPending(layer, overlay))),
-    [chosen, overlay],
+    () =>
+      mergeLayers(
+        chosen.map((layer) => layerNow(withPending(layer, overlay), below)),
+      ),
+    [chosen, overlay, below],
   );
 }
 
@@ -178,7 +188,8 @@ function Properties({
   };
   const parents = several ? [] : pathTo(layers, layer.id).slice(0, -1);
   const auto = names.size === 1 && layer.name === "Stack";
-  const loose = chosen.every(isLoose);
+  const fixed = chosen.find((l) => !isRemovable(l) && !l.scoped);
+  const mixed = !several && runsOf(layer).length > 0;
   const locked = useStudio(isLocked);
   return (
     <>
@@ -205,7 +216,7 @@ function Properties({
           triggerClassName="icon-button"
           triggerContent={<MoreIcon />}
           groups={selectionActions()}
-          status={loose ? undefined : "Code decides where this layer appears."}
+          status={fixed && whyFixed(fixed)}
         />
       </header>
       {parents.length > 0 && (
@@ -222,6 +233,8 @@ function Properties({
           ))}
         </nav>
       )}
+      {!several && <SharedBadge layer={saved} />}
+      {!several && !locked && <AppliesTo layer={saved} />}
       {/* The values stay readable while somebody else has the file. */}
       <fieldset className="inspector-fields" disabled={locked}>
         {sections.map((name) => {
@@ -229,7 +242,8 @@ function Properties({
             (f) =>
               sectionOf(layer, f) === name &&
               f.name !== nameAttribute &&
-              (f.kind !== "breakpoints" || f.locked),
+              !isRun(f.name) &&
+              !(mixed && f.name === "content"),
           );
           const padding = name === "Spacing" && hasSides(layer);
           const open = more.includes(name);
@@ -249,7 +263,8 @@ function Properties({
               (open || !hidden.includes(f)) && !(padding && isPadding(f.name)),
           );
           const autoSection = auto && name === "Layout";
-          if (!own.length) return null;
+          const text = mixed && name === "Content";
+          if (!own.length && !text) return null;
           const offsets = visible.filter(
             (f) => (f.name === "x" || f.name === "y") && !f.locked,
           );
@@ -276,6 +291,7 @@ function Properties({
                   </button>
                 )}
               </h3>
+              {text && <MixedContent layer={layer} />}
               {autoSection && <AutoLayout layer={layer} />}
               {padding && <Padding layer={layer} node={node} />}
               {visible
@@ -339,6 +355,23 @@ function Source({ layer }: { layer: Layer }) {
           {nameOf(file)}:{layer.line}
         </button>
       </h3>
+      {layer.module && (
+        <p className="inspector-hint">
+          {layer.name} comes from <code>{layer.module}</code>.
+        </p>
+      )}
+      {layer.placement && layer.placement.by !== "root" && (
+        <p className="inspector-hint">
+          <button
+            type="button"
+            className="placement"
+            data-nox-focus-ring=""
+            onClick={() => showCode(layer.placement!.line)}
+          >
+            {layer.placement.reason}
+          </button>
+        </p>
+      )}
       <pre>{dedent(layer.opening)}</pre>
     </section>
   );

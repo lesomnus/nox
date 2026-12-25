@@ -6,6 +6,12 @@ import {
 } from "../../../../tooling/catalog";
 import { childrenOf, parentOf, pathTo } from "./tree";
 
+/** Whether the catalog says nothing about it. It can have the same name as a component of Nox. */
+export const isForeign = (layer: Layer) =>
+  !!(layer.local || layer.external || layer.fragment);
+/** The name for the rules of the catalog. */
+export const catalogName = (layer: Layer) =>
+  isForeign(layer) ? "" : layer.name;
 const props = (layer: Layer) =>
   Object.fromEntries(
     layer.fields.flatMap((f) =>
@@ -17,8 +23,8 @@ export const componentOf = (name: string) =>
   paletteItem(name)?.component ?? name;
 
 /** A component that holds a line of text rather than a layout. */
-export function isInline({ name }: Layer) {
-  const accepts = infoOf(name)?.slots.children?.accepts;
+export function isInline(layer: Layer) {
+  const accepts = infoOf(catalogName(layer))?.slots.children?.accepts;
   return (
     Array.isArray(accepts) &&
     accepts.includes("text") &&
@@ -33,8 +39,10 @@ export function refusal(
   name: string,
 ): string | undefined {
   const component = componentOf(name);
-  const ancestors = pathTo(layers, parent.id).map((l) => ({
-    name: l.name,
+  // A fragment holds what the layer around it does.
+  const around = pathTo(layers, parent.id).filter((l) => !l.fragment);
+  const ancestors = around.map((l) => ({
+    name: catalogName(l),
     props: props(l),
   }));
   const problem = nestingProblem(component, ancestors);

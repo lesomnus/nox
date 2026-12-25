@@ -27,7 +27,9 @@ const numbers: StyleOf = (_node, _id, name, value) => {
   return name in tracks ? [tracks[name](value)] : [];
 };
 
-const selector = (id: string) => `[data-nox-node="${CSS.escape(id)}"]`;
+/** The elements of a layer. A component of the app stands for the elements it begins with. */
+export const selectorOf = (id: string) =>
+  `:is([data-nox-node="${CSS.escape(id)}"],[data-nox-root~="${CSS.escape(id)}"])`;
 
 /**
  * Draws `state.overlay` on the rendered screen: properties as styles, and moves between siblings.
@@ -45,7 +47,10 @@ export function applyOverlay(
   scope = "",
 ) {
   const restore: (() => void)[] = [];
-  const find = (id: string) => root.querySelector<HTMLElement>(selector(id));
+  const find = (id: string) => root.querySelector<HTMLElement>(selectorOf(id));
+  const all = (id: string) => [
+    ...root.querySelectorAll<HTMLElement>(selectorOf(id)),
+  ];
   // Layers are numbered in source order, so the number tells which way a node goes.
   const order = (id: string) => Number(id.slice(1));
   const sheet = document.createElement("style");
@@ -57,7 +62,7 @@ export function applyOverlay(
     // A value from a text field cannot end the rule: this parses one rule or none.
     try {
       sheet.sheet!.insertRule(
-        `${scope}${selector(id)}{${body.join(";")}}`,
+        `${scope}${selectorOf(id)}{${body.join(";")}}`,
         sheet.sheet!.cssRules.length,
       );
     } catch {
@@ -77,17 +82,25 @@ export function applyOverlay(
       rule(command.id, styleOf(node, command.id, command.name, command.value));
     if (command.type === "remove") rule(command.id, [["display", "none"]]);
     if (command.type === "move") {
-      const to = find(command.to);
-      const parent = node.parentNode;
-      if (!to || !parent || parent !== to.parentNode || to === node) return;
-      const next = node.nextSibling;
+      // A list or a shared component has the same two elements in several places.
       const after = order(command.id) < order(command.to);
-      parent.insertBefore(node, after ? to.nextSibling : to);
-      restore.push(() => {
-        if (node.parentNode !== parent) return;
-        if (!next || next.parentNode === parent)
-          parent.insertBefore(node, next);
-      });
+      const targets = all(command.to);
+      for (const parent of new Set(targets.map((to) => to.parentNode))) {
+        const own = all(command.id).filter((n) => n.parentNode === parent);
+        const among = targets.filter((to) => to.parentNode === parent);
+        const to = after ? among.at(-1) : among[0];
+        if (!to || !parent || own.includes(to)) continue;
+        const place = after ? to.nextSibling : to;
+        for (const node of own) {
+          const next = node.nextSibling;
+          parent.insertBefore(node, place);
+          restore.push(() => {
+            if (node.parentNode !== parent) return;
+            if (!next || next.parentNode === parent)
+              parent.insertBefore(node, next);
+          });
+        }
+      }
     }
   };
   commands.forEach(draw);

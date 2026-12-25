@@ -1,4 +1,5 @@
 import type { Layer, Property } from "../../../../tooling/catalog";
+import { splitName } from "../state/parts";
 
 export const sections = [
   "Content",
@@ -53,6 +54,7 @@ const rare = new Set(
 /** Properties most elements leave alone. They stay hidden until they are set. */
 export const isRare = (layer: Layer, field: Property) =>
   field.value === undefined &&
+  !field.parts &&
   !field.locked &&
   (sectionOf(layer, field) === "Behavior"
     ? field.name !== "disabled"
@@ -78,7 +80,27 @@ const labels: Record<string, string> = {
   alignSelf: "Align self",
   justifySelf: "Justify self",
 };
-export const labelOf = (name: string) =>
+const plain = (name: string) =>
   labels[name] ??
   name[0].toUpperCase() +
     name.slice(1).replace(/[A-Z]/g, (c) => " " + c.toLowerCase());
+/** Also for a part, which has a name such as `below/0/columns/1`. */
+export function labelOf(given: string) {
+  const { name, path } = splitName(given);
+  const last = path.at(-1);
+  if (typeof last === "number") return `Track ${last + 1}`;
+  return plain(last ?? name);
+}
+/** What a screen reader calls a field. It tells the parts of a layer apart. */
+export function spokenName(given: string) {
+  const { name, path } = splitName(given);
+  if (!path.length) return name;
+  const words = path.map((step, i) =>
+    typeof step === "string"
+      ? step
+      : name === "below" && i === 0
+        ? `rule ${step + 1}`
+        : `track ${step + 1}`,
+  );
+  return (name === "below" ? words : [name, ...words]).join(" ");
+}

@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef } from "react";
+import { isRun, keepEdges } from "../state/runs";
 import { getState, setProps, setState, useStudio } from "../state/store";
 import { fieldOf } from "./edits";
 import { nodeOf, rectOf } from "./dom";
-import { textNode } from "./pick";
+import { rectOfText, textNode } from "./pick";
 
 /** Edit literal text on top of the element that shows it. */
 export function TextEditor({ id }: { id: string }) {
@@ -13,15 +14,16 @@ export function TextEditor({ id }: { id: string }) {
   const value = String(fieldOf(layer, name)?.value ?? "");
   const owner = nodeOf(id, getState().instance);
   // The text can be deeper inside, next to an icon for example.
-  const node =
-    owner && name !== "content" ? (textNode(owner, value) ?? owner) : owner;
+  const node = owner && ((value && textNode(owner, value)) || owner);
+  const run = isRun(name);
   const revision = useRef(getState().model.revision);
   useLayoutEffect(() => {
     input.current?.focus();
     input.current?.select();
   }, []);
   if (!node || !layer) return null;
-  const rect = rectOf(node);
+  const part = !!node.spots.length;
+  const rect = part ? rectOfText(node, value) : rectOf(node);
   const { text: style, padding } = node.look;
   const close = () => setState({ editing: undefined });
   return (
@@ -30,8 +32,8 @@ export function TextEditor({ id }: { id: string }) {
       className="text-editor"
       data-idle="false"
       aria-label={`Edit ${layer.name} text`}
-      defaultValue={value}
-      maxLength={512}
+      defaultValue={run ? value.trim() : value}
+      maxLength={10_000}
       rows={1}
       style={{
         left: view.x + rect.x * view.zoom,
@@ -41,15 +43,15 @@ export function TextEditor({ id }: { id: string }) {
         transform: `scale(${view.zoom})`,
         ...style,
         textAlign: style?.textAlign as "left",
-        paddingLeft: padding.left,
-        paddingTop: padding.top,
+        paddingLeft: part ? 0 : padding.left,
+        paddingTop: part ? 0 : padding.top,
       }}
       onPointerDown={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === "Escape") {
-          e.currentTarget.value = value;
+          e.currentTarget.value = run ? value.trim() : value;
           close();
           document.querySelector<HTMLElement>(".viewport")?.focus();
         } else if (e.key === "Enter") {
@@ -58,7 +60,8 @@ export function TextEditor({ id }: { id: string }) {
         }
       }}
       onBlur={(e) => {
-        const text = e.currentTarget.value;
+        const typed = e.currentTarget.value;
+        const text = run ? keepEdges(value, typed) : typed;
         close();
         if (text !== value)
           void setProps(id, { [name]: text }, revision.current);

@@ -15,7 +15,10 @@ let latest = "";
 const known = new Map<string, ScreenVersion>();
 const asked = new Map<string, Promise<ScreenVersion | undefined>>();
 function remember({ model, source }: SentVersion) {
-  const version: ScreenVersion = { model: expand(model, source), source };
+  const version: ScreenVersion = {
+    model: expand(model, source, { lockParts: false }),
+    source,
+  };
   const { revision } = version.model;
   known.delete(revision);
   known.set(revision, version);

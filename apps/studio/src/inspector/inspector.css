@@ -429,40 +429,49 @@
   margin: 0;
 }
 
-.breakpoints {
+.rules,
+.rule,
+.tracks {
   display: grid;
   gap: 8px;
-  width: 100%;
+  min-width: 0;
+}
+.rule {
   padding: 8px;
-  border: 1px dashed var(--studio-line-strong);
+  border: 1px solid var(--studio-line-strong);
   border-radius: 6px;
+}
+.rule > header,
+.track {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.rule > header > span {
+  flex: none;
+  color: var(--ui-shade-237);
+  font: 500 11px/16px var(--ui-font-sans);
+}
+.rule > header > :is(div, .locked):not(.action-menu),
+.track > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.rule > .inspector-hint {
+  margin: 0;
+}
+.split {
+  justify-self: end;
+  padding: 0;
+  border: 0;
   background: none;
   color: var(--ui-muted);
   font: 11px/16px var(--ui-font-sans);
-  text-align: left;
+  text-decoration: underline;
   cursor: pointer;
 }
-.breakpoints:hover {
-  background: var(--ui-hover);
-}
-.breakpoints > span {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 10px;
-}
-.breakpoints b {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  font-weight: 500;
-  color: var(--ui-shade-237);
-}
-.breakpoints small {
-  font-size: 10px;
-  font-weight: 400;
-  color: var(--ui-muted);
-}
-.breakpoints code {
+.split:hover {
   color: var(--ui-shade-237);
 }
 .inspector .field-control > .value-menu {
@@ -498,4 +507,118 @@
 }
 .inspector-fields:disabled label {
   pointer-events: none;
+}
+
+.inspector textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  max-height: 160px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  outline: none;
+  resize: none;
+  field-sizing: content;
+  background: var(--ui-form-control-background);
+  color: inherit;
+  font: 12px/16px var(--ui-font-sans);
+}
+.inspector textarea:hover {
+  box-shadow: 0 0 0 1px var(--studio-line-strong);
+}
+.inspector textarea:focus {
+  box-shadow: 0 0 0 1px var(--studio-accent);
+}
+.field:has(textarea) {
+  align-items: start;
+}
+.field:has(textarea) .field-label {
+  line-height: 28px;
+}
+.content-runs {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+.content-code {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  gap: 5px;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px dashed var(--studio-line-strong);
+  border-radius: 6px;
+  background: none;
+  color: var(--ui-muted);
+  cursor: pointer;
+}
+.content-code:hover {
+  background: var(--ui-hover);
+}
+.content-code .glyph {
+  flex: none;
+}
+.content-code code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.shared-badge {
+  display: flex;
+  gap: 8px;
+  margin: 0 12px 12px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--studio-accent) 13%, transparent);
+  font-size: 11px;
+  line-height: 16px;
+}
+.shared-badge > .glyph {
+  flex: none;
+  margin-top: 1px;
+  color: var(--studio-accent-text);
+}
+.shared-badge > div {
+  min-width: 0;
+}
+.shared-badge p {
+  margin: 1px 0 0;
+  color: var(--ui-muted);
+}
+.shared-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+}
+.shared-dialog p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+.shared-dialog p + p {
+  margin-top: 8px;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.placement {
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.placement:hover {
+  color: var(--ui-shade-237);
 }

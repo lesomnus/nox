@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { getState, type Rect } from "../state/store";
+import { parentOf } from "../state/tree";
 import type { FrameLink } from "./link";
 import type { FrameNode } from "./mirror";
 
@@ -50,6 +51,16 @@ export const nodeOf = (id: string, instance = 0): FrameNode | undefined => {
   const nodes = nodesOf(id);
   return nodes[instance] ?? nodes[0];
 };
+
+/** The element that holds the children of a layer, which can be deep inside a component. */
+export function holderIn(node: FrameNode): FrameNode {
+  if (!node.instance) return node;
+  const { layers } = getState().model;
+  for (const inner of node.inside())
+    if (inner.id && parentOf(layers, inner.id)?.id === node.id)
+      return inner.parent!;
+  return node;
+}
 
 let version = 0;
 const listeners = new Set<() => void>();

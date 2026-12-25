@@ -81,7 +81,7 @@ async function fetchBase() {
   const { client, document } = getSession();
   const read = await client.call("document.read", { document });
   const { revision, model, source } = read.document;
-  bases.set(revision, expand(model, source));
+  bases.set(revision, expand(model, source, { lockParts: false }));
 }
 
 /** What the open task of an AI session changed on the canvas so far. */

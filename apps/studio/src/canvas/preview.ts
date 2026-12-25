@@ -8,6 +8,7 @@ import {
   getState,
   idsOf,
   nameIn,
+  propCommands,
   type Rect,
   type Value,
 } from "../state/store";
@@ -128,14 +129,7 @@ export function putDown() {
   draw();
 }
 export function previewProps(id: string, values: Record<string, Value>) {
-  const commands = idsOf(id).flatMap((id) =>
-    Object.entries(values).map(([name, value]) => ({
-      type: "set" as const,
-      id,
-      name,
-      value,
-    })),
-  );
+  const commands = idsOf(id).flatMap((id) => propCommands(id, values));
   local = { commands, revision: getState().model.revision };
   draw();
 }

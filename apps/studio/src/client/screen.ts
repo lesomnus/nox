@@ -44,7 +44,10 @@ let expanded: { from: Evaluated; model: Model } | undefined;
 export function evaluatedModel(from = evaluated()): Model | undefined {
   if (!from) return;
   if (expanded?.from !== from)
-    expanded = { from, model: expand(from.model, from.source) };
+    expanded = {
+      from,
+      model: expand(from.model, from.source, { lockParts: false }),
+    };
   return expanded.model;
 }
 

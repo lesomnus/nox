@@ -40,10 +40,14 @@ export type Look = {
 export type Measured = {
   parent: number;
   id?: string;
+  /** Stands for a component of the app, around the elements it begins with. */
+  instance?: true;
   box: Box;
   look: number;
   /** The text nodes directly inside it. */
   texts?: string[];
+  /** Where each of the `texts` is, if the element has more than one child. */
+  spots?: Box[];
   empty?: boolean;
 };
 /** Everything Studio knows about the document in a frame at one moment. */

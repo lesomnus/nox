@@ -10,6 +10,7 @@ import { panBy } from "./canvas/view";
 import { QuickActions } from "./palette/quick-actions";
 import { QuickInsert } from "./palette/quick-insert";
 import { CANVAS_MIN, fitPanels, limits, LINE } from "./panels/fit";
+import { SharedDialog } from "./inspector/shared";
 import { panelsIn, type PanelSlot } from "./panels/registry";
 import { Dock, Slot } from "./panels/slot";
 import { useWindowWidth } from "./panels/width";
@@ -177,6 +178,7 @@ export function Studio() {
       </div>
       {!bare && <StatusBar />}
       <HelpDialog />
+      <SharedDialog />
       <QuickInsert />
       <QuickActions />
       <ContextMenu />

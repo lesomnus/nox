@@ -149,7 +149,7 @@ function watch() {
   const sizes = new ResizeObserver(touch);
   const observe = () => {
     sizes.observe(body);
-    for (const node of body.querySelectorAll("[data-nox-node]"))
+    for (const node of body.querySelectorAll("[data-nox-node],[data-nox-root]"))
       sizes.observe(node);
   };
   new MutationObserver((records) => {

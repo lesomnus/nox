@@ -1,9 +1,16 @@
-import { ScrollArea } from "@lesomnus/nox";
+import { Button, ScrollArea } from "@lesomnus/nox";
 import { reveal } from "../canvas/view";
 import { Glyph } from "../icons";
 import { iconOf } from "../layers/row";
 import { useIssues, useProblems } from "../state/issues";
-import { layerById, select, setMode, useStudio } from "../state/store";
+import {
+  isLocked,
+  layerById,
+  run,
+  select,
+  setMode,
+  useStudio,
+} from "../state/store";
 import { showCode } from "./reveal";
 
 /** What to finish before the screen is used, linked to the layers. */
@@ -11,6 +18,7 @@ export function IssuesPanel() {
   const issues = useIssues();
   const state = useStudio((s) => s);
   const problems = useProblems();
+  const locked = useStudio(isLocked);
   return (
     <ScrollArea scrollbarLabel="Scroll issues">
       {issues.length + problems.length ? (
@@ -28,7 +36,7 @@ export function IssuesPanel() {
               </button>
             </li>
           ))}
-          {issues.map(({ layer: id, line, message }, index) => {
+          {issues.map(({ layer: id, line, message, fix }, index) => {
             const layer = id ? layerById(state, id) : undefined;
             return (
               <li key={index}>
@@ -46,14 +54,25 @@ export function IssuesPanel() {
                   <span>{message}</span>
                   <small>line {line}</small>
                 </button>
+                {fix && (
+                  <Button
+                    type="button"
+                    disabled={locked}
+                    aria-label={`Fix: ${message}`}
+                    title="Give it another ID, together with what refers to it"
+                    onClick={() => void run(fix, { summary: "Fix an ID" })}
+                  >
+                    Fix
+                  </Button>
+                )}
               </li>
             );
           })}
         </ul>
       ) : (
         <p className="panel-empty">
-          No issues. Labels, alternative text, handlers, nesting and imports are
-          checked after every change.
+          No issues. Labels, IDs, alternative text, handlers, nesting and
+          imports are checked after every change.
         </p>
       )}
     </ScrollArea>

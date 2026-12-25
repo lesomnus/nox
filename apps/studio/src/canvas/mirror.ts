@@ -15,6 +15,10 @@ export class FrameNode {
     /** The text nodes directly inside it. */
     readonly texts: readonly string[],
     readonly empty: boolean,
+    /** Where the `texts` are, if there is something else next to them. */
+    readonly spots: readonly Box[] = [],
+    /** Stands for a component of the app. The elements it draws are inside. */
+    readonly instance = false,
   ) {}
   /** Itself or the closest element around it that is a layer. */
   layer(): FrameNode | undefined {
@@ -35,7 +39,16 @@ export class Mirror {
     readonly snapshot: Snapshot,
   ) {
     const nodes: FrameNode[] = [];
-    for (const { parent, id, box, look, texts, empty } of snapshot.nodes) {
+    for (const {
+      parent,
+      id,
+      box,
+      look,
+      texts,
+      spots,
+      empty,
+      instance,
+    } of snapshot.nodes) {
       const node = new FrameNode(
         frame,
         id,
@@ -43,6 +56,8 @@ export class Mirror {
         snapshot.looks[look],
         texts ?? [],
         !!empty,
+        spots,
+        instance,
       );
       node.parent = nodes[parent];
       node.parent?.children.push(node);

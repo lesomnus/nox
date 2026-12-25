@@ -221,7 +221,7 @@ export class EditSession {
     const session = new EditSession(client, document.id, path);
     session.models.set(document.revision, {
       revision: document.revision,
-      model: expand(document.model, document.source),
+      model: expand(document.model, document.source, { lockParts: false }),
       diagnostics: [],
     });
     session.state = session.derive(session.models.get(document.revision)!);
@@ -878,7 +878,7 @@ export class EditSession {
     this.models.delete(revision);
     this.models.set(revision, {
       revision,
-      model: expand(model, source),
+      model: expand(model, source, { lockParts: false }),
       diagnostics,
     });
     if (this.models.size > MODEL_LIMIT)

@@ -1,4 +1,5 @@
 import {
+  consented,
   getState,
   hover,
   isLocked,
@@ -6,13 +7,30 @@ import {
   select,
   setFrame,
   setState,
+  type Rect,
 } from "../state/store";
-import { pathTo } from "../state/tree";
-import { artAt, dom, hitPath, identify, inside, pointIn, rectOf } from "./dom";
+import { parentOf, pathTo } from "../state/tree";
+import { isContent, runsOf } from "../state/runs";
+import {
+  artAt,
+  dom,
+  hitPath,
+  identify,
+  inside,
+  nodeOf,
+  pointIn,
+  rectOf,
+} from "./dom";
 import type { FrameNode } from "./mirror";
 
 type Press = { clientX: number; clientY: number };
 
+/** An element and the layers around it, outermost first. */
+function around(node: FrameNode) {
+  const path: FrameNode[] = [];
+  for (let n = node.layer(); n; n = n.parent?.layer()) path.unshift(n);
+  return path;
+}
 /**
  * Choose which element of a nested stack a pointer means. A click stays at the
  * level of the current selection; a double click goes one level deeper, and
@@ -24,7 +42,10 @@ function pick(press: Press, how: "level" | "inside" | "deepest") {
   const last = path.length - 1;
   if (how === "deepest") return path[last];
   const state = getState();
-  const whole = pathTo(state.model.layers, state.selected);
+  const { layers } = state.model;
+  // Elements of a component are inside its instance on the canvas, but not in the source.
+  const node = nodeOf(state.selected, state.instance);
+  const whole = node ? around(node) : pathTo(layers, state.selected);
   // A dialog is not inside the elements around it, so its path starts with itself.
   const start = whole.findIndex((l) => l.id === path[0].id);
   const trail = start < 0 ? [] : whole.slice(start);
@@ -32,6 +53,11 @@ function pick(press: Press, how: "level" | "inside" | "deepest") {
   while (common < trail.length && path[common]?.id === trail[common].id)
     common++;
   const within = trail.length > 0 && common === trail.length;
+  // What the screen puts into a component matters more than what the component is made of.
+  if (how === "inside" && within && node?.instance) {
+    const inner = path.find((n) => parentOf(layers, n.id!)?.id === node.id);
+    if (inner) return inner;
+  }
   // The root works like a frame: its children are directly clickable.
   const level =
     how === "inside" || (within && common === 1)
@@ -59,17 +85,29 @@ export function drillInto(press: Press) {
   const state = getState();
   if (id !== state.selected) return select(id, instance);
   // Nothing is nested deeper. Literal text can be edited in place.
-  const field = textFieldAt(press, node, id);
-  if (field) editText(id, field);
+  const text = () => {
+    const field = textFieldAt(press, node, id);
+    if (field) editText(id, field);
+  };
+  const layer = layerById(state, id);
+  const shared = layer?.fields.some((f) => isContent(f.name) && f.unlock);
+  if (shared && !isLocked(state)) void consented([id], false, text);
+  else text();
 }
 
 const texts = ["content", "label", "title", "placeholder", "alt"];
 /** Text properties of a layer that a designer can type into on the canvas. */
 function textFields(id: string) {
   const fields = layerById(getState(), id)?.fields ?? [];
-  return texts.flatMap((name) => {
+  const names = texts.flatMap((name) =>
+    name === "content"
+      ? fields.flatMap((f) => (isContent(f.name) ? f.name : []))
+      : name,
+  );
+  return names.flatMap((name) => {
     const field = fields.find((f) => f.name === name && f.kind === "text");
-    return field && !field.locked && field.value ? [field] : [];
+    const typed = field?.value || (name === "content" && field?.value === "");
+    return field && !field.locked && typed !== false ? [field] : [];
   });
 }
 /** The property whose text is under the pointer, or the first one that can be seen. */
@@ -78,7 +116,10 @@ function textFieldAt(press: Press, node: FrameNode, id: string) {
   const shown = fields.filter((f) => textNode(node, String(f.value)));
   const point = pointIn(press);
   const hit = shown.find((f) =>
-    inside(rectOf(textNode(node, String(f.value))!), point),
+    inside(
+      rectOfText(textNode(node, String(f.value))!, String(f.value)),
+      point,
+    ),
   );
   return (hit ?? shown[0] ?? fields.find((f) => f.name === "content"))?.name;
 }
@@ -86,6 +127,14 @@ function textFieldAt(press: Press, node: FrameNode, id: string) {
 export function textNode(node: FrameNode, text: string) {
   for (const inner of node.inside())
     if (inner.texts.some((own) => own.trim() === text.trim())) return inner;
+}
+/** The place of a text, which can be a part of what its element shows. */
+export function rectOfText(node: FrameNode, text: string): Rect {
+  const at = node.texts.findIndex((own) => own.trim() === text.trim());
+  const spot = node.spots[at];
+  return spot
+    ? { ...spot, x: rectOf(node).x + spot.x - node.box.x }
+    : rectOf(node);
 }
 /** Type into a layer. The property defaults to the first text it has. */
 export function editText(id: string, name = textFields(id)[0]?.name) {
