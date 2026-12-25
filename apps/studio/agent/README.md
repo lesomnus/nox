@@ -24,7 +24,7 @@ The agent then appears in Studio as an AI session, and a person delegates a task
 | `studio_selection`     | Shows what the person selected                                               |
 | `studio_documents`     | Lists open files and who edits them                                          |
 | `studio_read`          | Source, layers, outline and replaceable ranges of a file, as in the draft    |
-| `studio_catalog`       | Nox components, their properties, tokens and presets                         |
+| `studio_catalog`       | Components of Nox and of the app, their properties, tokens and presets       |
 | `studio_edit`          | Changes one file with design and code commands, all or none                  |
 | `studio_validate`      | Checks the same commands without changing anything                           |
 | `studio_request_scope` | Asks the person for more files, kinds of change or imports, and waits        |
@@ -35,6 +35,7 @@ The agent then appears in Studio as an AI session, and a person delegates a task
 
 The resources `nox://guide`, `nox://catalog`, `nox://docs/component-composition` and `nox://docs/code-api` and the prompt `edit_nox_screen` explain the workflow and the components.
 
+- **Commands.** `studio_edit` takes the design commands of the [protocol](../server/PROTOCOL.md), with `path` for a part of a property, `list` for its lists, `scope` for repeated and shared elements and `renumber` for IDs that are used twice.
 - **No tool approves anything.** The adapter has the agent token, and the edit server accepts answers about scope and execution from human sessions only.
 - **A call can be repeated.** The request ID of an edit follows from the task, the draft and the commands, so the same call after a lost answer is not applied twice.
 - **Screenshots.** Only the browser of the person can draw the running screen, so `studio_screenshot` asks it and waits. It works while a task is open and Studio shows the file. The result is a PNG image and its size, `frame` width and `revision`. `cut` is true if the page is higher than the 1600 pixels of the picture. New code is in it once the person let it run, which `shows_your_draft` tells. The code of the screen draws the picture, so it is as trustworthy as that code.

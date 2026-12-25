@@ -32,7 +32,7 @@ Requests use HTTP because each one needs exactly one answer, a retry and a statu
 - The server binds to a loopback address and refuses any other.
 - `Host` must be in the allowlist (`127.0.0.1:<port>` and `localhost:<port>` by default). This stops DNS rebinding.
 - If `Origin` is present it must be in the allowlist (`http://127.0.0.1:6010` and `http://localhost:6010` by default). Allowed origins get CORS headers.
-- Every route except health needs a run token: `Authorization: Bearer <token>`. The **agent token** can open and use AI sessions only. Give it to AI processes, and keep the other token from them; otherwise an agent could approve its own requests as a human. While it runs, the server keeps its address and the agent token in `agent.json` in the state directory, readable by its owner only, where the MCP adapter finds them. The user's token is never written.
+- Every route except health needs a run token: `Authorization: Bearer <token>`. The **agent token** can open and use AI sessions only. Give it to AI processes, and keep the other token from them; otherwise an agent could approve its own requests as a human. While it runs, the server keeps its address and the agent token in `agent.json` in the state directory, readable by its owner only, where the MCP adapter finds them. `catalog` in that file is the path of the catalog that `--catalog` named. The user's token is never written.
 - Requests other than `session.open` need the session key: `X-Nox-Session: <key>`.
 - A browser cannot set headers on a WebSocket. It offers subprotocols instead, and the server selects the first: `new WebSocket(url, ["nox-studio.v1", "token.<token>", "session.<key>"])`.
 
