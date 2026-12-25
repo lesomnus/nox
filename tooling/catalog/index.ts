@@ -1,105 +1,78 @@
-import type {
-  BoxProps,
-  StackProps,
-  TextProps,
-  GridProps,
-  ButtonProps,
-  LayerItemProps,
-  ImageProps,
-} from "@lesomnus/nox";
+import type { Category, ComponentInfo } from "./component";
+import { components as controls } from "./components";
+import type { Field, PropField } from "./fields";
+import { rules } from "./nesting";
+import { layoutPresets, presets, type PaletteItem } from "./palette";
+import { primitives } from "./primitives";
 
-type Field =
-  | { kind: "text" }
-  | { kind: "number" | "space"; min?: number }
-  | { kind: "choice"; options: readonly string[] }
-  | { kind: "boolean" };
-type Fields<T> = Partial<Record<keyof T, Field>>;
-const pixels = { kind: "number" } as const;
-const gap = { kind: "space" } as const;
-const flag = { kind: "boolean" } as const;
-const choice = (...options: string[]): Field => ({ kind: "choice", options });
-const box = {
-  width: pixels,
-  height: pixels,
-  padding: gap,
-  radius: pixels,
-} satisfies Fields<BoxProps>;
-const stack = {
-  direction: choice("row", "column"),
-  gap,
-  align: choice("start", "center", "end", "stretch", "baseline"),
-  justify: choice(
-    "start",
-    "center",
-    "end",
-    "space-between",
-    "space-around",
-    "space-evenly",
-  ),
-  wrap: flag,
-  ...box,
-} satisfies Fields<StackProps>;
-export const catalog = {
-  Layer: box,
-  LayerItem: {
-    anchor: choice(
-      "top-left",
-      "top-right",
-      "bottom-left",
-      "bottom-right",
-      "center",
+export type {
+  Binding,
+  Category,
+  ComponentInfo,
+  EventBinding,
+  Slot,
+} from "./component";
+export type { Field, PropField, RichField } from "./fields";
+export type { Problem, ScreenNode } from "./nesting";
+export { presets, type PaletteItem } from "./palette";
+
+/**
+ * Format and content version. Removing or renaming an entry, field or option is
+ * a major change. Additions are minor. The tests compare it with baseline.ts.
+ */
+export const catalogVersion = "1.0.0";
+
+const definitions = { ...primitives, ...controls };
+export type ComponentName = keyof typeof definitions;
+export const componentNames = Object.keys(definitions) as ComponentName[];
+
+/** Everything an editor knows about each component. */
+export const components = Object.fromEntries(
+  componentNames.map((name): [ComponentName, ComponentInfo] => [
+    name,
+    {
+      props: {},
+      slots: {},
+      bindings: {},
+      events: {},
+      omitted: [],
+      ...definitions[name],
+      name,
+      from: "@lesomnus/nox",
+    },
+  ]),
+) as Record<ComponentName, ComponentInfo>;
+
+// The first inspector reads this map and treats an unknown kind as a pixel
+// input, which would write invalid values. Leave those props to `components`.
+const editable = (field: PropField): field is Field =>
+  field.kind !== "color" &&
+  field.kind !== "breakpoints" &&
+  field.unit !== "ratio";
+
+/** The subset of `components[name].props` with text, number and choice controls. */
+export const catalog = Object.fromEntries(
+  componentNames.map((name) => [
+    name,
+    Object.fromEntries(
+      Object.entries(components[name].props).filter(([, field]) =>
+        editable(field),
+      ),
     ),
-    x: pixels,
-    y: pixels,
-    ...box,
-  } satisfies Fields<LayerItemProps>,
-  AspectRatio: {
-    ratio: choice("1 / 1", "4 / 3", "3 / 2", "16 / 9", "9 / 16"),
-    ...box,
+  ]),
+) as Record<ComponentName, Record<string, Field>>;
+
+/** Components with children an editor can add, move and remove. */
+export const containers: readonly ComponentName[] = componentNames.filter(
+  (name) => {
+    const accepts = components[name].slots.children?.accepts;
+    return (
+      accepts === "any" || accepts?.some((child) => /^[A-Z]/.test(child))
+    );
   },
-  Image: {
-    src: { kind: "text" },
-    alt: { kind: "text" },
-    fit: choice("cover", "contain", "fill", "none", "scale-down"),
-    width: pixels,
-    height: pixels,
-  } satisfies Fields<ImageProps>,
-  Stack: stack,
-  Box: box,
-  Text: {
-    variant: choice("body", "heading", "muted", "mono"),
-    truncate: flag,
-  } satisfies Fields<TextProps>,
-  Grid: {
-    columns: { kind: "number", min: 1 },
-    gap,
-    ...box,
-  } satisfies Fields<GridProps>,
-  GridItem: {
-    span: { kind: "number", min: 1 },
-    rowSpan: { kind: "number", min: 1 },
-  },
-  Spacer: {},
-  Divider: { vertical: flag },
-  Button: {
-    variant: choice("default", "solid", "outline", "toolbar"),
-    disabled: flag,
-  } satisfies Fields<ButtonProps>,
-  Section: {},
-} satisfies Record<string, Record<string, Field>>;
-export type ComponentName = keyof typeof catalog;
-// Components whose children can be edited.
-export const containers: readonly ComponentName[] = [
-  "Stack",
-  "Box",
-  "Section",
-  "Grid",
-  "GridItem",
-  "Layer",
-  "LayerItem",
-  "AspectRatio",
-];
-export type Property = Field & {
+);
+
+export type Property = PropField & {
   name: string;
   value?: string | number | boolean;
   locked?: string;
@@ -122,27 +95,38 @@ export type Command = { revision: string } & (
   | { type: "undo" | "redo" }
 );
 
-// The inspector and source editor share the same list of insertable presets.
-export const presets = {
-  Text: (tag: string) => `<${tag}>Text</${tag}>`,
-  Stack: (tag: string) => `<${tag} gap={8}></${tag}>`,
-  Box: (tag: string) => `<${tag} padding={12}></${tag}>`,
-  Grid: (tag: string) => `<${tag} columns={2} gap={8}></${tag}>`,
-  GridItem: (tag: string) => `<${tag}></${tag}>`,
-  Divider: (tag: string) => `<${tag} />`,
-  Spacer: (tag: string) => `<${tag} />`,
-  Button: (tag: string) => `<${tag} type="button">Button</${tag}>`,
-  Layer: (tag: string) => `<${tag} height={120}></${tag}>`,
-  LayerItem: (tag: string) =>
-    `<${tag} anchor="top-right" padding={8}></${tag}>`,
-  AspectRatio: (tag: string) => `<${tag} ratio="16 / 9"></${tag}>`,
-  Image: (tag: string) => `<${tag} alt="" width={96} height={96} />`,
-} satisfies Partial<Record<ComponentName, (tag: string) => string>>;
+export const { nestingProblem, lintScreen } = rules(components);
+
+/** Presets that can be inserted directly into a parent. */
 export function available(parent: ComponentName) {
-  return Object.keys(presets).filter(
-    (name) =>
-      (name !== "LayerItem" || parent === "Layer") &&
-      (name !== "GridItem" || parent === "Grid") &&
-      (name !== "Spacer" || parent === "Stack"),
-  );
+  return Object.keys(presets).filter((name) => !nestingProblem(name, [parent]));
 }
+
+export const categories: readonly Category[] = [
+  "Layout",
+  "Text",
+  "Media",
+  "Controls",
+  "Navigation",
+  "Sections",
+  "Data",
+];
+
+const words = (name: string) =>
+  name
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/ ([A-Z])/g, (part) => part.toLowerCase());
+
+/** Layout presets followed by one entry for every component. */
+export const palette: readonly PaletteItem[] = [
+  ...layoutPresets,
+  ...componentNames.map(
+    (name): PaletteItem => ({
+      id: components[name].id,
+      label: words(name),
+      component: name,
+      category: components[name].category,
+      snippet: presets[name],
+    }),
+  ),
+];

@@ -939,7 +939,7 @@
         {
           "id": "n1",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 6,
           "depth": 1,
           "fields": [{ "name": "content", "value": "안녕하세요 👋" }]
@@ -947,7 +947,7 @@
         {
           "id": "n2",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 8,
           "depth": 1,
           "fields": [{ "name": "variant", "value": "muted" }]
@@ -1011,7 +1011,7 @@
         {
           "id": "n1",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 5,
           "depth": 1,
           "reorderGroup": "n0",
@@ -1020,7 +1020,7 @@
         {
           "id": "n2",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 6,
           "depth": 1,
           "reorderGroup": "n0",
@@ -1278,9 +1278,9 @@
     "expect": { "error": true, "code": "unavailable_component" }
   },
   {
-    "name": "insert: rejects a component without a preset",
+    "name": "insert: rejects an unknown component",
     "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n",
-    "command": { "type": "insert", "id": "n0", "name": "Section" },
+    "command": { "type": "insert", "id": "n0", "name": "Nothing" },
     "expect": { "error": true, "code": "unavailable_component" }
   },
   {
@@ -1291,7 +1291,7 @@
   },
   {
     "name": "insert: rejects a leaf",
-    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text></Stack>;\n",
+    "source": "import { Stack, Image } from \"@lesomnus/nox\";\nexport default () => <Stack><Image></Image></Stack>;\n",
     "command": { "type": "insert", "id": "n1", "name": "Text" },
     "expect": { "error": true, "code": "not_container" }
   },
@@ -1335,7 +1335,7 @@
         {
           "id": "n1",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 2,
           "depth": 1,
           "fields": [{ "name": "content", "value": "A" }]
@@ -1499,10 +1499,22 @@
             { "name": "align", "locked": "Shared component" },
             { "name": "justify", "locked": "Shared component" },
             { "name": "wrap", "locked": "Shared component" },
+            { "name": "rowGap", "locked": "Shared component" },
+            { "name": "columnGap", "locked": "Shared component" },
             { "name": "width", "locked": "Shared component" },
             { "name": "height", "locked": "Shared component" },
             { "name": "padding", "locked": "Shared component" },
-            { "name": "radius", "locked": "Shared component" }
+            { "name": "radius", "locked": "Shared component" },
+            { "name": "paddingX", "locked": "Shared component" },
+            { "name": "paddingY", "locked": "Shared component" },
+            { "name": "overflow", "locked": "Shared component" },
+            { "name": "minWidth", "locked": "Shared component" },
+            { "name": "maxWidth", "locked": "Shared component" },
+            { "name": "minHeight", "locked": "Shared component" },
+            { "name": "maxHeight", "locked": "Shared component" },
+            { "name": "basis", "locked": "Shared component" },
+            { "name": "alignSelf", "locked": "Shared component" },
+            { "name": "justifySelf", "locked": "Shared component" }
           ]
         },
         {
@@ -1513,7 +1525,23 @@
           "depth": 1,
           "fields": [
             { "name": "variant", "locked": "Shared component" },
-            { "name": "truncate", "locked": "Shared component" }
+            { "name": "truncate", "locked": "Shared component" },
+            { "name": "as", "locked": "Shared component" },
+            { "name": "size", "locked": "Shared component" },
+            { "name": "weight", "locked": "Shared component" },
+            { "name": "font", "locked": "Shared component" },
+            { "name": "align", "locked": "Shared component" },
+            { "name": "wrap", "locked": "Shared component" },
+            { "name": "lines", "locked": "Shared component" },
+            { "name": "width", "locked": "Shared component" },
+            { "name": "height", "locked": "Shared component" },
+            { "name": "minWidth", "locked": "Shared component" },
+            { "name": "maxWidth", "locked": "Shared component" },
+            { "name": "minHeight", "locked": "Shared component" },
+            { "name": "maxHeight", "locked": "Shared component" },
+            { "name": "basis", "locked": "Shared component" },
+            { "name": "alignSelf", "locked": "Shared component" },
+            { "name": "justifySelf", "locked": "Shared component" }
           ]
         },
         {
@@ -1524,7 +1552,23 @@
           "depth": 1,
           "fields": [
             { "name": "variant", "locked": "Shared component" },
-            { "name": "truncate", "locked": "Shared component" }
+            { "name": "truncate", "locked": "Shared component" },
+            { "name": "as", "locked": "Shared component" },
+            { "name": "size", "locked": "Shared component" },
+            { "name": "weight", "locked": "Shared component" },
+            { "name": "font", "locked": "Shared component" },
+            { "name": "align", "locked": "Shared component" },
+            { "name": "wrap", "locked": "Shared component" },
+            { "name": "lines", "locked": "Shared component" },
+            { "name": "width", "locked": "Shared component" },
+            { "name": "height", "locked": "Shared component" },
+            { "name": "minWidth", "locked": "Shared component" },
+            { "name": "maxWidth", "locked": "Shared component" },
+            { "name": "minHeight", "locked": "Shared component" },
+            { "name": "maxHeight", "locked": "Shared component" },
+            { "name": "basis", "locked": "Shared component" },
+            { "name": "alignSelf", "locked": "Shared component" },
+            { "name": "justifySelf", "locked": "Shared component" }
           ]
         },
         {
@@ -1586,7 +1630,7 @@
         {
           "id": "n1",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 2,
           "depth": 1,
           "reorderGroup": "n0",
@@ -1595,7 +1639,7 @@
         {
           "id": "n2",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 2,
           "depth": 1,
           "reorderGroup": "n0",
@@ -1629,10 +1673,22 @@
             { "name": "align", "locked": "Shared component" },
             { "name": "justify", "locked": "Shared component" },
             { "name": "wrap", "locked": "Shared component" },
+            { "name": "rowGap", "locked": "Shared component" },
+            { "name": "columnGap", "locked": "Shared component" },
             { "name": "width", "locked": "Shared component" },
             { "name": "height", "locked": "Shared component" },
             { "name": "padding", "locked": "Shared component" },
-            { "name": "radius", "locked": "Shared component" }
+            { "name": "radius", "locked": "Shared component" },
+            { "name": "paddingX", "locked": "Shared component" },
+            { "name": "paddingY", "locked": "Shared component" },
+            { "name": "overflow", "locked": "Shared component" },
+            { "name": "minWidth", "locked": "Shared component" },
+            { "name": "maxWidth", "locked": "Shared component" },
+            { "name": "minHeight", "locked": "Shared component" },
+            { "name": "maxHeight", "locked": "Shared component" },
+            { "name": "basis", "locked": "Shared component" },
+            { "name": "alignSelf", "locked": "Shared component" },
+            { "name": "justifySelf", "locked": "Shared component" }
           ]
         },
         {
@@ -1643,7 +1699,23 @@
           "depth": 1,
           "fields": [
             { "name": "variant", "locked": "Shared component" },
-            { "name": "truncate", "locked": "Shared component" }
+            { "name": "truncate", "locked": "Shared component" },
+            { "name": "as", "locked": "Shared component" },
+            { "name": "size", "locked": "Shared component" },
+            { "name": "weight", "locked": "Shared component" },
+            { "name": "font", "locked": "Shared component" },
+            { "name": "align", "locked": "Shared component" },
+            { "name": "wrap", "locked": "Shared component" },
+            { "name": "lines", "locked": "Shared component" },
+            { "name": "width", "locked": "Shared component" },
+            { "name": "height", "locked": "Shared component" },
+            { "name": "minWidth", "locked": "Shared component" },
+            { "name": "maxWidth", "locked": "Shared component" },
+            { "name": "minHeight", "locked": "Shared component" },
+            { "name": "maxHeight", "locked": "Shared component" },
+            { "name": "basis", "locked": "Shared component" },
+            { "name": "alignSelf", "locked": "Shared component" },
+            { "name": "justifySelf", "locked": "Shared component" }
           ]
         },
         {
@@ -1654,7 +1726,23 @@
           "depth": 1,
           "fields": [
             { "name": "variant", "locked": "Shared component" },
-            { "name": "truncate", "locked": "Shared component" }
+            { "name": "truncate", "locked": "Shared component" },
+            { "name": "as", "locked": "Shared component" },
+            { "name": "size", "locked": "Shared component" },
+            { "name": "weight", "locked": "Shared component" },
+            { "name": "font", "locked": "Shared component" },
+            { "name": "align", "locked": "Shared component" },
+            { "name": "wrap", "locked": "Shared component" },
+            { "name": "lines", "locked": "Shared component" },
+            { "name": "width", "locked": "Shared component" },
+            { "name": "height", "locked": "Shared component" },
+            { "name": "minWidth", "locked": "Shared component" },
+            { "name": "maxWidth", "locked": "Shared component" },
+            { "name": "minHeight", "locked": "Shared component" },
+            { "name": "maxHeight", "locked": "Shared component" },
+            { "name": "basis", "locked": "Shared component" },
+            { "name": "alignSelf", "locked": "Shared component" },
+            { "name": "justifySelf", "locked": "Shared component" }
           ]
         },
         {
@@ -1685,10 +1773,22 @@
             { "name": "align", "locked": "Shared component" },
             { "name": "justify", "locked": "Shared component" },
             { "name": "wrap", "locked": "Shared component" },
+            { "name": "rowGap", "locked": "Shared component" },
+            { "name": "columnGap", "locked": "Shared component" },
             { "name": "width", "locked": "Shared component" },
             { "name": "height", "locked": "Shared component" },
             { "name": "padding", "locked": "Shared component" },
-            { "name": "radius", "locked": "Shared component" }
+            { "name": "radius", "locked": "Shared component" },
+            { "name": "paddingX", "locked": "Shared component" },
+            { "name": "paddingY", "locked": "Shared component" },
+            { "name": "overflow", "locked": "Shared component" },
+            { "name": "minWidth", "locked": "Shared component" },
+            { "name": "maxWidth", "locked": "Shared component" },
+            { "name": "minHeight", "locked": "Shared component" },
+            { "name": "maxHeight", "locked": "Shared component" },
+            { "name": "basis", "locked": "Shared component" },
+            { "name": "alignSelf", "locked": "Shared component" },
+            { "name": "justifySelf", "locked": "Shared component" }
           ]
         },
         {
@@ -1699,7 +1799,23 @@
           "depth": 1,
           "fields": [
             { "name": "variant", "locked": "Shared component" },
-            { "name": "truncate", "locked": "Shared component" }
+            { "name": "truncate", "locked": "Shared component" },
+            { "name": "as", "locked": "Shared component" },
+            { "name": "size", "locked": "Shared component" },
+            { "name": "weight", "locked": "Shared component" },
+            { "name": "font", "locked": "Shared component" },
+            { "name": "align", "locked": "Shared component" },
+            { "name": "wrap", "locked": "Shared component" },
+            { "name": "lines", "locked": "Shared component" },
+            { "name": "width", "locked": "Shared component" },
+            { "name": "height", "locked": "Shared component" },
+            { "name": "minWidth", "locked": "Shared component" },
+            { "name": "maxWidth", "locked": "Shared component" },
+            { "name": "minHeight", "locked": "Shared component" },
+            { "name": "maxHeight", "locked": "Shared component" },
+            { "name": "basis", "locked": "Shared component" },
+            { "name": "alignSelf", "locked": "Shared component" },
+            { "name": "justifySelf", "locked": "Shared component" }
           ]
         },
         {
@@ -1710,7 +1826,23 @@
           "depth": 1,
           "fields": [
             { "name": "variant", "locked": "Shared component" },
-            { "name": "truncate", "locked": "Shared component" }
+            { "name": "truncate", "locked": "Shared component" },
+            { "name": "as", "locked": "Shared component" },
+            { "name": "size", "locked": "Shared component" },
+            { "name": "weight", "locked": "Shared component" },
+            { "name": "font", "locked": "Shared component" },
+            { "name": "align", "locked": "Shared component" },
+            { "name": "wrap", "locked": "Shared component" },
+            { "name": "lines", "locked": "Shared component" },
+            { "name": "width", "locked": "Shared component" },
+            { "name": "height", "locked": "Shared component" },
+            { "name": "minWidth", "locked": "Shared component" },
+            { "name": "maxWidth", "locked": "Shared component" },
+            { "name": "minHeight", "locked": "Shared component" },
+            { "name": "maxHeight", "locked": "Shared component" },
+            { "name": "basis", "locked": "Shared component" },
+            { "name": "alignSelf", "locked": "Shared component" },
+            { "name": "justifySelf", "locked": "Shared component" }
           ]
         },
         {
@@ -1737,7 +1869,23 @@
           "depth": 0,
           "fields": [
             { "name": "variant", "locked": "Shared component" },
-            { "name": "truncate", "locked": "Shared component" }
+            { "name": "truncate", "locked": "Shared component" },
+            { "name": "as", "locked": "Shared component" },
+            { "name": "size", "locked": "Shared component" },
+            { "name": "weight", "locked": "Shared component" },
+            { "name": "font", "locked": "Shared component" },
+            { "name": "align", "locked": "Shared component" },
+            { "name": "wrap", "locked": "Shared component" },
+            { "name": "lines", "locked": "Shared component" },
+            { "name": "width", "locked": "Shared component" },
+            { "name": "height", "locked": "Shared component" },
+            { "name": "minWidth", "locked": "Shared component" },
+            { "name": "maxWidth", "locked": "Shared component" },
+            { "name": "minHeight", "locked": "Shared component" },
+            { "name": "maxHeight", "locked": "Shared component" },
+            { "name": "basis", "locked": "Shared component" },
+            { "name": "alignSelf", "locked": "Shared component" },
+            { "name": "justifySelf", "locked": "Shared component" }
           ]
         },
         {
@@ -1752,10 +1900,22 @@
             { "name": "align", "locked": "Shared component" },
             { "name": "justify", "locked": "Shared component" },
             { "name": "wrap", "locked": "Shared component" },
+            { "name": "rowGap", "locked": "Shared component" },
+            { "name": "columnGap", "locked": "Shared component" },
             { "name": "width", "locked": "Shared component" },
             { "name": "height", "locked": "Shared component" },
             { "name": "padding", "locked": "Shared component" },
-            { "name": "radius", "locked": "Shared component" }
+            { "name": "radius", "locked": "Shared component" },
+            { "name": "paddingX", "locked": "Shared component" },
+            { "name": "paddingY", "locked": "Shared component" },
+            { "name": "overflow", "locked": "Shared component" },
+            { "name": "minWidth", "locked": "Shared component" },
+            { "name": "maxWidth", "locked": "Shared component" },
+            { "name": "minHeight", "locked": "Shared component" },
+            { "name": "maxHeight", "locked": "Shared component" },
+            { "name": "basis", "locked": "Shared component" },
+            { "name": "alignSelf", "locked": "Shared component" },
+            { "name": "justifySelf", "locked": "Shared component" }
           ]
         }
       ]
@@ -1774,7 +1934,23 @@
           "depth": 0,
           "fields": [
             { "name": "variant", "locked": "Shared component" },
-            { "name": "truncate", "locked": "Shared component" }
+            { "name": "truncate", "locked": "Shared component" },
+            { "name": "as", "locked": "Shared component" },
+            { "name": "size", "locked": "Shared component" },
+            { "name": "weight", "locked": "Shared component" },
+            { "name": "font", "locked": "Shared component" },
+            { "name": "align", "locked": "Shared component" },
+            { "name": "wrap", "locked": "Shared component" },
+            { "name": "lines", "locked": "Shared component" },
+            { "name": "width", "locked": "Shared component" },
+            { "name": "height", "locked": "Shared component" },
+            { "name": "minWidth", "locked": "Shared component" },
+            { "name": "maxWidth", "locked": "Shared component" },
+            { "name": "minHeight", "locked": "Shared component" },
+            { "name": "maxHeight", "locked": "Shared component" },
+            { "name": "basis", "locked": "Shared component" },
+            { "name": "alignSelf", "locked": "Shared component" },
+            { "name": "justifySelf", "locked": "Shared component" }
           ]
         }
       ]
@@ -1793,7 +1969,23 @@
           "depth": 0,
           "fields": [
             { "name": "variant", "locked": "Shared component" },
-            { "name": "truncate", "locked": "Shared component" }
+            { "name": "truncate", "locked": "Shared component" },
+            { "name": "as", "locked": "Shared component" },
+            { "name": "size", "locked": "Shared component" },
+            { "name": "weight", "locked": "Shared component" },
+            { "name": "font", "locked": "Shared component" },
+            { "name": "align", "locked": "Shared component" },
+            { "name": "wrap", "locked": "Shared component" },
+            { "name": "lines", "locked": "Shared component" },
+            { "name": "width", "locked": "Shared component" },
+            { "name": "height", "locked": "Shared component" },
+            { "name": "minWidth", "locked": "Shared component" },
+            { "name": "maxWidth", "locked": "Shared component" },
+            { "name": "minHeight", "locked": "Shared component" },
+            { "name": "maxHeight", "locked": "Shared component" },
+            { "name": "basis", "locked": "Shared component" },
+            { "name": "alignSelf", "locked": "Shared component" },
+            { "name": "justifySelf", "locked": "Shared component" }
           ]
         }
       ]
@@ -1816,10 +2008,22 @@
             { "name": "align", "locked": "Shared component" },
             { "name": "justify", "locked": "Shared component" },
             { "name": "wrap", "locked": "Shared component" },
+            { "name": "rowGap", "locked": "Shared component" },
+            { "name": "columnGap", "locked": "Shared component" },
             { "name": "width", "locked": "Shared component" },
             { "name": "height", "locked": "Shared component" },
             { "name": "padding", "locked": "Shared component" },
-            { "name": "radius", "locked": "Shared component" }
+            { "name": "radius", "locked": "Shared component" },
+            { "name": "paddingX", "locked": "Shared component" },
+            { "name": "paddingY", "locked": "Shared component" },
+            { "name": "overflow", "locked": "Shared component" },
+            { "name": "minWidth", "locked": "Shared component" },
+            { "name": "maxWidth", "locked": "Shared component" },
+            { "name": "minHeight", "locked": "Shared component" },
+            { "name": "maxHeight", "locked": "Shared component" },
+            { "name": "basis", "locked": "Shared component" },
+            { "name": "alignSelf", "locked": "Shared component" },
+            { "name": "justifySelf", "locked": "Shared component" }
           ]
         }
       ]
@@ -1842,10 +2046,22 @@
             { "name": "align", "locked": "Shared component" },
             { "name": "justify", "locked": "Shared component" },
             { "name": "wrap", "locked": "Shared component" },
+            { "name": "rowGap", "locked": "Shared component" },
+            { "name": "columnGap", "locked": "Shared component" },
             { "name": "width", "locked": "Shared component" },
             { "name": "height", "locked": "Shared component" },
             { "name": "padding", "locked": "Shared component" },
-            { "name": "radius", "locked": "Shared component" }
+            { "name": "radius", "locked": "Shared component" },
+            { "name": "paddingX", "locked": "Shared component" },
+            { "name": "paddingY", "locked": "Shared component" },
+            { "name": "overflow", "locked": "Shared component" },
+            { "name": "minWidth", "locked": "Shared component" },
+            { "name": "maxWidth", "locked": "Shared component" },
+            { "name": "minHeight", "locked": "Shared component" },
+            { "name": "maxHeight", "locked": "Shared component" },
+            { "name": "basis", "locked": "Shared component" },
+            { "name": "alignSelf", "locked": "Shared component" },
+            { "name": "justifySelf", "locked": "Shared component" }
           ]
         },
         {
@@ -1856,7 +2072,23 @@
           "depth": 1,
           "fields": [
             { "name": "variant", "locked": "Shared component" },
-            { "name": "truncate", "locked": "Shared component" }
+            { "name": "truncate", "locked": "Shared component" },
+            { "name": "as", "locked": "Shared component" },
+            { "name": "size", "locked": "Shared component" },
+            { "name": "weight", "locked": "Shared component" },
+            { "name": "font", "locked": "Shared component" },
+            { "name": "align", "locked": "Shared component" },
+            { "name": "wrap", "locked": "Shared component" },
+            { "name": "lines", "locked": "Shared component" },
+            { "name": "width", "locked": "Shared component" },
+            { "name": "height", "locked": "Shared component" },
+            { "name": "minWidth", "locked": "Shared component" },
+            { "name": "maxWidth", "locked": "Shared component" },
+            { "name": "minHeight", "locked": "Shared component" },
+            { "name": "maxHeight", "locked": "Shared component" },
+            { "name": "basis", "locked": "Shared component" },
+            { "name": "alignSelf", "locked": "Shared component" },
+            { "name": "justifySelf", "locked": "Shared component" }
           ]
         },
         {
@@ -1867,7 +2099,23 @@
           "depth": 1,
           "fields": [
             { "name": "variant", "locked": "Shared component" },
-            { "name": "truncate", "locked": "Shared component" }
+            { "name": "truncate", "locked": "Shared component" },
+            { "name": "as", "locked": "Shared component" },
+            { "name": "size", "locked": "Shared component" },
+            { "name": "weight", "locked": "Shared component" },
+            { "name": "font", "locked": "Shared component" },
+            { "name": "align", "locked": "Shared component" },
+            { "name": "wrap", "locked": "Shared component" },
+            { "name": "lines", "locked": "Shared component" },
+            { "name": "width", "locked": "Shared component" },
+            { "name": "height", "locked": "Shared component" },
+            { "name": "minWidth", "locked": "Shared component" },
+            { "name": "maxWidth", "locked": "Shared component" },
+            { "name": "minHeight", "locked": "Shared component" },
+            { "name": "maxHeight", "locked": "Shared component" },
+            { "name": "basis", "locked": "Shared component" },
+            { "name": "alignSelf", "locked": "Shared component" },
+            { "name": "justifySelf", "locked": "Shared component" }
           ]
         },
         {
@@ -1897,7 +2145,7 @@
         {
           "id": "n1",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 2,
           "depth": 1,
           "reorderGroup": "n0",
@@ -1906,7 +2154,7 @@
         {
           "id": "n2",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 2,
           "depth": 1,
           "reorderGroup": "n0",
@@ -1936,7 +2184,23 @@
           "depth": 0,
           "fields": [
             { "name": "variant", "locked": "Shared component" },
-            { "name": "truncate", "locked": "Shared component" }
+            { "name": "truncate", "locked": "Shared component" },
+            { "name": "as", "locked": "Shared component" },
+            { "name": "size", "locked": "Shared component" },
+            { "name": "weight", "locked": "Shared component" },
+            { "name": "font", "locked": "Shared component" },
+            { "name": "align", "locked": "Shared component" },
+            { "name": "wrap", "locked": "Shared component" },
+            { "name": "lines", "locked": "Shared component" },
+            { "name": "width", "locked": "Shared component" },
+            { "name": "height", "locked": "Shared component" },
+            { "name": "minWidth", "locked": "Shared component" },
+            { "name": "maxWidth", "locked": "Shared component" },
+            { "name": "minHeight", "locked": "Shared component" },
+            { "name": "maxHeight", "locked": "Shared component" },
+            { "name": "basis", "locked": "Shared component" },
+            { "name": "alignSelf", "locked": "Shared component" },
+            { "name": "justifySelf", "locked": "Shared component" }
           ]
         },
         {
@@ -1958,7 +2222,7 @@
         {
           "id": "n0",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 2,
           "depth": 0,
           "fields": [{ "name": "content", "value": "A" }]
@@ -1974,7 +2238,7 @@
         {
           "id": "n0",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 2,
           "depth": 0,
           "fields": [{ "name": "content", "value": "A" }]
@@ -1990,7 +2254,7 @@
         {
           "id": "n0",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 2,
           "depth": 0,
           "fields": [{ "name": "content", "value": "A" }]
@@ -2006,7 +2270,7 @@
         {
           "id": "n0",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 2,
           "depth": 0,
           "fields": [{ "name": "content", "value": "A" }]
@@ -2019,7 +2283,23 @@
           "depth": 0,
           "fields": [
             { "name": "variant", "locked": "Shared component" },
-            { "name": "truncate", "locked": "Shared component" }
+            { "name": "truncate", "locked": "Shared component" },
+            { "name": "as", "locked": "Shared component" },
+            { "name": "size", "locked": "Shared component" },
+            { "name": "weight", "locked": "Shared component" },
+            { "name": "font", "locked": "Shared component" },
+            { "name": "align", "locked": "Shared component" },
+            { "name": "wrap", "locked": "Shared component" },
+            { "name": "lines", "locked": "Shared component" },
+            { "name": "width", "locked": "Shared component" },
+            { "name": "height", "locked": "Shared component" },
+            { "name": "minWidth", "locked": "Shared component" },
+            { "name": "maxWidth", "locked": "Shared component" },
+            { "name": "minHeight", "locked": "Shared component" },
+            { "name": "maxHeight", "locked": "Shared component" },
+            { "name": "basis", "locked": "Shared component" },
+            { "name": "alignSelf", "locked": "Shared component" },
+            { "name": "justifySelf", "locked": "Shared component" }
           ]
         }
       ]
@@ -2038,7 +2318,23 @@
           "depth": 0,
           "fields": [
             { "name": "variant", "locked": "Shared component" },
-            { "name": "truncate", "locked": "Shared component" }
+            { "name": "truncate", "locked": "Shared component" },
+            { "name": "as", "locked": "Shared component" },
+            { "name": "size", "locked": "Shared component" },
+            { "name": "weight", "locked": "Shared component" },
+            { "name": "font", "locked": "Shared component" },
+            { "name": "align", "locked": "Shared component" },
+            { "name": "wrap", "locked": "Shared component" },
+            { "name": "lines", "locked": "Shared component" },
+            { "name": "width", "locked": "Shared component" },
+            { "name": "height", "locked": "Shared component" },
+            { "name": "minWidth", "locked": "Shared component" },
+            { "name": "maxWidth", "locked": "Shared component" },
+            { "name": "minHeight", "locked": "Shared component" },
+            { "name": "maxHeight", "locked": "Shared component" },
+            { "name": "basis", "locked": "Shared component" },
+            { "name": "alignSelf", "locked": "Shared component" },
+            { "name": "justifySelf", "locked": "Shared component" }
           ]
         }
       ]
@@ -2069,10 +2365,22 @@
             { "name": "align", "locked": "Shared expression" },
             { "name": "justify", "locked": "Shared expression" },
             { "name": "wrap", "locked": "Shared expression" },
+            { "name": "rowGap", "locked": "Shared expression" },
+            { "name": "columnGap", "locked": "Shared expression" },
             { "name": "width", "locked": "Shared expression" },
             { "name": "height", "locked": "Shared expression" },
             { "name": "padding", "locked": "Shared expression" },
-            { "name": "radius", "locked": "Shared expression" }
+            { "name": "radius", "locked": "Shared expression" },
+            { "name": "paddingX", "locked": "Shared expression" },
+            { "name": "paddingY", "locked": "Shared expression" },
+            { "name": "overflow", "locked": "Shared expression" },
+            { "name": "minWidth", "locked": "Shared expression" },
+            { "name": "maxWidth", "locked": "Shared expression" },
+            { "name": "minHeight", "locked": "Shared expression" },
+            { "name": "maxHeight", "locked": "Shared expression" },
+            { "name": "basis", "locked": "Shared expression" },
+            { "name": "alignSelf", "locked": "Shared expression" },
+            { "name": "justifySelf", "locked": "Shared expression" }
           ]
         },
         {
@@ -2083,7 +2391,23 @@
           "depth": 2,
           "fields": [
             { "name": "variant", "locked": "Shared expression" },
-            { "name": "truncate", "locked": "Shared expression" }
+            { "name": "truncate", "locked": "Shared expression" },
+            { "name": "as", "locked": "Shared expression" },
+            { "name": "size", "locked": "Shared expression" },
+            { "name": "weight", "locked": "Shared expression" },
+            { "name": "font", "locked": "Shared expression" },
+            { "name": "align", "locked": "Shared expression" },
+            { "name": "wrap", "locked": "Shared expression" },
+            { "name": "lines", "locked": "Shared expression" },
+            { "name": "width", "locked": "Shared expression" },
+            { "name": "height", "locked": "Shared expression" },
+            { "name": "minWidth", "locked": "Shared expression" },
+            { "name": "maxWidth", "locked": "Shared expression" },
+            { "name": "minHeight", "locked": "Shared expression" },
+            { "name": "maxHeight", "locked": "Shared expression" },
+            { "name": "basis", "locked": "Shared expression" },
+            { "name": "alignSelf", "locked": "Shared expression" },
+            { "name": "justifySelf", "locked": "Shared expression" }
           ]
         }
       ]
@@ -2122,7 +2446,23 @@
           "depth": 1,
           "fields": [
             { "name": "variant", "locked": "Shared expression" },
-            { "name": "truncate", "locked": "Shared expression" }
+            { "name": "truncate", "locked": "Shared expression" },
+            { "name": "as", "locked": "Shared expression" },
+            { "name": "size", "locked": "Shared expression" },
+            { "name": "weight", "locked": "Shared expression" },
+            { "name": "font", "locked": "Shared expression" },
+            { "name": "align", "locked": "Shared expression" },
+            { "name": "wrap", "locked": "Shared expression" },
+            { "name": "lines", "locked": "Shared expression" },
+            { "name": "width", "locked": "Shared expression" },
+            { "name": "height", "locked": "Shared expression" },
+            { "name": "minWidth", "locked": "Shared expression" },
+            { "name": "maxWidth", "locked": "Shared expression" },
+            { "name": "minHeight", "locked": "Shared expression" },
+            { "name": "maxHeight", "locked": "Shared expression" },
+            { "name": "basis", "locked": "Shared expression" },
+            { "name": "alignSelf", "locked": "Shared expression" },
+            { "name": "justifySelf", "locked": "Shared expression" }
           ]
         }
       ]
@@ -2144,7 +2484,7 @@
         {
           "id": "n1",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 2,
           "depth": 1,
           "fields": [{ "name": "content", "value": "A" }]
@@ -2152,7 +2492,7 @@
         {
           "id": "n2",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 2,
           "depth": 1,
           "fields": [{ "name": "content", "value": "B" }]
@@ -2160,7 +2500,7 @@
         {
           "id": "n3",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 2,
           "depth": 1,
           "fields": [{ "name": "content", "value": "C" }]
@@ -2193,7 +2533,7 @@
         {
           "id": "n2",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 5,
           "depth": 2,
           "reorderGroup": "n1",
@@ -2202,7 +2542,7 @@
         {
           "id": "n3",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 6,
           "depth": 2,
           "reorderGroup": "n1",
@@ -2211,7 +2551,7 @@
         {
           "id": "n4",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 8,
           "depth": 1,
           "fields": [{ "name": "content", "value": "C" }]
@@ -2260,7 +2600,7 @@
         {
           "id": "n0",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 2,
           "depth": 0,
           "fields": [{ "name": "content", "value": "A" }]
@@ -2284,7 +2624,7 @@
         {
           "id": "n1",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 2,
           "depth": 1,
           "fields": [{ "name": "content", "value": "A" }]
@@ -2292,7 +2632,7 @@
         {
           "id": "n2",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 2,
           "depth": 1,
           "fields": [{ "name": "content", "value": "B" }]
@@ -2300,7 +2640,7 @@
         {
           "id": "n3",
           "name": "Text",
-          "container": false,
+          "container": true,
           "line": 2,
           "depth": 1,
           "fields": [{ "name": "content", "value": "C" }]
@@ -2353,7 +2693,23 @@
           "fields": [
             { "name": "content", "value": "A" },
             { "name": "variant", "locked": "Spread props" },
-            { "name": "truncate", "value": true, "locked": "Spread props" }
+            { "name": "truncate", "value": true, "locked": "Spread props" },
+            { "name": "as", "locked": "Spread props" },
+            { "name": "size", "locked": "Spread props" },
+            { "name": "weight", "locked": "Spread props" },
+            { "name": "font", "locked": "Spread props" },
+            { "name": "align", "locked": "Spread props" },
+            { "name": "wrap", "locked": "Spread props" },
+            { "name": "lines", "locked": "Spread props" },
+            { "name": "width", "locked": "Spread props" },
+            { "name": "height", "locked": "Spread props" },
+            { "name": "minWidth", "locked": "Spread props" },
+            { "name": "maxWidth", "locked": "Spread props" },
+            { "name": "minHeight", "locked": "Spread props" },
+            { "name": "maxHeight", "locked": "Spread props" },
+            { "name": "basis", "locked": "Spread props" },
+            { "name": "alignSelf", "locked": "Spread props" },
+            { "name": "justifySelf", "locked": "Spread props" }
           ]
         }
       ]
@@ -2372,22 +2728,22 @@
   {
     "name": "preview: marks aliases and self-closing elements",
     "source": "import { Section as S, Spacer, Divider } from \"@lesomnus/nox\";\nexport default () => <S\n  id='a'\n><Spacer/><Divider vertical /></S>;\n",
-    "expectPreview": "import { Section as S, Spacer, Divider } from \"@lesomnus/nox\";\nexport default () => <S data-nox-node=\"n0\"\n  id='a'\n><Spacer data-nox-node=\"n1\"/><Divider data-nox-node=\"n2\" vertical /></S>;\n\nexport const __nox={\"revision\":\"fbf4bb0fd1d0409ec1b653133716fa8ea73d86b3c7ee32a9da267e9a2f44ee59\",\"layers\":[{\"id\":\"n0\",\"name\":\"Section\",\"container\":true,\"line\":2,\"depth\":0,\"opening\":\"<S\\n  id='a'\\n>\",\"fields\":[]},{\"id\":\"n1\",\"name\":\"Spacer\",\"container\":false,\"line\":4,\"depth\":1,\"opening\":\"<Spacer/>\",\"fields\":[],\"reorderGroup\":\"n0\"},{\"id\":\"n2\",\"name\":\"Divider\",\"container\":false,\"line\":4,\"depth\":1,\"opening\":\"<Divider vertical />\",\"fields\":[{\"kind\":\"boolean\",\"name\":\"vertical\",\"value\":true}],\"reorderGroup\":\"n0\"}],\"file\":\"screen.tsx\"};\n"
+    "expectPreview": "import { Section as S, Spacer, Divider } from \"@lesomnus/nox\";\nexport default () => <S data-nox-node=\"n0\"\n  id='a'\n><Spacer data-nox-node=\"n1\"/><Divider data-nox-node=\"n2\" vertical /></S>;\n\nexport const __nox={\"revision\":\"fbf4bb0fd1d0409ec1b653133716fa8ea73d86b3c7ee32a9da267e9a2f44ee59\",\"layers\":[{\"id\":\"n0\",\"name\":\"Section\",\"container\":true,\"line\":2,\"depth\":0,\"opening\":\"<S\\n  id='a'\\n>\",\"fields\":[{\"kind\":\"text\",\"name\":\"aria-label\"},{\"kind\":\"choice\",\"options\":[\"section\",\"button\"],\"default\":\"section\",\"name\":\"as\"},{\"kind\":\"boolean\",\"default\":false,\"name\":\"disabled\"}]},{\"id\":\"n1\",\"name\":\"Spacer\",\"container\":false,\"line\":4,\"depth\":1,\"opening\":\"<Spacer/>\",\"fields\":[],\"reorderGroup\":\"n0\"},{\"id\":\"n2\",\"name\":\"Divider\",\"container\":false,\"line\":4,\"depth\":1,\"opening\":\"<Divider vertical />\",\"fields\":[{\"kind\":\"boolean\",\"default\":false,\"name\":\"vertical\",\"value\":true},{\"kind\":\"boolean\",\"default\":false,\"name\":\"decorative\"}],\"reorderGroup\":\"n0\"}],\"file\":\"screen.tsx\"};\n"
   },
   {
     "name": "preview: marks after type arguments",
     "source": "import { Grid, GridItem } from \"@lesomnus/nox\";\nexport default () => <Grid<number> columns={2}><GridItem<string>/></Grid>;\n",
-    "expectPreview": "import { Grid, GridItem } from \"@lesomnus/nox\";\nexport default () => <Grid<number> data-nox-node=\"n0\" columns={2}><GridItem<string> data-nox-node=\"n1\"/></Grid>;\n\nexport const __nox={\"revision\":\"9e37c3922913cf0e78382311de43196fcdeb011d5d7d46ae8d79225e9917114f\",\"layers\":[{\"id\":\"n0\",\"name\":\"Grid\",\"container\":true,\"line\":2,\"depth\":0,\"opening\":\"<Grid<number> columns={2}>\",\"fields\":[{\"kind\":\"number\",\"min\":1,\"name\":\"columns\",\"value\":2},{\"kind\":\"space\",\"name\":\"gap\"},{\"kind\":\"number\",\"name\":\"width\"},{\"kind\":\"number\",\"name\":\"height\"},{\"kind\":\"space\",\"name\":\"padding\"},{\"kind\":\"number\",\"name\":\"radius\"}]},{\"id\":\"n1\",\"name\":\"GridItem\",\"container\":false,\"line\":2,\"depth\":1,\"opening\":\"<GridItem<string>/>\",\"fields\":[{\"kind\":\"number\",\"min\":1,\"name\":\"span\"},{\"kind\":\"number\",\"min\":1,\"name\":\"rowSpan\"}]}],\"file\":\"screen.tsx\"};\n"
+    "expectPreview": "import { Grid, GridItem } from \"@lesomnus/nox\";\nexport default () => <Grid<number> data-nox-node=\"n0\" columns={2}><GridItem<string> data-nox-node=\"n1\"/></Grid>;\n\nexport const __nox={\"revision\":\"9e37c3922913cf0e78382311de43196fcdeb011d5d7d46ae8d79225e9917114f\",\"layers\":[{\"id\":\"n0\",\"name\":\"Grid\",\"container\":true,\"line\":2,\"depth\":0,\"opening\":\"<Grid<number> columns={2}>\",\"fields\":[{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"default\":1,\"tracks\":true,\"responsive\":true,\"name\":\"columns\",\"value\":2},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"responsive\":true,\"name\":\"gap\"},{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"tracks\":true,\"responsive\":true,\"name\":\"rows\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"responsive\":true,\"name\":\"rowGap\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"responsive\":true,\"name\":\"columnGap\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\",\"baseline\"],\"responsive\":true,\"name\":\"align\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\"],\"responsive\":true,\"name\":\"justify\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"width\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"height\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"padding\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"tokens\":\"radius\",\"name\":\"radius\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingX\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingY\"},{\"kind\":\"choice\",\"options\":[\"visible\",\"hidden\",\"clip\",\"auto\",\"scroll\"],\"name\":\"overflow\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minHeight\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxHeight\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"basis\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\",\"baseline\"],\"name\":\"alignSelf\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\"],\"name\":\"justifySelf\"}]},{\"id\":\"n1\",\"name\":\"GridItem\",\"container\":false,\"line\":2,\"depth\":1,\"opening\":\"<GridItem<string>/>\",\"fields\":[{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"default\":1,\"name\":\"span\"},{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"default\":1,\"name\":\"rowSpan\"},{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"name\":\"column\"},{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"name\":\"row\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"width\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"height\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"padding\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"tokens\":\"radius\",\"name\":\"radius\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingX\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingY\"},{\"kind\":\"choice\",\"options\":[\"visible\",\"hidden\",\"clip\",\"auto\",\"scroll\"],\"name\":\"overflow\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minHeight\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxHeight\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"basis\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\",\"baseline\"],\"name\":\"alignSelf\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\"],\"name\":\"justifySelf\"}]}],\"file\":\"screen.tsx\"};\n"
   },
   {
     "name": "preview: marks namespace members",
     "source": "import * as N from \"@lesomnus/nox\";\nexport default () => <N.Section><N.Spacer /></N.Section>;",
-    "expectPreview": "import * as N from \"@lesomnus/nox\";\nexport default () => <N.Section data-nox-node=\"n0\"><N.Spacer data-nox-node=\"n1\" /></N.Section>;\nexport const __nox={\"revision\":\"77be95119709270b1881fcb6fa84ab3813f394097f075253166254162328ab8a\",\"layers\":[{\"id\":\"n0\",\"name\":\"Section\",\"container\":true,\"line\":2,\"depth\":0,\"opening\":\"<N.Section>\",\"fields\":[]},{\"id\":\"n1\",\"name\":\"Spacer\",\"container\":false,\"line\":2,\"depth\":1,\"opening\":\"<N.Spacer />\",\"fields\":[]}],\"file\":\"screen.tsx\"};\n"
+    "expectPreview": "import * as N from \"@lesomnus/nox\";\nexport default () => <N.Section data-nox-node=\"n0\"><N.Spacer data-nox-node=\"n1\" /></N.Section>;\nexport const __nox={\"revision\":\"77be95119709270b1881fcb6fa84ab3813f394097f075253166254162328ab8a\",\"layers\":[{\"id\":\"n0\",\"name\":\"Section\",\"container\":true,\"line\":2,\"depth\":0,\"opening\":\"<N.Section>\",\"fields\":[{\"kind\":\"text\",\"name\":\"aria-label\"},{\"kind\":\"choice\",\"options\":[\"section\",\"button\"],\"default\":\"section\",\"name\":\"as\"},{\"kind\":\"boolean\",\"default\":false,\"name\":\"disabled\"}]},{\"id\":\"n1\",\"name\":\"Spacer\",\"container\":false,\"line\":2,\"depth\":1,\"opening\":\"<N.Spacer />\",\"fields\":[]}],\"file\":\"screen.tsx\"};\n"
   },
   {
     "name": "preview: Korean, emoji and escapes",
     "source": "import { Section, Text } from \"@lesomnus/nox\";\nexport default () => <Section aria-label=\"프로필 🧑‍🎨\"><Text>{\"안녕 \\\"👋\\\"\"}</Text></Section>;\n",
-    "expectPreview": "import { Section, Text } from \"@lesomnus/nox\";\nexport default () => <Section data-nox-node=\"n0\" aria-label=\"프로필 🧑‍🎨\"><Text data-nox-node=\"n1\">{\"안녕 \\\"👋\\\"\"}</Text></Section>;\n\nexport const __nox={\"revision\":\"fb50d8b6ce533611f52cbb50e0a1d504222d9e04100b09af2fcb241e2fce8ad8\",\"layers\":[{\"id\":\"n0\",\"name\":\"Section\",\"container\":true,\"line\":2,\"depth\":0,\"opening\":\"<Section aria-label=\\\"프로필 🧑‍🎨\\\">\",\"fields\":[]},{\"id\":\"n1\",\"name\":\"Text\",\"container\":false,\"line\":2,\"depth\":1,\"opening\":\"<Text>\",\"fields\":[{\"kind\":\"text\",\"name\":\"content\",\"value\":\"안녕 \\\"👋\\\"\"},{\"kind\":\"choice\",\"options\":[\"body\",\"heading\",\"muted\",\"mono\"],\"name\":\"variant\"},{\"kind\":\"boolean\",\"name\":\"truncate\"}]}],\"file\":\"screen.tsx\"};\n"
+    "expectPreview": "import { Section, Text } from \"@lesomnus/nox\";\nexport default () => <Section data-nox-node=\"n0\" aria-label=\"프로필 🧑‍🎨\"><Text data-nox-node=\"n1\">{\"안녕 \\\"👋\\\"\"}</Text></Section>;\n\nexport const __nox={\"revision\":\"fb50d8b6ce533611f52cbb50e0a1d504222d9e04100b09af2fcb241e2fce8ad8\",\"layers\":[{\"id\":\"n0\",\"name\":\"Section\",\"container\":true,\"line\":2,\"depth\":0,\"opening\":\"<Section aria-label=\\\"프로필 🧑‍🎨\\\">\",\"fields\":[{\"kind\":\"text\",\"name\":\"aria-label\",\"value\":\"프로필 🧑‍🎨\"},{\"kind\":\"choice\",\"options\":[\"section\",\"button\"],\"default\":\"section\",\"name\":\"as\"},{\"kind\":\"boolean\",\"default\":false,\"name\":\"disabled\"}]},{\"id\":\"n1\",\"name\":\"Text\",\"container\":true,\"line\":2,\"depth\":1,\"opening\":\"<Text>\",\"fields\":[{\"kind\":\"text\",\"name\":\"content\",\"value\":\"안녕 \\\"👋\\\"\"},{\"kind\":\"choice\",\"options\":[\"body\",\"title\",\"heading\",\"subheading\",\"muted\",\"caption\",\"mono\"],\"default\":\"body\",\"name\":\"variant\"},{\"kind\":\"boolean\",\"default\":false,\"name\":\"truncate\"},{\"kind\":\"choice\",\"options\":[\"span\",\"p\",\"div\",\"strong\",\"em\",\"small\",\"code\",\"h1\",\"h2\",\"h3\",\"h4\",\"h5\",\"h6\"],\"default\":\"span\",\"name\":\"as\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"tokens\":\"fontSize\",\"name\":\"size\"},{\"kind\":\"choice\",\"options\":[\"regular\",\"medium\",\"semibold\",\"bold\"],\"name\":\"weight\"},{\"kind\":\"choice\",\"options\":[\"sans\",\"mono\"],\"tokens\":\"font\",\"name\":\"font\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\"],\"name\":\"align\"},{\"kind\":\"choice\",\"options\":[\"wrap\",\"nowrap\",\"balance\",\"pretty\"],\"name\":\"wrap\"},{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"name\":\"lines\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"width\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"height\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minHeight\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxHeight\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"basis\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\",\"baseline\"],\"name\":\"alignSelf\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\"],\"name\":\"justifySelf\"}]}],\"file\":\"screen.tsx\"};\n"
   },
   {
     "name": "preview: a file with a syntax error is not marked",
@@ -2397,7 +2753,7 @@
   {
     "name": "preview: numbers use the JavaScript notation",
     "source": "import { Box } from \"@lesomnus/nox\";\nexport default () => <Box width={1e21} height={0.5} radius={1e-7} padding={8.0} />;\n",
-    "expectPreview": "import { Box } from \"@lesomnus/nox\";\nexport default () => <Box data-nox-node=\"n0\" width={1e21} height={0.5} radius={1e-7} padding={8.0} />;\n\nexport const __nox={\"revision\":\"35d2aa75738122e94921a544778e0371873eee77c258ac5baebfb550324454be\",\"layers\":[{\"id\":\"n0\",\"name\":\"Box\",\"container\":false,\"line\":2,\"depth\":0,\"opening\":\"<Box width={1e21} height={0.5} radius={1e-7} padding={8.0} />\",\"fields\":[{\"kind\":\"number\",\"name\":\"width\",\"value\":1e+21},{\"kind\":\"number\",\"name\":\"height\",\"value\":0.5},{\"kind\":\"space\",\"name\":\"padding\",\"value\":8},{\"kind\":\"number\",\"name\":\"radius\",\"value\":1e-7}]}],\"file\":\"screen.tsx\"};\n"
+    "expectPreview": "import { Box } from \"@lesomnus/nox\";\nexport default () => <Box data-nox-node=\"n0\" width={1e21} height={0.5} radius={1e-7} padding={8.0} />;\n\nexport const __nox={\"revision\":\"35d2aa75738122e94921a544778e0371873eee77c258ac5baebfb550324454be\",\"layers\":[{\"id\":\"n0\",\"name\":\"Box\",\"container\":false,\"line\":2,\"depth\":0,\"opening\":\"<Box width={1e21} height={0.5} radius={1e-7} padding={8.0} />\",\"fields\":[{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"width\",\"value\":1e+21},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"height\",\"value\":0.5},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"padding\",\"value\":8},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"tokens\":\"radius\",\"name\":\"radius\",\"value\":1e-7},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingX\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingY\"},{\"kind\":\"choice\",\"options\":[\"visible\",\"hidden\",\"clip\",\"auto\",\"scroll\"],\"name\":\"overflow\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minHeight\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxHeight\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"basis\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\",\"baseline\"],\"name\":\"alignSelf\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\"],\"name\":\"justifySelf\"}]}],\"file\":\"screen.tsx\"};\n"
   },
   {
     "name": "batch: no commands",

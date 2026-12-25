@@ -90,7 +90,28 @@ export * from "./components/list-detail-pages/list-detail-pages";
 export * from "./components/app-shell/app-shell";
 export * from "./components/resource-page/resource-page";
 export * from "./components/resource-table/resource-table";
-export * from "./primitives/box/box";
+export {
+  space,
+  spacing,
+  themeTokens,
+  type Spacing,
+  type ThemeToken,
+  type ThemeTokenKind,
+  type ColorValue,
+  type RadiusValue,
+  type FontSizeValue,
+} from "./primitives/tokens";
+export type {
+  LayoutItemProps,
+  SelfAlignment,
+  Size,
+} from "./primitives/layout-props";
+export type { Below, BelowRules } from "./primitives/use-below";
+export {
+  Box,
+  type BoxProps,
+  type SurfaceProps,
+} from "./primitives/box/box-component";
 export * from "./primitives/stack/stack";
 export * from "./primitives/text/text";
 export * from "./primitives/grid/grid";
@@ -98,3 +119,5 @@ export * from "./primitives/spacer/spacer";
 export * from "./primitives/divider/divider";
 export * from "./primitives/layer/layer";
 export * from "./primitives/media/media";
+export * from "./primitives/icon/icon";
+export * from "./primitives/container/container";

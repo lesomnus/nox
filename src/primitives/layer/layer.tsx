@@ -1,39 +1,57 @@
-import { Box, type BoxProps } from "../box/box";
+import { boxProps, type BoxProps } from "../box/box-component";
+import { LayoutStyle } from "../layout-props";
+import styles from "../layout.module.css";
 
-export function Layer({ style, ...props }: BoxProps) {
-  return (
-    <Box
-      {...props}
-      style={{ position: "relative", isolation: "isolate", ...style }}
-    />
-  );
+/** A positioning context sized by its ordinary children. */
+export function Layer(props: BoxProps) {
+  return <div {...boxProps(props, new LayoutStyle().add(styles.layer))} />;
 }
 
+export type LayerAnchor =
+  | "top-left"
+  | "top"
+  | "top-right"
+  | "left"
+  | "center"
+  | "right"
+  | "bottom-left"
+  | "bottom"
+  | "bottom-right";
+
 export type LayerItemProps = BoxProps & {
-  anchor?: "top-left" | "top-right" | "bottom-left" | "bottom-right" | "center";
+  anchor?: LayerAnchor;
   x?: number;
   y?: number;
 };
-/** Offsets are measured inward from the selected edges, or right/down from center. */
+
+/**
+ * Content over a Layer. Offsets are measured inward from the anchored edges, or
+ * right and down on an axis that is centered. Negative values hang outside.
+ */
 export function LayerItem({
   anchor = "top-left",
   x = 0,
   y = 0,
-  style,
   ...props
 }: LayerItemProps) {
-  const position =
-    anchor === "center"
-      ? {
-          top: `calc(50% + ${y}px)`,
-          left: `calc(50% + ${x}px)`,
-          transform: "translate(-50%, -50%)",
-        }
-      : {
-          [anchor.startsWith("top") ? "top" : "bottom"]: y,
-          [anchor.endsWith("left") ? "left" : "right"]: x,
-        };
-  return (
-    <Box {...props} style={{ position: "absolute", ...position, ...style }} />
-  );
+  const sides = anchor.split("-");
+  const at = (side: string) => sides.includes(side);
+  const middleX = !at("left") && !at("right");
+  const middleY = !at("top") && !at("bottom");
+  const inset = [
+    at("top") ? `${y}px` : middleY ? `calc(50% + ${y}px)` : "auto",
+    at("right") ? `${x}px` : "auto",
+    at("bottom") ? `${y}px` : "auto",
+    at("left") ? `${x}px` : middleX ? `calc(50% + ${x}px)` : "auto",
+  ].join(" ");
+  const layout = new LayoutStyle()
+    .set(styles.layerItem, "inset", inset)
+    .variable("layer-max", x > 0 && !middleX ? `calc(100% - ${x}px)` : "100%");
+  if (middleX || middleY)
+    layout.set(
+      styles.shift,
+      "shift",
+      `${middleX ? "-50%" : "0"}, ${middleY ? "-50%" : "0"}`,
+    );
+  return <div {...boxProps(props, layout)} />;
 }

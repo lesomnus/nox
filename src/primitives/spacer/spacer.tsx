@@ -1,10 +1,16 @@
 import type { ComponentPropsWithRef } from "react";
+import styles from "../layout.module.css";
 
+/** Takes the main-axis space its siblings leave over. */
 export function Spacer({
-  style,
+  className = "",
   ...props
 }: Omit<ComponentPropsWithRef<"div">, "children">) {
   return (
-    <div aria-hidden="true" {...props} style={{ flex: "1 1 0", ...style }} />
+    <div
+      aria-hidden="true"
+      {...props}
+      className={`${styles.spacer} ${className}`}
+    />
   );
 }

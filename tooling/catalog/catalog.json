@@ -6,10 +6,74 @@
       "name": "Layer",
       "container": true,
       "fields": [
-        { "name": "width", "kind": "number" },
-        { "name": "height", "kind": "number" },
-        { "name": "padding", "kind": "space" },
-        { "name": "radius", "kind": "number" }
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "padding",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "radius",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "radius"
+        },
+        {
+          "name": "paddingX",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingY",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "overflow",
+          "kind": "choice",
+          "options": ["visible", "hidden", "clip", "auto", "scroll"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        }
       ]
     },
     {
@@ -21,18 +85,99 @@
           "kind": "choice",
           "options": [
             "top-left",
+            "top",
             "top-right",
+            "left",
+            "center",
+            "right",
             "bottom-left",
-            "bottom-right",
-            "center"
-          ]
+            "bottom",
+            "bottom-right"
+          ],
+          "default": "top-left"
         },
-        { "name": "x", "kind": "number" },
-        { "name": "y", "kind": "number" },
-        { "name": "width", "kind": "number" },
-        { "name": "height", "kind": "number" },
-        { "name": "padding", "kind": "space" },
-        { "name": "radius", "kind": "number" }
+        {
+          "name": "x",
+          "kind": "number",
+          "unit": "px",
+          "default": 0,
+          "signed": true
+        },
+        {
+          "name": "y",
+          "kind": "number",
+          "unit": "px",
+          "default": 0,
+          "signed": true
+        },
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "padding",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "radius",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "radius"
+        },
+        {
+          "name": "paddingX",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingY",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "overflow",
+          "kind": "choice",
+          "options": ["visible", "hidden", "clip", "auto", "scroll"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        }
       ]
     },
     {
@@ -42,12 +187,78 @@
         {
           "name": "ratio",
           "kind": "choice",
-          "options": ["1 / 1", "4 / 3", "3 / 2", "16 / 9", "9 / 16"]
+          "options": ["1 / 1", "4 / 3", "3 / 2", "16 / 9", "9 / 16"],
+          "required": true,
+          "css": true
         },
-        { "name": "width", "kind": "number" },
-        { "name": "height", "kind": "number" },
-        { "name": "padding", "kind": "space" },
-        { "name": "radius", "kind": "number" }
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "padding",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "radius",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "radius"
+        },
+        {
+          "name": "paddingX",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingY",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "overflow",
+          "kind": "choice",
+          "options": ["visible", "hidden", "clip", "auto", "scroll"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        }
       ]
     },
     {
@@ -55,26 +266,90 @@
       "container": false,
       "fields": [
         { "name": "src", "kind": "text" },
-        { "name": "alt", "kind": "text" },
+        { "name": "alt", "kind": "text", "required": true },
         {
           "name": "fit",
           "kind": "choice",
-          "options": ["cover", "contain", "fill", "none", "scale-down"]
+          "options": ["cover", "contain", "fill", "none", "scale-down"],
+          "default": "cover"
         },
-        { "name": "width", "kind": "number" },
-        { "name": "height", "kind": "number" }
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        { "name": "position", "kind": "text", "default": "center" },
+        {
+          "name": "ratio",
+          "kind": "choice",
+          "options": ["1 / 1", "4 / 3", "3 / 2", "16 / 9", "9 / 16"],
+          "css": true
+        },
+        {
+          "name": "radius",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "radius"
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        }
       ]
     },
     {
       "name": "Stack",
       "container": true,
       "fields": [
-        { "name": "direction", "kind": "choice", "options": ["row", "column"] },
-        { "name": "gap", "kind": "space" },
+        {
+          "name": "direction",
+          "kind": "choice",
+          "options": ["row", "column"],
+          "default": "column",
+          "responsive": true
+        },
+        {
+          "name": "gap",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "responsive": true,
+          "default": 0
+        },
         {
           "name": "align",
           "kind": "choice",
-          "options": ["start", "center", "end", "stretch", "baseline"]
+          "options": ["start", "center", "end", "stretch", "baseline"],
+          "default": "stretch",
+          "responsive": true
         },
         {
           "name": "justify",
@@ -86,93 +361,2443 @@
             "space-between",
             "space-around",
             "space-evenly"
-          ]
+          ],
+          "default": "start",
+          "responsive": true
         },
-        { "name": "wrap", "kind": "boolean" },
-        { "name": "width", "kind": "number" },
-        { "name": "height", "kind": "number" },
-        { "name": "padding", "kind": "space" },
-        { "name": "radius", "kind": "number" }
+        {
+          "name": "wrap",
+          "kind": "boolean",
+          "default": false,
+          "responsive": true
+        },
+        {
+          "name": "rowGap",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "responsive": true
+        },
+        {
+          "name": "columnGap",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "responsive": true
+        },
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "padding",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "radius",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "radius"
+        },
+        {
+          "name": "paddingX",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingY",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "overflow",
+          "kind": "choice",
+          "options": ["visible", "hidden", "clip", "auto", "scroll"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        }
       ]
     },
     {
       "name": "Box",
       "container": true,
       "fields": [
-        { "name": "width", "kind": "number" },
-        { "name": "height", "kind": "number" },
-        { "name": "padding", "kind": "space" },
-        { "name": "radius", "kind": "number" }
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "padding",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "radius",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "radius"
+        },
+        {
+          "name": "paddingX",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingY",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "overflow",
+          "kind": "choice",
+          "options": ["visible", "hidden", "clip", "auto", "scroll"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        }
       ]
     },
     {
       "name": "Text",
-      "container": false,
+      "container": true,
       "fields": [
         {
           "name": "variant",
           "kind": "choice",
-          "options": ["body", "heading", "muted", "mono"]
+          "options": [
+            "body",
+            "title",
+            "heading",
+            "subheading",
+            "muted",
+            "caption",
+            "mono"
+          ],
+          "default": "body"
         },
-        { "name": "truncate", "kind": "boolean" }
+        { "name": "truncate", "kind": "boolean", "default": false },
+        {
+          "name": "as",
+          "kind": "choice",
+          "options": [
+            "span",
+            "p",
+            "div",
+            "strong",
+            "em",
+            "small",
+            "code",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "h5",
+            "h6"
+          ],
+          "default": "span"
+        },
+        {
+          "name": "size",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "fontSize"
+        },
+        {
+          "name": "weight",
+          "kind": "choice",
+          "options": ["regular", "medium", "semibold", "bold"]
+        },
+        {
+          "name": "font",
+          "kind": "choice",
+          "options": ["sans", "mono"],
+          "tokens": "font"
+        },
+        {
+          "name": "align",
+          "kind": "choice",
+          "options": ["start", "center", "end"]
+        },
+        {
+          "name": "wrap",
+          "kind": "choice",
+          "options": ["wrap", "nowrap", "balance", "pretty"]
+        },
+        { "name": "lines", "kind": "number", "unit": "count", "min": 1 },
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        }
       ]
     },
     {
       "name": "Grid",
       "container": true,
       "fields": [
-        { "name": "columns", "kind": "number", "min": 1 },
-        { "name": "gap", "kind": "space" },
-        { "name": "width", "kind": "number" },
-        { "name": "height", "kind": "number" },
-        { "name": "padding", "kind": "space" },
-        { "name": "radius", "kind": "number" }
+        {
+          "name": "columns",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "default": 1,
+          "tracks": true,
+          "responsive": true
+        },
+        {
+          "name": "gap",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "responsive": true
+        },
+        {
+          "name": "rows",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "tracks": true,
+          "responsive": true
+        },
+        {
+          "name": "rowGap",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "responsive": true
+        },
+        {
+          "name": "columnGap",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "responsive": true
+        },
+        {
+          "name": "align",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"],
+          "responsive": true
+        },
+        {
+          "name": "justify",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"],
+          "responsive": true
+        },
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "padding",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "radius",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "radius"
+        },
+        {
+          "name": "paddingX",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingY",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "overflow",
+          "kind": "choice",
+          "options": ["visible", "hidden", "clip", "auto", "scroll"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        }
       ]
     },
     {
       "name": "GridItem",
       "container": true,
       "fields": [
-        { "name": "span", "kind": "number", "min": 1 },
-        { "name": "rowSpan", "kind": "number", "min": 1 }
+        {
+          "name": "span",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "default": 1
+        },
+        {
+          "name": "rowSpan",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "default": 1
+        },
+        { "name": "column", "kind": "number", "unit": "count", "min": 1 },
+        { "name": "row", "kind": "number", "unit": "count", "min": 1 },
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "padding",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "radius",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "radius"
+        },
+        {
+          "name": "paddingX",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingY",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "overflow",
+          "kind": "choice",
+          "options": ["visible", "hidden", "clip", "auto", "scroll"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        }
       ]
     },
     { "name": "Spacer", "container": false, "fields": [] },
     {
       "name": "Divider",
       "container": false,
-      "fields": [{ "name": "vertical", "kind": "boolean" }]
+      "fields": [
+        { "name": "vertical", "kind": "boolean", "default": false },
+        { "name": "decorative", "kind": "boolean", "default": false }
+      ]
+    },
+    {
+      "name": "Icon",
+      "container": false,
+      "fields": [
+        {
+          "name": "name",
+          "kind": "choice",
+          "options": [
+            "add",
+            "edit",
+            "erase",
+            "close",
+            "cancel",
+            "confirm",
+            "back",
+            "more",
+            "filter",
+            "search",
+            "revoke",
+            "suspend",
+            "enable",
+            "plus",
+            "pencil",
+            "trash",
+            "x",
+            "check",
+            "arrow-left",
+            "ellipsis",
+            "funnel",
+            "magnifying-glass",
+            "ban",
+            "pause",
+            "play"
+          ],
+          "required": true
+        },
+        {
+          "name": "size",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "iconSize",
+          "default": "md"
+        },
+        { "name": "label", "kind": "text" }
+      ]
+    },
+    {
+      "name": "Container",
+      "container": true,
+      "fields": [
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "padding",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "radius",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "radius"
+        },
+        {
+          "name": "paddingX",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingY",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "overflow",
+          "kind": "choice",
+          "options": ["visible", "hidden", "clip", "auto", "scroll"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        },
+        {
+          "name": "gutter",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        }
+      ]
     },
     {
       "name": "Button",
+      "container": true,
+      "fields": [
+        {
+          "name": "variant",
+          "kind": "choice",
+          "options": ["default", "solid", "outline", "toolbar"],
+          "default": "default"
+        },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        {
+          "name": "type",
+          "kind": "choice",
+          "options": ["button", "submit", "reset"]
+        },
+        { "name": "loading", "kind": "boolean", "default": false },
+        {
+          "name": "effect",
+          "kind": "choice",
+          "options": ["sparkle", "none"],
+          "default": "sparkle"
+        },
+        { "name": "aria-label", "kind": "text" }
+      ]
+    },
+    {
+      "name": "LinkButton",
+      "container": true,
+      "fields": [
+        { "name": "href", "kind": "text", "required": true },
+        {
+          "name": "variant",
+          "kind": "choice",
+          "options": ["inline", "table"],
+          "default": "inline"
+        },
+        { "name": "inactive", "kind": "boolean", "default": false }
+      ]
+    },
+    {
+      "name": "Checkbox",
+      "container": false,
+      "fields": [
+        { "name": "aria-label", "kind": "text" },
+        { "name": "defaultChecked", "kind": "boolean", "default": false },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "indeterminate", "kind": "boolean", "default": false }
+      ]
+    },
+    {
+      "name": "Radio",
+      "container": false,
+      "fields": [
+        { "name": "aria-label", "kind": "text" },
+        { "name": "defaultChecked", "kind": "boolean", "default": false },
+        { "name": "disabled", "kind": "boolean", "default": false }
+      ]
+    },
+    {
+      "name": "Switch",
+      "container": false,
+      "fields": [
+        { "name": "label", "kind": "text", "required": true },
+        {
+          "name": "variant",
+          "kind": "choice",
+          "options": ["default", "compact"],
+          "default": "default"
+        },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "pending", "kind": "boolean", "default": false }
+      ]
+    },
+    {
+      "name": "SegmentedControl",
+      "container": false,
+      "fields": [
+        { "name": "label", "kind": "text", "required": true },
+        {
+          "name": "size",
+          "kind": "choice",
+          "options": ["default", "compact", "inline"],
+          "default": "default"
+        },
+        { "name": "iconOnly", "kind": "boolean", "default": false },
+        { "name": "disabled", "kind": "boolean", "default": false }
+      ]
+    },
+    {
+      "name": "ValueMenu",
+      "container": false,
+      "fields": [
+        { "name": "label", "kind": "text", "required": true },
+        {
+          "name": "variant",
+          "kind": "choice",
+          "options": ["default", "compact", "section"],
+          "default": "default"
+        },
+        { "name": "display", "kind": "text" },
+        { "name": "muted", "kind": "boolean", "default": false },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "disabledReason", "kind": "text" },
+        { "name": "searchable", "kind": "boolean", "default": false },
+        { "name": "hideSelected", "kind": "boolean", "default": false },
+        {
+          "name": "minMenuWidth",
+          "kind": "number",
+          "unit": "px",
+          "default": 140
+        },
+        {
+          "name": "columns",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "default": 1
+        },
+        {
+          "name": "reserveDescriptionSpace",
+          "kind": "boolean",
+          "default": false
+        },
+        { "name": "alignItemWithTrigger", "kind": "boolean", "default": false },
+        { "name": "awaitAction", "kind": "boolean", "default": false },
+        { "name": "filterOptions", "kind": "boolean", "default": true }
+      ]
+    },
+    {
+      "name": "DatePicker",
+      "container": false,
+      "fields": [
+        { "name": "label", "kind": "text", "required": true },
+        { "name": "placeholder", "kind": "text" },
+        {
+          "name": "mode",
+          "kind": "choice",
+          "options": ["single", "multiple", "range"],
+          "default": "single"
+        },
+        { "name": "min", "kind": "text" },
+        { "name": "max", "kind": "text" },
+        { "name": "locale", "kind": "text" },
+        { "name": "clearable", "kind": "boolean", "default": false },
+        { "name": "readOnly", "kind": "boolean", "default": false },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "closeOnSelect", "kind": "boolean" },
+        { "name": "awaitAction", "kind": "boolean", "default": false }
+      ]
+    },
+    {
+      "name": "Form",
+      "container": true,
+      "fields": [
+        {
+          "name": "as",
+          "kind": "choice",
+          "options": ["form", "fieldset"],
+          "default": "form"
+        },
+        {
+          "name": "columns",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "default": 2
+        }
+      ]
+    },
+    {
+      "name": "FormField",
+      "container": true,
+      "fields": [
+        { "name": "label", "kind": "text", "required": true },
+        { "name": "htmlFor", "kind": "text" },
+        { "name": "fullWidth", "kind": "boolean", "default": false },
+        { "name": "required", "kind": "boolean", "default": false }
+      ]
+    },
+    {
+      "name": "Dialog",
+      "container": true,
+      "fields": [
+        { "name": "dismissible", "kind": "boolean", "default": true },
+        { "name": "frame", "kind": "boolean", "default": true },
+        { "name": "anchored", "kind": "boolean", "default": false }
+      ]
+    },
+    { "name": "DialogHeader", "container": true, "fields": [] },
+    { "name": "DialogTitle", "container": true, "fields": [] },
+    { "name": "DialogDescription", "container": true, "fields": [] },
+    { "name": "DialogBody", "container": true, "fields": [] },
+    { "name": "DialogFooter", "container": true, "fields": [] },
+    {
+      "name": "Drawer",
+      "container": true,
+      "fields": [
+        {
+          "name": "side",
+          "kind": "choice",
+          "options": ["left", "right", "top", "bottom"],
+          "default": "right"
+        },
+        {
+          "name": "presentation",
+          "kind": "choice",
+          "options": ["drawer", "page-sheet"],
+          "default": "drawer"
+        },
+        { "name": "width", "kind": "number", "unit": "px", "css": true },
+        { "name": "height", "kind": "number", "unit": "px", "css": true },
+        {
+          "name": "align",
+          "kind": "choice",
+          "options": ["start", "center", "end"]
+        },
+        { "name": "inset", "kind": "number", "unit": "px", "css": true },
+        { "name": "modal", "kind": "boolean", "default": true },
+        { "name": "dismissible", "kind": "boolean", "default": true },
+        { "name": "restoreFocus", "kind": "boolean", "default": true }
+      ]
+    },
+    {
+      "name": "Tabs",
+      "container": false,
+      "fields": [
+        { "name": "aria-label", "kind": "text" },
+        {
+          "name": "orientation",
+          "kind": "choice",
+          "options": ["horizontal", "vertical"],
+          "default": "horizontal"
+        },
+        {
+          "name": "effect",
+          "kind": "choice",
+          "options": ["sparkle", "none"],
+          "default": "sparkle"
+        }
+      ]
+    },
+    { "name": "AppShell", "container": true, "fields": [] },
+    { "name": "PageToolbar", "container": true, "fields": [] },
+    {
+      "name": "PageSearch",
+      "container": false,
+      "fields": [
+        { "name": "aria-label", "kind": "text" },
+        { "name": "placeholder", "kind": "text" },
+        { "name": "disabled", "kind": "boolean", "default": false }
+      ]
+    },
+    { "name": "ListPage", "container": true, "fields": [] },
+    {
+      "name": "DetailPage",
+      "container": true,
+      "fields": [{ "name": "scrollbarLabel", "kind": "text" }]
+    },
+    {
+      "name": "SectionLayout",
+      "container": true,
+      "fields": [
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        {
+          "name": "align",
+          "kind": "choice",
+          "options": ["start", "center"],
+          "default": "center"
+        }
+      ]
+    },
+    { "name": "SectionGroup", "container": true, "fields": [] },
+    {
+      "name": "Section",
+      "container": true,
+      "fields": [
+        { "name": "aria-label", "kind": "text" },
+        {
+          "name": "as",
+          "kind": "choice",
+          "options": ["section", "button"],
+          "default": "section"
+        },
+        { "name": "disabled", "kind": "boolean", "default": false }
+      ]
+    },
+    {
+      "name": "SectionHeading",
+      "container": false,
+      "fields": [
+        {
+          "name": "titleAs",
+          "kind": "choice",
+          "options": ["h1", "h2", "h3", "h4", "h5", "h6"],
+          "default": "h2"
+        },
+        { "name": "titleId", "kind": "text" }
+      ]
+    },
+    {
+      "name": "SectionScrollArea",
+      "container": true,
+      "fields": [
+        { "name": "scrollbarLabel", "kind": "text", "default": "Scroll" },
+        {
+          "name": "scrollbarOffset",
+          "kind": "number",
+          "unit": "px",
+          "signed": true
+        },
+        {
+          "name": "scrollbarSide",
+          "kind": "choice",
+          "options": ["left", "right"],
+          "default": "right"
+        },
+        {
+          "name": "horizontalScrollbarLabel",
+          "kind": "text",
+          "default": "Scroll horizontally"
+        },
+        {
+          "name": "wheelBehavior",
+          "kind": "choice",
+          "options": ["native", "instant"],
+          "default": "native"
+        },
+        { "name": "horizontalScrollbar", "kind": "boolean", "default": false }
+      ]
+    },
+    {
+      "name": "TableSection",
+      "container": true,
+      "fields": [
+        { "name": "aria-label", "kind": "text" },
+        { "name": "fillHeight", "kind": "boolean", "default": false }
+      ]
+    },
+    {
+      "name": "TableScrollArea",
+      "container": true,
+      "fields": [
+        { "name": "scrollbarLabel", "kind": "text", "default": "Scroll" },
+        {
+          "name": "scrollbarOffset",
+          "kind": "number",
+          "unit": "px",
+          "signed": true
+        },
+        {
+          "name": "scrollbarSide",
+          "kind": "choice",
+          "options": ["left", "right"],
+          "default": "right"
+        },
+        {
+          "name": "horizontalScrollbarLabel",
+          "kind": "text",
+          "default": "Scroll horizontally"
+        },
+        {
+          "name": "wheelBehavior",
+          "kind": "choice",
+          "options": ["native", "instant"],
+          "default": "native"
+        },
+        { "name": "horizontalScrollbar", "kind": "boolean", "default": true }
+      ]
+    },
+    {
+      "name": "Table",
+      "container": true,
+      "fields": [
+        { "name": "aria-label", "kind": "text" },
+        { "name": "stickyHeader", "kind": "boolean", "default": true }
+      ]
+    },
+    { "name": "TableCaption", "container": true, "fields": [] },
+    { "name": "TableHeader", "container": true, "fields": [] },
+    { "name": "TableBody", "container": true, "fields": [] },
+    { "name": "TableFooter", "container": true, "fields": [] },
+    { "name": "TableRow", "container": true, "fields": [] },
+    {
+      "name": "TableHead",
+      "container": true,
+      "fields": [
+        {
+          "name": "scope",
+          "kind": "choice",
+          "options": ["col", "row"],
+          "default": "col"
+        }
+      ]
+    },
+    {
+      "name": "TableCell",
+      "container": true,
+      "fields": [
+        {
+          "name": "colSpan",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "default": 1
+        }
+      ]
+    },
+    {
+      "name": "ResourceTable",
+      "container": true,
+      "fields": [{ "name": "label", "kind": "text", "required": true }]
+    },
+    {
+      "name": "ResourceLink",
+      "container": true,
+      "fields": [
+        { "name": "href", "kind": "text", "required": true },
+        {
+          "name": "direction",
+          "kind": "choice",
+          "options": ["right", "up-right"],
+          "default": "right"
+        },
+        { "name": "inactive", "kind": "boolean", "default": false }
+      ]
+    },
+    {
+      "name": "ScrollArea",
+      "container": true,
+      "fields": [
+        { "name": "scrollbarLabel", "kind": "text", "default": "Scroll" },
+        {
+          "name": "scrollbarOffset",
+          "kind": "number",
+          "unit": "px",
+          "signed": true
+        },
+        {
+          "name": "scrollbarSide",
+          "kind": "choice",
+          "options": ["left", "right"],
+          "default": "right"
+        },
+        {
+          "name": "horizontalScrollbarLabel",
+          "kind": "text",
+          "default": "Scroll horizontally"
+        },
+        {
+          "name": "wheelBehavior",
+          "kind": "choice",
+          "options": ["native", "instant"],
+          "default": "native"
+        },
+        { "name": "horizontalScrollbar", "kind": "boolean", "default": false }
+      ]
+    },
+    {
+      "name": "SplitLayout",
+      "container": false,
+      "fields": [
+        { "name": "separatorLabel", "kind": "text" },
+        { "name": "junctionLabel", "kind": "text" }
+      ]
+    },
+    {
+      "name": "Skeleton",
       "container": false,
       "fields": [
         {
           "name": "variant",
           "kind": "choice",
-          "options": ["default", "solid", "outline", "toolbar"]
+          "options": ["text", "rect", "circle"],
+          "default": "text"
         },
-        { "name": "disabled", "kind": "boolean" }
+        { "name": "width", "kind": "number", "unit": "px", "css": true },
+        { "name": "height", "kind": "number", "unit": "px", "css": true },
+        { "name": "animated", "kind": "boolean", "default": true }
       ]
     },
-    { "name": "Section", "container": true, "fields": [] }
+    {
+      "name": "Progress",
+      "container": false,
+      "fields": [
+        { "name": "aria-label", "kind": "text" },
+        {
+          "name": "variant",
+          "kind": "choice",
+          "options": ["default", "bordered"],
+          "default": "default"
+        },
+        { "name": "animated", "kind": "boolean", "default": true }
+      ]
+    }
   ],
   "presets": [
-    { "name": "Text", "template": "<{tag}>Text</{tag}>" },
-    { "name": "Stack", "template": "<{tag} gap={8}></{tag}>" },
-    { "name": "Box", "template": "<{tag} padding={12}></{tag}>" },
-    { "name": "Grid", "template": "<{tag} columns={2} gap={8}></{tag}>" },
+    {
+      "name": "Text",
+      "template": "<{tag}>Text</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Text",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Button",
+        "LinkButton",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogTitle",
+        "DialogDescription",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableCaption",
+        "TableHead",
+        "TableCell",
+        "ResourceLink",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "Stack",
+      "template": "<{tag} gap={8}></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "Box",
+      "template": "<{tag} padding={12}></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "Grid",
+      "template": "<{tag} columns={2} gap={8}></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
     { "name": "GridItem", "template": "<{tag}></{tag}>", "parents": ["Grid"] },
-    { "name": "Divider", "template": "<{tag} />" },
+    {
+      "name": "Divider",
+      "template": "<{tag} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
     { "name": "Spacer", "template": "<{tag} />", "parents": ["Stack"] },
-    { "name": "Button", "template": "<{tag} type=\"button\">Button</{tag}>" },
-    { "name": "Layer", "template": "<{tag} height={120}></{tag}>" },
+    {
+      "name": "Button",
+      "template": "<{tag} type=\"button\">Button</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "Layer",
+      "template": "<{tag} height={120}></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
     {
       "name": "LayerItem",
       "template": "<{tag} anchor=\"top-right\" padding={8}></{tag}>",
       "parents": ["Layer"]
     },
-    { "name": "AspectRatio", "template": "<{tag} ratio=\"16 / 9\"></{tag}>" },
-    { "name": "Image", "template": "<{tag} alt=\"\" width={96} height={96} />" }
+    {
+      "name": "AspectRatio",
+      "template": "<{tag} ratio=\"16 / 9\"></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "Image",
+      "template": "<{tag} alt=\"\" width={96} height={96} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "Icon",
+      "template": "<{tag} name=\"add\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Text",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Button",
+        "LinkButton",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogTitle",
+        "DialogDescription",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableCaption",
+        "TableHead",
+        "TableCell",
+        "ResourceLink",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "Container",
+      "template": "<{tag} maxWidth={720}></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "LinkButton",
+      "template": "<{tag} href=\"#\">Link</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Text",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "Checkbox",
+      "template": "<{tag} aria-label=\"Option\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "Radio",
+      "template": "<{tag} aria-label=\"Option\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "Switch",
+      "template": "<{tag} label=\"Setting\" checked={false} onChange={() => {}} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "SegmentedControl",
+      "template": "<{tag} label=\"View\" value=\"one\" options={[{ value: \"one\", label: \"One\" }, { value: \"two\", label: \"Two\" }]} onChange={() => {}} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "ValueMenu",
+      "template": "<{tag} label=\"Option\" value=\"one\" options={[{ value: \"one\", label: \"One\" }, { value: \"two\", label: \"Two\" }]} choose={() => {}} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "DatePicker",
+      "template": "<{tag} label=\"Date\" placeholder=\"Choose a date\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "Form",
+      "template": "<{tag} columns={2}></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "FormField",
+      "template": "<{tag} label=\"Label\"><input aria-label=\"Label\" /></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "Dialog",
+      "template": "<{tag} open={false} onClose={() => {}}></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "DialogHeader",
+      "template": "<{tag}></{tag}>",
+      "parents": ["Dialog"]
+    },
+    {
+      "name": "DialogTitle",
+      "template": "<{tag}>Title</{tag}>",
+      "parents": ["Dialog", "DialogHeader", "DialogBody"]
+    },
+    {
+      "name": "DialogDescription",
+      "template": "<{tag}>Description</{tag}>",
+      "parents": ["Dialog", "DialogHeader", "DialogBody"]
+    },
+    {
+      "name": "DialogBody",
+      "template": "<{tag}></{tag}>",
+      "parents": ["Dialog"]
+    },
+    {
+      "name": "DialogFooter",
+      "template": "<{tag}></{tag}>",
+      "parents": ["Dialog"]
+    },
+    {
+      "name": "Drawer",
+      "template": "<{tag} open={false} onClose={() => {}}></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "Tabs",
+      "template": "<{tag} aria-label=\"Views\" value=\"one\" items={[{ id: \"one\", label: \"One\" }, { id: \"two\", label: \"Two\" }]} onValueChange={() => {}} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "AppShell",
+      "template": "<{tag}></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "PageToolbar",
+      "template": "<{tag}>Title</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "PageSearch",
+      "template": "<{tag} aria-label=\"Search\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "ListPage",
+      "template": "<{tag}></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "DetailPage",
+      "template": "<{tag}></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "SectionLayout",
+      "template": "<{tag}></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "SectionGroup",
+      "template": "<{tag}></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "Section",
+      "template": "<{tag} aria-label=\"Section\"></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "SectionGroup",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "SectionHeading",
+      "template": "<{tag} title=\"Section\" />",
+      "parents": ["Section", "TableSection"]
+    },
+    {
+      "name": "SectionScrollArea",
+      "template": "<{tag} scrollbarLabel=\"Scroll section\">Content</{tag}>",
+      "parents": ["Section"]
+    },
+    {
+      "name": "TableSection",
+      "template": "<{tag} aria-label=\"Records\"></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "SectionGroup",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "TableScrollArea",
+      "template": "<{tag} scrollbarLabel=\"Scroll records\">{null}</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableSection",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "Table",
+      "template": "<{tag} aria-label=\"Records\"></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableSection",
+        "TableScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "TableCaption",
+      "template": "<{tag}>Records</{tag}>",
+      "parents": ["Table"]
+    },
+    {
+      "name": "TableHeader",
+      "template": "<{tag}></{tag}>",
+      "parents": ["Table"]
+    },
+    {
+      "name": "TableBody",
+      "template": "<{tag}></{tag}>",
+      "parents": ["Table"]
+    },
+    {
+      "name": "TableFooter",
+      "template": "<{tag}></{tag}>",
+      "parents": ["Table"]
+    },
+    {
+      "name": "TableRow",
+      "template": "<{tag}></{tag}>",
+      "parents": ["TableHeader", "TableBody", "TableFooter", "ResourceTable"]
+    },
+    {
+      "name": "TableHead",
+      "template": "<{tag}>Name</{tag}>",
+      "parents": ["TableRow"]
+    },
+    {
+      "name": "TableCell",
+      "template": "<{tag}>Value</{tag}>",
+      "parents": ["TableRow"]
+    },
+    {
+      "name": "ResourceTable",
+      "template": "<{tag} label=\"Records\" columns={[{ key: \"name\", header: \"Name\", width: 200, grow: true }]}></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "ResourceLink",
+      "template": "<{tag} href=\"#\">Record</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "ScrollArea",
+      "template": "<{tag} scrollbarLabel=\"Scroll content\">Content</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "SplitLayout",
+      "template": "<{tag} node={{ kind: \"pane\", id: \"main\" }} renderPane={(id) => id} onResize={() => {}} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "Skeleton",
+      "template": "<{tag} width=\"60%\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Button",
+        "LinkButton",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogTitle",
+        "DialogDescription",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableCaption",
+        "TableHead",
+        "TableCell",
+        "ResourceLink",
+        "ScrollArea"
+      ]
+    },
+    {
+      "name": "Progress",
+      "template": "<{tag} aria-label=\"Progress\" value={40} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    }
   ]
 }

@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,10 +35,9 @@ try {
   );
   assert(archive.files.some(({ path }) => path === "dist/index.d.ts"));
   assert(archive.files.some(({ path }) => path === "dist/style.css"));
-  assert(
-    !archive.files.some(
-      ({ path }) => path.startsWith("apps/") || path.startsWith("tooling/"),
-    ),
+  assert.deepEqual(
+    archive.files.filter(({ path }) => /(^|\/)(apps|tooling)\//.test(path)),
+    [],
   );
   assert(archive.files.some(({ path }) => path === "src/index.ts"));
   await writeFile(
@@ -73,7 +80,11 @@ try {
   await writeFile(
     join(temporary, "main.tsx"),
     `
-    import { Stack, Text, Layer, LayerItem, Grid, GridItem, Box, Spacer, Divider, Image, AspectRatio } from "@lesomnus/nox";
+    import { Stack, Text, Layer, LayerItem, Grid, GridItem, Box, Spacer, Divider, Image, AspectRatio, Icon, Container, themeTokens, type StackProps, type IconName } from "@lesomnus/nox";
+    const responsive: StackProps = {direction:"row", width:"fill", below:[{width:480, direction:"column"}]};
+    // @ts-expect-error Unknown names are rejected through the published types.
+    const unknownIcon: IconName = "missing";
+    void responsive; void unknownIcon; void Icon; void Container; void themeTokens.space.sm;
     const profile = <Stack gap="md"><Grid columns={2}><GridItem><Text>Title</Text></GridItem><Box /></Grid><Spacer/><Divider/><Layer><AspectRatio ratio="16 / 9"><Image alt="" /></AspectRatio><LayerItem anchor="top-left"/></Layer></Stack>;
     import { AddIcon } from "@lesomnus/nox/icons/semantic";
     import { PlusIcon } from "@lesomnus/nox/icons";
@@ -355,6 +366,83 @@ try {
   );
   run(process.execPath, ["node_modules/typescript/bin/tsc", "--noEmit"]);
   console.log("PASS packed dist: NodeNext types; Monaco remains optional");
+
+  // The screens a designer edits are plain TSX. Build them in an app that has
+  // only the packed library, React and a bundler.
+  const names = ["profile", "search-list", "detail", "settings", "gallery"];
+  const dependencies = await readdir(join(temporary, "node_modules/@lesomnus"));
+  assert.deepEqual(dependencies, ["nox"]);
+  await mkdir(join(temporary, "screens"));
+  for (const name of names)
+    await cp(
+      join(root, "apps/studio/fixtures", `${name}.tsx`),
+      join(temporary, "screens", `${name}.tsx`),
+    );
+  await writeFile(
+    join(temporary, "main.tsx"),
+    `
+    import { createRoot } from "react-dom/client";
+    import "@lesomnus/nox/styles.css";
+    ${names.map((name, i) => `import Screen${i} from "./screens/${name}.js";`).join("\n")}
+    createRoot(document.getElementById("root")!).render(<>${names.map((_, i) => `<Screen${i} />`).join("")}</>);
+  `,
+  );
+  const vite = "node_modules/vite/bin/vite.js";
+  const output = async (directory) => {
+    const files = await readdir(join(temporary, directory), {
+      recursive: true,
+    });
+    const scripts = files.filter((file) => /\.m?js$/.test(file));
+    assert(scripts.length > 0);
+    const code = await Promise.all(
+      scripts.map((file) => readFile(join(temporary, directory, file), "utf8")),
+    );
+    return code.join("\n");
+  };
+  // Component ids exist only in the catalog, and node ids only in Studio.
+  const editorCode = /nox\.(stack|preset|button)\b|data-nox-node|__nox\b/;
+  run(process.execPath, ["node_modules/typescript/bin/tsc", "--noEmit"]);
+  run(process.execPath, [vite, "build", "--outDir", "screens-dist"]);
+  assert.equal((await output("screens-dist")).match(editorCode), null);
+  console.log(`PASS packed screens: ${names.join(", ")} build without Studio`);
+
+  await writeFile(
+    join(temporary, "single.config.mjs"),
+    `
+    import { defineConfig, defaultClientConditions } from "vite";
+    export default defineConfig({
+      resolve: { conditions: [...defaultClientConditions] },
+      build: {
+        lib: { entry: "single.js", formats: ["es"], fileName: "single" },
+        rollupOptions: { external: /^react/ },
+      },
+    });
+  `,
+  );
+  const single = async (name) => {
+    await writeFile(
+      join(temporary, "single.js"),
+      `export { ${name} } from "@lesomnus/nox";`,
+    );
+    run(process.execPath, [
+      vite,
+      "build",
+      "--config",
+      "single.config.mjs",
+      "--outDir",
+      "single-dist",
+    ]);
+    return output("single-dist");
+  };
+  // Any import keeps a few component factories that bundlers cannot prove
+  // unused. Compare with a constant to measure what the primitive itself adds.
+  const constant = await single("spacing");
+  const stack = await single("Stack");
+  assert.equal(stack.match(editorCode), null);
+  assert(stack.includes("ResizeObserver"));
+  const added = stack.length - constant.length;
+  assert(added < 12_000, `Importing Stack adds ${added} characters`);
+  console.log(`PASS packed Stack alone: adds ${added} characters`);
 } finally {
   await rm(temporary, { recursive: true, force: true });
 }

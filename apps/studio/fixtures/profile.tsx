@@ -7,6 +7,7 @@ export default function Profile() {
   return (
     <Stack
       width={420}
+      maxWidth="100%"
       gap={16}
       padding={24}
       radius={20}
