@@ -123,6 +123,13 @@ const REST_MS = 100;
 /** …or if the last one was sent so long ago, for whoever watches in another window. */
 const WATCHED_MS = 700;
 const LEASE_MS = 60_000;
+/** Why a delegated lease goes back to the session that had it before. */
+const RETURNED: readonly string[] = [
+  "task_ended",
+  "released",
+  "expired",
+  "session_closed",
+];
 const MODEL_LIMIT = 30;
 const interrupted = () =>
   new StudioError(
@@ -1074,6 +1081,17 @@ export class EditSession {
       this.grants = this.grants.map((g) =>
         g.document === document ? { document, token } : g,
       );
+      // A file that was handed to an agent comes back once its task ends. Without an edit that
+      // needs it here, nobody else should have to wait until the lease expires.
+      if (
+        RETURNED.includes(message.data.reason) &&
+        !this.waiting &&
+        !this.locked
+      )
+        this.client
+          .call("lease.release", { leases: [{ document, token }] })
+          // It is gone already, or somebody handed it over again.
+          .catch(() => {});
     }
     this.interrupt();
     if (!this.client.state!.documents[this.document]) {
