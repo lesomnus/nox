@@ -104,6 +104,8 @@ export type Gesture = {
       quiet?: boolean;
     },
   ): void;
+  /** The pointer moves and the position stays the same, so it does not rest. */
+  touch(): void;
   /** Saves the last position. */
   commit(): Promise<EditResult>;
   /** Restores the content from before the gesture. */
@@ -130,6 +132,10 @@ type Shown = { revision: string; model: Model; diagnostics: Diagnostic[] };
 const REST_MS = 150;
 /** A page that is slow gets its positions late, which is no rest. */
 const SLOW_MS = 400;
+/** The least time to wait for another position. */
+const CHECK_MS = 50;
+/** After this long it is a rest on any machine. */
+const SURE_MS = 1000;
 const LEASE_MS = 60_000;
 const MODEL_LIMIT = 30;
 const interrupted = () =>
@@ -408,7 +414,9 @@ export class EditSession {
     let commands = new Map<string, NodeCommand>();
     let dirty = false;
     let moved = 0;
-    /** How long the pointer has to rest. */
+    /** The pointer rested for long enough, and nothing kept the page from hearing of it. */
+    let calm = false;
+    /** How long that is. */
     let rest = REST_MS;
     /** What the last position that the server got had beyond what the page draws. */
     let sent = "[]";
@@ -421,6 +429,15 @@ export class EditSession {
       if (told) return;
       told = true;
       this.notify();
+    };
+    const touch = () => {
+      const now = performance.now();
+      if (now - moved < SLOW_MS) {
+        const usual = Math.min(3 * (now - moved), SLOW_MS);
+        rest = Math.max(REST_MS, (3 * rest + usual) / 4);
+      }
+      moved = now;
+      calm = false;
     };
     const update: Gesture["update"] = (command, { quiet = false } = {}) => {
       if (ending) return;
@@ -436,12 +453,7 @@ export class EditSession {
         commands.set(key, next);
       });
       dirty = true;
-      const now = performance.now();
-      if (now - moved < SLOW_MS) {
-        const usual = Math.min(3 * (now - moved), SLOW_MS);
-        rest = Math.max(REST_MS, (3 * rest + usual) / 4);
-      }
-      moved = now;
+      touch();
       pending.commands = [...commands.values()];
       pending.result = undefined;
       // The screen may have caught up with the position before this one.
@@ -462,7 +474,9 @@ export class EditSession {
     const hold = () => {
       if (!drawn || ending || beyondDrawing(pending.commands) !== sent)
         return 0;
-      return moved + rest - performance.now();
+      const rested = performance.now() - moved;
+      if (calm || rested > SURE_MS) return 0;
+      return Math.max(CHECK_MS, rest - rested);
     };
     const gesture = {
       pending,
@@ -488,9 +502,9 @@ export class EditSession {
             const due = performance.now() + wait;
             const timer = dirty
               ? setTimeout(() => {
-                  // The page was busy, so the next position may be waiting behind this.
-                  if (wait && performance.now() - due > 30)
-                    moved = performance.now();
+                  // If the page was busy, the next position may be waiting behind this.
+                  const now = performance.now();
+                  calm = now - due < CHECK_MS / 2 && now - moved >= wait;
                   resolve();
                 }, wait)
               : undefined;
@@ -509,6 +523,7 @@ export class EditSession {
     };
     return {
       update,
+      touch,
       shown: () => !dirty && !this.pending.includes(pending),
       commit: async () => {
         end("commit");

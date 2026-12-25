@@ -1073,6 +1073,7 @@ function abandon(gesture: { cancel(): Promise<void> }) {
 }
 
 export type PropsDrag = {
+  touch(): void;
   /** Show these values, which replace the earlier ones of this drag. */
   update(values: Record<string, Value>): void;
   commit(): Promise<boolean>;
@@ -1093,6 +1094,7 @@ export function dragProps(id: string, summary?: string): PropsDrag {
 /** A drag that nobody may do now. */
 const still = {
   update() {},
+  touch() {},
   commit: async () => false,
   cancel() {},
   started: () => false,
@@ -1119,6 +1121,11 @@ export function dragEdit(summary?: string, live = false) {
         { quiet },
       );
       if (live) drawLive();
+    },
+    /** The same arrangement, with what is dragged elsewhere under the pointer. */
+    touch() {
+      gesture?.touch();
+      drawLive();
     },
     commit: () =>
       gesture ? finish(gesture.commit(), before) : Promise.resolve(true),

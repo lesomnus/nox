@@ -47,7 +47,7 @@ The page imports the screen from `@screen`. While someone edits, that module is 
    onEscape: gesture.cancel();
    ```
 
-   `update` takes the position relative to the **start** of the gesture, with the IDs from the start. Call it as often as the pointer moves; positions that arrive faster than the server answers are skipped. With `drawn: true`, for a caller that draws the overlay itself, versions of the screen are made less often while the pointer moves. An open gesture holds the lease, so do not leave one open while nothing moves.
+   `update` takes the position relative to the **start** of the gesture, with the IDs from the start. Call it as often as the pointer moves; positions that arrive faster than the server answers are skipped. With `drawn: true`, for a caller that draws the overlay itself, the server gets a position only when the pointer rests or lets go. Then `update(command, { quiet: true })` does not tell the listeners of each position either, and `drawnNow()` returns what to draw. Call `touch` when the pointer moves without a new position. An open gesture holds the lease, so do not leave one open while nothing moves.
 
 6. **Keep the selection.** Node IDs are positions in one revision. `edit.resolve(id, from, to)` gives the ID in another revision, or null if the node is gone. `edit.connects(from, to)` is false if somebody else made the change. Edits also return `nodes`.
 

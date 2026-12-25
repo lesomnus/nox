@@ -124,13 +124,15 @@ let moved = 0;
 /** Something else than the drag may have changed the page since. */
 let disturbed = false;
 let resting = false;
-/** A drag rests for this long before the whole page is measured. */
+/** A drag rests for this long before the whole page is measured. Slow ones rest for longer. */
 const REST_MS = 100;
+const SLOW_MS = 400;
+let pause = REST_MS;
 function rest() {
   if (resting) return;
   resting = true;
   const wait = () => {
-    const left = moved + REST_MS - performance.now();
+    const left = moved + pause - performance.now();
     if (left > 0) return void setTimeout(wait, left);
     resting = false;
     if (isLive()) report();
@@ -158,7 +160,13 @@ function follow({ plans, serial, watch }: Live) {
   undraw();
   slot = drawLive(plan, disturbed);
   disturbed = false;
-  moved = performance.now();
+  const now = performance.now();
+  if (now - moved < SLOW_MS)
+    pause = Math.max(
+      REST_MS,
+      (3 * pause + Math.min(3 * (now - moved), SLOW_MS)) / 4,
+    );
+  moved = now;
   // Studio no longer has the last snapshot, so the next one is news in any case.
   last = undefined;
   const ids = new Set(plan.commands.map((c) => c.id));

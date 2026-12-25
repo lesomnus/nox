@@ -58,7 +58,6 @@ import {
   carry,
   clearPreview,
   draw,
-  drawLive,
   putDown,
   isToken,
   nearestToken,
@@ -634,7 +633,7 @@ function move(press: Press, layer: Layer) {
         shown = commands;
         // The same gesture goes back to where it started, so it stays one step.
         drag.update(commands.length ? commands : stays(layer.id));
-      } else drawLive();
+      } else drag.touch();
       const { beside } = aim;
       dragging({
         kind: "move",
