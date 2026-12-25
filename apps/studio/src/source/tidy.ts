@@ -53,6 +53,27 @@ const isNumber = (node: ts.Expression) =>
     ts.isNumericLiteral(node.operand));
 const isString = (node: ts.Node | undefined): node is ts.StringLiteral =>
   !!node && ts.isStringLiteral(node);
+/** A name, or a property of one. */
+const isPath = (node: ts.Expression): boolean =>
+  ts.isIdentifier(node) ||
+  (ts.isPropertyAccessExpression(node) &&
+    !node.questionDotToken &&
+    isPath(node.expression));
+/** Something that Prettier would never break. */
+const isShort = (node: ts.Expression): boolean =>
+  isPath(node) ||
+  isNumber(node) ||
+  ts.isStringLiteral(node) ||
+  node.kind === ts.SyntaxKind.TrueKeyword ||
+  node.kind === ts.SyntaxKind.FalseKeyword ||
+  node.kind === ts.SyntaxKind.NullKeyword ||
+  (ts.isPrefixUnaryExpression(node) &&
+    node.operator === ts.SyntaxKind.ExclamationToken &&
+    isPath(node.operand)) ||
+  (ts.isArrowFunction(node) &&
+    !ts.isBlock(node.body) &&
+    !ts.isArrowFunction(node.body) &&
+    isShort(node.body));
 const exprOf = (node: ts.JsxChild) =>
   ts.isJsxExpression(node) ? node.expression : undefined;
 
@@ -291,7 +312,62 @@ export function tidier(
     };
   }
 
+  /** A handler that is one call, which can go below its parameters and have its arguments below. */
+  function handler(attr: ts.JsxAttributeLike): Printed | undefined {
+    const init = ts.isJsxAttribute(attr) ? attr.initializer : undefined;
+    const expr = init && ts.isJsxExpression(init) ? init.expression : undefined;
+    if (!expr || !ts.isArrowFunction(expr)) return;
+    const { body, equalsGreaterThanToken: arrow } = expr;
+    if (!ts.isCallExpression(body) || body.questionDotToken) return;
+    const { expression: callee, arguments: args } = body;
+    const head = source.slice(attr.getStart(ast), arrow.end);
+    const called = source.slice(callee.getStart(ast), callee.end);
+    const parts = args.map((arg) => arg.getText(ast));
+    const between = [
+      source.slice(arrow.end, body.getStart(ast)),
+      source.slice(body.end, init!.end - 1),
+      source
+        .slice(callee.end, args[0]?.getStart(ast) ?? body.end)
+        .replace("(", ""),
+      ...args.map((arg, i) =>
+        source.slice(arg.end, args[i + 1]?.getStart(ast) ?? body.end - 1),
+      ),
+    ];
+    if (
+      [head, called, ...parts].some(hasBreak) ||
+      // Comments and types keep their place.
+      between.some((text, i) =>
+        i === 2 && !args.length ? text.trim() !== ")" : !/^[\s,]*$/.test(text),
+      ) ||
+      !isPath(callee) ||
+      !args.every(isShort)
+    )
+      return;
+    const call = `${called}(${parts.join(", ")})`;
+    return {
+      flat: `${head} ${call}}`,
+      broken(indent) {
+        const inner = indent + style.step(indent);
+        const deeper = inner + style.step(inner);
+        const text =
+          !args.length || columns(inner + call) <= width
+            ? call
+            : [
+                `${called}(`,
+                ...parts.map(
+                  (part, i) =>
+                    deeper + part + (i < parts.length - 1 ? "," : style.last),
+                ),
+                `${inner})`,
+              ].join(newline);
+        return `${head}${newline}${inner}${text}${newline}${indent}}`;
+      },
+    };
+  }
+
   function attribute(attr: ts.JsxAttributeLike, visits: Visits): Printed {
+    const handled = handler(attr);
+    if (handled) return handled;
     const held = heldBy(attr);
     if (held?.alone || held?.condition) {
       const { element: node } = held;

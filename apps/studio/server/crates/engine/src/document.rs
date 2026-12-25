@@ -845,14 +845,20 @@ impl<'a> Document<'a> {
         &self,
         action: &Action,
     ) -> Result<(Edited, Option<Document<'a>>), EditError> {
-        let mut edited = self.edit(action)?;
+        let edited = self.edit(action)?;
         if edited.source == self.source {
             return Ok((edited, None));
         }
+        let (edited, after) = self.arranged(edited);
+        Ok((edited, Some(after)))
+    }
+
+    /// Lays out what an edit changed, the way it was laid out before.
+    pub fn arranged(&self, mut edited: Edited) -> (Edited, Document<'a>) {
         let read = |source: String| Document::new(source, &self.model.file, self.catalog);
         let mut after = read(edited.source.clone());
         if after.parsed.broken {
-            return Ok((edited, Some(after)));
+            return (edited, after);
         }
         // An element keeps its number, and `starts` are the places right after the edit.
         let starts = after.tidy().starts();
@@ -866,7 +872,7 @@ impl<'a> Document<'a> {
             );
         }
         if edited.touched.is_empty() && edited.fresh.is_none() {
-            return Ok((edited, Some(after)));
+            return (edited, after);
         }
         // Elements are followed by their number, because layout never changes their order.
         let old = self.tidy();
@@ -906,7 +912,7 @@ impl<'a> Document<'a> {
             let laid = after.tidy().starts();
             edited.lay(after.source.to_string(), starts, laid);
         }
-        Ok((edited, Some(after)))
+        (edited, after)
     }
 
     fn tidy(&self) -> Tidy<'_> {

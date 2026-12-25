@@ -20,7 +20,11 @@ pub fn scalar(literal: &Literal) -> Option<Value> {
         Literal::Boolean(value) => Some(Value::Boolean(*value)),
         Literal::Number(value) => Some(Value::Number(*value)),
         Literal::Text(value) => Some(Value::Text(value.clone())),
-        Literal::List(_) | Literal::Object(_) | Literal::Template | Literal::Other => None,
+        Literal::List(_)
+        | Literal::Object(_)
+        | Literal::Template
+        | Literal::Handler(_)
+        | Literal::Other => None,
     }
 }
 

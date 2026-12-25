@@ -8,8 +8,8 @@ use crate::edit::{
     Change, after_on_line, apply, before_on_line, indent_of, newline, reindent, starts_line,
 };
 use crate::parse::{
-    Attribute, Branch, Child, Conditional, Context, Element, Held, Initializer, Literal, Member,
-    Parsed, Range,
+    Attribute, Branch, Child, Conditional, Context, Element, Handler, Held, Initializer, Literal,
+    Member, Parsed, Range,
 };
 use crate::print::is_space;
 use crate::style::Style;
@@ -295,7 +295,80 @@ impl<'t> Tidy<'t> {
                 broken: Box::new(move |indent| format!("{name}{}}}", (value.broken)(indent))),
             };
         }
+        if let Attribute::Named {
+            range,
+            value: Some((outer, Initializer::Expression(_, Literal::Handler(handler)))),
+            ..
+        } = attribute
+            && let Some(printed) = self.handler(*range, *outer, handler)
+        {
+            return printed;
+        }
         self.whole(attribute.range())
+    }
+
+    /// A handler that is one call, which can go below its parameters and have its arguments below.
+    fn handler(&self, attribute: Range, outer: Range, it: &Handler) -> Option<Printed<'_>> {
+        let source = self.source;
+        let text = |start, end| Range { start, end }.of(source);
+        let head = text(attribute.start, it.call.start).trim_end_matches(is_space);
+        let called = it.callee.of(source);
+        let parts: Vec<&str> = it.args.iter().map(|arg| arg.of(source)).collect();
+        let is_gap = |text: &str| text.chars().all(|c| c == ',' || is_space(c));
+        // Comments keep their place.
+        let mut end = it.callee.end;
+        let mut gaps = Vec::new();
+        for arg in &it.args {
+            gaps.push(text(end, arg.start));
+            end = arg.end;
+        }
+        gaps.push(text(end, it.call.end));
+        let last = gaps.len() - 1;
+        let is_plain = (gaps.iter().enumerate()).all(|(index, gap)| {
+            let gap = if index == 0 {
+                gap.trim_start_matches(is_space).strip_prefix('(')
+            } else {
+                Some(*gap)
+            };
+            let gap = gap.and_then(|gap| {
+                if index == last {
+                    gap.strip_suffix(')')
+                } else {
+                    Some(gap)
+                }
+            });
+            gap.is_some_and(is_gap)
+        });
+        if !head.ends_with("=>")
+            || !is_plain
+            || !is_gap(text(it.call.end, outer.end - 1))
+            || [head, called]
+                .iter()
+                .chain(&parts)
+                .any(|part| has_break(part))
+        {
+            return None;
+        }
+        let call = format!("{called}({})", parts.join(", "));
+        let flat = Some(format!("{head} {call}}}"));
+        let newline = newline(source);
+        let style = &self.style;
+        let broken = move |indent: &str| {
+            let inner = format!("{indent}{}", style.step(indent));
+            if parts.is_empty() || style.columns(&inner) + style.columns(&call) <= style.width {
+                return format!("{head}{newline}{inner}{call}{newline}{indent}}}");
+            }
+            let deeper = format!("{inner}{}", style.step(&inner));
+            let args = parts.join(&format!(",{newline}{deeper}"));
+            format!(
+                "{head}{newline}{inner}{called}({newline}{deeper}{args}{}{newline}{inner}){newline}{indent}}}",
+                style.last
+            )
+        };
+        Some(Printed {
+            flat,
+            broken: Box::new(broken),
+        })
     }
 
     /// The opening tag, or nothing if it has comments. `after` are the columns that follow.

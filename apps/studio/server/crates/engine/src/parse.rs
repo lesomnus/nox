@@ -316,7 +316,16 @@ pub enum Literal {
     List(Vec<(Range, Literal)>),
     Object(Vec<Member>),
     Template,
+    Handler(Handler),
     Other,
+}
+
+/// A function that is one call of a name, with arguments that never break.
+#[derive(Debug)]
+pub struct Handler {
+    pub call: Range,
+    pub callee: Range,
+    pub args: Vec<Range>,
 }
 
 /// A member of an object literal.
@@ -883,12 +892,63 @@ fn literal(expression: &Expression) -> Literal {
             }
         }
         Expression::TemplateLiteral(_) => Literal::Template,
+        Expression::ArrowFunctionExpression(it) => {
+            handler(it).map_or(Literal::Other, Literal::Handler)
+        }
         // A lone surrogate cannot be stored in a UTF-8 file.
         Expression::StringLiteral(it) => match it.value.as_str() {
             Some(text) => Literal::Text(text.into()),
             None => Literal::Other,
         },
         _ => Literal::Other,
+    }
+}
+
+fn handler(function: &ArrowFunctionExpression) -> Option<Handler> {
+    let Expression::CallExpression(call) = function.body.as_expression()? else {
+        return None;
+    };
+    let is_plain = !call.optional && call.type_arguments.is_none() && is_path(&call.callee);
+    let args: Option<Vec<Range>> = (call.arguments.iter())
+        .map(|arg| {
+            let arg = arg.as_expression().filter(|arg| is_short(arg))?;
+            Some(arg.span().into())
+        })
+        .collect();
+    Some(Handler {
+        call: call.span.into(),
+        callee: call.callee.span().into(),
+        args: args.filter(|_| is_plain)?,
+    })
+}
+
+/// A name, or a property of one.
+fn is_path(expression: &Expression) -> bool {
+    match expression {
+        Expression::Identifier(_) => true,
+        Expression::StaticMemberExpression(it) => !it.optional && is_path(&it.object),
+        _ => false,
+    }
+}
+
+/// Something that Prettier would never break.
+fn is_short(expression: &Expression) -> bool {
+    match expression {
+        Expression::BooleanLiteral(_)
+        | Expression::NullLiteral(_)
+        | Expression::NumericLiteral(_)
+        | Expression::StringLiteral(_) => true,
+        Expression::UnaryExpression(it) => match it.operator {
+            UnaryOperator::UnaryNegation => {
+                matches!(it.argument, Expression::NumericLiteral(_))
+            }
+            UnaryOperator::LogicalNot => is_path(&it.argument),
+            _ => false,
+        },
+        Expression::ArrowFunctionExpression(it) => it.body.as_expression().is_some_and(|body| {
+            !matches!(body, Expression::ArrowFunctionExpression(_)) && is_short(body)
+        }),
+        _ => is_path(expression),
     }
 }
 

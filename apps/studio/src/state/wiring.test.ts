@@ -116,6 +116,39 @@ describe("connecting controls", () => {
     ]);
   });
 
+  it("reads a call that is too long for one line", () => {
+    const { layers, named } = controls;
+    const button = named("Button");
+    const doing = (code: string) =>
+      interactionOf(
+        { ...button, opening: `<Button onClick={${code}}>` },
+        layers,
+        [{ name: "on", setter: "setOn" }] as never,
+      );
+    for (const [open, close] of [
+      ["", ""],
+      ["\n  ", ",\n"],
+    ]) {
+      const call = (name: string, arg: string) =>
+        doing(`() =>${open || " "}${name}(${open}${arg}${close})`);
+      expect(call("window.location.assign", `"/it's"`)).toEqual({
+        kind: "navigate",
+        href: "/it's",
+      });
+      expect(call("window.location.assign", `'/?a="1"\\'\\\\'`)).toEqual({
+        kind: "navigate",
+        href: `/?a="1"'\\`,
+      });
+      expect(call("setOn", "(value) => !value")).toEqual({
+        kind: "toggle",
+        state: "on",
+      });
+    }
+    expect(doing(`() => window.location.assign("/" + "a")`).kind).toBe(
+      "custom",
+    );
+  });
+
   it("checks an address", () => {
     for (const good of ["/a", "?q=1", "https://a.b/c:d", "mailto:a@b.c"])
       expect(hrefProblem(good), good).toBeUndefined();
@@ -123,6 +156,9 @@ describe("connecting controls", () => {
       expect(hrefProblem(bad), bad).toBeTruthy();
     expect(navigate(controls.named("Button"), "/a").lines).toEqual([
       `<Button onClick={() => window.location.assign("/a")}>`,
+    ]);
+    expect(navigate(controls.named("Button"), `/?a="1"`).lines).toEqual([
+      `<Button onClick={() => window.location.assign('/?a="1"')}>`,
     ]);
   });
 });

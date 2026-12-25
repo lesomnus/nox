@@ -13,7 +13,8 @@
     "controls": "import { Button, Dialog, Stack, Switch, Text } from \"@lesomnus/nox\";\n\nexport default function Settings() {\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Digest\" checked={false} onChange={() => {}} />\n      <Button type=\"button\">Details</Button>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
     "connected": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nexport function Page({ save }: { save: () => void }) {\n  const [on, setOn] = useState(false);\n  const [open, setOpen] = useState(false);\n  return (\n    <Stack>\n      <Switch label=\"On\" checked={on} onChange={setOn} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Button onClick={save}>Save</Button>\n      <Button\n        type=\"button\"\n        onClick={() => {}}\n      >\n        Idle\n      </Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n    </Stack>\n  );\n}\n",
     "shapes": "import { Stack, Switch } from \"@lesomnus/nox\";\n\nexport const Arrow = () => <Switch label=\"A\" checked={false} onChange={() => {}} />;\n\nexport function List({ all }: { all: string[] }) {\n  return (\n    <Stack>\n      {all.map((name) => (\n        <Switch key={name} label={name} checked={false} onChange={() => {}} />\n      ))}\n    </Stack>\n  );\n}\n\nconst row = <Switch label=\"B\" checked={false} onChange={() => {}} />;\n\nexport class Old {\n  render() {\n    return <Switch label=\"C\" checked={false} onChange={() => {}} />;\n  }\n}\n",
-    "tabs": "import * as React from 'react'\nimport { Switch } from '@lesomnus/nox'\n\nexport function A() {\n\tconst id = React.useId()\n\treturn <Switch label='A' checked={false} onChange={(_) => {}} />\n}\n"
+    "tabs": "import * as React from 'react'\nimport { Switch } from '@lesomnus/nox'\n\nexport function A() {\n\tconst id = React.useId()\n\treturn <Switch label='A' checked={false} onChange={(_) => {}} />\n}\n",
+    "wide": "import {\n  Button,\n  Dialog,\n  Stack,\n  Switch,\n  Text,\n  useSomethingElse,\n} from \"@lesomnus/nox\";\nimport { useCallback, useEffect, useReducer, useRef } from \"react\";\n\nexport default function Settings() {\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Weekly digest of all orders\" />\n      <LinkButton variant=\"outline\">Details</LinkButton>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n"
   },
   "scopes": {
     "file": {
@@ -4354,7 +4355,7 @@
         }
       ],
       "expect": {
-        "output": "import { Button, Dialog, Stack, Switch, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\n\nexport default function Settings() {\n  const [open, setOpen] = useState(false);\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Digest\" checked={false} onChange={() => {}} />\n      <Button type=\"button\" onClick={() => setOpen(true)}>Details</Button>\n      <Dialog open={open} onClose={() => setOpen(false)}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+        "output": "import { Button, Dialog, Stack, Switch, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\n\nexport default function Settings() {\n  const [open, setOpen] = useState(false);\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Digest\" checked={false} onChange={() => {}} />\n      <Button type=\"button\" onClick={() => setOpen(true)}>\n        Details\n      </Button>\n      <Dialog open={open} onClose={() => setOpen(false)}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
         "summary": {
           "symbolsChanged": [
             {
@@ -4495,7 +4496,7 @@
         }
       ],
       "expect": {
-        "output": "import { Button, Dialog, Stack, Switch, Text } from \"@lesomnus/nox\";\n\nexport default function Settings() {\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Digest\" checked={false} onChange={() => {}} />\n      <Button type=\"button\" onClick={() => window.location.assign(\"/orders?a=\\\"1\\\"&b=2\")}>Details</Button>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+        "output": "import { Button, Dialog, Stack, Switch, Text } from \"@lesomnus/nox\";\n\nexport default function Settings() {\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Digest\" checked={false} onChange={() => {}} />\n      <Button\n        type=\"button\"\n        onClick={() => window.location.assign('/orders?a=\"1\"&b=2')}\n      >\n        Details\n      </Button>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
         "summary": {
           "symbolsChanged": [
             {
@@ -4504,7 +4505,7 @@
             }
           ],
           "jsxNodesChanged": 1,
-          "bytesChanged": 62
+          "bytesChanged": 60
         }
       }
     },
@@ -4889,6 +4890,366 @@
           ],
           "jsxNodesChanged": 1,
           "bytesChanged": 15
+        }
+      }
+    },
+    {
+      "name": "connect: attributes go on lines of their own",
+      "source": "wide",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n1",
+          "name": "weeklyDigest",
+          "init": "false",
+          "value": "checked",
+          "event": "onChange"
+        }
+      ],
+      "expect": {
+        "output": "import {\n  Button,\n  Dialog,\n  Stack,\n  Switch,\n  Text,\n  useSomethingElse,\n} from \"@lesomnus/nox\";\nimport { useCallback, useEffect, useReducer, useRef, useState } from \"react\";\n\nexport default function Settings() {\n  const [weeklyDigest, setWeeklyDigest] = useState(false);\n  return (\n    <Stack gap=\"md\">\n      <Switch\n        label=\"Weekly digest of all orders\"\n        checked={weeklyDigest}\n        onChange={setWeeklyDigest}\n      />\n      <LinkButton variant=\"outline\">Details</LinkButton>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Settings.weeklyDigest",
+              "change": "added"
+            },
+            {
+              "name": "Settings.jsx",
+              "change": "modified"
+            }
+          ],
+          "importsAdded": [
+            {
+              "module": "react",
+              "name": "useState",
+              "local": "useState"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 119
+        }
+      }
+    },
+    {
+      "name": "connect: names go on lines of their own",
+      "source": "wide",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n1",
+          "name": "weeklyDigestOfAllOrdersThatCameIn",
+          "init": "false",
+          "value": "checked",
+          "event": "onChange"
+        }
+      ],
+      "expect": {
+        "output": "import {\n  Button,\n  Dialog,\n  Stack,\n  Switch,\n  Text,\n  useSomethingElse,\n} from \"@lesomnus/nox\";\nimport { useCallback, useEffect, useReducer, useRef, useState } from \"react\";\n\nexport default function Settings() {\n  const [\n    weeklyDigestOfAllOrdersThatCameIn,\n    setWeeklyDigestOfAllOrdersThatCameIn,\n  ] = useState(false);\n  return (\n    <Stack gap=\"md\">\n      <Switch\n        label=\"Weekly digest of all orders\"\n        checked={weeklyDigestOfAllOrdersThatCameIn}\n        onChange={setWeeklyDigestOfAllOrdersThatCameIn}\n      />\n      <LinkButton variant=\"outline\">Details</LinkButton>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Settings.weeklyDigestOfAllOrdersThatCameIn",
+              "change": "added"
+            },
+            {
+              "name": "Settings.jsx",
+              "change": "modified"
+            }
+          ],
+          "importsAdded": [
+            {
+              "module": "react",
+              "name": "useState",
+              "local": "useState"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 224
+        }
+      }
+    },
+    {
+      "name": "connect: a long value goes below",
+      "source": "wide",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n1",
+          "name": "weeklyDigest",
+          "init": "\"a longer text that nearly fills the line\"",
+          "value": "checked",
+          "event": "onChange"
+        }
+      ],
+      "expect": {
+        "output": "import {\n  Button,\n  Dialog,\n  Stack,\n  Switch,\n  Text,\n  useSomethingElse,\n} from \"@lesomnus/nox\";\nimport { useCallback, useEffect, useReducer, useRef, useState } from \"react\";\n\nexport default function Settings() {\n  const [weeklyDigest, setWeeklyDigest] = useState(\n    \"a longer text that nearly fills the line\",\n  );\n  return (\n    <Stack gap=\"md\">\n      <Switch\n        label=\"Weekly digest of all orders\"\n        checked={weeklyDigest}\n        onChange={setWeeklyDigest}\n      />\n      <LinkButton variant=\"outline\">Details</LinkButton>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Settings.weeklyDigest",
+              "change": "added"
+            },
+            {
+              "name": "Settings.jsx",
+              "change": "modified"
+            }
+          ],
+          "importsAdded": [
+            {
+              "module": "react",
+              "name": "useState",
+              "local": "useState"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 165
+        }
+      }
+    },
+    {
+      "name": "connect: long names with a long value",
+      "source": "wide",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n1",
+          "name": "weeklyDigestOfAllOrdersThatCameIn",
+          "init": "\"a longer text that nearly fills the line, but not all of it\"",
+          "value": "checked",
+          "event": "onChange"
+        }
+      ],
+      "expect": {
+        "output": "import {\n  Button,\n  Dialog,\n  Stack,\n  Switch,\n  Text,\n  useSomethingElse,\n} from \"@lesomnus/nox\";\nimport { useCallback, useEffect, useReducer, useRef, useState } from \"react\";\n\nexport default function Settings() {\n  const [\n    weeklyDigestOfAllOrdersThatCameIn,\n    setWeeklyDigestOfAllOrdersThatCameIn,\n  ] = useState(\"a longer text that nearly fills the line, but not all of it\");\n  return (\n    <Stack gap=\"md\">\n      <Switch\n        label=\"Weekly digest of all orders\"\n        checked={weeklyDigestOfAllOrdersThatCameIn}\n        onChange={setWeeklyDigestOfAllOrdersThatCameIn}\n      />\n      <LinkButton variant=\"outline\">Details</LinkButton>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Settings.weeklyDigestOfAllOrdersThatCameIn",
+              "change": "added"
+            },
+            {
+              "name": "Settings.jsx",
+              "change": "modified"
+            }
+          ],
+          "importsAdded": [
+            {
+              "module": "react",
+              "name": "useState",
+              "local": "useState"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 280
+        }
+      }
+    },
+    {
+      "name": "connect: a handler goes below its parameters",
+      "source": "wide",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "n2",
+          "event": "onClick",
+          "href": "/orders/of/this/month/and/the/next"
+        }
+      ],
+      "expect": {
+        "output": "import {\n  Button,\n  Dialog,\n  Stack,\n  Switch,\n  Text,\n  useSomethingElse,\n} from \"@lesomnus/nox\";\nimport { useCallback, useEffect, useReducer, useRef } from \"react\";\n\nexport default function Settings() {\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Weekly digest of all orders\" />\n      <LinkButton variant=\"outline\">Details</LinkButton>\n      <Dialog\n        open={false}\n        onClose={() => {}}\n        onClick={() =>\n          window.location.assign(\"/orders/of/this/month/and/the/next\")\n        }\n      >\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Settings.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 77
+        }
+      }
+    },
+    {
+      "name": "connect: an address goes on a line of its own",
+      "source": "wide",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "n2",
+          "event": "onClick",
+          "href": "/orders/of/this/month/and/the/next/and/the/one/after/that?with=details"
+        }
+      ],
+      "expect": {
+        "output": "import {\n  Button,\n  Dialog,\n  Stack,\n  Switch,\n  Text,\n  useSomethingElse,\n} from \"@lesomnus/nox\";\nimport { useCallback, useEffect, useReducer, useRef } from \"react\";\n\nexport default function Settings() {\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Weekly digest of all orders\" />\n      <LinkButton variant=\"outline\">Details</LinkButton>\n      <Dialog\n        open={false}\n        onClose={() => {}}\n        onClick={() =>\n          window.location.assign(\n            \"/orders/of/this/month/and/the/next/and/the/one/after/that?with=details\",\n          )\n        }\n      >\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Settings.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 113
+        }
+      }
+    },
+    {
+      "name": "connect: a long name toggles below",
+      "source": "wide",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n1",
+          "name": "weeklyDigestOfAllOrdersThatCameIn",
+          "init": "false",
+          "value": "checked",
+          "event": "onChange"
+        },
+        {
+          "type": "connect_event",
+          "id": "n2",
+          "event": "onClick",
+          "state": "weeklyDigestOfAllOrdersThatCameIn",
+          "to": "toggle"
+        }
+      ],
+      "expect": {
+        "output": "import {\n  Button,\n  Dialog,\n  Stack,\n  Switch,\n  Text,\n  useSomethingElse,\n} from \"@lesomnus/nox\";\nimport { useCallback, useEffect, useReducer, useRef, useState } from \"react\";\n\nexport default function Settings() {\n  const [\n    weeklyDigestOfAllOrdersThatCameIn,\n    setWeeklyDigestOfAllOrdersThatCameIn,\n  ] = useState(false);\n  return (\n    <Stack gap=\"md\">\n      <Switch\n        label=\"Weekly digest of all orders\"\n        checked={weeklyDigestOfAllOrdersThatCameIn}\n        onChange={setWeeklyDigestOfAllOrdersThatCameIn}\n      />\n      <LinkButton variant=\"outline\">Details</LinkButton>\n      <Dialog\n        open={false}\n        onClose={() => {}}\n        onClick={() => setWeeklyDigestOfAllOrdersThatCameIn((value) => !value)}\n      >\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Settings.weeklyDigestOfAllOrdersThatCameIn",
+              "change": "added"
+            },
+            {
+              "name": "Settings.jsx",
+              "change": "modified"
+            }
+          ],
+          "importsAdded": [
+            {
+              "module": "react",
+              "name": "useState",
+              "local": "useState"
+            }
+          ],
+          "jsxNodesChanged": 2,
+          "bytesChanged": 296
+        }
+      }
+    },
+    {
+      "name": "connect: with the settings of the project",
+      "source": "wide",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n1",
+          "name": "weeklyDigestOfAll",
+          "init": "false",
+          "value": "checked",
+          "event": "onChange"
+        },
+        {
+          "type": "connect_event",
+          "id": "n2",
+          "event": "onClick",
+          "href": "/orders/of/this/month/and/the/next/and/one/after"
+        }
+      ],
+      "format": {
+        "printWidth": 70,
+        "tabWidth": 4,
+        "useTabs": false,
+        "singleQuote": true,
+        "semi": false,
+        "trailingComma": "es5",
+        "bracketSameLine": true
+      },
+      "expect": {
+        "output": "import {\n  Button,\n  Dialog,\n  Stack,\n  Switch,\n  Text,\n  useSomethingElse,\n} from \"@lesomnus/nox\";\nimport {\n    useCallback,\n    useEffect,\n    useReducer,\n    useRef,\n    useState,\n} from \"react\";\n\nexport default function Settings() {\n  const [weeklyDigestOfAll, setWeeklyDigestOfAll] = useState(false);\n  return (\n    <Stack gap=\"md\">\n      <Switch\n          label=\"Weekly digest of all orders\"\n          checked={weeklyDigestOfAll}\n          onChange={setWeeklyDigestOfAll}\n      />\n      <LinkButton variant=\"outline\">Details</LinkButton>\n      <Dialog\n          open={false}\n          onClose={() => {}}\n          onClick={() =>\n              window.location.assign(\n                  '/orders/of/this/month/and/the/next/and/one/after'\n              )\n          }>\n          <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Settings.weeklyDigestOfAll",
+              "change": "added"
+            },
+            {
+              "name": "Settings.jsx",
+              "change": "modified"
+            }
+          ],
+          "importsAdded": [
+            {
+              "module": "react",
+              "name": "useState",
+              "local": "useState"
+            }
+          ],
+          "jsxNodesChanged": 2,
+          "bytesChanged": 349
+        }
+      }
+    },
+    {
+      "name": "connect: an address below its parameters is replaced",
+      "source": "import {\n  Button,\n  Dialog,\n  Stack,\n  Switch,\n  Text,\n  useSomethingElse,\n} from \"@lesomnus/nox\";\nimport { useCallback, useEffect, useReducer, useRef } from \"react\";\n\nexport default function Settings() {\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Weekly digest of all orders\" />\n      <LinkButton variant=\"outline\">Details</LinkButton>\n      <Dialog\n        open={false}\n        onClose={() => {}}\n        onClick={() =>\n          window.location.assign(\n            \"/orders/of/this/month/and/the/next/and/the/one/after/that?with=details\",\n          )\n        }\n      >\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "n2",
+          "event": "onClick",
+          "href": "/"
+        }
+      ],
+      "expect": {
+        "output": "import {\n  Button,\n  Dialog,\n  Stack,\n  Switch,\n  Text,\n  useSomethingElse,\n} from \"@lesomnus/nox\";\nimport { useCallback, useEffect, useReducer, useRef } from \"react\";\n\nexport default function Settings() {\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Weekly digest of all orders\" />\n      <LinkButton variant=\"outline\">Details</LinkButton>\n      <Dialog\n        open={false}\n        onClose={() => {}}\n        onClick={() => window.location.assign(\"/\")}\n      >\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Settings.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 169
+        }
+      }
+    },
+    {
+      "name": "connect: a call below its parameters is replaced",
+      "source": "import {\n  Button,\n  Dialog,\n  Stack,\n  Switch,\n  Text,\n  useSomethingElse,\n} from \"@lesomnus/nox\";\nimport { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from \"react\";\n\nexport default function Settings() {\n  const [\n    weeklyDigestOfAllOrdersThatCameIn,\n    setWeeklyDigestOfAllOrdersThatCameIn,\n  ] = useState(false);\n  return (\n    <Stack gap=\"md\">\n      <Switch\n        label=\"Weekly digest of all orders\"\n        checked={weeklyDigestOfAllOrdersThatCameIn}\n        onChange={setWeeklyDigestOfAllOrdersThatCameIn}\n      />\n      <LinkButton variant=\"outline\">Details</LinkButton>\n      <Dialog\n        open={false}\n        onClose={() => {}}\n        onClick={() => setWeeklyDigestOfAllOrdersThatCameIn((value) => !value)}\n      >\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "n2",
+          "event": "onClick",
+          "href": "/it's?a=\\b"
+        }
+      ],
+      "expect": {
+        "output": "import {\n  Button,\n  Dialog,\n  Stack,\n  Switch,\n  Text,\n  useSomethingElse,\n} from \"@lesomnus/nox\";\nimport { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from \"react\";\n\nexport default function Settings() {\n  const [\n    weeklyDigestOfAllOrdersThatCameIn,\n    setWeeklyDigestOfAllOrdersThatCameIn,\n  ] = useState(false);\n  return (\n    <Stack gap=\"md\">\n      <Switch\n        label=\"Weekly digest of all orders\"\n        checked={weeklyDigestOfAllOrdersThatCameIn}\n        onChange={setWeeklyDigestOfAllOrdersThatCameIn}\n      />\n      <LinkButton variant=\"outline\">Details</LinkButton>\n      <Dialog\n        open={false}\n        onClose={() => {}}\n        onClick={() => window.location.assign(\"/it's?a=\\\\b\")}\n      >\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Settings.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 90
         }
       }
     }

@@ -54,6 +54,8 @@ pub struct Style {
     unit: Option<&'static str>,
     /// After the last item of a list with lines of its own.
     pub comma: &'static str,
+    /// The same after the last argument of a call.
+    pub last: &'static str,
     /// Inside the braces of an object.
     pub pad: &'static str,
     /// Whether statements end with a semicolon.
@@ -81,6 +83,10 @@ impl Style {
                 ""
             } else {
                 ","
+            },
+            last: match format.trailing_comma.as_deref() {
+                None | Some("all") => ",",
+                _ => "",
             },
             pad: if format.bracket_spacing == Some(false) {
                 ""

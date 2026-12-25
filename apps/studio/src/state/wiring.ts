@@ -1,5 +1,6 @@
 import type { Layer } from "../../../../tooling/catalog";
 import type { AnyCommand, OutlineSymbol } from "../client";
+import { quoteFor } from "../source/style";
 import { attributesOf } from "./lint";
 import { pathTo } from "./tree";
 
@@ -174,11 +175,20 @@ export function interactionOf(
 ): Interaction {
   const code = codeOf(button, "onClick");
   if (isIdle(code)) return { kind: "none" };
-  const href = /^\(\) => window\.location\.assign\((".*")\)$/.exec(code!);
-  if (href) return { kind: "navigate", href: JSON.parse(href[1]) as string };
-  const call = /^\(\) => ([\w$]+)\((true|false|\(value\) => !value)\)$/.exec(
-    code!,
-  );
+  // A long call has breaks and maybe a comma.
+  const href =
+    /^\(\) =>\s+window\.location\.assign\(\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'),?\s*\)$/.exec(
+      code!,
+    );
+  if (href)
+    return {
+      kind: "navigate",
+      href: href[1].slice(1, -1).replace(/\\(.)/g, "$1"),
+    };
+  const call =
+    /^\(\) =>\s+([\w$]+)\(\s*(true|false|\(value\) => !value),?\s*\)$/.exec(
+      code!,
+    );
   const flag = call && flags.find((f) => f.setter === call[1]);
   if (!flag) return { kind: "custom", code: code! };
   if (call[2] === "true") {
@@ -324,10 +334,15 @@ export function hrefProblem(href: string) {
   if (/^[^/?#]*:/.test(href) && !/^(https?|mailto|tel):/i.test(href))
     return "Use a path, or an address that starts with https:, mailto: or tel:.";
 }
+const quoted = (text: string) => {
+  const quote = quoteFor(text, '"');
+  const escaped = text.replace(/["'\\]/g, (c) =>
+    c === "\\" || c === quote ? `\\${c}` : c,
+  );
+  return quote + escaped + quote;
+};
 export const navigate = ({ id }: Layer, href: string): Wiring => ({
   summary: `Go to ${href} on click`,
-  lines: [
-    `<Button onClick={() => window.location.assign(${JSON.stringify(href)})}>`,
-  ],
+  lines: [`<Button onClick={() => window.location.assign(${quoted(href)})}>`],
   commands: [{ type: "connect_event", id, event: "onClick", href }],
 });

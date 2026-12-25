@@ -25,6 +25,8 @@ export class Style {
   private readonly unit?: string;
   /** After the last item of a list with lines of its own. */
   readonly comma: string;
+  /** The same after the last argument of a call. */
+  readonly last: string;
   /** Inside the braces of an object. */
   readonly pad: string;
   /** Whether statements end with a semicolon. */
@@ -42,6 +44,7 @@ export class Style {
     else if (useTabs === false || tabWidth !== undefined)
       this.unit = " ".repeat(this.tab);
     this.comma = format.trailingComma === "none" ? "" : ",";
+    this.last = (format.trailingComma ?? "all") === "all" ? "," : "";
     this.pad = format.bracketSpacing === false ? "" : " ";
     this.semi = format.semi;
     this.sameLine = !!format.bracketSameLine;
