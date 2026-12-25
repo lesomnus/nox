@@ -59,20 +59,25 @@ test("a layer is renamed from its whole row, the canvas and the menu", async ({
   await expect(row).toContainText("Third");
 });
 
-test("the menu fits into a low window", async ({ studio, page }) => {
-  await page.setViewportSize({ width: 1280, height: 640 });
-  await studio.layers().nth(6).click({ button: "right" });
-  const menu = page.getByRole("menu");
-  await expect(menu).toBeVisible();
-  const box = (await menu.boundingBox())!;
-  expect(box.y).toBeGreaterThanOrEqual(0);
-  expect(box.y + box.height).toBeLessThanOrEqual(640);
-  const last = page.getByRole("menuitem", { name: "Go to source line" });
-  await last.scrollIntoViewIfNeeded();
-  const item = (await last.boundingBox())!;
-  expect(item.y).toBeGreaterThanOrEqual(box.y);
-  expect(item.y + item.height).toBeLessThanOrEqual(box.y + box.height + 1);
-});
+for (const height of [640, 420])
+  test(`the menu fits into a window of ${height} px`, async ({
+    studio,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height });
+    // A container has the longest menu.
+    await studio.layers().nth(5).click({ button: "right" });
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    const box = (await menu.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(height);
+    const last = page.getByRole("menuitem", { name: "Go to source line" });
+    await last.scrollIntoViewIfNeeded();
+    const item = (await last.boundingBox())!;
+    expect(item.y).toBeGreaterThanOrEqual(box.y);
+    expect(item.y + item.height).toBeLessThanOrEqual(box.y + box.height + 1);
+  });
 
 test("a name is used wherever the layer is mentioned", async ({
   studio,

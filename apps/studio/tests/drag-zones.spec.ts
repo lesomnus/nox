@@ -119,9 +119,10 @@ test("passing slowly over a card never puts anything inside", async ({
       .locator("body")
       .evaluate(() => !!document.querySelector("#root > * > * > * > *"));
   expect(await nested()).toBe(false);
+  // Places are the ones from before the drag.
+  const target = await studio.box(studio.node(3));
+  const from = target.y + target.height * 0.5;
   await hold(studio, 1, 3, 0.4);
-  const target = await studio.box(studio.node(5));
-  const from = target.y - target.height;
   // Over a second in the middle of cards, and with rests that are too short to mean something.
   for (let i = 0; i < 24; i++) {
     await page.mouse.move(target.x + 100 + i * 8, from + (i % 2) * 2);

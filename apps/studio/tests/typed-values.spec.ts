@@ -134,3 +134,20 @@ test("Enter saves and stays in the field, and Tab goes to the next one", async (
   await expect(gap).not.toBeFocused();
   await expect(selected).toHaveAttribute("aria-selected", "true");
 });
+
+test("Enter and Escape do the same in the text of a layer", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(3);
+  const content = page.getByRole("textbox", { name: "content" });
+  await content.fill("Better");
+  await content.press("Enter");
+  await studio.saved(board().replace("Beta", "Better"));
+  await expect(content).toBeFocused();
+  await page.keyboard.type("Best");
+  await page.keyboard.press("Escape");
+  await expect(content).toHaveValue("Better");
+  await expect(content).toBeFocused();
+  await expect(studio.layers().nth(3)).toHaveAttribute("aria-selected", "true");
+});

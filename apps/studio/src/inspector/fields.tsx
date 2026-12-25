@@ -62,6 +62,8 @@ const sameField = (a: Shown, b: Shown) =>
   a.prefix === b.prefix &&
   a.layer.id === b.layer.id &&
   a.layer.name === b.layer.name &&
+  // What a new rule begins with depends on the other properties.
+  (a.field.kind !== "breakpoints" || a.layer === b.layer) &&
   // The lines of a value that code decides.
   (!a.field.locked ||
     (a.layer.line === b.layer.line && a.layer.opening === b.layer.opening));
@@ -249,7 +251,7 @@ export function useDraft(layer: Layer, name: string) {
  * the next one is about the selection.
  */
 export function leaveField(
-  e: React.KeyboardEvent<HTMLInputElement>,
+  e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
   typing: boolean,
   cancel: () => void,
 ) {

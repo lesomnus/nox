@@ -1,10 +1,9 @@
-import { useRef } from "react";
 import { showCode } from "../code/reveal";
 import { Glyph } from "../icons";
 import { keepEdges, runsOf } from "../state/runs";
 import { attributeLine } from "../state/source";
 import { useStudio } from "../state/store";
-import { Row, useDraft, type FieldProps } from "./fields";
+import { leaveField, Row, useDraft, type FieldProps } from "./fields";
 
 /** Text in an area that grows, since it can be longer than a line. Enter saves it. */
 function TextArea({
@@ -15,9 +14,11 @@ function TextArea({
   label: string;
 }) {
   const { draft, typing, start, cancel, save } = useDraft(layer, field.name);
-  const cancelled = useRef(false);
   const value = String(field.value ?? "");
   const run = field.name !== "content";
+  const finish = () => {
+    if (draft !== undefined) void save(run ? keepEdges(value, draft) : draft);
+  };
   return (
     <textarea
       aria-label={label}
@@ -29,19 +30,13 @@ function TextArea({
       onChange={(e) => start(e.target.value.replace(/\s*\n\s*/g, " "))}
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing) return;
-        if (e.key === "Escape") {
-          cancelled.current = true;
-          cancel();
-        }
-        if (e.key !== "Enter" && e.key !== "Escape") return;
+        if (e.key === "Escape") return leaveField(e, typing, cancel);
+        if (e.key !== "Enter") return;
         e.preventDefault();
-        e.currentTarget.blur();
+        finish();
+        e.currentTarget.select();
       }}
-      onBlur={() => {
-        if (draft !== undefined && !cancelled.current)
-          void save(run ? keepEdges(value, draft) : draft);
-        cancelled.current = false;
-      }}
+      onBlur={finish}
     />
   );
 }
