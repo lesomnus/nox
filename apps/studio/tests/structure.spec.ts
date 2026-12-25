@@ -112,6 +112,28 @@ test.describe("layers that code places", () => {
       "{following && <Text>Designer</Text>}<Text>Lead</Text>",
     ),
   });
+  test("take their condition along when they are deleted", async ({
+    studio,
+    page,
+  }) => {
+    const before = studio.read();
+    await studio.selectLayer(3);
+    await page.keyboard.press("Delete");
+    await studio.saved(
+      before.replace("{following && <Text>Designer</Text>}", ""),
+    );
+    await page.keyboard.press("Control+z");
+    await studio.saved(before);
+  });
+});
+
+test.describe("layers in other code", () => {
+  test.use({
+    source: profile.replace(
+      "<Text>Designer</Text>",
+      '{[<Text key="a">Designer</Text>]}<Text>Lead</Text>',
+    ),
+  });
   test("cannot be deleted", async ({ studio, page }) => {
     const before = studio.read();
     await studio.selectLayer(3);

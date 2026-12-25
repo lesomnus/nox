@@ -63,7 +63,7 @@ test("leaving the field keeps the name, and the filter finds it", async ({
   await studio.saved(
     profile.replace(
       "<Text>Designer",
-      `<Text data-nox-name={"Job \\"title\\""}>Designer`,
+      `<Text data-nox-name='Job "title"'>Designer`,
     ),
   );
   await page.getByRole("searchbox", { name: "Search layers" }).fill("job");

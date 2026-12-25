@@ -1,4 +1,4 @@
-import { expect, profile, test } from "./studio";
+import { expect, laidOut, profile, test } from "./studio";
 
 test("gap and padding regions drag to a new value", async ({
   studio,
@@ -60,8 +60,6 @@ test("padding is set for all sides, per axis or per side", async ({
     await studio.field(name).fill(value);
     await studio.field(name).press("Enter");
   };
-  const padding = (attributes: string) =>
-    profile.replace("padding={24}", attributes);
   await studio.selectLayer(0);
   await expect(mode("All sides")).toBeChecked();
   await expect(studio.field("padding")).toHaveValue("24");
@@ -76,9 +74,12 @@ test("padding is set for all sides, per axis or per side", async ({
   expect(studio.read()).toBe(profile);
   await set("paddingLeft", "40");
   await studio.saved(
-    profile.replace(
+    laidOut(
+      "width={420}",
+      "gap={16}",
+      "padding={24}",
+      "paddingLeft={40}",
       'background="#232427"',
-      'background="#232427" paddingLeft={40}',
     ),
   );
   await expect(studio.node(0)).toHaveCSS("padding", "24px 24px 24px 40px");
@@ -92,10 +93,12 @@ test("padding is set for all sides, per axis or per side", async ({
 
   // Fewer fields write what they show, as one step.
   await mode("Horizontal and vertical").check({ force: true });
-  await expect.poll(studio.read).toContain("paddingX={48} paddingY={24}");
+  await expect.poll(studio.read).toMatch(/paddingX=\{48\}\s+paddingY=\{24\}/);
   await expect(studio.node(0)).toHaveCSS("padding", "24px 48px");
   await mode("All sides").check({ force: true });
-  await studio.saved(padding("padding={48}"));
+  await studio.saved(
+    laidOut('width={420} gap={16} padding={48} background="#232427"'),
+  );
   await page.keyboard.press("Control+z");
   await expect(mode("Horizontal and vertical")).toBeChecked();
   await expect(studio.node(0)).toHaveCSS("padding", "24px 48px");

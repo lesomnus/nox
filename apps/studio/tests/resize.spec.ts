@@ -1,4 +1,4 @@
-import { expect, profile, test } from "./studio";
+import { expect, laidOut, profile, test } from "./studio";
 
 test("a handle previews live, cancels with Escape and saves once", async ({
   studio,
@@ -39,9 +39,9 @@ test("a corner changes both sizes in one undo step", async ({
   const height = (await studio.box(studio.node(0))).height;
   await studio.dragBy(studio.button("Resize bottom right"), 20, 30);
   await page.mouse.up();
-  const both = profile
-    .replace("width={420}", "width={440}")
-    .replace("gap={16}", `gap={16} height={${Math.round(height) + 30}}`);
+  const both = laidOut(
+    `width={440} gap={16} height={${Math.round(height) + 30}} padding={24} background="#232427"`,
+  );
   await studio.saved(both);
   await studio.button("Undo").click();
   await studio.saved(profile);
