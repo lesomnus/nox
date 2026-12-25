@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useStudio } from "../state/store";
-import { dom } from "./dom";
-import { frameStarts, selectionRect } from "./view";
+import { dom, frameStarts } from "./dom";
+import { selectionRect } from "./view";
 
 const SIZE = 20;
 /** The smallest round step whose labels do not touch. */

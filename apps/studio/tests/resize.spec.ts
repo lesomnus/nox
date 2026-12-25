@@ -36,7 +36,7 @@ test("a corner changes both sizes in one undo step", async ({
   page,
 }) => {
   await studio.selectLayer(0);
-  const height = (await studio.node(0).boundingBox())!.height;
+  const height = (await studio.box(studio.node(0))).height;
   await studio.dragBy(studio.button("Resize bottom right"), 20, 30);
   await page.mouse.up();
   const both = profile

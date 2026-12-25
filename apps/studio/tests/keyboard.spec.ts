@@ -38,16 +38,16 @@ test("the interface hides without moving the screen", async ({
   studio,
   page,
 }) => {
-  const before = (await studio.node(0).boundingBox())!;
+  const before = await studio.box(studio.node(0));
   await page.keyboard.press("Control+Backslash");
   await expect(page.locator(".studio-top")).toHaveCount(0);
   await expect(studio.layers()).toHaveCount(0);
-  const bare = (await studio.node(0).boundingBox())!;
+  const bare = await studio.box(studio.node(0));
   expect(bare.x).toBeCloseTo(before.x, 0);
   expect(bare.y).toBeCloseTo(before.y, 0);
   await page.keyboard.press("Control+Backslash");
   await expect(studio.layers()).toHaveCount(7);
-  const after = (await studio.node(0).boundingBox())!;
+  const after = await studio.box(studio.node(0));
   expect(after.x).toBeCloseTo(before.x, 0);
 });
 

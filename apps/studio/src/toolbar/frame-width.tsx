@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button, SegmentedControl } from "@lesomnus/nox";
-import { zoomToFit } from "../canvas/view";
+import { fitWhenLoaded } from "../canvas/view";
 import { Glyph } from "../icons";
 import { getState, setFrames, setState, useStudio } from "../state/store";
 
@@ -14,8 +14,8 @@ export function toggleCompare() {
       ? [frameWidth]
       : [...new Set([...presets, frameWidth])].sort((a, b) => a - b),
   );
-  // After the frames have their size.
-  requestAnimationFrame(zoomToFit);
+  // After the frames are there.
+  requestAnimationFrame(fitWhenLoaded);
 }
 /** Container widths to test a screen at. */
 export function FrameWidth() {

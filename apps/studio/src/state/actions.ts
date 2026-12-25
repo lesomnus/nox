@@ -1,7 +1,8 @@
 import type { ActionMenuGroup, ActionMenuItem } from "@lesomnus/nox";
 import type { Layer } from "../../../../tooling/catalog";
 import { shiftSelection } from "../canvas/edits";
-import { reveal } from "../canvas/view";
+import { reveal, revealWhenShown } from "../canvas/view";
+import { openable } from "../frame/protocol";
 import { showCode } from "../code/reveal";
 import { areSiblings, shiftCommands } from "./arrange";
 import {
@@ -21,6 +22,7 @@ import {
   removeLayers,
   retagLayers,
   selectAll,
+  toggleOpened,
   unwrapLayer,
   wrapLayers,
   type StudioState,
@@ -84,6 +86,11 @@ export function canUnwrap(layer: Layer) {
 export function unwrapSelection() {
   const [layer, ...more] = chosen();
   if (layer && !more.length && canUnwrap(layer)) return unwrapLayer(layer.id);
+}
+/** Show a dialog, drawer or menu open while designing, and bring it into view. */
+export function toggleShown(id: string) {
+  toggleOpened(id);
+  if (getState().opened.ids.includes(id)) revealWhenShown(id);
 }
 export function selectChildren() {
   const { layers } = getState().model;
@@ -217,6 +224,16 @@ export function selectionActions(): ActionMenuGroup[] {
           disabled: !layer,
           run: () => reveal(state.selected),
         },
+        ...(single && openable.includes(layer.name)
+          ? [
+              {
+                label: state.opened.ids.includes(layer.id)
+                  ? "Stop showing while designing"
+                  : "Show while designing",
+                run: () => toggleShown(layer.id),
+              },
+            ]
+          : []),
       ],
     },
     {

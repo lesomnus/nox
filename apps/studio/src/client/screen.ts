@@ -4,13 +4,22 @@ import {
   type Model,
   type WireModel,
 } from "../../../../tooling/catalog";
-import type { EditSession } from "./session";
+import type { EditState } from "./session";
 
 /** One version of the screen, with the layers its `data-nox-node` attributes refer to. */
 export type RunningScreen = {
   component: ComponentType;
   model: Model;
   source: string;
+};
+/**
+ * Who follows the screen. An `EditSession` is one. A page that must not have a session passes on
+ * what it is told.
+ */
+export type ScreenHost = {
+  getState(): Pick<EditState, "model" | "source" | "revision">;
+  renderSucceeded(revision: string): void;
+  renderFailed(revision: string, error: unknown): void;
 };
 type Evaluated = {
   model: WireModel;
@@ -28,6 +37,15 @@ declare global {
 }
 /** What the module that ran last contains. It may not be on the screen yet. */
 export const evaluated = () => globalThis.__noxScreen;
+
+let expanded: { from: Evaluated; model: Model } | undefined;
+/** The model of `evaluated` with everything the catalog says. */
+export function evaluatedModel(from = evaluated()): Model | undefined {
+  if (!from) return;
+  if (expanded?.from !== from)
+    expanded = { from, model: expand(from.model, from.source) };
+  return expanded.model;
+}
 
 const Missing = () => {
   throw new Error("This file has no default export to show.");
@@ -53,7 +71,7 @@ export type Follower = {
  * renders the new version.
  */
 export function followScreen(
-  edit: EditSession,
+  edit: ScreenHost,
   first: ScreenModule | undefined,
   show: (screen: RunningScreen) => void,
   leave: () => void = () => {},
@@ -68,7 +86,7 @@ export function followScreen(
   const present = (now = evaluated()) =>
     show({
       component,
-      model: now ? expand(now.model, now.source) : edit.getState().model,
+      model: evaluatedModel(now) ?? edit.getState().model,
       source: now?.source ?? edit.getState().source,
     });
   const threw = () =>

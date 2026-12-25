@@ -1,0 +1,255 @@
+// The document inside a frame. It runs the screen and nothing of Studio: the edit server, the
+// session and the files are out of its reach. See `protocol.ts`.
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  ThemeProvider,
+  type ThemePreference,
+  type ThemeStorage,
+} from "@lesomnus/nox";
+import "@lesomnus/nox/styles.css";
+import { keepFresh } from "../client/fresh";
+import { ScreenBoundary } from "../client/react";
+import {
+  evaluatedModel,
+  followScreen,
+  settleScreen,
+  type RunningScreen,
+  type ScreenHost,
+} from "../client/screen";
+import { isInline } from "../state/nesting";
+import { followLayer } from "../state/tree";
+import { draw, tryOut, undraw } from "./draw";
+import "./frame.css";
+import { forwardInput, holdFocus, holdNavigation } from "./input";
+import { forgetTokens, takeSnapshot } from "./measure";
+import { holdMenus, keepOpen, openedNow } from "./opened";
+import type { Envelope, FrameState, FromFrame, ToFrame } from "./protocol";
+
+/** Nothing in these messages is secret. */
+const post = (message: FromFrame) =>
+  parent.postMessage({ nox: message } satisfies Envelope<FromFrame>, "*");
+
+let state: FrameState | undefined;
+let screen: RunningScreen;
+let rendered = false;
+/** React shows a version that `screen` does not name yet, so nothing measured now has a name. */
+let between = false;
+let render = () => {};
+const subscribe = (notify: () => void) => {
+  render = notify;
+  return () => void (render = () => {});
+};
+/** Rendering waits for Studio, which knows the theme. */
+let begin = () => {};
+const container = document.getElementById("root")!;
+
+const host: ScreenHost = {
+  getState: () => ({
+    model: { revision: "", layers: [], file: "" },
+    source: "",
+    revision: "",
+  }),
+  renderSucceeded: () => void (rendered = true),
+  renderFailed(revision, error) {
+    rendered = false;
+    const message = error instanceof Error ? error.message : String(error);
+    post({ type: "failed", revision, message });
+    touch();
+  },
+};
+
+let slot: ReturnType<typeof draw>;
+const planFor = (revision: string) =>
+  state?.plans.find((p) => p.revision === revision);
+/** Draws on the version that is shown. Without a plan for it, one is on its way. */
+function redraw() {
+  if (between) return;
+  const { revision } = screen.model;
+  const plan = planFor(revision);
+  if (plan) keepOpen(plan.opened);
+  slot = draw(plan);
+  outline();
+}
+
+const outlines = document.createElement("style");
+outlines.dataset.noxOverlay = "";
+/** An empty container has no size, so give it one while designing. */
+function outline() {
+  const empty = !state?.design
+    ? ""
+    : screen.model.layers
+        .filter((l) => l.container && !isInline(l))
+        .map((l) => `[data-nox-node="${l.id}"]:empty`)
+        .join(",");
+  const css =
+    empty &&
+    `${empty}{min-width:48px;min-height:32px;outline:1px dashed var(--ui-shade-115);outline-offset:-1px}`;
+  if (outlines.textContent !== css) outlines.textContent = css;
+  if (!outlines.isConnected) document.head.append(outlines);
+}
+
+let last = "";
+let measuring = false;
+const snapshot = () =>
+  takeSnapshot(container, { revision: screen.model.revision, rendered, slot });
+function report() {
+  measuring = false;
+  if (between) return;
+  const next = snapshot();
+  const text = JSON.stringify(next);
+  if (text === last) return;
+  last = text;
+  post({ type: "snapshot", snapshot: next });
+  if (openedNow().length) setTimeout(holdMenus, 300);
+}
+/** Measures in the next frame, or soon if the page is hidden and has no frames. */
+function touch() {
+  if (measuring) return;
+  measuring = true;
+  const once = () => measuring && report();
+  requestAnimationFrame(once);
+  setTimeout(once, 100);
+}
+
+/** Notices when anything on the page may have moved or changed its size. */
+function watch() {
+  const { body } = document;
+  const sizes = new ResizeObserver(touch);
+  const observe = () => {
+    sizes.observe(body);
+    for (const node of body.querySelectorAll("[data-nox-node]"))
+      sizes.observe(node);
+  };
+  new MutationObserver((records) => {
+    if (records.some((r) => r.type === "childList")) observe();
+    touch();
+  }).observe(body, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+  });
+  // Stylesheets come and go, and the theme is an attribute of the root element.
+  new MutationObserver(() => {
+    forgetTokens();
+    touch();
+  }).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["class", "style", "data-ui-theme", "data-theme"],
+  });
+  new MutationObserver((records) => {
+    const own = (node: Node) =>
+      node instanceof HTMLStyleElement && "noxOverlay" in node.dataset;
+    const drawn = records.every(
+      (r) => own(r.target) || [...r.addedNodes, ...r.removedNodes].every(own),
+    );
+    if (drawn) return;
+    forgetTokens();
+    touch();
+  }).observe(document.head, { subtree: true, childList: true });
+  for (const name of ["load", "transitionend", "animationend"])
+    document.addEventListener(name, touch, true);
+  addEventListener("scroll", touch, true);
+  addEventListener("resize", touch);
+  void document.fonts.ready.then(touch);
+  observe();
+  touch();
+}
+
+const heard = new Set<() => void>();
+const theme: ThemeStorage = {
+  read: (): ThemePreference => state?.theme ?? "dark",
+  // Studio decides. An app that sets it does so until the next change in Studio.
+  write: () => {},
+  subscribe: (listener) => {
+    heard.add(listener);
+    return () => void heard.delete(listener);
+  },
+};
+
+function receive(message: ToFrame) {
+  switch (message.type) {
+    case "state": {
+      const before = state;
+      ({ state } = message);
+      begin();
+      if (!screen) return;
+      if (before?.theme !== state.theme) for (const notify of heard) notify();
+      redraw();
+      return report();
+    }
+    case "measure": {
+      if (!screen) return;
+      settleScreen();
+      const trials = message.trials.map(tryOut);
+      last = "";
+      return post({
+        type: "measured",
+        key: message.key,
+        snapshot: snapshot(),
+        trials,
+      });
+    }
+    case "retry":
+      return show({ ...screen });
+    case "scroll":
+      return scrollBy({ top: message.by, behavior: "instant" });
+  }
+}
+addEventListener("message", (e: MessageEvent<Envelope<ToFrame>>) => {
+  if (e.source !== parent || !e.data?.nox) return;
+  // The app has no use for these, and would have to tell them from its own.
+  e.stopImmediatePropagation();
+  receive(e.data.nox);
+});
+
+// A declaration, because the messages above can come first.
+function show(next: RunningScreen) {
+  screen = next;
+  render();
+}
+/** Right before React renders the next version. */
+function leave() {
+  undraw();
+  between = true;
+  rendered = false;
+  const next = evaluatedModel();
+  if (!next || !screen) return;
+  // A dialog that closed here for a moment would start its exit.
+  const { layers } = screen.model;
+  keepOpen(
+    planFor(next.revision)?.opened ??
+      openedNow().flatMap((id) => followLayer(layers, next.layers, id) || []),
+  );
+}
+
+function Frame() {
+  const root = useRef(container);
+  const now = useSyncExternalStore(subscribe, () => screen);
+  useLayoutEffect(() => {
+    between = false;
+    redraw();
+    report();
+  }, [now]);
+  return (
+    <ThemeProvider storage={theme}>
+      <ScreenBoundary edit={host} root={root} screen={now} />
+    </ThemeProvider>
+  );
+}
+
+forwardInput(() => state, post);
+holdFocus(() => state);
+holdNavigation(post);
+const started = new Promise<void>((resolve) => (begin = resolve));
+post({ type: "ready" });
+// A screen that throws while it loads must not keep the frame from following the file.
+const first = await import("@screen").catch(() => undefined);
+await started;
+const follower = followScreen(host, first, show, leave);
+createRoot(container).render(<Frame />);
+watch();
+// Written here, because Vite looks for it in the module that imports the screen.
+import.meta.hot?.accept("@screen", (next) => follower.replace(next));
+if (first) void keepFresh(() => screen.model.revision);

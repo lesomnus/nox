@@ -1,12 +1,14 @@
 import { realpathSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
-import type { Plugin, ViteDevServer } from "vite";
+import { fileURLToPath } from "node:url";
+import { normalizePath, type Plugin, type ViteDevServer } from "vite";
 import { AGENT_PREFIX, handleAgent } from "../agent/http";
 import { AgentRunner } from "../agent/runner";
 import { StudioClient } from "../src/client/client";
 import type { ExecutionPolicy } from "../src/client/protocol";
 import { useEditServer } from "./edit-server";
-import { WorkingFiles } from "./preview";
+import { separateOrigins } from "./origins";
+import { JSX_SOURCE, WorkingFiles } from "./preview";
 import { isOwnPage, PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
 import { Screens } from "./screens";
 
@@ -22,6 +24,11 @@ export type StudioOptions = {
   /** When code of an AI session may run before it is committed. Default: `ask`. */
   executionPolicy?: ExecutionPolicy;
 };
+
+/** Replaces React's JSX runtime in the screen module. See `WorkingFiles`. */
+const runtime = fileURLToPath(
+  new URL("../src/frame/jsx-dev-runtime.ts", import.meta.url),
+);
 
 /** Runs the edit server next to Vite and previews its working documents. */
 export function noxStudio({
@@ -85,7 +92,24 @@ export function noxStudio({
     name: "nox-studio",
     enforce: "pre",
     apply: "serve",
+    config: () => ({
+      server: {
+        fs: {
+          // The directory has the address and the token of the edit server for AI agents. The
+          // rest are Vite's defaults, which a list replaces.
+          deny: [
+            ".env",
+            ".env.*",
+            "*.{crt,pem}",
+            "**/.git/**",
+            "**/.nox-studio/**",
+            ...(stateDir ? [normalizePath(resolve(stateDir)) + "/**"] : []),
+          ],
+        },
+      },
+    }),
     resolveId(id) {
+      if (id === `${JSX_SOURCE}/jsx-dev-runtime`) return normalizePath(runtime);
       if (id === "@screen") return files?.screenId;
     },
     load(id) {
@@ -98,6 +122,9 @@ export function noxStudio({
     },
     async configureServer(vite) {
       const { server, files, screens } = await start(vite);
+      vite.middlewares.use(
+        (req, res, next) => void separateOrigins(vite, req, res, next),
+      );
       // Tells a page that it hears about changes from now on. See `keepFresh`.
       vite.ws.on("nox:connected", (_, page) => page.send("nox:connected"));
       vite.middlewares.use(PREFIX, (req, res) =>
@@ -110,6 +137,18 @@ export function noxStudio({
         AGENT_PREFIX,
         (req, res) => void handleAgent(req, res, runner!),
       );
+      // The layers and the text of a version that a frame shows. Studio does not take the frame's
+      // word for them.
+      vite.middlewares.use("/__nox/screen/version", (req, res) => {
+        const { searchParams } = new URL(req.url ?? "", "http://localhost");
+        const version = files.version(searchParams.get("revision"));
+        res
+          .writeHead(version ? 200 : 404, {
+            "content-type": "application/json",
+            "cache-control": "no-store",
+          })
+          .end(JSON.stringify(version ?? {}));
+      });
       vite.middlewares.use("/__nox/screen", (_, res) =>
         res.writeHead(200, { "content-type": "application/json" }).end(
           JSON.stringify({

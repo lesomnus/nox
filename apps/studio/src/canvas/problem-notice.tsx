@@ -1,7 +1,8 @@
 import { Button } from "@lesomnus/nox";
 import { showCode } from "../code/reveal";
 import { Glyph } from "../icons";
-import { nameOf, retry, useStudio } from "../state/store";
+import { nameOf, useStudio } from "../state/store";
+import { retry } from "./frames";
 import { useProblems } from "../state/issues";
 
 /** Explains why the canvas is behind the file. The screen under it is the last good version. */

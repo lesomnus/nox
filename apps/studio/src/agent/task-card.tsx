@@ -203,7 +203,7 @@ export function RunCard({
           : `${task.by.label} wrote new code. Until you run it, the canvas shows the version without it.`}
         {!canvas &&
           !denied &&
-          " It can do everything this page can, so look at it if you are not sure."}
+          " It runs with the screen, where it can use the network but not the edit server. Look at it if you are not sure."}
       </p>
       {isMine(task) ? (
         <Actions>
