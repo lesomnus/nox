@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matching } from "./match";
+import { inOrder, matching } from "./match";
 
 const files = [
   "src/pages/home.tsx",
@@ -28,5 +28,34 @@ describe("matching files", () => {
     expect(found(" ")).toHaveLength(5);
     expect(found(" ")[0]).toBe("src/controls/Button.tsx");
     expect(found("zzz")).toEqual([]);
+  });
+});
+
+describe("the order of files to open", () => {
+  const all = [
+    { path: "src/orders/order-row.tsx" },
+    { path: "src/screens/reorder.tsx", screen: true },
+    { path: "src/order.tsx", problem: "It exports no component." },
+    { path: "src/screens/orders.tsx", screen: true },
+    { path: "src/admin/orders.tsx", screen: true },
+  ];
+  const paths = (query: string, recent?: string[]) =>
+    inOrder(query, all, recent).map((f) => f.path);
+  it("has screens first, then their parts, then what cannot be shown", () => {
+    expect(paths("order")).toEqual([
+      "src/admin/orders.tsx",
+      "src/screens/orders.tsx",
+      "src/screens/reorder.tsx",
+      "src/orders/order-row.tsx",
+      "src/order.tsx",
+    ]);
+  });
+  it("prefers the last one opened only among equally good matches", () => {
+    const recent = ["src/screens/reorder.tsx", "src/screens/orders.tsx"];
+    expect(paths("order", recent).slice(0, 3)).toEqual([
+      "src/screens/orders.tsx",
+      "src/admin/orders.tsx",
+      "src/screens/reorder.tsx",
+    ]);
   });
 });

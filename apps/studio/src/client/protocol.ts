@@ -359,6 +359,8 @@ type None = Record<string, never>;
 /** A TSX file of the workspace. */
 export type Candidate = {
   path: string;
+  /** It has a default export, as screens do. Other files hold the parts of screens. */
+  screen?: boolean;
   /** Why it cannot be shown as a screen. */
   problem?: string;
 };

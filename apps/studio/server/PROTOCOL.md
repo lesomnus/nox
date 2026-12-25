@@ -169,7 +169,7 @@ The first message on a stream is a snapshot. Every later message is an event.
 
 ## Files to open
 
-`workspace.list` finds the TSX files below the root, sorted by path. Each has a `path` and, if it cannot be shown as a screen, a `problem` that says why: it exports nothing by default, it holds Storybook stories, it is too large, unreadable, or has several hard links. The check only looks at the text, so a file without a problem can still fail to run.
+`workspace.list` finds the TSX files below the root, sorted by path. Each has a `path`, `screen: true` if it has a default export, and, if it cannot be shown as a screen, a `problem` that says why: it exports no component, it holds Storybook stories, it is too large, unreadable, or has several hard links. The check only looks at the text, so a file without a problem can still fail to run.
 
 The list leaves out hidden files, what a `.gitignore` or `.ignore` below the root names, `node_modules`, the output directories `dist`, `out`, `target`, `coverage` and `storybook-static`, symbolic links, and the `--own` directories. It ends after 5000 files with `truncated: true`. `document.open` does not depend on the list. It opens any other TSX file inside the root by its path, and refuses `.git`, `node_modules`, the state directory and the `--own` directories.
 

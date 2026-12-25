@@ -37,6 +37,14 @@ pub struct Workspace {
 struct Known {
     modified: Option<SystemTime>,
     size: u64,
+    look: Look,
+}
+
+/// What the text of a file tells without running it.
+#[derive(Clone, Default)]
+struct Look {
+    /// It has a default export, as screens do.
+    screen: bool,
     problem: Option<String>,
 }
 
@@ -44,6 +52,9 @@ struct Known {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Candidate {
     pub path: String,
+    /// It has a default export, as screens do. Other files hold the parts of screens.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub screen: bool,
     /// Why Studio cannot show it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub problem: Option<String>,
@@ -71,22 +82,41 @@ fn relative(path: &Path) -> Option<String> {
 
 /// Whether the text of a file rules out that it is a screen. A quick look, not a parser: it
 /// rather offers a file too many.
-fn unsuitable(path: &str, source: &str) -> Option<&'static str> {
+fn look(path: &str, source: &str) -> Look {
+    let refuse = |why: &str| Look {
+        screen: false,
+        problem: Some(why.to_owned()),
+    };
     if path.ends_with(".stories.tsx") {
-        return Some("It describes stories for Storybook, not a screen.");
+        return refuse("It describes stories for Storybook, not a screen.");
     }
     // Studio shows the default export, or else one that is named like a component.
-    let exports = source.match_indices("export").any(|(at, word)| {
+    let exported = source.match_indices("export").filter_map(|(at, word)| {
         let is_name = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
         let rest = &source[at + word.len()..];
-        !source[..at].ends_with(is_name) && !rest.starts_with(is_name) && exports_component(rest)
+        (!source[..at].ends_with(is_name) && !rest.starts_with(is_name)).then_some(rest)
     });
-    (!exports).then_some("It exports no component.")
+    let is_default = |name: &str| name == "default";
+    let mut found = false;
+    for rest in exported {
+        if exports(rest, is_default) {
+            return Look {
+                screen: true,
+                problem: None,
+            };
+        }
+        found |= rest.trim_start().starts_with('*')
+            || exports(rest, |name| name.starts_with(char::is_uppercase));
+    }
+    if found {
+        Look::default()
+    } else {
+        refuse("It exports no component.")
+    }
 }
 
-/// Whether what follows `export` can be a component.
-fn exports_component(rest: &str) -> bool {
-    let named = |name: &str| name == "default" || name.starts_with(char::is_uppercase);
+/// Whether what follows `export` has such a name.
+fn exports(rest: &str, named: impl Fn(&str) -> bool) -> bool {
     let rest = rest.trim_start();
     if let Some(list) = rest.strip_prefix('{') {
         let list = list.split('}').next().unwrap_or_default();
@@ -95,11 +125,9 @@ fn exports_component(rest: &str) -> bool {
             item.first() != Some(&"type") && item.last().is_some_and(|name| named(name))
         });
     }
-    rest.starts_with('*')
-        || rest
-            .split(|c: char| c.is_whitespace() || c == '*')
-            .find(|word| !["", "async", "function", "class", "const", "let", "var"].contains(word))
-            .is_some_and(named)
+    rest.split(|c: char| c.is_whitespace() || c == '*')
+        .find(|word| !["", "async", "function", "class", "const", "let", "var"].contains(word))
+        .is_some_and(named)
 }
 
 /// A name that every file system and import takes as it is.
@@ -291,9 +319,13 @@ impl Workspace {
             // A link is another name of a file that is listed itself, or leads outside.
             let file = entry.file_type().is_some_and(|t| t.is_file());
             let relative = relative(path.strip_prefix(&self.root).ok()?)?;
-            (tsx && file).then(|| Candidate {
-                problem: self.problem(path, &relative),
-                path: relative,
+            (tsx && file).then(|| {
+                let Look { screen, problem } = self.look(path, &relative);
+                Candidate {
+                    path: relative,
+                    screen,
+                    problem,
+                }
             })
         });
         let files: Vec<_> = found.by_ref().take(LIST_LIMIT).collect();
@@ -301,36 +333,42 @@ impl Workspace {
         (files, truncated)
     }
 
-    /// Why a file cannot be shown as a screen, as far as that can be told without running it.
-    fn problem(&self, path: &Path, relative: &str) -> Option<String> {
+    /// Whether a file can be shown as a screen, as far as that can be told without running it.
+    fn look(&self, path: &Path, relative: &str) -> Look {
+        let refuse = |why: String| Look {
+            screen: false,
+            problem: Some(why),
+        };
         if let Err(failure) = self.verify(path) {
-            return Some(failure.message);
+            return refuse(failure.message);
         }
-        let metadata = path.metadata().ok()?;
+        let Ok(metadata) = path.metadata() else {
+            return Look::default();
+        };
         let (modified, size) = (metadata.modified().ok(), metadata.len());
         if let Some(known) = self.known.borrow().get(relative)
             && known.modified.is_some()
             && known.modified == modified
             && known.size == size
         {
-            return known.problem.clone();
+            return known.look.clone();
         }
-        let problem = if let Err(failure) = check_size(size as usize) {
-            Some(failure.message)
+        let look = if let Err(failure) = check_size(size as usize) {
+            refuse(failure.message)
         } else {
             match std::fs::read(path).map(String::from_utf8) {
-                Err(_) => Some("The file cannot be read.".into()),
-                Ok(Err(_)) => Some("The file is not valid UTF-8.".into()),
-                Ok(Ok(source)) => unsuitable(relative, &source).map(str::to_owned),
+                Err(_) => refuse("The file cannot be read.".into()),
+                Ok(Err(_)) => refuse("The file is not valid UTF-8.".into()),
+                Ok(Ok(source)) => look(relative, &source),
             }
         };
         let known = Known {
             modified,
             size,
-            problem: problem.clone(),
+            look: look.clone(),
         };
         self.known.borrow_mut().insert(relative.to_owned(), known);
-        problem
+        look
     }
 
     /// Checks that an opened path still leads to that very file and to no other name.

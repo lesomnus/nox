@@ -4,7 +4,7 @@ import { Glyph } from "../icons";
 import { Finder, type Finding } from "../palette/finder";
 import { getSession, nameOf, setState, useStudio } from "../state/store";
 import { openScreen, recentFiles } from "../state/screens";
-import { matching } from "./match";
+import { inOrder } from "./match";
 
 /** More rows help nobody, and take long to draw. */
 const SHOWN = 100;
@@ -53,14 +53,15 @@ export function OpenDialog() {
     label: "New screen…",
     icon: <Glyph name="add" size={14} />,
     detail: "Start from a template",
+    pinned: true,
     run: () => setState({ dialog: "new" }),
   };
   const find = (query: string): Finding[] => {
     const found = findFiles(query);
-    // Last, so that Enter opens what somebody looked for.
+    // It stays in sight above a long list, but Enter opens what somebody looked for.
     return query.trim() && !/new|screen|create/i.test(query)
       ? found
-      : [...found, { ...create, group: "Create" }];
+      : [create, ...found];
   };
   function findFiles(query: string): Finding[] {
     const typed = query.trim();
@@ -73,27 +74,24 @@ export function OpenDialog() {
       problem: f.problem,
       run: () => go(f.path),
     });
-    const usable = (f: Candidate) => !f.problem;
     if (!typed) {
       // Some may be gone since, and hidden ones are not in the list.
       const recent = recentFiles()
         .filter((path) => path !== file)
         .map((path) => files.find((f) => f.path === path) ?? { path });
-      const rest = matching("", files).filter(
+      const rest = inOrder("", files).filter(
         (f) => !recent.some((r) => r.path === f.path),
       );
       return [
         ...recent.map((f) => item(f, "Recent files")),
-        ...[...rest.filter(usable), ...rest.filter((f) => !usable(f))]
+        ...rest
           .slice(0, SHOWN)
-          .map((f) => item(f, "All files")),
+          .map((f) =>
+            item(f, f.screen && !f.problem ? "Screens" : "Other files"),
+          ),
       ];
     }
-    const matches = matching(typed, files);
-    const found = [
-      ...matches.filter(usable),
-      ...matches.filter((f) => !usable(f)),
-    ].slice(0, SHOWN);
+    const found = inOrder(typed, files, recentFiles()).slice(0, SHOWN);
     // Something that is not in the list can still be opened, or the server says why not.
     const path = /[/\\]|\.\w+$/.test(typed);
     if (path && !files.some((f) => f.path === typed))
