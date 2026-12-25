@@ -15,7 +15,7 @@ Version `nox-studio.v1`. The server is the only writer of the product's TSX file
 }
 ```
 
-`--port 0` picks a free port. `--allow-origin` and `--allow-host` extend the allowlists. `--state-dir` moves the directory for the write journal. `--execution-policy` is `ask` (default), `trusted-session` or `never`; see [Running code](#running-code). `--exit-with-stdin` stops the server when its parent goes away. `NOX_STUDIO_TOKEN` and `NOX_STUDIO_AGENT_TOKEN` fix the run tokens; without them every run creates new ones.
+`--port 0` picks a free port. `--allow-origin` and `--allow-host` extend the allowlists. `--own <dir>`, which can be repeated, names a directory with sources of Studio itself; `document.open` refuses its files. `--state-dir` moves the directory for the write journal. `--execution-policy` is `ask` (default), `trusted-session` or `never`; see [Running code](#running-code). `--exit-with-stdin` stops the server when its parent goes away. `NOX_STUDIO_TOKEN` and `NOX_STUDIO_AGENT_TOKEN` fix the run tokens; without them every run creates new ones.
 
 ## Transport
 
@@ -89,9 +89,10 @@ Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `d
 
 | Operation                | Parameters                                                                                         | Result                                                                                                                     |
 | ------------------------ | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `session.open`           | `kind`: `human` or `ai`, `label`                                                                   | `session`, `key`, `sessionTtlMs`                                                                                           |
+| `session.open`           | `kind`: `human`, `ai` or `tool`, `label`                                                           | `session`, `key`, `sessionTtlMs`                                                                                           |
 | `session.close`          | —                                                                                                  | —                                                                                                                          |
 | `state.read`             | —                                                                                                  | The state of a snapshot                                                                                                    |
+| `workspace.list`         | —                                                                                                  | [`files`](#files-to-open) and `truncated`                                                                                  |
 | `document.open`          | `path`                                                                                             | `document`: `id`, `path`, `revision`, `source`, `deleted` and the engine's `model`                                         |
 | `document.read`          | `document`                                                                                         | The same, after checking the disk                                                                                          |
 | `document.preview`       | `document`, `revision`?                                                                            | The [working content](#working-content) as the development server should run it                                            |
@@ -110,18 +111,23 @@ Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `d
 | `task.preview`           | `task`                                                                                             | `task`, all `files` with `path`, `baseRevision`, `baseSource`, `revision`, `source`, `model` and `summary`, and `commands` |
 | `task.submit`            | `task`, `step`, `note`?                                                                            | `task`, which now waits for its approver                                                                                   |
 | `task.execution.resolve` | `task`, `step`, `approve`                                                                          | `task`. The approver lets the code of this step run, or refuses.                                                           |
-| `task.commit`            | `task`, `step`                                                                                     | `task`, `entry` (history entry ID, or null if nothing changed), `documents` with their revisions                           |
+| `task.run`               | `summary`, `edits` (1 to 200)                                                                      | `task`, `files` as from `task.batch`, `entry` and `documents` as from `task.commit`. Human sessions only.                  |
+| `task.commit`            | `task`, `step`, `shown`?                                                                           | `task`, `entry` (history entry ID, or null if nothing changed), `documents` with their revisions                           |
 | `task.rollback`          | `task`                                                                                             | `task`                                                                                                                     |
 | `task.expand`            | `task`, `targets`?, `operations`?, `code`?, `imports`?, `reason`                                   | `task` with the open `expansion`                                                                                           |
 | `task.resolve`           | `task`, `expansion`, `approve`, `leases`?                                                          | `task`                                                                                                                     |
 | `task.attach`            | `task`, `leases`                                                                                   | `task`                                                                                                                     |
 | `preview.report`         | `document`, `revision`, `stage`: `transform` or `render`, `diagnostics`                            | —                                                                                                                          |
 | `selection.publish`      | `selection`: null or `document`, `revision`, `node`?                                               | `selection` with `path`, `name`, `component`, `line` and `range`. Human sessions only.                                     |
-| `history.undo`           | `leases`, `document`?, `entry`?                                                                    | `entry`, `documents` with their revisions                                                                                  |
+| `history.undo`           | `leases`, `document`?, `entry`?, `force`?                                                          | `entry`, `documents` with their revisions                                                                                  |
 | `history.redo`           | The same                                                                                           | The same                                                                                                                   |
 | `history.read`           | `entry`                                                                                            | `entry` with `commands` and `files`: `document`, `path`, `before`, `after`, `changes`                                      |
 
 A session stays alive while it has an event stream, and otherwise for 5 minutes after its last request.
+
+**Names and colors.** The `label` in the answer is what everybody calls the session. If an open session has the requested label already, a human session gets the next number (`Window 1`, `Window 2`) and an AI session a number in parentheses (`Claude (2)`), because the name of a model can end with a number of its own. `color` is a number from 0 to 7, which no other session has while there are at most eight. A client picks the actual color. An AI session should be called by its agent and what it works on.
+
+**Tools.** A `tool` session belongs to a program that serves the others, such as the development server. It can read and send `preview.report`, and it can neither acquire a lease nor undo. Clients do not list it among those who are here.
 
 ## Events
 
@@ -140,12 +146,12 @@ The first message on a stream is a snapshot. Every later message is an event.
 
 | Event               | Data                                                                                                                                                                                    |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `session.opened`    | `session`: `id`, `kind`, `label`, `connected`                                                                                                                                           |
+| `session.opened`    | `session`: `id`, `kind`, `label`, `color`, `connected`                                                                                                                                  |
 | `session.changed`   | `session`. A stream connected or disconnected.                                                                                                                                          |
 | `session.closed`    | `session` (ID), `reason`: `closed` or `expired`                                                                                                                                         |
 | `document.opened`   | `document`: `id`, `path`, `revision`, `source`                                                                                                                                          |
 | `document.changed`  | `document`, `previousRevision`, `origin`. `origin.kind` is `save` (with `session`), `commit` (with `session` and `task`), `undo` or `redo` (with `session` and `entry`), or `external`. |
-| `lease.changed`     | `document` (ID), `lease` or null, `reason`: `acquired`, `delegated`, `released`, `reclaimed`, `expired`, `session_closed`, `external_change` or `deleted`                               |
+| `lease.changed`     | `document` (ID), `lease` or null, `reason`: `acquired`, `delegated`, `released`, `reclaimed`, `expired`, `disconnected`, `session_closed`, `external_change` or `deleted`               |
 | `document.deleted`  | `document` (ID)                                                                                                                                                                         |
 | `task.changed`      | `task`. It began, changed state or scope, or has an open or answered expansion.                                                                                                         |
 | `task.draft`        | `task` (ID), `step`, `state`, `execution`, `changes`, `drafts`: the changed files with `document`, `baseRevision`, `revision`, `source` and `preview`. Also sent when code may run.     |
@@ -153,6 +159,12 @@ The first message on a stream is a snapshot. Every later message is an event.
 | `preview.reported`  | `document`, `revision`, `session`, `stage`, `diagnostics`. Empty `diagnostics` withdraw an earlier report.                                                                              |
 | `history.changed`   | `history`: `entries`, `undo`, `redo`                                                                                                                                                    |
 | `recovery.finished` | `files`: `path`, `result`. An interrupted write was put right.                                                                                                                          |
+
+## Files to open
+
+`workspace.list` finds the TSX files below the root, sorted by path. Each has a `path` and, if it cannot be shown as a screen, a `problem` that says why: it exports nothing by default, it holds Storybook stories, it is too large, unreadable, or has several hard links. The check only looks at the text, so a file without a problem can still fail to run.
+
+The list leaves out hidden files, what a `.gitignore` or `.ignore` below the root names, `node_modules`, the output directories `dist`, `out`, `target`, `coverage` and `storybook-static`, symbolic links, and the `--own` directories. It ends after 5000 files with `truncated: true`. `document.open` does not depend on the list. It opens any other TSX file inside the root by its path, and refuses `.git`, `node_modules`, the state directory and the `--own` directories.
 
 ## Leases
 
@@ -162,7 +174,7 @@ A lease has `document`, `token`, `owner`, `delegatedFrom` and `expiresInMs`. The
 
 - **Acquire** takes all named documents or none. Acquiring a lease that the session already holds renews it and returns the current token.
 - **Renew** in time. The default duration is 60 seconds; `ttlMs` may be 1000 to 300000. Renewing every third of the duration works well. A renewal causes no event.
-- **Disconnecting** does not release a lease. It expires if it is not renewed, so a client that reconnects in time continues with the same token. An open event stream does not renew leases, because a frozen client could otherwise block a file forever.
+- **Disconnecting.** When the last event stream of a session ends, because its tab was closed or crashed, it has 1.2 seconds to come back. A reload takes less, and continues with the same leases and tokens. After that the server releases what the session holds with the reason `disconnected`, and cancels its open tasks. Others can edit the file within 2 seconds. The session itself stays, so a tab that slept only has to acquire again. Submitted tasks and leases of an AI session stay as they are. A client that never had an event stream keeps its leases until they expire. An open event stream does not renew leases, because a frozen client could otherwise block a file forever.
 - **Delegate** hands leases from a human session to an AI session in one step. There is no moment in which a third session could take them. A delegated lease cannot be delegated again.
 - **Return.** A delegated lease goes back to the original session when the AI releases it, when it expires, when the AI session ends, or when the original session **reclaims** it. If the original session no longer exists, the document becomes free. The original session does not need to renew anything meanwhile; it only has to stay open.
 - **External changes** give the lease a new token but keep the owner. That stops requests prepared for the old content. Read the document again before continuing. Deletion ends the lease.
@@ -209,6 +221,8 @@ A task records what was asked, who works on it, and what it may change. It is al
 
 A target without `components`, `functions` and `jsx` is the whole file, and a task shows `components: null` for it. The server refuses a command whose type is not allowed. The engine then compares the file before and after each command, so a `replace_body` that also changes the JSX needs the permission for JSX. Importing a Nox component that a design command inserts needs no permission of its own. Design commands do not lend their permission to code: without `code: ["jsx"]`, send them in a batch of their own.
 
+**In one request.** `task.run` is `lease.acquire`, `task.begin`, `task.batch` with `fromBase`, `task.commit` and `lease.release` in one step, for a change that nobody has to see first. Either all of it happens or nothing does. A lease that the session held before stays.
+
 **Settle.** Delegating a document first ends the caller's own open tasks on it. `settle: "commit"`, the default, saves them without a separate preview. `"rollback"` discards them. If the commit fails, nothing is delegated.
 
 **States.**
@@ -224,7 +238,7 @@ A target without `components`, `functions` and `jsx` is the whole file, and a ta
 | Any of the three                    | `task.rollback` by the actor or the approver                       | `rolled_back` |
 | Any of the three                    | A lease ends or a file changes outside                             | `cancelled`   |
 
-The last three states are final; later requests fail with `task_closed`, whose `details` have the `state` and `reason`. The reason of a cancelled task is the lease reason: `external_change`, `deleted`, `expired`, `released`, `reclaimed` or `session_closed`.
+The last three states are final; later requests fail with `task_closed`, whose `details` have the `state` and `reason`. The reason of a cancelled task is the lease reason: `external_change`, `deleted`, `expired`, `released`, `reclaimed`, `disconnected` or `session_closed`.
 
 **Review.** With `review: true` only the approver commits. The AI session ends its work with `task.submit`, and its `note` tells the approver what it did. A submitted task waits: its leases do not expire, and they stay with it if the AI session ends. If the approver's session ends there is nobody to wait for, and the task is cancelled. The approver commits, rolls back, or reclaims the files; the AI session can also go on editing, which takes the task back and restarts the time of its leases. Submitting withdraws an open `expansion`. A task without `review` can be submitted as well.
 
@@ -253,7 +267,7 @@ The other types are listed in `tooling/catalog/index.ts`. A `batch` holds `comma
 
 **Refusals.** `out_of_scope`, `operation_denied` and `import_denied` mean that the task may not do this. `edit_rejected` means that the edit is wrong, with the engine's reason in `details.reason`. The design reasons are `syntax`, `unknown_node`, `stale_node`, `unknown_property`, `locked_property`, `required_property`, `invalid_value`, `invalid_css`, `invalid_path`, `invalid_index`, `invalid_snippet`, `not_container`, `not_child`, `shared_node`, `own_descendant`, `different_scope`, `unavailable_component`, `name_conflict`, `missing_import` and `not_siblings`. Code has reasons such as `invalid_snippet`, `stale_range` or `unknown_symbol`. CODE_API.md explains them all.
 
-**Commit.** The commit names the `step` that was previewed, so nothing is saved that was not shown. Any session may call `task.preview` to look at a draft; only the actor's call changes the state. When a task of an AI session ends for any reason, its leases return as described above.
+**Commit.** The commit names the `step` that was previewed, so nothing is saved that was not shown. A human session can leave out `task.preview` in its own task: `shown: true` says that the answer to its last batch showed the step. Any session may call `task.preview` to look at a draft; only the actor's call changes the state. When a task of an AI session ends for any reason, its leases return as described above.
 
 **Retrying.** A rejected edit or a failed write (`io_error`) leaves the task as it was. Send a new request to try again. After `task_closed`, read the documents and begin a new task. The server never merges a draft into newer content and never puts an older snapshot back over an external save.
 
@@ -298,14 +312,15 @@ Whoever runs the working content tells what went wrong with `preview.report`: th
 
 The server keeps one history for the workspace. A committed task is one entry with all its files, whether it was a drag or an AI prompt over several files. A `document.save` is an entry as well. Rolled back and cancelled tasks, and commits that change nothing, are not recorded.
 
-An entry has `id` (`h-1`), `summary`, `task`, `actor`, `by` (`kind` and `label` of that session), `at` (Unix milliseconds), `undone` and `documents`. `state.history` and `history.changed` list all `entries`, oldest first, and name the next one to `undo` and to `redo`.
+An entry has `id` (`h-1`), `summary`, `task`, `actor`, `owner`, `by` (`kind` and `label` of that session), `at` (Unix milliseconds), `undone` and `documents`. `state.history` and `history.changed` list all `entries`, oldest first. Their `undo` and `redo` name the next entry of every session that has one: `{ "s-1": "h-4", "s-3": "h-2" }`.
 
-- **Choosing an entry.** Without parameters, undo takes the latest entry that is not undone, and redo the one undone last. `document` limits the choice to entries that changed that document, which suits a view of one screen. `entry` names one.
+- **Everyone undoes their own work.** The `owner` of an entry is the session that made it. For a task of an AI session it is the approver, who asked for it. Without parameters, undo takes the latest entry of the caller that is not undone, and redo the one the caller undid last. If there is none, the answer is `history_empty`, whatever others have done. `document` limits the choice to entries that changed that document, which suits a view of one screen. `entry` names one, also of another session.
 - **Permission.** Only human sessions undo and redo. They pass the current lease of every document of the entry; `lease_required` lists them in `details.documents`. A document in an open task cannot be changed (`document_busy`).
-- **Order.** An entry has to wait for later entries that changed one of its files; `history_blocked` names the one that comes first. Entries without common files are independent.
-- **Exactness.** Undo and redo restore the recorded bytes of all files through the same write procedure as a commit, and only if every file has exactly the content the entry left.
+- **Order.** An entry has to wait for later entries of the same owner that changed one of its files; `history_blocked` names the one that comes first. Entries without common files are independent.
+- **Exactness.** If a file has exactly the content the entry left, undo and redo restore the recorded bytes. If others changed it since, only the places the entry changed are put back, and everything else stays. All files are written through the same procedure as a commit, or none.
+- **Conflicts.** Undo and redo fail with `history_conflict` if somebody else changed the same nodes since: the same opening tag, the text of the same element, or the same line of code outside of elements. `details` have the `entry`, the `op` (`undo` or `redo`), and the labels of the `others`. `details.force` tells whether the change still applies cleanly, because the two are in different places of that node, such as two properties. Then the same request with `force: true` and the `entry` does it anyway. If `details.force` is false, nothing does: the places overlap, or the result would be broken, for example without an import that others use by now. The other session can undo its change first.
 - **External changes** remove the entries of that file, in both directions, and entries that can only be reached through them.
-- **New changes** remove undone entries that share a file with them, and undone entries that build on those. Undone entries of other files stay.
+- **New changes** remove undone entries of the same owner that share a file with them, and undone entries that build on those. Undone entries of other files stay.
 - **Limits.** The newest 80 entries are kept, with at most 64 MiB of snapshots. The oldest go first, and the newest always stays. History lives in memory and is empty after a restart.
 
 ## Files
@@ -368,6 +383,7 @@ Only one server can run per workspace. A second one exits with an error, because
 | `history_empty`          | 409    | There is nothing to undo or redo                                                         |
 | `history_not_found`      | 404    | The entry is no longer kept                                                              |
 | `history_blocked`        | 409    | Another entry with the same file comes first. `details.blockedBy` names it.              |
+| `history_conflict`       | 409    | Somebody else changed the same nodes since. See [Undo and redo](#undo-and-redo).         |
 | `recovery_pending`       | 503    | An interrupted write could not be undone yet                                             |
 | `edit_rejected`          | 422    | The engine refused the command                                                           |
 | `engine_failed`          | 500    | The engine crashed on this document                                                      |
@@ -381,8 +397,8 @@ Only one server can run per workspace. A second one exits with an error, because
 1. The plugin builds the server with cargo, starts it with `--port 0 --exit-with-stdin`, keeps its standard input open, and reads the ready line.
 2. It forwards `/__nox/server/*` to the server and adds `Authorization: Bearer <token>`. The browser never sees the run token. It uses `X-Nox-Session` and the `session.<key>` subprotocol only.
 3. It accepts these requests only from its own pages: `Host` must be a loopback name, and `Origin` must match it. It does not pass `Origin` on, so the port of Vite does not matter to the server.
-4. It opens a session of its own, follows the [working content](#working-content) and serves it in place of the files. A version that cannot be transformed never reaches a browser. The last good one stays, and the reason is sent with `preview.report`.
-5. Studio connects with `src/client`. It keeps the session key in `sessionStorage` so that a reload continues the same session.
+4. It opens a `tool` session of its own, follows the [working content](#working-content) and serves it in place of the files. A version that cannot be transformed never reaches a browser. The last good one stays, and the reason is sent with `preview.report`.
+5. Studio connects with `src/client`. It keeps the session key in `sessionStorage` so that a reload continues the same session. A duplicated tab gets a copy of the key, but opens a session of its own, because the first tab holds a [lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API) with the session's name.
 
 When Vite exits for any reason, the server's standard input closes and the server stops. If the server crashes, Vite reports it and starts it again once; clients open new sessions by themselves. For a server started by hand, use its ready line instead.
 

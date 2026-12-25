@@ -41,6 +41,7 @@ pub enum Code {
     HistoryEmpty,
     HistoryNotFound,
     HistoryBlocked,
+    HistoryConflict,
     RecoveryPending,
     EditRejected,
     EngineFailed,
@@ -83,7 +84,8 @@ impl Code {
             | Code::ReviewRequired
             | Code::ExpansionPending
             | Code::HistoryEmpty
-            | Code::HistoryBlocked => StatusCode::CONFLICT,
+            | Code::HistoryBlocked
+            | Code::HistoryConflict => StatusCode::CONFLICT,
             Code::EditRejected => StatusCode::UNPROCESSABLE_ENTITY,
             Code::RecoveryPending => StatusCode::SERVICE_UNAVAILABLE,
             Code::EngineFailed | Code::IoError | Code::Internal => {

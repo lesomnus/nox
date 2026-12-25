@@ -2,7 +2,10 @@ import type { ComponentProps, ReactNode } from "react";
 import { ValueMenu } from "../value-menu/value-menu";
 import styles from "./prefix-value-menu.module.css";
 
-export type PrefixValueMenuProps = ComponentProps<typeof ValueMenu> & {
+export type PrefixValueMenuProps = Omit<
+  ComponentProps<typeof ValueMenu>,
+  "prefix"
+> & {
   /** Inert leading content, such as text or an icon. label names the selector. */
   prefix: ReactNode;
   className?: string;

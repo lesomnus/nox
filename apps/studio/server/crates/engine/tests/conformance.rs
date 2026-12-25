@@ -109,7 +109,9 @@ fn preview_annotations_never_reach_the_output() {
     for case in cases() {
         let commands = case.commands.or(case.command.map(|c| vec![c]));
         if let Ok((source, _)) = apply_batch(&case.source, &commands.unwrap_or_default()) {
-            assert!(!source.contains("data-nox-"), "{}", case.name);
+            for mark in ["data-nox-node", "data-nox-instance"] {
+                assert!(!source.contains(mark), "{}", case.name);
+            }
         }
     }
 }

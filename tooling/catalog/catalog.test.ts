@@ -159,8 +159,10 @@ describe.each(componentNames)("%s", (name) => {
       ...Object.keys(info.events),
       ...info.omitted,
     ]);
+    // TypeScript accepts every data attribute in JSX.
     for (const key of described)
-      if (!props.has(key)) problems.push(`${key} is not a prop`);
+      if (!props.has(key) && !key.startsWith("data-"))
+        problems.push(`${key} is not a prop`);
     for (const [key, prop] of props) {
       if (prop.required && !described.has(key))
         problems.push(`${key} is required but not described`);

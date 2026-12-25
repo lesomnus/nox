@@ -55,9 +55,11 @@ screens under **Screens / Examples**.
 
 ### Surface props
 
-`padding`, `paddingX`, `paddingY`, `radius`, `background`, `border`, `color` and
-`overflow` are available on every component with Box props. An axis overrides
-`padding`. A color token as `border` draws a 1px line.
+`padding`, `paddingX`, `paddingY`, `paddingTop`, `paddingRight`, `paddingBottom`,
+`paddingLeft`, `radius`, `background`, `border`, `color` and `overflow` are
+available on every component with Box props. An axis overrides `padding`, and a
+side overrides both. A color token as `border` draws a 1px line. There is no
+margin: `gap` of the container puts space between elements.
 
 ## Sizing
 

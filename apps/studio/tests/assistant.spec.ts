@@ -280,7 +280,7 @@ test("a second person can look around but not edit during an edit", async ({
   await studio.dragBy(studio.button("Resize right"), 20, 0);
 
   await expect(theirs.badge).toHaveText("View only");
-  await expect(theirs.banner).toContainText("Another session is editing");
+  await expect(theirs.banner).toContainText("Window 1 is editing");
   await expect(theirs.gap).toBeDisabled();
   await expect(theirs.gap).toHaveValue("12");
   await expect(theirs.button("Undo")).toBeDisabled();
@@ -311,7 +311,7 @@ test("a second person can look around but not edit during an edit", async ({
   await expect(other.getByRole("treeitem")).toHaveCount(4);
   await openHistory(other);
   await expect(other.getByRole("region", { name: "Files" })).toContainText(
-    "Another session is editing",
+    "Window 1 is editing",
   );
   expect(studio.read()).toBe(source);
 

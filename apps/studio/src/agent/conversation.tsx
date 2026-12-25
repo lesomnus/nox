@@ -11,6 +11,7 @@ import {
   type ChatTurn,
 } from "../client";
 import { useChat } from "../client/react";
+import { speakerOf } from "../state/speaker";
 import { Glyph } from "../icons";
 import { Inline, Markdown } from "./markdown";
 import { refreshChats, send, useAssistant } from "./state";
@@ -95,7 +96,7 @@ export function OtherTasks({ known }: { known: (string | undefined)[] }) {
     .map((task) => (
       <article key={task.id} className="turn">
         <p className="turn-divider">
-          {task.by.label} · {task.summary}
+          {speakerOf(task.by.label)} · {task.summary}
         </p>
         <TaskCard task={task} note />
       </article>

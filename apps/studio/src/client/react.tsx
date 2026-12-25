@@ -4,6 +4,8 @@ import {
   useLayoutEffect,
   useRef,
   useSyncExternalStore,
+  type ComponentType,
+  type ReactElement,
   type RefObject,
 } from "react";
 import type { Chat } from "./chat";
@@ -65,6 +67,7 @@ type State = { screen: RunningScreen; failed: boolean };
 export class ScreenBoundary extends Component<Props, State> {
   state: State = { screen: this.props.screen, failed: false };
   private last: string | undefined;
+  private running: { of: ComponentType; element: ReactElement } | undefined;
 
   static getDerivedStateFromProps({ screen }: Props, state: State) {
     return screen === state.screen ? null : { screen, failed: false };
@@ -91,7 +94,14 @@ export class ScreenBoundary extends Component<Props, State> {
 
   render() {
     const Screen = this.props.screen.component;
-    if (!this.state.failed) return <Screen />;
+    if (!this.state.failed) {
+      // React has rendered a new version of the same component when `screen` names it. The same
+      // element keeps it from doing all of that again.
+      if (this.running?.of !== Screen)
+        this.running = { of: Screen, element: <Screen /> };
+      return this.running.element;
+    }
+    this.running = undefined;
     // React has replaced the old component already, but not yet what it drew.
     this.last ??= this.props.root.current?.innerHTML ?? "";
     return (

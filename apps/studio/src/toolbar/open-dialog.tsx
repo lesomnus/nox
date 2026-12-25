@@ -1,109 +1,119 @@
-import { useEffect, useId, useRef, useState } from "react";
-import {
-  Button,
-  Dialog,
-  DialogBody,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@lesomnus/nox";
+import { useEffect, useState } from "react";
+import type { Candidate } from "../client";
 import { Glyph } from "../icons";
+import { Finder, type Finding } from "../palette/finder";
 import {
+  getSession,
   nameOf,
   openScreen,
   recentFiles,
   setState,
   useStudio,
 } from "../state/store";
+import { matching } from "./match";
 
-/** Open any TSX file of the workspace by its path. */
+/** More rows help nobody, and take long to draw. */
+const SHOWN = 100;
+type Listing = { files: Candidate[]; truncated: boolean };
+
+const folderOf = (path: string) => path.slice(0, path.lastIndexOf("/") + 1);
+
+/** Find a TSX file of the workspace by parts of its path, and open it. */
 export function OpenDialog() {
   const open = useStudio((s) => s.dialog === "open");
   const file = useStudio((s) => s.model.file);
-  const [path, setPath] = useState("");
-  const [problem, setProblem] = useState("");
-  const [opening, setOpening] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const id = useId();
+  const [listing, setListing] = useState<Listing>();
+  const [problem, setProblem] = useState<string>();
+  const [opening, setOpening] = useState<string>();
   useEffect(() => {
     if (!open) return;
-    setPath("");
-    setProblem("");
+    let active = true;
+    setProblem(undefined);
+    // The files of the last time are there at once, and are most likely still right.
+    getSession()
+      .client.call("workspace.list", {})
+      .then((next) => active && setListing(next))
+      .catch((e: Error) => active && setProblem(e.message));
+    return () => void (active = false);
   }, [open]);
+
   const close = () => setState({ dialog: undefined });
-  const go = async (path: string) => {
-    if (!path || opening) return;
+  async function go(path: string) {
+    if (opening) return;
     if (path === file) return close();
-    setOpening(true);
+    setProblem(undefined);
+    setOpening(path);
     try {
       // The page reloads with the new screen.
       if ((await openScreen(path)) === file) close();
     } catch (e) {
       setProblem(e instanceof Error ? e.message : String(e));
-      input.current?.select();
     } finally {
-      setOpening(false);
+      setOpening(undefined);
     }
-  };
-  const recent = recentFiles().filter((f) => f !== file);
+  }
+
+  const { files = [], truncated = false } = listing ?? {};
+  function find(query: string): Finding[] {
+    const typed = query.trim();
+    const item = (f: Candidate, group?: string): Finding => ({
+      key: f.path,
+      label: nameOf(f.path),
+      icon: <Glyph name={f.problem ? "alert" : "frame"} size={14} />,
+      detail: f.path === file ? "Open now" : (f.problem ?? folderOf(f.path)),
+      group,
+      problem: f.problem,
+      run: () => go(f.path),
+    });
+    const usable = (f: Candidate) => !f.problem;
+    if (!typed) {
+      // Some may be gone since, and hidden ones are not in the list.
+      const recent = recentFiles()
+        .filter((path) => path !== file)
+        .map((path) => files.find((f) => f.path === path) ?? { path });
+      const rest = matching("", files).filter(
+        (f) => !recent.some((r) => r.path === f.path),
+      );
+      return [
+        ...recent.map((f) => item(f, "Recent files")),
+        ...[...rest.filter(usable), ...rest.filter((f) => !usable(f))]
+          .slice(0, SHOWN)
+          .map((f) => item(f, "All files")),
+      ];
+    }
+    const matches = matching(typed, files);
+    const found = [
+      ...matches.filter(usable),
+      ...matches.filter((f) => !usable(f)),
+    ].slice(0, SHOWN);
+    // Something that is not in the list can still be opened, or the server says why not.
+    const path = /[/\\]|\.\w+$/.test(typed);
+    if (path && !files.some((f) => f.path === typed))
+      found.push({ path: typed });
+    return found.map((f) =>
+      f.path === typed && !files.includes(f)
+        ? { ...item(f), key: "\0typed", label: `Open ${typed}`, detail: "" }
+        : item(f),
+    );
+  }
+  const text = opening
+    ? `Opening ${nameOf(opening)}…`
+    : !listing
+      ? "Looking for files…"
+      : `${files.length}${truncated ? " or more" : ""} TSX files in this workspace. Ignored files are left out; type their path.`;
   return (
-    <Dialog open={open} onClose={close} initialFocus={input} className="quick">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void go(path.trim());
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>Open file</DialogTitle>
-        </DialogHeader>
-        <DialogBody>
-          <input
-            ref={input}
-            type="text"
-            aria-label="Path of a TSX file"
-            aria-invalid={!!problem || undefined}
-            aria-describedby={id}
-            placeholder="src/pages/home.tsx"
-            autoComplete="off"
-            spellCheck={false}
-            value={path}
-            onChange={(e) => {
-              setPath(e.target.value);
-              setProblem("");
-            }}
-          />
-          <p id={id} className="open-hint" data-problem={!!problem}>
-            {problem ||
-              "Relative to the workspace. The file must export a component by default."}
-          </p>
-          {recent.length > 0 && (
-            <ul aria-label="Recent files" className="recent">
-              {recent.map((path) => (
-                <li key={path}>
-                  <button
-                    type="button"
-                    data-nox-focus-ring="inset"
-                    onClick={() => void go(path)}
-                  >
-                    <Glyph name="frame" size={14} />
-                    <span>{nameOf(path)}</span>
-                    <small>{path}</small>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </DialogBody>
-        <DialogFooter>
-          <Button type="button" onClick={close}>
-            Cancel
-          </Button>
-          <Button type="submit" variant="solid" disabled={!path.trim()}>
-            Open
-          </Button>
-        </DialogFooter>
-      </form>
-    </Dialog>
+    <Finder
+      open={open}
+      stay
+      title="Open file"
+      label="Find a file"
+      list="Files"
+      placeholder="Name or path"
+      empty={listing ? "No file matches." : "Looking for files…"}
+      hint={problem ? { text: problem, problem: true } : { text }}
+      find={find}
+      onEdit={() => setProblem(undefined)}
+      onClose={close}
+    />
   );
 }

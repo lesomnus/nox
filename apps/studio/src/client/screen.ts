@@ -83,6 +83,8 @@ export function followScreen(
   let component = of(first);
   // How often the module should have run. Several updates can be on their way at once.
   let runs = evaluated()?.count ?? 0;
+  // The latest run React has rendered.
+  let drawn = runs;
   const present = (now = evaluated()) =>
     show({
       component,
@@ -96,6 +98,7 @@ export function followScreen(
 
   window.__registerBeforePerformReactRefresh?.(() => {
     const now = evaluated();
+    drawn = now?.count ?? drawn;
     leave();
     // React renders synchronously after this returns. A hidden page gets no animation frames.
     let done = false;
@@ -113,8 +116,7 @@ export function followScreen(
     setTimeout(finish, 50);
   });
   // The screen module subscribes to its next version a moment after it ran, so drafts that follow
-  // each other closely get lost, and so does the version after one that threw. Asking twice for
-  // the same refresh is harmless.
+  // each other closely get lost, and so does the version after one that threw.
   const refresh = async () => {
     // Written out, or Vite adds a query and the browser runs a second copy that knows nothing.
     // @ts-expect-error The React plugin serves it, and only while developing.
@@ -122,7 +124,10 @@ export function followScreen(
     const now = evaluated()!;
     const module: ScreenModule = await runtime.__hmr_import(now.url);
     // React matches components by name, so one with another name has to be shown in its place.
+    const before = component;
     if (now === evaluated()) component = of(module);
+    // Rendering a large screen twice would be noticeable.
+    if (drawn >= now.count && component === before) return;
     const same = { default: component };
     runtime.validateRefreshBoundaryAndEnqueueUpdate("screen", same, same);
   };

@@ -153,6 +153,8 @@ export const components = {
       onChange: { signature: "(checked: boolean) => void", required: true },
     },
     interactive: true,
+    // It never submits a form.
+    omitted: ["name", "value"],
     example: "components-switch--default",
   }),
   SegmentedControl: define<P<"SegmentedControl">>()({

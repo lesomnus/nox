@@ -8,6 +8,8 @@ export type Finding = {
   detail?: ReactNode;
   /** Shown above the first of its group. */
   group?: string;
+  /** Why it cannot be chosen. Choosing it says so. */
+  problem?: string;
   run: () => unknown;
 };
 
@@ -20,6 +22,9 @@ export function Finder({
   placeholder,
   empty,
   find,
+  hint,
+  stay = false,
+  onEdit,
   onClose,
 }: {
   open: boolean;
@@ -29,10 +34,17 @@ export function Finder({
   placeholder: string;
   empty: string;
   find: (query: string) => Finding[];
+  /** Below the list. */
+  hint?: { text: string; problem?: boolean };
+  /** `run` closes it, if that works out. */
+  stay?: boolean;
+  /** The query changed. */
+  onEdit?: () => void;
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  const [refused, setRefused] = useState<string>();
   const input = useRef<HTMLInputElement>(null);
   const options = useRef<HTMLUListElement>(null);
   const id = useId();
@@ -40,17 +52,22 @@ export function Finder({
     if (!open) return;
     setQuery("");
     setActive(0);
+    setRefused(undefined);
   }, [open]);
   const found = open ? find(query) : [];
+  const below = refused ? { text: refused, problem: true } : hint;
   const index = Math.min(active, found.length - 1);
   const run = (item?: Finding) => {
     if (!item) return;
+    setRefused(item.problem);
+    if (item.problem) return;
     // First, because an action can open another dialog.
-    onClose();
+    if (!stay) onClose();
     item.run();
   };
   const go = (next: number) => {
     setActive(next);
+    setRefused(undefined);
     options.current
       ?.querySelectorAll("[role=option]")
       [next]?.scrollIntoView({ block: "nearest" });
@@ -72,12 +89,20 @@ export function Finder({
           aria-label={label}
           aria-expanded="true"
           aria-controls={id}
-          aria-activedescendant={found[index] && `${id}-${found[index].key}`}
+          aria-activedescendant={
+            found[index] && `${id}-${encodeURIComponent(found[index].key)}`
+          }
+          aria-describedby={below && `${id}-hint`}
+          aria-invalid={below?.problem || undefined}
+          autoComplete="off"
+          spellCheck={false}
           placeholder={placeholder}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
+            onEdit?.();
             setActive(0);
+            setRefused(undefined);
           }}
           onKeyDown={(e) => {
             const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
@@ -90,14 +115,22 @@ export function Finder({
             }
           }}
         />
-        <ul ref={options} id={id} role="listbox" aria-label={list}>
+        <ul
+          ref={options}
+          id={id}
+          role="listbox"
+          aria-label={list}
+          data-list={list}
+        >
           {found.map((item, i) => (
             <li
               key={item.key}
-              id={`${id}-${item.key}`}
+              id={`${id}-${encodeURIComponent(item.key)}`}
               role="option"
               aria-label={item.label}
               aria-selected={i === index}
+              aria-disabled={!!item.problem || undefined}
+              title={item.problem}
               data-group={
                 item.group !== found[i - 1]?.group ? item.group : undefined
               }
@@ -111,6 +144,16 @@ export function Finder({
           ))}
           {!found.length && <li className="panel-empty">{empty}</li>}
         </ul>
+        {below && (
+          <p
+            id={`${id}-hint`}
+            className="quick-hint"
+            data-problem={below.problem}
+            aria-live="polite"
+          >
+            {below.text}
+          </p>
+        )}
       </DialogBody>
     </Dialog>
   );

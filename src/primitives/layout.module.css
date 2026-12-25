@@ -114,6 +114,19 @@
 .paddingY {
   padding-block: var(--nox-padding-y);
 }
+/* After the axes, so that a side wins. */
+.paddingTop {
+  padding-top: var(--nox-padding-top);
+}
+.paddingRight {
+  padding-right: var(--nox-padding-right);
+}
+.paddingBottom {
+  padding-bottom: var(--nox-padding-bottom);
+}
+.paddingLeft {
+  padding-left: var(--nox-padding-left);
+}
 .radius {
   border-radius: var(--nox-radius);
 }

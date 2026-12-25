@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import {
+  nameAttribute,
   paletteItem,
   type EditCommand,
   type Layer,
@@ -13,6 +14,7 @@ import type {
   EditState,
   HistoryEntry,
   NodeCommand,
+  Session,
   Task,
 } from "../client";
 import { knownVersion, type ScreenVersion } from "../client/version";
@@ -24,6 +26,7 @@ import {
   wrapCommands,
   type Place,
 } from "./arrange";
+import { speakerOf } from "./speaker";
 import { load, save } from "./persist";
 import {
   childrenOf,
@@ -159,7 +162,12 @@ export function useStudio<T>(select: (state: StudioState) => T): T {
 export const layersOf = (s: StudioState): Layer[] =>
   s.staged?.next ?? s.model.layers;
 export const layerById = (s: StudioState, id: string): Layer | undefined =>
-  layersOf(s).find((l) => l.id === id);
+  layersOf(s)[indexOf(layersOf(s), id)];
+export const nameField = (layer: Layer) =>
+  layer.fields.find((f) => f.name === nameAttribute);
+/** What people call a layer: its own name, or else its component. */
+export const nameOfLayer = (layer: Layer) =>
+  String(nameField(layer)?.value || layer.name);
 export const activeLayer = (s: StudioState) => layerById(s, s.selected);
 export const isBusy = (s: StudioState) =>
   s.edit.busy || s.edit.overlay.length > 0;
@@ -178,6 +186,18 @@ export function pendingValues(overlay: readonly NodeCommand[], id: string) {
       values[command.name] = command.value;
     else if (command.type === "unset") values[command.name] = undefined;
   return values;
+}
+/** A layer with the values that are still being saved. */
+export function withPending(
+  layer: Layer,
+  overlay: readonly NodeCommand[] = state.edit.overlay,
+): Layer {
+  const values = pendingValues(overlay, layer.id);
+  if (!Object.keys(values).length) return layer;
+  const fields = layer.fields.map((f) =>
+    f.name in values ? ({ ...f, value: values[f.name] } as typeof f) : f,
+  );
+  return { ...layer, fields };
 }
 
 type SavedScreen = {
@@ -228,7 +248,7 @@ function restorePanels(): StudioState["panels"] {
 
 /** Somebody else who has the open file, so that this page can only look. */
 export type Holder = {
-  kind: "ai" | "human";
+  kind: Session["kind"];
   label: string;
   task?: Task;
   /** This page handed the file over, so it may take it back. */
@@ -238,12 +258,17 @@ const holders = new WeakMap<EditState, Holder | null>();
 function findHolder({ lease, pendingTask: task }: EditState): Holder | null {
   const { client } = session;
   if (task && task.actor !== client.session)
-    return { ...task.by, task, mine: task.approver === client.session };
+    return {
+      kind: task.by.kind,
+      label: speakerOf(task.by.label),
+      task,
+      mine: task.approver === client.session,
+    };
   if (!lease || lease.mine) return null;
   const owner = client.state?.sessions[lease.owner];
   return {
     kind: owner?.kind ?? "human",
-    label: owner?.label ?? "Somebody",
+    label: speakerOf(owner?.label ?? "Somebody"),
     mine: false,
   };
 }
@@ -258,7 +283,7 @@ export const isLocked = (s: StudioState) => !!holderOf(s);
 function denied() {
   const holder = holderOf(state);
   if (!holder) return false;
-  const who = holder.kind === "ai" ? holder.label : "Another session";
+  const who = holder.label;
   notify(
     holder.task?.state === "submitted" && holder.mine
       ? `Save or discard the changes of ${who} first.`
@@ -591,6 +616,15 @@ export function run(
 // Edits that are still being saved can be undone as well. The session waits for them.
 export const undo = () =>
   canUndo(state) && !denied() ? finish(session.undo(), here()) : undefined;
+/** Do what the edit server refused because somebody else changed the same layers since. */
+export function undoAnyway() {
+  const { anyway } = state.edit.error ?? {};
+  const entry = session.client.state?.history.entries.find(
+    (e) => e.id === anyway?.entry,
+  );
+  if (!anyway || !entry || denied()) return;
+  return finish(session[anyway.op](entry, true), here());
+}
 export const redo = () =>
   (canRedo(state) || state.edit.busy) && !denied()
     ? finish(session.redo(), here())
@@ -786,6 +820,17 @@ export function areLoose(ids: readonly string[]) {
     "Code decides where this layer appears. Change it in the source instead.",
   );
   return false;
+}
+/** Give a layer a name. Without one it is called like its component. */
+export function nameLayer(id: string, name: string) {
+  const layer = layerById(state, id);
+  const next = name.trim().replace(/\s+/g, " ");
+  if (!layer || next === (nameField(layer)?.value ?? "")) return;
+  const own = next && next !== layer.name ? next : undefined;
+  if (own === undefined && nameField(layer)?.value === undefined) return;
+  return run(command(id, nameAttribute, own), {
+    summary: own ? `Name a layer ${own.slice(0, 60)}` : "Remove a layer name",
+  });
 }
 /** Remove layers and select what contained the first one. */
 export function removeLayers(given: readonly string[]) {

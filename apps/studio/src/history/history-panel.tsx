@@ -12,6 +12,7 @@ import { Changes } from "../agent/changes";
 import { pathIn, TravelButton, useServer } from "../agent/task-card";
 import { kindsOf, placesOf } from "../agent/words";
 import { Glyph } from "../icons";
+import { speakerOf } from "../state/speaker";
 import { getSession, isLocked, nameOf, useStudio } from "../state/store";
 import { leaseOf } from "./lease";
 import { useLost } from "./lost";
@@ -25,6 +26,7 @@ export function HistoryPanel() {
   const lost = useLost();
   if (!state) return null;
   const { entries, undo, redo } = state.history;
+  const me = getSession().client.session ?? "";
   const tasks = state.tasks.filter(isActive);
   const documents = Object.values(state.documents).filter((d) => !d.deleted);
   const all = [
@@ -48,7 +50,7 @@ export function HistoryPanel() {
                 key={`${entry.id}-${entry.at}`}
                 entry={entry}
                 gone={gone}
-                next={!gone && (entry.id === undo || entry.id === redo)}
+                next={!gone && (entry.id === undo[me] || entry.id === redo[me])}
               />
             ))}
           </ul>
@@ -82,11 +84,7 @@ export function HistoryPanel() {
 }
 
 const authorOf = ({ actor, by }: Pick<HistoryEntry, "actor" | "by">) =>
-  actor === getSession().client.session
-    ? "You"
-    : by.kind === "ai"
-      ? by.label
-      : "Another session";
+  actor === getSession().client.session ? "You" : speakerOf(by.label);
 
 function Entry({
   entry,

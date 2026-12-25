@@ -23,6 +23,8 @@ pub enum Request {
     SessionClose(Empty),
     #[serde(rename = "state.read")]
     StateRead(Empty),
+    #[serde(rename = "workspace.list")]
+    WorkspaceList(Empty),
     #[serde(rename = "document.open")]
     DocumentOpen(DocumentOpen),
     #[serde(rename = "document.read")]
@@ -59,6 +61,8 @@ pub enum Request {
     TaskSubmit(TaskSubmit),
     #[serde(rename = "task.execution.resolve")]
     TaskExecutionResolve(TaskExecutionResolve),
+    #[serde(rename = "task.run")]
+    TaskRun(TaskRun),
     #[serde(rename = "task.commit")]
     TaskCommit(TaskCommit),
     #[serde(rename = "task.rollback")]
@@ -87,6 +91,7 @@ impl Request {
         matches!(
             self,
             Request::StateRead(_)
+                | Request::WorkspaceList(_)
                 | Request::DocumentRead(_)
                 | Request::DocumentPreview(_)
                 | Request::DocumentOutline(_)
@@ -106,6 +111,9 @@ pub struct Empty {}
 pub enum SessionKind {
     Human,
     Ai,
+    /// A program that serves the others, such as the development server. It reads and reports,
+    /// and nobody is told that it is there.
+    Tool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -289,6 +297,17 @@ pub struct Target {
     pub jsx: Option<Vec<String>>,
 }
 
+impl Target {
+    pub fn whole(document: &str) -> Self {
+        Self {
+            document: document.to_owned(),
+            components: None,
+            functions: None,
+            jsx: None,
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TaskBegin {
@@ -419,6 +438,17 @@ pub struct TaskExecutionResolve {
 pub struct TaskCommit {
     pub task: String,
     pub step: u64,
+    /// The answer to the last batch showed the step to the person, so it needs no preview.
+    #[serde(default)]
+    pub shown: bool,
+}
+
+/// One change of a person from the lease to the file.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskRun {
+    pub summary: String,
+    pub edits: Vec<Edit>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -467,14 +497,17 @@ pub struct HistoryRead {
     pub entry: String,
 }
 
-/// Without `entry`, the latest entry that can be undone or redone, optionally only among those
-/// that changed `document`.
+/// Without `entry`, the latest entry of the caller that can be undone or redone, optionally only
+/// among those that changed `document`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HistoryStep {
     pub entry: Option<String>,
     pub document: Option<String>,
     pub leases: Vec<LeaseGrant>,
+    /// Apply it although somebody else has changed the same nodes since.
+    #[serde(default)]
+    pub force: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]

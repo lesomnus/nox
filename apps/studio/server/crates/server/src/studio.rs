@@ -11,7 +11,7 @@ use tokio::sync::broadcast;
 
 use crate::clock::Clock;
 use crate::disk::Disk;
-use crate::documents::{Change, Documents};
+use crate::documents::{Change, Documents, Models};
 use crate::engine_api::Engine;
 use crate::error::{Code, Failure, Outcome};
 use crate::history::{self, Direction, History};
@@ -30,10 +30,15 @@ use crate::workspace::{STATE_DIR, Workspace};
 #[derive(Debug, Clone)]
 pub struct Settings {
     pub root: PathBuf,
+    /// Directories below the root with the sources of Studio itself, which cannot be opened.
+    pub own: Vec<PathBuf>,
     /// Where the journal is kept. It must not be shared with another workspace.
     pub state_dir: PathBuf,
     /// How long a session without an event stream may stay silent.
     pub session_ttl: u64,
+    /// How long a session may be without its event stream before it loses what it holds. A reload
+    /// takes less.
+    pub away_grace: u64,
     /// The lease duration unless a request names one.
     pub lease_ttl: u64,
     /// How long a file may be gone before it counts as deleted.
@@ -66,7 +71,9 @@ impl Settings {
         Self {
             state_dir: root.join(STATE_DIR),
             root,
+            own: Vec::new(),
             session_ttl: 5 * 60_000,
+            away_grace: 1_200,
             lease_ttl: 60_000,
             missing_grace: 300,
             poll_every: 2_000,
@@ -113,6 +120,7 @@ pub(crate) struct Core {
     pub history: History,
     pub reports: Reports,
     pub selections: Selections,
+    pub models: Models,
     pub journal: Journal,
     /// A write that was interrupted and could not be undone yet.
     pub interrupted: Option<Record>,
@@ -135,7 +143,7 @@ impl Studio {
         disk: Arc<dyn Disk>,
         clock: Arc<dyn Clock>,
     ) -> std::io::Result<Arc<Self>> {
-        let workspace = Workspace::new(&settings.root)?;
+        let workspace = Workspace::new(&settings.root, &settings.own)?;
         let journal = Journal::open(&settings.state_dir)?;
         let interrupted = journal.load()?;
         let (watcher, watching) = Watcher::new();
@@ -156,6 +164,7 @@ impl Studio {
                 history: History::default(),
                 reports: Reports::default(),
                 selections: Selections::default(),
+                models: Models::default(),
                 journal,
                 interrupted,
                 recovery: None,
@@ -282,6 +291,7 @@ impl Core {
             return;
         };
         session.connections = session.connections.saturating_add_signed(change);
+        session.streamed |= change > 0;
         session.last_seen = now;
         let view = session.view();
         self.emit("session.changed", json!({ "session": view }));
@@ -311,6 +321,9 @@ impl Core {
         let now = self.clock.now();
         for id in self.sessions.lapsed(now, self.settings.session_ttl) {
             self.end_session(&id, "expired");
+        }
+        for id in self.sessions.away(now, self.settings.away_grace) {
+            self.release_all(&id, "disconnected");
         }
         self.expire_leases();
         self.settle_missing();
@@ -475,6 +488,10 @@ impl Core {
                 Ok(json!({}))
             }
             Request::StateRead(_) => Ok(self.state()),
+            Request::WorkspaceList(_) => {
+                let (files, truncated) = self.workspace.list();
+                Ok(json!({ "files": files, "truncated": truncated }))
+            }
             Request::DocumentOpen(p) => self.open_document(&p.path),
             Request::DocumentRead(p) => self.read_document(&p.document),
             Request::DocumentPreview(p) => self.preview_document(&p),
@@ -501,6 +518,7 @@ impl Core {
             Request::TaskRead(p) => self.read_task(&p),
             Request::TaskSubmit(p) => self.submit(actor, p),
             Request::TaskExecutionResolve(p) => self.resolve_execution(actor, &p),
+            Request::TaskRun(p) => self.run_task(actor, p),
             Request::TaskCommit(p) => self.commit(actor, p),
             Request::TaskRollback(p) => self.rollback(actor, p),
             Request::TaskExpand(p) => self.expand(actor, p),
@@ -540,6 +558,7 @@ impl Core {
             "Save".into(),
             None,
             actor.clone(),
+            actor.id.clone(),
             Vec::new(),
             written,
         ));

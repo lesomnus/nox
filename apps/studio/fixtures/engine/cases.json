@@ -9275,5 +9275,172 @@
     "source": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nexport default () => <Stack>{[1].map(() => <Box><Text>A</Text><Text>B</Text></Box>)}</Stack>;\n",
     "command": { "type": "wrap", "id": "n2", "name": "Stack", "to": "n3" },
     "expect": { "error": true, "code": "shared_node" }
+  },
+  {
+    "name": "a side of the padding is set beside the others",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "paddingTop",
+      "value": "lg"
+    },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingTop=\"lg\" paddingLeft={4}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n"
+    }
+  },
+  {
+    "name": "a side of the padding goes away",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n",
+    "command": { "type": "unset", "id": "n0", "name": "paddingLeft" },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\"><Box data-nox-name=\"Hero\">x</Box></Stack>;\n"
+    }
+  },
+  {
+    "name": "padding is simplified in one step",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n",
+    "commands": [
+      { "type": "unset", "id": "n0", "name": "paddingLeft" },
+      { "type": "set", "id": "n0", "name": "padding", "value": 4 }
+    ],
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding={4}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "a layer gets a name",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "data-nox-name",
+      "value": "Card \"main\" & <more> 한글 🎨"
+    },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4} data-nox-name={\"Card \\\"main\\\" & <more> 한글 🎨\"}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n"
+    }
+  },
+  {
+    "name": "a layer gets another name",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n",
+    "command": {
+      "type": "set",
+      "id": "n1",
+      "name": "data-nox-name",
+      "value": "Header"
+    },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box data-nox-name=\"Header\">x</Box></Stack>;\n"
+    }
+  },
+  {
+    "name": "a layer loses its name",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n",
+    "command": { "type": "unset", "id": "n1", "name": "data-nox-name" },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box>x</Box></Stack>;\n"
+    }
+  },
+  {
+    "name": "a layer keeps its name as another component",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n",
+    "command": { "type": "retag", "id": "n1", "name": "Stack" },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Stack data-nox-name=\"Hero\">x</Stack></Stack>;\n"
+    }
+  },
+  {
+    "name": "a copy of a named layer has the same name",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n",
+    "command": { "type": "duplicate", "id": "n1" },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box data-nox-name=\"Hero\">x</Box><Box data-nox-name=\"Hero\">x</Box></Stack>;\n"
+    }
+  },
+  {
+    "name": "names are in the model unless code decides",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default (p) => <Stack data-nox-name=\"List\">{[1].map((i) => <Text data-nox-name=\"Row\">{i}</Text>)}<Box {...p} data-nox-name=\"A\" /><Box data-nox-name={p.name} /></Stack>;\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "line": 2,
+          "start": 72,
+          "end": 224,
+          "openingEnd": 100,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 2)",
+            "line": 2
+          },
+          "container": true,
+          "fields": [{ "name": "data-nox-name", "value": "List" }]
+        },
+        {
+          "id": "n1",
+          "name": "Text",
+          "line": 2,
+          "start": 116,
+          "end": 152,
+          "openingEnd": 142,
+          "depth": 1,
+          "placement": {
+            "by": "repeat",
+            "reason": "Repeated by .map (line 2)",
+            "line": 2
+          },
+          "container": false,
+          "label": "{i}",
+          "locked": "Shared expression",
+          "scope": "template",
+          "repeated": true,
+          "fields": [
+            { "kind": "text", "name": "content", "locked": "{i}", "line": 2 },
+            {
+              "name": "data-nox-name",
+              "value": "Row",
+              "locked": "Shared expression",
+              "unlock": "template"
+            }
+          ]
+        },
+        {
+          "id": "n2",
+          "name": "Box",
+          "line": 2,
+          "start": 154,
+          "end": 186,
+          "openingEnd": 186,
+          "depth": 1,
+          "index": 0,
+          "container": false,
+          "locked": "Spread props",
+          "fields": [
+            { "name": "data-nox-name", "value": "A", "locked": "Spread props" }
+          ]
+        },
+        {
+          "id": "n3",
+          "name": "Box",
+          "line": 2,
+          "start": 186,
+          "end": 216,
+          "openingEnd": 216,
+          "depth": 1,
+          "index": 1,
+          "container": false,
+          "fields": [
+            { "name": "data-nox-name", "locked": "{p.name}", "line": 2 }
+          ]
+        }
+      ]
+    }
   }
 ]

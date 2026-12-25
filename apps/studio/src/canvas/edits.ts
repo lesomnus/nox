@@ -13,6 +13,7 @@ import {
   move,
   notify,
   pendingValues,
+  withPending,
   run,
   select,
   selectAll,
@@ -29,6 +30,7 @@ import {
   pathTo,
   siblingsOf,
 } from "../state/tree";
+import { paddingOf } from "../state/padding";
 import {
   bottom,
   clipsOf,
@@ -215,7 +217,8 @@ export function startSpacing(
   region: { gap: Axis } | { padding: Side },
   click: () => void,
 ) {
-  const name = "gap" in region ? "gap" : "padding";
+  const name =
+    "gap" in region ? "gap" : paddingOf(withPending(layer), region.padding);
   const part = "gap" in region ? "gap" : region.padding;
   const field = fieldOf(layer, name);
   if (!field || field.locked) return click();
@@ -224,7 +227,10 @@ export function startSpacing(
   const value = valueNow(layer, name);
   const start = toPixels(value, "space");
   const token = isToken(value, "space");
-  const elsewhere = spacingElsewhere(layer.id, name);
+  const elsewhere = spacingElsewhere(
+    layer.id,
+    "gap" in region ? "gap" : "padding",
+  );
   const tokens = tokensOf("space").map((name) => ({
     name,
     px: toPixels(name, "space"),

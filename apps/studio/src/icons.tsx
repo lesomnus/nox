@@ -159,6 +159,8 @@ const paths = {
   wrap: <path d="M3 4.5h10M3 8h7.5a2 2 0 0 1 0 4H8M9.5 10.5 8 12l1.5 1.5" />,
   gap: <path d="M3 3v10M13 3v10M6.5 8h3" />,
   padding: <path d="M2.5 2.5h11v11h-11zM5.5 5.5h5v5h-5z" />,
+  paddingAxes: <path d="M2.5 2.5h11v11h-11zM5 6v4M11 6v4M6.5 5h3M6.5 11h3" />,
+  paddingSides: <path d="M5.5 2.5h5M5.5 13.5h5M2.5 5.5v5M13.5 5.5v5" />,
   radius: <path d="M3 13V8a5 5 0 0 1 5-5h5" />,
   eye: (
     <>

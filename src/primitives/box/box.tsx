@@ -17,6 +17,14 @@ export type SurfaceProps = {
   paddingX?: Spacing;
   /** Block (top and bottom) padding. Overrides padding on that axis. */
   paddingY?: Spacing;
+  /** Padding on one side. Overrides padding and paddingY. */
+  paddingTop?: Spacing;
+  /** Padding on one side. Overrides padding and paddingX. */
+  paddingRight?: Spacing;
+  /** Padding on one side. Overrides padding and paddingY. */
+  paddingBottom?: Spacing;
+  /** Padding on one side. Overrides padding and paddingX. */
+  paddingLeft?: Spacing;
   radius?: RadiusValue;
   /** A color token or any CSS background. */
   background?: ColorValue;
@@ -47,6 +55,10 @@ export function boxProps(
     padding,
     paddingX,
     paddingY,
+    paddingTop,
+    paddingRight,
+    paddingBottom,
+    paddingLeft,
     radius,
     background,
     border,
@@ -59,6 +71,18 @@ export function boxProps(
     .set(styles.padding, "padding", tokenValue("space", padding))
     .set(styles.paddingX, "padding-x", tokenValue("space", paddingX))
     .set(styles.paddingY, "padding-y", tokenValue("space", paddingY))
+    .set(styles.paddingTop, "padding-top", tokenValue("space", paddingTop))
+    .set(
+      styles.paddingRight,
+      "padding-right",
+      tokenValue("space", paddingRight),
+    )
+    .set(
+      styles.paddingBottom,
+      "padding-bottom",
+      tokenValue("space", paddingBottom),
+    )
+    .set(styles.paddingLeft, "padding-left", tokenValue("space", paddingLeft))
     .set(styles.radius, "radius", tokenValue("radius", radius))
     .set(styles.background, "background", tokenValue("color", background))
     .set(styles.border, "border", borderValue(border))

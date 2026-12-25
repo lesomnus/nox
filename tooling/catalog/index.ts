@@ -26,17 +26,26 @@ const definitions = { ...primitives, ...controls };
 export type ComponentName = keyof typeof definitions;
 export const componentNames = Object.keys(definitions) as ComponentName[];
 
+/**
+ * What a person calls an element in an editor. Every component passes it on to the page, where
+ * nothing reads it.
+ */
+export const nameAttribute = "data-nox-name";
+
 /** Everything an editor knows about each component. */
 export const components = Object.fromEntries(
   componentNames.map((name): [ComponentName, ComponentInfo] => [
     name,
     {
-      props: {},
       slots: {},
       bindings: {},
       events: {},
       omitted: [],
       ...definitions[name],
+      props: {
+        ...(definitions[name] as Partial<ComponentInfo>).props,
+        [nameAttribute]: { kind: "text" },
+      },
       name,
       from: "@lesomnus/nox",
     },

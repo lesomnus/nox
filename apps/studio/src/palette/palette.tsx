@@ -64,7 +64,7 @@ export function Palette() {
                 .filter((item) => item.category === group)
                 .map(({ name, label, component, description }) => {
                   const problem = locked
-                    ? `${holder?.kind === "ai" ? holder.label : "Another session"} is editing this file.`
+                    ? `${holder?.label} is editing this file.`
                     : blocked.get(name);
                   return (
                     <button

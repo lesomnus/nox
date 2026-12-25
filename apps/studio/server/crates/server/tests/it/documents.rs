@@ -280,3 +280,74 @@ async fn polling_finds_a_change_whose_notification_was_lost() {
     assert_eq!(state["documents"][0]["id"], document.id);
     assert_eq!(state["documents"][0]["source"], "two");
 }
+
+#[tokio::test]
+async fn the_list_has_what_can_be_opened_and_says_why_something_cannot() {
+    let screen = "export default function Screen() { return null }";
+    let dir = workspace(&[
+        ("src/home.tsx", screen),
+        (
+            "src/pages/named.tsx",
+            "function A() {}\nexport { A as default };",
+        ),
+        ("src/again.tsx", "export {\n  default,\n} from \"./home\";"),
+        ("src/part.tsx", "export function Part() {} // the default"),
+        (
+            "src/home.stories.tsx",
+            "export default { title: \"Home\" };",
+        ),
+        ("src/twin.tsx", screen),
+        ("src/theme.ts", screen),
+        ("node_modules/x/a.tsx", screen),
+        ("dist/a.tsx", screen),
+        ("made/a.tsx", screen),
+        (".hidden/a.tsx", screen),
+        (".gitignore", "made/\n"),
+        ("studio/src/app.tsx", screen),
+        ("studio/fixtures/a.tsx", screen),
+        ("studio/srcs/a.tsx", screen),
+    ]);
+    let outside = workspace(&[("secret.tsx", screen)]);
+    symlink(outside.path().join("secret.tsx"), dir.path().join("a.tsx")).unwrap();
+    symlink(outside.path(), dir.path().join("linked")).unwrap();
+    fs::hard_link(dir.path().join("src/twin.tsx"), dir.path().join("twin.txt")).unwrap();
+    let server = Server::with(dir, Arc::new(RealDisk), |settings| {
+        settings.own = vec!["studio/src".into(), "nowhere".into(), "..".into()];
+    })
+    .await;
+    let a = server.client("human").await;
+    let list = a.ok("workspace.list", json!({})).await;
+    assert_eq!(list["truncated"], false);
+    let none = "It exports no component by default.";
+    assert_eq!(
+        list["files"],
+        json!([
+            { "path": "src/again.tsx" },
+            { "path": "src/home.stories.tsx", "problem": "It describes stories for Storybook, not a screen." },
+            { "path": "src/home.tsx" },
+            { "path": "src/pages/named.tsx" },
+            { "path": "src/part.tsx", "problem": none },
+            { "path": "src/twin.tsx", "problem": "The file has more than one hard link and cannot be edited safely." },
+            { "path": "studio/fixtures/a.tsx" },
+            { "path": "studio/srcs/a.tsx" },
+        ])
+    );
+    let reply = a
+        .call("document.open", json!({ "path": "studio/src/app.tsx" }))
+        .await;
+    assert_eq!(reply["error"]["code"], "unsupported_file");
+    assert_eq!(
+        reply["error"]["message"],
+        "Files in studio/src are part of Nox Studio itself."
+    );
+    // Left out of the list, but nothing forbids it.
+    a.open("made/a.tsx").await;
+
+    // The list follows the disk.
+    write(&server.path("src/part.tsx"), screen);
+    fs::remove_file(server.path("src/again.tsx")).unwrap();
+    let list = a.ok("workspace.list", json!({})).await;
+    let files = list["files"].as_array().unwrap();
+    assert_eq!(files.len(), 7);
+    assert!(files.contains(&json!({ "path": "src/part.tsx" })));
+}

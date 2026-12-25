@@ -9,6 +9,7 @@ description = "Local edit server for Nox Studio"
 axum = { version = "0.8.9", features = ["ws"] }
 getrandom = "0.4.4"
 hex = "0.4.3"
+ignore = "0.4.35"
 notify = "9.0.1"
 nox-studio-engine = { path = "../engine" }
 # The same release as the engine crate.
@@ -17,6 +18,7 @@ serde = { version = "1.0.230", features = ["derive"] }
 # The engine turns on preserve_order for the whole workspace. Name it here because requests are compared as text.
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 sha2 = "0.11.3"
+similar = { version = "3", default-features = false, features = ["std"] }
 thiserror = "2.0.24"
 tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal"] }
 

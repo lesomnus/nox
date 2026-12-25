@@ -74,7 +74,7 @@ describe("state", () => {
         documents: [],
         leases: [],
         tasks: [],
-        history: { entries: [], undo: null, redo: null },
+        history: { entries: [], undo: {}, redo: {} },
         diagnostics: [],
         selections: [],
         policy: { execution: "ask" as const },
@@ -341,7 +341,7 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
   });
 
   it("does not apply an edit twice when the preview beats the answer", async () => {
-    const slow = delaying("task.batch");
+    const slow = delaying("task.run");
     const edit = await open({ fetch: slow.fetch });
     const base = edit.getState().revision;
     edit.renderSucceeded(base);
