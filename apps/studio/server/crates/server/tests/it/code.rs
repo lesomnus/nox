@@ -709,12 +709,18 @@ async fn an_agent_gets_a_picture_from_the_browser_of_its_approver() {
     );
     let mut narrow = ask.clone();
     narrow["width"] = json!(10);
-    assert_eq!(it.ai.err("capture.request", narrow).await, "invalid_request");
+    assert_eq!(
+        it.ai.err("capture.request", narrow).await,
+        "invalid_request"
+    );
     let capture = it.ai.ok("capture.request", ask.clone()).await;
     let heard = events.wait("capture.requested").await;
     assert_eq!(heard["capture"], capture["capture"]);
     assert_eq!(heard["session"], json!(it.human.session));
-    assert_eq!((&heard["node"], &heard["width"]), (&json!("n1"), &json!(320)));
+    assert_eq!(
+        (&heard["node"], &heard["width"]),
+        (&json!("n1"), &json!(320))
+    );
     let waiting = it.ai.ok("capture.read", capture.clone()).await;
     assert_eq!(waiting["state"], "waiting");
 
