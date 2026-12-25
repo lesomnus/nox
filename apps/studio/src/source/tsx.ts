@@ -48,6 +48,8 @@ import {
   type Edited,
   type Element,
   type Pair,
+  type Placement,
+  type Range,
 } from "./layout";
 import {
   check,
@@ -56,6 +58,7 @@ import {
   hasLock,
   insertPart,
   isStructured,
+  normal,
   partsOf,
   removePart,
   scalar,
@@ -66,12 +69,17 @@ import { callAround, placementOf } from "./placement";
 import { analyze, isIntrinsic } from "./scope";
 import { readSnippet } from "./snippet";
 import {
+  branchOf,
+  extendImport,
   move,
   reference,
   reorderableChildren,
+  slotsOf,
   type NoxImports,
+  type Slot,
 } from "./structure";
 import { attributeOf, excerpt } from "./text";
+import { tidier, type Tidy } from "./tidy";
 import { illFormed, valid } from "./value";
 
 export const revision = (code: string) =>
@@ -122,6 +130,12 @@ type Info = {
   specs: Map<string, PropField>;
   /** Rendered in one place only, so an edit changes a single element. */
   fixed: boolean;
+  /** Opts in to editing all copies of an element that is not fixed. */
+  scope?: LayerScope;
+  /** The child of another element that it is, or the braces around it. */
+  slot?: Slot & { parent: Pair; index: number };
+  /** Whether its children can be edited, one by one or in all copies. */
+  container: boolean;
 };
 type Options = { path?: Path; scope?: LayerScope };
 
@@ -136,7 +150,12 @@ function labelOf(text: string | undefined, fields: readonly WireProperty[]) {
 }
 
 // Inspect the original TSX before Vite lowers JSX. Preview annotations never touch disk.
-export function inspect(source: string, file = "screen.tsx") {
+export function inspect(
+  source: string,
+  file = "screen.tsx",
+  /** The columns of a line, from the settings of the formatter. */
+  { width = 80 }: { width?: number } = {},
+) {
   const ast = ts.createSourceFile(
     file,
     source,
@@ -250,7 +269,11 @@ export function inspect(source: string, file = "screen.tsx") {
     const spread = attrs.some((a) => ts.isJsxSpreadAttribute(a));
     const shared = sharedAt(start);
     const fixed = !repeated && !shared;
-    const scope = shared ? "definition" : repeated ? "template" : undefined;
+    const scope: LayerScope | undefined = shared
+      ? "definition"
+      : repeated
+        ? "template"
+        : undefined;
     const specs = specsOf(kind, tag);
     // The widest reason wins.
     const everywhere = shared
@@ -294,14 +317,21 @@ export function inspect(source: string, file = "screen.tsx") {
       fields.push(lock({ ...(foreign && spec), ...field }, true));
     }
     const label = labelOf(content?.label, fields);
-    const { parent } = node;
-    const index =
-      fixed && isElement(parent)
-        ? (parent as Pair).children.filter(isElement).indexOf(node)
-        : undefined;
-    const children = ts.isJsxSelfClosingElement(node)
-      ? undefined
-      : node.children;
+    const slot = slots.get(node);
+    const children = isPair(node) ? node.children : [];
+    const container =
+      (!!kind.fragment ||
+        (foreign
+          ? children.some(isElement)
+          : containers.includes(name as ComponentName))) &&
+      !attrs.some(
+        (a) => ts.isJsxSpreadAttribute(a) || attributeName(a) === "children",
+      );
+    const removable = !slot && !!branchOf(node);
+    const placed = {
+      ...(slot && { index: slot.index }),
+      ...(removable && { removable }),
+    };
     const id = foreign ? `x${count.x++}` : `n${count.n++}`;
     const layer: WireLayer = {
       id,
@@ -312,8 +342,10 @@ export function inspect(source: string, file = "screen.tsx") {
       end: node.end,
       openingEnd: ts.isJsxFragment(node) ? node.openingFragment.end : tag!.end,
       depth,
-      ...(index === undefined
-        ? {
+      ...(fixed && placed),
+      ...(fixed && isElement(node.parent)
+        ? undefined
+        : {
             placement: shared
               ? {
                   by: "component",
@@ -323,33 +355,37 @@ export function inspect(source: string, file = "screen.tsx") {
               : repeated
                 ? callAround(node)
                 : placementOf(node),
-          }
-        : { index }),
-      container:
-        fixed &&
-        !!children &&
-        (kind.fragment ||
-          (foreign
-            ? children.some(isElement)
-            : containers.includes(name as ComponentName))) &&
-        !attrs.some(
-          (a) => ts.isJsxSpreadAttribute(a) || attributeName(a) === "children",
-        ),
+          }),
+      container: fixed && container,
       ...(label && { label }),
       ...(everywhere && !kind.fragment && { locked: everywhere }),
       ...(scope && !spread && !kind.fragment && { scope }),
       ...(repeated && { repeated }),
+      ...(scope &&
+        (slot || removable || container) && {
+          scoped: {
+            scope,
+            ...placed,
+            ...(container && { container }),
+            ...(slot?.list && { list: true }),
+          },
+        }),
       fields,
     };
-    const info = { layer, node, tag, specs, fixed };
+    const info = { layer, node, tag, specs, fixed, scope, slot, container };
     infos.push(info);
     byId.set(id, info);
     byElement.set(node, info);
   }
+  const slots = new Map<Element, NonNullable<Info["slot"]>>();
   function visit(node: ts.Node, depth = 0, repeated = false) {
     if (ts.isStringLiteral(node) || ts.isTemplateLiteralToken(node))
       verbatim.push({ start: node.getStart(ast), end: node.end });
     if (isElement(node)) {
+      if (isPair(node))
+        slotsOf(node).forEach((slot, index) =>
+          slots.set(slot.element, { ...slot, parent: node, index }),
+        );
       const kind = kindOf(node);
       if (kind) add(node, kind, depth++, repeated);
     }
@@ -359,13 +395,17 @@ export function inspect(source: string, file = "screen.tsx") {
   }
   if (!broken) visit(ast);
   // Only expose direct siblings the source rewriter can move safely.
-  for (const { layer, node } of infos) {
-    if (!layer.container) continue;
+  for (const { layer, node, container } of infos) {
+    if (!container) continue;
     const group = reorderableChildren(node).flatMap(
-      (n) => byElement.get(n) ?? [],
+      ({ element }) => byElement.get(element) ?? [],
     );
     if (group.length > 1)
-      for (const item of group) item.layer.reorderGroup = layer.id;
+      for (const item of group) {
+        // The list as a whole changes places, whatever repeats what is in it.
+        const target = item.fixed ? item.layer : item.layer.scoped;
+        if (target) target.reorderGroup = layer.id;
+      }
   }
   const ids = broken ? [] : idsIn(ast);
   const problems = duplicateIds(
@@ -449,8 +489,36 @@ export function inspect(source: string, file = "screen.tsx") {
       structure: isStructured(spec, expr) ? expr : undefined,
     };
   }
-  const apply = (change: Change | undefined) =>
-    change ? applyChanges(source, [change]) : unchanged(source);
+  let tidied: Tidy | undefined;
+  const tidy = () => (tidied ??= tidier(ast, verbatim, width));
+  const apply = (node: Element, change: Change | undefined): Edited =>
+    change
+      ? {
+          ...applyChanges(source, [change]),
+          touched: [node.getStart(ast)],
+        }
+      : unchanged(source);
+  /** Puts new source at a place next to other changes. */
+  function put(
+    parent: Element,
+    target: Placement,
+    text: string,
+    changes: readonly Change[],
+  ): Edited {
+    const edited = applyChanges(source, [...changes, insertion(target, text)]);
+    const start = shift(changes, target.start) + target.before.length;
+    return {
+      ...edited,
+      touched: [parent.getStart(ast)],
+      fresh: { start, end: start + text.length },
+    };
+  }
+  /** Where a position is after changes in front of it. */
+  const shift = (changes: readonly Change[], at: number) =>
+    changes.reduce(
+      (to, c) => (c.end <= at ? to + c.text.length - (c.end - c.start) : to),
+      at,
+    );
 
   const notContainer = () =>
     new EditError("not_container", "Choose a container.");
@@ -463,25 +531,66 @@ export function inspect(source: string, file = "screen.tsx") {
     `${layer.placement?.reason ?? "Code renders this layer more than once"}. Change it in the source.`;
   const shared = (layer: WireLayer) =>
     new EditError("shared_node", because(layer));
-  const named = (name: ComponentName, near: Element) =>
-    reference(
-      ast,
-      name,
-      imports,
-      (local) => !!resolve(local, near.getStart(ast)),
+  /** The names that components have in this file, and what they need to be imported. */
+  function named(names: readonly ComponentName[], near: Element) {
+    const all = names.map((name) =>
+      reference(
+        ast,
+        name,
+        imports,
+        (local) => !!resolve(local, near.getStart(ast)),
+      ),
     );
+    const missing = all.flatMap((r) => r.missing ?? []);
+    return {
+      tags: all.map((r) => r.tag),
+      changes: missing.length
+        ? [extendImport(source, imports.extendable!, missing, width)]
+        : [],
+    };
+  }
   /** The layers directly inside an element, without those that code puts there. */
   const inside = (node: Element) =>
-    isPair(node) ? node.children.flatMap((n) => byElement.get(n) ?? []) : [];
+    slotsOf(node).flatMap((slot) => byElement.get(slot.element) ?? []);
+  /** The layer around an element, if it is a child of one. */
+  const aroundOf = (info: Info) => info.slot && byElement.get(info.slot.parent);
+  /** The elements in a range, which move with it. */
+  const startsIn = ({ start, end }: Range) =>
+    tidy().starts.filter((at) => start <= at && at < end);
   /** The children that are not blank text. */
   const visible = (node: Pair) =>
     node.children.filter((n) => !ts.isJsxText(n) || n.text.trim());
-  /** An element that can leave its place without changing the code around it. */
-  function child(id: string) {
+  /** The `key` of an element with the space in front of it. */
+  function keyOf(node: Element): Change | undefined {
+    if (ts.isJsxFragment(node)) return;
+    const tag = ts.isJsxElement(node) ? node.openingElement : node;
+    const attrs = tag.attributes.properties;
+    const at = attrs.findIndex((a) => attributeName(a) === "key");
+    if (at < 0) return;
+    const start = at ? attrs[at - 1].end : tag.attributes.pos;
+    const { end } = attrs[at];
+    const blank = !source.slice(start, attrs[at].getStart(ast)).trim();
+    return blank
+      ? { start, end, text: " " + attrs[at].getText(ast) }
+      : undefined;
+  }
+  const isOpen = (info: Info, scope?: LayerScope) =>
+    info.fixed || (!!info.scope && info.scope === scope);
+  /** A layer in one place, or one whose copies the command wants to change. */
+  function open(id: string, scope?: LayerScope) {
     const found = find(id);
-    if (!found.fixed) throw shared(found.layer);
-    if (found.layer.index === undefined)
-      throw new EditError("not_child", because(found.layer));
+    if (!isOpen(found, scope)) throw shared(found.layer);
+    return found;
+  }
+  /** An element that can leave its place without changing the code around it. */
+  function child(id: string, scope?: LayerScope) {
+    const { slot, ...found } = open(id, scope);
+    if (!slot) throw new EditError("not_child", because(found.layer));
+    return { ...found, slot };
+  }
+  function container(id: string, scope?: LayerScope) {
+    const found = find(id);
+    if (!found.container || !isOpen(found, scope)) throw notContainer();
     return found;
   }
   /** The catalog name of a layer. The name of any other component means nothing to the catalog. */
@@ -489,8 +598,7 @@ export function inspect(source: string, file = "screen.tsx") {
     !layer || layer.local || layer.external || layer.fragment ? "" : layer.name;
   /** Whether a layer can hold a component. A fragment holds what the layer around it does. */
   function fits(parent: Info | undefined, name: string): boolean {
-    if (parent?.layer.fragment)
-      return fits(byElement.get(parent.node.parent), name);
+    if (parent?.layer.fragment) return fits(aroundOf(parent), name);
     return !nestingProblem(name, [known(parent?.layer)]);
   }
   const operations = {
@@ -503,7 +611,7 @@ export function inspect(source: string, file = "screen.tsx") {
       );
       if (path?.length) {
         if (!attr || !structure) throw refuse("invalid_path");
-        return apply(setPart(source, spec, structure, path, value));
+        return apply(node, setPart(source, spec, structure, path, value));
       }
       if (isContent(key) && !specs.has(key)) {
         // Text can be longer than any property.
@@ -517,27 +625,39 @@ export function inspect(source: string, file = "screen.tsx") {
             "This value is not allowed for the property.",
           );
         if (field!.value === value) return unchanged(source);
-        return apply(changeContent(source, node as ts.JsxElement, key, value));
+        return apply(
+          node,
+          changeContent(source, node as ts.JsxElement, key, value, width),
+        );
       }
+      if (attr && field?.value === value) return unchanged(source);
+      value = normal(spec, value);
       check(spec, value);
       if (structure && compare(spec, structure, value))
         return unchanged(source);
       if (!attr)
-        return apply(addAttribute(source, tag, key, value, [...specs.keys()]));
+        return apply(
+          node,
+          addAttribute(source, tag, key, value, [...specs.keys()]),
+        );
       if (field?.value === value) return unchanged(source);
-      return apply(changeAttribute(source, attr, value));
+      return apply(node, changeAttribute(source, attr, value));
     },
     unset(id: string, key: string, { path, scope }: Options = {}): Edited {
-      const { tag, spec, attr, structure, specs } = property(id, key, scope);
+      const { node, tag, spec, attr, structure, specs } = property(
+        id,
+        key,
+        scope,
+      );
       if (path?.length) {
         if (!structure) throw refuse("invalid_path");
-        return apply(unsetPart(source, spec, structure, path));
+        return apply(node, unsetPart(source, spec, structure, path));
       }
       if (spec.required || !specs.has(key)) throw refuse("required_property");
       if (!attr) return unchanged(source);
       if (structure && partsOf(spec, structure).some(hasLock))
         throw refuse("locked_property");
-      return removeAttribute(tag, attr);
+      return removeAttribute(node, tag, attr);
     },
     list(
       id: string,
@@ -547,7 +667,11 @@ export function inspect(source: string, file = "screen.tsx") {
         | { op: "remove"; index: number },
       { path = [], scope }: Options = {},
     ): Edited {
-      const { tag, spec, attr, structure, specs } = property(id, key, scope);
+      const { node, tag, spec, attr, structure, specs } = property(
+        id,
+        key,
+        scope,
+      );
       if (!structure) {
         const takesList =
           spec.kind === "breakpoints" || ("tracks" in spec && spec.tracks);
@@ -556,72 +680,90 @@ export function inspect(source: string, file = "screen.tsx") {
         if (change.index)
           throw new EditError("invalid_index", "This position does not exist.");
         const value = firstPart(spec, change.value);
-        return apply(addAttribute(source, tag, key, value, [...specs.keys()]));
+        return apply(
+          node,
+          addAttribute(source, tag, key, value, [...specs.keys()]),
+        );
       }
       if (change.op === "insert")
         return apply(
+          node,
           insertPart(source, spec, structure, path, change.index, change.value),
         );
       const removed = removePart(source, spec, structure, path, change.index);
-      if (removed || path.length) return apply(removed);
+      if (removed || path.length) return apply(node, removed);
       if (spec.required) throw refuse("required_property");
-      return removeAttribute(tag, attr!);
+      return removeAttribute(node, tag, attr!);
     },
-    insert(id: string, name: string, index?: number): Edited {
-      const info = find(id);
-      if (!info.layer.container) throw notContainer();
+    insert(
+      id: string,
+      name: string,
+      index?: number,
+      scope?: LayerScope,
+    ): Edited {
+      const info = container(id, scope);
       const item = paletteItem(name);
       if (!item || !fits(info, item.component)) throw unavailable();
-      const target = place(source, info.node as Pair, index);
-      const { tag, changes } = named(item.component, info.node);
-      return applyChanges(source, [
-        ...changes,
-        insertion(target, item.snippet(tag)),
-      ]);
+      const target = place(source, info.node, slotsOf(info.node), index);
+      const { tags, changes } = named([item.component], info.node);
+      return put(info.node, target, item.snippet(tags[0]), changes);
     },
-    move(id: string, to: string): Edited {
-      const { node } = find(id);
+    move(id: string, to: string, scope?: LayerScope): Edited {
+      const info = find(id);
       const { node: destination } = find(to);
-      if (!byElement.get(node.parent)?.layer.container)
+      const around = aroundOf(info);
+      if (!info.slot || !around?.container || !isOpen(around, scope))
         throw new EditError(
           "not_siblings",
           "Only direct siblings in a container can be reordered.",
         );
-      return move(source, node, destination);
+      return move(source, info.slot.parent, info.node, destination);
     },
-    reparent(id: string, to: string, index?: number): Edited {
-      const { layer, node } = child(id);
-      const parent = find(to);
-      if (!parent.layer.container) throw notContainer();
-      if (parent.layer.start >= layer.start && parent.layer.end <= layer.end)
+    reparent(
+      id: string,
+      to: string,
+      index?: number,
+      scope?: LayerScope,
+    ): Edited {
+      const { layer, slot } = child(id, scope);
+      const parent = container(to, scope);
+      const at = parent.layer.start;
+      if (at >= slot.start && at < slot.end)
         throw new EditError(
           "own_descendant",
           "A layer cannot be moved into itself.",
         );
-      // Only elements with a closing tag are containers.
-      const destination = parent.node as Pair;
-      const target = place(source, destination, index);
-      if (destination === node.parent) {
-        const siblings = destination.children.filter(isElement);
-        const from = siblings.indexOf(node);
-        const slot = index ?? siblings.length;
-        if (slot === from || slot === from + 1) return unchanged(source);
+      const siblings = slotsOf(parent.node);
+      const target = place(source, parent.node, siblings, index);
+      if (parent.node === slot.parent) {
+        const to = index ?? siblings.length;
+        if (to === slot.index || to === slot.index + 1)
+          return unchanged(source);
       } else if (!fits(parent, known(layer))) throw unavailable();
-      if (!isSameScope(layer.start, parent.layer.start))
+      if (!isSameScope(slot.start, at))
         throw new EditError(
           "different_scope",
           "This layer may use values that do not exist there. Move it in the source.",
         );
-      return relocate(source, layer, target, verbatim);
+      return {
+        ...relocate(source, slot, target, verbatim),
+        touched: [slot.parent.getStart(ast), at, ...startsIn(slot)],
+      };
     },
-    wrap(id: string, name: string, to = id): Edited {
-      const { layer, node, fixed } = find(id);
-      const { layer: last, node: other } = find(to);
-      if (!fixed) throw shared(layer);
+    wrap(
+      id: string,
+      name: string,
+      to: string = id,
+      scope?: LayerScope,
+    ): Edited {
+      const last = find(to).node;
+      const info = open(id, scope);
+      const { node } = info;
       const run = [node];
-      if (other !== node) {
-        const children = isPair(node.parent) ? visible(node.parent) : [];
-        const ends = [children.indexOf(node), children.indexOf(other)];
+      const { parent } = node;
+      if (last !== node) {
+        const children = isPair(parent) ? visible(parent) : [];
+        const ends = [children.indexOf(node), children.indexOf(last)];
         const between = children.slice(
           Math.min(...ends),
           Math.max(...ends) + 1,
@@ -635,7 +777,7 @@ export function inspect(source: string, file = "screen.tsx") {
         run.splice(0, 1, ...between);
       }
       const item = paletteItem(name);
-      const around = byElement.get(node.parent);
+      const around = aroundOf(info);
       if (
         !item ||
         !containers.includes(item.component) ||
@@ -648,77 +790,113 @@ export function inspect(source: string, file = "screen.tsx") {
         (around && !fits(around, item.component))
       )
         throw unavailable();
-      const { tag, changes } = named(item.component, node);
-      const snippet = item.snippet(tag);
-      const close = `</${tag}>`;
+      const { tags, changes } = named([item.component], node);
+      const snippet = item.snippet(tags[0]);
       // Presets with content of their own have no place for the element.
-      if (!snippet.endsWith(">" + close)) throw unavailable();
-      const range = {
-        start: Math.min(layer.start, last.start),
-        end: Math.max(layer.end, last.end),
+      if (!snippet.endsWith(" />")) throw unavailable();
+      const range = { start: run[0].getStart(ast), end: run.at(-1)!.end };
+      const start = shift(changes, range.start);
+      // The outermost element of an item is the one React looks for a key on.
+      const key = run.length > 1 ? undefined : keyOf(node);
+      return {
+        ...applyChanges(source, [
+          ...changes,
+          ...surround(
+            source,
+            range,
+            snippet
+              .slice(0, -" />".length)
+              .replace(/^<\S+/, (tag) => tag + (key?.text ?? "")) + ">",
+            `</${tags[0]}>`,
+            verbatim,
+          ),
+          ...(key ? [{ ...key, text: "" }] : []),
+        ]),
+        touched: [
+          ...tidy().around(range.start),
+          ...(isElement(parent) ? [parent.getStart(ast)] : []),
+          ...startsIn(range),
+        ],
+        fresh: { start, end: start + 1 },
       };
-      return applyChanges(source, [
-        ...changes,
-        ...surround(
-          source,
-          range,
-          snippet.slice(0, -close.length),
-          close,
-          verbatim,
-        ),
-      ]);
     },
-    unwrap(id: string): Edited {
-      const { layer, node, fixed } = find(id);
-      if (!fixed) throw shared(layer);
-      if (!layer.container) throw notContainer();
-      const content = visible(node as Pair);
+    unwrap(id: string, scope?: LayerScope): Edited {
+      const info = open(id, scope);
+      const { layer, node, slot } = info;
+      if (!info.container) throw notContainer();
+      const content = isPair(node) ? visible(node) : [];
+      const direct = isElement(node.parent);
       // Where code expects one value, one element has to remain.
-      if (
-        layer.index === undefined &&
-        !(content.length === 1 && isElement(content[0]))
-      )
+      if (!direct && !(content.length === 1 && isElement(content[0])))
         throw new EditError(
           "not_child",
           "Code expects a single element here. Change it in the source.",
         );
-      const around = byElement.get(node.parent);
+      const around = aroundOf(info);
       if (
         around &&
         !inside(node).every(({ layer }) => fits(around, known(layer)))
       )
         throw unavailable();
+      const touched = [
+        ...(direct ? [slot!.parent.getStart(ast)] : []),
+        ...startsIn(layer).slice(1),
+      ];
       if (!content.length)
-        return applyChanges(source, [removal(source, layer)]);
+        return { ...applyChanges(source, [removal(source, layer)]), touched };
+      const key = keyOf(node);
+      const [only] = content;
+      const heir =
+        content.length === 1 && isElement(only) && !ts.isJsxFragment(only)
+          ? ts.isJsxElement(only)
+            ? only.openingElement
+            : only
+          : undefined;
+      const keyed =
+        key && heir && !keyOf(only as Element)
+          ? [
+              {
+                start: heir.attributes.pos,
+                end: heir.attributes.pos,
+                text: key.text,
+              },
+            ]
+          : [];
       // White space next to the tags goes away with them.
       const start = content[0].getStart(ast);
       const tail = content.at(-1)!;
       const blank = ts.isJsxText(tail) ? /\s*$/.exec(tail.text)![0].length : 0;
       const end = tail.end - blank;
-      return applyChanges(source, [
-        { start: layer.start, end: start, text: "" },
-        ...reindent(
-          source,
-          { start, end },
-          indentOf(source, layer.start),
-          verbatim,
-        ),
-        { start: end, end: layer.end, text: "" },
-      ]);
+      return {
+        ...applyChanges(source, [
+          { start: layer.start, end: start, text: "" },
+          ...reindent(
+            source,
+            { start, end },
+            indentOf(source, layer.start),
+            verbatim,
+          ),
+          { start: end, end: layer.end, text: "" },
+          ...keyed,
+        ]),
+        touched,
+      };
     },
-    retag(id: string, name: string): Edited {
-      const { layer, node, tag, specs, fixed } = find(id);
-      if (!fixed) throw shared(layer);
-      if (!layer.container) throw notContainer();
+    retag(id: string, name: string, scope?: LayerScope): Edited {
+      const info = open(id, scope);
+      const { layer, node, tag, specs } = info;
+      if (!info.container) throw notContainer();
       // The catalog cannot tell what the properties of any other component mean.
       if (!tag || !known(layer) || !containers.includes(name as ComponentName))
         throw unavailable();
       const next = name as ComponentName;
       if (next === layer.name) return unchanged(source);
-      const { children, closingElement } = node as ts.JsxElement;
+      const [children, closing] = ts.isJsxElement(node)
+        ? [node.children, [node.closingElement]]
+        : [[], []];
       const { props } = components[next];
       const attrs = tag.attributes.properties;
-      const around = byElement.get(node.parent);
+      const around = aroundOf(info);
       if (
         (around && !fits(around, next)) ||
         !inside(node).every((l) => !nestingProblem(known(l.layer), [next])) ||
@@ -730,7 +908,7 @@ export function inspect(source: string, file = "screen.tsx") {
         )
       )
         throw unavailable();
-      const { tag: local, changes } = named(next, node);
+      const { tags, changes } = named([next], node);
       const keeps = (field: WireProperty) => {
         const spec = Object.hasOwn(props, field.name)
           ? props[field.name]
@@ -756,46 +934,57 @@ export function inspect(source: string, file = "screen.tsx") {
           text: "",
         });
       });
-      for (const { tagName } of [tag, closingElement])
+      for (const { tagName } of [tag, ...closing])
         changes.push({
           start: tagName.getStart(ast),
           end: tagName.end,
-          text: local,
+          text: tags[0],
         });
-      return { ...applyChanges(source, changes), renamed: layer.start };
+      return {
+        ...applyChanges(source, changes),
+        renamed: layer.start,
+        touched: [layer.start],
+      };
     },
-    paste(id: string, text: string, index?: number): Edited {
-      const info = find(id);
+    paste(
+      id: string,
+      text: string,
+      index?: number,
+      scope?: LayerScope,
+    ): Edited {
+      const info = container(id, scope);
       const { node } = info;
-      if (!info.layer.container) throw notContainer();
       const snippet = readSnippet(text);
       if (!snippet.roots.every((name) => fits(info, name))) throw unavailable();
-      const target = place(source, node as Pair, index);
-      const changes: Change[] = [];
-      const tags = new Map(
-        snippet.names.map((name) => {
-          const local = named(name, node);
-          changes.push(...local.changes);
-          return [name, local.tag];
-        }),
+      const target = place(source, node, slotsOf(node), index);
+      const { tags, changes } = named(snippet.names, node);
+      const code = snippet.print(
+        new Map(snippet.names.map((name, i) => [name, tags[i]])),
+        target.indent,
+        newlineOf(source),
       );
-      return applyChanges(source, [
-        ...changes,
-        insertion(
-          target,
-          snippet.print(tags, target.indent, newlineOf(source)),
-        ),
-      ]);
+      return put(node, target, code, changes);
     },
-    duplicate(id: string): Edited {
-      const { layer } = child(id);
-      return applyChanges(source, [copy(source, layer, renameIds(ids, layer))]);
+    duplicate(id: string, scope?: LayerScope): Edited {
+      const { slot } = child(id, scope);
+      return {
+        ...applyChanges(source, [copy(source, slot, renameIds(ids, slot))]),
+        touched: [slot.parent.getStart(ast)],
+      };
     },
-    remove(id: string): Edited {
-      return applyChanges(source, [removal(source, child(id).layer)]);
+    remove(id: string, scope?: LayerScope): Edited {
+      const { layer, node, slot } = open(id, scope);
+      const branch = slot ? undefined : branchOf(node);
+      if (branch) return applyChanges(source, [{ ...branch, text: "null" }]);
+      if (!slot) throw new EditError("not_child", because(layer));
+      return {
+        ...applyChanges(source, [removal(source, slot)]),
+        touched: [slot.parent.getStart(ast)],
+      };
     },
   };
   function removeAttribute(
+    node: Element,
     tag: ts.JsxOpeningLikeElement,
     attr: ts.JsxAttribute,
   ): Edited {
@@ -805,19 +994,22 @@ export function inspect(source: string, file = "screen.tsx") {
     const previous = at ? attrs[at - 1].end : tag.attributes.pos;
     // A comment in front of the property stays where it is.
     const commented = source.slice(previous, range.start).trim();
-    return applyChanges(source, [
+    return apply(
+      node,
       commented
         ? removal(source, range)
         : { start: previous, end: range.end, text: "" },
-    ]);
+    );
   }
   return {
+    source,
     /** What the engines send. */
     wire,
     /** The same with everything the catalog and the source say about it. */
     model: expand(wire, source, { lockParts: false }),
     preview,
     broken,
+    tidy,
     operations,
     edit: (id: string, key: string, value: AnyValue, options?: Options) =>
       operations.set(id, key, value, options).source,

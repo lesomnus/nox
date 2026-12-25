@@ -7,23 +7,25 @@ use crate::attribute::{self, named};
 use crate::catalog::{Catalog, Component, Field, Kind, Preset, Spec};
 use crate::content::Content;
 use crate::edit::{
-    Change, Edited, Placement, copy, extend_import, indent_of, newline, reindent, removal, surround,
+    Change, Edited, Placement, apply, copy, extend_import_by, indent_of, newline, reindent,
+    removal, surround,
 };
 use crate::error::EditError;
 use crate::ids::{Use, duplicate_ids, ids_in, rename_ids};
-use crate::literal::{Structure, check, first_part, is_structured, scalar};
+use crate::literal::{Structure, check, first_part, is_structured, normal, scalar};
 use crate::model::{
     Action, Definition, Layer, LayerScope, ListChange, Model, NodeRemap, Placement as Reason,
-    Property, Step, Value,
+    Property, Scoped, Step, Value,
 };
 use crate::parse::{
-    Around, Attribute, Child, Element, Initializer, Parsed, Place, Props, Range, Tag, is_reserved,
-    parse,
+    Around, Attribute, Child, Context, Element, Initializer, Parsed, Place, Props, Range, Slot,
+    Tag, is_reserved, parse,
 };
 use crate::print;
 use crate::scope::Scopes;
 use crate::snippet::Snippet;
 use crate::text::{attribute_of, excerpt};
+use crate::tidy::Tidy;
 
 pub fn revision(source: &str) -> String {
     Sha256::digest(source.as_bytes())
@@ -62,6 +64,9 @@ const TELLING: [&str; 6] = ["title", "label", "aria-label", "alt", "placeholder"
 /// Methods that call what they get for every item.
 const REPEATS: [&str; 5] = ["map", "flatMap", "forEach", "from", "reduce"];
 
+/// The columns of a line, unless the formatter of the project has another number.
+pub const WIDTH: usize = 80;
+
 /// Every property an element can have, in the order of the catalog.
 type Specs<'d> = Vec<(&'d str, &'d Spec)>;
 
@@ -81,15 +86,33 @@ pub struct Document<'a> {
     pub model: Model,
     /// The element of each layer, as an index into `parsed.elements`.
     elements: Vec<usize>,
-    /// Whether each layer is rendered in one place only, so an edit changes a single element.
-    fixed: Vec<bool>,
+    /// What each layer allows.
+    access: Vec<Access>,
     /// What each element is, if it is a layer.
     origins: Vec<Option<Origin>>,
     /// The layer of each element.
     layers: Vec<Option<usize>>,
-    /// The element directly around each element, and the place among its children.
+    /// The element each element is a child of, and the place among its children.
     parents: Vec<Option<(usize, usize)>>,
     ids: Vec<Use>,
+    /// The columns of a line, from the settings of the formatter.
+    width: usize,
+}
+
+/// What a layer allows.
+struct Access {
+    /// Rendered in one place only, so an edit changes a single element.
+    fixed: bool,
+    /// Opts in to editing all copies of an element that is not fixed.
+    scope: Option<LayerScope>,
+    /// Whether its children can be edited, one by one or in all copies.
+    container: bool,
+}
+
+impl Access {
+    fn is_open(&self, scope: Option<LayerScope>) -> bool {
+        self.fixed || (self.scope.is_some() && self.scope == scope)
+    }
 }
 
 /// A property that a command can change.
@@ -107,12 +130,22 @@ struct Target<'d> {
 
 impl<'a> Document<'a> {
     pub fn new(source: impl Into<Cow<'a, str>>, file: &str, catalog: &'a Catalog) -> Self {
+        Self::with_width(source, file, catalog, WIDTH)
+    }
+
+    /// `width` is the number of columns that the formatter of the project gives a line.
+    pub fn with_width(
+        source: impl Into<Cow<'a, str>>,
+        file: &str,
+        catalog: &'a Catalog,
+        width: usize,
+    ) -> Self {
         let source = source.into();
         let parsed = parse(&source);
         let mut parents = vec![None; parsed.elements.len()];
         for (parent, element) in parsed.elements.iter().enumerate() {
-            for (index, child) in element.elements().enumerate() {
-                if let Some(child) = parsed.element_at(child.start) {
+            for (index, slot) in element.slots.iter().enumerate() {
+                if let Some(child) = parsed.element_at(slot.element) {
                     parents[child] = Some((parent, index));
                 }
             }
@@ -126,13 +159,14 @@ impl<'a> Document<'a> {
                 ..Model::default()
             },
             elements: Vec::new(),
-            fixed: Vec::new(),
+            access: Vec::new(),
             origins: Vec::new(),
             layers: vec![None; parsed.elements.len()],
             parents,
             ids: ids_in(&source, &parsed.elements),
             source,
             parsed,
+            width,
         };
         document.read();
         document
@@ -153,7 +187,7 @@ impl<'a> Document<'a> {
         let (mut known, mut others) = (0, 0);
         let mut layers = Vec::new();
         let mut elements = Vec::new();
-        let mut fixed = Vec::new();
+        let mut access = Vec::new();
         let mut by_element = vec![None; origins.len()];
         // The ends of the enclosing layers.
         let mut around: Vec<usize> = Vec::new();
@@ -170,28 +204,33 @@ impl<'a> Document<'a> {
             };
             let id = format!("{letter}{count}");
             *count += 1;
-            let (layer, is_fixed) =
+            let (layer, allowed) =
                 self.layer(id, index, origin, &origins, around.len(), &scopes, &units);
             by_element[index] = Some(layers.len());
             layers.push(layer);
             elements.push(index);
-            fixed.push(is_fixed);
+            access.push(allowed);
             around.push(element.range.end);
         }
         // Only expose direct siblings the source rewriter can move safely.
         for layer in 0..layers.len() {
-            if !layers[layer].container {
+            if !access[layer].container {
                 continue;
             }
             let group: Vec<usize> = self
                 .siblings(&self.parsed.elements[elements[layer]])
                 .iter()
-                .filter_map(|range| by_element[self.parsed.element_at(range.start)?])
+                .filter_map(|slot| by_element[self.parsed.element_at(slot.element)?])
                 .collect();
             if group.len() > 1 {
                 let id = layers[layer].id.clone();
                 for item in group {
-                    layers[item].reorder_group = Some(id.clone());
+                    // The list as a whole changes places, whatever repeats what is in it.
+                    if access[item].fixed {
+                        layers[item].reorder_group = Some(id.clone());
+                    } else if let Some(scoped) = &mut layers[item].scoped {
+                        scoped.reorder_group = Some(id.clone());
+                    }
                 }
             }
         }
@@ -203,7 +242,7 @@ impl<'a> Document<'a> {
         self.model.problems = duplicate_ids(&self.ids, &self.lines, closest);
         self.model.layers = layers;
         self.elements = elements;
-        self.fixed = fixed;
+        self.access = access;
         self.layers = by_element;
         self.origins = origins;
     }
@@ -328,7 +367,7 @@ impl<'a> Document<'a> {
         depth: usize,
         scopes: &Scopes,
         units: &Units,
-    ) -> (Layer, bool) {
+    ) -> (Layer, Access) {
         let element = &self.parsed.elements[index];
         let start = element.range.start;
         let component = self.component(origin);
@@ -408,9 +447,16 @@ impl<'a> Document<'a> {
             .flatten()
             .find(|text| !print::is_blank(text))
             .map(|text| excerpt(text, 40));
-        let place = self.parents[index]
-            .map(|(_, place)| place)
-            .filter(|_| fixed);
+        let place = self.parents[index].map(|(_, place)| place);
+        let is_direct = element.context == Context::Element;
+        let is_removable = place.is_none() && self.branch(element).is_some();
+        let container = match component {
+            Some(component) => component.container,
+            None => is_fragment || element.elements().next().is_some(),
+        } && !(element.attributes.iter())
+            .any(|a| a.name().is_none_or(|name| name == "children"));
+        let is_list = (self.parents[index])
+            .is_some_and(|(parent, place)| self.parsed.elements[parent].slots[place].list);
         let line = self.lines.at(start);
         let mut layer = Layer {
             id,
@@ -425,17 +471,21 @@ impl<'a> Document<'a> {
             end: units.at(element.range.end),
             opening_end: units.at(element.opening.end),
             depth,
-            index: place,
+            index: place.filter(|_| fixed),
             placement: None,
+            removable: fixed && is_removable,
+            scoped: scope
+                .filter(|_| place.is_some() || is_removable || container)
+                .map(|scope| Scoped {
+                    scope,
+                    index: place,
+                    reorder_group: None,
+                    container,
+                    removable: is_removable,
+                    list: is_list,
+                }),
             reorder_group: None,
-            container: fixed
-                && element.closing.is_some()
-                && match component {
-                    Some(component) => component.container,
-                    None => is_fragment || element.elements().next().is_some(),
-                }
-                && !(element.attributes.iter())
-                    .any(|a| a.name().is_none_or(|name| name == "children")),
+            container: fixed && container,
             label,
             locked: everywhere.filter(|_| !is_fragment).map(Into::into),
             scope: scope.filter(|_| !spread && !is_fragment),
@@ -462,7 +512,7 @@ impl<'a> Document<'a> {
             }
             Origin::Catalog(_) | Origin::Fragment => {}
         }
-        if place.is_none() {
+        if !(fixed && is_direct) {
             layer.placement = if let Some(shared) = shared {
                 let line = self.lines.at(shared.at);
                 let name = &shared.name;
@@ -477,7 +527,12 @@ impl<'a> Document<'a> {
                 element.place.as_ref().map(|p| self.reason(p))
             };
         }
-        (layer, fixed)
+        let access = Access {
+            fixed,
+            scope,
+            container,
+        };
+        (layer, access)
     }
 
     fn reason(&self, place: &Place) -> Reason {
@@ -586,20 +641,21 @@ impl<'a> Document<'a> {
     }
 
     /// Never move a child through an expression or a comment whose ownership is unclear.
-    fn siblings(&self, parent: &Element) -> Vec<Range> {
-        parent
-            .children
-            .iter()
-            .filter(|child| match child {
-                Child::Text(range) => !print::is_blank(range.of(&self.source)),
-                _ => true,
-            })
-            .map(|child| match child {
-                Child::Element(range) => Some(*range),
-                _ => None,
-            })
-            .collect::<Option<_>>()
-            .unwrap_or_default()
+    fn siblings<'e>(&self, parent: &'e Element) -> &'e [Slot] {
+        if self.visible(parent).len() == parent.slots.len() {
+            &parent.slots
+        } else {
+            &[]
+        }
+    }
+
+    /// The branch of a condition that an element is, with its parentheses, if the other one stays.
+    fn branch(&self, element: &Element) -> Option<Range> {
+        let Context::Condition(index) = element.context else {
+            return None;
+        };
+        let test = self.parsed.conditionals[index].test;
+        (!test.contains(element.outer.start)).then_some(element.outer)
     }
 
     pub fn preview(&self) -> String {
@@ -642,7 +698,75 @@ impl<'a> Document<'a> {
         &self.parsed.elements[self.elements[layer]]
     }
 
+    /// Edits the source and lays out what changed, the way it was laid out before.
     pub fn perform(&self, action: &Action) -> Result<Edited, EditError> {
+        self.perform_with_next(action).map(|(edited, _)| edited)
+    }
+
+    /// The same with the new document, if the source changed.
+    pub fn perform_with_next(
+        &self,
+        action: &Action,
+    ) -> Result<(Edited, Option<Document<'a>>), EditError> {
+        let mut edited = self.edit(action)?;
+        if edited.source == self.source {
+            return Ok((edited, None));
+        }
+        let read = |source: String| Document::with_width(source, "", self.catalog, self.width);
+        let mut after = read(edited.source.clone());
+        if after.parsed.broken || (edited.touched.is_empty() && edited.fresh.is_none()) {
+            return Ok((edited, Some(after)));
+        }
+        // Elements are followed by their number, because layout never changes their order.
+        let old = self.tidy();
+        let starts = after.tidy().starts();
+        let around = edited.touched.iter().flat_map(|at| old.around(*at));
+        let all = edited.touched.iter().copied().chain(around);
+        let (mut tidy, mut long) = (Vec::new(), Vec::new());
+        for at in all {
+            let number = edited
+                .locate(at)
+                .and_then(|to| starts.binary_search(&to).ok());
+            let Some(number) = number else { continue };
+            if old.is_tidy(at) {
+                tidy.push(number);
+            } else if !old.is_long(at) {
+                long.push(number);
+            }
+        }
+        if let Some(fresh) = edited.fresh {
+            let is_new = |number: &usize| fresh.contains(starts[*number]);
+            tidy.extend((0..starts.len()).filter(is_new));
+        }
+        for _ in 0..8 {
+            let mut changes = after.tidy().arrange(&tidy, &long);
+            if changes.is_empty() {
+                break;
+            }
+            changes.sort_by_key(|c| c.range.start);
+            let next = read(apply(&after.source, &changes));
+            // Never expected. The edit is right without a layout as well.
+            if next.parsed.broken || next.parsed.elements.len() != starts.len() {
+                break;
+            }
+            after = next;
+        }
+        if after.source != edited.source {
+            let laid = after.tidy().starts();
+            edited.lay(after.source.to_string(), starts, laid);
+        }
+        Ok((edited, Some(after)))
+    }
+
+    fn tidy(&self) -> Tidy<'_> {
+        Tidy {
+            source: &self.source,
+            parsed: &self.parsed,
+            width: self.width,
+        }
+    }
+
+    fn edit(&self, action: &Action) -> Result<Edited, EditError> {
         match action {
             Action::Set {
                 id,
@@ -677,21 +801,50 @@ impl<'a> Document<'a> {
                     }
                 }
             }
-            Action::Insert { id, name, index } => self.insert(id, name, *index),
-            Action::Move { id, to } => self.reorder(id, to),
-            Action::Reparent { id, parent, index } => self.reparent(id, parent, *index),
-            Action::Wrap { id, name, to } => self.wrap(id, name, to.as_ref().unwrap_or(id)),
-            Action::Unwrap { id } => self.unwrap(id),
-            Action::Retag { id, name } => self.retag(id, name),
-            Action::Paste { id, source, index } => self.paste(id, source, *index),
-            Action::Duplicate { id } => {
-                let range = self.element(self.child(id)?).range;
-                let renamed = rename_ids(&self.ids, range);
-                Ok(self.edited(Some(copy(&self.source, range, &renamed))))
+            Action::Insert {
+                id,
+                name,
+                index,
+                scope,
+            } => self.insert(id, name, *index, *scope),
+            Action::Move { id, to, scope } => self.reorder(id, to, *scope),
+            Action::Reparent {
+                id,
+                parent,
+                index,
+                scope,
+            } => self.reparent(id, parent, *index, *scope),
+            Action::Wrap {
+                id,
+                name,
+                to,
+                scope,
+            } => self.wrap(id, name, to.as_ref().unwrap_or(id), *scope),
+            Action::Unwrap { id, scope } => self.unwrap(id, *scope),
+            Action::Retag { id, name, scope } => self.retag(id, name, *scope),
+            Action::Paste {
+                id,
+                source,
+                index,
+                scope,
+            } => self.paste(id, source, *index, *scope),
+            Action::Duplicate { id, scope } => {
+                let (parent, slot) = self.child(self.single(id, *scope)?)?;
+                let renamed = rename_ids(&self.ids, slot.range);
+                let edited = self.edited(Some(copy(&self.source, slot.range, &renamed)));
+                Ok(edited.touching(vec![parent.range.start]))
             }
-            Action::Remove { id } => {
-                let range = self.element(self.child(id)?).range;
-                Ok(self.edited(Some(removal(&self.source, range))))
+            Action::Remove { id, scope } => {
+                let layer = self.single(id, *scope)?;
+                if self.parents[self.elements[layer]].is_none()
+                    && let Some(range) = self.branch(self.element(layer))
+                {
+                    let text = "null".into();
+                    return Ok(self.edited(Some(Change { range, text })));
+                }
+                let (parent, slot) = self.child(layer)?;
+                let edited = self.edited(Some(removal(&self.source, slot.range)));
+                Ok(edited.touching(vec![parent.range.start]))
             }
             Action::Batch { .. } | Action::Undo | Action::Redo => {
                 Err(EditError::UnsupportedCommand)
@@ -703,13 +856,53 @@ impl<'a> Document<'a> {
         Edited::new(&self.source, change.into_iter().collect())
     }
 
-    /// The layer with an ID, unless code renders it more than once.
-    fn single(&self, id: &str) -> Result<usize, EditError> {
+    /// A change inside an element, which may change its layout.
+    fn inside(&self, element: &Element, change: Option<Change>) -> Edited {
+        self.edited(change).touching(vec![element.range.start])
+    }
+
+    /// Where the elements in a range start.
+    fn starts_in(&self, range: Range) -> impl Iterator<Item = usize> {
+        let starts = self.parsed.elements.iter().map(|e| e.range.start);
+        starts.filter(move |at| range.contains(*at))
+    }
+
+    /// Puts new source at a place next to other changes.
+    fn put(
+        &self,
+        parent: &Element,
+        target: &Placement,
+        text: &str,
+        mut changes: Vec<Change>,
+    ) -> Edited {
+        let start = shift(&changes, target.range.start) + target.before.len();
+        changes.push(target.insert(text));
+        let mut edited = Edited::new(&self.source, changes).touching(vec![parent.range.start]);
+        edited.fresh = Some(Range {
+            start,
+            end: start + text.len(),
+        });
+        edited
+    }
+
+    /// The layer with an ID, unless code renders it more than once and the command does not want
+    /// to change all copies.
+    fn single(&self, id: &str, scope: Option<LayerScope>) -> Result<usize, EditError> {
         let index = self.position(id)?;
-        if self.fixed[index] {
+        if self.access[index].is_open(scope) {
             Ok(index)
         } else {
             Err(EditError::SharedNode(self.because(index)))
+        }
+    }
+
+    fn container(&self, id: &str, scope: Option<LayerScope>) -> Result<usize, EditError> {
+        let index = self.position(id)?;
+        let access = &self.access[index];
+        if access.container && access.is_open(scope) {
+            Ok(index)
+        } else {
+            Err(EditError::NotContainer)
         }
     }
 
@@ -720,13 +913,12 @@ impl<'a> Document<'a> {
         })
     }
 
-    /// An element that can leave its place without changing the code around it.
-    fn child(&self, id: &str) -> Result<usize, EditError> {
-        let index = self.single(id)?;
-        if self.model.layers[index].index.is_none() {
-            return Err(EditError::NotChild(self.because(index)));
-        }
-        Ok(index)
+    /// The parent and the place of an element that can leave it without changing the code around.
+    fn child(&self, layer: usize) -> Result<(&Element, &Slot), EditError> {
+        let (parent, index) = self.parents[self.elements[layer]]
+            .ok_or_else(|| EditError::NotChild(self.because(layer)))?;
+        let parent = &self.parsed.elements[parent];
+        Ok((parent, &parent.slots[index]))
     }
 
     /// A property that a command with this scope can change.
@@ -772,13 +964,8 @@ impl<'a> Document<'a> {
     /// Writes a property that the element does not have.
     fn attribute(&self, target: &Target, name: &str, value: &Value) -> Edited {
         let order: Vec<&str> = target.specs.iter().map(|(name, _)| *name).collect();
-        self.edited(Some(attribute::add(
-            &self.source,
-            target.element,
-            name,
-            value,
-            &order,
-        )))
+        let added = attribute::add(&self.source, target.element, name, value, &order);
+        self.inside(target.element, Some(added))
     }
 
     fn set(
@@ -792,7 +979,7 @@ impl<'a> Document<'a> {
         let target = self.target(id, name, scope)?;
         if !path.is_empty() {
             let structure = target.structure.ok_or(EditError::InvalidPath)?;
-            return Ok(self.edited(structure.set(path, value)?));
+            return Ok(self.inside(target.element, structure.set(path, value)?));
         }
         let is_same = target
             .field
@@ -809,8 +996,17 @@ impl<'a> Document<'a> {
                 return Ok(self.edited(None));
             }
             let content = Content::read(&self.source, &self.parsed, target.element);
-            return content.change(name, text).map(|c| self.edited(Some(c)));
+            return content
+                .change(name, text, self.width)
+                .map(|c| self.inside(target.element, Some(c)));
         }
+        if is_same && target.attribute.is_some() {
+            return Ok(self.edited(None));
+        }
+        let value = &normal(target.spec, value);
+        let is_same = target
+            .field
+            .is_some_and(|f| f.value.as_ref() == Some(value));
         check(target.spec, value, self.catalog)?;
         if let Some(structure) = target.structure
             && structure.equals(value)?
@@ -823,7 +1019,8 @@ impl<'a> Document<'a> {
         if is_same {
             return Ok(self.edited(None));
         }
-        attribute::change(&self.source, attribute, value).map(|c| self.edited(Some(c)))
+        attribute::change(&self.source, attribute, value)
+            .map(|c| self.inside(target.element, Some(c)))
     }
 
     fn unset(
@@ -836,7 +1033,7 @@ impl<'a> Document<'a> {
         let target = self.target(id, name, scope)?;
         if !path.is_empty() {
             let structure = target.structure.ok_or(EditError::InvalidPath)?;
-            return Ok(self.edited(structure.unset(path)?));
+            return Ok(self.inside(target.element, structure.unset(path)?));
         }
         if target.spec.required || target.is_content {
             return Err(EditError::RequiredProperty);
@@ -861,7 +1058,7 @@ impl<'a> Document<'a> {
         value: &Value,
     ) -> Result<Edited, EditError> {
         if let Some(structure) = target.structure {
-            return Ok(self.edited(structure.insert(path, index, value)?));
+            return Ok(self.inside(target.element, structure.insert(path, index, value)?));
         }
         let takes_list = target.spec.kind == Kind::Breakpoints || target.spec.tracks;
         if target.attribute.is_some() || !path.is_empty() || !takes_list {
@@ -881,7 +1078,7 @@ impl<'a> Document<'a> {
         };
         let removed = structure.remove(path, index)?;
         if removed.is_some() || !path.is_empty() {
-            return Ok(self.edited(removed));
+            return Ok(self.inside(target.element, removed));
         }
         if target.spec.required {
             return Err(EditError::RequiredProperty);
@@ -901,7 +1098,7 @@ impl<'a> Document<'a> {
             end: range.start,
         };
         // A comment in front of the property stays where it is.
-        self.edited(Some(if print::is_blank(gap.of(&self.source)) {
+        let change = if print::is_blank(gap.of(&self.source)) {
             Change {
                 range: Range {
                     start: previous,
@@ -911,30 +1108,20 @@ impl<'a> Document<'a> {
             }
         } else {
             removal(&self.source, range)
-        }))
+        };
+        self.inside(element, Some(change))
     }
 
     fn placement(&self, parent: &Element, index: Option<usize>) -> Result<Placement, EditError> {
-        let closing = parent.closing.ok_or(EditError::NotContainer)?;
-        let elements: Vec<Range> = parent.elements().collect();
-        let next = match index {
-            Some(index) if index > elements.len() => return Err(EditError::InvalidIndex),
-            Some(index) => elements.get(index).copied(),
-            None => None,
-        };
-        let is_empty = parent.children.is_empty();
-        Ok(Placement::new(
-            &self.source,
-            parent.range,
-            closing,
-            &elements,
-            is_empty,
-            next,
-        ))
+        if index.is_some_and(|index| index > parent.slots.len()) {
+            return Err(EditError::InvalidIndex);
+        }
+        let slots: Vec<Range> = parent.slots.iter().map(|slot| slot.range).collect();
+        Ok(Placement::new(&self.source, parent, &slots, index))
     }
 
-    /// The name a component has at `at`, and the import it may need.
-    fn reference(&self, name: &str, at: usize) -> Result<(String, Option<Change>), EditError> {
+    /// The name a component has at `at`, and whether it has to be imported.
+    fn reference(&self, name: &str, at: usize) -> Result<(String, bool), EditError> {
         let scopes = Scopes::new(&self.parsed);
         let visible = |local: &str| !scopes.is_declared(local, at);
         let existing = self
@@ -947,16 +1134,24 @@ impl<'a> Document<'a> {
                     .map(|local| format!("{local}.{name}"))
             });
         if let Some(tag) = existing {
-            return Ok((tag, None));
+            return Ok((tag, false));
         }
         if self.parsed.names.contains(name) {
             return Err(EditError::NameConflict(name.into()));
         }
-        let import = self
-            .imports()
-            .find_map(|import| extend_import(&self.source, import, name))
-            .ok_or(EditError::MissingImport)?;
-        Ok((name.into(), Some(import)))
+        self.extendable().ok_or(EditError::MissingImport)?;
+        Ok((name.into(), true))
+    }
+
+    /// The first import with names in braces, which can take another one.
+    fn extendable(&self) -> Option<&crate::parse::Import> {
+        self.imports().find(|import| !import.names.is_empty())
+    }
+
+    /// The change that imports components.
+    fn import(&self, names: &[&str]) -> Option<Change> {
+        let import = self.extendable().filter(|_| !names.is_empty())?;
+        extend_import_by(&self.source, import, names, self.width)
     }
 
     /// The code of a preset, the tag in it and the import it may need.
@@ -965,8 +1160,13 @@ impl<'a> Document<'a> {
         preset: &Preset,
         at: usize,
     ) -> Result<(String, String, Option<Change>), EditError> {
-        let (tag, import) = self.reference(preset.component(), at)?;
-        Ok((preset.template.replace("{tag}", &tag), tag, import))
+        let (tag, is_missing) = self.reference(preset.component(), at)?;
+        let import = is_missing.then(|| self.import(&[preset.component()]));
+        Ok((
+            preset.template.replace("{tag}", &tag),
+            tag,
+            import.flatten(),
+        ))
     }
 
     /// The catalog name of a layer. The name of any other component means nothing to the catalog.
@@ -988,11 +1188,14 @@ impl<'a> Document<'a> {
         None
     }
 
-    fn insert(&self, id: &str, name: &str, index: Option<usize>) -> Result<Edited, EditError> {
-        let position = self.position(id)?;
-        if !self.model.layers[position].container {
-            return Err(EditError::NotContainer);
-        }
+    fn insert(
+        &self,
+        id: &str,
+        name: &str,
+        index: Option<usize>,
+        scope: Option<LayerScope>,
+    ) -> Result<Edited, EditError> {
+        let position = self.container(id, scope)?;
         let element = self.element(position);
         // Snippets are selected by name, never supplied as code by the client.
         let preset = self
@@ -1002,44 +1205,42 @@ impl<'a> Document<'a> {
             .ok_or(EditError::UnavailableComponent)?;
         let target = self.placement(element, index)?;
         let (snippet, _, import) = self.snippet(preset, element.range.start)?;
-        let mut changes = vec![target.insert(&snippet)];
-        changes.extend(import);
-        Ok(Edited::new(&self.source, changes))
+        Ok(self.put(element, &target, &snippet, Vec::from_iter(import)))
     }
 
-    fn reparent(&self, id: &str, to: &str, index: Option<usize>) -> Result<Edited, EditError> {
-        let layer = self.child(id)?;
-        let element = self.element(layer);
-        let parent = self.position(to)?;
-        let container = self.element(parent);
-        if !self.model.layers[parent].container {
-            return Err(EditError::NotContainer);
-        }
-        if element.range.contains(container.range.start) {
+    fn reparent(
+        &self,
+        id: &str,
+        to: &str,
+        index: Option<usize>,
+        scope: Option<LayerScope>,
+    ) -> Result<Edited, EditError> {
+        let layer = self.single(id, scope)?;
+        let (parent, slot) = self.child(layer)?;
+        let to = self.container(to, scope)?;
+        let container = self.element(to);
+        if slot.range.contains(container.range.start) {
             return Err(EditError::OwnDescendant);
         }
         let target = self.placement(container, index)?;
-        let siblings: Vec<Range> = container.elements().collect();
-        if let Some(from) = siblings.iter().position(|range| *range == element.range) {
-            let slot = index.unwrap_or(siblings.len());
-            if slot == from || slot == from + 1 {
+        if parent.range == container.range {
+            let siblings = &container.slots;
+            let from = siblings.iter().position(|s| s.range == slot.range);
+            let to = index.unwrap_or(siblings.len());
+            if from.is_some_and(|from| to == from || to == from + 1) {
                 return Ok(self.edited(None));
             }
-        } else if !(self.catalog)
-            .accepts(self.holder(Some(self.elements[parent])), self.known(layer))
-        {
+        } else if !(self.catalog).accepts(self.holder(Some(self.elements[to])), self.known(layer)) {
             return Err(EditError::UnavailableComponent);
         }
         let scopes = Scopes::new(&self.parsed);
-        if !scopes.is_same_scope(element.range.start, container.range.start) {
+        if !scopes.is_same_scope(slot.range.start, container.range.start) {
             return Err(EditError::DifferentScope);
         }
-        Ok(Edited::relocate(
-            &self.source,
-            element.range,
-            &target,
-            &self.parsed.verbatim,
-        ))
+        let mut touched = vec![parent.range.start, container.range.start];
+        touched.extend(self.starts_in(slot.range));
+        let verbatim = &self.parsed.verbatim;
+        Ok(Edited::relocate(&self.source, slot.range, &target, verbatim).touching(touched))
     }
 
     /// The element around an element, if that is a layer.
@@ -1067,15 +1268,22 @@ impl<'a> Document<'a> {
             .collect()
     }
 
-    fn wrap(&self, id: &str, name: &str, to: &str) -> Result<Edited, EditError> {
-        self.position(id)?;
+    fn wrap(
+        &self,
+        id: &str,
+        name: &str,
+        to: &str,
+        scope: Option<LayerScope>,
+    ) -> Result<Edited, EditError> {
         let last = self.element(self.position(to)?);
-        let layer = self.single(id)?;
+        let layer = self.single(id, scope)?;
         let element = self.element(layer);
         let mut run = vec![element.range];
+        let direct = self.parents[self.elements[layer]]
+            .map(|(parent, _)| &self.parsed.elements[parent])
+            .filter(|_| element.context == Context::Element);
         if element.range != last.range {
-            let (parent, _) = self.parents[self.elements[layer]].ok_or(EditError::NotSiblings)?;
-            let children = self.visible(&self.parsed.elements[parent]);
+            let children = self.visible(direct.ok_or(EditError::NotSiblings)?);
             let place = |e: &Element| children.iter().position(|(_, range)| *range == e.range);
             let (Some(from), Some(to)) = (place(element), place(last)) else {
                 return Err(EditError::NotSiblings);
@@ -1099,41 +1307,86 @@ impl<'a> Document<'a> {
             })
             .ok_or(EditError::UnavailableComponent)?;
         let (snippet, tag, import) = self.snippet(preset, element.range.start)?;
-        let close = format!("</{tag}>");
         // Presets with content of their own have no place for the element.
-        let open = snippet
-            .strip_suffix(&close)
-            .filter(|open| open.ends_with('>'))
-            .ok_or(EditError::UnavailableComponent)?;
+        let open = (snippet.strip_suffix(" />")).ok_or(EditError::UnavailableComponent)?;
+        // The outermost element of an item is the one React looks for a key on.
+        let key = self.key(element).filter(|_| run.len() == 1);
+        let (head, attributes) = open.split_at(1 + tag.len());
+        let text = key.as_ref().map_or("", |key| key.text.as_str());
+        let open = format!("{head}{text}{attributes}>");
         let range = Range {
             start: element.range.start.min(last.range.start),
             end: element.range.end.max(last.range.end),
         };
-        let mut changes = surround(&self.source, range, open, &close, &self.parsed.verbatim);
+        let start = shift(import.as_slice(), range.start);
+        let close = format!("</{tag}>");
+        let mut changes = surround(&self.source, range, &open, &close, &self.parsed.verbatim);
         changes.extend(import);
-        Ok(Edited::new(&self.source, changes))
+        changes.extend(key.map(|key| Change {
+            range: key.range,
+            text: String::new(),
+        }));
+        let mut touched = self.tidy().around(range.start);
+        touched.extend(direct.map(|parent| parent.range.start));
+        touched.extend(self.starts_in(range));
+        let mut edited = Edited::new(&self.source, changes).touching(touched);
+        edited.fresh = Some(Range {
+            start,
+            end: start + 1,
+        });
+        Ok(edited)
     }
 
-    fn unwrap(&self, id: &str) -> Result<Edited, EditError> {
-        let position = self.single(id)?;
-        let (layer, element) = (&self.model.layers[position], self.element(position));
-        if !layer.container {
+    /// The `key` of an element with the space in front of it.
+    fn key(&self, element: &Element) -> Option<Change> {
+        let attributes = &element.attributes;
+        let index = attributes.iter().position(|a| a.name() == Some("key"))?;
+        let start = match index {
+            0 => element.name_end,
+            _ => attributes[index - 1].range().end,
+        };
+        let own = attributes[index].range();
+        let gap = Range {
+            start,
+            end: own.start,
+        };
+        print::is_blank(gap.of(&self.source)).then(|| Change {
+            range: Range {
+                start,
+                end: own.end,
+            },
+            text: format!(" {}", own.of(&self.source)),
+        })
+    }
+
+    fn unwrap(&self, id: &str, scope: Option<LayerScope>) -> Result<Edited, EditError> {
+        let position = self.single(id, scope)?;
+        let element = self.element(position);
+        if !self.access[position].container {
             return Err(EditError::NotContainer);
         }
         let content = self.visible(element);
         // Where code expects one value, one element has to remain.
-        if layer.index.is_none() && !matches!(content[..], [(Child::Element(_), _)]) {
+        let is_direct = element.context == Context::Element;
+        if !is_direct && !matches!(content[..], [(Child::Element(_), _)]) {
             return Err(EditError::NotChild(
                 "Code expects a single element here".into(),
             ));
         }
         let around = self.around(position);
-        if around.is_some() && !self.all_fit(self.holder(around), element.elements()) {
+        if around.is_some() && !self.all_fit(self.holder(around), shown(element)) {
             return Err(EditError::UnavailableComponent);
         }
         let outer = element.range;
+        let mut touched = Vec::new();
+        if is_direct {
+            let parent = self.parents[self.elements[position]];
+            touched.extend(parent.map(|(parent, _)| self.parsed.elements[parent].range.start));
+        }
+        touched.extend(self.starts_in(outer).skip(1));
         let (Some((_, first)), Some((_, last))) = (content.first(), content.last()) else {
-            return Ok(self.edited(Some(removal(&self.source, outer))));
+            let edited = self.edited(Some(removal(&self.source, outer)));
+            return Ok(edited.touching(touched));
         };
         // White space next to the tags goes away with them.
         let text = Range {
@@ -1157,13 +1410,23 @@ impl<'a> Document<'a> {
             &self.parsed.verbatim,
         ));
         changes.push(cut(inner.end, outer.end));
-        Ok(Edited::new(&self.source, changes))
+        // What is left takes over the key.
+        if let [(Child::Element(only), _)] = content[..]
+            && let Some(heir) = self.parsed.element_at(only.start)
+            && let heir = &self.parsed.elements[heir]
+            && !heir.fragment
+            && self.key(heir).is_none()
+            && let Some(key) = self.key(element)
+        {
+            changes.push(Change::insert(heir.name_end, key.text));
+        }
+        Ok(Edited::new(&self.source, changes).touching(touched))
     }
 
-    fn retag(&self, id: &str, name: &str) -> Result<Edited, EditError> {
-        let position = self.single(id)?;
+    fn retag(&self, id: &str, name: &str, scope: Option<LayerScope>) -> Result<Edited, EditError> {
+        let position = self.single(id, scope)?;
         let (layer, element) = (&self.model.layers[position], self.element(position));
-        if !layer.container {
+        if !self.access[position].container {
             return Err(EditError::NotContainer);
         }
         // The catalog cannot tell what the properties of any other component mean.
@@ -1182,7 +1445,7 @@ impl<'a> Document<'a> {
         let holds_text = |(child, _): &(&Child, Range)| matches!(child, Child::Text(_));
         let around = self.around(position);
         let fits = (around.is_none() || self.catalog.accepts(self.holder(around), Some(name)))
-            && self.all_fit(Some(name), element.elements())
+            && self.all_fit(Some(name), shown(element))
             && (next.text || !self.visible(element).iter().any(holds_text))
             && next
                 .fields
@@ -1191,7 +1454,8 @@ impl<'a> Document<'a> {
         if !fits {
             return Err(EditError::UnavailableComponent);
         }
-        let (tag, import) = self.reference(name, element.range.start)?;
+        let (tag, is_missing) = self.reference(name, element.range.start)?;
+        let import = is_missing.then(|| self.import(&[name])).flatten();
         let keeps = |property: &Property| {
             let field = |of: &'a Component| of.fields.iter().find(|f| f.name == property.name);
             let Some(Field { spec, .. }) = field(next) else {
@@ -1240,17 +1504,20 @@ impl<'a> Document<'a> {
             range,
             text: tag.clone(),
         }));
-        let mut edited = Edited::new(&self.source, changes);
+        let mut edited = Edited::new(&self.source, changes).touching(vec![element.range.start]);
         edited.renamed = Some(element.range.start);
         Ok(edited)
     }
 
-    fn paste(&self, id: &str, text: &str, index: Option<usize>) -> Result<Edited, EditError> {
-        let position = self.position(id)?;
+    fn paste(
+        &self,
+        id: &str,
+        text: &str,
+        index: Option<usize>,
+        scope: Option<LayerScope>,
+    ) -> Result<Edited, EditError> {
+        let position = self.container(id, scope)?;
         let element = self.element(position);
-        if !self.model.layers[position].container {
-            return Err(EditError::NotContainer);
-        }
         let snippet = Snippet::read(text, self.catalog)?;
         let parent = self.holder(Some(self.elements[position]));
         let accepts = |name: &String| self.catalog.accepts(parent, Some(name));
@@ -1258,29 +1525,35 @@ impl<'a> Document<'a> {
             return Err(EditError::UnavailableComponent);
         }
         let target = self.placement(element, index)?;
-        let mut changes = Vec::new();
+        let mut missing = Vec::new();
         let mut tags = HashMap::new();
         for name in snippet.names() {
-            let (tag, import) = self.reference(name, element.range.start)?;
-            changes.extend(import);
+            let (tag, is_missing) = self.reference(name, element.range.start)?;
+            if is_missing {
+                missing.push(name);
+            }
             tags.insert(name, tag);
         }
         let code = snippet.print(&tags, &target.indent, newline(&self.source));
-        changes.push(target.insert(&code));
-        Ok(Edited::new(&self.source, changes))
+        let import = Vec::from_iter(self.import(&missing));
+        Ok(self.put(element, &target, &code, import))
     }
 
-    fn reorder(&self, id: &str, to: &str) -> Result<Edited, EditError> {
+    fn reorder(&self, id: &str, to: &str, scope: Option<LayerScope>) -> Result<Edited, EditError> {
         let layer = self.position(id)?;
         let destination = self.element(self.position(to)?);
-        let parent = self.parents[self.elements[layer]]
-            .and_then(|(parent, _)| self.layers[parent])
-            .filter(|parent| self.model.layers[*parent].container)
+        let (parent, _) = self.parents[self.elements[layer]].ok_or(EditError::NotSiblings)?;
+        self.layers[parent]
+            .map(|parent| &self.access[parent])
+            .filter(|parent| parent.container && parent.is_open(scope))
             .ok_or(EditError::NotSiblings)?;
-        let group = self.siblings(self.element(parent));
-        let position = |e: &Element| group.iter().position(|range| *range == e.range);
+        let group = self.siblings(&self.parsed.elements[parent]);
+        let position = |e: &Element| group.iter().position(|s| s.element == e.range.start);
         match (position(self.element(layer)), position(destination)) {
-            (Some(from), Some(to)) => Ok(Edited::reorder(&self.source, &group, from, to)),
+            (Some(from), Some(to)) => {
+                let group: Vec<Range> = group.iter().map(|slot| slot.range).collect();
+                Ok(Edited::reorder(&self.source, &group, from, to))
+            }
             _ => Err(EditError::NotSiblings),
         }
     }
@@ -1312,6 +1585,20 @@ impl<'a> Document<'a> {
             })
             .collect()
     }
+}
+
+/// The elements that the children of an element show.
+fn shown(element: &Element) -> impl Iterator<Item = Range> {
+    element.slots.iter().map(|slot| Range {
+        start: slot.element,
+        end: slot.range.end,
+    })
+}
+
+/// Where a position is after changes in front of it.
+fn shift(changes: &[Change], at: usize) -> usize {
+    let passed = changes.iter().filter(|c| c.range.end <= at);
+    passed.fold(at, |to, c| to + c.text.len() - c.range.len())
 }
 
 /// UTF-16 offsets, which JavaScript uses for strings.
@@ -1393,12 +1680,12 @@ impl Tracker {
             | Action::Unset { id, .. }
             | Action::List { id, .. }
             | Action::Insert { id, .. }
-            | Action::Unwrap { id }
+            | Action::Unwrap { id, .. }
             | Action::Retag { id, .. }
             | Action::Paste { id, .. }
-            | Action::Duplicate { id }
-            | Action::Remove { id } => *id = self.current(id)?,
-            Action::Move { id, to } | Action::Reparent { id, parent: to, .. } => {
+            | Action::Duplicate { id, .. }
+            | Action::Remove { id, .. } => *id = self.current(id)?,
+            Action::Move { id, to, .. } | Action::Reparent { id, parent: to, .. } => {
                 *id = self.current(id)?;
                 *to = self.current(to)?;
             }

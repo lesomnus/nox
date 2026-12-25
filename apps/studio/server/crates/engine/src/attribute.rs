@@ -5,7 +5,6 @@ use crate::error::EditError;
 use crate::model::Value;
 use crate::parse::{Attribute, Element, Initializer, Literal, Range};
 use crate::print::{self, is_blank};
-use crate::text::{attribute_of, rewrite_attribute};
 
 /// The attributes with a name. There is more than one only by mistake.
 pub fn named<'e>(
@@ -31,12 +30,12 @@ fn is_comment(rest: &str) -> bool {
 }
 
 /// Adds an attribute after the last one that `order` puts in front of it, or else in front of the
-/// first one that comes later. It gets a line of its own when its neighbor has one. A line may
-/// become too long: moving the other attributes to new lines is left to the formatter.
+/// first one that comes later. It gets a line of its own when its neighbor has one. `tidy`
+/// breaks lines that become too long.
 pub fn add(source: &str, element: &Element, name: &str, value: &Value, order: &[&str]) -> Change {
     let text = match value {
         Value::Boolean(true) => name.into(),
-        _ => format!("{name}={}", print::attribute(value, '"')),
+        _ => format!("{name}={}", print::attribute(value, None)),
     };
     let attributes = &element.attributes;
     let place = |a: &&Attribute| {
@@ -106,26 +105,21 @@ pub fn change(source: &str, attribute: &Attribute, value: &Value) -> Result<Chan
     match initializer {
         None => Ok(Change::insert(
             range.end,
-            format!("={}", print::attribute(value, '"')),
+            format!("={}", print::attribute(value, None)),
         )),
         Some((outer, Initializer::Quoted)) => {
-            let quote = quote(source, *outer);
-            if let Value::Text(text) = value {
-                let raw = &source[outer.start + 1..outer.end - 1];
-                let kept = (attribute_of(raw) != raw)
-                    .then(|| rewrite_attribute(raw, text, quote))
-                    .flatten();
-                if let Some(kept) = kept {
-                    return replace(*outer, format!("{quote}{kept}{quote}"));
-                }
-            }
-            replace(*outer, print::attribute(value, quote))
+            let old = (
+                quote(source, *outer),
+                &source[outer.start + 1..outer.end - 1],
+            );
+            replace(*outer, print::attribute(value, Some(old)))
         }
         Some((_, Initializer::Expression(inner, _))) if is_structure => {
-            replace(*inner, print::json(value))
+            replace(*inner, print::nested(value))
         }
-        Some((_, Initializer::Expression(inner, Literal::Text(_)))) => {
-            replace(*inner, print::literal(value, quote(source, *inner)))
+        Some((_, Initializer::Expression(inner, Literal::Text(old)))) => {
+            let old = (quote(source, *inner), old.as_str());
+            replace(*inner, print::literal(value, Some(old)))
         }
         // Drop the braces around a literal, unless they also hold a comment.
         Some((outer, Initializer::Expression(inner, _)))
@@ -139,11 +133,11 @@ pub fn change(source: &str, attribute: &Attribute, value: &Value) -> Result<Chan
                     },
                     String::new(),
                 ),
-                Value::Text(_) => replace(*outer, print::attribute(value, '"')),
-                _ => replace(*inner, print::literal(value, '"')),
+                Value::Text(_) => replace(*outer, print::attribute(value, None)),
+                _ => replace(*inner, print::nested(value)),
             }
         }
-        Some((_, Initializer::Expression(inner, _))) => replace(*inner, print::literal(value, '"')),
+        Some((_, Initializer::Expression(inner, _))) => replace(*inner, print::nested(value)),
         // Elements are never literals, so the property was locked.
         Some((_, Initializer::Other)) => Err(EditError::LockedProperty),
     }

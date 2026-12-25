@@ -117,6 +117,7 @@ export function changeContent(
   node: ts.JsxElement,
   name: string,
   value: string,
+  width: number,
 ): Change {
   const all = pieces(node);
   const range = inner(node);
@@ -125,7 +126,7 @@ export function changeContent(
     return {
       ...range,
       text: value.trim()
-        ? rewriteText(source, range, value, element)
+        ? rewriteText(source, range, value, width, element)
         : printExpression(value),
     };
   const sole = name === "content";
@@ -135,7 +136,7 @@ export function changeContent(
     return {
       start,
       end: piece.expr.end,
-      text: printLiteral(value, source[start]),
+      text: printLiteral(value, { quote: source[start], value: piece.value }),
     };
   }
   const text = { start: piece.node.getFullStart(), end: piece.node.end };
@@ -143,6 +144,6 @@ export function changeContent(
   const alone = sole && node.children.length === 1;
   return {
     ...text,
-    text: rewriteText(source, text, value, alone ? element : undefined),
+    text: rewriteText(source, text, value, width, alone ? element : undefined),
   };
 }

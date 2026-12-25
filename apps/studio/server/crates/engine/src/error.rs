@@ -15,6 +15,8 @@ pub enum EditError {
     InvalidValue,
     /// The text is not the CSS that the property takes.
     InvalidCss(Syntax),
+    /// A number that no layout can mean.
+    OutOfRange,
     /// The property has no such part.
     InvalidPath,
     InvalidIndex,
@@ -45,6 +47,7 @@ impl EditError {
             Self::RequiredProperty => "required_property",
             Self::InvalidValue => "invalid_value",
             Self::InvalidCss(_) => "invalid_css",
+            Self::OutOfRange => "out_of_range",
             Self::InvalidPath => "invalid_path",
             Self::InvalidIndex => "invalid_index",
             Self::InvalidSnippet => "invalid_snippet",
@@ -78,6 +81,7 @@ impl fmt::Display for EditError {
             }
             Self::NotContainer => "Choose a container.",
             Self::InvalidCss(syntax) => syntax.hint(),
+            Self::OutOfRange => "Use a number up to 100,000.",
             Self::InvalidPath => "This part of the value does not exist.",
             Self::NotChild(reason) | Self::SharedNode(reason) => {
                 return write!(f, "{reason}. Change it in the source.");

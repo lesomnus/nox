@@ -4,7 +4,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json};
 
-use crate::css::{Syntax, is_css};
+use crate::css::{LARGEST, Syntax, is_css, is_extreme};
 use crate::model::Value;
 use crate::print::{is_control, is_space};
 
@@ -90,6 +90,9 @@ pub struct Spec {
     pub required: bool,
     #[serde(default)]
     pub min: Option<f64>,
+    /// Such as `px`. The numbers of a component of the app have none.
+    #[serde(default)]
+    pub unit: Option<String>,
     /// The properties a breakpoint can change.
     #[serde(default, deserialize_with = "members")]
     pub fields: Vec<(String, Spec)>,
@@ -108,6 +111,8 @@ fn members<'de, D: serde::Deserializer<'de>>(json: D) -> Result<Vec<(String, Spe
 pub(crate) enum Refusal {
     Value,
     Css(Syntax),
+    /// The property takes the value, but it is beyond what an edit writes.
+    Range,
 }
 
 impl Spec {
@@ -124,8 +129,14 @@ impl Spec {
             signed: false,
             required: false,
             min: None,
+            unit: None,
             fields: Vec::new(),
         }
+    }
+
+    pub(crate) fn pixels(mut self) -> Self {
+        self.unit = Some("px".into());
+        self
     }
 
     pub(crate) const fn signed(mut self) -> Self {
@@ -191,13 +202,30 @@ impl Spec {
                 && !text.ends_with(is_space)
                 && text.encode_utf16().count() <= 256
                 && !text.contains(is_unsafe)
-                && is_css(text, syntax, self.values.unwrap_or(1), &catalog.colors)
+                && is_css(
+                    text,
+                    syntax,
+                    self.values.unwrap_or(1),
+                    self.signed,
+                    &catalog.colors,
+                )
         })
     }
 
     pub(crate) fn check(&self, value: &Value, catalog: &Catalog) -> Result<(), Refusal> {
         if self.accepts(value, catalog) {
-            return Ok(());
+            let too_large = match value {
+                Value::Number(number) => self.unit.is_some() && number.abs() > LARGEST,
+                Value::Text(text) => {
+                    self.kind != Kind::Text && self.accepts_css(text, catalog) && is_extreme(text)
+                }
+                _ => false,
+            };
+            return if too_large {
+                Err(Refusal::Range)
+            } else {
+                Ok(())
+            };
         }
         Err(match (value, self.css_syntax()) {
             (Value::Text(_), Some(syntax)) => Refusal::Css(syntax),

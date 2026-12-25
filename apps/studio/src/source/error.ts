@@ -8,6 +8,7 @@ export type EditErrorCode =
   | "required_property"
   | "invalid_value"
   | "invalid_css"
+  | "out_of_range"
   | "invalid_path"
   | "invalid_index"
   | "invalid_snippet"

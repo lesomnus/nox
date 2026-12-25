@@ -87,12 +87,29 @@ export type WireLayer = {
   openingEnd: number;
   depth: number;
   /**
-   * Place among the JSX elements of the element around it. Absent when code
-   * decides where the element appears, so it cannot be moved or removed.
+   * Place among the children of the element around it. A child is an element, or
+   * the braces around code that shows one element or nothing, such as
+   * `{open && <Text />}`, which moves together with its condition. Absent when
+   * code decides where the element appears, so it cannot be moved.
    */
   index?: number;
-  /** Why there is no `index`. */
+  /** The code that decides where or when the element appears. */
   placement?: Placement;
+  /**
+   * There is no `index`, but `remove` works. It leaves `null` in the branch of a
+   * condition.
+   */
+  removable?: boolean;
+  /** What the layer would have if it was not repeated, for commands with this `scope`. */
+  scoped?: {
+    scope: LayerScope;
+    index?: number;
+    reorderGroup?: string;
+    container?: boolean;
+    removable?: boolean;
+    /** The commands about its place concern the whole list, since a list has one element per item. */
+    list?: boolean;
+  };
   reorderGroup?: string;
   container: boolean;
   /** The text or the most telling property, cut to 40 characters. */
@@ -145,8 +162,9 @@ export type Model = {
 };
 
 /**
- * An edit of one element. `index` counts the JSX elements directly inside a
- * container before the edit, and means the end when omitted.
+ * An edit of one element. `index` counts the children of a container the way
+ * `Layer.index` does, before the edit, and means the end when omitted. `scope`
+ * opts in to changing every copy of a layer with that scope.
  */
 export type NodeCommand =
   | {
@@ -190,22 +208,46 @@ export type NodeCommand =
       scope?: LayerScope;
     }
   /** `name` is a component or the id of a palette item. */
-  | { type: "insert"; id: string; name: string; index?: number }
-  | { type: "move"; id: string; to: string }
-  | { type: "reparent"; id: string; parent: string; index?: number }
+  | {
+      type: "insert";
+      id: string;
+      name: string;
+      index?: number;
+      scope?: LayerScope;
+    }
+  | { type: "move"; id: string; to: string; scope?: LayerScope }
+  | {
+      type: "reparent";
+      id: string;
+      parent: string;
+      index?: number;
+      scope?: LayerScope;
+    }
   /** Put a new container around an element, or around it and its siblings up to `to`. */
-  | { type: "wrap"; id: string; name: string; to?: string }
+  | {
+      type: "wrap";
+      id: string;
+      name: string;
+      to?: string;
+      scope?: LayerScope;
+    }
   /** Remove a container and keep what is inside. */
-  | { type: "unwrap"; id: string }
+  | { type: "unwrap"; id: string; scope?: LayerScope }
   /** Turn a container of the catalog into another one, with the properties both of them have. */
-  | { type: "retag"; id: string; name: string }
+  | { type: "retag"; id: string; name: string; scope?: LayerScope }
   /**
    * Insert elements written as JSX. They can only be catalog components, under their own names,
    * with literal properties.
    */
-  | { type: "paste"; id: string; source: string; index?: number }
-  | { type: "duplicate"; id: string }
-  | { type: "remove"; id: string };
+  | {
+      type: "paste";
+      id: string;
+      source: string;
+      index?: number;
+      scope?: LayerScope;
+    }
+  | { type: "duplicate"; id: string; scope?: LayerScope }
+  | { type: "remove"; id: string; scope?: LayerScope };
 export type EditCommand =
   | NodeCommand
   /** All of the commands or none. Their IDs refer to the source before the batch. */

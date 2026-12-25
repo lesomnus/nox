@@ -17,7 +17,7 @@ import {
   type Range,
 } from "./layout";
 import { printLiteral, printNested, type Value } from "./print";
-import { illFormed, problem, valid } from "./value";
+import { illFormed, inNumbers, problem, valid } from "./value";
 
 function stringLiteral(node: ts.Node | undefined) {
   return node && ts.isStringLiteral(node) && !illFormed.test(node.text)
@@ -40,12 +40,12 @@ export function scalar(expr: ts.Node | undefined): Value | undefined {
   return stringLiteral(expr);
 }
 
-const width: Field = { kind: "number", required: true };
+const width: Field = { kind: "number", unit: "px", required: true };
 /** The properties a `below` rule can have. */
 const membersOf = (field: PropField): Record<string, PropField> =>
   field.kind === "breakpoints" ? { width, ...field.fields } : {};
 const takesTracks = (field: PropField) => "tracks" in field && !!field.tracks;
-const track: PropField = { kind: "number", tracks: true };
+const track: PropField = { kind: "number", unit: "px", tracks: true };
 
 /** Whether an attribute with this literal is edited part by part. */
 export const isStructured = (
@@ -125,6 +125,24 @@ const valueOf = (part: Part): AnyValue | undefined =>
   (part.parts?.some((p) => p.name !== undefined)
     ? Object.fromEntries(part.parts.map((p) => [p.name, valueOf(p)!]))
     : part.parts?.map((p) => valueOf(p)!));
+
+/** The value the way it is written: `10px` is a number where a property takes numbers. */
+export function normal(field: PropField, value: AnyValue): AnyValue {
+  if (typeof value !== "object")
+    return takesTracks(field) ? value : inNumbers(field, value);
+  if (field.kind !== "breakpoints") return value;
+  if (Array.isArray(value))
+    return value.map((rule) => normal(field, rule)) as AnyValue;
+  const fields = membersOf(field);
+  return Object.fromEntries(
+    Object.entries(value).map(([name, member]) => [
+      name,
+      Object.hasOwn(fields, name)
+        ? normal(fields[name], member as AnyValue)
+        : member,
+    ]),
+  ) as AnyValue;
+}
 
 /** Throws unless the property can hold the value, which may be a structure. */
 export function check(field: PropField, value: AnyValue) {
@@ -304,6 +322,7 @@ export function setPart(
   const step = path.at(-1)!;
   const { index, node } = child(place, step);
   const fields = membersOf(place.field);
+  value = normal(typeof step === "string" ? fields[step] : place.field, value);
   if (typeof step === "string") check(fields[step], value);
   else checkItem(place.field, value);
   const part = place.parts[index];
@@ -330,14 +349,14 @@ export function setPart(
   if (hasLock(part)) throw fromCode();
   if (JSON.stringify(valueOf(part)) === JSON.stringify(value)) return;
   const start = node!.getStart();
-  const quote = ts.isStringLiteral(node!) ? source[start] : '"';
+  const old = ts.isStringLiteral(node!)
+    ? { quote: source[start], value: node.text }
+    : undefined;
   return {
     start,
     end: node!.end,
     text:
-      typeof value === "object"
-        ? printNested(value)
-        : printLiteral(value, quote),
+      typeof value === "object" ? printNested(value) : printLiteral(value, old),
   };
 }
 
@@ -391,6 +410,7 @@ export function insertPart(
   value: AnyValue,
 ): Change {
   const found = listAt(field, literal, path);
+  value = normal(found.field, value);
   checkItem(found.field, value);
   if (!found.list) {
     if (index) throw noIndex();
@@ -435,6 +455,7 @@ export function removePart(
 
 /** What a new attribute gets when a list is created by its first item. */
 export function firstPart(field: PropField, value: AnyValue): AnyValue {
+  value = normal(field, value);
   checkItem(field, value);
   return field.kind === "breakpoints" ? value : ([value] as AnyValue);
 }

@@ -144,7 +144,8 @@ function sum(nodes: readonly Node[]): Quantity | undefined {
       at += 2;
       if (!right) return;
       if (operator === "/") {
-        if (right === "length") return;
+        const by = nodes[at - 1];
+        if (right === "length" || (by.type === "number" && !by.number)) return;
       } else if (left === "length" && right === "length") return;
       else if (left === "number" || right === "length") left = right;
     }
@@ -338,9 +339,19 @@ function isTracks(nodes: readonly Node[]): boolean {
 }
 
 /** Whether a browser would accept the text for a property with this syntax. */
-export function isCss(text: string, syntax: CssSyntax, values = 1) {
+export function isCss(
+  text: string,
+  syntax: CssSyntax,
+  { values = 1, signed = false } = {},
+) {
   const nodes = read(text);
   if (!nodes?.length) return false;
+  if (
+    !signed &&
+    (syntax === "length" || syntax === "tracks") &&
+    nodes.some((n) => n.type === "number" && n.number < 0)
+  )
+    return false;
   if (nodes.length === 1 && isWord(nodes[0], everywhere)) return true;
   switch (syntax) {
     case "length":
@@ -365,6 +376,13 @@ export function isCss(text: string, syntax: CssSyntax, values = 1) {
       );
   }
 }
+
+/** The largest number an edit writes, far beyond any screen. */
+export const largest = 100_000;
+const hasExtreme = (nodes: readonly Node[]): boolean =>
+  nodes.some((n) => Math.abs(n.number) > largest || hasExtreme(n.inner));
+/** Whether CSS has a number no layout can mean, such as `1e9px`. */
+export const isExtreme = (text: string) => hasExtreme(read(text) ?? []);
 
 /** What to type instead. */
 export const cssHints: Record<CssSyntax, string> = {

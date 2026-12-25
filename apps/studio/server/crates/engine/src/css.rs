@@ -258,7 +258,7 @@ fn product(nodes: &[Node], at: &mut usize) -> Option<Quantity> {
         let right = nodes.get(*at + 1)?.quantity()?;
         *at += 2;
         if *operator == '/' {
-            if right == Quantity::Length {
+            if right == Quantity::Length || matches!(nodes[*at - 1].token, Number(0.0, _)) {
                 return None;
             }
         } else if left == Quantity::Length && right == Quantity::Length {
@@ -453,11 +453,32 @@ fn is_tracks(nodes: &[Node]) -> bool {
         })
 }
 
+/// The largest number an edit writes, far beyond any screen.
+pub const LARGEST: f64 = 100_000.0;
+
+/// Whether CSS has a number no layout can mean, such as `1e9px`.
+pub fn is_extreme(text: &str) -> bool {
+    fn has_extreme(nodes: &[Node]) -> bool {
+        nodes.iter().any(|n| match &n.token {
+            Number(number, _) => number.abs() > LARGEST,
+            Function(_, inner) | Token::List(inner) => has_extreme(inner),
+            _ => false,
+        })
+    }
+    (Reader { rest: text }.nodes(None)).is_some_and(|nodes| has_extreme(&nodes))
+}
+
 /// Whether a browser would accept the text for a property with this syntax.
-pub fn is_css(text: &str, syntax: Syntax, values: usize, colors: &[String]) -> bool {
+pub fn is_css(text: &str, syntax: Syntax, values: usize, signed: bool, colors: &[String]) -> bool {
     let Some(nodes) = Reader { rest: text }.nodes(None) else {
         return false;
     };
+    if !signed
+        && matches!(syntax, Syntax::Length | Syntax::Tracks)
+        && (nodes.iter()).any(|n| matches!(n.token, Number(number, _) if number < 0.0))
+    {
+        return false;
+    }
     let sole = only(&nodes);
     if nodes.is_empty() || sole.is_some_and(|n| n.is_word(EVERYWHERE)) {
         return !nodes.is_empty();

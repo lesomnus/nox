@@ -2513,7 +2513,7 @@
       "id": "nox.preset.row",
       "name": "nox.preset.row",
       "component": "Stack",
-      "template": "<{tag} direction=\"row\" align=\"center\" gap=\"sm\"></{tag}>",
+      "template": "<{tag} direction=\"row\" align=\"center\" gap=\"sm\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2546,7 +2546,7 @@
       "id": "nox.preset.column",
       "name": "nox.preset.column",
       "component": "Stack",
-      "template": "<{tag} direction=\"column\" gap=\"sm\"></{tag}>",
+      "template": "<{tag} direction=\"column\" gap=\"sm\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2579,7 +2579,7 @@
       "id": "nox.preset.wrap",
       "name": "nox.preset.wrap",
       "component": "Stack",
-      "template": "<{tag} direction=\"row\" wrap rowGap=\"sm\" columnGap=\"xs\"></{tag}>",
+      "template": "<{tag} direction=\"row\" wrap rowGap=\"sm\" columnGap=\"xs\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2612,7 +2612,7 @@
       "id": "nox.preset.center",
       "name": "nox.preset.center",
       "component": "Stack",
-      "template": "<{tag} align=\"center\" justify=\"center\" height={160}></{tag}>",
+      "template": "<{tag} align=\"center\" justify=\"center\" height={160} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2645,7 +2645,7 @@
       "id": "nox.preset.align",
       "name": "nox.preset.align",
       "component": "Stack",
-      "template": "<{tag} direction=\"row\" align=\"start\" justify=\"end\"></{tag}>",
+      "template": "<{tag} direction=\"row\" align=\"start\" justify=\"end\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2678,7 +2678,7 @@
       "id": "nox.preset.padding",
       "name": "nox.preset.padding",
       "component": "Box",
-      "template": "<{tag} padding=\"md\"></{tag}>",
+      "template": "<{tag} padding=\"md\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2711,7 +2711,7 @@
       "id": "nox.preset.sized-box",
       "name": "nox.preset.sized-box",
       "component": "Box",
-      "template": "<{tag} width={96} height={96}></{tag}>",
+      "template": "<{tag} width={96} height={96} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2744,7 +2744,7 @@
       "id": "nox.preset.expanded",
       "name": "nox.preset.expanded",
       "component": "Box",
-      "template": "<{tag} width=\"fill\" grow={1}></{tag}>",
+      "template": "<{tag} width=\"fill\" grow={1} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2777,7 +2777,7 @@
       "id": "nox.preset.flexible",
       "name": "nox.preset.flexible",
       "component": "Box",
-      "template": "<{tag} shrink={1} minWidth={0}></{tag}>",
+      "template": "<{tag} shrink={1} minWidth={0} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2810,7 +2810,7 @@
       "id": "nox.preset.split",
       "name": "nox.preset.split",
       "component": "Grid",
-      "template": "<{tag} columns={[\"1fr\", \"2fr\"]} gap=\"md\" below={{ width: 480, columns: 1 }}></{tag}>",
+      "template": "<{tag} columns={[\"1fr\", \"2fr\"]} gap=\"md\" below={{ width: 480, columns: 1 }} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2873,7 +2873,7 @@
     {
       "id": "nox.layer",
       "name": "Layer",
-      "template": "<{tag} height={120}></{tag}>",
+      "template": "<{tag} height={120} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2904,14 +2904,14 @@
     {
       "id": "nox.layer-item",
       "name": "LayerItem",
-      "template": "<{tag} anchor=\"top-right\" padding={8}></{tag}>",
+      "template": "<{tag} anchor=\"top-right\" padding={8} />",
       "parents": ["Layer"],
       "bound": true
     },
     {
       "id": "nox.aspect-ratio",
       "name": "AspectRatio",
-      "template": "<{tag} ratio=\"16 / 9\"></{tag}>",
+      "template": "<{tag} ratio=\"16 / 9\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2973,7 +2973,7 @@
     {
       "id": "nox.stack",
       "name": "Stack",
-      "template": "<{tag} gap={8}></{tag}>",
+      "template": "<{tag} gap={8} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3005,7 +3005,7 @@
     {
       "id": "nox.box",
       "name": "Box",
-      "template": "<{tag} padding={12}></{tag}>",
+      "template": "<{tag} padding={12} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3076,7 +3076,7 @@
     {
       "id": "nox.grid",
       "name": "Grid",
-      "template": "<{tag} columns={2} gap={8}></{tag}>",
+      "template": "<{tag} columns={2} gap={8} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3107,7 +3107,7 @@
     {
       "id": "nox.grid-item",
       "name": "GridItem",
-      "template": "<{tag}></{tag}>",
+      "template": "<{tag} />",
       "parents": ["Grid"],
       "bound": true
     },
@@ -3190,7 +3190,7 @@
     {
       "id": "nox.container",
       "name": "Container",
-      "template": "<{tag} maxWidth={720}></{tag}>",
+      "template": "<{tag} maxWidth={720} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3476,7 +3476,7 @@
     {
       "id": "nox.form",
       "name": "Form",
-      "template": "<{tag} columns={2}></{tag}>",
+      "template": "<{tag} columns={2} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3538,7 +3538,7 @@
     {
       "id": "nox.dialog",
       "name": "Dialog",
-      "template": "<{tag} open={false} onClose={() => {}}></{tag}>",
+      "template": "<{tag} open={false} onClose={() => {}} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3569,7 +3569,7 @@
     {
       "id": "nox.dialog-header",
       "name": "DialogHeader",
-      "template": "<{tag}></{tag}>",
+      "template": "<{tag} />",
       "parents": ["Dialog"],
       "bound": true
     },
@@ -3590,21 +3590,21 @@
     {
       "id": "nox.dialog-body",
       "name": "DialogBody",
-      "template": "<{tag}></{tag}>",
+      "template": "<{tag} />",
       "parents": ["Dialog"],
       "bound": true
     },
     {
       "id": "nox.dialog-footer",
       "name": "DialogFooter",
-      "template": "<{tag}></{tag}>",
+      "template": "<{tag} />",
       "parents": ["Dialog"],
       "bound": true
     },
     {
       "id": "nox.drawer",
       "name": "Drawer",
-      "template": "<{tag} open={false} onClose={() => {}}></{tag}>",
+      "template": "<{tag} open={false} onClose={() => {}} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3666,7 +3666,7 @@
     {
       "id": "nox.app-shell",
       "name": "AppShell",
-      "template": "<{tag}></{tag}>",
+      "template": "<{tag} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3759,7 +3759,7 @@
     {
       "id": "nox.list-page",
       "name": "ListPage",
-      "template": "<{tag}></{tag}>",
+      "template": "<{tag} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3790,7 +3790,7 @@
     {
       "id": "nox.detail-page",
       "name": "DetailPage",
-      "template": "<{tag}></{tag}>",
+      "template": "<{tag} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3821,7 +3821,7 @@
     {
       "id": "nox.section-layout",
       "name": "SectionLayout",
-      "template": "<{tag}></{tag}>",
+      "template": "<{tag} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3852,7 +3852,7 @@
     {
       "id": "nox.section-group",
       "name": "SectionGroup",
-      "template": "<{tag}></{tag}>",
+      "template": "<{tag} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3883,7 +3883,7 @@
     {
       "id": "nox.section",
       "name": "Section",
-      "template": "<{tag} aria-label=\"Section\"></{tag}>",
+      "template": "<{tag} aria-label=\"Section\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3929,7 +3929,7 @@
     {
       "id": "nox.table-section",
       "name": "TableSection",
-      "template": "<{tag} aria-label=\"Records\"></{tag}>",
+      "template": "<{tag} aria-label=\"Records\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3993,7 +3993,7 @@
     {
       "id": "nox.table",
       "name": "Table",
-      "template": "<{tag} aria-label=\"Records\"></{tag}>",
+      "template": "<{tag} aria-label=\"Records\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -4033,28 +4033,28 @@
     {
       "id": "nox.table-header",
       "name": "TableHeader",
-      "template": "<{tag}></{tag}>",
+      "template": "<{tag} />",
       "parents": ["Table"],
       "bound": true
     },
     {
       "id": "nox.table-body",
       "name": "TableBody",
-      "template": "<{tag}></{tag}>",
+      "template": "<{tag} />",
       "parents": ["Table"],
       "bound": true
     },
     {
       "id": "nox.table-footer",
       "name": "TableFooter",
-      "template": "<{tag}></{tag}>",
+      "template": "<{tag} />",
       "parents": ["Table"],
       "bound": true
     },
     {
       "id": "nox.table-row",
       "name": "TableRow",
-      "template": "<{tag}></{tag}>",
+      "template": "<{tag} />",
       "parents": ["TableHeader", "TableBody", "TableFooter", "ResourceTable"],
       "bound": true
     },
@@ -4075,7 +4075,7 @@
     {
       "id": "nox.resource-table",
       "name": "ResourceTable",
-      "template": "<{tag} label=\"Records\" columns={[{ key: \"name\", header: \"Name\", width: 200, grow: true }]}></{tag}>",
+      "template": "<{tag} label=\"Records\" columns={[{ key: \"name\", header: \"Name\", width: 200, grow: true }]} />",
       "parents": [
         "Layer",
         "LayerItem",

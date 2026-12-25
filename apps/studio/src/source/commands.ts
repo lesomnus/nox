@@ -1,6 +1,6 @@
 import type { EditCommand, NodeCommand } from "../../../../tooling/catalog";
 import { EditError } from "./error";
-import type { Edited } from "./layout";
+import { applyChanges, type Edited } from "./layout";
 import { inspect, revision } from "./tsx";
 
 // IDs depend on the position in the file. `to` is null when the node no longer exists.
@@ -13,31 +13,32 @@ export type SourceCommand = { revision?: string } & (
 type Inspected = ReturnType<typeof inspect>;
 
 function perform({ operations }: Inspected, command: NodeCommand) {
+  const { id, scope } = command;
   switch (command.type) {
     case "set":
-      return operations.set(command.id, command.name, command.value, command);
+      return operations.set(id, command.name, command.value, command);
     case "unset":
-      return operations.unset(command.id, command.name, command);
+      return operations.unset(id, command.name, command);
     case "list":
-      return operations.list(command.id, command.name, command, command);
+      return operations.list(id, command.name, command, command);
     case "insert":
-      return operations.insert(command.id, command.name, command.index);
+      return operations.insert(id, command.name, command.index, scope);
     case "move":
-      return operations.move(command.id, command.to);
+      return operations.move(id, command.to, scope);
     case "reparent":
-      return operations.reparent(command.id, command.parent, command.index);
+      return operations.reparent(id, command.parent, command.index, scope);
     case "wrap":
-      return operations.wrap(command.id, command.name, command.to);
+      return operations.wrap(id, command.name, command.to, scope);
     case "unwrap":
-      return operations.unwrap(command.id);
+      return operations.unwrap(id, scope);
     case "retag":
-      return operations.retag(command.id, command.name);
+      return operations.retag(id, command.name, scope);
     case "paste":
-      return operations.paste(command.id, command.source, command.index);
+      return operations.paste(id, command.source, command.index, scope);
     case "duplicate":
-      return operations.duplicate(command.id);
+      return operations.duplicate(id, scope);
     case "remove":
-      return operations.remove(command.id);
+      return operations.remove(id, scope);
   }
 }
 
@@ -83,10 +84,64 @@ function remap(before: Inspected, edited: Edited, after: Inspected) {
   });
 }
 
+/** Lays out what an edit changed, the way it was laid out before. */
+function arrange(
+  before: Inspected,
+  edited: Edited,
+  read: (source: string) => Inspected,
+): { edited: Edited; after: Inspected } {
+  let after = read(edited.source);
+  const { touched = [], fresh, locate } = edited;
+  if (after.broken || !(touched.length || fresh)) return { edited, after };
+  // Elements are followed by their number, because layout never changes their order.
+  const { starts } = after.tidy();
+  const all = [...touched, ...touched.flatMap(before.tidy().around)];
+  const numbers = (keep: (at: number) => boolean) =>
+    all.flatMap((at) => {
+      const to = locate(at);
+      const number = to === undefined ? -1 : starts.indexOf(to);
+      return number >= 0 && keep(at) ? [number] : [];
+    });
+  const { isTidy, isLong } = before.tidy();
+  const tidy = numbers(isTidy);
+  const long = numbers((at) => !isTidy(at) && !isLong(at));
+  if (fresh)
+    starts.forEach((at, i) => {
+      if (fresh.start <= at && at < fresh.end) tidy.push(i);
+    });
+  for (let round = 0; round < 8; round++) {
+    const { starts, arrange } = after.tidy();
+    const at = (numbers: number[]) => new Set(numbers.map((i) => starts[i]));
+    const changes = arrange(at(tidy), at(long));
+    if (!changes.length) break;
+    const next = read(applyChanges(after.source, changes).source);
+    // Never expected. The edit is right without a layout as well.
+    if (next.broken || next.tidy().starts.length !== starts.length) break;
+    after = next;
+  }
+  const { starts: laid } = after.tidy();
+  return {
+    after,
+    edited: {
+      ...edited,
+      source: after.source,
+      locate(at) {
+        const to = locate(at);
+        return to === undefined ? undefined : laid[starts.indexOf(to)];
+      },
+    },
+  };
+}
+
 // Every command refers to IDs of the original source, whatever the commands before it did.
-export function applyBatch(source: string, commands: SourceCommand[]) {
+export function applyBatch(
+  source: string,
+  commands: SourceCommand[],
+  options?: { width?: number },
+) {
   const steps = flatten(commands, revision(source));
-  let file = inspect(source);
+  const read = (source: string) => inspect(source, undefined, options);
+  let file = read(source);
   if (file.broken)
     throw new EditError(
       "syntax",
@@ -110,9 +165,11 @@ export function applyBatch(source: string, commands: SourceCommand[]) {
     if (command.type === "wrap" && command.to !== undefined)
       command.to = current(command.to);
     if (command.type === "reparent") command.parent = current(command.parent);
-    const edited = perform(file, command);
+    let edited = perform(file, command);
+    let next = file;
     // Swapping two equal siblings keeps the text but still moves the nodes.
-    const next = edited.source === code ? file : inspect(edited.source);
+    if (edited.source !== code)
+      ({ edited, after: next } = arrange(file, edited, read));
     const moved = new Map(remap(file, edited, next).map((n) => [n.from, n.to]));
     nodes = nodes.map(({ from, to }) => ({
       from,

@@ -5,7 +5,7 @@ import type {
   Value as AnyValue,
 } from "../../../../tooling/catalog";
 import { themeTokens } from "../../../../src/primitives/tokens";
-import { cssHints, isCss } from "./css";
+import { cssHints, isCss, isExtreme, largest } from "./css";
 import type { Value } from "./print";
 
 // A lone surrogate cannot be stored in a UTF-8 file.
@@ -31,7 +31,7 @@ const isValidCss = (value: string, field: PropField) => {
     value === value.trim() &&
     value.length <= 256 &&
     !unsafeCss.test(value) &&
-    isCss(value, syntax, field.values)
+    isCss(value, syntax, field)
   );
 };
 
@@ -61,13 +61,41 @@ export function valid(
   );
 }
 
+/**
+ * Whether an edit should not write a value, although the property takes it. The
+ * numbers of a component of the app can mean anything.
+ */
+const isTooLarge = (field: PropField | Property, value: Value) =>
+  typeof value === "number"
+    ? !!field.unit && Math.abs(value) > largest
+    : typeof value === "string" &&
+      field.kind !== "text" &&
+      isValidCss(value, field) &&
+      isExtreme(value);
+
+const inPixels = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)px$/;
+/** `10px` as the number 10 where numbers are pixels. */
+export const inNumbers = (field: PropField, value: AnyValue): AnyValue => {
+  if (field.unit !== "px" || typeof value !== "string") return value;
+  const [, digits] = inPixels.exec(value) ?? [];
+  return digits === undefined ? value : Number(digits);
+};
+
 /** Why a property does not take a value, for the person who typed it. */
 export function problem(
   field: PropField | Property,
   value: AnyValue,
-): { code: "invalid_css" | "invalid_value"; message: string } | undefined {
-  if (valid(field, value)) return;
+):
+  | { code: "invalid_css" | "invalid_value" | "out_of_range"; message: string }
+  | undefined {
   const syntax = syntaxOf(field);
+  if (valid(field, value))
+    return isTooLarge(field, value)
+      ? {
+          code: "out_of_range",
+          message: `Use a number up to ${largest.toLocaleString("en-US")}.`,
+        }
+      : undefined;
   return typeof value === "string" && syntax
     ? { code: "invalid_css", message: cssHints[syntax] }
     : {

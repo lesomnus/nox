@@ -8,9 +8,9 @@ import {
   startsLine,
   type Change,
 } from "./layout";
-import { printAttribute, printLiteral, printNested, type Value } from "./print";
+import { printAttribute, printLiteral, printNested } from "./print";
 import { scalar } from "./literal";
-import { attributeOf, rewriteAttribute } from "./text";
+import { attributeOf } from "./text";
 
 export const attributeName = (attr: ts.JsxAttributeLike) =>
   ts.isJsxAttribute(attr) ? attr.name.getText() : undefined;
@@ -35,8 +35,7 @@ const printNew = (name: string, value: AnyValue) =>
 /**
  * Adds an attribute after the last one that `order` puts in front of it, or
  * else in front of the first one that comes later. It gets a line of its own
- * when its neighbor has one. A line may become too long: moving the other
- * attributes to new lines is left to the formatter.
+ * when its neighbor has one. `tidy` breaks lines that become too long.
  */
 export function addAttribute(
   source: string,
@@ -92,19 +91,11 @@ export function changeAttribute(
     };
   const start = init.getStart();
   if (!expr) {
-    const quote = source[start];
     const raw = source.slice(start + 1, init.end - 1);
-    const kept =
-      typeof value === "string" && attributeOf(raw) !== raw
-        ? rewriteAttribute(raw, value, quote)
-        : undefined;
     return {
       start,
       end: init.end,
-      text:
-        kept === undefined
-          ? printAttribute(value, quote)
-          : quote + kept + quote,
+      text: printAttribute(value, { quote: source[start], raw }),
     };
   }
   const from = expr.getStart();
@@ -112,7 +103,7 @@ export function changeAttribute(
     return {
       start: from,
       end: expr.end,
-      text: printLiteral(value, source[from]),
+      text: printLiteral(value, { quote: source[from], value: expr.text }),
     };
   // Drop the braces around a literal, unless they also hold a comment.
   const alone =
@@ -122,7 +113,7 @@ export function changeAttribute(
     return { start: attr.name.end, end: attr.end, text: "" };
   return alone && typeof value === "string"
     ? { start, end: init.end, text: printAttribute(value) }
-    : { start: from, end: expr.end, text: printLiteral(value as Value) };
+    : { start: from, end: expr.end, text: printLiteral(value) };
 }
 
 /** The value of an attribute that is one string, number or boolean. */

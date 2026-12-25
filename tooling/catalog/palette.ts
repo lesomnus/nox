@@ -8,7 +8,9 @@ type Snippet = (tag: string) => string;
 const element =
   (attributes = "", content = ""): Snippet =>
   (tag) =>
-    `<${tag}${attributes && ` ${attributes}`}>${content}</${tag}>`;
+    content
+      ? `<${tag}${attributes && ` ${attributes}`}>${content}</${tag}>`
+      : empty(attributes)(tag);
 const empty =
   (attributes = ""): Snippet =>
   (tag) =>

@@ -69,7 +69,7 @@ fn change(source: &str, action: &Action) -> Result<String, EditError> {
             let end = locate(source, id)? + id.len();
             Ok(source[..end].to_owned() + name + &source[end..])
         }
-        Action::Move { id, to } => {
+        Action::Move { id, to, .. } => {
             let (a, b) = (locate(source, id)?, locate(source, to)?);
             if a + id.len() > b {
                 return Err(EditError::new("Only forward moves are supported."));

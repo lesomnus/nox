@@ -348,6 +348,7 @@ impl<'a> Batch<'a> {
             id: id.into(),
             name: String::new(),
             index: None,
+            scope: None,
         };
         let Action::Insert { id, .. } = self.tracker.translate(&action)? else {
             return Err(EditError::UnknownNode.into());

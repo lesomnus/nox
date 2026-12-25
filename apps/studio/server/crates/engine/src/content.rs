@@ -164,16 +164,15 @@ impl<'d> Content<'d> {
     }
 
     /// Replaces the text of a content field that is not locked.
-    pub fn change(&self, name: &str, value: &str) -> Result<Change, EditError> {
+    pub fn change(&self, name: &str, value: &str, width: usize) -> Result<Change, EditError> {
         let inner = self.inner.ok_or(EditError::LockedProperty)?;
-        let quoted = || print::json(&Value::Text(value.into()));
         if self.pieces.is_empty() {
             return Ok(Change {
                 range: inner,
                 text: if is_blank(value) {
-                    format!("{{{}}}", quoted())
+                    print::expression(value)
                 } else {
-                    rewrite_text(self.source, inner, value, Some(self.element))
+                    rewrite_text(self.source, inner, value, width, Some(self.element))
                 },
             });
         }
@@ -182,7 +181,7 @@ impl<'d> Content<'d> {
         let piece = index.and_then(|index: usize| self.pieces.get(index));
         let piece = piece.ok_or(EditError::UnknownProperty)?;
         match &piece.kind {
-            PieceKind::Quoted(_, range) => {
+            PieceKind::Quoted(old, range) => {
                 let quote = if range.of(self.source).starts_with('\'') {
                     '\''
                 } else {
@@ -190,7 +189,7 @@ impl<'d> Content<'d> {
                 };
                 Ok(Change {
                     range: *range,
-                    text: print::literal(&Value::Text(value.into()), quote),
+                    text: print::string(value, Some((quote, old.as_str()))),
                 })
             }
             PieceKind::Text(_) => {
@@ -199,7 +198,7 @@ impl<'d> Content<'d> {
                 let element = is_alone.then_some(self.element);
                 Ok(Change {
                     range: piece.range,
-                    text: rewrite_text(self.source, piece.range, value, element),
+                    text: rewrite_text(self.source, piece.range, value, width, element),
                 })
             }
             _ => Err(EditError::LockedProperty),

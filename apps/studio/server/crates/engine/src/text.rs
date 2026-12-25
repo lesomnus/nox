@@ -6,7 +6,6 @@ use std::borrow::Cow;
 use oxc::syntax::xml_entities::XML_ENTITIES;
 
 use crate::edit::{BLANKS, indent_of, is_block, newline, step};
-use crate::model::Value;
 use crate::parse::Range;
 use crate::print::{self, is_control, is_space};
 
@@ -167,16 +166,12 @@ fn text_escape(char: char) -> Option<&'static str> {
     })
 }
 
-/// The new text between the quotes, or nothing when it needs an expression.
-pub fn rewrite_attribute(raw: &str, value: &str, quote: char) -> Option<String> {
+/// The new text between quotes, or nothing when it needs an expression. New quotes in it stand for
+/// themselves.
+pub fn rewrite_attribute(raw: &str, value: &str) -> Option<String> {
     let mut old = Vec::new();
     read(raw, 0, raw.len(), &mut old);
-    let escape = |c| match c {
-        '"' if quote == '"' => Some("&quot;"),
-        '\'' if quote == '\'' => Some("&#39;"),
-        _ => None,
-    };
-    let (text, _) = splice(raw, &old, value, escape)?;
+    let (text, _) = splice(raw, &old, value, |_| None)?;
     (attribute_of(&text) == value).then_some(text)
 }
 
@@ -196,18 +191,9 @@ fn is_wide(char: char) -> bool {
 }
 
 /// Columns, the way Prettier counts them.
-fn columns(text: &str) -> usize {
+pub fn columns(text: &str) -> usize {
     let width = |c| if c == '\t' || is_wide(c) { 2 } else { 1 };
     text.chars().map(width).sum()
-}
-
-/// The longest line up to 100 columns, and 80 for a file with only short lines.
-fn print_width(source: &str) -> usize {
-    source
-        .split('\n')
-        .map(|line| columns(line.strip_suffix('\r').unwrap_or(line)))
-        .filter(|length| *length <= 100)
-        .fold(80, usize::max)
 }
 
 /// As many words as fit, but at least one, and the rest.
@@ -243,8 +229,7 @@ fn margin(line: &str) -> &str {
 
 /// Breaks the changed line where it became too long. What does not fit moves to the start of the
 /// next line, until a line has room for it.
-fn wrap(source: &str, range: Range, old: &str, text: String, at: usize) -> String {
-    let limit = print_width(source);
+fn wrap(source: &str, range: Range, old: &str, text: String, at: usize, limit: usize) -> String {
     let newline = newline(source);
     let line = source[..range.start].rfind('\n').map_or(0, |i| i + 1);
     let before = &source[line..range.start];
@@ -314,11 +299,11 @@ fn wrap(source: &str, range: Range, old: &str, text: String, at: usize) -> Strin
 }
 
 /// Gives long text in an element that has its lines to itself lines of its own.
-fn open(source: &str, element: Range, text: &str) -> String {
+fn open(source: &str, element: Range, text: &str, width: usize) -> String {
     let newline = newline(source);
     let indent = indent_of(source, element.start);
     let inner = format!("{indent}{}", step(indent));
-    let room = print_width(source).saturating_sub(columns(&inner));
+    let room = width.saturating_sub(columns(&inner));
     let mut result = String::new();
     let mut rest = text;
     while !rest.is_empty() {
@@ -331,18 +316,27 @@ fn open(source: &str, element: Range, text: &str) -> String {
     result + newline + indent
 }
 
-fn expression(value: &str) -> String {
-    format!("{{{}}}", print::json(&Value::Text(value.into())))
-}
-
 /// The new source of literal text at `range`. `element` is given when the text is all there is
 /// between its tags.
-pub fn rewrite_text(source: &str, range: Range, value: &str, element: Option<Range>) -> String {
+pub fn rewrite_text(
+    source: &str,
+    range: Range,
+    value: &str,
+    limit: usize,
+    element: Option<Range>,
+) -> String {
     let raw = range.of(source);
     let old = read_text(raw);
     let first = old.first().map_or(0, |a| a.start);
     let last = old.last().map_or(raw.len(), |a| a.end);
-    let quoted = || format!("{}{}{}", &raw[..first], expression(value), &raw[last..]);
+    let quoted = || {
+        format!(
+            "{}{}{}",
+            &raw[..first],
+            print::expression(value),
+            &raw[last..]
+        )
+    };
     let mut text = value;
     let (mut lead, mut trail) = ("", "");
     if element.is_some() {
@@ -373,7 +367,7 @@ pub fn rewrite_text(source: &str, range: Range, value: &str, element: Option<Ran
         return quoted();
     };
     if raw.contains('\n') {
-        result = wrap(source, range, raw, result, at);
+        result = wrap(source, range, raw, result, at, limit);
     } else if let Some(element) = element
         && !result.starts_with(is_space)
         && !result.ends_with(is_space)
@@ -383,8 +377,8 @@ pub fn rewrite_text(source: &str, range: Range, value: &str, element: Option<Ran
         let line = source[..range.start].rfind('\n').map_or(0, |i| i + 1);
         let around = columns(&source[line..range.start]) + columns(rest_of_line(source, range.end));
         let width = around + columns(&result);
-        if width > print_width(source) && width > around + columns(raw) {
-            result = open(source, element, &result);
+        if width > limit && width > around + columns(raw) {
+            result = open(source, element, &result, limit);
         }
     }
     if text_of(&result).as_deref() != Some(text) {

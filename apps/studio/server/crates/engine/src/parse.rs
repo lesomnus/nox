@@ -65,6 +65,8 @@ pub struct Parsed {
     pub elements: Vec<Element>,
     /// The members of the object types that the file declares, by name.
     pub types: HashMap<String, Option<Fields>>,
+    /// Every `test ? yes : no`.
+    pub conditionals: Vec<Conditional>,
 }
 
 impl Parsed {
@@ -84,6 +86,55 @@ impl Parsed {
             .get(next)
             .is_some_and(|e| e.range.start < range.end)
     }
+}
+
+/// A child of an element that shows one element, or nothing, or one for every item of a list.
+#[derive(Debug, Clone)]
+pub struct Slot {
+    /// The element or the braces around the code.
+    pub range: Range,
+    /// Where the element starts.
+    pub element: usize,
+    /// Code shows the element once for every item.
+    pub list: bool,
+    /// Code that has no elements in a real slot.
+    others: Vec<Range>,
+}
+
+#[derive(Debug)]
+pub struct Conditional {
+    pub range: Range,
+    pub test: Range,
+    /// The two branches without parentheses.
+    pub yes: (Range, Branch),
+    pub no: (Range, Branch),
+    /// Directly in braces or returned.
+    pub free: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Branch {
+    Element,
+    /// `null` or `undefined`
+    Nothing,
+    Text,
+    Other,
+}
+
+/// The code directly around an element and its parentheses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Context {
+    /// Another element.
+    Element,
+    /// An array or the arguments of a call.
+    List,
+    /// Code after which an element of several lines goes in parentheses.
+    Prefix,
+    /// The same, even for an element of one line.
+    Callback,
+    /// A condition, with its index.
+    Condition(usize),
+    Other,
 }
 
 /// The type of the props of a component.
@@ -136,6 +187,10 @@ pub struct Element {
     pub call: Option<Place>,
     /// What decides where it appears. None if it is a child of another element.
     pub place: Option<Place>,
+    /// The element with the parentheses around it.
+    pub outer: Range,
+    pub context: Context,
+    pub slots: Vec<Slot>,
 }
 
 /// Code around an element.
@@ -221,6 +276,7 @@ pub enum Literal {
     Text(String),
     List(Vec<(Range, Literal)>),
     Object(Vec<Member>),
+    Template,
     Other,
 }
 
@@ -279,7 +335,124 @@ pub fn parse(source: &str) -> Parsed {
         called: HashSet::new(),
     };
     reader.visit_program(&result.program);
-    reader.parsed
+    let mut parsed = reader.parsed;
+    let mut slots: Vec<Vec<Slot>> = (parsed.elements.iter_mut())
+        .map(|e| std::mem::take(&mut e.slots))
+        .collect();
+    for (index, slots) in slots.iter_mut().enumerate() {
+        slots.retain(|slot| !slot.others.iter().any(|range| parsed.has_element(*range)));
+        parsed.elements[index].slots = std::mem::take(slots);
+    }
+    parsed
+}
+
+fn bare<'e, 'a>(expression: &'e Expression<'a>) -> &'e Expression<'a> {
+    match expression {
+        Expression::ParenthesizedExpression(it) => bare(&it.expression),
+        _ => expression,
+    }
+}
+
+/// The only element an expression can show, if code does nothing else with it.
+fn shown(expression: &Expression, slot: &mut Slot) -> bool {
+    fn is_nothing(expression: &Expression) -> bool {
+        match bare(expression) {
+            Expression::NullLiteral(_) => true,
+            Expression::BooleanLiteral(it) => !it.value,
+            Expression::Identifier(it) => it.name == "undefined",
+            _ => false,
+        }
+    }
+    match bare(expression) {
+        Expression::JSXElement(_) | Expression::JSXFragment(_) => {
+            slot.element = bare(expression).span().start as usize;
+            true
+        }
+        Expression::LogicalExpression(it) => {
+            slot.others.push(it.left.span().into());
+            shown(&it.right, slot)
+        }
+        Expression::ConditionalExpression(it) => {
+            slot.others.push(it.test.span().into());
+            if is_nothing(&it.alternate) {
+                shown(&it.consequent, slot)
+            } else {
+                is_nothing(&it.consequent) && shown(&it.alternate, slot)
+            }
+        }
+        Expression::CallExpression(it) => mapped(it, slot),
+        Expression::ChainExpression(it) => match &it.expression {
+            ChainElement::CallExpression(it) => mapped(it, slot),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+/// `items.map((item) => <Row />)`
+fn mapped(call: &CallExpression, slot: &mut Slot) -> bool {
+    let Expression::StaticMemberExpression(callee) = &call.callee else {
+        return false;
+    };
+    slot.others.push(callee.object.span().into());
+    slot.list = true;
+    let [callback] = call.arguments.as_slice() else {
+        return false;
+    };
+    if callee.property.name != "map" {
+        return false;
+    }
+    let body = match callback {
+        Argument::ArrowFunctionExpression(it) => match &it.body {
+            ArrowFunctionBody::FunctionBody(body) => Some(body),
+            body => return body.as_expression().is_some_and(|it| shown(it, slot)),
+        },
+        Argument::FunctionExpression(it) => it.body.as_ref(),
+        _ => None,
+    };
+    let Some(body) = body.filter(|body| body.directives.is_empty()) else {
+        return false;
+    };
+    match body.statements.as_slice() {
+        [Statement::ReturnStatement(it)] => {
+            it.argument.as_ref().is_some_and(|value| shown(value, slot))
+        }
+        _ => false,
+    }
+}
+
+/// The children that can change places, in order.
+fn slots(children: &[JSXChild]) -> Vec<Slot> {
+    let slot = |child: &JSXChild| {
+        let range: Range = child.span().into();
+        let mut slot = Slot {
+            range,
+            element: range.start,
+            list: false,
+            others: Vec::new(),
+        };
+        let shows = match child {
+            JSXChild::Element(_) | JSXChild::Fragment(_) => true,
+            JSXChild::ExpressionContainer(it) => (it.expression.as_expression())
+                .is_some_and(|expression| shown(expression, &mut slot)),
+            _ => false,
+        };
+        shows.then_some(slot)
+    };
+    children.iter().filter_map(slot).collect()
+}
+
+/// A branch of a condition without its parentheses.
+fn branch(expression: &Expression) -> (Range, Branch) {
+    let expression = bare(expression);
+    let kind = match expression {
+        Expression::JSXElement(_) | Expression::JSXFragment(_) => Branch::Element,
+        Expression::NullLiteral(_) => Branch::Nothing,
+        Expression::Identifier(it) if it.name == "undefined" => Branch::Nothing,
+        Expression::StringLiteral(_) => Branch::Text,
+        _ => Branch::Other,
+    };
+    (expression.span().into(), kind)
 }
 
 /// The local name of a default import and its module.
@@ -491,6 +664,30 @@ fn variable_props(it: &VariableDeclarator) -> Option<Props> {
 struct Frame {
     node: Node,
     at: usize,
+    range: Range,
+    code: Code,
+}
+
+/// The syntax of a frame, as far as it matters for the layout of an element in it.
+#[derive(Clone, Copy, PartialEq)]
+enum Code {
+    Element,
+    /// Braces in JSX.
+    Braces,
+    Parentheses,
+    /// An array or a call.
+    List,
+    Call,
+    Chain,
+    /// A return or a declaration.
+    Prefix,
+    Return,
+    /// An arrow function without a block, with the start of what it returns.
+    Arrow(usize),
+    /// `a && b`, with the start of `b`.
+    Logical(usize),
+    Condition(usize),
+    Other,
 }
 
 enum Node {
@@ -554,6 +751,7 @@ fn literal(expression: &Expression) -> Literal {
                 _ => Literal::Other,
             }
         }
+        Expression::TemplateLiteral(_) => Literal::Template,
         // A lone surrogate cannot be stored in a UTF-8 file.
         Expression::StringLiteral(it) => match it.value.as_str() {
             Some(text) => Literal::Text(text.into()),
@@ -658,6 +856,39 @@ impl Reader {
         (!is_child).then(|| self.place(span.start as usize))
     }
 
+    /// An element with its parentheses, and the code around those.
+    fn context(&self, span: Span) -> (Range, Context) {
+        let mut outer: Range = span.into();
+        let mut frames = self.frames.iter().rev().peekable();
+        while let Some(frame) = frames.next_if(|f| f.code == Code::Parentheses) {
+            outer = frame.range;
+        }
+        let mut next = || frames.next().map_or(Code::Other, |f| f.code);
+        let context = match next() {
+            Code::Element => Context::Element,
+            Code::List | Code::Call => Context::List,
+            Code::Prefix | Code::Return => Context::Prefix,
+            Code::Logical(right) if right == outer.start && next() == Code::Braces => {
+                Context::Prefix
+            }
+            Code::Condition(index) => Context::Condition(index),
+            Code::Arrow(body) if body == outer.start => {
+                let is_argument = next() == Code::Call;
+                let mut around = next();
+                if around == Code::Chain {
+                    around = next();
+                }
+                if is_argument && around == Code::Braces {
+                    Context::Callback
+                } else {
+                    Context::Prefix
+                }
+            }
+            _ => Context::Other,
+        };
+        (outer, context)
+    }
+
     fn declare(&mut self, name: &BindingIdentifier, span: Span, props: Option<Props>) {
         if let Some(scope) = self.scopes.last() {
             self.parsed.declarations.push(Declaration {
@@ -730,9 +961,41 @@ impl<'a> Visit<'a> for Reader {
             AstKind::JSXElement(_) | AstKind::JSXFragment(_) => Node::Element,
             _ => Node::Other,
         };
+        let code = match kind {
+            AstKind::JSXElement(_) | AstKind::JSXFragment(_) => Code::Element,
+            AstKind::JSXExpressionContainer(_) | AstKind::JSXSpreadChild(_) => Code::Braces,
+            AstKind::ParenthesizedExpression(_) => Code::Parentheses,
+            AstKind::ArrayExpression(_) => Code::List,
+            AstKind::CallExpression(_) => Code::Call,
+            AstKind::ChainExpression(_) => Code::Chain,
+            AstKind::ReturnStatement(_) => Code::Return,
+            AstKind::VariableDeclarator(_)
+            | AstKind::ObjectProperty(_)
+            | AstKind::ExportDefaultDeclaration(_)
+            | AstKind::TSExportAssignment(_) => Code::Prefix,
+            AstKind::ArrowFunctionExpression(it) => match it.body.as_expression() {
+                Some(body) => Code::Arrow(body.span().start as usize),
+                None => Code::Other,
+            },
+            AstKind::LogicalExpression(it) => Code::Logical(it.right.span().start as usize),
+            AstKind::ConditionalExpression(it) => {
+                let around = self.frames.last().map(|f| f.code);
+                self.parsed.conditionals.push(Conditional {
+                    range: it.span.into(),
+                    test: it.test.span().into(),
+                    yes: branch(&it.consequent),
+                    no: branch(&it.alternate),
+                    free: matches!(around, Some(Code::Braces | Code::Return)),
+                });
+                Code::Condition(self.parsed.conditionals.len() - 1)
+            }
+            _ => Code::Other,
+        };
         self.frames.push(Frame {
             node,
             at: at as usize,
+            range: kind.span().into(),
+            code,
         });
     }
 
@@ -904,6 +1167,7 @@ impl<'a> Visit<'a> for Reader {
         };
         let name = opening.name.span();
         let name_end = opening.type_arguments.as_ref().map_or(name, |t| t.span);
+        let (outer, context) = self.context(it.span);
         self.parsed.elements.push(Element {
             range: it.span.into(),
             tag,
@@ -920,12 +1184,16 @@ impl<'a> Visit<'a> for Reader {
             conditional: self.conditions > 0,
             call: self.call(),
             place: self.outside(it.span),
+            outer,
+            context,
+            slots: slots(&it.children),
         });
         walk::walk_jsx_element(self, it);
     }
 
     fn visit_jsx_fragment(&mut self, it: &JSXFragment<'a>) {
         let opening: Range = it.opening_fragment.span.into();
+        let (outer, context) = self.context(it.span);
         self.parsed.elements.push(Element {
             range: it.span.into(),
             tag: Tag::Other,
@@ -942,6 +1210,9 @@ impl<'a> Visit<'a> for Reader {
             conditional: self.conditions > 0,
             call: self.call(),
             place: self.outside(it.span),
+            outer,
+            context,
+            slots: slots(&it.children),
         });
         walk::walk_jsx_fragment(self, it);
     }

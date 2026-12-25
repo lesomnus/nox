@@ -110,12 +110,12 @@ const textEscapes = {
   "\u00a0": "&nbsp;",
 };
 
-/** The new text between the quotes, or nothing when it needs an expression. */
-export function rewriteAttribute(raw: string, value: string, quote: string) {
-  const next = splice(raw, read(raw, 0, raw.length), value, {
-    '"': quote === '"' ? "&quot;" : '"',
-    "'": quote === "'" ? "&#39;" : "'",
-  });
+/**
+ * The new text between quotes, or nothing when it needs an expression. New
+ * quotes in it stand for themselves.
+ */
+export function rewriteAttribute(raw: string, value: string) {
+  const next = splice(raw, read(raw, 0, raw.length), value, {});
   return next && attributeOf(next.text) === value ? next.text : undefined;
 }
 
@@ -137,13 +137,6 @@ export function columns(text: string) {
     count += char === "\t" || wide(char.codePointAt(0)!) ? 2 : 1;
   return count;
 }
-/** The longest line up to 100 columns, and 80 for a file with only short lines. */
-export const printWidth = (source: string) =>
-  source.split("\n").reduce((width, line) => {
-    const length = columns(line.replace(/\r$/, ""));
-    return length <= 100 ? Math.max(width, length) : width;
-  }, 80);
-
 /** As many words as fit, but at least one. */
 function fill(text: string, room: number, after: number) {
   if (columns(text) + after <= room) return [text, ""];
@@ -168,8 +161,8 @@ function wrap(
   old: string,
   text: string,
   at: number,
+  limit: number,
 ) {
-  const limit = printWidth(source);
   const newline = newlineOf(source);
   const line = source.lastIndexOf("\n", range.start - 1) + 1;
   const before = source.slice(line, range.start);
@@ -219,13 +212,13 @@ function wrap(
 }
 
 /** Gives long text in an element that has its lines to itself lines of its own. */
-function open(source: string, element: Range, text: string) {
+function open(source: string, element: Range, text: string, width: number) {
   const newline = newlineOf(source);
   const indent = indentOf(source, element.start);
   const inner = indent + stepOf(indent);
   const lines: string[] = [];
   for (let rest = text; rest; ) {
-    const [head, tail] = fill(rest, printWidth(source) - columns(inner), 0);
+    const [head, tail] = fill(rest, width - columns(inner), 0);
     lines.push(newline + inner + head);
     rest = tail;
   }
@@ -240,6 +233,7 @@ export function rewriteText(
   source: string,
   range: Range,
   value: string,
+  width: number,
   element?: Range,
 ): string {
   const raw = source.slice(range.start, range.end);
@@ -277,7 +271,7 @@ export function rewriteText(
   let result = next.text;
   const line = source.lastIndexOf("\n", range.start - 1) + 1;
   const single = !raw.includes("\n");
-  if (!single) result = wrap(source, range, raw, result, next.at);
+  if (!single) result = wrap(source, range, raw, result, next.at, width);
   else if (
     element &&
     result.trim() === result &&
@@ -286,9 +280,9 @@ export function rewriteText(
   ) {
     const rest = /^[^\r\n]*/.exec(source.slice(range.end))![0];
     const before = columns(source.slice(line, range.start)) + columns(rest);
-    const width = before + columns(result);
-    if (width > printWidth(source) && width > before + columns(raw))
-      result = open(source, element, result);
+    const length = before + columns(result);
+    if (length > width && length > before + columns(raw))
+      result = open(source, element, result, width);
   }
   if (textOf(result) !== text) return quoted();
   if (!lead && !trail) return result;

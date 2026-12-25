@@ -138,12 +138,15 @@ Large screens stay fast as long as unchanged things stay the same objects: the c
 
 The engine changes as little source as it can, by these rules:
 
-- **Text** — `content` is the text as React renders it, with collapsed white space and decoded entities. A write keeps the indentation and every line and entity the change does not touch. Text that was wrapped wraps again at the width the file seems to use: its longest line, between 80 and 100 columns.
+- **Text** — `content` is the text as React renders it, with collapsed white space and decoded entities. A write keeps the indentation and every line and entity the change does not touch. Text that was wrapped wraps again at 80 columns.
 - **Code between text** — `content` is then locked with its source, and the literal parts are `content.0`, `content.2` and so on.
-- **New properties** — They follow the last property that comes before them in the order of the catalog. A tag with a property per line gets a new line. A tag on one line stays on it, even if it becomes too long. `true` is written as `wrap`, not `wrap={true}`.
-- **CSS strings** — They are checked against the type of the property. `invalid_css` says what is allowed.
+- **New properties** — They follow the last property that comes before them in the order of the catalog. `true` is written as `wrap`, not `wrap={true}`.
+- **Layout** — An element that an edit touches is laid out the way Prettier prints it at 80 columns, if it was before the edit or is new. Otherwise it keeps its layout, unless its line becomes too long. Elements directly next to text keep their lines. `prettier.test.ts` compares random edits with Prettier.
+- **CSS strings** — They are checked against the type of the property. `invalid_css` says what is allowed. `10px` becomes the number `10` where a property takes numbers. `out_of_range` refuses lengths beyond 100,000.
 - **Structured values** — `below` and tracks have `parts`, which `path` addresses: `{ "type": "set", "id": "n0", "name": "below", "path": [0, "columns"], "value": 2 }`. `list` inserts or removes a rule or a track.
 - **Shared elements** — A locked field with `unlock` accepts a command that repeats the value as its `scope`: `template` changes every item of a loop, `definition` every instance of a component.
+- **Conditions and lists** — Braces with a single element in them, such as `{open && <Text />}` or `{items.map(…)}`, count as one child and move, copy and delete as a whole. `removable` is a branch of a condition: deleting it leaves `null`.
+- **Places in shared elements** — `scoped` has what a layer would allow if it was not repeated. Commands that insert, move or delete take the same `scope`. With `list`, they concern the whole list.
 - **Copies** — Static IDs in a duplicate get a new number, together with the references to them in the copy.
 
 IDs are `n0`, `n1` and so on for catalog components, and `x0`, `x1` for local components, other modules and fragments. The model on the wire leaves out what the catalog already says; `expand` in `tooling/catalog` joins the two.

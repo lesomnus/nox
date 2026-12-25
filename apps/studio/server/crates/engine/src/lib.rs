@@ -20,6 +20,7 @@ mod print;
 mod scope;
 mod snippet;
 mod text;
+mod tidy;
 
 use std::sync::LazyLock;
 
@@ -45,11 +46,21 @@ static DEFAULT: LazyLock<Engine> = LazyLock::new(|| Engine::new(Catalog::default
 #[derive(Debug, Clone)]
 pub struct Engine {
     catalog: Catalog,
+    width: usize,
 }
 
 impl Engine {
     pub fn new(catalog: Catalog) -> Self {
-        Self { catalog }
+        Self {
+            catalog,
+            width: document::WIDTH,
+        }
+    }
+
+    /// The columns of a line, from the settings of the formatter. It is 80 without them.
+    pub fn with_width(mut self, width: usize) -> Self {
+        self.width = width;
+        self
     }
 
     /// See [`inspect`].
@@ -74,19 +85,18 @@ impl Engine {
         source: &str,
         commands: &[Command],
     ) -> Result<(String, Vec<NodeRemap>), EditError> {
-        let mut document = Document::new(source, "", &self.catalog);
+        let mut document = Document::with_width(source, "", &self.catalog, self.width);
         let mut steps = Vec::new();
         flatten(commands, &document.model.revision, &mut steps)?;
         document.check_syntax()?;
         let mut tracker = Tracker::new(&document.model);
         for action in steps {
-            let edited = document.perform(&tracker.translate(action)?)?;
-            if edited.source == document.source() {
+            let (edited, after) = document.perform_with_next(&tracker.translate(action)?)?;
+            let Some(after) = after else {
                 // Two equal siblings can still have changed places.
                 tracker.follow(document.remap(&edited, &document));
                 continue;
-            }
-            let after = Document::new(edited.source.clone(), "", &self.catalog);
+            };
             tracker.follow(document.remap(&edited, &after));
             document = after;
         }

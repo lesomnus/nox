@@ -62,13 +62,21 @@ pub struct Layer {
     /// Where the opening tag ends.
     pub opening_end: usize,
     pub depth: usize,
-    /// Place among the JSX elements of the element around it. Absent when code decides where the
-    /// element appears, so it cannot be moved or removed.
+    /// Place among the children of the element around it. A child is an element, or the braces
+    /// around code that shows one element or nothing, such as `{open && <Text />}`, which moves
+    /// together with its condition. Absent when code decides where the element appears, so it
+    /// cannot be moved.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub index: Option<usize>,
-    /// Why there is no `index`.
+    /// The code that decides where or when the element appears.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placement: Option<Placement>,
+    /// There is no `index`, but `remove` works. It leaves `null` in the branch of a condition.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub removable: bool,
+    /// What the layer would have if it was not repeated, for commands with its scope.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scoped: Option<Scoped>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reorder_group: Option<String>,
     pub container: bool,
@@ -100,6 +108,23 @@ pub struct Layer {
     /// Properties that are present in the source. All of them if the catalog does not know the
     /// component.
     pub fields: Vec<Property>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Scoped {
+    pub scope: LayerScope,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub index: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reorder_group: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub container: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub removable: bool,
+    /// The commands about its place concern the whole list, since a list has one element per item.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub list: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -321,23 +346,30 @@ pub enum Action {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scope: Option<LayerScope>,
     },
-    /// `name` is a component or the id of a palette item. `index` counts the JSX elements directly
-    /// inside the container before the edit, and means the end when omitted.
+    /// `name` is a component or the id of a palette item. `index` counts the children of the
+    /// container the way `Layer::index` does, before the edit, and means the end when omitted.
+    /// `scope` opts in to changing every copy of a layer with that scope.
     Insert {
         id: String,
         name: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         index: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scope: Option<LayerScope>,
     },
     Move {
         id: String,
         to: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scope: Option<LayerScope>,
     },
     Reparent {
         id: String,
         parent: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         index: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scope: Option<LayerScope>,
     },
     /// Puts a new container around an element, or around it and its siblings up to `to`.
     Wrap {
@@ -345,15 +377,21 @@ pub enum Action {
         name: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         to: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scope: Option<LayerScope>,
     },
     /// Removes a container and keeps what is inside.
     Unwrap {
         id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scope: Option<LayerScope>,
     },
     /// Turns a container into another one, with the properties both of them have.
     Retag {
         id: String,
         name: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scope: Option<LayerScope>,
     },
     /// Inserts elements written as JSX. They can only be catalog components, under their own
     /// names, with literal properties.
@@ -362,12 +400,18 @@ pub enum Action {
         source: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         index: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scope: Option<LayerScope>,
     },
     Duplicate {
         id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scope: Option<LayerScope>,
     },
     Remove {
         id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scope: Option<LayerScope>,
     },
     /// All of the commands or none. Their IDs refer to the source before the batch.
     Batch {

@@ -1,6 +1,8 @@
 //! Array and object literals that are edited part by part: breakpoints and grid tracks. The
 //! TypeScript engine has the same rules in `literal.ts`.
 
+use std::sync::LazyLock;
+
 use crate::catalog::{Catalog, Kind, Refusal, Spec};
 use crate::document::Lines;
 use crate::edit::{BLANKS, Change, after_on_line, indent_of, newline, starts_line};
@@ -9,8 +11,8 @@ use crate::model::{Members, Part, Step, Value};
 use crate::parse::{Literal, Range};
 use crate::print::{self, is_blank, is_space};
 
-static WIDTH: Spec = Spec::new(Kind::Number).required();
-static TRACK: Spec = Spec::new(Kind::Number).tracks();
+static WIDTH: LazyLock<Spec> = LazyLock::new(|| Spec::new(Kind::Number).required().pixels());
+static TRACK: LazyLock<Spec> = LazyLock::new(|| Spec::new(Kind::Number).tracks().pixels());
 
 /// The value of an expression that is one string, number or boolean.
 pub fn scalar(literal: &Literal) -> Option<Value> {
@@ -18,7 +20,7 @@ pub fn scalar(literal: &Literal) -> Option<Value> {
         Literal::Boolean(value) => Some(Value::Boolean(*value)),
         Literal::Number(value) => Some(Value::Number(*value)),
         Literal::Text(value) => Some(Value::Text(value.clone())),
-        Literal::List(_) | Literal::Object(_) | Literal::Other => None,
+        Literal::List(_) | Literal::Object(_) | Literal::Template | Literal::Other => None,
     }
 }
 
@@ -49,6 +51,39 @@ fn refused(refusal: Refusal) -> EditError {
     match refusal {
         Refusal::Value => EditError::InvalidValue,
         Refusal::Css(syntax) => EditError::InvalidCss(syntax),
+        Refusal::Range => EditError::OutOfRange,
+    }
+}
+
+/// `10px` as the number 10.
+fn in_pixels(text: &str) -> Option<f64> {
+    let digits = text.strip_suffix("px")?;
+    let is_decimal = digits.contains(|c: char| c.is_ascii_digit())
+        && (digits.chars()).all(|c| c.is_ascii_digit() || matches!(c, '.' | '+' | '-' | 'e' | 'E'));
+    // CSS has no `1.`, but JavaScript reads it the same way.
+    let body = digits.trim_start_matches(['+', '-']);
+    let starts = body.starts_with(|c: char| c.is_ascii_digit() || c == '.');
+    (is_decimal && starts).then(|| digits.parse().ok())?
+}
+
+/// The value the way it is written: `10px` is a number where a property takes numbers.
+pub fn normal(spec: &Spec, value: &Value) -> Value {
+    match value {
+        Value::Text(text) if !spec.tracks && spec.unit.as_deref() == Some("px") => {
+            in_pixels(text).map_or_else(|| value.clone(), Value::Number)
+        }
+        Value::List(rules) if spec.kind == Kind::Breakpoints => {
+            Value::List(rules.iter().map(|rule| normal(spec, rule)).collect())
+        }
+        Value::Record(Members(members)) if spec.kind == Kind::Breakpoints => {
+            let member = |(name, value): &(String, Value)| {
+                let value = member_of(spec, name)
+                    .map_or_else(|| value.clone(), |member| normal(member, value));
+                (name.clone(), value)
+            };
+            Value::Record(Members(members.iter().map(member).collect()))
+        }
+        _ => value.clone(),
     }
 }
 
@@ -90,11 +125,12 @@ fn check_item(spec: &Spec, value: &Value, catalog: &Catalog) -> Result<(), EditE
 
 /// What a new attribute gets when a list is created by its first item.
 pub fn first_part(spec: &Spec, value: &Value, catalog: &Catalog) -> Result<Value, EditError> {
-    check_item(spec, value, catalog)?;
+    let value = normal(spec, value);
+    check_item(spec, &value, catalog)?;
     Ok(if spec.kind == Kind::Breakpoints {
-        value.clone()
+        value
     } else {
-        Value::List(vec![value.clone()])
+        Value::List(vec![value])
     })
 }
 
@@ -268,13 +304,19 @@ impl<'d> Structure<'d> {
         let step = path.last().ok_or(EditError::InvalidPath)?;
         let (index, node) = holder.child(step)?;
         let spec = holder.inner.spec;
-        match step {
+        let value = &match step {
             Step::Name(name) => {
                 let member = member_of(spec, name).ok_or(EditError::InvalidPath)?;
-                check(member, value, self.catalog)?;
+                let value = normal(member, value);
+                check(member, &value, self.catalog)?;
+                value
             }
-            Step::Index(_) => check_item(spec, value, self.catalog)?,
-        }
+            Step::Index(_) => {
+                let value = normal(spec, value);
+                check_item(spec, &value, self.catalog)?;
+                value
+            }
+        };
         let Some(part) = index.map(|i| &holder.parts[i]) else {
             let Step::Name(name) = step else {
                 return Err(EditError::InvalidPath);
@@ -294,7 +336,7 @@ impl<'d> Structure<'d> {
                 place.is_some() && place < own
             });
             let at = before.map_or(holder.parts.len(), |i| i + 1);
-            let text = format!("{name}: {}", print::json(value));
+            let text = format!("{name}: {}", print::nested(value));
             return Ok(Some(holder.inner.insert_item(at, &text)));
         };
         if part.has_lock() {
@@ -304,13 +346,15 @@ impl<'d> Structure<'d> {
             return Ok(None);
         }
         let (range, literal) = node.ok_or(EditError::InvalidPath)?;
-        let quote = match literal {
-            Literal::Text(_) if range.of(self.source).starts_with('\'') => '\'',
-            _ => '"',
+        let old = match literal {
+            Literal::Text(old) if range.of(self.source).starts_with('\'') => {
+                Some(('\'', old.as_str()))
+            }
+            _ => None,
         };
         Ok(Some(Change {
             range,
-            text: print::literal(value, quote),
+            text: print::literal(value, old),
         }))
     }
 
@@ -366,6 +410,7 @@ impl<'d> Structure<'d> {
         let list = match self.list(path)? {
             Ok(list) => list,
             Err(spec) => {
+                let value = &normal(spec, value);
                 check_item(spec, value, self.catalog)?;
                 if index.is_some_and(|i| i > 0) {
                     return Err(EditError::InvalidIndex);
@@ -373,13 +418,14 @@ impl<'d> Structure<'d> {
                 return self.set(path, &Value::List(vec![value.clone()]));
             }
         };
+        let value = &normal(list.spec, value);
         check_item(list.spec, value, self.catalog)?;
         let count = list.items().len();
         let at = index.unwrap_or(count);
         if at > count {
             return Err(EditError::InvalidIndex);
         }
-        let text = print::json(value);
+        let text = print::nested(value);
         if matches!(list.literal, Literal::List(_)) {
             return Ok(Some(list.insert_item(at, &text)));
         }
