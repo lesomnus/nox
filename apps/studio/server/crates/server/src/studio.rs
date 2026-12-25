@@ -331,11 +331,12 @@ impl Core {
     fn handle(&mut self, principal: Principal, key: Option<&str>, body: &[u8]) -> Reply {
         self.expire();
         let invalid = |message: String| Failure::new(Code::InvalidRequest, message);
-        let value = match serde_json::from_slice::<Value>(body) {
+        let mut value = match serde_json::from_slice::<Value>(body) {
             Ok(value) => value,
             Err(e) => return self.reply(None, Err(invalid(format!("Invalid JSON: {e}")))),
         };
-        // Object keys are sorted, so this is the same for any formatting of the same request.
+        // The same request stays the same in any formatting and key order.
+        value.sort_all_objects();
         let canonical = value.to_string();
         let given = value["requestId"].as_str().map(str::to_owned);
         let envelope = match serde_json::from_value::<Envelope>(value) {
@@ -383,7 +384,7 @@ impl Core {
     fn replayed(&self, caller: &str, id: &str, canonical: &str) -> Option<Reply> {
         match self.replays.find(caller, id, canonical) {
             Replay::New => None,
-            Replay::Same(reply) => Some(reply),
+            Replay::Same(reply) => Some(*reply),
             Replay::Reused => Some(self.reply(
                 Some(id.to_owned()),
                 Err(Failure::new(

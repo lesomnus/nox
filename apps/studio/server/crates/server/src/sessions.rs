@@ -103,7 +103,7 @@ pub struct Replays {
 
 pub enum Replay {
     New,
-    Same(Reply),
+    Same(Box<Reply>),
     Reused,
 }
 
@@ -111,7 +111,9 @@ impl Replays {
     pub fn find(&self, caller: &str, id: &str, request: &str) -> Replay {
         match self.callers.get(caller).and_then(|c| c.replies.get(id)) {
             None => Replay::New,
-            Some(stored) if stored.request == request => Replay::Same(stored.reply.clone()),
+            Some(stored) if stored.request == request => {
+                Replay::Same(Box::new(stored.reply.clone()))
+            }
             Some(_) => Replay::Reused,
         }
     }

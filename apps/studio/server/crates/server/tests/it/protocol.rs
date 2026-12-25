@@ -44,6 +44,13 @@ async fn a_resent_request_is_applied_once_and_gets_the_stored_response() {
     // Applying it again would fail: the base revision is gone.
     let again = a.send("save-1", "document.save", params.clone()).await;
     assert_eq!(first, again);
+    // The order of the keys does not make it another request.
+    let mut reversed = serde_json::Map::new();
+    for (name, value) in params.as_object().unwrap().iter().rev() {
+        reversed.insert(name.clone(), value.clone());
+    }
+    let again = a.send("save-1", "document.save", reversed.into()).await;
+    assert_eq!(first, again);
     let mut other = params.clone();
     other["source"] = json!("three");
     let (status, reply) = a.send("save-1", "document.save", other).await;
