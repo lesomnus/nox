@@ -290,3 +290,42 @@ async fn malformed_requests_are_named_and_change_nothing() {
     let (_, reply) = a.send(&"x".repeat(129), "state.read", json!({})).await;
     assert_eq!(reply["error"]["code"], "invalid_request");
 }
+
+#[test]
+fn the_program_reports_its_address_and_stops_with_its_parent() {
+    use std::io::{BufRead, BufReader};
+    use std::process::{Command, Stdio};
+
+    let dir = workspace(&[("card.tsx", "one")]);
+    let mut child = Command::new(env!("CARGO_BIN_EXE_nox-studio-server"))
+        .args(["--root", dir.path().to_str().unwrap()])
+        .args(["--port", "0", "--exit-with-stdin"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut line = String::new();
+    let mut output = BufReader::new(child.stdout.take().unwrap());
+    output.read_line(&mut line).unwrap();
+    let ready: Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(ready["event"], "ready");
+    let url = format!("{}/v1/rpc", ready["url"].as_str().unwrap());
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let reply: Value = runtime.block_on(async {
+        let response = reqwest::Client::new()
+            .post(url)
+            .bearer_auth(ready["token"].as_str().unwrap())
+            .json(&json!({
+                "requestId": "1",
+                "op": "session.open",
+                "params": { "kind": "human", "label": "" },
+            }))
+            .send()
+            .await
+            .unwrap();
+        response.json().await.unwrap()
+    });
+    assert_eq!(reply["ok"], true, "{reply}");
+    drop(child.stdin.take());
+    assert!(child.wait().unwrap().success());
+}

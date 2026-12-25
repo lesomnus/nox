@@ -16,6 +16,7 @@ nox-studio-server --root <dir> [options]
 
   --root <dir>           Workspace whose TSX files may be edited
   --port <port>          Loopback port (default 6011, 0 picks a free one)
+  --state-dir <dir>      Where to keep the write journal (default <root>/.nox-studio)
   --allow-origin <url>   Extra browser origin; repeatable
   --allow-host <host>    Extra Host header value, with port; repeatable
   --exit-with-stdin      Stop when standard input closes (for a parent process)
@@ -25,6 +26,7 @@ NOX_STUDIO_TOKEN and NOX_STUDIO_AGENT_TOKEN set the run tokens; both default to 
 struct Options {
     root: String,
     port: u16,
+    state_dir: Option<String>,
     origins: Vec<String>,
     hosts: Vec<String>,
     exit_with_stdin: bool,
@@ -35,6 +37,7 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
     let mut options = Options {
         root: String::new(),
         port: 6011,
+        state_dir: None,
         origins: vec![
             "http://127.0.0.1:6010".into(),
             "http://localhost:6010".into(),
@@ -51,6 +54,7 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
         match name.as_str() {
             "--root" => root = Some(value),
             "--port" => options.port = value.parse().map_err(|_| "invalid --port")?,
+            "--state-dir" => options.state_dir = Some(value),
             "--allow-origin" => options.origins.push(value),
             "--allow-host" => options.hosts.push(value),
             _ => return Err(format!("unknown option {name}")),
@@ -108,8 +112,12 @@ async fn run(options: Options) -> Result<(), String> {
     if token_user == token_agent {
         return Err("the two run tokens must differ".into());
     }
+    let mut settings = Settings::new(options.root);
+    if let Some(directory) = options.state_dir {
+        settings.state_dir = directory.into();
+    }
     let studio = Studio::new(
-        Settings::new(options.root),
+        settings,
         Arc::new(NoEngine),
         Arc::new(RealDisk),
         Arc::new(SystemClock::default()),

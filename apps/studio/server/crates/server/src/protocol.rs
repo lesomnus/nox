@@ -57,12 +57,21 @@ pub enum Request {
     TaskResolve(TaskResolve),
     #[serde(rename = "task.attach")]
     TaskAttach(TaskAttach),
+    #[serde(rename = "history.read")]
+    HistoryRead(HistoryRead),
+    #[serde(rename = "history.undo")]
+    HistoryUndo(HistoryStep),
+    #[serde(rename = "history.redo")]
+    HistoryRedo(HistoryStep),
 }
 
 impl Request {
     /// Reads are answered afresh; everything else is stored under its request ID.
     pub fn is_read(&self) -> bool {
-        matches!(self, Request::StateRead(_) | Request::DocumentRead(_))
+        matches!(
+            self,
+            Request::StateRead(_) | Request::DocumentRead(_) | Request::HistoryRead(_)
+        )
     }
 }
 
@@ -253,6 +262,22 @@ pub struct TaskResolve {
 #[serde(deny_unknown_fields)]
 pub struct TaskAttach {
     pub task: String,
+    pub leases: Vec<LeaseGrant>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HistoryRead {
+    pub entry: String,
+}
+
+/// Without `entry`, the latest entry that can be undone or redone, optionally only among those
+/// that changed `document`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HistoryStep {
+    pub entry: Option<String>,
+    pub document: Option<String>,
     pub leases: Vec<LeaseGrant>,
 }
 

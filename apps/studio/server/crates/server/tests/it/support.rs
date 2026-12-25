@@ -159,7 +159,7 @@ impl Disk for BrokenDisk {
 }
 
 pub struct Server {
-    pub dir: TempDir,
+    pub dir: Arc<TempDir>,
     pub clock: Arc<FakeClock>,
     pub studio: Arc<Studio>,
     pub address: String,
@@ -188,10 +188,11 @@ impl Server {
     }
 
     pub async fn with(
-        dir: TempDir,
+        dir: impl Into<Arc<TempDir>>,
         disk: Arc<dyn Disk>,
         configure: impl FnOnce(&mut Settings),
     ) -> Self {
+        let dir = dir.into();
         let clock = Arc::new(FakeClock::default());
         let mut settings = Settings::new(dir.path());
         configure(&mut settings);
@@ -216,6 +217,22 @@ impl Server {
             studio,
             address,
             task,
+        }
+    }
+
+    /// Stops the server like a killed process and starts another one on the same workspace.
+    /// Every client has to be dropped before.
+    pub async fn restart(self) -> Self {
+        let dir = self.dir.clone();
+        self.stop().await;
+        Self::with(dir, Arc::new(RealDisk), |_| {}).await
+    }
+
+    pub async fn stop(self) {
+        let studio = Arc::downgrade(&self.studio);
+        drop(self);
+        while studio.strong_count() > 0 {
+            tokio::task::yield_now().await;
         }
     }
 

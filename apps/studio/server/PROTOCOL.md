@@ -15,7 +15,7 @@ Version `nox-studio.v1`. The server is the only writer of the product's TSX file
 }
 ```
 
-`--port 0` picks a free port. `--allow-origin` and `--allow-host` extend the allowlists. `--exit-with-stdin` stops the server when its parent goes away. `NOX_STUDIO_TOKEN` and `NOX_STUDIO_AGENT_TOKEN` fix the run tokens; without them every run creates new ones.
+`--port 0` picks a free port. `--allow-origin` and `--allow-host` extend the allowlists. `--state-dir` moves the directory for the write journal. `--exit-with-stdin` stops the server when its parent goes away. `NOX_STUDIO_TOKEN` and `NOX_STUDIO_AGENT_TOKEN` fix the run tokens; without them every run creates new ones.
 
 ## Transport
 
@@ -44,15 +44,16 @@ A document is the canonical file, so every alias opens the same document. Hard l
 
 ## Identifiers
 
-| Name        | Form and lifetime                                                                                          |
-| ----------- | ---------------------------------------------------------------------------------------------------------- |
-| `epoch`     | Random, one per server run. Sessions, leases, tasks and sequence numbers of another epoch mean nothing.    |
-| Session ID  | `s-1`. Public; appears in events. The session **key** is secret and proves ownership.                      |
-| Document ID | `d-` and 16 hex digits derived from the canonical path. The same after a restart and for every alias.      |
-| Revision    | Lowercase hex SHA-256 of the UTF-8 content. Equal to `revision()` in `src/source/tsx.ts`.                  |
-| `requestId` | Chosen by the client, 1 to 128 bytes, unique per attempt. Use a UUID.                                      |
-| Task ID     | `t-1`. A task is also the transaction: it is begun, changed, previewed, and committed or rolled back once. |
-| `seq`       | Event sequence number. Starts at 1 in each epoch and increases by exactly 1.                               |
+| Name             | Form and lifetime                                                                                          |
+| ---------------- | ---------------------------------------------------------------------------------------------------------- |
+| `epoch`          | Random, one per server run. Sessions, leases, tasks and sequence numbers of another epoch mean nothing.    |
+| Session ID       | `s-1`. Public; appears in events. The session **key** is secret and proves ownership.                      |
+| Document ID      | `d-` and 16 hex digits derived from the canonical path. The same after a restart and for every alias.      |
+| Revision         | Lowercase hex SHA-256 of the UTF-8 content. Equal to `revision()` in `src/source/tsx.ts`.                  |
+| `requestId`      | Chosen by the client, 1 to 128 bytes, unique per attempt. Use a UUID.                                      |
+| Task ID          | `t-1`. A task is also the transaction: it is begun, changed, previewed, and committed or rolled back once. |
+| History entry ID | `h-1`. One committed task or save.                                                                         |
+| `seq`            | Event sequence number. Starts at 1 in each epoch and increases by exactly 1.                               |
 
 ## Requests
 
@@ -82,7 +83,7 @@ The server stores the answer to every request that is not a read, successful or 
 - The last 256 answers per session are kept. A later copy of an older request is treated as new. It still cannot do harm, since each write names the revision it was made for.
 - IDs of `session.open` are shared by all holders of the same run token. A UUID keeps two clients from receiving one session.
 
-Reads (`state.read`, `document.read`) are always answered afresh.
+Reads (`state.read`, `document.read`, `history.read`) are always answered afresh.
 
 ### Operations
 
@@ -93,7 +94,7 @@ Reads (`state.read`, `document.read`) are always answered afresh.
 | `state.read`     | —                                                                 | The state of a snapshot                                                                                 |
 | `document.open`  | `path`                                                            | `document`: `id`, `path`, `revision`, `source`, `deleted` and the engine's `model`                      |
 | `document.read`  | `document`                                                        | The same, after checking the disk                                                                       |
-| `document.save`  | `document`, `token`, `baseRevision`, `source`                     | `document`, `revision`, `changed`. Replaces the whole text. Human sessions only.                        |
+| `document.save`  | `document`, `token`, `baseRevision`, `source`                     | `document`, `revision`, `changed`, `entry`. Replaces the whole text. Human sessions only.               |
 | `lease.acquire`  | `documents`, `ttlMs`?                                             | `leases`, for all documents or none                                                                     |
 | `lease.renew`    | `leases`: `[{document, token}]`, `ttlMs`?                         | `leases`                                                                                                |
 | `lease.release`  | `leases`                                                          | —                                                                                                       |
@@ -103,11 +104,14 @@ Reads (`state.read`, `document.read`) are always answered afresh.
 | `task.apply`     | `task`, `edit`                                                    | `task`, `files` that were edited, with the draft's `revision`, `source` and `model`                     |
 | `task.batch`     | `task`, `edits` (1 to 200)                                        | The same                                                                                                |
 | `task.preview`   | `task`                                                            | `task`, all `files` with `baseRevision`, `baseSource`, `revision`, `source` and `model`, and `commands` |
-| `task.commit`    | `task`, `step`                                                    | `task`, `changed`, `documents` with their new revisions                                                 |
+| `task.commit`    | `task`, `step`                                                    | `task`, `entry` (history entry ID, or null if nothing changed), `documents` with their revisions        |
 | `task.rollback`  | `task`                                                            | `task`                                                                                                  |
 | `task.expand`    | `task`, `targets`?, `operations`?, `reason`                       | `task` with the open `expansion`                                                                        |
 | `task.resolve`   | `task`, `expansion`, `approve`                                    | `task`                                                                                                  |
 | `task.attach`    | `task`, `leases`                                                  | `task`                                                                                                  |
+| `history.undo`   | `leases`, `document`?, `entry`?                                   | `entry`, `documents` with their revisions                                                               |
+| `history.redo`   | The same                                                          | The same                                                                                                |
+| `history.read`   | `entry`                                                           | `entry` with `commands` and `files`: `document`, `path`, `before`, `after`                              |
 
 A session stays alive while it has an event stream, and otherwise for 5 minutes after its last request.
 
@@ -116,7 +120,7 @@ A session stays alive while it has an event stream, and otherwise for 5 minutes 
 The first message on a stream is a snapshot. Every later message is an event.
 
 ```json
-{ "type": "snapshot", "epoch": "…", "seq": 41, "state": { "sessions": [], "documents": [], "leases": [], "tasks": [] } }
+{ "type": "snapshot", "epoch": "…", "seq": 41, "state": { "sessions": [], "documents": [], "leases": [], "tasks": [], "history": {}, "recovery": null } }
 { "type": "event", "epoch": "…", "seq": 42, "event": "document.changed", "data": {} }
 ```
 
@@ -126,17 +130,19 @@ The first message on a stream is a snapshot. Every later message is an event.
 - `state.tasks` includes the `drafts` of open tasks and the last 100 ended tasks.
 - A client that reads too slowly gets a new snapshot in the middle of the stream. Handle a snapshot at any time.
 
-| Event              | Data                                                                                                                                                      |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `session.opened`   | `session`: `id`, `kind`, `label`, `connected`                                                                                                             |
-| `session.changed`  | `session`. A stream connected or disconnected.                                                                                                            |
-| `session.closed`   | `session` (ID), `reason`: `closed` or `expired`                                                                                                           |
-| `document.opened`  | `document`: `id`, `path`, `revision`, `source`                                                                                                            |
-| `document.changed` | `document`, `previousRevision`, `origin`. `origin.kind` is `save` (with `session`), `commit` (with `session` and `task`) or `external`.                   |
-| `lease.changed`    | `document` (ID), `lease` or null, `reason`: `acquired`, `delegated`, `released`, `reclaimed`, `expired`, `session_closed`, `external_change` or `deleted` |
-| `document.deleted` | `document` (ID)                                                                                                                                           |
-| `task.changed`     | `task`. It began, changed state or scope, or has an open or answered expansion.                                                                           |
-| `task.draft`       | `task` (ID), `step`, `drafts`: the changed files with `document`, `revision` and `source`                                                                 |
+| Event               | Data                                                                                                                                                                                    |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session.opened`    | `session`: `id`, `kind`, `label`, `connected`                                                                                                                                           |
+| `session.changed`   | `session`. A stream connected or disconnected.                                                                                                                                          |
+| `session.closed`    | `session` (ID), `reason`: `closed` or `expired`                                                                                                                                         |
+| `document.opened`   | `document`: `id`, `path`, `revision`, `source`                                                                                                                                          |
+| `document.changed`  | `document`, `previousRevision`, `origin`. `origin.kind` is `save` (with `session`), `commit` (with `session` and `task`), `undo` or `redo` (with `session` and `entry`), or `external`. |
+| `lease.changed`     | `document` (ID), `lease` or null, `reason`: `acquired`, `delegated`, `released`, `reclaimed`, `expired`, `session_closed`, `external_change` or `deleted`                               |
+| `document.deleted`  | `document` (ID)                                                                                                                                                                         |
+| `task.changed`      | `task`. It began, changed state or scope, or has an open or answered expansion.                                                                                                         |
+| `task.draft`        | `task` (ID), `step`, `drafts`: the changed files with `document`, `revision` and `source`                                                                                               |
+| `history.changed`   | `history`: `entries`, `undo`, `redo`                                                                                                                                                    |
+| `recovery.finished` | `files`: `path`, `result`. An interrupted write was put right.                                                                                                                          |
 
 ## Leases
 
@@ -212,9 +218,35 @@ The last three states are final; later requests fail with `task_closed`, whose `
 
 An AI session has to renew its leases while it works. Letting them expire cancels the task.
 
+## Undo and redo
+
+The server keeps one history for the workspace. A committed task is one entry with all its files, whether it was a drag or an AI prompt over several files. A `document.save` is an entry as well. Rolled back and cancelled tasks, and commits that change nothing, are not recorded.
+
+An entry has `id` (`h-1`), `summary`, `task`, `actor`, `at` (Unix milliseconds), `undone` and `documents`. `state.history` and `history.changed` list all `entries`, oldest first, and name the next one to `undo` and to `redo`.
+
+- **Choosing an entry.** Without parameters, undo takes the latest entry that is not undone, and redo the one undone last. `document` limits the choice to entries that changed that document, which suits a view of one screen. `entry` names one.
+- **Permission.** Only human sessions undo and redo. They pass the current lease of every document of the entry; `lease_required` lists them in `details.documents`. A document in an open task cannot be changed (`document_busy`).
+- **Order.** An entry has to wait for later entries that changed one of its files; `history_blocked` names the one that comes first. Entries without common files are independent.
+- **Exactness.** Undo and redo restore the recorded bytes of all files through the same write procedure as a commit, and only if every file has exactly the content the entry left.
+- **External changes** remove the entries of that file, in both directions, and entries that can only be reached through them.
+- **New changes** remove undone entries that share a file with them, and undone entries that build on those. Undone entries of other files stay.
+- **Limits.** The newest 80 entries are kept, with at most 64 MiB of snapshots. The oldest go first, and the newest always stays. History lives in memory and is empty after a restart.
+
 ## Files
 
-**Writing.** Requests are handled one at a time, which also serializes the writes to a document. Before writing, the server compares the disk with the revision the request names. It writes the new content to a temporary file `.nox-<random>.tmp` in the same directory, copies the permissions, flushes it, compares the disk once more, and renames it over the target. Content that equals the file is not written.
+**Writing.** Requests are handled one at a time, which also serializes the writes to a document. All files of a commit, undo, redo or save are replaced together:
+
+1. Compare every file with the revision the request names. Skip files whose content does not change.
+2. Write the journal `.nox-studio/journal.json` with the old content of each file and the names of the temporary files.
+3. Write each new content to `.nox-<random>.tmp` next to its target, copy the permissions, and flush it.
+4. For each file, compare the disk once more and rename the temporary file over the target.
+5. Remove the journal.
+
+**Recovery.** If a step fails, the server restores the files it already replaced and reports the error; the task stays open. If the server itself was interrupted, it does the same at the next start, before it answers any request. A leftover temporary file shows that the write did not finish. Then every file that has the new content gets its old content back. Files that something else saved since, or deleted, are left alone. If no temporary file is left, the write had finished and only the journal is removed. `state.recovery` tells what was done to each `path`: `restored`, `unchanged`, `completed`, `external` or `missing`.
+
+If restoring fails as well, for example because the disk is full, requests for these files and all writes fail with `recovery_pending`. The server tries again on every request and twice a second, then sends `recovery.finished`. Restarting it is safe at any time. A journal that cannot be read stops the server at the start. In that case, check the files it names with Git and delete it.
+
+Only one server can run per workspace. A second one exits with an error, because leases would mean nothing between the two. `.nox-studio` ignores itself in Git.
 
 **External changes.** The server watches the directories of open documents and also compares them with the disk every 2 seconds and whenever a request uses them. Only a difference in content counts, so the server's own saves and touched files cause no event. An atomic replacement by an IDE and a save in place are both reported as `document.changed` with the origin `external`. An in-place save can appear as two changes, because truncating and writing are two steps.
 
@@ -252,6 +284,10 @@ An AI session has to renew its leases while it works. Letting them expire cancel
 | `operation_denied`       | 403    | The task does not allow this operation                                      |
 | `expansion_pending`      | 409    | An earlier scope request is still open                                      |
 | `expansion_not_found`    | 404    | The scope request was answered already or never existed                     |
+| `history_empty`          | 409    | There is nothing to undo or redo                                            |
+| `history_not_found`      | 404    | The entry is no longer kept                                                 |
+| `history_blocked`        | 409    | Another entry with the same file comes first. `details.blockedBy` names it. |
+| `recovery_pending`       | 503    | An interrupted write could not be undone yet                                |
 | `edit_rejected`          | 422    | The engine refused the command                                              |
 | `engine_failed`          | 500    | The engine crashed on this document                                         |
 | `io_error`               | 500    | Reading or writing failed                                                   |

@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use crate::documents::{Change, check_size};
 use crate::engine_api::{DesignCommand, guarded};
 use crate::error::{Code, Failure, Outcome};
+use crate::history::Entry;
 use crate::leases::grants;
 use crate::protocol::{
     Edit, LeaseGrant, Operation, SessionKind, Settle, Target, TaskAttach, TaskBatch, TaskBegin,
@@ -566,8 +567,20 @@ impl Core {
             })
             .collect();
         let origin = json!({ "kind": "commit", "session": task.actor, "task": id });
-        let changed = self.write(changes, origin)?;
+        let (summary, actor, commands) = (
+            task.summary.clone(),
+            task.actor.clone(),
+            task.commands.clone(),
+        );
+        let written = self.write(changes, origin)?;
         self.close(id, State::Committed, None);
+        let entry = self.remember(Entry::new(
+            summary,
+            Some(id.to_owned()),
+            actor,
+            commands,
+            written,
+        ));
         let task = self.tasks.get(id)?;
         let mut documents = Vec::new();
         for id in task.targets.keys() {
@@ -575,7 +588,7 @@ impl Core {
                 documents.push(json!({ "document": id, "revision": document.revision }));
             }
         }
-        Ok(json!({ "task": task.view(), "changed": changed, "documents": documents }))
+        Ok(json!({ "task": task.view(), "entry": entry, "documents": documents }))
     }
 
     pub(crate) fn rollback(&mut self, caller: &Actor, params: TaskRollback) -> Outcome<Value> {

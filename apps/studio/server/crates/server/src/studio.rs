@@ -14,6 +14,8 @@ use crate::disk::Disk;
 use crate::documents::{Change, Documents};
 use crate::engine_api::Engine;
 use crate::error::{Code, Failure, Outcome};
+use crate::history::{self, Direction, History};
+use crate::journal::{Journal, Record, Recovery};
 use crate::leases::Leases;
 use crate::protocol::{
     DocumentSave, Envelope, LeaseGrant, Reply, Request, SessionKind, SessionOpen, TaskBatch,
@@ -21,11 +23,13 @@ use crate::protocol::{
 use crate::sessions::{Replay, Replays, Sessions};
 use crate::tasks::Tasks;
 use crate::watch::Watcher;
-use crate::workspace::Workspace;
+use crate::workspace::{STATE_DIR, Workspace};
 
 #[derive(Debug, Clone)]
 pub struct Settings {
     pub root: PathBuf,
+    /// Where the journal is kept. It must not be shared with another workspace.
+    pub state_dir: PathBuf,
     /// How long a session without an event stream may stay silent.
     pub session_ttl: u64,
     /// The lease duration unless a request names one.
@@ -35,16 +39,23 @@ pub struct Settings {
     /// How often to compare open documents with the disk in case the file system lost a
     /// notification.
     pub poll_every: u64,
+    /// How many undo entries to keep, and how many bytes of snapshots.
+    pub history_entries: usize,
+    pub history_bytes: usize,
 }
 
 impl Settings {
     pub fn new(root: impl Into<PathBuf>) -> Self {
+        let root = root.into();
         Self {
-            root: root.into(),
+            state_dir: root.join(STATE_DIR),
+            root,
             session_ttl: 5 * 60_000,
             lease_ttl: 60_000,
             missing_grace: 300,
             poll_every: 2_000,
+            history_entries: 80,
+            history_bytes: 64 * 1024 * 1024,
         }
     }
 }
@@ -81,6 +92,11 @@ pub(crate) struct Core {
     pub documents: Documents,
     pub leases: Leases,
     pub tasks: Tasks,
+    pub history: History,
+    pub journal: Journal,
+    /// A write that was interrupted and could not be undone yet.
+    pub interrupted: Option<Record>,
+    pub recovery: Option<Recovery>,
     pub watcher: Watcher,
     polled: u64,
 }
@@ -100,6 +116,8 @@ impl Studio {
         clock: Arc<dyn Clock>,
     ) -> std::io::Result<Arc<Self>> {
         let workspace = Workspace::new(&settings.root)?;
+        let journal = Journal::open(&settings.state_dir)?;
+        let interrupted = journal.load()?;
         let (watcher, watching) = Watcher::new();
         let studio = Arc::new(Self {
             core: Mutex::new(Core {
@@ -115,11 +133,16 @@ impl Studio {
                 documents: Documents::new(),
                 leases: Leases::default(),
                 tasks: Tasks::default(),
+                history: History::default(),
+                journal,
+                interrupted,
+                recovery: None,
                 watcher,
                 polled: 0,
                 settings,
             }),
         });
+        studio.lock().recover();
         watching.start(Arc::downgrade(&studio))?;
         Ok(studio)
     }
@@ -178,6 +201,13 @@ impl Studio {
     }
 }
 
+fn recovery_view(recovery: &Recovery) -> Vec<Value> {
+    recovery
+        .iter()
+        .map(|(path, result)| json!({ "path": path, "result": result }))
+        .collect()
+}
+
 fn session_invalid() -> Failure {
     Failure::new(
         Code::SessionInvalid,
@@ -205,6 +235,8 @@ impl Core {
             "documents": self.documents.values().map(|d| d.view()).collect::<Vec<_>>(),
             "leases": self.leases.iter().map(|l| self.lease_view(l)).collect::<Vec<_>>(),
             "tasks": self.tasks.views(),
+            "history": self.history.view(),
+            "recovery": self.recovery.as_ref().map(recovery_view),
         })
     }
 
@@ -230,7 +262,27 @@ impl Core {
         self.emit("session.changed", json!({ "session": view }));
     }
 
+    /// Finishes an interrupted write, if there is one. Until that works, its files are closed
+    /// to every request.
+    pub(crate) fn recover(&mut self) {
+        let Some(record) = &self.interrupted else {
+            return;
+        };
+        match self.journal.recover(&*self.disk, &self.workspace, record) {
+            Ok(recovery) => {
+                self.interrupted = None;
+                let view = recovery_view(&recovery);
+                self.recovery = Some(recovery);
+                self.emit("recovery.finished", json!({ "files": view }));
+            }
+            Err(error) => {
+                eprintln!("nox-studio-server: could not recover an interrupted write: {error}")
+            }
+        }
+    }
+
     pub(crate) fn expire(&mut self) {
+        self.recover();
         let now = self.clock.now();
         for id in self.sessions.lapsed(now, self.settings.session_ttl) {
             self.end_session(&id, "expired");
@@ -417,6 +469,9 @@ impl Core {
             Request::TaskExpand(p) => self.expand(actor, p),
             Request::TaskResolve(p) => self.resolve(actor, p),
             Request::TaskAttach(p) => self.attach(actor, p),
+            Request::HistoryRead(p) => self.read_history(&p),
+            Request::HistoryUndo(p) => self.travel(actor, p, Direction::Undo),
+            Request::HistoryRedo(p) => self.travel(actor, p, Direction::Redo),
         }
     }
 
@@ -434,7 +489,7 @@ impl Core {
         };
         self.leases.check(&actor.id, &grant)?;
         self.expect_idle(&params.document)?;
-        let changed = self.write(
+        let written = self.write(
             vec![Change {
                 document: params.document.clone(),
                 base_revision: params.base_revision,
@@ -442,7 +497,19 @@ impl Core {
             }],
             json!({ "kind": "save", "session": actor.id }),
         )?;
+        let entry = self.remember(history::Entry::new(
+            "Save".into(),
+            None,
+            actor.id.clone(),
+            Vec::new(),
+            written,
+        ));
         let revision = &self.document(&params.document)?.revision;
-        Ok(json!({ "document": params.document, "revision": revision, "changed": changed }))
+        Ok(json!({
+            "document": params.document,
+            "revision": revision,
+            "changed": entry.is_some(),
+            "entry": entry,
+        }))
     }
 }

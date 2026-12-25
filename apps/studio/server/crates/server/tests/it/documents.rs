@@ -252,9 +252,8 @@ async fn a_file_that_comes_back_quickly_was_not_deleted() {
     server.studio.refresh();
     server.clock.advance(300);
     server.studio.tick();
-    let next = events.event().await;
-    assert_eq!(next["event"], "document.deleted");
-    assert_eq!(next["data"]["document"], document.id);
+    let deleted = events.wait("document.deleted").await;
+    assert_eq!(deleted["document"], document.id);
     let state = a.ok("state.read", json!({})).await;
     assert_eq!(state["documents"][0]["deleted"], true);
     assert!(!path.exists());

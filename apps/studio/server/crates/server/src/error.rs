@@ -33,6 +33,10 @@ pub enum Code {
     OperationDenied,
     ExpansionPending,
     ExpansionNotFound,
+    HistoryEmpty,
+    HistoryNotFound,
+    HistoryBlocked,
+    RecoveryPending,
     EditRejected,
     EngineFailed,
     IoError,
@@ -56,7 +60,8 @@ impl Code {
             Code::DocumentNotFound
             | Code::DocumentMissing
             | Code::TaskNotFound
-            | Code::ExpansionNotFound => StatusCode::NOT_FOUND,
+            | Code::ExpansionNotFound
+            | Code::HistoryNotFound => StatusCode::NOT_FOUND,
             Code::RequestIdReused
             | Code::RevisionConflict
             | Code::LeaseRequired
@@ -66,8 +71,11 @@ impl Code {
             | Code::DocumentBusy
             | Code::TaskClosed
             | Code::NotPreviewed
-            | Code::ExpansionPending => StatusCode::CONFLICT,
+            | Code::ExpansionPending
+            | Code::HistoryEmpty
+            | Code::HistoryBlocked => StatusCode::CONFLICT,
             Code::EditRejected => StatusCode::UNPROCESSABLE_ENTITY,
+            Code::RecoveryPending => StatusCode::SERVICE_UNAVAILABLE,
             Code::EngineFailed | Code::IoError | Code::Internal => {
                 StatusCode::INTERNAL_SERVER_ERROR
             }

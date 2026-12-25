@@ -8,6 +8,8 @@ use sha2::{Digest, Sha256};
 
 use crate::engine_api::guarded;
 use crate::error::{Code, Failure, Outcome};
+use crate::history::FileChange;
+use crate::journal::{Entry, Record, Recovered, Recovery};
 use crate::studio::{Core, secret};
 use crate::workspace::{Location, revision};
 
@@ -64,6 +66,13 @@ pub struct Change {
 
 impl Core {
     fn load(&self, location: &Location) -> Outcome<String> {
+        let interrupted = |r: &Record| r.files.iter().any(|f| f.path == location.relative);
+        if self.interrupted.as_ref().is_some_and(interrupted) {
+            return Err(Failure::new(
+                Code::RecoveryPending,
+                "An interrupted write to this file has not been undone yet.",
+            ));
+        }
         let bytes = self.disk.read(&location.path).map_err(|e| {
             if e.kind() == std::io::ErrorKind::NotFound {
                 Failure::new(Code::DocumentMissing, "The file does not exist.")
@@ -155,6 +164,7 @@ impl Core {
             if restored || source != document.source {
                 self.adopt(id, source, json!({ "kind": "external" }));
                 self.fence(id);
+                self.forget_history(id);
             }
         }
         Ok(())
@@ -172,6 +182,7 @@ impl Core {
                 document.presence = Presence::Deleted;
                 self.emit("document.deleted", json!({ "document": id }));
                 self.drop_lease(id, "deleted");
+                self.forget_history(id);
             }
             Presence::Missing { .. } | Presence::Deleted => {}
         }
@@ -213,46 +224,107 @@ impl Core {
         self.emit("document.changed", data);
     }
 
-    /// Checks every base revision against the disk, then writes. Returns whether anything
-    /// had to be written.
-    pub(crate) fn write(&mut self, changes: Vec<Change>, origin: Value) -> Outcome<bool> {
+    /// Replaces all files or none. Returns the files that changed.
+    pub(crate) fn write(
+        &mut self,
+        changes: Vec<Change>,
+        origin: Value,
+    ) -> Outcome<Vec<FileChange>> {
         for change in &changes {
             check_size(change.after.len())?;
             self.sync(&change.document)?;
-            self.expect(&change.document, &change.base_revision)?;
         }
-        let mut written = false;
+        let mut files = Vec::new();
         for change in changes {
+            self.expect(&change.document, &change.base_revision)?;
             let document = self.document(&change.document)?;
-            if document.source == change.after {
-                continue;
-            }
-            let (path, before) = (document.path.clone(), document.source.clone());
-            let staged = path.with_file_name(staged_name()?);
-            let result = self
-                .disk
-                .stage(&path, &staged, change.after.as_bytes())
-                .map_err(|e| Failure::io("prepare the file", &e))
-                .and_then(|()| {
-                    // The last moment to notice an external save.
-                    let current = self.disk.read(&path);
-                    if !current.is_ok_and(|bytes| bytes == before.as_bytes()) {
-                        return Err(conflict(&change.document, &change.base_revision));
-                    }
-                    self.disk
-                        .publish(&staged, &path)
-                        .map_err(|e| Failure::io("replace the file", &e))
+            if document.source != change.after {
+                files.push(FileChange {
+                    document: change.document,
+                    path: document.relative.clone(),
+                    before: document.source.clone(),
+                    after: change.after,
                 });
-            if let Err(failure) = result {
-                let _ = self.disk.discard(&staged);
-                self.sync(&change.document)?;
-                self.expect(&change.document, &change.base_revision)?;
+            }
+        }
+        if files.is_empty() {
+            return Ok(files);
+        }
+        if self.interrupted.is_some() {
+            // There is one journal, and it is still needed.
+            return Err(Failure::new(
+                Code::RecoveryPending,
+                "An earlier interrupted write has to be undone first.",
+            ));
+        }
+        let mut entries = Vec::new();
+        for file in &files {
+            entries.push(Entry {
+                path: file.path.clone(),
+                staged: staged_name()?,
+                before: file.before.clone(),
+                after_revision: revision(&file.after),
+            });
+        }
+        let record = Record::new(entries);
+        let result = self
+            .journal
+            .begin(&record)
+            .map_err(|e| Failure::io("write the journal", &e))
+            .and_then(|()| self.replace(&files, &record));
+        if let Err(failure) = result {
+            let undone = self.journal.recover(&*self.disk, &self.workspace, &record);
+            // A step can report an error after it took effect.
+            let done = |r: &Recovery| r.iter().all(|(_, state)| *state == Recovered::Completed);
+            if !undone.as_ref().is_ok_and(done) {
+                if undone.is_err() {
+                    self.interrupted = Some(record);
+                }
+                for file in &files {
+                    // Announces an external save that got in the way.
+                    let _ = self.sync(&file.document);
+                }
                 return Err(failure);
             }
-            self.adopt(&change.document, change.after, origin.clone());
-            written = true;
+        } else if self.journal.finish().is_err() {
+            self.interrupted = Some(record);
         }
-        Ok(written)
+        for file in &files {
+            self.adopt(&file.document, file.after.clone(), origin.clone());
+        }
+        Ok(files)
+    }
+
+    fn replace(&self, files: &[FileChange], record: &Record) -> Outcome<()> {
+        let root = self.workspace.root();
+        for (file, entry) in files.iter().zip(&record.files) {
+            let path = root.join(&file.path);
+            self.disk
+                .stage(
+                    &path,
+                    &path.with_file_name(&entry.staged),
+                    file.after.as_bytes(),
+                )
+                .map_err(|e| Failure::io("prepare the file", &e))?;
+        }
+        for (file, entry) in files.iter().zip(&record.files) {
+            let path = root.join(&file.path);
+            // The last moment to notice an external save.
+            let current = self
+                .disk
+                .read(&path)
+                .map_err(|e| Failure::io("read the file", &e))?;
+            if current != file.before.as_bytes() {
+                return Err(conflict(
+                    &file.document,
+                    &revision(&String::from_utf8_lossy(&current)),
+                ));
+            }
+            self.disk
+                .publish(&path.with_file_name(&entry.staged), &path)
+                .map_err(|e| Failure::io("replace the file", &e))?;
+        }
+        Ok(())
     }
 
     pub(crate) fn expect(&self, id: &str, base: &str) -> Outcome<()> {
