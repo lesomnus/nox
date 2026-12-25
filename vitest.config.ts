@@ -22,6 +22,7 @@ export default defineConfig({
       "src/**/*.test.tsx",
       "apps/studio/src/**/*.test.ts",
       "apps/studio/agent/**/*.test.ts",
+      "apps/studio/vite/**/*.test.ts",
       "tooling/**/*.test.ts",
       "tooling/**/*.test.tsx",
     ],

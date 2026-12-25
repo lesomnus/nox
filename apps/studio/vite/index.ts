@@ -7,6 +7,7 @@ import { AgentRunner } from "../agent/runner";
 import { StudioClient } from "../src/client/client";
 import type { ExecutionPolicy } from "../src/client/protocol";
 import { useEditServer } from "./edit-server";
+import { findImporter } from "./links";
 import { separateOrigins } from "./origins";
 import { JSX_SOURCE, WorkingFiles } from "./preview";
 import { isOwnPage, PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
@@ -154,6 +155,23 @@ export function noxStudio({
             "cache-control": "no-store",
           })
           .end(JSON.stringify(version ?? {}));
+      });
+      // Where something is imported that its module does not export.
+      vite.middlewares.use("/__nox/screen/importer", async (req, res) => {
+        const { searchParams } = new URL(req.url ?? "", "http://localhost");
+        const found = await findImporter(
+          vite,
+          realpathSync(workspace),
+          (id) => files.load(id),
+          searchParams.get("module") ?? "",
+          searchParams.get("name") ?? "",
+        ).catch(() => undefined);
+        res
+          .writeHead(200, {
+            "content-type": "application/json",
+            "cache-control": "no-store",
+          })
+          .end(JSON.stringify(found ?? null));
       });
       vite.middlewares.use("/__nox/screen", (_, res) =>
         res.writeHead(200, { "content-type": "application/json" }).end(

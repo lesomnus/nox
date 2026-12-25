@@ -3,6 +3,7 @@ import { reservedKey } from "../frame/keys";
 import type { Input } from "../frame/protocol";
 import { getSession, getState, setState, showScreen } from "../state/store";
 import { dom, touchGeometry } from "./dom";
+import { explainLoad } from "./explain";
 import { gestureActive } from "./gesture";
 import type { FrameLink, Heard, LinkEvents } from "./link";
 import { draw } from "./preview";
@@ -107,9 +108,9 @@ export const linkEvents: LinkEvents = {
   failed(link, revision, message) {
     rendered.delete(link);
     const session = getSession();
-    session.renderFailed(
-      revision || session.getState().revision,
-      new Error(message),
+    const failing = revision || session.getState().revision;
+    void explainLoad(message, getState().model.file).then(({ message, line }) =>
+      session.renderFailed(failing, new Error(message), line),
     );
   },
   heard,

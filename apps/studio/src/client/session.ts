@@ -491,11 +491,11 @@ export class EditSession {
   }
 
   /** Tells everyone that this revision throws. The screen should keep showing the last good one. */
-  renderFailed(revision: string, error: unknown) {
+  renderFailed(revision: string, error: unknown, line?: number) {
     this.failed = revision;
     const message = error instanceof Error ? error.message : String(error);
     void this.report(revision, [
-      { message: message.slice(0, 1000) || "Error" },
+      { message: message.slice(0, 1000) || "Error", ...(line && { line }) },
     ]);
   }
 
