@@ -73,6 +73,34 @@
           "css": true
         },
         {
+          "name": "paddingTop",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingRight",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingBottom",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingLeft",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
           "name": "background",
           "kind": "color",
           "tokens": "color",
@@ -107,7 +135,8 @@
           "name": "justifySelf",
           "kind": "choice",
           "options": ["start", "center", "end", "stretch"]
-        }
+        },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -188,6 +217,34 @@
           "css": true
         },
         {
+          "name": "paddingTop",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingRight",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingBottom",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingLeft",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
           "name": "background",
           "kind": "color",
           "tokens": "color",
@@ -222,7 +279,8 @@
           "name": "justifySelf",
           "kind": "choice",
           "options": ["start", "center", "end", "stretch"]
-        }
+        },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -280,6 +338,34 @@
           "css": true
         },
         {
+          "name": "paddingTop",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingRight",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingBottom",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingLeft",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
           "name": "background",
           "kind": "color",
           "tokens": "color",
@@ -314,7 +400,8 @@
           "name": "justifySelf",
           "kind": "choice",
           "options": ["start", "center", "end", "stretch"]
-        }
+        },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -386,7 +473,8 @@
           "name": "justifySelf",
           "kind": "choice",
           "options": ["start", "center", "end", "stretch"]
-        }
+        },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -496,6 +584,34 @@
           "css": true
         },
         {
+          "name": "paddingTop",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingRight",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingBottom",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingLeft",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
           "name": "background",
           "kind": "color",
           "tokens": "color",
@@ -584,7 +700,8 @@
               "responsive": true
             }
           }
-        }
+        },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -635,6 +752,34 @@
           "css": true
         },
         {
+          "name": "paddingTop",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingRight",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingBottom",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingLeft",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
           "name": "background",
           "kind": "color",
           "tokens": "color",
@@ -669,7 +814,8 @@
           "name": "justifySelf",
           "kind": "choice",
           "options": ["start", "center", "end", "stretch"]
-        }
+        },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -778,7 +924,8 @@
           "name": "justifySelf",
           "kind": "choice",
           "options": ["start", "center", "end", "stretch"]
-        }
+        },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -882,6 +1029,34 @@
           "css": true
         },
         {
+          "name": "paddingTop",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingRight",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingBottom",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingLeft",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
           "name": "background",
           "kind": "color",
           "tokens": "color",
@@ -968,7 +1143,8 @@
               "responsive": true
             }
           }
-        }
+        },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1035,6 +1211,34 @@
           "css": true
         },
         {
+          "name": "paddingTop",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingRight",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingBottom",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingLeft",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
           "name": "background",
           "kind": "color",
           "tokens": "color",
@@ -1069,10 +1273,16 @@
           "name": "justifySelf",
           "kind": "choice",
           "options": ["start", "center", "end", "stretch"]
-        }
+        },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
-    { "name": "Spacer", "container": false, "text": false, "fields": [] },
+    {
+      "name": "Spacer",
+      "container": false,
+      "text": false,
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
     {
       "name": "Divider",
       "container": false,
@@ -1080,7 +1290,8 @@
       "fields": [
         { "name": "vertical", "kind": "boolean", "default": false },
         { "name": "decorative", "kind": "boolean", "default": false },
-        { "name": "color", "kind": "color", "tokens": "color", "css": true }
+        { "name": "color", "kind": "color", "tokens": "color", "css": true },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1129,7 +1340,8 @@
           "default": "md"
         },
         { "name": "color", "kind": "color", "tokens": "color", "css": true },
-        { "name": "label", "kind": "text" }
+        { "name": "label", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1180,6 +1392,34 @@
           "css": true
         },
         {
+          "name": "paddingTop",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingRight",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingBottom",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingLeft",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
           "name": "background",
           "kind": "color",
           "tokens": "color",
@@ -1221,7 +1461,8 @@
           "unit": "px",
           "tokens": "space",
           "css": true
-        }
+        },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1248,7 +1489,8 @@
           "options": ["sparkle", "none"],
           "default": "sparkle"
         },
-        { "name": "aria-label", "kind": "text" }
+        { "name": "aria-label", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1263,7 +1505,8 @@
           "options": ["inline", "table"],
           "default": "inline"
         },
-        { "name": "inactive", "kind": "boolean", "default": false }
+        { "name": "inactive", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1274,7 +1517,8 @@
         { "name": "aria-label", "kind": "text" },
         { "name": "defaultChecked", "kind": "boolean", "default": false },
         { "name": "disabled", "kind": "boolean", "default": false },
-        { "name": "indeterminate", "kind": "boolean", "default": false }
+        { "name": "indeterminate", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1284,7 +1528,8 @@
       "fields": [
         { "name": "aria-label", "kind": "text" },
         { "name": "defaultChecked", "kind": "boolean", "default": false },
-        { "name": "disabled", "kind": "boolean", "default": false }
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1300,7 +1545,8 @@
           "default": "default"
         },
         { "name": "disabled", "kind": "boolean", "default": false },
-        { "name": "pending", "kind": "boolean", "default": false }
+        { "name": "pending", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1316,7 +1562,8 @@
           "default": "default"
         },
         { "name": "iconOnly", "kind": "boolean", "default": false },
-        { "name": "disabled", "kind": "boolean", "default": false }
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1357,7 +1604,8 @@
         },
         { "name": "alignItemWithTrigger", "kind": "boolean", "default": false },
         { "name": "awaitAction", "kind": "boolean", "default": false },
-        { "name": "filterOptions", "kind": "boolean", "default": true }
+        { "name": "filterOptions", "kind": "boolean", "default": true },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1380,7 +1628,8 @@
         { "name": "readOnly", "kind": "boolean", "default": false },
         { "name": "disabled", "kind": "boolean", "default": false },
         { "name": "closeOnSelect", "kind": "boolean" },
-        { "name": "awaitAction", "kind": "boolean", "default": false }
+        { "name": "awaitAction", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1400,7 +1649,8 @@
           "unit": "count",
           "min": 1,
           "default": 2
-        }
+        },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1411,7 +1661,8 @@
         { "name": "label", "kind": "text", "required": true },
         { "name": "htmlFor", "kind": "text" },
         { "name": "fullWidth", "kind": "boolean", "default": false },
-        { "name": "required", "kind": "boolean", "default": false }
+        { "name": "required", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1421,19 +1672,40 @@
       "fields": [
         { "name": "dismissible", "kind": "boolean", "default": true },
         { "name": "frame", "kind": "boolean", "default": true },
-        { "name": "anchored", "kind": "boolean", "default": false }
+        { "name": "anchored", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
-    { "name": "DialogHeader", "container": true, "text": true, "fields": [] },
-    { "name": "DialogTitle", "container": true, "text": true, "fields": [] },
+    {
+      "name": "DialogHeader",
+      "container": true,
+      "text": true,
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
+    {
+      "name": "DialogTitle",
+      "container": true,
+      "text": true,
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
     {
       "name": "DialogDescription",
       "container": true,
       "text": true,
-      "fields": []
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
-    { "name": "DialogBody", "container": true, "text": true, "fields": [] },
-    { "name": "DialogFooter", "container": true, "text": true, "fields": [] },
+    {
+      "name": "DialogBody",
+      "container": true,
+      "text": true,
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
+    {
+      "name": "DialogFooter",
+      "container": true,
+      "text": true,
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
     {
       "name": "Drawer",
       "container": true,
@@ -1461,7 +1733,8 @@
         { "name": "inset", "kind": "number", "unit": "px", "css": true },
         { "name": "modal", "kind": "boolean", "default": true },
         { "name": "dismissible", "kind": "boolean", "default": true },
-        { "name": "restoreFocus", "kind": "boolean", "default": true }
+        { "name": "restoreFocus", "kind": "boolean", "default": true },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1481,11 +1754,22 @@
           "kind": "choice",
           "options": ["sparkle", "none"],
           "default": "sparkle"
-        }
+        },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
-    { "name": "AppShell", "container": true, "text": true, "fields": [] },
-    { "name": "PageToolbar", "container": true, "text": true, "fields": [] },
+    {
+      "name": "AppShell",
+      "container": true,
+      "text": true,
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
+    {
+      "name": "PageToolbar",
+      "container": true,
+      "text": true,
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
     {
       "name": "PageSearch",
       "container": false,
@@ -1493,15 +1777,24 @@
       "fields": [
         { "name": "aria-label", "kind": "text" },
         { "name": "placeholder", "kind": "text" },
-        { "name": "disabled", "kind": "boolean", "default": false }
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
-    { "name": "ListPage", "container": true, "text": true, "fields": [] },
+    {
+      "name": "ListPage",
+      "container": true,
+      "text": true,
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
     {
       "name": "DetailPage",
       "container": true,
       "text": true,
-      "fields": [{ "name": "scrollbarLabel", "kind": "text" }]
+      "fields": [
+        { "name": "scrollbarLabel", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
     },
     {
       "name": "SectionLayout",
@@ -1514,10 +1807,16 @@
           "kind": "choice",
           "options": ["start", "center"],
           "default": "center"
-        }
+        },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
-    { "name": "SectionGroup", "container": true, "text": false, "fields": [] },
+    {
+      "name": "SectionGroup",
+      "container": true,
+      "text": false,
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
     {
       "name": "Section",
       "container": true,
@@ -1530,7 +1829,8 @@
           "options": ["section", "button"],
           "default": "section"
         },
-        { "name": "disabled", "kind": "boolean", "default": false }
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1544,7 +1844,8 @@
           "options": ["h1", "h2", "h3", "h4", "h5", "h6"],
           "default": "h2"
         },
-        { "name": "titleId", "kind": "text" }
+        { "name": "titleId", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1582,7 +1883,8 @@
           "unit": "ratio",
           "default": 70
         },
-        { "name": "horizontalScrollbar", "kind": "boolean", "default": false }
+        { "name": "horizontalScrollbar", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1591,7 +1893,8 @@
       "text": false,
       "fields": [
         { "name": "aria-label", "kind": "text" },
-        { "name": "fillHeight", "kind": "boolean", "default": false }
+        { "name": "fillHeight", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1629,7 +1932,8 @@
           "unit": "ratio",
           "default": 70
         },
-        { "name": "horizontalScrollbar", "kind": "boolean", "default": true }
+        { "name": "horizontalScrollbar", "kind": "boolean", "default": true },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1638,14 +1942,40 @@
       "text": false,
       "fields": [
         { "name": "aria-label", "kind": "text" },
-        { "name": "stickyHeader", "kind": "boolean", "default": true }
+        { "name": "stickyHeader", "kind": "boolean", "default": true },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
-    { "name": "TableCaption", "container": true, "text": true, "fields": [] },
-    { "name": "TableHeader", "container": true, "text": false, "fields": [] },
-    { "name": "TableBody", "container": true, "text": false, "fields": [] },
-    { "name": "TableFooter", "container": true, "text": false, "fields": [] },
-    { "name": "TableRow", "container": true, "text": false, "fields": [] },
+    {
+      "name": "TableCaption",
+      "container": true,
+      "text": true,
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
+    {
+      "name": "TableHeader",
+      "container": true,
+      "text": false,
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
+    {
+      "name": "TableBody",
+      "container": true,
+      "text": false,
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
+    {
+      "name": "TableFooter",
+      "container": true,
+      "text": false,
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
+    {
+      "name": "TableRow",
+      "container": true,
+      "text": false,
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
     {
       "name": "TableHead",
       "container": true,
@@ -1656,7 +1986,8 @@
           "kind": "choice",
           "options": ["col", "row"],
           "default": "col"
-        }
+        },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1670,14 +2001,18 @@
           "unit": "count",
           "min": 1,
           "default": 1
-        }
+        },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "ResourceTable",
       "container": true,
       "text": false,
-      "fields": [{ "name": "label", "kind": "text", "required": true }]
+      "fields": [
+        { "name": "label", "kind": "text", "required": true },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
     },
     {
       "name": "ResourceLink",
@@ -1691,7 +2026,8 @@
           "options": ["right", "up-right"],
           "default": "right"
         },
-        { "name": "inactive", "kind": "boolean", "default": false }
+        { "name": "inactive", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1729,7 +2065,8 @@
           "unit": "ratio",
           "default": 70
         },
-        { "name": "horizontalScrollbar", "kind": "boolean", "default": false }
+        { "name": "horizontalScrollbar", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1738,7 +2075,8 @@
       "text": false,
       "fields": [
         { "name": "separatorLabel", "kind": "text" },
-        { "name": "junctionLabel", "kind": "text" }
+        { "name": "junctionLabel", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1754,7 +2092,8 @@
         },
         { "name": "width", "kind": "number", "unit": "px", "css": true },
         { "name": "height", "kind": "number", "unit": "px", "css": true },
-        { "name": "animated", "kind": "boolean", "default": true }
+        { "name": "animated", "kind": "boolean", "default": true },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
@@ -1770,7 +2109,8 @@
           "default": "default"
         },
         { "name": "animated", "kind": "boolean", "default": true },
-        { "name": "max", "kind": "number", "unit": "ratio", "default": 100 }
+        { "name": "max", "kind": "number", "unit": "ratio", "default": 100 },
+        { "name": "data-nox-name", "kind": "text" }
       ]
     }
   ],

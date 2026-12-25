@@ -1,19 +1,20 @@
 import { useMemo, useState } from "react";
 import { ActionMenu, Button, ScrollArea } from "@lesomnus/nox";
 import { AddIcon, MoreIcon } from "@lesomnus/nox/icons/semantic";
-import type { Layer } from "../../../../tooling/catalog";
+import { nameAttribute, type Layer } from "../../../../tooling/catalog";
 import { insertTarget } from "../canvas/edits";
 import { selectionActions } from "../state/actions";
 import { nodeOf, rectOf, useGeometry } from "../canvas/dom";
 import { showCode } from "../code/reveal";
 import { Glyph } from "../icons";
-import { iconOf } from "../layers/layers";
+import { iconOf } from "../layers/row";
 import {
   activeLayer,
   groupId,
   isLoose,
   layersOf,
   nameOf,
+  nameOfLayer,
   openInsert,
   pendingValues,
   retagLayers,
@@ -27,6 +28,7 @@ import { pathTo } from "../state/tree";
 import { FrameWidth } from "../toolbar/frame-width";
 import { AutoLayout } from "./auto-layout";
 import { Field, NumberField, usePreviewCleanup } from "./fields";
+import { hasSides, isPadding, Padding } from "./padding";
 import {
   isRare,
   labelOf,
@@ -192,8 +194,10 @@ function Properties({
     <>
       <header className="inspector-title">
         <Glyph name={names.size > 1 ? "Layer" : iconOf(saved)} />
-        <h2>{several ? `${chosen.length} layers` : layer.name}</h2>
-        {several && names.size === 1 && <small>{layer.name}</small>}
+        <h2>{several ? `${chosen.length} layers` : nameOfLayer(saved)}</h2>
+        {(several ? names.size === 1 : nameOfLayer(saved) !== layer.name) && (
+          <small>{layer.name}</small>
+        )}
         <ChangeComponent chosen={chosen} />
         {!several && insertTarget() === saved && (
           <Button
@@ -223,7 +227,7 @@ function Properties({
               data-nox-focus-ring=""
               onClick={() => select(parent.id)}
             >
-              {parent.name}
+              {nameOfLayer(parent)}
             </button>
           ))}
         </nav>
@@ -232,12 +236,15 @@ function Properties({
         const own = layer.fields.filter(
           (f) =>
             sectionOf(layer, f) === name &&
+            f.name !== nameAttribute &&
             (f.kind !== "breakpoints" || f.locked),
         );
+        const padding = name === "Spacing" && hasSides(layer);
         const open = more.includes(name);
         const hidden = own.filter(
           (f) =>
             isRare(layer, f) &&
+            !(padding && isPadding(f.name)) &&
             !isMixed(f) &&
             // Shown with the rest of the auto layout controls.
             !(auto && autoNames.includes(f.name) && !/Gap/.test(f.name)),
@@ -245,7 +252,10 @@ function Properties({
         const shown = own.filter(
           (f) => !(auto && autoNames.includes(f.name) && !hidden.includes(f)),
         );
-        const visible = shown.filter((f) => open || !hidden.includes(f));
+        const visible = shown.filter(
+          (f) =>
+            (open || !hidden.includes(f)) && !(padding && isPadding(f.name)),
+        );
         const autoSection = auto && name === "Layout";
         if (!own.length) return null;
         const offsets = visible.filter(
@@ -271,6 +281,7 @@ function Properties({
               )}
             </h3>
             {autoSection && <AutoLayout layer={layer} />}
+            {padding && <Padding layer={layer} node={node} />}
             {visible
               .filter((f) => !offsets.includes(f) && f.name !== "below")
               .map((f) => (

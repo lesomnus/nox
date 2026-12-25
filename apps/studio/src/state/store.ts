@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import {
+  nameAttribute,
   paletteItem,
   type EditCommand,
   type Layer,
@@ -154,7 +155,12 @@ export function useStudio<T>(select: (state: StudioState) => T): T {
 export const layersOf = (s: StudioState): Layer[] =>
   s.staged?.next ?? s.model.layers;
 export const layerById = (s: StudioState, id: string): Layer | undefined =>
-  layersOf(s).find((l) => l.id === id);
+  layersOf(s)[indexOf(layersOf(s), id)];
+export const nameField = (layer: Layer) =>
+  layer.fields.find((f) => f.name === nameAttribute);
+/** What people call a layer: its own name, or else its component. */
+export const nameOfLayer = (layer: Layer) =>
+  String(nameField(layer)?.value || layer.name);
 export const activeLayer = (s: StudioState) => layerById(s, s.selected);
 export const isBusy = (s: StudioState) =>
   s.edit.busy || s.edit.overlay.length > 0;
@@ -688,6 +694,17 @@ export function areLoose(ids: readonly string[]) {
     "Code decides where this layer appears. Change it in the source instead.",
   );
   return false;
+}
+/** Give a layer a name. Without one it is called like its component. */
+export function nameLayer(id: string, name: string) {
+  const layer = layerById(state, id);
+  const next = name.trim().replace(/\s+/g, " ");
+  if (!layer || next === (nameField(layer)?.value ?? "")) return;
+  const own = next && next !== layer.name ? next : undefined;
+  if (own === undefined && nameField(layer)?.value === undefined) return;
+  return run(command(id, nameAttribute, own), {
+    summary: own ? `Name a layer ${own.slice(0, 60)}` : "Remove a layer name",
+  });
 }
 /** Remove layers and select what contained the first one. */
 export function removeLayers(given: readonly string[]) {

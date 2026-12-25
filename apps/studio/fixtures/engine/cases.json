@@ -1532,6 +1532,10 @@
             { "name": "radius", "locked": "Shared component" },
             { "name": "paddingX", "locked": "Shared component" },
             { "name": "paddingY", "locked": "Shared component" },
+            { "name": "paddingTop", "locked": "Shared component" },
+            { "name": "paddingRight", "locked": "Shared component" },
+            { "name": "paddingBottom", "locked": "Shared component" },
+            { "name": "paddingLeft", "locked": "Shared component" },
             { "name": "background", "locked": "Shared component" },
             { "name": "border", "locked": "Shared component" },
             { "name": "color", "locked": "Shared component" },
@@ -1545,7 +1549,8 @@
             { "name": "basis", "locked": "Shared component" },
             { "name": "alignSelf", "locked": "Shared component" },
             { "name": "justifySelf", "locked": "Shared component" },
-            { "name": "below", "locked": "Shared component" }
+            { "name": "below", "locked": "Shared component" },
+            { "name": "data-nox-name", "locked": "Shared component" }
           ]
         },
         {
@@ -1577,7 +1582,8 @@
             { "name": "shrink", "locked": "Shared component" },
             { "name": "basis", "locked": "Shared component" },
             { "name": "alignSelf", "locked": "Shared component" },
-            { "name": "justifySelf", "locked": "Shared component" }
+            { "name": "justifySelf", "locked": "Shared component" },
+            { "name": "data-nox-name", "locked": "Shared component" }
           ]
         },
         {
@@ -1609,7 +1615,8 @@
             { "name": "shrink", "locked": "Shared component" },
             { "name": "basis", "locked": "Shared component" },
             { "name": "alignSelf", "locked": "Shared component" },
-            { "name": "justifySelf", "locked": "Shared component" }
+            { "name": "justifySelf", "locked": "Shared component" },
+            { "name": "data-nox-name", "locked": "Shared component" }
           ]
         },
         {
@@ -1736,6 +1743,10 @@
             { "name": "radius", "locked": "Shared component" },
             { "name": "paddingX", "locked": "Shared component" },
             { "name": "paddingY", "locked": "Shared component" },
+            { "name": "paddingTop", "locked": "Shared component" },
+            { "name": "paddingRight", "locked": "Shared component" },
+            { "name": "paddingBottom", "locked": "Shared component" },
+            { "name": "paddingLeft", "locked": "Shared component" },
             { "name": "background", "locked": "Shared component" },
             { "name": "border", "locked": "Shared component" },
             { "name": "color", "locked": "Shared component" },
@@ -1749,7 +1760,8 @@
             { "name": "basis", "locked": "Shared component" },
             { "name": "alignSelf", "locked": "Shared component" },
             { "name": "justifySelf", "locked": "Shared component" },
-            { "name": "below", "locked": "Shared component" }
+            { "name": "below", "locked": "Shared component" },
+            { "name": "data-nox-name", "locked": "Shared component" }
           ]
         },
         {
@@ -1781,7 +1793,8 @@
             { "name": "shrink", "locked": "Shared component" },
             { "name": "basis", "locked": "Shared component" },
             { "name": "alignSelf", "locked": "Shared component" },
-            { "name": "justifySelf", "locked": "Shared component" }
+            { "name": "justifySelf", "locked": "Shared component" },
+            { "name": "data-nox-name", "locked": "Shared component" }
           ]
         },
         {
@@ -1813,7 +1826,8 @@
             { "name": "shrink", "locked": "Shared component" },
             { "name": "basis", "locked": "Shared component" },
             { "name": "alignSelf", "locked": "Shared component" },
-            { "name": "justifySelf", "locked": "Shared component" }
+            { "name": "justifySelf", "locked": "Shared component" },
+            { "name": "data-nox-name", "locked": "Shared component" }
           ]
         },
         {
@@ -1856,6 +1870,10 @@
             { "name": "radius", "locked": "Shared component" },
             { "name": "paddingX", "locked": "Shared component" },
             { "name": "paddingY", "locked": "Shared component" },
+            { "name": "paddingTop", "locked": "Shared component" },
+            { "name": "paddingRight", "locked": "Shared component" },
+            { "name": "paddingBottom", "locked": "Shared component" },
+            { "name": "paddingLeft", "locked": "Shared component" },
             { "name": "background", "locked": "Shared component" },
             { "name": "border", "locked": "Shared component" },
             { "name": "color", "locked": "Shared component" },
@@ -1869,7 +1887,8 @@
             { "name": "basis", "locked": "Shared component" },
             { "name": "alignSelf", "locked": "Shared component" },
             { "name": "justifySelf", "locked": "Shared component" },
-            { "name": "below", "locked": "Shared component" }
+            { "name": "below", "locked": "Shared component" },
+            { "name": "data-nox-name", "locked": "Shared component" }
           ]
         },
         {
@@ -1901,7 +1920,8 @@
             { "name": "shrink", "locked": "Shared component" },
             { "name": "basis", "locked": "Shared component" },
             { "name": "alignSelf", "locked": "Shared component" },
-            { "name": "justifySelf", "locked": "Shared component" }
+            { "name": "justifySelf", "locked": "Shared component" },
+            { "name": "data-nox-name", "locked": "Shared component" }
           ]
         },
         {
@@ -1933,7 +1953,8 @@
             { "name": "shrink", "locked": "Shared component" },
             { "name": "basis", "locked": "Shared component" },
             { "name": "alignSelf", "locked": "Shared component" },
-            { "name": "justifySelf", "locked": "Shared component" }
+            { "name": "justifySelf", "locked": "Shared component" },
+            { "name": "data-nox-name", "locked": "Shared component" }
           ]
         },
         {
@@ -1983,7 +2004,8 @@
             { "name": "shrink", "locked": "Shared component" },
             { "name": "basis", "locked": "Shared component" },
             { "name": "alignSelf", "locked": "Shared component" },
-            { "name": "justifySelf", "locked": "Shared component" }
+            { "name": "justifySelf", "locked": "Shared component" },
+            { "name": "data-nox-name", "locked": "Shared component" }
           ]
         },
         {
@@ -2008,6 +2030,10 @@
             { "name": "radius", "locked": "Shared component" },
             { "name": "paddingX", "locked": "Shared component" },
             { "name": "paddingY", "locked": "Shared component" },
+            { "name": "paddingTop", "locked": "Shared component" },
+            { "name": "paddingRight", "locked": "Shared component" },
+            { "name": "paddingBottom", "locked": "Shared component" },
+            { "name": "paddingLeft", "locked": "Shared component" },
             { "name": "background", "locked": "Shared component" },
             { "name": "border", "locked": "Shared component" },
             { "name": "color", "locked": "Shared component" },
@@ -2021,7 +2047,8 @@
             { "name": "basis", "locked": "Shared component" },
             { "name": "alignSelf", "locked": "Shared component" },
             { "name": "justifySelf", "locked": "Shared component" },
-            { "name": "below", "locked": "Shared component" }
+            { "name": "below", "locked": "Shared component" },
+            { "name": "data-nox-name", "locked": "Shared component" }
           ]
         }
       ]
@@ -2061,7 +2088,8 @@
             { "name": "shrink", "locked": "Shared component" },
             { "name": "basis", "locked": "Shared component" },
             { "name": "alignSelf", "locked": "Shared component" },
-            { "name": "justifySelf", "locked": "Shared component" }
+            { "name": "justifySelf", "locked": "Shared component" },
+            { "name": "data-nox-name", "locked": "Shared component" }
           ]
         }
       ]
@@ -2101,7 +2129,8 @@
             { "name": "shrink", "locked": "Shared component" },
             { "name": "basis", "locked": "Shared component" },
             { "name": "alignSelf", "locked": "Shared component" },
-            { "name": "justifySelf", "locked": "Shared component" }
+            { "name": "justifySelf", "locked": "Shared component" },
+            { "name": "data-nox-name", "locked": "Shared component" }
           ]
         }
       ]
@@ -2134,6 +2163,10 @@
             { "name": "radius", "locked": "Shared component" },
             { "name": "paddingX", "locked": "Shared component" },
             { "name": "paddingY", "locked": "Shared component" },
+            { "name": "paddingTop", "locked": "Shared component" },
+            { "name": "paddingRight", "locked": "Shared component" },
+            { "name": "paddingBottom", "locked": "Shared component" },
+            { "name": "paddingLeft", "locked": "Shared component" },
             { "name": "background", "locked": "Shared component" },
             { "name": "border", "locked": "Shared component" },
             { "name": "color", "locked": "Shared component" },
@@ -2147,7 +2180,8 @@
             { "name": "basis", "locked": "Shared component" },
             { "name": "alignSelf", "locked": "Shared component" },
             { "name": "justifySelf", "locked": "Shared component" },
-            { "name": "below", "locked": "Shared component" }
+            { "name": "below", "locked": "Shared component" },
+            { "name": "data-nox-name", "locked": "Shared component" }
           ]
         }
       ]
@@ -2180,6 +2214,10 @@
             { "name": "radius", "locked": "Shared component" },
             { "name": "paddingX", "locked": "Shared component" },
             { "name": "paddingY", "locked": "Shared component" },
+            { "name": "paddingTop", "locked": "Shared component" },
+            { "name": "paddingRight", "locked": "Shared component" },
+            { "name": "paddingBottom", "locked": "Shared component" },
+            { "name": "paddingLeft", "locked": "Shared component" },
             { "name": "background", "locked": "Shared component" },
             { "name": "border", "locked": "Shared component" },
             { "name": "color", "locked": "Shared component" },
@@ -2193,7 +2231,8 @@
             { "name": "basis", "locked": "Shared component" },
             { "name": "alignSelf", "locked": "Shared component" },
             { "name": "justifySelf", "locked": "Shared component" },
-            { "name": "below", "locked": "Shared component" }
+            { "name": "below", "locked": "Shared component" },
+            { "name": "data-nox-name", "locked": "Shared component" }
           ]
         },
         {
@@ -2225,7 +2264,8 @@
             { "name": "shrink", "locked": "Shared component" },
             { "name": "basis", "locked": "Shared component" },
             { "name": "alignSelf", "locked": "Shared component" },
-            { "name": "justifySelf", "locked": "Shared component" }
+            { "name": "justifySelf", "locked": "Shared component" },
+            { "name": "data-nox-name", "locked": "Shared component" }
           ]
         },
         {
@@ -2257,7 +2297,8 @@
             { "name": "shrink", "locked": "Shared component" },
             { "name": "basis", "locked": "Shared component" },
             { "name": "alignSelf", "locked": "Shared component" },
-            { "name": "justifySelf", "locked": "Shared component" }
+            { "name": "justifySelf", "locked": "Shared component" },
+            { "name": "data-nox-name", "locked": "Shared component" }
           ]
         },
         {
@@ -2359,7 +2400,8 @@
             { "name": "shrink", "locked": "Shared component" },
             { "name": "basis", "locked": "Shared component" },
             { "name": "alignSelf", "locked": "Shared component" },
-            { "name": "justifySelf", "locked": "Shared component" }
+            { "name": "justifySelf", "locked": "Shared component" },
+            { "name": "data-nox-name", "locked": "Shared component" }
           ]
         },
         {
@@ -2473,7 +2515,8 @@
             { "name": "shrink", "locked": "Shared component" },
             { "name": "basis", "locked": "Shared component" },
             { "name": "alignSelf", "locked": "Shared component" },
-            { "name": "justifySelf", "locked": "Shared component" }
+            { "name": "justifySelf", "locked": "Shared component" },
+            { "name": "data-nox-name", "locked": "Shared component" }
           ]
         }
       ]
@@ -2513,7 +2556,8 @@
             { "name": "shrink", "locked": "Shared component" },
             { "name": "basis", "locked": "Shared component" },
             { "name": "alignSelf", "locked": "Shared component" },
-            { "name": "justifySelf", "locked": "Shared component" }
+            { "name": "justifySelf", "locked": "Shared component" },
+            { "name": "data-nox-name", "locked": "Shared component" }
           ]
         }
       ]
@@ -2556,6 +2600,10 @@
             { "name": "radius", "locked": "Shared expression" },
             { "name": "paddingX", "locked": "Shared expression" },
             { "name": "paddingY", "locked": "Shared expression" },
+            { "name": "paddingTop", "locked": "Shared expression" },
+            { "name": "paddingRight", "locked": "Shared expression" },
+            { "name": "paddingBottom", "locked": "Shared expression" },
+            { "name": "paddingLeft", "locked": "Shared expression" },
             { "name": "background", "locked": "Shared expression" },
             { "name": "border", "locked": "Shared expression" },
             { "name": "color", "locked": "Shared expression" },
@@ -2569,7 +2617,8 @@
             { "name": "basis", "locked": "Shared expression" },
             { "name": "alignSelf", "locked": "Shared expression" },
             { "name": "justifySelf", "locked": "Shared expression" },
-            { "name": "below", "locked": "Shared expression" }
+            { "name": "below", "locked": "Shared expression" },
+            { "name": "data-nox-name", "locked": "Shared expression" }
           ]
         },
         {
@@ -2601,7 +2650,8 @@
             { "name": "shrink", "locked": "Shared expression" },
             { "name": "basis", "locked": "Shared expression" },
             { "name": "alignSelf", "locked": "Shared expression" },
-            { "name": "justifySelf", "locked": "Shared expression" }
+            { "name": "justifySelf", "locked": "Shared expression" },
+            { "name": "data-nox-name", "locked": "Shared expression" }
           ]
         }
       ]
@@ -2663,7 +2713,8 @@
             { "name": "shrink", "locked": "Shared expression" },
             { "name": "basis", "locked": "Shared expression" },
             { "name": "alignSelf", "locked": "Shared expression" },
-            { "name": "justifySelf", "locked": "Shared expression" }
+            { "name": "justifySelf", "locked": "Shared expression" },
+            { "name": "data-nox-name", "locked": "Shared expression" }
           ]
         }
       ]
@@ -2963,7 +3014,8 @@
             { "name": "shrink", "locked": "Spread props" },
             { "name": "basis", "locked": "Spread props" },
             { "name": "alignSelf", "locked": "Spread props" },
-            { "name": "justifySelf", "locked": "Spread props" }
+            { "name": "justifySelf", "locked": "Spread props" },
+            { "name": "data-nox-name", "locked": "Spread props" }
           ]
         }
       ]
@@ -2982,22 +3034,22 @@
   {
     "name": "preview: marks aliases and self-closing elements",
     "source": "import { Section as S, Spacer, Divider } from \"@lesomnus/nox\";\nexport default () => <S\n  id='a'\n><Spacer/><Divider vertical /></S>;\n",
-    "expectPreview": "import { Section as S, Spacer, Divider } from \"@lesomnus/nox\";\nexport default () => <S data-nox-node=\"n0\"\n  id='a'\n><Spacer data-nox-node=\"n1\"/><Divider data-nox-node=\"n2\" vertical /></S>;\n\nexport const __nox={\"revision\":\"fbf4bb0fd1d0409ec1b653133716fa8ea73d86b3c7ee32a9da267e9a2f44ee59\",\"layers\":[{\"id\":\"n0\",\"name\":\"Section\",\"container\":true,\"line\":2,\"start\":84,\"end\":130,\"depth\":0,\"opening\":\"<S\\n  id='a'\\n>\",\"fields\":[{\"kind\":\"text\",\"name\":\"aria-label\"},{\"kind\":\"choice\",\"options\":[\"section\",\"button\"],\"default\":\"section\",\"name\":\"as\"},{\"kind\":\"boolean\",\"default\":false,\"name\":\"disabled\"}]},{\"id\":\"n1\",\"name\":\"Spacer\",\"container\":false,\"line\":4,\"start\":97,\"end\":106,\"depth\":1,\"index\":0,\"opening\":\"<Spacer/>\",\"fields\":[],\"reorderGroup\":\"n0\"},{\"id\":\"n2\",\"name\":\"Divider\",\"container\":false,\"line\":4,\"start\":106,\"end\":126,\"depth\":1,\"index\":1,\"opening\":\"<Divider vertical />\",\"fields\":[{\"kind\":\"boolean\",\"default\":false,\"name\":\"vertical\",\"value\":true},{\"kind\":\"boolean\",\"default\":false,\"name\":\"decorative\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"color\"}],\"reorderGroup\":\"n0\"}],\"file\":\"screen.tsx\"};\n"
+    "expectPreview": "import { Section as S, Spacer, Divider } from \"@lesomnus/nox\";\nexport default () => <S data-nox-node=\"n0\"\n  id='a'\n><Spacer data-nox-node=\"n1\"/><Divider data-nox-node=\"n2\" vertical /></S>;\n\nexport const __nox={\"revision\":\"fbf4bb0fd1d0409ec1b653133716fa8ea73d86b3c7ee32a9da267e9a2f44ee59\",\"layers\":[{\"id\":\"n0\",\"name\":\"Section\",\"container\":true,\"line\":2,\"start\":84,\"end\":130,\"depth\":0,\"opening\":\"<S\\n  id='a'\\n>\",\"fields\":[{\"kind\":\"text\",\"name\":\"aria-label\"},{\"kind\":\"choice\",\"options\":[\"section\",\"button\"],\"default\":\"section\",\"name\":\"as\"},{\"kind\":\"boolean\",\"default\":false,\"name\":\"disabled\"},{\"kind\":\"text\",\"name\":\"data-nox-name\"}]},{\"id\":\"n1\",\"name\":\"Spacer\",\"container\":false,\"line\":4,\"start\":97,\"end\":106,\"depth\":1,\"index\":0,\"opening\":\"<Spacer/>\",\"fields\":[{\"kind\":\"text\",\"name\":\"data-nox-name\"}],\"reorderGroup\":\"n0\"},{\"id\":\"n2\",\"name\":\"Divider\",\"container\":false,\"line\":4,\"start\":106,\"end\":126,\"depth\":1,\"index\":1,\"opening\":\"<Divider vertical />\",\"fields\":[{\"kind\":\"boolean\",\"default\":false,\"name\":\"vertical\",\"value\":true},{\"kind\":\"boolean\",\"default\":false,\"name\":\"decorative\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"color\"},{\"kind\":\"text\",\"name\":\"data-nox-name\"}],\"reorderGroup\":\"n0\"}],\"file\":\"screen.tsx\"};\n"
   },
   {
     "name": "preview: marks after type arguments",
     "source": "import { Grid, GridItem } from \"@lesomnus/nox\";\nexport default () => <Grid<number> columns={2}><GridItem<string>/></Grid>;\n",
-    "expectPreview": "import { Grid, GridItem } from \"@lesomnus/nox\";\nexport default () => <Grid<number> data-nox-node=\"n0\" columns={2}><GridItem<string> data-nox-node=\"n1\"/></Grid>;\n\nexport const __nox={\"revision\":\"9e37c3922913cf0e78382311de43196fcdeb011d5d7d46ae8d79225e9917114f\",\"layers\":[{\"id\":\"n0\",\"name\":\"Grid\",\"container\":true,\"line\":2,\"start\":69,\"end\":121,\"depth\":0,\"opening\":\"<Grid<number> columns={2}>\",\"fields\":[{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"default\":1,\"tracks\":true,\"responsive\":true,\"name\":\"columns\",\"value\":2},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"responsive\":true,\"name\":\"gap\"},{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"tracks\":true,\"responsive\":true,\"name\":\"rows\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"responsive\":true,\"name\":\"rowGap\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"responsive\":true,\"name\":\"columnGap\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\",\"baseline\"],\"responsive\":true,\"name\":\"align\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\"],\"responsive\":true,\"name\":\"justify\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"width\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"height\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"padding\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"tokens\":\"radius\",\"name\":\"radius\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingX\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingY\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"background\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"border\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"color\"},{\"kind\":\"choice\",\"options\":[\"visible\",\"hidden\",\"clip\",\"auto\",\"scroll\"],\"name\":\"overflow\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minHeight\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxHeight\"},{\"kind\":\"number\",\"unit\":\"ratio\",\"name\":\"grow\"},{\"kind\":\"number\",\"unit\":\"ratio\",\"name\":\"shrink\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"basis\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\",\"baseline\"],\"name\":\"alignSelf\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\"],\"name\":\"justifySelf\"},{\"kind\":\"breakpoints\",\"fields\":{\"columns\":{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"default\":1,\"tracks\":true,\"responsive\":true},\"gap\":{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"responsive\":true},\"rows\":{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"tracks\":true,\"responsive\":true},\"rowGap\":{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"responsive\":true},\"columnGap\":{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"responsive\":true},\"align\":{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\",\"baseline\"],\"responsive\":true},\"justify\":{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\"],\"responsive\":true}},\"name\":\"below\"}]},{\"id\":\"n1\",\"name\":\"GridItem\",\"container\":false,\"line\":2,\"start\":95,\"end\":114,\"depth\":1,\"index\":0,\"opening\":\"<GridItem<string>/>\",\"fields\":[{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"default\":1,\"name\":\"span\"},{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"default\":1,\"name\":\"rowSpan\"},{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"name\":\"column\"},{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"name\":\"row\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"width\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"height\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"padding\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"tokens\":\"radius\",\"name\":\"radius\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingX\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingY\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"background\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"border\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"color\"},{\"kind\":\"choice\",\"options\":[\"visible\",\"hidden\",\"clip\",\"auto\",\"scroll\"],\"name\":\"overflow\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minHeight\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxHeight\"},{\"kind\":\"number\",\"unit\":\"ratio\",\"name\":\"grow\"},{\"kind\":\"number\",\"unit\":\"ratio\",\"name\":\"shrink\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"basis\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\",\"baseline\"],\"name\":\"alignSelf\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\"],\"name\":\"justifySelf\"}]}],\"file\":\"screen.tsx\"};\n"
+    "expectPreview": "import { Grid, GridItem } from \"@lesomnus/nox\";\nexport default () => <Grid<number> data-nox-node=\"n0\" columns={2}><GridItem<string> data-nox-node=\"n1\"/></Grid>;\n\nexport const __nox={\"revision\":\"9e37c3922913cf0e78382311de43196fcdeb011d5d7d46ae8d79225e9917114f\",\"layers\":[{\"id\":\"n0\",\"name\":\"Grid\",\"container\":true,\"line\":2,\"start\":69,\"end\":121,\"depth\":0,\"opening\":\"<Grid<number> columns={2}>\",\"fields\":[{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"default\":1,\"tracks\":true,\"responsive\":true,\"name\":\"columns\",\"value\":2},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"responsive\":true,\"name\":\"gap\"},{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"tracks\":true,\"responsive\":true,\"name\":\"rows\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"responsive\":true,\"name\":\"rowGap\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"responsive\":true,\"name\":\"columnGap\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\",\"baseline\"],\"responsive\":true,\"name\":\"align\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\"],\"responsive\":true,\"name\":\"justify\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"width\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"height\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"padding\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"tokens\":\"radius\",\"name\":\"radius\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingX\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingY\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingTop\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingRight\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingBottom\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingLeft\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"background\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"border\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"color\"},{\"kind\":\"choice\",\"options\":[\"visible\",\"hidden\",\"clip\",\"auto\",\"scroll\"],\"name\":\"overflow\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minHeight\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxHeight\"},{\"kind\":\"number\",\"unit\":\"ratio\",\"name\":\"grow\"},{\"kind\":\"number\",\"unit\":\"ratio\",\"name\":\"shrink\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"basis\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\",\"baseline\"],\"name\":\"alignSelf\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\"],\"name\":\"justifySelf\"},{\"kind\":\"breakpoints\",\"fields\":{\"columns\":{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"default\":1,\"tracks\":true,\"responsive\":true},\"gap\":{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"responsive\":true},\"rows\":{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"tracks\":true,\"responsive\":true},\"rowGap\":{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"responsive\":true},\"columnGap\":{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"responsive\":true},\"align\":{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\",\"baseline\"],\"responsive\":true},\"justify\":{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\"],\"responsive\":true}},\"name\":\"below\"},{\"kind\":\"text\",\"name\":\"data-nox-name\"}]},{\"id\":\"n1\",\"name\":\"GridItem\",\"container\":false,\"line\":2,\"start\":95,\"end\":114,\"depth\":1,\"index\":0,\"opening\":\"<GridItem<string>/>\",\"fields\":[{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"default\":1,\"name\":\"span\"},{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"default\":1,\"name\":\"rowSpan\"},{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"name\":\"column\"},{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"name\":\"row\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"width\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"height\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"padding\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"tokens\":\"radius\",\"name\":\"radius\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingX\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingY\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingTop\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingRight\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingBottom\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingLeft\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"background\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"border\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"color\"},{\"kind\":\"choice\",\"options\":[\"visible\",\"hidden\",\"clip\",\"auto\",\"scroll\"],\"name\":\"overflow\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minHeight\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxHeight\"},{\"kind\":\"number\",\"unit\":\"ratio\",\"name\":\"grow\"},{\"kind\":\"number\",\"unit\":\"ratio\",\"name\":\"shrink\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"basis\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\",\"baseline\"],\"name\":\"alignSelf\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\"],\"name\":\"justifySelf\"},{\"kind\":\"text\",\"name\":\"data-nox-name\"}]}],\"file\":\"screen.tsx\"};\n"
   },
   {
     "name": "preview: marks namespace members",
     "source": "import * as N from \"@lesomnus/nox\";\nexport default () => <N.Section><N.Spacer /></N.Section>;",
-    "expectPreview": "import * as N from \"@lesomnus/nox\";\nexport default () => <N.Section data-nox-node=\"n0\"><N.Spacer data-nox-node=\"n1\" /></N.Section>;\nexport const __nox={\"revision\":\"77be95119709270b1881fcb6fa84ab3813f394097f075253166254162328ab8a\",\"layers\":[{\"id\":\"n0\",\"name\":\"Section\",\"container\":true,\"line\":2,\"start\":57,\"end\":92,\"depth\":0,\"opening\":\"<N.Section>\",\"fields\":[{\"kind\":\"text\",\"name\":\"aria-label\"},{\"kind\":\"choice\",\"options\":[\"section\",\"button\"],\"default\":\"section\",\"name\":\"as\"},{\"kind\":\"boolean\",\"default\":false,\"name\":\"disabled\"}]},{\"id\":\"n1\",\"name\":\"Spacer\",\"container\":false,\"line\":2,\"start\":68,\"end\":80,\"depth\":1,\"index\":0,\"opening\":\"<N.Spacer />\",\"fields\":[]}],\"file\":\"screen.tsx\"};\n"
+    "expectPreview": "import * as N from \"@lesomnus/nox\";\nexport default () => <N.Section data-nox-node=\"n0\"><N.Spacer data-nox-node=\"n1\" /></N.Section>;\nexport const __nox={\"revision\":\"77be95119709270b1881fcb6fa84ab3813f394097f075253166254162328ab8a\",\"layers\":[{\"id\":\"n0\",\"name\":\"Section\",\"container\":true,\"line\":2,\"start\":57,\"end\":92,\"depth\":0,\"opening\":\"<N.Section>\",\"fields\":[{\"kind\":\"text\",\"name\":\"aria-label\"},{\"kind\":\"choice\",\"options\":[\"section\",\"button\"],\"default\":\"section\",\"name\":\"as\"},{\"kind\":\"boolean\",\"default\":false,\"name\":\"disabled\"},{\"kind\":\"text\",\"name\":\"data-nox-name\"}]},{\"id\":\"n1\",\"name\":\"Spacer\",\"container\":false,\"line\":2,\"start\":68,\"end\":80,\"depth\":1,\"index\":0,\"opening\":\"<N.Spacer />\",\"fields\":[{\"kind\":\"text\",\"name\":\"data-nox-name\"}]}],\"file\":\"screen.tsx\"};\n"
   },
   {
     "name": "preview: Korean, emoji and escapes",
     "source": "import { Section, Text } from \"@lesomnus/nox\";\nexport default () => <Section aria-label=\"프로필 🧑‍🎨\"><Text>{\"안녕 \\\"👋\\\"\"}</Text></Section>;\n",
-    "expectPreview": "import { Section, Text } from \"@lesomnus/nox\";\nexport default () => <Section data-nox-node=\"n0\" aria-label=\"프로필 🧑‍🎨\"><Text data-nox-node=\"n1\">{\"안녕 \\\"👋\\\"\"}</Text></Section>;\n\nexport const __nox={\"revision\":\"fb50d8b6ce533611f52cbb50e0a1d504222d9e04100b09af2fcb241e2fce8ad8\",\"layers\":[{\"id\":\"n0\",\"name\":\"Section\",\"container\":true,\"line\":2,\"start\":68,\"end\":136,\"depth\":0,\"opening\":\"<Section aria-label=\\\"프로필 🧑‍🎨\\\">\",\"fields\":[{\"kind\":\"text\",\"name\":\"aria-label\",\"value\":\"프로필 🧑‍🎨\"},{\"kind\":\"choice\",\"options\":[\"section\",\"button\"],\"default\":\"section\",\"name\":\"as\"},{\"kind\":\"boolean\",\"default\":false,\"name\":\"disabled\"}]},{\"id\":\"n1\",\"name\":\"Text\",\"container\":true,\"line\":2,\"start\":100,\"end\":126,\"depth\":1,\"index\":0,\"opening\":\"<Text>\",\"fields\":[{\"kind\":\"text\",\"name\":\"content\",\"value\":\"안녕 \\\"👋\\\"\"},{\"kind\":\"choice\",\"options\":[\"body\",\"title\",\"heading\",\"subheading\",\"muted\",\"caption\",\"mono\"],\"default\":\"body\",\"name\":\"variant\"},{\"kind\":\"boolean\",\"default\":false,\"name\":\"truncate\"},{\"kind\":\"choice\",\"options\":[\"span\",\"p\",\"div\",\"strong\",\"em\",\"small\",\"code\",\"h1\",\"h2\",\"h3\",\"h4\",\"h5\",\"h6\"],\"default\":\"span\",\"name\":\"as\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"color\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"tokens\":\"fontSize\",\"name\":\"size\"},{\"kind\":\"choice\",\"options\":[\"regular\",\"medium\",\"semibold\",\"bold\"],\"name\":\"weight\"},{\"kind\":\"choice\",\"options\":[\"sans\",\"mono\"],\"tokens\":\"font\",\"name\":\"font\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\"],\"name\":\"align\"},{\"kind\":\"choice\",\"options\":[\"wrap\",\"nowrap\",\"balance\",\"pretty\"],\"name\":\"wrap\"},{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"name\":\"lines\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"width\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"height\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minHeight\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxHeight\"},{\"kind\":\"number\",\"unit\":\"ratio\",\"name\":\"grow\"},{\"kind\":\"number\",\"unit\":\"ratio\",\"name\":\"shrink\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"basis\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\",\"baseline\"],\"name\":\"alignSelf\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\"],\"name\":\"justifySelf\"}]}],\"file\":\"screen.tsx\"};\n"
+    "expectPreview": "import { Section, Text } from \"@lesomnus/nox\";\nexport default () => <Section data-nox-node=\"n0\" aria-label=\"프로필 🧑‍🎨\"><Text data-nox-node=\"n1\">{\"안녕 \\\"👋\\\"\"}</Text></Section>;\n\nexport const __nox={\"revision\":\"fb50d8b6ce533611f52cbb50e0a1d504222d9e04100b09af2fcb241e2fce8ad8\",\"layers\":[{\"id\":\"n0\",\"name\":\"Section\",\"container\":true,\"line\":2,\"start\":68,\"end\":136,\"depth\":0,\"opening\":\"<Section aria-label=\\\"프로필 🧑‍🎨\\\">\",\"fields\":[{\"kind\":\"text\",\"name\":\"aria-label\",\"value\":\"프로필 🧑‍🎨\"},{\"kind\":\"choice\",\"options\":[\"section\",\"button\"],\"default\":\"section\",\"name\":\"as\"},{\"kind\":\"boolean\",\"default\":false,\"name\":\"disabled\"},{\"kind\":\"text\",\"name\":\"data-nox-name\"}]},{\"id\":\"n1\",\"name\":\"Text\",\"container\":true,\"line\":2,\"start\":100,\"end\":126,\"depth\":1,\"index\":0,\"opening\":\"<Text>\",\"fields\":[{\"kind\":\"text\",\"name\":\"content\",\"value\":\"안녕 \\\"👋\\\"\"},{\"kind\":\"choice\",\"options\":[\"body\",\"title\",\"heading\",\"subheading\",\"muted\",\"caption\",\"mono\"],\"default\":\"body\",\"name\":\"variant\"},{\"kind\":\"boolean\",\"default\":false,\"name\":\"truncate\"},{\"kind\":\"choice\",\"options\":[\"span\",\"p\",\"div\",\"strong\",\"em\",\"small\",\"code\",\"h1\",\"h2\",\"h3\",\"h4\",\"h5\",\"h6\"],\"default\":\"span\",\"name\":\"as\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"color\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"tokens\":\"fontSize\",\"name\":\"size\"},{\"kind\":\"choice\",\"options\":[\"regular\",\"medium\",\"semibold\",\"bold\"],\"name\":\"weight\"},{\"kind\":\"choice\",\"options\":[\"sans\",\"mono\"],\"tokens\":\"font\",\"name\":\"font\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\"],\"name\":\"align\"},{\"kind\":\"choice\",\"options\":[\"wrap\",\"nowrap\",\"balance\",\"pretty\"],\"name\":\"wrap\"},{\"kind\":\"number\",\"unit\":\"count\",\"min\":1,\"name\":\"lines\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"width\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"height\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minHeight\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxHeight\"},{\"kind\":\"number\",\"unit\":\"ratio\",\"name\":\"grow\"},{\"kind\":\"number\",\"unit\":\"ratio\",\"name\":\"shrink\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"basis\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\",\"baseline\"],\"name\":\"alignSelf\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\"],\"name\":\"justifySelf\"},{\"kind\":\"text\",\"name\":\"data-nox-name\"}]}],\"file\":\"screen.tsx\"};\n"
   },
   {
     "name": "preview: a file with a syntax error is not marked",
@@ -3007,7 +3059,7 @@
   {
     "name": "preview: numbers use the JavaScript notation",
     "source": "import { Box } from \"@lesomnus/nox\";\nexport default () => <Box width={1e21} height={0.5} radius={1e-7} padding={8.0} />;\n",
-    "expectPreview": "import { Box } from \"@lesomnus/nox\";\nexport default () => <Box data-nox-node=\"n0\" width={1e21} height={0.5} radius={1e-7} padding={8.0} />;\n\nexport const __nox={\"revision\":\"35d2aa75738122e94921a544778e0371873eee77c258ac5baebfb550324454be\",\"layers\":[{\"id\":\"n0\",\"name\":\"Box\",\"container\":false,\"line\":2,\"start\":58,\"end\":119,\"depth\":0,\"opening\":\"<Box width={1e21} height={0.5} radius={1e-7} padding={8.0} />\",\"fields\":[{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"width\",\"value\":1e+21},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"height\",\"value\":0.5},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"padding\",\"value\":8},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"tokens\":\"radius\",\"name\":\"radius\",\"value\":1e-7},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingX\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingY\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"background\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"border\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"color\"},{\"kind\":\"choice\",\"options\":[\"visible\",\"hidden\",\"clip\",\"auto\",\"scroll\"],\"name\":\"overflow\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minHeight\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxHeight\"},{\"kind\":\"number\",\"unit\":\"ratio\",\"name\":\"grow\"},{\"kind\":\"number\",\"unit\":\"ratio\",\"name\":\"shrink\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"basis\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\",\"baseline\"],\"name\":\"alignSelf\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\"],\"name\":\"justifySelf\"}]}],\"file\":\"screen.tsx\"};\n"
+    "expectPreview": "import { Box } from \"@lesomnus/nox\";\nexport default () => <Box data-nox-node=\"n0\" width={1e21} height={0.5} radius={1e-7} padding={8.0} />;\n\nexport const __nox={\"revision\":\"35d2aa75738122e94921a544778e0371873eee77c258ac5baebfb550324454be\",\"layers\":[{\"id\":\"n0\",\"name\":\"Box\",\"container\":false,\"line\":2,\"start\":58,\"end\":119,\"depth\":0,\"opening\":\"<Box width={1e21} height={0.5} radius={1e-7} padding={8.0} />\",\"fields\":[{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"width\",\"value\":1e+21},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"keywords\":[\"fill\",\"hug\"],\"name\":\"height\",\"value\":0.5},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"padding\",\"value\":8},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"tokens\":\"radius\",\"name\":\"radius\",\"value\":1e-7},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingX\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingY\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingTop\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingRight\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingBottom\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"paddingLeft\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"background\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"border\"},{\"kind\":\"color\",\"tokens\":\"color\",\"css\":true,\"name\":\"color\"},{\"kind\":\"choice\",\"options\":[\"visible\",\"hidden\",\"clip\",\"auto\",\"scroll\"],\"name\":\"overflow\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxWidth\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"minHeight\"},{\"kind\":\"number\",\"unit\":\"px\",\"css\":true,\"name\":\"maxHeight\"},{\"kind\":\"number\",\"unit\":\"ratio\",\"name\":\"grow\"},{\"kind\":\"number\",\"unit\":\"ratio\",\"name\":\"shrink\"},{\"kind\":\"space\",\"unit\":\"px\",\"tokens\":\"space\",\"css\":true,\"name\":\"basis\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\",\"baseline\"],\"name\":\"alignSelf\"},{\"kind\":\"choice\",\"options\":[\"start\",\"center\",\"end\",\"stretch\"],\"name\":\"justifySelf\"},{\"kind\":\"text\",\"name\":\"data-nox-name\"}]}],\"file\":\"screen.tsx\"};\n"
   },
   {
     "name": "batch: no commands",
@@ -3639,6 +3691,10 @@
             { "name": "radius", "locked": "Shared expression" },
             { "name": "paddingX", "locked": "Shared expression" },
             { "name": "paddingY", "locked": "Shared expression" },
+            { "name": "paddingTop", "locked": "Shared expression" },
+            { "name": "paddingRight", "locked": "Shared expression" },
+            { "name": "paddingBottom", "locked": "Shared expression" },
+            { "name": "paddingLeft", "locked": "Shared expression" },
             { "name": "background", "locked": "Shared expression" },
             { "name": "border", "locked": "Shared expression" },
             { "name": "color", "locked": "Shared expression" },
@@ -3652,7 +3708,8 @@
             { "name": "basis", "locked": "Shared expression" },
             { "name": "alignSelf", "locked": "Shared expression" },
             { "name": "justifySelf", "locked": "Shared expression" },
-            { "name": "below", "locked": "Shared expression" }
+            { "name": "below", "locked": "Shared expression" },
+            { "name": "data-nox-name", "locked": "Shared expression" }
           ]
         },
         {
@@ -3684,7 +3741,8 @@
             { "name": "shrink", "locked": "Shared expression" },
             { "name": "basis", "locked": "Shared expression" },
             { "name": "alignSelf", "locked": "Shared expression" },
-            { "name": "justifySelf", "locked": "Shared expression" }
+            { "name": "justifySelf", "locked": "Shared expression" },
+            { "name": "data-nox-name", "locked": "Shared expression" }
           ]
         }
       ]
@@ -5028,5 +5086,193 @@
     "source": "import { Box, Divider, Stack } from \"@lesomnus/nox\";\nexport default () => <Stack><Divider></Divider></Stack>;\n",
     "command": { "type": "paste", "id": "n1", "source": "<Box />" },
     "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "a side of the padding is set beside the others",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "paddingTop",
+      "value": "lg"
+    },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4} paddingTop=\"lg\"><Box data-nox-name=\"Hero\">x</Box></Stack>;\n"
+    }
+  },
+  {
+    "name": "a side of the padding goes away",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n",
+    "command": { "type": "unset", "id": "n0", "name": "paddingLeft" },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\"><Box data-nox-name=\"Hero\">x</Box></Stack>;\n"
+    }
+  },
+  {
+    "name": "padding is simplified in one step",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n",
+    "commands": [
+      { "type": "unset", "id": "n0", "name": "paddingLeft" },
+      { "type": "set", "id": "n0", "name": "padding", "value": 4 }
+    ],
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding={4}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "a layer gets a name",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "data-nox-name",
+      "value": "Card \"main\" & <more> 한글 🎨"
+    },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4} data-nox-name={\"Card \\\"main\\\" & <more> 한글 🎨\"}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n"
+    }
+  },
+  {
+    "name": "a layer gets another name",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n",
+    "command": {
+      "type": "set",
+      "id": "n1",
+      "name": "data-nox-name",
+      "value": "Header"
+    },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box data-nox-name=\"Header\">x</Box></Stack>;\n"
+    }
+  },
+  {
+    "name": "a layer loses its name",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n",
+    "command": { "type": "unset", "id": "n1", "name": "data-nox-name" },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box>x</Box></Stack>;\n"
+    }
+  },
+  {
+    "name": "a layer keeps its name as another component",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n",
+    "command": { "type": "retag", "id": "n1", "name": "Stack" },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Stack data-nox-name=\"Hero\">x</Stack></Stack>;\n"
+    }
+  },
+  {
+    "name": "a copy of a named layer has the same name",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n",
+    "command": { "type": "duplicate", "id": "n1" },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box data-nox-name=\"Hero\">x</Box><Box data-nox-name=\"Hero\">x</Box></Stack>;\n"
+    }
+  },
+  {
+    "name": "names are in the model unless code decides",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default (p) => <Stack data-nox-name=\"List\">{[1].map((i) => <Text data-nox-name=\"Row\">{i}</Text>)}<Box {...p} data-nox-name=\"A\" /><Box data-nox-name={p.name} /></Stack>;\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "container": true,
+          "line": 2,
+          "start": 72,
+          "end": 224,
+          "depth": 0,
+          "fields": [{ "name": "data-nox-name", "value": "List" }]
+        },
+        {
+          "id": "n1",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "start": 116,
+          "end": 152,
+          "depth": 1,
+          "fields": [
+            { "name": "variant", "locked": "Shared expression" },
+            { "name": "truncate", "locked": "Shared expression" },
+            { "name": "as", "locked": "Shared expression" },
+            { "name": "color", "locked": "Shared expression" },
+            { "name": "size", "locked": "Shared expression" },
+            { "name": "weight", "locked": "Shared expression" },
+            { "name": "font", "locked": "Shared expression" },
+            { "name": "align", "locked": "Shared expression" },
+            { "name": "wrap", "locked": "Shared expression" },
+            { "name": "lines", "locked": "Shared expression" },
+            { "name": "width", "locked": "Shared expression" },
+            { "name": "height", "locked": "Shared expression" },
+            { "name": "minWidth", "locked": "Shared expression" },
+            { "name": "maxWidth", "locked": "Shared expression" },
+            { "name": "minHeight", "locked": "Shared expression" },
+            { "name": "maxHeight", "locked": "Shared expression" },
+            { "name": "grow", "locked": "Shared expression" },
+            { "name": "shrink", "locked": "Shared expression" },
+            { "name": "basis", "locked": "Shared expression" },
+            { "name": "alignSelf", "locked": "Shared expression" },
+            { "name": "justifySelf", "locked": "Shared expression" },
+            {
+              "name": "data-nox-name",
+              "value": "Row",
+              "locked": "Shared expression"
+            }
+          ]
+        },
+        {
+          "id": "n2",
+          "name": "Box",
+          "container": false,
+          "line": 2,
+          "start": 154,
+          "end": 186,
+          "depth": 1,
+          "index": 0,
+          "fields": [
+            { "name": "width", "locked": "Spread props" },
+            { "name": "height", "locked": "Spread props" },
+            { "name": "padding", "locked": "Spread props" },
+            { "name": "radius", "locked": "Spread props" },
+            { "name": "paddingX", "locked": "Spread props" },
+            { "name": "paddingY", "locked": "Spread props" },
+            { "name": "paddingTop", "locked": "Spread props" },
+            { "name": "paddingRight", "locked": "Spread props" },
+            { "name": "paddingBottom", "locked": "Spread props" },
+            { "name": "paddingLeft", "locked": "Spread props" },
+            { "name": "background", "locked": "Spread props" },
+            { "name": "border", "locked": "Spread props" },
+            { "name": "color", "locked": "Spread props" },
+            { "name": "overflow", "locked": "Spread props" },
+            { "name": "minWidth", "locked": "Spread props" },
+            { "name": "maxWidth", "locked": "Spread props" },
+            { "name": "minHeight", "locked": "Spread props" },
+            { "name": "maxHeight", "locked": "Spread props" },
+            { "name": "grow", "locked": "Spread props" },
+            { "name": "shrink", "locked": "Spread props" },
+            { "name": "basis", "locked": "Spread props" },
+            { "name": "alignSelf", "locked": "Spread props" },
+            { "name": "justifySelf", "locked": "Spread props" },
+            { "name": "data-nox-name", "value": "A", "locked": "Spread props" }
+          ]
+        },
+        {
+          "id": "n3",
+          "name": "Box",
+          "container": false,
+          "line": 2,
+          "start": 186,
+          "end": 216,
+          "depth": 1,
+          "index": 1,
+          "fields": [{ "name": "data-nox-name", "locked": "{p.name}" }]
+        }
+      ]
+    }
   }
 ]
