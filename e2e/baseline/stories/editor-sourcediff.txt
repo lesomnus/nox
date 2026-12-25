@@ -1,0 +1,14 @@
+s0 box-sizing: border-box; margin-top: 104px; margin-right: 202px; margin-bottom: 104px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s2 position: relative; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden; flex-grow: 1; flex-basis: 0%
+s3 display: grid; position: absolute; z-index: 1; pointer-events: none; margin-top: 0px; margin-bottom: 0px; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; background-color: rgb(20, 20, 20); color: rgb(160, 160, 160); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; line-height: 17.6px; align-items: center; justify-items: center
+s4 font-family: "Geist Variable", system-ui, sans-serif
+
+# editor-sourcediff--long-paragraph
+div 202 104 572 512 s0
+  div 218 120 540 480 s1
+    div 218 120 540 480 s1
+      div 218 120 540 480 s2
+        div 218 120 540 480 s1
+        p 218 120 540 480 s3
+div 976 360 0 0 s4

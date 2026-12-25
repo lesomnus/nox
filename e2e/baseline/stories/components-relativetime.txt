@@ -1,0 +1,44 @@
+s0 box-sizing: border-box; margin-top: 334.2px; margin-right: 202px; margin-bottom: 334.2px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s2 color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px
+s3 font-family: "Geist Variable", system-ui, sans-serif
+s4 box-sizing: border-box; margin-top: 239.42px; margin-right: 202px; margin-bottom: 239.42px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s5 display: grid; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 12px; column-gap: 12px
+s6 display: block; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px
+
+# components-relativetime--default
+div 202 334.2 572 51.6 s0
+  div 218 350.2 540 19.6 s1
+    time 218 350.2 91 18 s2
+div 976 360 0 0 s3
+
+# components-relativetime--compact
+div 202 334.2 572 51.6 s0
+  div 218 350.2 540 19.6 s1
+    time 218 350.2 48 18 s2
+div 976 360 0 0 s3
+
+# components-relativetime--future
+div 202 334.2 572 51.6 s0
+  div 218 350.2 540 19.6 s1
+    time 218 350.2 31 18 s2
+div 976 360 0 0 s3
+
+# components-relativetime--korean
+div 202 334.2 572 51.6 s0
+  div 218 350.2 540 19.6 s1
+    time 218 350.2 28 18 s2
+div 976 360 0 0 s3
+
+# components-relativetime--units
+div 202 239.4 572 241.2 s4
+  div 218 255.4 540 209.2 s1
+    div 218 255.4 540 209.2 s5
+      time 218 255.4 540 19.6 s6
+      time 218 287 540 19.6 s6
+      time 218 318.6 540 19.6 s6
+      time 218 350.2 540 19.6 s6
+      time 218 381.8 540 19.6 s6
+      time 218 413.4 540 19.6 s6
+      time 218 445 540 19.6 s6
+div 976 360 0 0 s3

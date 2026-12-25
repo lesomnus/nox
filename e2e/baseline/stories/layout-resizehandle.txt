@@ -1,0 +1,16 @@
+s0 box-sizing: border-box; margin-top: 224px; margin-right: 202px; margin-bottom: 224px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s2 display: grid; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s3 padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; background-color: rgb(27, 27, 27); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden
+s4 position: relative; cursor: col-resize; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-shrink: 0; flex-basis: 5px
+s5 padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; background-color: rgb(20, 20, 20); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden
+s6 font-family: "Geist Variable", system-ui, sans-serif
+
+# layout-resizehandle--horizontal
+div 202 224 572 272 s0
+  div 218 240 540 240 s1
+    div 218 240 700 240 s2
+      div 218 240 240 240 s3
+      div 458 240 5 240 s4
+      div 463 240 455 240 s5
+div 976 360 0 0 s6

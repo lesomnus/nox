@@ -1,0 +1,142 @@
+s0 font-family: "Geist Variable", system-ui, sans-serif
+s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s2 padding-top: 8px; padding-right: 8px; padding-bottom: 8px; padding-left: 8px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s3 display: flex; position: relative; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden
+s4 display: flex; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden
+s5 display: flex; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden; flex-direction: column; flex-grow: 0.5; flex-basis: 0%
+s6 display: flex; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden; flex-direction: column
+s7 box-sizing: border-box; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; background-color: rgb(27, 27, 27); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s8 position: relative; cursor: col-resize; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-shrink: 0; flex-basis: 5px
+s9 position: relative; cursor: row-resize; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-shrink: 0; flex-basis: 5px
+s10 position: absolute; z-index: 1; cursor: move; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s11 display: flex; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden; flex-direction: column; flex-grow: 0.35; flex-basis: 0%
+s12 display: flex; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden; flex-direction: column; flex-grow: 0.65; flex-basis: 0%
+
+# layout-splitlayout--nested
+div 0 0 1280 520 s0
+  div 0 0 540 520 s1
+    div 0 0 540 520 s2
+      div 8 8 524 504 s3
+        div 8 8 524 504 s4
+          div 8 8 259.5 504 s5
+            div 8 8 259.5 504 s6
+              div 8 8 259.5 504 s7
+          div 267.5 8 5 504 s8
+          div 272.5 8 259.5 504 s5
+            div 272.5 8 259.5 504 s6
+              div 272.5 8 259.5 249.5 s5
+                div 272.5 8 259.5 249.5 s6
+                  div 272.5 8 259.5 249.5 s7
+              div 272.5 257.5 259.5 5 s9
+              div 272.5 262.5 259.5 249.5 s5
+                div 272.5 262.5 259.5 249.5 s6
+                  div 272.5 262.5 259.5 249.5 s7
+        div 262.5 252.5 15 15 s10
+div 0 520 1280 0 s0
+
+# layout-splitlayout--transposed
+div 0 0 1280 520 s0
+  div 0 0 540 520 s1
+    div 0 0 540 520 s2
+      div 8 8 524 504 s3
+        div 8 8 524 504 s6
+          div 8 8 524 249.5 s5
+            div 8 8 524 249.5 s6
+              div 8 8 524 249.5 s7
+          div 8 257.5 524 5 s9
+          div 8 262.5 524 249.5 s5
+            div 8 262.5 524 249.5 s4
+              div 8 262.5 259.5 249.5 s5
+                div 8 262.5 259.5 249.5 s6
+                  div 8 262.5 259.5 249.5 s7
+              div 267.5 262.5 5 249.5 s8
+              div 272.5 262.5 259.5 249.5 s5
+                div 272.5 262.5 259.5 249.5 s6
+                  div 272.5 262.5 259.5 249.5 s7
+        div 262.5 252.5 15 15 s10
+div 0 520 1280 0 s0
+
+# layout-splitlayout--crossing
+div 0 0 1280 520 s0
+  div 0 0 540 520 s1
+    div 0 0 540 520 s2
+      div 8 8 524 504 s3
+        div 8 8 524 504 s4
+          div 8 8 259.5 504 s5
+            div 8 8 259.5 504 s6
+              div 8 8 259.5 249.5 s5
+                div 8 8 259.5 249.5 s6
+                  div 8 8 259.5 249.5 s7
+              div 8 257.5 259.5 5 s9
+              div 8 262.5 259.5 249.5 s5
+                div 8 262.5 259.5 249.5 s6
+                  div 8 262.5 259.5 249.5 s7
+          div 267.5 8 5 504 s8
+          div 272.5 8 259.5 504 s5
+            div 272.5 8 259.5 504 s6
+              div 272.5 8 259.5 249.5 s5
+                div 272.5 8 259.5 249.5 s6
+                  div 272.5 8 259.5 249.5 s7
+              div 272.5 257.5 259.5 5 s9
+              div 272.5 262.5 259.5 249.5 s5
+                div 272.5 262.5 259.5 249.5 s6
+                  div 272.5 262.5 259.5 249.5 s7
+        div 262.5 252.5 15 15 s10
+div 0 520 1280 0 s0
+
+# layout-splitlayout--transposed-crossing
+div 0 0 1280 520 s0
+  div 0 0 540 520 s1
+    div 0 0 540 520 s2
+      div 8 8 524 504 s3
+        div 8 8 524 504 s6
+          div 8 8 524 249.5 s5
+            div 8 8 524 249.5 s4
+              div 8 8 259.5 249.5 s5
+                div 8 8 259.5 249.5 s6
+                  div 8 8 259.5 249.5 s7
+              div 267.5 8 5 249.5 s8
+              div 272.5 8 259.5 249.5 s5
+                div 272.5 8 259.5 249.5 s6
+                  div 272.5 8 259.5 249.5 s7
+          div 8 257.5 524 5 s9
+          div 8 262.5 524 249.5 s5
+            div 8 262.5 524 249.5 s4
+              div 8 262.5 259.5 249.5 s5
+                div 8 262.5 259.5 249.5 s6
+                  div 8 262.5 259.5 249.5 s7
+              div 267.5 262.5 5 249.5 s8
+              div 272.5 262.5 259.5 249.5 s5
+                div 272.5 262.5 259.5 249.5 s6
+                  div 272.5 262.5 259.5 249.5 s7
+        div 262.5 252.5 15 15 s10
+div 0 520 1280 0 s0
+
+# layout-splitlayout--offset-junctions
+div 0 0 1280 520 s0
+  div 0 0 540 520 s1
+    div 0 0 540 520 s2
+      div 8 8 524 504 s3
+        div 8 8 524 504 s4
+          div 8 8 259.5 504 s5
+            div 8 8 259.5 504 s6
+              div 8 8 259.5 174.6 s11
+                div 8 8 259.5 174.6 s6
+                  div 8 8 259.5 174.6 s7
+              div 8 182.6 259.5 5 s9
+              div 8 187.6 259.5 324.3 s12
+                div 8 187.6 259.5 324.3 s6
+                  div 8 187.6 259.5 324.3 s7
+          div 267.5 8 5 504 s8
+          div 272.5 8 259.5 504 s5
+            div 272.5 8 259.5 504 s6
+              div 272.5 8 259.5 324.3 s12
+                div 272.5 8 259.5 324.3 s6
+                  div 272.5 8 259.5 324.3 s7
+              div 272.5 332.3 259.5 5 s9
+              div 272.5 337.3 259.5 174.6 s11
+                div 272.5 337.3 259.5 174.6 s6
+                  div 272.5 337.3 259.5 174.6 s7
+        div 262.5 177.6 15 15 s10
+        div 262.5 327.3 15 15 s10
+div 0 520 1280 0 s0
