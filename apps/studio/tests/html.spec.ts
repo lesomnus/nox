@@ -83,8 +83,8 @@ test("inline styles use the controls of the inspector", async ({
   await width.fill("200");
   await width.press("Enter");
   const styled = now.replace(
-    'className="title big"',
-    'className="title big" style={{ width: 200 }}',
+    '<h1 className="title big">Orders</h1>',
+    '<h1 className="title big" style={{ width: 200 }}>\n        Orders\n      </h1>',
   );
   await studio.saved(styled);
   await page.getByRole("button", { name: "Reset Width" }).click();

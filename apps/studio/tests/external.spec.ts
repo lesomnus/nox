@@ -251,7 +251,7 @@ test("the editing flow keeps data, session and event code", async ({
   await undo();
 
   // A new component joins the import of the file, in its style.
-  await layer(studio, "Account").click();
+  await layer(studio, /^Text\s*Account/).click();
   await page.keyboard.press("/");
   await page.getByRole("combobox", { name: "Find a component" }).fill("divid");
   await page.keyboard.press("Enter");
@@ -407,6 +407,7 @@ test("the app's own components have an inspector and a place in the palette", as
   await expect(
     page.getByRole("region", { name: "Cards" }).getByRole("button"),
   ).toHaveText(["Card", "Loud card"]);
+  await page.getByRole("tab", { name: "Layers" }).click();
   await studio.selectLayer(0);
   await page.getByRole("tab", { name: "Components" }).click();
   await page.getByRole("button", { name: "Insert Plan badge" }).click();
@@ -421,9 +422,8 @@ test("the app's own components have an inspector and a place in the palette", as
   await expect(studio.screen().locator(".badge")).toHaveText("Team · 1 seat");
   // It is selected. The configuration hides one of its properties.
   await expect(studio.field("seats")).toBeVisible();
-  await expect(
-    page.getByRole("complementary", { name: "Properties" }),
-  ).not.toContainText("Trial");
+  await expect(page.locator(".inspector")).toContainText("Plan");
+  await expect(page.locator(".inspector")).not.toContainText("Trial");
   await studio.field("seats").fill("3");
   await studio.field("seats").press("Enter");
   await expect
@@ -504,6 +504,7 @@ test("another version of Nox is offered as it is, and the difference is explaine
     let stop = await show();
     await expect(insert("Button")).toBeVisible();
     await expect(insert("Split layout")).toHaveCount(0);
+    await page.getByRole("tab", { name: "Layers" }).click();
     await page
       .getByRole("treeitem")
       .filter({ hasText: /^Text/ })
