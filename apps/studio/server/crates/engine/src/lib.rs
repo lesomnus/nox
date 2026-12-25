@@ -21,7 +21,7 @@ pub use catalog::{Catalog, CatalogError, Component, Field, Preset};
 pub use code::{
     Allow, BatchError, ByteRange, ChangeKind, ChangeSummary, CodeAction, CodeCommand, CodeError,
     EditCommand, Edited, ImportRef, Outline, RangeHandle, RangeKind, Scope, Symbol, SymbolChange,
-    SymbolKind, Target, edit_batch, edit_code, outline, ranges, replace,
+    SymbolKind, Target, edit_batch, edit_code, outline, ranges, replace, summarize,
 };
 pub use document::revision;
 pub use error::EditError;

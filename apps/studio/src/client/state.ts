@@ -1,9 +1,11 @@
 import type {
   Draft,
+  ExecutionPolicy,
   History,
   Lease,
   Recovery,
   Report,
+  Selection,
   ServerDocument,
   ServerMessage,
   Session,
@@ -23,11 +25,16 @@ export type ServerState = {
   tasks: TaskWithDrafts[];
   history: History;
   diagnostics: Report[];
+  /** What people have selected, by session. */
+  selections: Record<string, Selection>;
+  policy: { execution: ExecutionPolicy };
   recovery: Recovery | null;
 };
 
 export const isActive = (task: Task) =>
-  task.state === "editing" || task.state === "previewed";
+  task.state === "editing" ||
+  task.state === "previewed" ||
+  task.state === "submitted";
 
 const by = <T, K extends string>(items: T[], key: (item: T) => K) =>
   Object.fromEntries(items.map((item) => [key(item), item])) as Record<K, T>;
@@ -45,6 +52,9 @@ function load(epoch: string, seq: number, state: Snapshot): ServerState {
     sessions: by(state.sessions, (s) => s.id),
     documents: by(state.documents, (d) => d.id),
     leases: by(state.leases, (l) => l.document),
+    selections: Object.fromEntries(
+      state.selections.map((s) => [s.session, s.selection]),
+    ),
   };
 }
 
@@ -87,6 +97,7 @@ export function reduce(
       return {
         ...next,
         sessions: without(state.sessions, message.data.session),
+        selections: without(state.selections, message.data.session),
       };
     case "document.opened":
     case "document.changed": {
@@ -119,11 +130,11 @@ export function reduce(
     case "task.changed":
       return { ...next, tasks: withTask(state.tasks, message.data.task) };
     case "task.draft": {
-      const { task: id, step, drafts } = message.data;
+      const { task: id, drafts, ...rest } = message.data;
       const changed = drafts.map((d) => ({
         ...d,
         // A task starts from the content on disk and ends when that changes.
-        baseRevision: state.documents[d.document]?.revision,
+        baseRevision: d.baseRevision ?? state.documents[d.document]?.revision,
       }));
       return {
         ...next,
@@ -132,8 +143,7 @@ export function reduce(
             ? task
             : {
                 ...task,
-                step,
-                state: "editing",
+                ...rest,
                 drafts: [
                   ...task.drafts.filter(
                     (d) => !changed.some((c) => c.document === d.document),
@@ -142,6 +152,15 @@ export function reduce(
                 ],
               },
         ),
+      };
+    }
+    case "selection.changed": {
+      const { session, selection } = message.data;
+      return {
+        ...next,
+        selections: selection
+          ? { ...state.selections, [session]: selection }
+          : without(state.selections, session),
       };
     }
     case "history.changed":
@@ -171,7 +190,10 @@ export type Working = {
   source: string;
   task?: TaskWithDrafts;
 };
-/** The draft of the open task on a document, or else its content on disk. */
+/**
+ * The draft of the open task on a document, or else its content on disk. Of a draft that may not
+ * run yet, this is the last version that may.
+ */
 export function working(state: ServerState, id: string): Working | undefined {
   const document = state.documents[id];
   if (!document) return undefined;
@@ -182,6 +204,6 @@ export function working(state: ServerState, id: string): Working | undefined {
     draft &&
     (draft.baseRevision === document.revision ||
       draft.revision === document.revision);
-  const { revision, source } = current ? draft : document;
+  const { revision, source } = current ? (draft.preview ?? draft) : document;
   return { revision, source, task };
 }

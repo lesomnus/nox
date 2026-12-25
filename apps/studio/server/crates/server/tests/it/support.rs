@@ -8,9 +8,11 @@ use std::time::Duration;
 use futures_util::StreamExt;
 use nox_studio_server::clock::Clock;
 use nox_studio_server::disk::{Disk, RealDisk};
-use nox_studio_server::engine_api::{DesignCommand, EditError, Engine, Model, Scalar};
+use nox_studio_server::engine_api::{
+    Action, BatchError, EditCommand, EditError, Edited, Engine, Model, Scalar, Scope, ScopeTarget,
+};
 use nox_studio_server::http::{Access, serve};
-use nox_studio_server::studio::{Settings, Studio};
+use nox_studio_server::studio::{ExecutionPolicy, Settings, Studio};
 use nox_studio_server::tsx::TsxEngine;
 use nox_studio_server::workspace::revision;
 use serde_json::{Value, json};
@@ -50,6 +52,51 @@ fn locate(source: &str, id: &str) -> Result<usize, EditError> {
     }
 }
 
+fn change(source: &str, action: &Action) -> Result<String, EditError> {
+    match action {
+        Action::Set { id, value, .. } => {
+            let at = locate(source, id)?;
+            let value = match value {
+                Scalar::Text(text) if text == "panic" => panic!("engine bug"),
+                Scalar::Text(text) => text.clone(),
+                Scalar::Number(number) => number.to_string(),
+                Scalar::Boolean(flag) => flag.to_string(),
+            };
+            Ok(source[..at].to_owned() + &value + &source[at + id.len()..])
+        }
+        Action::Insert { id, name, .. } => {
+            let end = locate(source, id)? + id.len();
+            Ok(source[..end].to_owned() + name + &source[end..])
+        }
+        Action::Move { id, to } => {
+            let (a, b) = (locate(source, id)?, locate(source, to)?);
+            if a + id.len() > b {
+                return Err(EditError::new("Only forward moves are supported."));
+            }
+            Ok(source[..a].to_owned()
+                + to
+                + &source[a + id.len()..b]
+                + id
+                + &source[b + to.len()..])
+        }
+        _ => Err(EditError::new("This engine only sets, inserts and moves.")),
+    }
+}
+
+/// The name of the last `function` before the node.
+fn component(source: &str, action: &Action) -> Result<String, EditError> {
+    let (Action::Set { id, .. } | Action::Insert { id, .. } | Action::Move { id, .. }) = action
+    else {
+        return Err(EditError::new("Unknown command."));
+    };
+    let before = &source[..locate(source, id)?];
+    let start = before
+        .rfind("function ")
+        .ok_or_else(|| EditError::new("The node is outside every component."))?;
+    let name = before[start + "function ".len()..].split('(').next();
+    Ok(name.unwrap_or_default().to_owned())
+}
+
 impl Engine for TextEngine {
     fn inspect(&self, source: &str, file: &str) -> Model {
         Model {
@@ -59,53 +106,39 @@ impl Engine for TextEngine {
         }
     }
 
-    fn apply(&self, source: &str, command: &DesignCommand) -> Result<String, EditError> {
-        match command {
-            DesignCommand::Set { id, value, .. } => {
-                let at = locate(source, id)?;
-                let value = match value {
-                    Scalar::Text(text) if text == "panic" => panic!("engine bug"),
-                    Scalar::Text(text) => text.clone(),
-                    Scalar::Number(number) => number.to_string(),
-                    Scalar::Boolean(flag) => flag.to_string(),
+    fn edit(
+        &self,
+        source: &str,
+        _file: &str,
+        scope: &Scope,
+        commands: &[EditCommand],
+    ) -> Result<Edited, BatchError> {
+        let mut text = source.to_owned();
+        let mut renumbered = false;
+        for (index, command) in commands.iter().enumerate() {
+            let result = (|| {
+                let EditCommand::Design(command) = command else {
+                    return Err(EditError::new("This engine knows no code."));
                 };
-                Ok(source[..at].to_owned() + &value + &source[at + id.len()..])
-            }
-            DesignCommand::Insert { id, name, .. } => {
-                let end = locate(source, id)? + id.len();
-                Ok(source[..end].to_owned() + name + &source[end..])
-            }
-            DesignCommand::Move { id, to } => {
-                let (a, b) = (locate(source, id)?, locate(source, to)?);
-                if a + id.len() > b {
-                    return Err(EditError::new("Only forward moves are supported."));
+                if renumbered {
+                    return Err(EditError::new("This engine cannot follow nodes."));
                 }
-                Ok(source[..a].to_owned()
-                    + to
-                    + &source[a + id.len()..b]
-                    + id
-                    + &source[b + to.len()..])
-            }
-            _ => Err(EditError::new("This engine only edits plain text.")),
+                renumbered = !matches!(command.action, Action::Set { .. });
+                if !scope.targets.contains(&ScopeTarget::File) {
+                    let name = component(&text, &command.action)?;
+                    if !scope.targets.contains(&ScopeTarget::Component(name)) {
+                        return Err(EditError::with_code("out_of_scope", "Out of scope."));
+                    }
+                }
+                change(&text, &command.action)
+            })();
+            text = result.map_err(|error| BatchError { index, error })?;
         }
-    }
-
-    fn components(&self, source: &str, command: &DesignCommand) -> Result<Vec<String>, EditError> {
-        let (DesignCommand::Set { id, .. }
-        | DesignCommand::Insert { id, .. }
-        | DesignCommand::Move { id, .. }) = command
-        else {
-            return Err(EditError::new("This engine only edits plain text."));
-        };
-        let before = &source[..locate(source, id)?];
-        let start = before
-            .rfind("function ")
-            .ok_or_else(|| EditError::new("The node is outside every component."))?;
-        let name = before[start + "function ".len()..]
-            .split('(')
-            .next()
-            .unwrap_or_default();
-        Ok(vec![name.to_owned()])
+        Ok(Edited {
+            source: text,
+            nodes: Vec::new(),
+            summary: Default::default(),
+        })
     }
 }
 
@@ -206,8 +239,13 @@ impl Server {
 
     /// A server with the engine of the binary.
     pub async fn tsx(files: &[(&str, &str)]) -> Self {
+        Self::tsx_with(files, ExecutionPolicy::Ask).await
+    }
+
+    pub async fn tsx_with(files: &[(&str, &str)], policy: ExecutionPolicy) -> Self {
         let dir = workspace(files);
-        let settings = Settings::new(dir.path());
+        let mut settings = Settings::new(dir.path());
+        settings.execution = policy;
         let engine = Arc::new(TsxEngine::default());
         Self::run(
             dir.into(),

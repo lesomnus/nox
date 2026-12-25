@@ -69,3 +69,63 @@ The page imports the screen from `@screen`. While someone edits, that module is 
 `client.call(operation, params)` sends any operation of `PROTOCOL.md` with typed parameters and results, for example `lease.delegate`, `task.begin` for an AI session, or `history.read`. It repeats the request after a network failure. `client.state` is the live state of the whole server, with all sessions, documents, tasks and the history. `client.listen` reports every event. `await client.reached(answer.seq)` waits until `client.state` includes the effects of an answer.
 
 Outside the browser, create `new StudioClient({ url, token, label })` with the values of the server's ready line.
+
+## Building the chat and the Tasks and History panels
+
+Everything below is exported from `./client`, the hooks from `./client/react`. A task is always read from the live state, so agents in the chat and agents somebody runs elsewhere look the same.
+
+```tsx
+const state = useServerState(client); // tasks, sessions, history, selections, policy
+const { turns, running, connected } = useChat(chat);
+```
+
+### Selection
+
+Publish it whenever it changes, with the revision its node ID comes from. AI sessions read it as “this”. The result names the component, which the default scope needs. Ignore a `revision_conflict`: another selection follows.
+
+```ts
+const selection = await publishSelection(client, {
+  document: edit.document,
+  revision: screen.__nox.revision,
+  node: "n1",
+});
+await publishSelection(client, null); // nothing selected
+```
+
+### Chat panel
+
+1. `agentStatus()` once. If `available` is false, show `reason` in place of the input. Offer `external.command` and `external.config` with a copy button either way.
+2. Show the scope as chips above the input, from `defaultScope(selection)`, or `defaultScope({ document: edit.document, component: null })` without a selection. Let the person change it before sending: component or whole file, `code`, `imports`.
+3. The first message is `const chat = await startChat(client, { prompt, scope })`. Later ones are `sendMessage(chat, prompt, scope)`, only while `running` is false. Errors to expect: `lease_held` (somebody else edits the file), `review_first` (an earlier result waits; `details.task` names it), `agent_unavailable`.
+4. Render `turns`. Each has the `prompt`, the `selection` as a chip, and `parts` in order: `text` (Markdown), `tool` (one line with `title`; `state` is `running`, `done` or `failed` with `detail`) and `error`. While `running`, show a stop button that calls `cancelChat(chat)`.
+5. Below the last turn, show the card of `openTask(client, chat.getState())`, described next. `outcome` tells how a finished turn ended: `review`, `saved`, `answered` (no change), `cancelled`, `failed` or `interrupted` (Vite restarted).
+6. `listChats()` lists earlier chats, and `new Chat(client, id)` opens one. Call `chat.close()` when the panel closes.
+
+### Task card
+
+List `aiTasks(state)`. `task.by.label` is the agent and `task.summary` the request. `taskPhase(task)` decides what to show:
+
+| Phase             | Show                                                                                    | Buttons                                             |
+| ----------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `working`         | A spinner and the changes so far                                                        | Discard: `discardTask`                              |
+| `asks_scope`      | `task.expansion.reason`, and its `targets`, `operations`, `code` and `imports`          | Allow: `approveScope`. Refuse: `denyScope`          |
+| `asks_execution`  | “New code is not running yet”. The canvas shows the version before it.                  | Run it: `approveExecution`. Refuse: `denyExecution` |
+| `review`          | `task.note`, the changes, and the row above as well while `task.execution` is `pending` | Save: `commitTask`. Discard: `discardTask`          |
+| `saved` and so on | One line with the result and `task.reason`                                              | None                                                |
+
+- All helpers take `(client, task)`. Pass the task that is on the screen: an answer is for its `step`, and fails if the agent has moved on.
+- Only the session in `task.approver` can answer. Compare it with `client.session` and show the card without buttons to others.
+- `commitTask` also allows the code to run, since saved code runs. With `task.execution === "denied"` it fails; offer `approveExecution` or `discardTask`.
+- With `state.policy.execution === "never"`, hide “Run it” and say that the code runs only after saving.
+- **Changes:** `task.changes` has one entry per file. `describeChanges(change)` returns lines such as “Added ProfileCard.toggleFollow”. For a diff, `readTask(client, task.id)` returns `files` with `baseSource` and `source`.
+- **Say what allowing means.** The code runs in this page with everything the page can do. The checks tell what changed, not what it does.
+
+### Agents that run elsewhere
+
+`aiSessions(state)` lists AI sessions with their open `task`. To hand something to one without a task: `delegateTask(client, { summary, actor: session.id, scope })`. Everything after that is the task card.
+
+### History panel
+
+`state.history.entries` is oldest first. Each has `summary`, `by` (`kind` and `label`), `at`, `undone`, and `documents` with `path` and `changes`, which can be null. `describeChanges` works here too. `history.undo` and `history.redo` name the next entry in each direction. `readHistory(client, entry.id)` returns `files` with `before` and `after` for a diff. `edit.undo()` and `edit.redo()` go through the entries of the open screen, and an AI task over several files is one step.
+
+`harness.tsx` stays the smallest page. `tests/agent-chat.spec.ts` drives all of this with `NOX_STUDIO_AGENT=scripted`.

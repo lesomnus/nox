@@ -7,7 +7,39 @@ import type {
 
 /** A catalog command that edits the source. Undo and redo are operations of the server. */
 export type { EditCommand, NodeCommand };
-export type Edit = { document: string; revision: string } & EditCommand;
+/** A command of `apps/studio/server/crates/engine/CODE_API.md` that writes code. */
+export type CodeCommand =
+  | {
+      type: "replace_declaration" | "replace_body";
+      symbol: string;
+      code: string;
+    }
+  | { type: "add_function"; component: string; code: string; after?: string }
+  | { type: "add_const"; component: string; code: string; after?: string }
+  | {
+      type: "add_state";
+      component: string;
+      name: string;
+      setter?: string;
+      init?: string;
+      valueType?: string;
+    }
+  | { type: "remove_declaration"; symbol: string }
+  | {
+      type: "add_import";
+      module: string;
+      name: string;
+      alias?: string;
+      typeOnly?: boolean;
+    }
+  | { type: "remove_import"; module: string; name: string; alias?: string }
+  | { type: "set_attribute"; id: string; name: string; code: string }
+  | { type: "insert_jsx"; id: string; code: string; index?: number }
+  | { type: "replace_range"; range: string; code: string };
+export type Edit = { document: string; revision: string } & (
+  | EditCommand
+  | CodeCommand
+);
 /** What a node is called after an edit. `to` is null when it is gone. */
 export type NodeRemap = { from: string; to: string | null };
 
@@ -33,7 +65,8 @@ export type Lease = LeaseGrant & {
 };
 /** What a task may do. A `batch` needs the operations of its commands. */
 export type Operation = NodeCommand["type"];
-export const operations: Operation[] = [
+/** Design commands a task may allow, by their `type`. */
+export const OPERATIONS: Operation[] = [
   "set",
   "unset",
   "insert",
@@ -46,30 +79,70 @@ export const operations: Operation[] = [
   "duplicate",
   "remove",
 ];
-export type Target = { document: string; components?: string[] | null };
+export type CodeKind = "jsx" | "logic";
+/** One document, or named parts of it. Without any names it is the whole file. */
+export type Target = {
+  document: string;
+  components?: string[] | null;
+  /** Functions, or handlers such as `ProfileCard.toggleFollow`. */
+  functions?: string[];
+  /** Components of which only the JSX may change. */
+  jsx?: string[];
+};
+export type Permissions = {
+  targets: Target[];
+  operations: Operation[];
+  code: CodeKind[];
+  /** Modules whose imports may change. */
+  imports: string[];
+};
+export type ImportRef = {
+  module: string;
+  name: string;
+  local?: string;
+  typeOnly?: boolean;
+};
+/** What changed in a file, by symbol. */
+export type ChangeSummary = {
+  file: string;
+  symbolsChanged: { name: string; change: "added" | "modified" | "removed" }[];
+  importsAdded: ImportRef[];
+  importsRemoved: ImportRef[];
+  jsxNodesChanged: number;
+  bytesChanged: number;
+};
+export type DocumentChange = ChangeSummary & { document: string };
+/** Whether the code an AI session wrote may run in the preview. */
+export type Execution = "not_needed" | "pending" | "approved" | "denied";
+export type ExecutionPolicy = "ask" | "trusted-session" | "never";
 export type TaskState =
   | "editing"
   | "previewed"
+  | "submitted"
   | "committed"
   | "rolled_back"
   | "cancelled";
-export type Task = {
+/** Who did something. The session may be gone by now. */
+export type Author = { kind: SessionKind; label: string };
+export type Expansion = Permissions & { id: string; reason: string };
+export type Task = Permissions & {
   id: string;
   summary: string;
   actor: string;
+  by: Author;
   approver: string;
-  targets: Target[];
   attached: string[];
-  operations: Operation[];
+  /** The approver commits the result, not the actor. */
+  review: boolean;
+  /** What the actor said when it submitted the task. */
+  note: string;
   state: TaskState;
   reason: string | null;
   step: number;
-  expansion: {
-    id: string;
-    targets: Target[];
-    operations: Operation[];
-    reason: string;
-  } | null;
+  execution: Execution;
+  /** What the task did so far. */
+  changes: DocumentChange[];
+  expansion: Expansion | null;
   decisions: Record<string, boolean>;
 };
 export type Draft = {
@@ -77,6 +150,8 @@ export type Draft = {
   baseRevision?: string;
   revision: string;
   source: string;
+  /** The last version that may run, if this one may not yet. */
+  preview: { revision: string; source: string } | null;
 };
 export type DraftFile = {
   document: string;
@@ -84,15 +159,60 @@ export type DraftFile = {
   source: string;
   model: Model;
   nodes: NodeRemap[];
+  summary: ChangeSummary;
+};
+type DraftView = {
+  task: Task;
+  files: (Omit<DraftFile, "nodes" | "summary"> & {
+    path: string;
+    baseRevision: string;
+    baseSource: string;
+    summary: ChangeSummary | null;
+  })[];
+  commands: Edit[];
+};
+type Edited = { task: Task; files: DraftFile[]; applied: boolean };
+/** What a person has selected. `null` fields could not be determined. */
+export type Selection = {
+  document: string;
+  path: string;
+  revision: string;
+  node: string | null;
+  name?: string;
+  component?: string | null;
+  line?: number;
+  range?: { start: number; end: number } | null;
+};
+export type OutlineSymbol = {
+  name: string;
+  kind: string;
+  range: { start: number; end: number };
+  bindings?: string[];
+  imports?: ImportRef[];
+  children?: OutlineSymbol[];
+};
+export type RangeHandle = {
+  id: string;
+  revision: string;
+  kind: "declaration" | "statement" | "body" | "jsx" | "element" | "import";
+  symbol: string;
+  node?: string;
+  range: { start: number; end: number };
+  text: string;
 };
 export type HistoryEntry = {
   id: string;
   summary: string;
   task: string | null;
   actor: string;
+  by: Author;
   at: number;
   undone: boolean;
-  documents: { document: string; path: string }[];
+  documents: {
+    document: string;
+    path: string;
+    changes: ChangeSummary | null;
+  }[];
 };
 export type History = {
   entries: HistoryEntry[];
@@ -123,6 +243,8 @@ export type Snapshot = {
   tasks: (Task & { drafts: Draft[] })[];
   history: History;
   diagnostics: Report[];
+  selections: { session: string; selection: Selection }[];
+  policy: { execution: ExecutionPolicy };
   recovery: Recovery | null;
 };
 
@@ -139,7 +261,15 @@ export type Events = {
   "document.deleted": { document: string };
   "lease.changed": { document: string; lease: Lease | null; reason: string };
   "task.changed": { task: Task };
-  "task.draft": { task: string; step: number; drafts: Draft[] };
+  "task.draft": {
+    task: string;
+    step: number;
+    state: TaskState;
+    execution: Execution;
+    changes: DocumentChange[];
+    drafts: Draft[];
+  };
+  "selection.changed": { session: string; selection: Selection | null };
   "history.changed": { history: History };
   "preview.reported": Report;
   "recovery.finished": { files: Recovery };
@@ -188,11 +318,24 @@ export type Operations = {
       savedRevision: string;
       task: string | null;
       step: number | null;
+      /** The revision of the draft that may not run yet. The rest is the last one that may. */
+      withheld: { revision: string; execution: Execution } | null;
       source: string;
       code: string;
       model: Model;
       diagnostics: Diagnostic[];
     };
+  };
+  "document.outline": {
+    params: { document: string; task?: string };
+    result: {
+      document: string;
+      outline: { file: string; revision: string; symbols: OutlineSymbol[] };
+    };
+  };
+  "document.ranges": {
+    params: { document: string; task: string };
+    result: { document: string; revision: string; ranges: RangeHandle[] };
   };
   "document.save": {
     params: LeaseGrant & { baseRevision: string; source: string };
@@ -230,7 +373,10 @@ export type Operations = {
       summary: string;
       actor?: string;
       targets: Target[];
-      operations: Operation[];
+      operations?: Operation[];
+      code?: CodeKind[];
+      imports?: string[];
+      review?: boolean;
       leases: LeaseGrant[];
       settle?: "commit" | "rollback";
     };
@@ -238,23 +384,26 @@ export type Operations = {
   };
   "task.apply": {
     params: { task: string; edit: Edit };
-    result: { task: Task; files: DraftFile[] };
+    result: Edited;
   };
   "task.batch": {
-    params: { task: string; edits: Edit[]; fromBase?: boolean };
-    result: { task: Task; files: DraftFile[] };
-  };
-  "task.preview": {
-    params: { task: string };
-    result: {
-      task: Task;
-      files: (Omit<DraftFile, "nodes"> & {
-        path: string;
-        baseRevision: string;
-        baseSource: string;
-      })[];
-      commands: Edit[];
+    params: {
+      task: string;
+      edits: Edit[];
+      fromBase?: boolean;
+      dryRun?: boolean;
     };
+    result: Edited;
+  };
+  "task.read": { params: { task: string }; result: DraftView };
+  "task.preview": { params: { task: string }; result: DraftView };
+  "task.submit": {
+    params: { task: string; step: number; note?: string };
+    result: { task: Task };
+  };
+  "task.execution.resolve": {
+    params: { task: string; step: number; approve: boolean };
+    result: { task: Task };
   };
   "task.commit": {
     params: { task: string; step: number };
@@ -266,12 +415,19 @@ export type Operations = {
       task: string;
       targets?: Target[];
       operations?: Operation[];
+      code?: CodeKind[];
+      imports?: string[];
       reason: string;
     };
     result: { task: Task };
   };
   "task.resolve": {
-    params: { task: string; expansion: string; approve: boolean };
+    params: {
+      task: string;
+      expansion: string;
+      approve: boolean;
+      leases?: LeaseGrant[];
+    };
     result: { task: Task };
   };
   "task.attach": {
@@ -279,6 +435,12 @@ export type Operations = {
     result: { task: Task };
   };
   "preview.report": { params: Omit<Report, "session">; result: None };
+  "selection.publish": {
+    params: {
+      selection: { document: string; revision: string; node?: string } | null;
+    };
+    result: { selection: Selection | null };
+  };
   "history.undo": Travel;
   "history.redo": Travel;
   "history.read": {
@@ -291,6 +453,7 @@ export type Operations = {
           path: string;
           before: string;
           after: string;
+          changes: ChangeSummary | null;
         }[];
       };
     };

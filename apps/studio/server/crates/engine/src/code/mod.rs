@@ -83,6 +83,27 @@ impl Engine {
         result.map_err(|error| BatchError { index, error })
     }
 
+    /// See [`summarize`].
+    pub fn summarize(
+        &self,
+        before: &str,
+        after: &str,
+        file: &str,
+    ) -> Result<ChangeSummary, CodeError> {
+        with_stack(|| {
+            let read = |source| read(source).ok_or(EditError::Syntax);
+            let (old, new) = (read(before)?, read(after)?);
+            let change = difference(before, after);
+            let version = |source, syntax| Version { source, syntax };
+            Ok(verify::summary(
+                version(before, &old),
+                version(after, &new),
+                file,
+                change.range.len() + change.text.len(),
+            ))
+        })
+    }
+
     /// See [`edit_code`].
     pub fn edit_code(
         &self,
@@ -137,6 +158,11 @@ pub fn edit_batch(
     commands: &[EditCommand],
 ) -> Result<Edited, BatchError> {
     crate::DEFAULT.edit_batch(source, file, scope, commands)
+}
+
+/// What changed between two versions of a file, whoever changed it.
+pub fn summarize(before: &str, after: &str, file: &str) -> Result<ChangeSummary, CodeError> {
+    crate::DEFAULT.summarize(before, after, file)
 }
 
 /// Applies one code command.
@@ -253,6 +279,8 @@ impl<'a> Batch<'a> {
         let document = Document::new(&self.source, "", self.catalog);
         let step = document.perform(&action)?;
         if step.source == self.source {
+            // Two equal siblings can still have changed places.
+            self.tracker.follow(document.remap(&step, &document));
             return Ok(());
         }
         let syntax = read(&step.source).ok_or(CodeError::InvalidResult)?;

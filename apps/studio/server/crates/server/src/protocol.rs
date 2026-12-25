@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::engine_api::{self, DesignCommand, Diagnostic};
+use crate::engine_api::{self, Action, Diagnostic, EditCommand, leaves};
 use crate::error::Failure;
 
 #[derive(Debug, Deserialize)]
@@ -29,6 +29,10 @@ pub enum Request {
     DocumentRead(DocumentRead),
     #[serde(rename = "document.preview")]
     DocumentPreview(DocumentPreview),
+    #[serde(rename = "document.outline")]
+    DocumentOutline(DocumentOutline),
+    #[serde(rename = "document.ranges")]
+    DocumentRanges(DocumentRanges),
     #[serde(rename = "document.save")]
     DocumentSave(DocumentSave),
     #[serde(rename = "lease.acquire")]
@@ -49,6 +53,12 @@ pub enum Request {
     TaskBatch(TaskBatch),
     #[serde(rename = "task.preview")]
     TaskPreview(TaskPreview),
+    #[serde(rename = "task.read")]
+    TaskRead(TaskRead),
+    #[serde(rename = "task.submit")]
+    TaskSubmit(TaskSubmit),
+    #[serde(rename = "task.execution.resolve")]
+    TaskExecutionResolve(TaskExecutionResolve),
     #[serde(rename = "task.commit")]
     TaskCommit(TaskCommit),
     #[serde(rename = "task.rollback")]
@@ -61,6 +71,8 @@ pub enum Request {
     TaskAttach(TaskAttach),
     #[serde(rename = "preview.report")]
     PreviewReport(PreviewReport),
+    #[serde(rename = "selection.publish")]
+    SelectionPublish(SelectionPublish),
     #[serde(rename = "history.read")]
     HistoryRead(HistoryRead),
     #[serde(rename = "history.undo")]
@@ -77,6 +89,9 @@ impl Request {
             Request::StateRead(_)
                 | Request::DocumentRead(_)
                 | Request::DocumentPreview(_)
+                | Request::DocumentOutline(_)
+                | Request::DocumentRanges(_)
+                | Request::TaskRead(_)
                 | Request::HistoryRead(_)
         )
     }
@@ -118,6 +133,38 @@ pub struct DocumentPreview {
     pub document: String,
     /// Fail if the working content has another revision.
     pub revision: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DocumentOutline {
+    pub document: String,
+    /// Read the draft of this task, which only its actor and approver may do this way.
+    pub task: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DocumentRanges {
+    pub document: String,
+    pub task: String,
+}
+
+/// What a person has selected, or nothing.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SelectionPublish {
+    pub selection: Option<Selection>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Selection {
+    pub document: String,
+    /// The revision of the working content that the node ID comes from.
+    pub revision: String,
+    /// Omitted: the screen as a whole.
+    pub node: Option<String>,
 }
 
 /// Where running a document failed.
@@ -202,6 +249,7 @@ pub struct LeaseReclaim {
     pub documents: Vec<String>,
 }
 
+/// The design commands, by their `type`. None of them contains code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Operation {
@@ -218,12 +266,27 @@ pub enum Operation {
     Remove,
 }
 
+/// Kinds of code a task may write.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CodeKind {
+    /// Elements, attributes and the expressions inside of them.
+    Jsx,
+    /// State, handlers and everything else in a declaration.
+    Logic,
+}
+
+/// One document, or named parts of it. Without any names it is the whole file.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Target {
     pub document: String,
-    /// Names of top-level components. Omitted: the whole file.
+    /// Names of top-level components.
     pub components: Option<Vec<String>>,
+    /// Functions, or handlers such as `ProfileCard.toggleFollow`.
+    pub functions: Option<Vec<String>>,
+    /// Components of which only the JSX may change.
+    pub jsx: Option<Vec<String>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -233,20 +296,70 @@ pub struct TaskBegin {
     /// The session that will work on the task. Omitted: the caller.
     pub actor: Option<String>,
     pub targets: Vec<Target>,
+    #[serde(default)]
     pub operations: Vec<Operation>,
+    #[serde(default)]
+    pub code: Vec<CodeKind>,
+    /// Modules whose imports may change, by exact specifier. `*` allows every module.
+    #[serde(default)]
+    pub imports: Vec<String>,
+    /// The approver commits the result, not the actor.
+    #[serde(default)]
+    pub review: bool,
     pub leases: Vec<LeaseGrant>,
     #[serde(default)]
     pub settle: Settle,
 }
 
-/// A `Command` of the catalog with the document it is for.
+/// A design or code command with the document it is for.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Edit {
     pub document: String,
     /// The revision of the draft, before the request, that the node IDs refer to.
     pub revision: String,
     #[serde(flatten, deserialize_with = "engine_api::edit")]
-    pub command: DesignCommand,
+    pub command: EditCommand,
+}
+
+impl Edit {
+    /// The kinds of design command in this edit. Code commands have none.
+    pub fn operations(&self) -> Vec<Operation> {
+        match &self.command {
+            EditCommand::Design(command) => leaves(&command.action)
+                .into_iter()
+                .filter_map(Operation::of)
+                .collect(),
+            EditCommand::Code(_) => Vec::new(),
+        }
+    }
+
+    /// How many commands it stands for.
+    pub fn size(&self) -> usize {
+        match &self.command {
+            EditCommand::Design(command) => leaves(&command.action).len(),
+            EditCommand::Code(_) => 1,
+        }
+    }
+}
+
+impl Operation {
+    /// What a command does, or none for one that is not an edit by itself.
+    fn of(action: &Action) -> Option<Self> {
+        Some(match action {
+            Action::Set { .. } => Self::Set,
+            Action::Unset { .. } => Self::Unset,
+            Action::Insert { .. } => Self::Insert,
+            Action::Move { .. } => Self::Move,
+            Action::Reparent { .. } => Self::Reparent,
+            Action::Wrap { .. } => Self::Wrap,
+            Action::Unwrap { .. } => Self::Unwrap,
+            Action::Retag { .. } => Self::Retag,
+            Action::Paste { .. } => Self::Paste,
+            Action::Duplicate { .. } => Self::Duplicate,
+            Action::Remove { .. } => Self::Remove,
+            Action::Batch { .. } | Action::Undo | Action::Redo => return None,
+        })
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -265,12 +378,40 @@ pub struct TaskBatch {
     /// node IDs are those of the content the task started from.
     #[serde(default)]
     pub from_base: bool,
+    /// Checks the edits and tells what they would do. Nothing changes.
+    #[serde(default)]
+    pub dry_run: bool,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TaskPreview {
     pub task: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskRead {
+    pub task: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskSubmit {
+    pub task: String,
+    pub step: u64,
+    /// What the actor wants the approver to know.
+    #[serde(default)]
+    pub note: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskExecutionResolve {
+    pub task: String,
+    /// The step the answer is about.
+    pub step: u64,
+    pub approve: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -294,6 +435,10 @@ pub struct TaskExpand {
     pub targets: Vec<Target>,
     #[serde(default)]
     pub operations: Vec<Operation>,
+    #[serde(default)]
+    pub code: Vec<CodeKind>,
+    #[serde(default)]
+    pub imports: Vec<String>,
     pub reason: String,
 }
 
@@ -303,6 +448,10 @@ pub struct TaskResolve {
     pub task: String,
     pub expansion: String,
     pub approve: bool,
+    /// Leases of the approver for documents the request adds. They move to the actor and the
+    /// documents join the task in the same step.
+    #[serde(default)]
+    pub leases: Vec<LeaseGrant>,
 }
 
 #[derive(Debug, Deserialize)]

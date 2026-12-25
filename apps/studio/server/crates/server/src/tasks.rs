@@ -2,6 +2,9 @@
 //!
 //! A human session begins every task, for itself or for an AI session, and is the only one who
 //! can widen its scope. The files on disk do not change before the commit.
+//!
+//! Permission to write code is not permission to run it. Code from an AI session stays out of the
+//! working content until the execution policy or the approver lets it in. See PROTOCOL.md.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -9,16 +12,19 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::documents::{Change, check_size};
-use crate::engine_api::{DesignCommand, guarded, leaves};
+use crate::engine_api::{
+    Allow, ChangeSummary, CodeAction, EditCommand, Scope, ScopeTarget, guarded,
+};
 use crate::error::{Code, Failure, Outcome};
 use crate::history::Entry;
 use crate::leases::grants;
 use crate::preview::Working;
 use crate::protocol::{
-    Edit, LeaseGrant, Operation, SessionKind, Settle, Target, TaskAttach, TaskBatch, TaskBegin,
-    TaskCommit, TaskExpand, TaskPreview, TaskResolve, TaskRollback,
+    CodeKind, DocumentOutline, DocumentRanges, Edit, LeaseGrant, Operation, SessionKind, Settle,
+    Target, TaskAttach, TaskBatch, TaskBegin, TaskCommit, TaskExecutionResolve, TaskExpand,
+    TaskPreview, TaskRead, TaskResolve, TaskRollback, TaskSubmit,
 };
-use crate::studio::{Actor, Core};
+use crate::studio::{Actor, Core, ExecutionPolicy};
 
 /// How many finished tasks can still be looked up.
 const CLOSED_LIMIT: usize = 100;
@@ -29,9 +35,221 @@ const BATCH_LIMIT: usize = 200;
 pub enum State {
     Editing,
     Previewed,
+    /// Finished by the actor and waiting for the approver.
+    Submitted,
     Committed,
     RolledBack,
     Cancelled,
+}
+
+/// Whether the code an AI session wrote in this task may run in a preview.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Execution {
+    /// The drafts contain nothing but design edits, or a person wrote them.
+    NotNeeded,
+    Pending,
+    Approved,
+    Denied,
+}
+
+impl State {
+    fn active(self) -> bool {
+        matches!(self, State::Editing | State::Previewed | State::Submitted)
+    }
+}
+
+/// Which parts of a document a task may change.
+#[derive(Debug, Clone, Default)]
+struct Place {
+    whole: bool,
+    components: BTreeSet<String>,
+    functions: BTreeSet<String>,
+    jsx: BTreeSet<String>,
+}
+
+impl Place {
+    fn merge(&mut self, more: Place) {
+        self.whole |= more.whole;
+        self.components.extend(more.components);
+        self.functions.extend(more.functions);
+        self.jsx.extend(more.jsx);
+    }
+
+    fn view(&self, document: &str) -> Value {
+        json!({
+            "document": document,
+            "components": (!self.whole).then_some(&self.components),
+            "functions": self.functions,
+            "jsx": self.jsx,
+        })
+    }
+
+    fn targets(&self) -> Vec<ScopeTarget> {
+        if self.whole {
+            return vec![ScopeTarget::File];
+        }
+        let components = self.components.iter().cloned().map(ScopeTarget::Component);
+        let functions = self.functions.iter().cloned().map(ScopeTarget::Function);
+        let jsx = self.jsx.iter().cloned().map(ScopeTarget::Jsx);
+        components.chain(functions).chain(jsx).collect()
+    }
+}
+
+/// Everything a task may do.
+#[derive(Debug, Clone, Default)]
+struct Permissions {
+    targets: BTreeMap<String, Place>,
+    operations: BTreeSet<Operation>,
+    code: BTreeSet<CodeKind>,
+    imports: BTreeSet<String>,
+}
+
+impl Permissions {
+    fn new(
+        targets: Vec<Target>,
+        operations: Vec<Operation>,
+        code: Vec<CodeKind>,
+        imports: Vec<String>,
+    ) -> Outcome<Self> {
+        let given = targets.len();
+        let mut places = BTreeMap::new();
+        for target in targets {
+            let named = [&target.components, &target.functions, &target.jsx];
+            let whole = named.iter().all(|names| names.is_none());
+            if !whole && named.iter().all(|n| n.as_ref().is_none_or(Vec::is_empty)) {
+                return Err(invalid(
+                    "Name a component, function or jsx, or omit all three for the file.",
+                ));
+            }
+            let set = |names: Option<Vec<String>>| names.into_iter().flatten().collect();
+            let place = Place {
+                whole,
+                components: set(target.components),
+                functions: set(target.functions),
+                jsx: set(target.jsx),
+            };
+            places.insert(target.document, place);
+        }
+        if places.len() != given {
+            return Err(invalid("Name each target document only once."));
+        }
+        if imports.iter().any(String::is_empty) {
+            return Err(invalid("Name the modules whose imports may change."));
+        }
+        Ok(Self {
+            targets: places,
+            operations: operations.into_iter().collect(),
+            code: code.into_iter().collect(),
+            imports: imports.into_iter().collect(),
+        })
+    }
+
+    fn does_nothing(&self) -> bool {
+        self.operations.is_empty() && self.code.is_empty() && self.imports.is_empty()
+    }
+
+    fn merge(&mut self, more: Permissions) {
+        for (document, place) in more.targets {
+            self.targets.entry(document).or_default().merge(place);
+        }
+        self.operations.extend(more.operations);
+        self.code.extend(more.code);
+        self.imports.extend(more.imports);
+    }
+
+    fn view(&self) -> Value {
+        json!({
+            "targets": self.targets.iter().map(|(id, p)| p.view(id)).collect::<Vec<_>>(),
+            "operations": self.operations,
+            "code": self.code,
+            "imports": self.imports,
+        })
+    }
+
+    /// What the engine enforces. It has one permission for JSX, whether a design or a code command
+    /// changes it, so a batch with `design` commands only gets it from their own permission.
+    fn scope(&self, document: &str, design: bool) -> Scope {
+        let targets = self.targets.get(document).map(Place::targets);
+        Scope {
+            targets: targets.unwrap_or_default(),
+            allow: Allow {
+                jsx: design || self.code.contains(&CodeKind::Jsx),
+                logic: !design && self.code.contains(&CodeKind::Logic),
+            },
+            imports: if design {
+                Vec::new()
+            } else {
+                self.imports.iter().cloned().collect()
+            },
+        }
+    }
+
+    /// Checks the kind of a command. The engine checks what it really changes.
+    fn permit(&self, edit: &Edit) -> Outcome<()> {
+        let denied = |operation: Value| {
+            Failure::new(
+                Code::OperationDenied,
+                "The task does not allow this kind of change.",
+            )
+            .with(json!({ "operation": operation }))
+        };
+        let EditCommand::Code(command) = &edit.command else {
+            let operations = edit.operations();
+            return match operations.iter().find(|o| !self.operations.contains(o)) {
+                Some(operation) => Err(denied(json!(operation))),
+                None => Ok(()),
+            };
+        };
+        let has = |kind| self.code.contains(&kind);
+        let (allowed, needs) = match &command.action {
+            CodeAction::SetAttribute { .. } | CodeAction::InsertJsx { .. } => {
+                (has(CodeKind::Jsx), "jsx")
+            }
+            CodeAction::AddFunction { .. }
+            | CodeAction::AddState { .. }
+            | CodeAction::AddConst { .. }
+            | CodeAction::RemoveDeclaration { .. } => (has(CodeKind::Logic), "logic"),
+            // These can change either. The engine compares the result.
+            CodeAction::ReplaceDeclaration { .. } | CodeAction::ReplaceBody { .. } => {
+                (!self.code.is_empty(), "jsx or logic")
+            }
+            CodeAction::AddImport { module, .. } | CodeAction::RemoveImport { module, .. } => {
+                if self.imports.contains(module) || self.imports.contains("*") {
+                    return Ok(());
+                }
+                return Err(Failure::new(
+                    Code::ImportDenied,
+                    format!("The task may not change what is loaded from {module}."),
+                )
+                .with(json!({ "module": module })));
+            }
+            CodeAction::ReplaceRange { .. } => (
+                !self.code.is_empty() || !self.imports.is_empty(),
+                "jsx, logic or imports",
+            ),
+        };
+        if allowed {
+            Ok(())
+        } else {
+            Err(denied(json!(needs)))
+        }
+    }
+}
+
+/// The working copy of one file. It exists only while the task holds the file's lease.
+struct Draft {
+    token: u64,
+    base_revision: String,
+    base: String,
+    revision: String,
+    source: String,
+    /// The last version that may run, if this one may not.
+    shown: Option<(String, String)>,
+    /// An AI session wrote code in this version.
+    code: bool,
+    /// What changed since the base, by symbol.
+    changes: Option<ChangeSummary>,
 }
 
 impl Draft {
@@ -43,40 +261,36 @@ impl Draft {
             (&self.revision, &self.source)
         }
     }
-}
 
-impl State {
-    fn active(self) -> bool {
-        matches!(self, State::Editing | State::Previewed)
+    fn view(&self, document: &str) -> Value {
+        json!({
+            "document": document,
+            "baseRevision": self.base_revision,
+            "revision": self.revision,
+            "source": self.source,
+            "preview": self.shown.as_ref().map(|(revision, source)| json!({
+                "revision": revision,
+                "source": source,
+            })),
+        })
     }
-}
-
-/// `None` allows the whole file.
-type Components = Option<BTreeSet<String>>;
-
-/// The working copy of one file. It exists only while the task holds the file's lease.
-struct Draft {
-    token: u64,
-    base_revision: String,
-    base: String,
-    revision: String,
-    source: String,
 }
 
 struct Expansion {
     id: String,
-    targets: BTreeMap<String, Components>,
-    operations: BTreeSet<Operation>,
+    wanted: Permissions,
     reason: String,
 }
 
 pub struct Task {
     id: String,
     summary: String,
-    actor: String,
+    actor: Actor,
     approver: String,
-    targets: BTreeMap<String, Components>,
-    operations: BTreeSet<Operation>,
+    allowed: Permissions,
+    /// The approver commits the result, not the actor.
+    review: bool,
+    note: String,
     state: State,
     reason: Option<String>,
     /// Counts the changes to the drafts. A commit names the step that was previewed.
@@ -85,6 +299,10 @@ pub struct Task {
     commands: Vec<Value>,
     expansion: Option<Expansion>,
     decisions: BTreeMap<String, bool>,
+    /// The approver refused to run the code of the current drafts.
+    denied: bool,
+    /// How it ended, for a task without drafts.
+    ended: Option<(Execution, Vec<Value>)>,
 }
 
 #[derive(Default)]
@@ -136,10 +354,18 @@ impl Tasks {
         let mut active = self.all.values().filter(|t| t.state.active());
         active.find_map(|task| {
             let draft = task.drafts.get(document)?;
+            let (revision, source) = match &draft.shown {
+                Some((revision, source)) => (revision, source),
+                None => (&draft.revision, &draft.source),
+            };
             Some(Working {
-                revision: &draft.revision,
-                source: &draft.source,
+                revision,
+                source,
                 task: Some((&task.id, task.step)),
+                withheld: draft
+                    .shown
+                    .is_some()
+                    .then(|| (draft.revision.as_str(), task.execution())),
             })
         })
     }
@@ -149,7 +375,7 @@ impl Tasks {
             .values()
             .map(|task| {
                 let mut view = task.view();
-                view["drafts"] = task.changed_drafts(|_| true);
+                view["drafts"] = task.changed_drafts();
                 view
             })
             .collect()
@@ -157,98 +383,111 @@ impl Tasks {
 
     /// Whether the session works on a task that allows this document.
     pub fn targeted(&self, session: &str, document: &str) -> bool {
-        self.all
-            .values()
-            .any(|t| t.state.active() && t.actor == session && t.targets.contains_key(document))
+        self.all.values().any(|t| {
+            t.state.active() && t.actor.id == session && t.allowed.targets.contains_key(document)
+        })
     }
-}
 
-fn target_views(targets: &BTreeMap<String, Components>) -> Vec<Value> {
-    targets
-        .iter()
-        .map(|(document, components)| json!({ "document": document, "components": components }))
-        .collect()
+    /// Whether the task that holds this lease waits for its approver. The actor has nothing left
+    /// to do then, so its silence must not cost the result.
+    pub fn waiting(&self, document: &str, token: u64) -> bool {
+        self.on(document).any(|t| {
+            t.state == State::Submitted && t.drafts.get(document).is_some_and(|d| d.token == token)
+        })
+    }
+
+    fn submitted_to(&self, session: &str) -> Vec<String> {
+        let waiting = |t: &&Task| t.state == State::Submitted && t.approver == session;
+        let ids = self.all.values().filter(waiting).map(|t| t.id.clone());
+        ids.collect()
+    }
 }
 
 impl Task {
     fn view(&self) -> Value {
-        json!({
+        let mut view = json!({
             "id": self.id,
             "summary": self.summary,
-            "actor": self.actor,
+            "actor": self.actor.id,
+            // The session itself may be gone by now.
+            "by": { "kind": self.actor.kind, "label": self.actor.label },
             "approver": self.approver,
-            "targets": target_views(&self.targets),
             "attached": self.drafts.keys().collect::<Vec<_>>(),
-            "operations": self.operations,
+            "review": self.review,
+            "note": self.note,
             "state": self.state,
             "reason": self.reason,
             "step": self.step,
-            "expansion": self.expansion.as_ref().map(|e| json!({
-                "id": e.id,
-                "targets": target_views(&e.targets),
-                "operations": e.operations,
-                "reason": e.reason,
-            })),
+            "execution": self.execution(),
+            "changes": self.changes(),
+            "expansion": self.expansion.as_ref().map(|e| {
+                let mut view = e.wanted.view();
+                view["id"] = json!(e.id);
+                view["reason"] = json!(e.reason);
+                view
+            }),
             "decisions": self.decisions,
-        })
+        });
+        if let (Some(view), Value::Object(allowed)) = (view.as_object_mut(), self.allowed.view()) {
+            view.extend(allowed);
+        }
+        view
     }
 
-    fn changed_drafts(&self, wanted: impl Fn(&str) -> bool) -> Value {
+    fn execution(&self) -> Execution {
+        if let Some((execution, _)) = &self.ended {
+            return *execution;
+        }
+        if self.drafts.values().any(|d| d.shown.is_some()) {
+            if self.denied {
+                Execution::Denied
+            } else {
+                Execution::Pending
+            }
+        } else if self.drafts.values().any(|d| d.code) {
+            Execution::Approved
+        } else {
+            Execution::NotNeeded
+        }
+    }
+
+    /// What the task did so far, by file and symbol.
+    fn changes(&self) -> Vec<Value> {
+        if let Some((_, changes)) = &self.ended {
+            return changes.clone();
+        }
+        let changed = self.drafts.iter().filter_map(|(document, draft)| {
+            let mut view = json!(draft.changes.as_ref()?);
+            view["document"] = json!(document);
+            Some(view)
+        });
+        changed.collect()
+    }
+
+    /// Lets the current drafts run.
+    fn allow_execution(&mut self) {
+        self.denied = false;
+        for draft in self.drafts.values_mut() {
+            draft.shown = None;
+        }
+    }
+
+    fn changed_drafts(&self) -> Value {
         self.drafts
             .iter()
-            .filter(|(document, draft)| draft.revision != draft.base_revision && wanted(document))
-            .map(|(document, draft)| {
-                json!({
-                    "document": document,
-                    "baseRevision": draft.base_revision,
-                    "revision": draft.revision,
-                    "source": draft.source,
-                })
-            })
+            .filter(|(_, draft)| draft.revision != draft.base_revision)
+            .map(|(document, draft)| draft.view(document))
             .collect()
     }
-}
 
-/// What a command does, or none for one that is not an edit by itself.
-fn operation(command: &DesignCommand) -> Option<Operation> {
-    Some(match command {
-        DesignCommand::Set { .. } => Operation::Set,
-        DesignCommand::Unset { .. } => Operation::Unset,
-        DesignCommand::Insert { .. } => Operation::Insert,
-        DesignCommand::Move { .. } => Operation::Move,
-        DesignCommand::Reparent { .. } => Operation::Reparent,
-        DesignCommand::Wrap { .. } => Operation::Wrap,
-        DesignCommand::Unwrap { .. } => Operation::Unwrap,
-        DesignCommand::Retag { .. } => Operation::Retag,
-        DesignCommand::Paste { .. } => Operation::Paste,
-        DesignCommand::Duplicate { .. } => Operation::Duplicate,
-        DesignCommand::Remove { .. } => Operation::Remove,
-        DesignCommand::Batch { .. } | DesignCommand::Undo | DesignCommand::Redo => return None,
-    })
+    fn closed(&self) -> Failure {
+        Failure::new(Code::TaskClosed, "This task has already ended.")
+            .with(json!({ "state": self.state, "reason": self.reason }))
+    }
 }
 
 fn invalid(message: &str) -> Failure {
     Failure::new(Code::InvalidRequest, message)
-}
-
-fn scope(targets: Vec<Target>) -> Outcome<BTreeMap<String, Components>> {
-    let given = targets.len();
-    let mut map = BTreeMap::new();
-    for target in targets {
-        let components = match target.components {
-            Some(names) if names.is_empty() => {
-                return Err(invalid(
-                    "Name a component, or omit components for the file.",
-                ));
-            }
-            names => names.map(BTreeSet::from_iter),
-        };
-        map.insert(target.document, components);
-    }
-    if map.len() != given {
-        return Err(invalid("Name each target document only once."));
-    }
-    Ok(map)
 }
 
 impl Core {
@@ -256,6 +495,25 @@ impl Core {
         let view = self.tasks.get(id)?.view();
         self.emit("task.changed", json!({ "task": view.clone() }));
         Ok(json!({ "task": view }))
+    }
+
+    fn announce_drafts<'a>(&mut self, id: &str, documents: impl Iterator<Item = &'a String>) {
+        let Ok(task) = self.tasks.get(id) else {
+            return;
+        };
+        // A draft that returned to its base has to be announced too.
+        let drafts: Vec<_> = documents
+            .filter_map(|d| Some(task.drafts.get(d)?.view(d)))
+            .collect();
+        let data = json!({
+            "task": id,
+            "step": task.step,
+            "state": task.state,
+            "execution": task.execution(),
+            "changes": task.changes(),
+            "drafts": drafts,
+        });
+        self.emit("task.draft", data);
     }
 
     /// Fails while a task has a working copy of the document, since a change from elsewhere
@@ -281,16 +539,20 @@ impl Core {
         if params.summary.is_empty() || params.summary.len() > 2_000 {
             return Err(invalid("The summary must have 1 to 2000 bytes."));
         }
-        let targets = scope(params.targets)?;
-        let operations = BTreeSet::from_iter(params.operations);
-        if operations.is_empty() {
-            return Err(invalid("Allow at least one operation."));
+        let allowed = Permissions::new(
+            params.targets,
+            params.operations,
+            params.code,
+            params.imports,
+        )?;
+        if allowed.does_nothing() {
+            return Err(invalid("Allow at least one kind of change."));
         }
         let documents = grants(&params.leases)?;
-        for document in targets.keys() {
+        for document in allowed.targets.keys() {
             self.sync(document)?;
         }
-        if !documents.iter().eq(targets.keys()) {
+        if !documents.iter().eq(allowed.targets.keys()) {
             return Err(Failure::new(
                 Code::LeaseRequired,
                 "Pass the lease of every target document, and no other.",
@@ -323,13 +585,22 @@ impl Core {
             let draft = self.draft(&document)?;
             drafts.insert(document, draft);
         }
+        let actor = match self.sessions.get(&actor) {
+            Some(session) => Actor {
+                id: actor,
+                kind: session.kind,
+                label: session.label.clone(),
+            },
+            None => caller.clone(),
+        };
         let id = self.tasks.insert(|id| Task {
             id,
             summary: params.summary,
+            review: params.review && actor.id != caller.id,
             actor,
             approver: caller.id.clone(),
-            targets,
-            operations,
+            allowed,
+            note: String::new(),
             state: State::Editing,
             reason: None,
             step: 0,
@@ -337,6 +608,8 @@ impl Core {
             commands: Vec::new(),
             expansion: None,
             decisions: BTreeMap::new(),
+            denied: false,
+            ended: None,
         });
         self.announce_task(&id)
     }
@@ -354,6 +627,9 @@ impl Core {
             base: current.source.clone(),
             revision: current.revision.clone(),
             source: current.source.clone(),
+            shown: None,
+            code: false,
+            changes: None,
         })
     }
 
@@ -386,57 +662,49 @@ impl Core {
         Ok(())
     }
 
-    /// Everything that must hold before the actor touches its task: the task is open, it is the
-    /// caller's, every lease is the one the drafts were made under, and the base is current.
+    /// Everything that must hold before the caller changes a task: the task is open, the caller is
+    /// its actor or, where that is enough, its approver, every lease is the one the drafts were made under, and the base is current.
     fn guard(&mut self, caller: &Actor, id: &str) -> Outcome<()> {
+        if self.tasks.get(id)?.actor.id != caller.id {
+            return Err(Failure::new(
+                Code::Forbidden,
+                "This task belongs to another session.",
+            ));
+        }
+        self.intact(id)
+    }
+
+    fn intact(&mut self, id: &str) -> Outcome<()> {
         let documents: Vec<_> = self.tasks.get(id)?.drafts.keys().cloned().collect();
         for document in documents {
             // Discards the task if the file changed outside.
             let _ = self.sync(&document);
         }
         let task = self.tasks.get(id)?;
-        if task.actor != caller.id {
-            return Err(Failure::new(
-                Code::Forbidden,
-                "This task belongs to another session.",
-            ));
-        }
         if !task.state.active() {
-            return Err(
-                Failure::new(Code::TaskClosed, "This task has already ended.")
-                    .with(json!({ "state": task.state, "reason": task.reason })),
-            );
+            return Err(task.closed());
         }
         for (document, draft) in &task.drafts {
             let grant = LeaseGrant {
                 document: document.clone(),
                 token: draft.token,
             };
-            self.leases.check(&task.actor, &grant)?;
+            self.leases.check(&task.actor.id, &grant)?;
             self.expect(document, &draft.base_revision)?;
         }
         Ok(())
     }
 
-    /// Checks one edit against the scope and the draft it was made for.
+    /// Checks one edit against the permissions and the draft it was made for.
     fn permit(&self, task: &Task, edit: &Edit, from_base: bool) -> Outcome<()> {
+        task.allowed.permit(edit)?;
         let details = json!({ "document": edit.document });
-        for command in leaves(&edit.command) {
-            let operation = operation(command);
-            if !operation.is_some_and(|o| task.operations.contains(&o)) {
-                return Err(Failure::new(
-                    Code::OperationDenied,
-                    "The task does not allow this operation.",
-                )
-                .with(json!({ "operation": operation })));
-            }
-        }
-        let Some(components) = task.targets.get(&edit.document) else {
+        if !task.allowed.targets.contains_key(&edit.document) {
             return Err(
                 Failure::new(Code::OutOfScope, "The task does not include this document.")
                     .with(details),
             );
-        };
+        }
         let Some(draft) = task.drafts.get(&edit.document) else {
             return Err(Failure::new(
                 Code::LeaseRequired,
@@ -444,7 +712,7 @@ impl Core {
             )
             .with(details));
         };
-        let (revision, source) = draft.start(from_base);
+        let (revision, _) = draft.start(from_base);
         if revision != edit.revision {
             return Err(Failure::new(
                 Code::RevisionConflict,
@@ -452,29 +720,18 @@ impl Core {
             )
             .with(json!({ "document": edit.document, "revision": revision })));
         }
-        if let Some(allowed) = components {
-            let changed = guarded(|| self.engine.components(source, &edit.command))?
-                .map_err(|e| Failure::new(Code::OutOfScope, e.to_string()))?;
-            if changed.is_empty() || !changed.iter().all(|name| allowed.contains(name)) {
-                return Err(Failure::new(
-                    Code::OutOfScope,
-                    "The task does not include this component.",
-                )
-                .with(json!({ "document": edit.document, "components": changed })));
-            }
-        }
         Ok(())
     }
 
     /// Applies all edits or none. Every edit is checked and computed before a draft changes.
     pub(crate) fn batch(&mut self, caller: &Actor, params: TaskBatch) -> Outcome<Value> {
-        let count: usize = params.edits.iter().map(|e| leaves(&e.command).len()).sum();
+        let count: usize = params.edits.iter().map(Edit::size).sum();
         if count == 0 || count > BATCH_LIMIT {
             return Err(invalid("A batch must have 1 to 200 edits."));
         }
         self.guard(caller, &params.task)?;
         let task = self.tasks.get(&params.task)?;
-        let mut grouped: BTreeMap<&str, (Vec<usize>, Vec<DesignCommand>)> = BTreeMap::new();
+        let mut grouped: BTreeMap<&str, (Vec<usize>, Vec<EditCommand>)> = BTreeMap::new();
         for (index, edit) in params.edits.iter().enumerate() {
             self.permit(task, edit, params.from_base)
                 .map_err(|f| at(f, index))?;
@@ -482,46 +739,104 @@ impl Core {
             indices.push(index);
             commands.push(edit.command.clone());
         }
+        let is_code = |c: &EditCommand| matches!(c, EditCommand::Code(_));
         let mut results = Vec::new();
         for (document, (indices, commands)) in &grouped {
             let Some(draft) = task.drafts.get(*document) else {
                 continue;
             };
+            let code = commands.iter().any(is_code);
+            let design = commands.iter().position(|c| !is_code(c));
+            // The engine has one permission for JSX and would let the code use that of the design
+            // commands.
+            if let (true, Some(at_design)) = (code, design)
+                && !task.allowed.code.contains(&CodeKind::Jsx)
+            {
+                let failure = Failure::new(
+                    Code::OperationDenied,
+                    "This task may not change JSX with code. Send design commands in a batch of their own.",
+                );
+                return Err(at(
+                    failure.with(json!({ "operation": "jsx" })),
+                    indices[at_design],
+                ));
+            }
             let (_, start) = draft.start(params.from_base);
-            let batch =
-                guarded(|| self.engine.apply_batch(start, commands))?.map_err(|failed| {
-                    let index = indices.get(failed.index).copied().unwrap_or(indices[0]);
-                    let reason = json!({ "document": document, "reason": failed.error.code });
-                    let failure = Failure::new(Code::EditRejected, failed.error.message);
-                    at(failure.with(reason), index)
-                })?;
-            check_size(batch.source.len())?;
             let path = &self.document(document)?.relative;
-            let model = self.model(&batch.source, path)?;
-            results.push(((*document).to_owned(), batch, model));
+            let scope = task.allowed.scope(document, !code);
+            let edited =
+                guarded(|| self.engine.edit(start, path, &scope, commands))?.map_err(|failed| {
+                    let index = indices.get(failed.index).copied().unwrap_or(indices[0]);
+                    let reason = failed.error.code;
+                    let code = match reason {
+                        "out_of_scope" => Code::OutOfScope,
+                        "operation_denied" => Code::OperationDenied,
+                        "import_denied" => Code::ImportDenied,
+                        _ => Code::EditRejected,
+                    };
+                    let details = json!({ "document": document, "reason": reason });
+                    at(
+                        Failure::new(code, failed.error.message).with(details),
+                        index,
+                    )
+                })?;
+            check_size(edited.source.len())?;
+            let model = self.model(&edited.source, path)?;
+            let total = if start == draft.base {
+                Some(edited.summary.clone())
+            } else {
+                guarded(|| self.engine.summarize(&draft.base, &edited.source, path))?
+            };
+            results.push(((*document).to_owned(), code, edited, model, total));
         }
 
+        let trusted = self.settings.execution == ExecutionPolicy::TrustedSession;
+        let expires = self.ttl(None)?.saturating_add(self.clock.now());
         let mut files = Vec::new();
         let mut changed = BTreeSet::new();
+        let mut resumed = Vec::new();
         if let Some(task) = self.tasks.get_mut(&params.task) {
-            for (document, batch, model) in results {
+            let foreign = task.actor.kind == SessionKind::Ai;
+            for (document, code, edited, model, total) in results {
                 let Some(draft) = task.drafts.get_mut(&document) else {
                     continue;
                 };
-                if draft.source != batch.source {
-                    draft.revision = crate::workspace::revision(&batch.source);
-                    draft.source = batch.source;
-                    changed.insert(document.clone());
-                }
+                let revision = crate::workspace::revision(&edited.source);
                 files.push(json!({
                     "document": document,
-                    "revision": draft.revision,
-                    "source": draft.source,
+                    "revision": revision,
+                    "source": edited.source,
                     "model": model,
-                    "nodes": batch.nodes,
+                    "nodes": edited.nodes,
+                    "summary": edited.summary,
                 }));
+                if draft.source == edited.source || params.dry_run {
+                    continue;
+                }
+                // Only code that is really there counts.
+                let code = code && foreign && draft.start(params.from_base).1 != edited.source;
+                let before = std::mem::replace(&mut draft.revision, revision);
+                let before = (before, std::mem::replace(&mut draft.source, edited.source));
+                let shown = draft.shown.take();
+                let held = shown.is_some() && !params.from_base;
+                if held || (code && !trusted) {
+                    draft.shown = Some(shown.unwrap_or(before));
+                }
+                draft.code = code || (draft.code && !params.from_base);
+                draft.changes = total;
+                if code {
+                    task.denied = false;
+                }
+                changed.insert(document);
             }
             if !changed.is_empty() {
+                if task.state == State::Submitted {
+                    resumed = task
+                        .drafts
+                        .iter()
+                        .map(|(d, f)| (d.clone(), f.token))
+                        .collect();
+                }
                 task.step += 1;
                 task.state = State::Editing;
                 if params.from_base {
@@ -532,51 +847,29 @@ impl Core {
                 task.commands.extend(params.edits.iter().map(|e| json!(e)));
             }
         }
-        let task = self.tasks.get(&params.task)?;
-        let (view, step) = (task.view(), task.step);
-        if !changed.is_empty() {
-            // A draft that returned to its base has to be announced too, so list it in full.
-            let drafts: Vec<_> = files
-                .iter()
-                .filter(|f| changed.contains(f["document"].as_str().unwrap_or_default()))
-                .map(|f| {
-                    json!({
-                        "document": f["document"],
-                        "revision": f["revision"],
-                        "source": f["source"],
-                    })
-                })
-                .collect();
-            let data = json!({ "task": params.task, "step": step, "drafts": drafts });
-            self.emit("task.draft", data);
+        // The leases stood still while the task waited for its approver.
+        for (document, token) in resumed {
+            self.leases.extend(&document, token, expires);
         }
-        Ok(json!({ "task": view, "files": files }))
+        if !changed.is_empty() {
+            self.announce_drafts(&params.task, changed.iter());
+        }
+        let view = self.tasks.get(&params.task)?.view();
+        Ok(json!({ "task": view, "files": files, "applied": !params.dry_run }))
     }
 
-    /// Shows the drafts to anyone. When the actor asks, the task becomes ready to commit.
-    pub(crate) fn preview(&mut self, caller: &Actor, params: TaskPreview) -> Outcome<Value> {
-        if self.tasks.get(&params.task)?.actor == caller.id {
-            self.guard(caller, &params.task)?;
-            if let Some(task) = self.tasks.get_mut(&params.task)
-                && task.state == State::Editing
-            {
-                task.state = State::Previewed;
-                self.announce_task(&params.task)?;
-            }
-        }
-        let task = self.tasks.get(&params.task)?;
+    /// The drafts with what they are based on.
+    fn drafts_view(&self, id: &str) -> Outcome<Value> {
+        let task = self.tasks.get(id)?;
         let mut files = Vec::new();
         for (document, draft) in &task.drafts {
             let path = &self.document(document)?.relative;
-            files.push(json!({
-                "document": document,
-                "path": path,
-                "baseRevision": draft.base_revision,
-                "baseSource": draft.base,
-                "revision": draft.revision,
-                "source": draft.source,
-                "model": self.model(&draft.source, path)?,
-            }));
+            let mut file = draft.view(document);
+            file["path"] = json!(path);
+            file["baseSource"] = json!(draft.base);
+            file["model"] = self.model(&draft.source, path)?;
+            file["summary"] = json!(draft.changes);
+            files.push(file);
         }
         Ok(json!({
             "task": task.view(),
@@ -585,15 +878,216 @@ impl Core {
         }))
     }
 
-    pub(crate) fn commit(&mut self, caller: &Actor, params: TaskCommit) -> Outcome<Value> {
-        self.guard(caller, &params.task)?;
-        let task = self.tasks.get(&params.task)?;
-        if task.state != State::Previewed || task.step != params.step {
+    /// Like `preview`, but never changes the state of the task.
+    pub(crate) fn read_task(&mut self, params: &TaskRead) -> Outcome<Value> {
+        let documents: Vec<_> = self
+            .tasks
+            .get(&params.task)?
+            .drafts
+            .keys()
+            .cloned()
+            .collect();
+        for document in documents {
+            let _ = self.sync(&document);
+        }
+        self.drafts_view(&params.task)
+    }
+
+    /// The text a session may read: the draft of its task, or the working content.
+    fn readable(&mut self, caller: &Actor, document: &str, task: Option<&str>) -> Outcome<String> {
+        self.sync(document)?;
+        let Some(id) = task else {
+            return Ok(self.working(document)?.source.to_owned());
+        };
+        let task = self.tasks.get(id)?;
+        if caller.id != task.actor.id && caller.id != task.approver {
             return Err(Failure::new(
-                Code::NotPreviewed,
-                "Preview the current step before committing it.",
+                Code::Forbidden,
+                "This task belongs to other sessions.",
+            ));
+        }
+        if !task.state.active() {
+            return Err(task.closed());
+        }
+        match task.drafts.get(document) {
+            Some(draft) => Ok(draft.source.clone()),
+            None => Ok(self.working(document)?.source.to_owned()),
+        }
+    }
+
+    pub(crate) fn outline(&mut self, caller: &Actor, params: &DocumentOutline) -> Outcome<Value> {
+        let source = self.readable(caller, &params.document, params.task.as_deref())?;
+        let path = &self.document(&params.document)?.relative;
+        let outline = guarded(|| self.engine.outline(&source, path))?;
+        Ok(json!({ "document": params.document, "outline": outline }))
+    }
+
+    /// The ranges of the draft that the task may replace, each with its text.
+    pub(crate) fn ranges(&mut self, caller: &Actor, params: &DocumentRanges) -> Outcome<Value> {
+        let source = self.readable(caller, &params.document, Some(&params.task))?;
+        let scope = self
+            .tasks
+            .get(&params.task)?
+            .allowed
+            .scope(&params.document, false);
+        let found = guarded(|| self.engine.ranges(&source, &scope))?.map_err(|e| {
+            Failure::new(Code::EditRejected, e.message)
+                .with(json!({ "document": params.document, "reason": e.code }))
+        })?;
+        let ranges: Vec<_> = found
+            .into_iter()
+            .map(|handle| {
+                let text = source.get(handle.range.start..handle.range.end);
+                let mut view = json!(handle);
+                view["text"] = json!(text);
+                view
+            })
+            .collect();
+        let revision = crate::workspace::revision(&source);
+        Ok(json!({ "document": params.document, "revision": revision, "ranges": ranges }))
+    }
+
+    /// Shows the drafts to anyone. When the actor asks, the task becomes ready to commit.
+    pub(crate) fn preview(&mut self, caller: &Actor, params: TaskPreview) -> Outcome<Value> {
+        if self.tasks.get(&params.task)?.actor.id == caller.id {
+            self.guard(caller, &params.task)?;
+            if let Some(task) = self.tasks.get_mut(&params.task)
+                && task.state == State::Editing
+            {
+                task.state = State::Previewed;
+                self.announce_task(&params.task)?;
+            }
+        }
+        self.drafts_view(&params.task)
+    }
+
+    /// The actor is done. The task keeps its files until the approver decides, even if the actor
+    /// goes away meanwhile.
+    pub(crate) fn submit(&mut self, caller: &Actor, params: TaskSubmit) -> Outcome<Value> {
+        self.guard(caller, &params.task)?;
+        if params.note.len() > 8_000 {
+            return Err(invalid("The note must have at most 8000 bytes."));
+        }
+        let task = self.tasks.get(&params.task)?;
+        if task.actor.id == task.approver {
+            return Err(invalid("Commit a task of your own."));
+        }
+        if task.step != params.step {
+            return Err(
+                Failure::new(Code::NotPreviewed, "The task has moved on since this step.")
+                    .with(json!({ "step": task.step })),
+            );
+        }
+        if task.changes().is_empty() {
+            return Err(invalid("Nothing has changed. Roll the task back instead."));
+        }
+        if self.sessions.get(&task.approver).is_none() {
+            self.close(&params.task, State::Cancelled, Some("session_closed"));
+            return Err(self.tasks.get(&params.task)?.closed());
+        }
+        if let Some(task) = self.tasks.get_mut(&params.task) {
+            task.state = State::Submitted;
+            task.note = params.note;
+            // Nobody waits for the answer any more.
+            if let Some(open) = task.expansion.take() {
+                task.decisions.insert(open.id, false);
+            }
+        }
+        self.announce_task(&params.task)
+    }
+
+    /// Nobody is left to decide about these tasks.
+    pub(crate) fn abandon_submitted(&mut self, approver: &str) {
+        for id in self.tasks.submitted_to(approver) {
+            self.close(&id, State::Cancelled, Some("session_closed"));
+        }
+    }
+
+    /// The approver decides whether the code of the current step may run.
+    pub(crate) fn resolve_execution(
+        &mut self,
+        caller: &Actor,
+        params: &TaskExecutionResolve,
+    ) -> Outcome<Value> {
+        if self.tasks.get(&params.task)?.approver != caller.id {
+            return Err(Failure::new(
+                Code::Forbidden,
+                "Only the session that began the task can let its code run.",
+            ));
+        }
+        self.intact(&params.task)?;
+        if params.approve && self.settings.execution == ExecutionPolicy::Never {
+            return Err(Failure::new(
+                Code::ExecutionDenied,
+                "This server never runs the code of an AI session before it is committed.",
+            ));
+        }
+        let task = self.tasks.get(&params.task)?;
+        let open = matches!(task.execution(), Execution::Pending | Execution::Denied);
+        if !open || task.step != params.step {
+            return Err(Failure::new(
+                Code::ExecutionNotPending,
+                "This step does not wait for permission to run.",
             )
-            .with(json!({ "step": task.step })));
+            .with(json!({ "step": task.step, "execution": task.execution() })));
+        }
+        let documents: Vec<_> = task.drafts.keys().cloned().collect();
+        if let Some(task) = self.tasks.get_mut(&params.task) {
+            if params.approve {
+                task.allow_execution();
+            } else {
+                task.denied = true;
+            }
+        }
+        if params.approve {
+            self.announce_drafts(&params.task, documents.iter());
+        }
+        self.announce_task(&params.task)
+    }
+
+    /// Saves the step the caller has seen. Saved code runs in the development server, so a commit
+    /// needs the same permission as a preview, and the approver's own commit gives it.
+    pub(crate) fn commit(&mut self, caller: &Actor, params: TaskCommit) -> Outcome<Value> {
+        let task = self.tasks.get(&params.task)?;
+        let approving = task.approver == caller.id && task.actor.id != caller.id;
+        if approving {
+            self.intact(&params.task)?;
+        } else {
+            self.guard(caller, &params.task)?;
+        }
+        let task = self.tasks.get(&params.task)?;
+        let ready = match task.state {
+            State::Submitted => true,
+            State::Previewed => !approving,
+            _ => false,
+        };
+        if !ready || task.step != params.step {
+            let message = if approving {
+                "The AI session has not submitted this step."
+            } else {
+                "Preview the current step before committing it."
+            };
+            return Err(Failure::new(Code::NotPreviewed, message)
+                .with(json!({ "step": task.step, "state": task.state })));
+        }
+        let execution = task.execution();
+        if execution == Execution::Denied {
+            return Err(Failure::new(
+                Code::ExecutionDenied,
+                "The approver refused to run this code, and saving it would run it.",
+            ));
+        }
+        if !approving && task.review {
+            return Err(Failure::new(
+                Code::ReviewRequired,
+                "The approver commits this task. Submit it instead.",
+            ));
+        }
+        if !approving && execution == Execution::Pending {
+            return Err(Failure::new(
+                Code::ExecutionPending,
+                "Saving code runs it, which the approver has not allowed yet. Submit the task instead.",
+            ));
         }
         self.finish(&params.task)
     }
@@ -611,13 +1105,16 @@ impl Core {
                 after: draft.source.clone(),
             })
             .collect();
-        let origin = json!({ "kind": "commit", "session": task.actor, "task": id });
+        let origin = json!({ "kind": "commit", "session": task.actor.id, "task": id });
         let (summary, actor, commands) = (
             task.summary.clone(),
             task.actor.clone(),
             task.commands.clone(),
         );
         let written = self.write(changes, origin)?;
+        if let Some(task) = self.tasks.get_mut(id) {
+            task.allow_execution();
+        }
         self.close(id, State::Committed, None);
         let entry = self.remember(Entry::new(
             summary,
@@ -628,7 +1125,7 @@ impl Core {
         ));
         let task = self.tasks.get(id)?;
         let mut documents = Vec::new();
-        for id in task.targets.keys() {
+        for id in task.allowed.targets.keys() {
             if let Some(document) = self.documents.get(id) {
                 documents.push(json!({ "document": id, "revision": document.revision }));
             }
@@ -638,17 +1135,14 @@ impl Core {
 
     pub(crate) fn rollback(&mut self, caller: &Actor, params: TaskRollback) -> Outcome<Value> {
         let task = self.tasks.get(&params.task)?;
-        if caller.id != task.actor && caller.id != task.approver {
+        if caller.id != task.actor.id && caller.id != task.approver {
             return Err(Failure::new(
                 Code::Forbidden,
                 "Only the actor and the approver can roll back a task.",
             ));
         }
         if !task.state.active() {
-            return Err(
-                Failure::new(Code::TaskClosed, "This task has already ended.")
-                    .with(json!({ "state": task.state, "reason": task.reason })),
-            );
+            return Err(task.closed());
         }
         self.close(&params.task, State::RolledBack, None);
         Ok(json!({ "task": self.tasks.get(&params.task)?.view() }))
@@ -659,11 +1153,15 @@ impl Core {
         let Some(task) = self.tasks.get_mut(id) else {
             return;
         };
+        if !task.state.active() {
+            return;
+        }
+        task.ended = Some((task.execution(), task.changes()));
         task.state = state;
         task.reason = reason.map(str::to_owned);
         task.expansion = None;
         let drafts = std::mem::take(&mut task.drafts);
-        let delegated = task.actor != task.approver;
+        let delegated = task.actor.id != task.approver;
         let _ = self.announce_task(id);
         if delegated {
             for (document, draft) in drafts {
@@ -682,13 +1180,17 @@ impl Core {
 
     pub(crate) fn expand(&mut self, caller: &Actor, params: TaskExpand) -> Outcome<Value> {
         self.guard(caller, &params.task)?;
-        let targets = scope(params.targets)?;
-        for document in targets.keys() {
+        let wanted = Permissions::new(
+            params.targets,
+            params.operations,
+            params.code,
+            params.imports,
+        )?;
+        for document in wanted.targets.keys() {
             self.document(document)?;
         }
-        let operations = BTreeSet::from_iter(params.operations);
-        if targets.is_empty() && operations.is_empty() {
-            return Err(invalid("Ask for a target or an operation."));
+        if wanted.targets.is_empty() && wanted.does_nothing() {
+            return Err(invalid("Ask for a target, a kind of change or an import."));
         }
         if params.reason.is_empty() || params.reason.len() > 2_000 {
             return Err(invalid("The reason must have 1 to 2000 bytes."));
@@ -702,8 +1204,7 @@ impl Core {
             }
             task.expansion = Some(Expansion {
                 id: format!("{}-e{}", task.id, task.decisions.len() + 1),
-                targets,
-                operations,
+                wanted,
                 reason: params.reason,
             });
         }
@@ -711,32 +1212,51 @@ impl Core {
     }
 
     pub(crate) fn resolve(&mut self, caller: &Actor, params: TaskResolve) -> Outcome<Value> {
-        if self.tasks.get(&params.task)?.approver != caller.id {
+        let task = self.tasks.get(&params.task)?;
+        if task.approver != caller.id {
             return Err(Failure::new(
                 Code::Forbidden,
                 "Only the session that began the task can change its scope.",
             ));
         }
-        if let Some(task) = self.tasks.get_mut(&params.task) {
-            let Some(expansion) = task.expansion.take_if(|e| e.id == params.expansion) else {
+        let actor = task.actor.id.clone();
+        let wanted = match &task.expansion {
+            Some(expansion) if expansion.id == params.expansion => expansion.wanted.clone(),
+            _ => {
                 return Err(Failure::new(
                     Code::ExpansionNotFound,
                     "This request is not waiting for an answer.",
                 ));
-            };
-            task.decisions.insert(expansion.id, params.approve);
+            }
+        };
+        let mut drafts = Vec::new();
+        if !params.leases.is_empty() {
+            let documents = grants(&params.leases)?;
+            let asked = documents.iter().all(|d| wanted.targets.contains_key(d));
+            if !params.approve || !asked || actor == caller.id {
+                return Err(invalid(
+                    "Leases go with the approval of the documents they are for.",
+                ));
+            }
+            for document in &documents {
+                self.sync(document)?;
+            }
+            // The sync may have ended the task.
+            if self.tasks.get(&params.task)?.expansion.is_none() {
+                return Err(self.tasks.get(&params.task)?.closed());
+            }
+            self.hand_over(caller, &actor, &params.leases, None, Settle::Commit)?;
+            for document in documents {
+                let draft = self.draft(&document)?;
+                drafts.push((document, draft));
+            }
+        }
+        if let Some(task) = self.tasks.get_mut(&params.task) {
+            task.expansion = None;
+            task.decisions.insert(params.expansion, params.approve);
             if params.approve {
-                task.operations.extend(expansion.operations);
-                for (document, components) in expansion.targets {
-                    match (task.targets.get_mut(&document), components) {
-                        (Some(Some(allowed)), Some(more)) => allowed.extend(more),
-                        // The whole file includes every component.
-                        (Some(None), _) => {}
-                        (_, components) => {
-                            task.targets.insert(document, components);
-                        }
-                    }
-                }
+                task.allowed.merge(wanted);
+                task.drafts.extend(drafts);
             }
         }
         self.announce_task(&params.task)
@@ -751,7 +1271,7 @@ impl Core {
         }
         let task = self.tasks.get(&params.task)?;
         for grant in &params.leases {
-            if !task.targets.contains_key(&grant.document) {
+            if !task.allowed.targets.contains_key(&grant.document) {
                 return Err(Failure::new(
                     Code::OutOfScope,
                     "The task does not include this document.",

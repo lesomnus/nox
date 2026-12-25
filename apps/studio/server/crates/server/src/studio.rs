@@ -21,6 +21,7 @@ use crate::preview::Reports;
 use crate::protocol::{
     DocumentSave, Envelope, LeaseGrant, Reply, Request, SessionKind, SessionOpen, TaskBatch,
 };
+use crate::selection::Selections;
 use crate::sessions::{Replay, Replays, Sessions};
 use crate::tasks::Tasks;
 use crate::watch::Watcher;
@@ -43,6 +44,20 @@ pub struct Settings {
     /// How many undo entries to keep, and how many bytes of snapshots.
     pub history_entries: usize,
     pub history_bytes: usize,
+    pub execution: ExecutionPolicy,
+}
+
+/// When code that an AI session wrote may run in a preview before it is committed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ExecutionPolicy {
+    /// After the approver of the task allowed it, for each version that adds code.
+    #[default]
+    Ask,
+    /// At once, in every task that a human session delegated.
+    TrustedSession,
+    /// Not at all. It runs only once the approver committed it.
+    Never,
 }
 
 impl Settings {
@@ -57,6 +72,7 @@ impl Settings {
             poll_every: 2_000,
             history_entries: 80,
             history_bytes: 64 * 1024 * 1024,
+            execution: ExecutionPolicy::Ask,
         }
     }
 }
@@ -73,6 +89,7 @@ pub enum Principal {
 pub(crate) struct Actor {
     pub id: String,
     pub kind: SessionKind,
+    pub label: String,
 }
 
 pub struct Studio {
@@ -95,6 +112,7 @@ pub(crate) struct Core {
     pub tasks: Tasks,
     pub history: History,
     pub reports: Reports,
+    pub selections: Selections,
     pub journal: Journal,
     /// A write that was interrupted and could not be undone yet.
     pub interrupted: Option<Record>,
@@ -137,6 +155,7 @@ impl Studio {
                 tasks: Tasks::default(),
                 history: History::default(),
                 reports: Reports::default(),
+                selections: Selections::default(),
                 journal,
                 interrupted,
                 recovery: None,
@@ -240,6 +259,8 @@ impl Core {
             "tasks": self.tasks.views(),
             "history": self.history.view(),
             "diagnostics": self.report_views(),
+            "selections": self.selections.views(),
+            "policy": { "execution": self.settings.execution },
             "recovery": self.recovery.as_ref().map(recovery_view),
         })
     }
@@ -300,6 +321,7 @@ impl Core {
             self.emit("session.closed", json!({ "session": id, "reason": reason }));
             self.release_session(id);
             self.withdraw_reports(id);
+            self.selections.forget(id);
         }
     }
 
@@ -315,6 +337,7 @@ impl Core {
         Ok(Actor {
             id: session.id.clone(),
             kind: session.kind,
+            label: session.label.clone(),
         })
     }
 
@@ -455,6 +478,8 @@ impl Core {
             Request::DocumentOpen(p) => self.open_document(&p.path),
             Request::DocumentRead(p) => self.read_document(&p.document),
             Request::DocumentPreview(p) => self.preview_document(&p),
+            Request::DocumentOutline(p) => self.outline(actor, &p),
+            Request::DocumentRanges(p) => self.ranges(actor, &p),
             Request::DocumentSave(p) => self.save(actor, p),
             Request::LeaseAcquire(p) => self.acquire(actor, p),
             Request::LeaseRenew(p) => self.renew(actor, p),
@@ -468,16 +493,21 @@ impl Core {
                     task: p.task,
                     edits: vec![p.edit],
                     from_base: false,
+                    dry_run: false,
                 },
             ),
             Request::TaskBatch(p) => self.batch(actor, p),
             Request::TaskPreview(p) => self.preview(actor, p),
+            Request::TaskRead(p) => self.read_task(&p),
+            Request::TaskSubmit(p) => self.submit(actor, p),
+            Request::TaskExecutionResolve(p) => self.resolve_execution(actor, &p),
             Request::TaskCommit(p) => self.commit(actor, p),
             Request::TaskRollback(p) => self.rollback(actor, p),
             Request::TaskExpand(p) => self.expand(actor, p),
             Request::TaskResolve(p) => self.resolve(actor, p),
             Request::TaskAttach(p) => self.attach(actor, p),
             Request::PreviewReport(p) => self.report(actor, p),
+            Request::SelectionPublish(p) => self.select(actor, p),
             Request::HistoryRead(p) => self.read_history(&p),
             Request::HistoryUndo(p) => self.travel(actor, p, Direction::Undo),
             Request::HistoryRedo(p) => self.travel(actor, p, Direction::Redo),
@@ -509,7 +539,7 @@ impl Core {
         let entry = self.remember(history::Entry::new(
             "Save".into(),
             None,
-            actor.id.clone(),
+            actor.clone(),
             Vec::new(),
             written,
         ));

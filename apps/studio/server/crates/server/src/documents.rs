@@ -244,6 +244,7 @@ impl Core {
                     path: document.relative.clone(),
                     before: document.source.clone(),
                     after: change.after,
+                    changes: None,
                 });
             }
         }

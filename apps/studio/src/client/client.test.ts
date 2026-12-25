@@ -76,6 +76,8 @@ describe("state", () => {
         tasks: [],
         history: { entries: [], undo: null, redo: null },
         diagnostics: [],
+        selections: [],
+        policy: { execution: "ask" as const },
         recovery: null,
       },
     });
