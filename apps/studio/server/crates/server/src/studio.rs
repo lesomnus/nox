@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use serde_json::{Value, json};
 use tokio::sync::broadcast;
 
+use crate::captures::Captures;
 use crate::clock::Clock;
 use crate::disk::Disk;
 use crate::documents::{Change, Documents, Models};
@@ -120,6 +121,7 @@ pub(crate) struct Core {
     pub history: History,
     pub reports: Reports,
     pub selections: Selections,
+    pub captures: Captures,
     pub models: Models,
     pub journal: Journal,
     /// A write that was interrupted and could not be undone yet.
@@ -164,6 +166,7 @@ impl Studio {
                 history: History::default(),
                 reports: Reports::default(),
                 selections: Selections::default(),
+                captures: Captures::default(),
                 models: Models::default(),
                 journal,
                 interrupted,
@@ -325,6 +328,7 @@ impl Core {
         for id in self.sessions.away(now, self.settings.away_grace) {
             self.release_all(&id, "disconnected");
         }
+        self.captures.expire(now);
         self.expire_leases();
         self.settle_missing();
     }
@@ -526,6 +530,9 @@ impl Core {
             Request::TaskAttach(p) => self.attach(actor, p),
             Request::PreviewReport(p) => self.report(actor, p),
             Request::SelectionPublish(p) => self.select(actor, p),
+            Request::CaptureRequest(p) => self.request_capture(actor, p),
+            Request::CaptureResolve(p) => self.resolve_capture(actor, p),
+            Request::CaptureRead(p) => self.read_capture(actor, &p),
             Request::HistoryRead(p) => self.read_history(&p),
             Request::HistoryUndo(p) => self.travel(actor, p, Direction::Undo),
             Request::HistoryRedo(p) => self.travel(actor, p, Direction::Redo),

@@ -324,6 +324,21 @@ impl Tasks {
             .ok_or_else(|| Failure::new(Code::TaskNotFound, "There is no such task."))
     }
 
+    /// The approver of an open task of this session.
+    pub fn approver(&self, id: &str, actor: &str) -> Outcome<String> {
+        let task = self.get(id)?;
+        if task.actor.id != actor {
+            return Err(Failure::new(
+                Code::Forbidden,
+                "This task belongs to another session.",
+            ));
+        }
+        if !task.state.active() {
+            return Err(task.closed());
+        }
+        Ok(task.approver.clone())
+    }
+
     fn get_mut(&mut self, id: &str) -> Option<&mut Task> {
         self.all.get_mut(&Self::number(id)?)
     }

@@ -697,3 +697,63 @@ async fn a_selection_names_the_component_and_the_place() {
     let state = ai.ok("state.read", json!({})).await;
     assert_eq!(state["selections"], json!([]));
 }
+
+#[tokio::test]
+async fn an_agent_gets_a_picture_from_the_browser_of_its_approver() {
+    let it = delegated(ExecutionPolicy::Ask, json!({})).await;
+    let mut events = it.human.subscribe().await;
+    let ask = json!({ "task": it.task, "document": it.file.id, "node": "n1", "width": 320 });
+    assert_eq!(
+        it.human.err("capture.request", ask.clone()).await,
+        "forbidden"
+    );
+    let mut narrow = ask.clone();
+    narrow["width"] = json!(10);
+    assert_eq!(it.ai.err("capture.request", narrow).await, "invalid_request");
+    let capture = it.ai.ok("capture.request", ask.clone()).await;
+    let heard = events.wait("capture.requested").await;
+    assert_eq!(heard["capture"], capture["capture"]);
+    assert_eq!(heard["session"], json!(it.human.session));
+    assert_eq!((&heard["node"], &heard["width"]), (&json!("n1"), &json!(320)));
+    let waiting = it.ai.ok("capture.read", capture.clone()).await;
+    assert_eq!(waiting["state"], "waiting");
+
+    let picture = |data: &str| {
+        json!({
+            "capture": capture["capture"],
+            "picture": { "data": data, "width": 2, "height": 1, "revision": it.file.revision, "frame": 320, "cut": false },
+        })
+    };
+    // Nobody else answers for the person, and it has to be a picture.
+    let good = picture("iVBORw0KGgoAAAA=");
+    assert_eq!(
+        it.ai.err("capture.resolve", good.clone()).await,
+        "invalid_request"
+    );
+    for bad in ["PHN2Zz4=", "iVBORw0KGgo\"<", ""] {
+        assert_eq!(
+            it.human.err("capture.resolve", picture(bad)).await,
+            "invalid_request"
+        );
+    }
+    it.human.ok("capture.resolve", good).await;
+    assert_eq!(
+        it.human.err("capture.read", capture.clone()).await,
+        "invalid_request"
+    );
+    let done = it.ai.ok("capture.read", capture.clone()).await;
+    assert_eq!(done["state"], "done");
+    assert_eq!(done["picture"]["data"], "iVBORw0KGgoAAAA=");
+    // It is kept for one answer only.
+    assert_eq!(it.ai.err("capture.read", capture).await, "invalid_request");
+
+    let capture = it.ai.ok("capture.request", ask.clone()).await;
+    let mut failed = capture.clone();
+    failed["problem"] = json!("Another screen is open.");
+    it.human.ok("capture.resolve", failed).await;
+    let failed = it.ai.ok("capture.read", capture).await;
+    assert_eq!(failed["problem"], "Another screen is open.");
+
+    it.ai.ok("task.rollback", json!({ "task": it.task })).await;
+    assert_eq!(it.ai.err("capture.request", ask).await, "task_closed");
+}

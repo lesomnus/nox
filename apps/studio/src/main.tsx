@@ -3,6 +3,7 @@ import { ThemeProvider } from "@lesomnus/nox";
 import "@lesomnus/nox/styles.css";
 import { startAssistant } from "./agent/state";
 import { Studio } from "./app";
+import { answerCaptures } from "./canvas/capture";
 import { connectStudio } from "./client";
 import { fetchVersion } from "./client/version";
 import { watchHistory } from "./history/lost";
@@ -21,6 +22,7 @@ try {
       <Studio />
     </ThemeProvider>,
   );
+  answerCaptures(client);
   watchHistory(client);
   void startAssistant();
 } catch (e) {
