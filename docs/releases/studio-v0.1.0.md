@@ -39,7 +39,7 @@ npm run build && npm pack && node scripts/pack-studio.mjs .
 
 - **The assistant has not run with a live model yet.** Its tests use a scripted agent and check the requests of the real SDK without sending them to a model.
 - **Code that you approve runs without a sandbox against the network.** It is kept away from the editor, the edit server and your keys. It can use the network and read the source files that Vite serves. Run only code and screens that you trust, and keep Studio on your own machine.
-- **Tested in Chromium only.** A few basic tests also run in Firefox and WebKit, and their failures do not stop a build.
+- **Use a browser based on Chromium.** All tests run there. The basics also pass in Firefox. In WebKit, the engine of Safari, Studio works but misses changes that the app makes by itself, because `requestIdleCallback` does not exist there.
 - **Rust is needed**, because the edit server is not distributed as a program. `NOX_STUDIO_SERVER` names one that is already built.
 - **Not on npm.** Neither package is published.
 - **The repository is large to install.** The Claude Agent SDK is a development dependency with a program of about 335 MB (Linux, arm64). An app only needs it for the assistant.
