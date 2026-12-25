@@ -59,6 +59,15 @@ impl Leases {
         self.held.insert(lease.document.clone(), lease);
     }
 
+    /// Moves the end of a holding, if it is still the current one.
+    pub fn extend(&mut self, document: &str, token: u64, expires_at: u64) {
+        if let Some(lease) = self.held.get_mut(document)
+            && lease.token == token
+        {
+            lease.expires_at = lease.expires_at.max(expires_at);
+        }
+    }
+
     /// The fencing check made before every write.
     pub fn check(&self, session: &str, grant: &LeaseGrant) -> Outcome<&Lease> {
         let details = json!({ "document": grant.document });
@@ -337,12 +346,13 @@ impl Core {
 
     pub(crate) fn expire_leases(&mut self) {
         let now = self.clock.now();
-        let due = self.held(|l| l.expires_at <= now);
+        let due = self.held(|l| l.expires_at <= now && !self.tasks.waiting(&l.document, l.token));
         self.give_back(due, "expired");
     }
 
     pub(crate) fn release_session(&mut self, session: &str) {
-        let held = self.held(|l| l.owner == session);
+        self.abandon_submitted(session);
+        let held = self.held(|l| l.owner == session && !self.tasks.waiting(&l.document, l.token));
         self.give_back(held, "session_closed");
     }
 }

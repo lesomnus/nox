@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import type { ExecutionPolicy } from "../src/client/protocol";
 
 const manifest = fileURLToPath(
   new URL("../server/Cargo.toml", import.meta.url),
@@ -85,6 +86,8 @@ export type EditServerOptions = {
   root: string;
   /** Default: `.nox-studio` in the root. */
   stateDir?: string;
+  /** When code of an AI session may run before it is committed. Default: `ask`. */
+  executionPolicy?: ExecutionPolicy;
   log: Log;
 };
 
@@ -131,10 +134,11 @@ export class EditServer {
   }
 
   private spawn() {
-    const { root, stateDir, log } = this.options;
+    const { root, stateDir, executionPolicy, log } = this.options;
     // Vite checks where a request comes from and does not forward the Origin.
     const args = ["--root", root, "--port", "0", "--exit-with-stdin"];
     if (stateDir) args.push("--state-dir", stateDir);
+    if (executionPolicy) args.push("--execution-policy", executionPolicy);
     const child = spawn(this.program, args, {
       stdio: ["pipe", "pipe", "pipe"],
     });

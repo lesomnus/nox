@@ -5,9 +5,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nox_studio_server::clock::SystemClock;
+use nox_studio_server::contact::Contact;
 use nox_studio_server::disk::RealDisk;
 use nox_studio_server::http::{Access, serve};
-use nox_studio_server::studio::{Settings, Studio, secret};
+use nox_studio_server::studio::{ExecutionPolicy, Settings, Studio, secret};
 use nox_studio_server::tsx::TsxEngine;
 use tokio::net::TcpListener;
 
@@ -17,6 +18,8 @@ nox-studio-server --root <dir> [options]
   --root <dir>           Workspace whose TSX files may be edited
   --port <port>          Loopback port (default 6011, 0 picks a free one)
   --state-dir <dir>      Where to keep the write journal (default <root>/.nox-studio)
+  --execution-policy <p> When code of an AI session may run before it is committed:
+                         ask (default), trusted-session or never
   --allow-origin <url>   Extra browser origin; repeatable
   --allow-host <host>    Extra Host header value, with port; repeatable
   --exit-with-stdin      Stop when standard input closes (for a parent process)
@@ -30,6 +33,7 @@ struct Options {
     origins: Vec<String>,
     hosts: Vec<String>,
     exit_with_stdin: bool,
+    execution: ExecutionPolicy,
 }
 
 fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
@@ -44,6 +48,7 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
         ],
         hosts: Vec::new(),
         exit_with_stdin: false,
+        execution: ExecutionPolicy::Ask,
     };
     while let Some(name) = args.next() {
         if name == "--exit-with-stdin" {
@@ -55,6 +60,14 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
             "--root" => root = Some(value),
             "--port" => options.port = value.parse().map_err(|_| "invalid --port")?,
             "--state-dir" => options.state_dir = Some(value),
+            "--execution-policy" => {
+                options.execution = match value.as_str() {
+                    "ask" => ExecutionPolicy::Ask,
+                    "trusted-session" => ExecutionPolicy::TrustedSession,
+                    "never" => ExecutionPolicy::Never,
+                    _ => return Err("--execution-policy is ask, trusted-session or never".into()),
+                }
+            }
             "--allow-origin" => options.origins.push(value),
             "--allow-host" => options.hosts.push(value),
             _ => return Err(format!("unknown option {name}")),
@@ -116,6 +129,8 @@ async fn run(options: Options) -> Result<(), String> {
     if let Some(directory) = options.state_dir {
         settings.state_dir = directory.into();
     }
+    settings.execution = options.execution;
+    let state_dir = settings.state_dir.clone();
     let studio = Studio::new(
         settings,
         Arc::new(TsxEngine::default()),
@@ -130,6 +145,9 @@ async fn run(options: Options) -> Result<(), String> {
     let mut hosts = options.hosts;
     hosts.push(format!("127.0.0.1:{}", address.port()));
     hosts.push(format!("localhost:{}", address.port()));
+    // Lets MCP adapters find this run. It never holds the token of the user.
+    let contact = Contact::publish(&state_dir, &format!("http://{address}"), &token_agent)
+        .map_err(|e| format!("could not write {}: {e}", state_dir.display()))?;
     println!(
         "{}",
         serde_json::json!({
@@ -164,11 +182,13 @@ async fn run(options: Options) -> Result<(), String> {
         let _ = signal.wait_for(|stop| *stop).await;
     };
     let server = serve(listener, studio, access, wait(stopping.clone()));
-    tokio::select! {
+    let result = tokio::select! {
         result = server => result.map_err(text),
         // Open event streams never end by themselves, so do not wait for them for long.
         () = async { wait(stopping).await; tokio::time::sleep(Duration::from_secs(1)).await } => Ok(()),
-    }
+    };
+    drop(contact);
+    result
 }
 
 fn main() -> ExitCode {

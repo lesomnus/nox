@@ -31,6 +31,11 @@ pub enum Code {
     NotPreviewed,
     OutOfScope,
     OperationDenied,
+    ImportDenied,
+    ExecutionPending,
+    ExecutionDenied,
+    ExecutionNotPending,
+    ReviewRequired,
     ExpansionPending,
     ExpansionNotFound,
     HistoryEmpty,
@@ -52,6 +57,8 @@ impl Code {
             | Code::Forbidden
             | Code::OutOfScope
             | Code::OperationDenied
+            | Code::ImportDenied
+            | Code::ExecutionDenied
             | Code::PathOutsideWorkspace => StatusCode::FORBIDDEN,
             Code::InvalidRequest | Code::UnsupportedFile | Code::HardLinked => {
                 StatusCode::BAD_REQUEST
@@ -71,6 +78,9 @@ impl Code {
             | Code::DocumentBusy
             | Code::TaskClosed
             | Code::NotPreviewed
+            | Code::ExecutionPending
+            | Code::ExecutionNotPending
+            | Code::ReviewRequired
             | Code::ExpansionPending
             | Code::HistoryEmpty
             | Code::HistoryBlocked => StatusCode::CONFLICT,

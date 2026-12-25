@@ -80,6 +80,27 @@ impl Engine {
         result.map_err(|error| BatchError { index, error })
     }
 
+    /// See [`summarize`].
+    pub fn summarize(
+        &self,
+        before: &str,
+        after: &str,
+        file: &str,
+    ) -> Result<ChangeSummary, CodeError> {
+        with_stack(|| {
+            let read = |source| read(source).ok_or(EditError::Syntax);
+            let (old, new) = (read(before)?, read(after)?);
+            let change = difference(before, after);
+            let version = |source, syntax| Version { source, syntax };
+            Ok(verify::summary(
+                version(before, &old),
+                version(after, &new),
+                file,
+                change.range.len() + change.text.len(),
+            ))
+        })
+    }
+
     /// See [`edit_code`].
     pub fn edit_code(
         &self,
@@ -134,6 +155,11 @@ pub fn edit_batch(
     commands: &[EditCommand],
 ) -> Result<Edited, BatchError> {
     crate::DEFAULT.edit_batch(source, file, scope, commands)
+}
+
+/// What changed between two versions of a file, whoever changed it.
+pub fn summarize(before: &str, after: &str, file: &str) -> Result<ChangeSummary, CodeError> {
+    crate::DEFAULT.summarize(before, after, file)
 }
 
 /// Applies one code command.
@@ -302,6 +328,7 @@ impl<'a> Batch<'a> {
         let action = Action::Insert {
             id: id.into(),
             name: String::new(),
+            index: None,
         };
         let Action::Insert { id, .. } = self.tracker.translate(&action)? else {
             return Err(EditError::UnknownNode.into());

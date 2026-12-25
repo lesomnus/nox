@@ -1,7 +1,8 @@
 //! The working document: what the preview shows, and what went wrong when it was shown.
 //!
 //! The working content of a document is the draft of the open task on it, or else the content on
-//! disk. There is at most one open task per document, so clients do not have to choose.
+//! disk. There is at most one open task per document, so clients do not have to choose. Code that
+//! an AI session wrote is not part of it until it may run.
 
 use serde_json::{Value, json};
 
@@ -9,6 +10,7 @@ use crate::engine_api::{Diagnostic, guarded};
 use crate::error::{Code, Failure, Outcome};
 use crate::protocol::{DocumentPreview, PreviewReport, Stage};
 use crate::studio::{Actor, Core};
+use crate::tasks::Execution;
 
 const DIAGNOSTIC_LIMIT: usize = 20;
 const MESSAGE_LIMIT: usize = 4_000;
@@ -17,6 +19,8 @@ pub(crate) struct Working<'a> {
     pub revision: &'a str,
     pub source: &'a str,
     pub task: Option<(&'a str, u64)>,
+    /// The revision of a draft that may not run, so that this is an earlier version.
+    pub withheld: Option<(&'a str, Execution)>,
 }
 
 /// What one session found when it ran a revision.
@@ -53,6 +57,7 @@ impl Core {
             revision: &document.revision,
             source: &document.source,
             task: None,
+            withheld: None,
         })
     }
 
@@ -82,6 +87,10 @@ impl Core {
             "savedRevision": self.document(id)?.revision,
             "task": working.task.map(|(task, _)| task),
             "step": working.task.map(|(_, step)| step),
+            "withheld": working.withheld.map(|(revision, execution)| json!({
+                "revision": revision,
+                "execution": execution,
+            })),
             "source": working.source,
             "code": code,
             "model": self.model(working.source, path)?,
