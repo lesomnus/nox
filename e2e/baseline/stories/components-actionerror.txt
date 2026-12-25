@@ -82,7 +82,7 @@ div 202 264.2 572 191.6 s15
             span 472 366 129 19.6 s20
 div 976 360 0 0 s10
 
-# components-actionerror--localized (system font, sizes are not compared)
+# components-actionerror--localized
 div 202 307 572 106 s11
   div 218 323 540 74 s1
     div 218 323 480 74 s1
@@ -93,7 +93,7 @@ div 202 307 572 106 s11
             span 667 335 20 14 s6
               svg 670 335 14 14 s7
         div 227 356 462 32 s8
-          span 227 362.2 408.8 19.6 s9
-          button 643.8 356 45.2 32 s12
-            span 653.8 362.2 25.2 19.6 s6
+          span 227 362.2 410 19.6 s9
+          button 645 356 44 32 s12
+            span 655 362.2 24 19.6 s6
 div 976 360 0 0 s10

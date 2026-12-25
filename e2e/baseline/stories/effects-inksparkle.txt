@@ -73,7 +73,7 @@ div 202 254 572 212 s0
       canvas 218 270 320 180 s3
 div 976 360 0 0 s4
 
-# effects-inksparkle--speed-comparison (system font, sizes are not compared)
+# effects-inksparkle--speed-comparison
 div 202 117.9 572 484.2 s7
   div 218 133.9 540 452.2 s1
     div 218 133.9 540 452.2 s6
@@ -88,7 +88,7 @@ div 202 117.9 572 484.2 s7
           canvas 218 406.1 320 180 s3
 div 976 360 0 0 s4
 
-# effects-inksparkle--single-burst (system font, sizes are not compared)
+# effects-inksparkle--single-burst
 div 202 217.7 572 284.6 s9
   div 218 233.7 540 252.6 s1
     div 218 233.7 540 252.6 s6
