@@ -1,49 +1,78 @@
-import type { Command } from "../../../../tooling/catalog";
+import type { EditCommand, NodeCommand } from "../../../../tooling/catalog";
 import { EditError } from "./error";
-import type { Edited } from "./structure";
+import type { Edited } from "./layout";
 import { inspect, revision } from "./tsx";
 
 // IDs depend on the position in the file. `to` is null when the node no longer exists.
 export type NodeRemap = { from: string; to: string | null };
-type WithoutRevision<T> = T extends unknown
-  ? Omit<T, "revision"> & { revision?: string }
-  : never;
-export type SourceCommand = WithoutRevision<Command>;
+// History belongs to the caller. The engine refuses it.
+export type SourceCommand = { revision?: string } & (
+  | EditCommand
+  | { type: "undo" | "redo" }
+);
 type Inspected = ReturnType<typeof inspect>;
 
-function perform({ operations }: Inspected, command: SourceCommand) {
+function perform({ operations }: Inspected, command: NodeCommand) {
   switch (command.type) {
     case "set":
       return operations.set(command.id, command.name, command.value);
+    case "unset":
+      return operations.unset(command.id, command.name);
     case "insert":
-      return operations.insert(command.id, command.name);
+      return operations.insert(command.id, command.name, command.index);
     case "move":
       return operations.move(command.id, command.to);
+    case "reparent":
+      return operations.reparent(command.id, command.parent, command.index);
+    case "wrap":
+      return operations.wrap(command.id, command.name);
+    case "duplicate":
+      return operations.duplicate(command.id);
+    case "remove":
+      return operations.remove(command.id);
   }
-  throw new EditError(
-    "unsupported_command",
-    "This command does not edit the source.",
-  );
+}
+
+function flatten(commands: SourceCommand[], expected: string): NodeCommand[] {
+  return commands.flatMap((command) => {
+    if ((command.revision ?? expected) !== expected)
+      throw new EditError(
+        "stale_revision",
+        "Source changed. Review the latest version before editing.",
+      );
+    switch (command.type) {
+      case "batch":
+        return flatten(command.commands, expected);
+      case "set":
+      case "unset":
+      case "insert":
+      case "move":
+      case "reparent":
+      case "wrap":
+      case "duplicate":
+      case "remove":
+        return [command];
+    }
+    throw new EditError(
+      "unsupported_command",
+      "This command does not edit the source.",
+    );
+  });
 }
 
 // Follow every node of `before` to the node that starts at its new position.
 function remap(before: Inspected, edited: Edited, after: Inspected) {
-  const ids = new Map([...after.starts].map(([id, start]) => [start, id]));
-  return before.model.layers.map(({ id, name }): NodeRemap => {
-    const to = ids.get(edited.locate(before.starts.get(id)!));
-    const same = after.model.layers.find((l) => l.id === to)?.name === name;
-    return { from: id, to: to !== undefined && same ? to : null };
+  const layers = new Map(after.model.layers.map((l) => [l.start, l]));
+  return before.model.layers.map(({ id, name, start }): NodeRemap => {
+    const at = edited.locate(start);
+    const target = at === undefined ? undefined : layers.get(at);
+    return { from: id, to: target?.name === name ? target.id : null };
   });
 }
 
 // Every command refers to IDs of the original source, whatever the commands before it did.
 export function applyBatch(source: string, commands: SourceCommand[]) {
-  const expected = revision(source);
-  if (commands.some((c) => (c.revision ?? expected) !== expected))
-    throw new EditError(
-      "stale_revision",
-      "Source changed. Review the latest version before editing.",
-    );
+  const steps = flatten(commands, revision(source));
   let file = inspect(source);
   if (file.broken)
     throw new EditError(
@@ -62,21 +91,17 @@ export function applyBatch(source: string, commands: SourceCommand[]) {
       throw new EditError("stale_node", "An earlier edit removed this node.");
     return node.to;
   };
-  for (const command of commands) {
-    const edited = perform(
-      file,
-      command.type === "move"
-        ? { ...command, id: current(command.id), to: current(command.to) }
-        : command.type === "set" || command.type === "insert"
-          ? { ...command, id: current(command.id) }
-          : command,
-    );
+  for (const step of steps) {
+    const command = { ...step, id: current(step.id) };
+    if (command.type === "move") command.to = current(command.to);
+    if (command.type === "reparent") command.parent = current(command.parent);
+    const edited = perform(file, command);
     // Swapping two equal siblings keeps the text but still moves the nodes.
     const next = edited.source === code ? file : inspect(edited.source);
-    const step = new Map(remap(file, edited, next).map((n) => [n.from, n.to]));
+    const moved = new Map(remap(file, edited, next).map((n) => [n.from, n.to]));
     nodes = nodes.map(({ from, to }) => ({
       from,
-      to: to === null ? null : (step.get(to) ?? null),
+      to: to === null ? null : (moved.get(to) ?? null),
     }));
     code = edited.source;
     file = next;

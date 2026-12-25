@@ -1,6 +1,6 @@
 import type { Category, ComponentInfo } from "./component";
 import { components as controls } from "./components";
-import type { Field, PropField } from "./fields";
+import type { PropField } from "./fields";
 import { rules } from "./nesting";
 import { layoutPresets, presets, type PaletteItem } from "./palette";
 import { primitives } from "./primitives";
@@ -43,34 +43,19 @@ export const components = Object.fromEntries(
   ]),
 ) as Record<ComponentName, ComponentInfo>;
 
-// The first inspector reads this map and treats an unknown kind as a pixel
-// input, which would write invalid values. Leave those props to `components`.
-const editable = (field: PropField): field is Field =>
-  field.kind !== "color" &&
-  field.kind !== "breakpoints" &&
-  field.unit !== "ratio";
-
-/** The subset of `components[name].props` with text, number and choice controls. */
-export const catalog = Object.fromEntries(
-  componentNames.map((name) => [
-    name,
-    Object.fromEntries(
-      Object.entries(components[name].props).filter(([, field]) =>
-        editable(field),
-      ),
-    ),
-  ]),
-) as Record<ComponentName, Record<string, Field>>;
-
 /** Components with children an editor can add, move and remove. */
 export const containers: readonly ComponentName[] = componentNames.filter(
   (name) => {
     const accepts = components[name].slots.children?.accepts;
-    return (
-      accepts === "any" || accepts?.some((child) => /^[A-Z]/.test(child))
-    );
+    return accepts === "any" || accepts?.some((child) => /^[A-Z]/.test(child));
   },
 );
+
+/** Whether a literal between the tags is allowed. It is edited as `content`. */
+export function holdsText(name: ComponentName) {
+  const accepts = components[name].slots.children?.accepts;
+  return accepts === "any" || !!accepts?.includes("text");
+}
 
 export type Property = PropField & {
   name: string;
@@ -78,28 +63,54 @@ export type Property = PropField & {
   locked?: string;
 };
 export type Layer = {
+  /** Valid for one revision only. */
   id: string;
   name: ComponentName;
   line: number;
+  /** Position in the source, in UTF-16 units. `opening` starts at `start`. */
+  start: number;
+  end: number;
   depth: number;
+  /**
+   * Place among the JSX elements of the element around it. Absent when code
+   * decides where the element appears, so it cannot be moved or removed.
+   */
+  index?: number;
   reorderGroup?: string;
   container: boolean;
   opening: string;
   fields: Property[];
 };
 export type Model = { revision: string; layers: Layer[]; file: string };
-export type Command = { revision: string } & (
+/**
+ * An edit of one element. `index` counts the JSX elements directly inside a
+ * container before the edit, and means the end when omitted.
+ */
+export type NodeCommand =
   | { type: "set"; id: string; name: string; value: string | number | boolean }
-  | { type: "insert"; id: string; name: string }
+  /** Return a property to its default. */
+  | { type: "unset"; id: string; name: string }
+  /** `name` is a component or the id of a palette item. */
+  | { type: "insert"; id: string; name: string; index?: number }
   | { type: "move"; id: string; to: string }
+  | { type: "reparent"; id: string; parent: string; index?: number }
+  | { type: "wrap"; id: string; name: string }
+  | { type: "duplicate"; id: string }
+  | { type: "remove"; id: string };
+export type EditCommand =
+  | NodeCommand
+  /** All of the commands or none. Their IDs refer to the source before the batch. */
+  | { type: "batch"; commands: EditCommand[] };
+export type Command = { revision: string } & (
+  | EditCommand
   | { type: "undo" | "redo" }
 );
 
 export const { nestingProblem, lintScreen } = rules(components);
 
-/** Presets that can be inserted directly into a parent. */
-export function available(parent: ComponentName) {
-  return Object.keys(presets).filter((name) => !nestingProblem(name, [parent]));
+/** Components that can be inserted directly into a parent. */
+export function available(parent: ComponentName): string[] {
+  return componentNames.filter((name) => !nestingProblem(name, [parent]));
 }
 
 export const categories: readonly Category[] = [
@@ -130,3 +141,11 @@ export const palette: readonly PaletteItem[] = [
     }),
   ),
 ];
+
+/** Find what an `insert` or `wrap` command names. */
+export const paletteItem = (name: string) =>
+  palette.find((item) => item.id === name) ??
+  palette.find(
+    ({ id, component }) =>
+      component === name && id === components[component].id,
+  );

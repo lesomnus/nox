@@ -1,5 +1,6 @@
-import { inspect, revision } from "./tsx";
 import type { Command } from "../../../../tooling/catalog";
+import { applyBatch, type NodeRemap } from "./commands";
+import { revision } from "./tsx";
 
 export class Conflict extends Error {}
 export class ScreenDocument {
@@ -27,23 +28,10 @@ export class ScreenDocument {
     const fresh = type !== "undo" && type !== "redo";
     const history = type === "undo" ? this.undo : this.redo;
     let next: string | undefined;
-    switch (command.type) {
-      case "set":
-        next = inspect(disk).edit(command.id, command.name, command.value);
-        break;
-      case "move":
-        next = inspect(disk).move(command.id, command.to);
-        break;
-      case "insert":
-        next = inspect(disk).insert(command.id, command.name);
-        break;
-      case "undo":
-      case "redo":
-        next = history.at(-1);
-        break;
-      default:
-        throw new Error("Invalid edit");
-    }
+    let nodes: NodeRemap[] | undefined;
+    if (command.type === "undo" || command.type === "redo")
+      next = history.at(-1);
+    else ({ source: next, nodes } = applyBatch(disk, [command]));
     if (next === undefined) throw new Error("No more changes to " + type);
     if (next !== disk) {
       this.write(next);
@@ -58,6 +46,8 @@ export class ScreenDocument {
       revision: revision(next),
       undo: this.undo.length > 0,
       redo: this.redo.length > 0,
+      // Where each layer went, so that the editor can follow its selection.
+      nodes,
     };
   }
 }

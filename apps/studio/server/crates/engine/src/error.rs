@@ -9,8 +9,14 @@ pub enum EditError {
     StaleRevision,
     UnknownProperty,
     LockedProperty,
+    RequiredProperty,
     InvalidValue,
+    InvalidIndex,
     NotContainer,
+    NotChild,
+    SharedNode,
+    OwnDescendant,
+    DifferentScope,
     UnavailableComponent,
     NameConflict(String),
     MissingImport,
@@ -27,8 +33,14 @@ impl EditError {
             Self::StaleRevision => "stale_revision",
             Self::UnknownProperty => "unknown_property",
             Self::LockedProperty => "locked_property",
+            Self::RequiredProperty => "required_property",
             Self::InvalidValue => "invalid_value",
+            Self::InvalidIndex => "invalid_index",
             Self::NotContainer => "not_container",
+            Self::NotChild => "not_child",
+            Self::SharedNode => "shared_node",
+            Self::OwnDescendant => "own_descendant",
+            Self::DifferentScope => "different_scope",
             Self::UnavailableComponent => "unavailable_component",
             Self::NameConflict(_) => "name_conflict",
             Self::MissingImport => "missing_import",
@@ -47,7 +59,17 @@ impl fmt::Display for EditError {
             Self::StaleRevision => "Source changed. Review the latest version before editing.",
             Self::UnknownProperty | Self::LockedProperty => "This property cannot be changed.",
             Self::InvalidValue => "This value is not allowed for the property.",
+            Self::RequiredProperty => "This component needs the property.",
+            Self::InvalidIndex => "This position does not exist.",
             Self::NotContainer => "Choose a container.",
+            Self::NotChild => "Code decides where this layer appears. Change it in the source.",
+            Self::SharedNode => {
+                "Code renders this layer more than once. Change it in the source."
+            }
+            Self::OwnDescendant => "A layer cannot be moved into itself.",
+            Self::DifferentScope => {
+                "This layer may use values that do not exist there. Move it in the source."
+            }
             Self::UnavailableComponent => "This component cannot be added here.",
             Self::NameConflict(name) => {
                 return write!(

@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fmt;
 
 use serde::Deserialize;
@@ -12,6 +13,9 @@ pub struct Catalog {
     pub module: String,
     /// Spacing tokens and their factors.
     pub spacing: Map<String, Json>,
+    /// Token names by kind, such as `color`. A field names the kind it accepts.
+    #[serde(default)]
+    pub tokens: HashMap<String, Vec<String>>,
     pub components: Vec<Component>,
     pub presets: Vec<Preset>,
 }
@@ -21,6 +25,9 @@ pub struct Component {
     pub name: String,
     /// Whether its children can be edited.
     pub container: bool,
+    /// Whether a literal between its tags is allowed. It is edited as `content`.
+    #[serde(default)]
+    pub text: bool,
     pub fields: Vec<Field>,
 }
 
@@ -34,11 +41,27 @@ pub struct Field {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Preset {
+    /// A component, or the id of an arrangement of one.
     pub name: String,
+    /// The component of an arrangement.
+    #[serde(default)]
+    pub component: Option<String>,
     /// JSX with `{tag}` in place of the local component name.
     pub template: String,
     /// The components that accept it. Every container does when omitted.
     pub parents: Option<Vec<String>>,
+}
+
+impl Preset {
+    pub fn component(&self) -> &str {
+        self.component.as_deref().unwrap_or(&self.name)
+    }
+
+    pub(crate) fn fits(&self, parent: &str) -> bool {
+        self.parents
+            .as_ref()
+            .is_none_or(|parents| parents.iter().any(|p| p == parent))
+    }
 }
 
 #[derive(Debug)]
@@ -75,15 +98,19 @@ impl Catalog {
         self.components.iter().find(|c| c.name == name)
     }
 
-    /// The preset for `name` when it may be inserted into `parent`.
-    pub(crate) fn available(&self, parent: &str, name: &str) -> Option<&Preset> {
-        self.presets.iter().find(|preset| {
-            preset.name == name
-                && preset
-                    .parents
-                    .as_ref()
-                    .is_none_or(|parents| parents.iter().any(|p| p == parent))
-        })
+    pub(crate) fn preset(&self, name: &str) -> Option<&Preset> {
+        self.presets.iter().find(|preset| preset.name == name)
+    }
+
+    /// Whether `parent` can directly contain `name`.
+    pub(crate) fn accepts(&self, parent: &str, name: &str) -> bool {
+        self.preset(name).is_some_and(|preset| preset.fits(parent))
+    }
+
+    pub(crate) fn has_token(&self, kind: &str, name: &str) -> bool {
+        self.tokens
+            .get(kind)
+            .is_some_and(|names| names.iter().any(|n| n == name))
     }
 }
 

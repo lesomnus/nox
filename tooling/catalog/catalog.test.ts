@@ -7,7 +7,6 @@ import { themeTokens } from "../../src/primitives/tokens";
 import { baseline } from "./baseline";
 import {
   available,
-  catalog,
   catalogVersion,
   categories,
   componentNames,
@@ -237,24 +236,7 @@ it("keeps every published entry until the next major version", () => {
   }
 });
 
-it("gives the first inspector only fields it can edit", () => {
-  for (const fields of Object.values(catalog))
-    for (const field of Object.values(fields))
-      expect(["text", "number", "space", "choice", "boolean"]).toContain(
-        field.kind,
-      );
-  expect(Object.keys(catalog.Stack).slice(0, 9)).toEqual([
-    "direction",
-    "gap",
-    "align",
-    "justify",
-    "wrap",
-    "rowGap",
-    "columnGap",
-    "width",
-    "height",
-  ]);
-  expect(catalog.Stack.gap.kind).toBe("space");
+it("is plain data", () => {
   // Catalog data crosses a JSON boundary between the server and the canvas.
   expect(JSON.parse(JSON.stringify(components))).toEqual(components);
 });

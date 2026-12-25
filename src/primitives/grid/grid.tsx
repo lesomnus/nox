@@ -1,4 +1,4 @@
-import { boxProps, type BoxProps } from "../box/box-component";
+import { boxProps, type BoxProps } from "../box/box";
 import { LayoutStyle } from "../layout-props";
 import styles from "../layout.module.css";
 import { tokenValue, type Spacing } from "../tokens";

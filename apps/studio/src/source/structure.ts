@@ -1,32 +1,8 @@
 import ts from "typescript";
-import { presets, type ComponentName } from "../../../../tooling/catalog";
+import type { ComponentName } from "../../../../tooling/catalog";
 import { EditError } from "./error";
+import { isElement, type Change, type Edited, type Element } from "./layout";
 import { isNameTaken } from "./scope";
-
-export type Element = ts.JsxElement | ts.JsxSelfClosingElement;
-export type Change = { start: number; end: number; text: string };
-// `locate` maps the start of an element that survives the edit to its new position.
-export type Edited = { source: string; locate: (at: number) => number };
-
-export const unchanged = (source: string): Edited => ({
-  source,
-  locate: (at) => at,
-});
-
-// Changes are ordered by position and never overlap.
-export function applyChanges(source: string, changes: Change[]): Edited {
-  let result = source;
-  for (const { start, end, text } of [...changes].reverse())
-    result = result.slice(0, start) + text + result.slice(end);
-  return {
-    source: result,
-    locate: (at) =>
-      changes.reduce(
-        (to, c) => (c.end <= at ? to + c.text.length - (c.end - c.start) : to),
-        at,
-      ),
-  };
-}
 
 // Names under which this file can refer to Nox components.
 export type NoxImports = {
@@ -42,11 +18,7 @@ export function reorderableChildren(parent: ts.Node) {
   const children = parent.children.filter(
     (n) => !ts.isJsxText(n) || n.text.trim(),
   );
-  return children.every(
-    (n) => ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n),
-  )
-    ? children
-    : [];
+  return children.every(isElement) ? children : [];
 }
 
 export function move(source: string, node: Element, to: Element): Edited {
@@ -95,14 +67,13 @@ function extendImport(
   return { start: last.end, end: last.end, text: "," + separator + name };
 }
 
-// Snippets are selected by name, never supplied as code by the client.
-export function insert(
-  source: string,
-  parent: ts.JsxElement,
+/** The name a component has in this file, importing it when it has none. */
+export function reference(
+  file: ts.SourceFile,
   name: ComponentName,
   imports: NoxImports,
   isShadowed: (name: string) => boolean,
-): Edited {
+): { tag: string; changes: Change[] } {
   const existing =
     [...imports.names.keys()].find(
       (local) => imports.names.get(local) === name && !isShadowed(local),
@@ -110,24 +81,16 @@ export function insert(
     [...imports.namespaces]
       .filter((local) => !isShadowed(local))
       .map((local) => `${local}.${name}`)[0];
-  const snippet = presets[name as keyof typeof presets](existing ?? name);
-  const newline = source.includes("\r\n") ? "\r\n" : "\n";
-  const start = parent.closingElement.getStart();
-  const indent = source.slice(source.lastIndexOf("\n", start - 1) + 1, start);
-  const text = indent.trim()
-    ? snippet
-    : (indent.includes("\t") ? "\t" : "  ") + snippet + newline + indent;
-  const addition = { start, end: start, text };
-  if (existing) return applyChanges(source, [addition]);
-  if (isNameTaken(parent.getSourceFile(), name))
+  if (existing) return { tag: existing, changes: [] };
+  if (isNameTaken(file, name))
     throw new EditError(
       "name_conflict",
       `${name} already means something else in this file. Import it from Nox under an alias first.`,
     );
   if (!imports.extendable)
     throw new EditError("missing_import", "Missing Nox import.");
-  return applyChanges(source, [
-    extendImport(source, imports.extendable, name),
-    addition,
-  ]);
+  return {
+    tag: name,
+    changes: [extendImport(file.text, imports.extendable, name)],
+  };
 }

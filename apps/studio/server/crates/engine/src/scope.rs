@@ -18,6 +18,7 @@ pub struct Reference {
 /// Local declarations by name and enclosing block, and which of them are rendered more than once.
 pub struct Scopes<'a> {
     declarations: &'a [Declaration],
+    regions: &'a [Range],
     shared: Vec<bool>,
 }
 
@@ -42,6 +43,7 @@ impl<'a> Scopes<'a> {
             .collect();
         let mut scopes = Self {
             declarations,
+            regions: &parsed.regions,
             shared,
         };
         // Whatever a shared component renders is shared as well.
@@ -55,6 +57,17 @@ impl<'a> Scopes<'a> {
 
     pub fn is_declared(&self, name: &str, at: usize) -> bool {
         find(self.declarations, name, at).is_some()
+    }
+
+    /// Whether both places see the same local names.
+    pub fn is_same_scope(&self, a: usize, b: usize) -> bool {
+        let closest = |at| {
+            self.regions
+                .iter()
+                .filter(|r| r.contains(at))
+                .min_by_key(|r| r.len())
+        };
+        closest(a) == closest(b)
     }
 
     pub fn is_shared(&self, at: usize) -> bool {

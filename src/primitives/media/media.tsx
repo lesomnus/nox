@@ -4,7 +4,7 @@ import {
   type ComponentPropsWithRef,
   type CSSProperties,
 } from "react";
-import { boxProps, type BoxProps } from "../box/box-component";
+import { boxProps, type BoxProps } from "../box/box";
 import { LayoutStyle, splitItem, type LayoutItemProps } from "../layout-props";
 import styles from "../layout.module.css";
 import { tokenValue, type ColorValue, type RadiusValue } from "../tokens";

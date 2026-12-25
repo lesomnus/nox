@@ -1,33 +1,45 @@
-import { spacing } from "../../src/primitives/box/box";
+import { spacing, themeTokens } from "../../src/primitives/tokens";
 import {
   available,
-  catalog,
+  componentNames,
+  components,
   containers,
-  presets,
-  type ComponentName,
+  holdsText,
+  palette,
 } from "./index";
-
-const names = Object.keys(catalog) as ComponentName[];
 
 // The catalog as plain data for tools that cannot run TypeScript, such as the Rust engine.
 export const catalogData = () => ({
   module: "@lesomnus/nox",
   spacing,
-  components: names.map((name) => ({
+  tokens: Object.fromEntries(
+    Object.entries(themeTokens).map(([kind, values]) => [
+      kind,
+      Object.keys(values),
+    ]),
+  ),
+  components: componentNames.map((name) => ({
     name,
     container: containers.includes(name),
-    fields: Object.entries(catalog[name]).map(([key, field]) => ({
+    // A single literal between the tags can be edited as the `content` property.
+    text: holdsText(name),
+    fields: Object.entries(components[name].props).map(([key, field]) => ({
       name: key,
       ...field,
     })),
   })),
-  presets: Object.entries(presets).map(([name, template]) => {
-    const parents = names.filter((parent) => available(parent).includes(name));
+  // Layout presets are inserted by their palette id and components by their name.
+  presets: palette.map(({ id, component, snippet }) => {
+    const parents = componentNames.filter((parent) =>
+      available(parent).includes(component),
+    );
+    const own = id === components[component].id;
     return {
-      name,
-      template: template("{tag}"),
-      // Omitted when every container accepts the component.
-      ...(parents.length < names.length && { parents }),
+      name: own ? component : id,
+      ...(!own && { component }),
+      template: snippet("{tag}"),
+      // Omitted when every component accepts it.
+      ...(parents.length < componentNames.length && { parents }),
     };
   }),
 });

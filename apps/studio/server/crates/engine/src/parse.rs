@@ -5,6 +5,7 @@ use oxc::ast::ast::*;
 use oxc::ast_visit::{Visit, walk};
 use oxc::parser::Parser;
 use oxc::span::{GetSpan, SourceType, Span};
+use oxc::syntax::operator::UnaryOperator;
 use oxc::syntax::scope::ScopeFlags;
 
 use crate::scope::{Declaration, Reference};
@@ -49,6 +50,10 @@ pub struct Parsed {
     pub references: Vec<Reference>,
     /// Every name that is bound or read, including types.
     pub names: HashSet<String>,
+    /// Blocks and functions, which decide what local names mean.
+    pub regions: Vec<Range>,
+    /// Strings and templates, whose line breaks are part of the value.
+    pub verbatim: Vec<Range>,
     /// Every JSX element in source order.
     pub elements: Vec<Element>,
 }
@@ -82,6 +87,16 @@ pub struct Element {
     pub closing: Option<usize>,
     /// Inside a function call.
     pub repeated: bool,
+}
+
+impl Element {
+    /// The JSX elements directly inside.
+    pub fn elements(&self) -> impl Iterator<Item = Range> {
+        self.children.iter().filter_map(|child| match child {
+            Child::Element(range) => Some(*range),
+            _ => None,
+        })
+    }
 }
 
 #[derive(Debug)]
@@ -219,6 +234,12 @@ fn literal(expression: &Expression) -> Literal {
     match expression {
         Expression::BooleanLiteral(it) => Literal::Boolean(it.value),
         Expression::NumericLiteral(it) => Literal::Number(it.value),
+        Expression::UnaryExpression(it) if it.operator == UnaryOperator::UnaryNegation => {
+            match &it.argument {
+                Expression::NumericLiteral(number) => Literal::Number(-number.value),
+                _ => Literal::Other,
+            }
+        }
         // A lone surrogate cannot be stored in a UTF-8 file.
         Expression::StringLiteral(it) => match it.value.as_str() {
             Some(text) => Literal::Text(text.into()),
@@ -255,6 +276,7 @@ fn is_wrapper(callee: &Expression) -> bool {
 impl Reader {
     fn within(&mut self, span: Span, visit: impl FnOnce(&mut Self)) {
         self.scopes.push(span.into());
+        self.parsed.regions.push(span.into());
         visit(self);
         self.scopes.pop();
     }
@@ -326,7 +348,21 @@ impl<'a> Visit<'a> for Reader {
         {
             self.declare(id, it.span);
         }
+        self.parsed.regions.push(it.span.into());
         walk::walk_function(self, it, flags);
+    }
+
+    fn visit_arrow_function_expression(&mut self, it: &ArrowFunctionExpression<'a>) {
+        self.parsed.regions.push(it.span.into());
+        walk::walk_arrow_function_expression(self, it);
+    }
+
+    fn visit_string_literal(&mut self, it: &StringLiteral<'a>) {
+        self.parsed.verbatim.push(it.span.into());
+    }
+
+    fn visit_template_element(&mut self, it: &TemplateElement<'a>) {
+        self.parsed.verbatim.push(it.span.into());
     }
 
     fn visit_class(&mut self, it: &Class<'a>) {

@@ -18,7 +18,7 @@ pub fn is_blank(text: &str) -> bool {
 }
 
 /// Tabs, line breaks and other characters that need an escape.
-fn is_control(c: char) -> bool {
+pub fn is_control(c: char) -> bool {
     matches!(c, '\0'..='\u{1f}' | '\u{7f}' | '\u{2028}' | '\u{2029}')
 }
 

@@ -78,6 +78,7 @@ function isRepeated(node: ts.Node) {
 export function analyze(ast: ts.SourceFile) {
   const declarations: Declaration[] = [];
   const references: Reference[] = [];
+  const regions: Declaration["scope"][] = [];
   function visit(node: ts.Node, scope: Declaration["scope"]) {
     if (ts.isTypeNode(node) && !ts.isExpressionWithTypeArguments(node)) return;
     if (
@@ -101,6 +102,8 @@ export function analyze(ast: ts.SourceFile) {
         repeated: isRepeated(node),
       });
     const inner = isScope(node) ? { start: node.pos, end: node.end } : scope;
+    if (inner !== scope || ts.isFunctionLike(node))
+      regions.push({ start: node.pos, end: node.end });
     ts.forEachChild(node, (child) => visit(child, inner));
   }
   visit(ast, { start: 0, end: ast.end });
@@ -119,6 +122,16 @@ export function analyze(ast: ts.SourceFile) {
         found = d;
     return found;
   }
+  /** Whether both places see the same local names. */
+  function isSameScope(a: number, b: number) {
+    const closest = (at: number) =>
+      regions
+        .filter((r) => contains(r, at))
+        .reduce<
+          Declaration["scope"] | undefined
+        >((best, r) => (best && best.end - best.start <= r.end - r.start ? best : r), undefined);
+    return closest(a) === closest(b);
+  }
   const isShared = (at: number) =>
     declarations.some((d) => d.shared && contains(d, at));
 
@@ -136,7 +149,7 @@ export function analyze(ast: ts.SourceFile) {
       if (!target.shared && refs.some((r) => isShared(r.at)))
         changed = target.shared = true;
   }
-  return { resolve, isShared };
+  return { resolve, isShared, isSameScope };
 }
 
 // Whether importing `name` would collide with a binding or capture a reference, such as the global Image.

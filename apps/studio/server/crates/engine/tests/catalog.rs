@@ -22,6 +22,7 @@ fn edits_with_a_catalog_supplied_at_runtime() {
     let insert = Action::Insert {
         id: "n0".into(),
         name: "Rule".into(),
+        index: None,
     };
     let (output, _) = engine
         .apply_batch(source, &[set.into(), insert.into()])

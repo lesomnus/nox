@@ -111,7 +111,7 @@ export {
   Box,
   type BoxProps,
   type SurfaceProps,
-} from "./primitives/box/box-component";
+} from "./primitives/box/box";
 export * from "./primitives/stack/stack";
 export * from "./primitives/text/text";
 export * from "./primitives/grid/grid";

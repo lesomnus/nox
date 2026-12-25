@@ -58,28 +58,42 @@ impl Engine {
         commands: &[Command],
     ) -> Result<(String, Vec<NodeRemap>), EditError> {
         let mut code = source.to_string();
+        let mut steps = Vec::new();
         let model = {
             let document = Document::new(source, "", &self.catalog);
             let expected = &document.model.revision;
-            if commands
-                .iter()
-                .any(|c| c.revision.as_ref().is_some_and(|r| r != expected))
-            {
-                return Err(EditError::StaleRevision);
-            }
+            flatten(commands, expected, &mut steps)?;
             document.check_syntax()?;
             document.model
         };
         let mut tracker = Tracker::new(&model);
-        for command in commands {
+        for action in steps {
             let before = Document::new(&code, "", &self.catalog);
-            let edited = before.perform(&tracker.translate(&command.action)?)?;
+            let edited = before.perform(&tracker.translate(action)?)?;
             let after = Document::new(&edited.source, "", &self.catalog);
             tracker.follow(before.remap(&edited, &after));
             code = edited.source;
         }
         Ok((code, tracker.finish()))
     }
+}
+
+fn flatten<'a>(
+    commands: &'a [Command],
+    revision: &str,
+    steps: &mut Vec<&'a Action>,
+) -> Result<(), EditError> {
+    for command in commands {
+        if command.revision.as_ref().is_some_and(|r| r != revision) {
+            return Err(EditError::StaleRevision);
+        }
+        match &command.action {
+            Action::Batch { commands } => flatten(commands, revision, steps)?,
+            Action::Undo | Action::Redo => return Err(EditError::UnsupportedCommand),
+            action => steps.push(action),
+        }
+    }
+    Ok(())
 }
 
 /// Lists the Nox components of a file. A file with a syntax error has no layers.
@@ -93,7 +107,7 @@ pub fn preview(source: &str, file: &str) -> String {
     DEFAULT.preview(source, file)
 }
 
-/// Applies one `set`, `insert` or `move` command.
+/// Applies one command, which may be a batch.
 pub fn apply(source: &str, command: &Command) -> Result<String, EditError> {
     DEFAULT.apply(source, command)
 }
