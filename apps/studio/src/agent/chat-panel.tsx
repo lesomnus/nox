@@ -1,21 +1,24 @@
-import { useEffect, useState } from "react";
-import { ActionMenu, Button, ScrollArea, ValueMenu } from "@lesomnus/nox";
+import { useEffect, useMemo, useState } from "react";
+import { ActivityDots, Button, ScrollArea, ValueMenu } from "@lesomnus/nox";
 import { AddIcon } from "@lesomnus/nox/icons/semantic";
 import { aiSessions } from "../client";
 import { Glyph } from "../icons";
-import { layerById, useStudio } from "../state/store";
+import { useStudio } from "../state/store";
+import { useDisconnected } from "../toolbar/connection";
 import { ChatComposer, Composer } from "./composer";
 import { Conversation, ExternalThread, OtherTasks } from "./conversation";
+import { ChatList } from "./history-list";
 import { External, Setup } from "./setup";
 import {
+  browse,
   newChat,
-  openChat,
   refreshChats,
   send,
   setExternal,
   useAssistant,
 } from "./state";
-import { useServer } from "./task-card";
+import { suggestionsFor } from "./suggestions";
+import { Dock, useServer } from "./task-card";
 import "./agent.css";
 import "../code/code.css";
 
@@ -24,24 +27,36 @@ export function ChatPanel() {
   const status = useAssistant((s) => s.status);
   const chat = useAssistant((s) => s.chat);
   const external = useAssistant((s) => s.external);
+  const browsing = useAssistant((s) => s.browsing);
   const [connecting, setConnecting] = useState(false);
+  const offline = useDisconnected();
   if (!status) return <p className="panel-empty">Looking for an assistant…</p>;
   const { available } = status;
   return (
     <div className="assistant">
       <Bar onConnect={() => setConnecting(true)} />
+      {offline && (
+        <p className="offline-strip" role="status">
+          <ActivityDots className="working-dots" />
+          Studio is disconnected. What you write here stays.
+        </p>
+      )}
       {connecting ? (
         <ScrollArea scrollbarLabel="Scroll setup" className="setup">
           <External status={status} onClose={() => setConnecting(false)} />
         </ScrollArea>
+      ) : browsing ? (
+        <ChatList />
       ) : external ? (
         <>
           <ExternalThread />
+          <Dock />
           <ExternalComposer actor={external} />
         </>
       ) : chat ? (
         <>
           <Conversation key={chat.id} chat={chat} />
+          <Dock />
           {available ? (
             <ChatComposer chat={chat} />
           ) : (
@@ -56,10 +71,14 @@ export function ChatPanel() {
       ) : available ? (
         <>
           <Empty />
+          <Dock />
           <Composer label="New conversation" />
         </>
       ) : (
-        <Setup status={status} />
+        <>
+          <Setup status={status} />
+          <Dock />
+        </>
       )}
     </div>
   );
@@ -69,6 +88,7 @@ function Bar({ onConnect }: { onConnect: () => void }) {
   const chats = useAssistant((s) => s.chats);
   const chat = useAssistant((s) => s.chat);
   const external = useAssistant((s) => s.external);
+  const browsing = useAssistant((s) => s.browsing);
   const status = useAssistant((s) => s.status)!;
   const server = useServer();
   const own = new Set(chats.map((c) => c.session));
@@ -109,40 +129,40 @@ function Bar({ onConnect }: { onConnect: () => void }) {
       )}
       {!external && (chats.length > 0 || status.available) && (
         <>
-          <ActionMenu
-            label="Conversations"
-            triggerClassName="chat-title"
-            triggerContent={
-              <>
-                <span>{chat ? (title ?? "Conversation") : "New chat"}</span>
-                <Glyph name="chevron" size={12} />
-              </>
-            }
-            groups={[
-              {
-                label: "Earlier",
-                items: chats.map(({ id, title, running }) => ({
-                  label: title,
-                  checked: id === chat?.id,
-                  icon: running ? <span className="running-dot" /> : undefined,
-                  run: () => openChat(id),
-                })),
-              },
-              {
-                label: "More",
-                items: [
-                  { label: "New chat", run: newChat },
-                  { label: "Connect an external agent…", run: onConnect },
-                ],
-              },
-            ].filter((g) => g.items.length)}
-          />
+          <h3 title={title}>
+            {browsing
+              ? "Conversations"
+              : chat
+                ? (title ?? "Conversation")
+                : "New chat"}
+          </h3>
+          {status.available && (
+            <Button
+              type="button"
+              className="icon-button"
+              aria-label="Connect an external agent"
+              title="Connect an external agent"
+              onClick={onConnect}
+            >
+              <Glyph name="LinkButton" size={14} />
+            </Button>
+          )}
+          <Button
+            type="button"
+            className="icon-button"
+            aria-label="Conversations"
+            title="Earlier conversations"
+            aria-pressed={browsing}
+            onClick={() => browse(!browsing)}
+          >
+            <Glyph name="chats" size={14} />
+          </Button>
           <Button
             type="button"
             className="icon-button"
             aria-label="New chat"
             title="New chat"
-            disabled={!chat}
+            disabled={!chat && !browsing}
             onClick={newChat}
           >
             <AddIcon />
@@ -153,25 +173,29 @@ function Bar({ onConnect }: { onConnect: () => void }) {
   );
 }
 
-const suggestions = [
-  { text: "Add a follow button", glyph: "Button" },
-  { text: "Make this section more compact", glyph: "gap" },
-  { text: "Stack these fields below 480px", glyph: "Stack" },
-];
 function Empty() {
-  const selected = useStudio((s) => layerById(s, s.selected)?.name);
+  const model = useStudio((s) => s.model);
+  const selection = useStudio((s) => s.selection);
+  const selected = useMemo(
+    () =>
+      selection.flatMap((id) => model.layers.find((l) => l.id === id) ?? []),
+    [model, selection],
+  );
+  const name = selected.at(-1)?.name;
   return (
     <ScrollArea scrollbarLabel="Scroll suggestions" className="thread">
       <div className="empty">
         <h3>What should change?</h3>
         <p>
-          {selected
-            ? `Say it in your own words. “This” means the selected ${selected}.`
-            : "Say it in your own words. Select an element first to talk about “this”."}{" "}
+          {selected.length > 1
+            ? `Say it in your own words. “These” means the ${selected.length} selected elements.`
+            : name
+              ? `Say it in your own words. “This” means the selected ${name}.`
+              : "Say it in your own words. Select an element first to talk about “this”."}{" "}
           You see each change on the canvas and decide whether to keep it.
         </p>
-        <ul>
-          {suggestions.map(({ text, glyph }) => (
+        <ul aria-label="Suggestions">
+          {suggestionsFor(selected).map(({ text, glyph }) => (
             <li key={text}>
               <Button
                 type="button"

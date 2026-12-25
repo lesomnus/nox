@@ -5,7 +5,7 @@ import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -154,6 +154,7 @@ describe("MCP adapter", options, () => {
       "studio_validate",
       "studio_request_scope",
       "studio_preview",
+      "studio_screenshot",
       "studio_commit",
       "studio_cancel",
     ]);
@@ -476,6 +477,8 @@ describe("MCP adapter", options, () => {
     const config = execFileSync(process.execPath, [launcher, "--config"]);
     expect(JSON.parse(String(config)).mcpServers["nox-studio"].args).toEqual([
       launcher,
+      "--root",
+      resolve(launcher, "../../../.."),
     ]);
   });
 });

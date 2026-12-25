@@ -54,6 +54,13 @@ async function ask(page: Page, prompt: string) {
   await input.fill(prompt);
   await input.press("Enter");
 }
+/** The question about new code, which has one place: the chat of the window that asked. */
+const code = (page: Page) =>
+  page.getByRole("region", { name: "Run this code to preview it" });
+/** The properties stay in sight next to the chat. */
+async function sideBySide(page: Page) {
+  await page.getByRole("button", { name: "Show panels side by side" }).click();
+}
 /** The same screen in the window of somebody else. */
 async function another(studio: Studio) {
   const context = await studio.page.context().browser()!.newContext();
@@ -79,17 +86,18 @@ test("a request is delegated, reviewed, saved, and undone and redone as one step
   const mine = parts(page);
   const theirs = parts(other);
   await expect(mine.badge).toHaveText("You can edit");
+  await sideBySide(page);
   await ask(page, "Add a follow button");
 
   // New code waits for a person, in every window.
-  const card = page.locator(".canvas-card");
-  await expect(card).toContainText("Run this code to preview it");
+  const card = code(page);
+  await expect(card).toContainText("Until you run it");
+  await expect(mine.banner).toContainText("New code waits for you");
   await expect(mine.chat).toContainText("Added state following to ProfileCard");
   await expect(mine.art.getByRole("button")).toHaveCount(0);
   await expect(theirs.badge).toHaveText("Waits for review");
-  await expect(other.locator(".canvas-card")).toContainText(
-    "Only the window that asked",
-  );
+  await expect(theirs.banner).toContainText("View only");
+  await expect(theirs.button("Run code")).toHaveCount(0);
   await expect(mine.gap).toBeDisabled();
   await card.getByRole("button", { name: "Run code" }).click();
   for (const { art } of [mine, theirs])
@@ -102,12 +110,13 @@ test("a request is delegated, reviewed, saved, and undone and redone as one step
   expect(studio.read()).toBe(source);
 
   const review = page.getByRole("region", { name: "Ready for you to review" });
-  await expect(review).toContainText("Added ProfileCard.toggleFollow");
+  const draft = page.getByRole("region", { name: "Changes in this draft" });
+  await expect(draft).toContainText("Added ProfileCard.toggleFollow");
   await expect(page.locator(".save-state")).toHaveText(
     "Shows changes that are not saved yet",
   );
-  await review.getByRole("button", { name: "Show code" }).click();
-  await expect(review.getByRole("figure")).toContainText("const toggleFollow");
+  await draft.getByRole("button", { name: "Show code" }).click();
+  await expect(draft.getByRole("figure")).toContainText("const toggleFollow");
   await review.getByRole("button", { name: "Save" }).click();
   await studio.saved(withFollow);
   await expect(mine.badge).toHaveText("You can edit");
@@ -128,7 +137,7 @@ test("a request is delegated, reviewed, saved, and undone and redone as one step
   await expect(theirs.art.getByRole("button")).toHaveCount(0);
   await page.keyboard.press("Control+Shift+z");
   await studio.saved(withFollow);
-  await mine.chat.getByRole("button", { name: "Undo" }).click();
+  await mine.chat.getByRole("button", { name: "Undo this change" }).click();
   await studio.saved(source);
 
   // The conversation is there again after a reload.
@@ -162,8 +171,8 @@ test("a refused permission keeps the agent inside its scope", async ({
 
   // A plain button is a design edit, which the scope allows and which may show at once.
   await expect(art.getByRole("button")).toBeVisible();
-  await expect(page.locator(".canvas-card")).toHaveCount(0);
-  await button("Save").click();
+  await expect(code(page)).toHaveCount(0);
+  await button("Save").first().click();
   await expect(page.locator(".save-state")).toContainText("Saved to");
   expect(studio.read()).toContain('<Button type="button">');
   expect(studio.read()).not.toContain("useState");
@@ -177,22 +186,16 @@ test("a granted permission lets the agent go on", async ({ studio, page }) => {
   await ask(page, "Add a follow button");
   await button("Allow").click();
   await expect(chat).toContainText("You allowed it.");
-  await page
-    .locator(".canvas-card")
-    .getByRole("button", { name: "Run code" })
-    .click();
-  await button("Save").click();
+  await code(page).getByRole("button", { name: "Run code" }).click();
+  await button("Save").first().click();
   await studio.saved(withFollow);
 
   await ask(page, "Stack these fields below 480px");
-  await page
-    .locator(".canvas-card")
-    .getByRole("button", { name: "Run code" })
-    .click();
+  await code(page).getByRole("button", { name: "Run code" }).click();
   // The row is in a frame of 400px.
   const row = page.frameLocator(".art iframe").locator('[data-nox-node="n1"]');
   await expect(row).toHaveCSS("flex-direction", "column");
-  await button("Save").click();
+  await button("Save").first().click();
   const rule = 'below={{ width: 480, direction: "column", align: "stretch" }}';
   await studio.saved(
     withFollow.replace('row" gap={12}', `row" gap={12} ${rule}`),
@@ -207,6 +210,7 @@ test("stopping brings back the screen, the file and the controls", async ({
   process.env.NOX_STUDIO_SCRIPTED_PACE = "90000";
   try {
     await studio.selectLayer(0);
+    await sideBySide(page);
     await ask(page, "Make this section more compact");
     const root = art.locator('[data-nox-node="n0"]');
     // The draft shows before anything is saved.
@@ -244,6 +248,7 @@ test("a dying agent gives the file back and its draft goes away", async ({
   process.env.NOX_STUDIO_SCRIPTED_PACE = "2000";
   try {
     await studio.selectLayer(0);
+    await sideBySide(page);
     await ask(page, "Make this section more compact");
     const root = art.locator('[data-nox-node="n0"]');
     await expect(root).toHaveCSS("gap", "8px");
@@ -259,7 +264,7 @@ test("a dying agent gives the file back and its draft goes away", async ({
     await expect(gap).toBeEnabled();
     expect(studio.read()).toBe(source);
     await chat.getByRole("button", { name: "Try again" }).click();
-    await parts(page).button("Save").click();
+    await parts(page).button("Save").first().click();
     await studio.saved(
       source.replace("gap={16} padding={24}", "gap={8} padding={12}"),
     );
@@ -404,7 +409,9 @@ test.describe("without an assistant", () => {
       const review = page.getByRole("region", {
         name: "Ready for you to review",
       });
-      await expect(review).toContainText("The row has 24px now.");
+      await expect(
+        page.getByRole("region", { name: "Changes in this draft" }),
+      ).toContainText("The row has 24px now.");
       await review.getByRole("button", { name: "Save" }).click();
       await studio.saved(source.replace("gap={12}", "gap={24}"));
     } finally {

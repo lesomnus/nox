@@ -1,17 +1,26 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button, ToggleButton } from "@lesomnus/nox";
 import { CloseIcon } from "@lesomnus/nox/icons/semantic";
-import { cancelChat, openTask, type Chat } from "../client";
+import { cancelChat, openTask, type Chat, type Mention } from "../client";
 import { useChat } from "../client/react";
 import { Glyph } from "../icons";
 import { getSession, layerById, nameOf, useStudio } from "../state/store";
+import { useDisconnected } from "../toolbar/connection";
+import { MentionMenu, mentionAt, useMentions } from "./mentions";
+import { readPictures } from "./pictures";
 import {
+  addMention,
   allowsNothing,
   composerId,
   dropSelection,
-  send,
+  getAssistant,
+  sendDraft,
   setDraft,
+  setMentions,
+  setPictures,
   setScope,
+  stopEditing,
+  unqueue,
   useAssistant,
 } from "./state";
 import { useServer } from "./task-card";
@@ -35,50 +44,174 @@ export function Composer({
   const draft = useAssistant((s) => s.draft);
   const sending = useAssistant((s) => s.sending);
   const problem = useAssistant((s) => s.problem);
+  const editing = useAssistant((s) => s.editing);
+  const pictures = useAssistant((s) => s.pictures);
   const nothing = useAssistant((s) => allowsNothing(s.scope));
-  const blocked =
-    disabled ?? (nothing && !goesOn ? "Allow at least one change." : undefined);
-  const ready = !!draft.trim() && !sending && !running && !blocked;
+  const offline = useDisconnected();
+  const [cursor, setCursor] = useState(0);
+  const [refused, setRefused] = useState<string>();
+  const [over, setOver] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const id = useId();
+
+  const found = mentionAt(draft, cursor);
+  const choose: Parameters<typeof useMentions>[1] = ({ name, mention }) => {
+    if (!found) return;
+    const word = `@${name} `;
+    const at = found.start + word.length;
+    setDraft(draft.slice(0, found.start) + word + draft.slice(cursor));
+    setCursor(at);
+    addMention(mention);
+    requestAnimationFrame(() => field.current?.setSelectionRange(at, at));
+  };
+  const mentions = useMentions(found, choose);
+  const attach = async (files: Iterable<File>) => {
+    const before = getAssistant().pictures;
+    const { pictures, problem } = await readPictures(files, before.length);
+    setRefused(problem);
+    if (pictures.length)
+      setPictures([...getAssistant().pictures, ...pictures].slice(0, 4));
+  };
+
+  const blocked = offline
+    ? "Studio is disconnected."
+    : (disabled ??
+      (nothing && !goesOn && !running
+        ? "Allow at least one change."
+        : undefined));
+  const ready = !!draft.trim() && !sending && !blocked;
   return (
     <form
       className="composer"
       aria-label={label}
       onSubmit={(e) => {
         e.preventDefault();
-        if (ready) void send(draft);
+        if (ready) void sendDraft();
       }}
     >
-      {problem && (
+      {(problem ?? refused) && (
         <p className="card-problem" role="alert">
-          {problem}
+          {problem ?? refused}
         </p>
       )}
-      <div className="composer-box">
-        <Context />
+      <Queue />
+      <div
+        className="composer-box"
+        data-over={over || undefined}
+        onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          if (!e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          setOver(false);
+          void attach(e.dataTransfer.files);
+        }}
+      >
+        {editing !== undefined && (
+          <p className="composer-editing">
+            <span>Changing your last message</span>
+            <Button type="button" onClick={stopEditing}>
+              Cancel
+            </Button>
+          </p>
+        )}
+        <Context fixed={goesOn || running} />
+        {pictures.length > 0 && (
+          <ul className="composer-pictures" aria-label="Attached pictures">
+            {pictures.map(({ url }, index) => (
+              <li key={index}>
+                <img src={url} alt={`Picture ${index + 1}`} />
+                <button
+                  type="button"
+                  data-nox-focus-ring=""
+                  aria-label={`Remove picture ${index + 1}`}
+                  onClick={() =>
+                    setPictures(pictures.filter((_, i) => i !== index))
+                  }
+                >
+                  <CloseIcon size={10} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <MentionMenu id={id} list={mentions} choose={choose} />
         <textarea
+          ref={field}
           id={composerId}
           aria-label="Request"
+          aria-autocomplete="list"
+          aria-controls={mentions.options.length ? id : undefined}
+          aria-activedescendant={
+            mentions.options.length ? `${id}-${mentions.active}` : undefined
+          }
           rows={2}
-          placeholder={goesOn ? "Ask for more changes…" : "What should change?"}
+          placeholder={
+            running
+              ? "Say what comes next…"
+              : goesOn
+                ? "Ask for more changes…"
+                : "What should change? @ names a layer or a file"
+          }
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            setCursor(e.target.selectionStart);
+          }}
+          onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
+          onBlur={mentions.close}
+          onPaste={(e) => {
+            const { files } = e.clipboardData;
+            if (!files.length) return;
+            e.preventDefault();
+            void attach(files);
+          }}
           onKeyDown={(e) => {
             // Enter also ends the composition of a Korean or Japanese word.
-            if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing)
-              return;
+            if (e.nativeEvent.isComposing) return;
+            if (mentions.onKey(e.key)) return e.preventDefault();
+            if (e.key !== "Enter" || e.shiftKey) return;
             e.preventDefault();
-            if (ready) void send(draft);
+            if (ready) void sendDraft();
           }}
         />
         <footer>
           {running ? (
-            <small>Stopping discards what this request did.</small>
+            <small>
+              Your next message waits its turn. Stopping discards the changes.
+            </small>
           ) : goesOn ? (
             <small>Goes on with the open request and its permissions.</small>
           ) : (
             <Scope />
           )}
-          {running && onStop ? (
+          <input
+            ref={file}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            aria-label="Pictures to attach"
+            onChange={(e) => {
+              void attach([...(e.target.files ?? [])]);
+              e.target.value = "";
+            }}
+          />
+          <Button
+            type="button"
+            className="icon-button"
+            aria-label="Attach a picture"
+            title="Attach a picture. You can also paste or drop one."
+            onClick={() => file.current?.click()}
+          >
+            <Glyph name="Image" size={14} />
+          </Button>
+          {running && onStop && (
             <Button
               type="button"
               variant="solid"
@@ -89,13 +222,16 @@ export function Composer({
             >
               <Glyph name="stop" size={14} />
             </Button>
-          ) : (
+          )}
+          {(!running || !!draft.trim()) && (
             <Button
               type="submit"
               variant="solid"
               className="composer-send primary"
               aria-label="Send"
-              title={blocked ?? "Send (Enter)"}
+              title={
+                blocked ?? (running ? "Send when it is done" : "Send (Enter)")
+              }
               disabled={!ready}
               loading={sending}
             >
@@ -124,24 +260,56 @@ export function ChatComposer({ chat }: { chat: Chat }) {
   );
 }
 
-/** What “this” means in the request. */
-function Context() {
-  const layer = useStudio((s) => layerById(s, s.selected));
-  const file = useStudio((s) => nameOf(s.model.file));
-  const dropped = useAssistant((s) => s.dropped);
-  if (!layer || dropped) return null;
+/** Messages that were written while the agent worked. */
+function Queue() {
+  const queue = useAssistant((s) => s.queue);
+  if (!queue.length) return null;
   return (
-    <div className="context">
-      <Glyph name={layer.name} size={12} />
-      <b>{layer.name}</b>
-      <span>
-        {file}:{layer.line}
-      </span>
+    <ul className="queue" aria-label="Waiting messages">
+      {queue.map(({ id, prompt }) => (
+        <li key={id}>
+          <span title={prompt}>{prompt}</span>
+          <small>Next</small>
+          <button
+            type="button"
+            data-nox-focus-ring=""
+            aria-label={`Do not send “${prompt}”`}
+            onClick={() => unqueue(id)}
+          >
+            <CloseIcon size={10} />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Chip({
+  icon,
+  name,
+  detail,
+  children,
+  onRemove,
+  tone,
+}: {
+  icon: string;
+  name: string;
+  detail?: string;
+  tone?: "file";
+  children?: React.ReactNode;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="context" data-tone={tone}>
+      <Glyph name={icon} size={12} />
+      <b>{name}</b>
+      {detail && <span>{detail}</span>}
+      {children}
       <button
         type="button"
         data-nox-focus-ring=""
-        aria-label={`Remove ${layer.name} from the request`}
-        onClick={dropSelection}
+        aria-label={`Remove ${name} from the request`}
+        onClick={onRemove}
       >
         <CloseIcon size={10} />
       </button>
@@ -149,6 +317,77 @@ function Context() {
   );
 }
 
+/** What “this” means in the request, and what was named with `@`. */
+function Context({ fixed }: { fixed: boolean }) {
+  const state = useStudio((s) => s);
+  const dropped = useAssistant((s) => s.dropped);
+  const mentions = useAssistant((s) => s.mentions);
+  const file = nameOf(state.model.file);
+  const layers = state.selection.flatMap((id) => {
+    const layer = dropped.includes(id) ? undefined : layerById(state, id);
+    return layer ? [layer] : [];
+  });
+  if (!layers.length && !mentions.length) return null;
+  const remove = (gone: Mention) =>
+    setMentions(mentions.filter((m) => m !== gone));
+  return (
+    <div className="contexts" role="group" aria-label="About">
+      {layers.map((layer) => (
+        <Chip
+          key={layer.id}
+          icon={layer.name}
+          name={layer.name}
+          detail={
+            layers.length > 1 ? `:${layer.line}` : `${file}:${layer.line}`
+          }
+          onRemove={() => dropSelection(layer.id)}
+        />
+      ))}
+      {mentions.map((m) =>
+        m.kind === "layer" ? (
+          <Chip
+            key={m.path + m.node}
+            icon="at"
+            name={m.name}
+            onRemove={() => remove(m)}
+          />
+        ) : (
+          <Chip
+            key={m.path}
+            icon="code"
+            tone="file"
+            name={nameOf(m.path)}
+            onRemove={() => remove(m)}
+          >
+            {!fixed && (
+              <button
+                type="button"
+                className="access"
+                data-nox-focus-ring=""
+                aria-pressed={m.write}
+                title={
+                  m.write
+                    ? `The agent may change ${m.path}. Click to let it only read.`
+                    : `The agent may read ${m.path}. Click to let it change the file.`
+                }
+                aria-label={`The agent may change ${nameOf(m.path)}`}
+                onClick={() =>
+                  setMentions(
+                    mentions.map((o) =>
+                      o === m ? { ...m, write: !m.write } : o,
+                    ),
+                  )
+                }
+              >
+                {m.write ? "may change" : "read only"}
+              </button>
+            )}
+          </Chip>
+        ),
+      )}
+    </div>
+  );
+}
 /** What the agent may change, as switches in plain words. */
 function Scope() {
   const scope = useAssistant((s) => s.scope);

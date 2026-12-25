@@ -1,12 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { ActivityDots, Button } from "@lesomnus/nox";
 import {
+  aiTasks,
   approveExecution,
   approveScope,
   commitTask,
   denyExecution,
   denyScope,
   discardTask,
+  isActive,
   readTask,
   taskPhase,
   type HistoryEntry,
@@ -16,8 +18,19 @@ import {
 import { useServerState } from "../client/react";
 import { speakerOf } from "../state/speaker";
 import { Glyph } from "../icons";
-import { getSession, nameOf, travel } from "../state/store";
-import { Changes } from "./changes";
+import { reveal } from "../canvas/view";
+import { useMarks } from "../state/marks";
+import {
+  getSession,
+  holderOf,
+  nameOf,
+  selectAll,
+  travel,
+  useStudio,
+} from "../state/store";
+import { retryTask, useAssistant } from "./state";
+import { DiffDialog } from "./diff-view";
+import { Changes, useTexts } from "./changes";
 import { endOf, kindsOf, placesOf } from "./words";
 
 export const useServer = () => useServerState(getSession().client);
@@ -74,92 +87,185 @@ export function Card({
 export const isMine = (task: TaskWithDrafts) =>
   task.approver === getSession().client.session;
 
-/** Everything a person can see and decide about a task of an AI session. */
+/** What became of a task so far. What the person has to decide is in the `Dock`. */
 export function TaskCard({
   task,
   note = false,
+  answered = false,
 }: {
   task: TaskWithDrafts;
   /** Show what the agent said, if nothing else does. */
   note?: boolean;
+  /** The agent only said something, and drafted nothing that could be lost. */
+  answered?: boolean;
 }) {
   const state = useServer();
+  const show = useShowChanges(task);
   const phase = taskPhase(task);
-  const mine = isMine(task);
   if (phase === "saved") return <Saved task={task} />;
-  if (phase === "discarded" || phase === "cancelled")
-    return <p className="card-line">{endOf(task)}</p>;
+  if (phase === "discarded" || phase === "cancelled") {
+    const nothing = phase === "discarded" && !task.changes.length;
+    return answered || nothing ? null : <Ended task={task} />;
+  }
   const files = task.changes.map((changes) => ({
     path: pathIn(state)(changes.document) ?? changes.file,
     changes,
   }));
   const review = phase === "review";
   const asks = phase === "asks_scope";
+  // The steps above tell it while the agent works, unless there are none.
+  if (!review && !(files.length > 0 && (asks || note)))
+    return isMine(task) ? null : <Elsewhere />;
+  return (
+    <Card
+      icon={
+        review ? (
+          <Glyph name="pencil" size={14} />
+        ) : (
+          <ActivityDots className="working-dots" />
+        )
+      }
+      title={review ? "Changes in this draft" : "Changes so far"}
+    >
+      {note && task.note && <p>{task.note}</p>}
+      <Changes
+        files={files}
+        version={task.step}
+        show={show}
+        read={() => textsOf(task)}
+      />
+      {review && !isMine(task) && <Elsewhere />}
+    </Card>
+  );
+}
+
+const textsOf = async (task: TaskWithDrafts) =>
+  (await readTask(getSession().client, task.id)).files.map(
+    ({ path, baseSource, source }) => ({
+      path,
+      before: baseSource,
+      after: source,
+    }),
+  );
+
+/** Selects every layer that an open task changed, if its file is on the canvas. */
+function useShowChanges(task: TaskWithDrafts) {
+  const marks = useMarks();
+  const open = useStudio((s) => s.model.file);
+  const shown = useStudio((s) => holderOf(s)?.task?.id === task.id);
+  return (path: string) => {
+    if (!shown || path !== open || !marks.size) return undefined;
+    return () => {
+      const ids = [...marks.keys()];
+      selectAll(ids);
+      reveal(ids.at(-1)!);
+    };
+  };
+}
+
+function Ended({ task }: { task: TaskWithDrafts }) {
+  const available = useAssistant((s) => !!s.status?.available || !!s.external);
+  const again = task.reason === "external_change" && isMine(task) && available;
+  return (
+    <div className="card-line" data-tone={again ? "ask" : undefined}>
+      <span>{endOf(task)}</span>
+      {again && (
+        <Button
+          type="button"
+          variant="outline"
+          className="travel"
+          title="Send the same request again, about the file as it is now"
+          onClick={() => retryTask(task)}
+        >
+          <Glyph name="repeat" size={14} />
+          Try again on the new version
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** What waits for the person, always in sight above the request. */
+export function Dock() {
+  const server = useServer();
+  const tasks = server ? aiTasks(server) : [];
+  const waiting = tasks.filter(
+    (t) =>
+      isActive(t) &&
+      isMine(t) &&
+      (t.expansion || t.state === "submitted" || needsRun(t)),
+  );
+  if (!waiting.length) return null;
+  return (
+    <div className="dock">
+      {waiting.map((task) => (
+        <Decision key={task.id} task={task} />
+      ))}
+    </div>
+  );
+}
+const needsRun = ({ execution }: TaskWithDrafts) =>
+  execution === "pending" || execution === "denied";
+
+function Decision({ task }: { task: TaskWithDrafts }) {
+  if (task.expansion) return <ScopeRequest task={task} />;
+  const review = task.state === "submitted";
   return (
     <>
-      {asks ? <ScopeRequest task={task} /> : <RunCard task={task} />}
-      {/* The steps above tell it while the agent works, unless there are none. */}
-      {(review || (files.length > 0 && (asks || note))) && (
-        <Card
-          icon={
-            review ? (
+      <RunCard task={task} />
+      {review && (
+        <section className="review-bar" aria-label="Ready for you to review">
+          <div>
+            <strong>
               <Glyph name="check" size={14} />
-            ) : (
-              <ActivityDots className="working-dots" />
-            )
-          }
-          title={review ? "Ready for you to review" : "Changes so far"}
-          tone={review ? "done" : undefined}
-        >
-          {note && task.note && <p>{task.note}</p>}
-          <Changes
-            files={files}
-            version={task.step}
-            read={async () =>
-              (await readTask(getSession().client, task.id)).files.map(
-                ({ path, baseSource, source }) => ({
-                  path,
-                  before: baseSource,
-                  after: source,
-                }),
-              )
-            }
-          />
-          {review && mine && (
-            <Actions>
-              {(act) => (
-                <>
-                  <Button
-                    type="button"
-                    variant="solid"
-                    // The first question is whether the code may run.
-                    className={
-                      task.execution === "pending" ? undefined : "primary"
-                    }
-                    disabled={task.execution === "denied"}
-                    title={
-                      task.execution === "denied"
-                        ? "Saved code runs. Allow it above first."
-                        : undefined
-                    }
-                    onClick={act(() => commitTask(getSession().client, task))}
-                  >
-                    Save
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={act(() => discardTask(getSession().client, task))}
-                  >
-                    Discard
-                  </Button>
-                </>
-              )}
-            </Actions>
-          )}
-          {review && !mine && <Elsewhere />}
-        </Card>
+              {countOf(task)}
+            </strong>
+            <small>Not saved to the file yet.</small>
+          </div>
+          <Decide task={task} />
+        </section>
       )}
     </>
+  );
+}
+/** How much a task changed, in a few words. */
+export function countOf({ changes }: TaskWithDrafts) {
+  const files = [...new Set(changes.map((c) => nameOf(c.file)))];
+  const where = files.length === 1 ? files[0] : `${files.length} files`;
+  return `Draft in ${where}`;
+}
+
+/** Saves or discards a finished draft. */
+export function Decide({ task }: { task: TaskWithDrafts }) {
+  const { execution } = task;
+  return (
+    <Actions>
+      {(act) => (
+        <>
+          <Button
+            type="button"
+            variant="solid"
+            // The first question is whether the code may run.
+            className={execution === "pending" ? undefined : "primary"}
+            disabled={execution === "denied"}
+            title={
+              execution === "denied"
+                ? "Saved code runs. Allow it first."
+                : undefined
+            }
+            onClick={act(() => commitTask(getSession().client, task))}
+          >
+            Save
+          </Button>
+          <Button
+            type="button"
+            onClick={act(() => discardTask(getSession().client, task))}
+          >
+            Discard
+          </Button>
+        </>
+      )}
+    </Actions>
   );
 }
 
@@ -168,15 +274,11 @@ const Elsewhere = () => (
 );
 
 /** Asks before new code runs, and says that it does not run yet. */
-export function RunCard({
-  task,
-  canvas = false,
-}: {
-  task: TaskWithDrafts;
-  canvas?: boolean;
-}) {
+export function RunCard({ task }: { task: TaskWithDrafts }) {
   const state = useServer();
   const { execution } = task;
+  const [reading, setReading] = useState(false);
+  const code = useTexts(reading, task.step, () => textsOf(task));
   if (execution !== "pending" && execution !== "denied") return null;
   const icon = <Glyph name="play" size={14} />;
   const client = () => getSession().client;
@@ -202,9 +304,8 @@ export function RunCard({
         {denied
           ? "The canvas shows the version without it. Run it after all, or discard the changes."
           : `${speakerOf(task.by.label)} wrote new code. Until you run it, the canvas shows the version without it.`}
-        {!canvas &&
-          !denied &&
-          " It runs with the screen, where it can use the network but not the edit server. Look at it if you are not sure."}
+        {!denied &&
+          " It runs with the screen, where it can use the network but not the edit server."}
       </p>
       {isMine(task) ? (
         <Actions>
@@ -217,6 +318,9 @@ export function RunCard({
                 onClick={act(() => approveExecution(client(), task))}
               >
                 Run code
+              </Button>
+              <Button type="button" onClick={() => setReading(true)}>
+                Read it first
               </Button>
               {!denied && (
                 <Button
@@ -232,6 +336,7 @@ export function RunCard({
       ) : (
         <Elsewhere />
       )}
+      <DiffDialog open={reading} onClose={() => setReading(false)} {...code} />
     </Card>
   );
 }
@@ -304,13 +409,20 @@ function Saved({ task }: { task: TaskWithDrafts }) {
       <span>
         {entry?.undone ? "Undone in" : "Saved to"} {files.join(", ")}
       </span>
-      {entry && <TravelButton entry={entry} />}
+      {entry && <TravelButton entry={entry} change />}
     </div>
   );
 }
 
 /** Undoes or redoes everything one request did. */
-export function TravelButton({ entry }: { entry: HistoryEntry }) {
+export function TravelButton({
+  entry,
+  change = false,
+}: {
+  entry: HistoryEntry;
+  /** Say what is undone, where no list of changes is around. */
+  change?: boolean;
+}) {
   return (
     <Button
       type="button"
@@ -322,6 +434,7 @@ export function TravelButton({ entry }: { entry: HistoryEntry }) {
     >
       <Glyph name={entry.undone ? "redo" : "undo"} size={14} />
       {entry.undone ? "Redo" : "Undo"}
+      {change && " this change"}
     </Button>
   );
 }

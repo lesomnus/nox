@@ -1,9 +1,17 @@
 import { test as base } from "@playwright/test";
 import { execFileSync, spawn } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { stripVTControlCharacters } from "node:util";
 import { expect, Studio } from "./studio";
 
@@ -40,7 +48,11 @@ class App {
     execFileSync("node", ["scripts/pack-studio.mjs", packages]);
     const pack = ["pack", "--ignore-scripts", "--pack-destination", packages];
     execFileSync(npm, pack, { stdio: "ignore" });
-    const { version } = JSON.parse(readFileSync("package.json", "utf8"));
+    const { version, devDependencies } = JSON.parse(
+      readFileSync("package.json", "utf8"),
+    );
+    // What the scripted agent needs, which stands in for a model.
+    const mcp = "@modelcontextprotocol/client";
     this.run(
       npm,
       "install",
@@ -51,6 +63,7 @@ class App {
       "--ignore-scripts",
       `./packages/lesomnus-nox-${version}.tgz`,
       `./packages/lesomnus-nox-studio-${version}.tgz`,
+      `${mcp}@${devDependencies[mcp]}`,
     );
     rmSync(packages, { recursive: true });
     this.git("init", "--quiet");
@@ -58,18 +71,19 @@ class App {
     this.git("commit", "--quiet", "--message", "The app");
   }
 
-  /** Starts `npx nox-studio` and returns its address. */
+  /** The program behind `npx nox-studio`. */
+  readonly cli = join(
+    this.root,
+    "node_modules/@lesomnus/nox-studio/apps/studio/package/cli.mjs",
+  );
+  /** Starts Studio and returns its address. */
   async start(server: string) {
-    const cli = join(
-      this.root,
-      "node_modules/@lesomnus/nox-studio/apps/studio/package/cli.mjs",
-    );
-    const child = spawn("node", [cli, "--port", "0"], {
+    const child = spawn("node", [this.cli, "--port", "0"], {
       cwd: this.root,
       env: {
         ...process.env,
         NOX_STUDIO_SERVER: server,
-        NOX_STUDIO_AGENT: "off",
+        NOX_STUDIO_AGENT: "scripted",
         NOX_STUDIO_STATE_DIR: "",
       },
       stdio: ["ignore", "pipe", "pipe"],
@@ -94,6 +108,12 @@ class App {
   }
 }
 
+const built = (name: string) =>
+  resolve(
+    "apps/studio/server/target/debug",
+    process.platform === "win32" ? `${name}.exe` : name,
+  );
+
 const test = base.extend<{ studio: Studio }, { app: App }>({
   app: [
     // eslint-disable-next-line no-empty-pattern
@@ -110,13 +130,8 @@ const test = base.extend<{ studio: Studio }, { app: App }>({
   ],
   studio: async ({ app, page }, use) => {
     app.git("checkout", "--quiet", ".");
-    const name =
-      process.platform === "win32"
-        ? "nox-studio-server.exe"
-        : "nox-studio-server";
     const { url, stop } = await app.start(
-      process.env.NOX_STUDIO_SERVER ??
-        resolve("apps/studio/server/target/debug", name),
+      process.env.NOX_STUDIO_SERVER ?? built("nox-studio-server"),
     );
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -307,4 +322,92 @@ test("the files of the app are found and opened by name", async ({
   });
   await expect(studio.layers().first()).toBeVisible({ timeout: 60_000 });
   expect(app.git("status", "--porcelain")).toBe("");
+});
+
+test("the assistant edits the app and looks at its screen", async ({
+  app,
+  studio,
+}) => {
+  const { page } = studio;
+  const chat = page.getByRole("log", { name: "Conversation" });
+  const ask = async (text: string) => {
+    const input = page.getByRole("textbox", { name: "Request" });
+    await input.fill(text);
+    await input.press("Enter");
+  };
+  await layer(studio, "Stack").click();
+  await page.keyboard.press("Control+j");
+  await ask("Take a screenshot at 480");
+  await expect(chat).toContainText("a frame that is 480px wide", {
+    timeout: 30_000,
+  });
+  // The app's stylesheet, data and components are in the picture, so it is not of one color.
+  const picture = await page
+    .getByRole("img", { name: /^Looked at/ })
+    .evaluate(async (node) => {
+      const image = node as HTMLImageElement;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+      const colors = new Set(new Uint32Array(data.buffer));
+      return { width: canvas.width, colors: colors.size };
+    });
+  expect(picture.width).toBe(480);
+  expect(picture.colors).toBeGreaterThan(20);
+
+  await ask("Make the gap larger");
+  const review = page.getByRole("region", { name: "Ready for you to review" });
+  await expect(review).toBeVisible({ timeout: 30_000 });
+  expect(app.diff()).toEqual([]);
+  await review.getByRole("button", { name: "Save" }).click();
+  await expect
+    .poll(app.diff)
+    .toEqual([
+      "-\t\t\t<Stack gap={16} padding={8}   width={360}>",
+      "+\t\t\t<Stack gap={24} padding={8}   width={360}>",
+    ]);
+  await chat.getByRole("button", { name: "Undo this change" }).click();
+  await expect.poll(app.diff).toEqual([]);
+});
+
+test("another agent finds the Studio of the app from any of its directories", async ({
+  app,
+  studio,
+}) => {
+  await expect(studio.layers().first()).toBeVisible();
+  const cwd = join(app.root, "src/screens");
+  const text = execFileSync("node", [app.cli, "mcp", "--config"], {
+    cwd,
+    encoding: "utf8",
+  });
+  const { command, args } = JSON.parse(text).mcpServers["nox-studio"];
+  expect(args).toContain(realpathSync(app.root));
+  const env = {
+    ...(process.env as Record<string, string>),
+    NOX_STUDIO_STATE_DIR: "",
+    NOX_STUDIO_MCP: process.env.NOX_STUDIO_MCP ?? built("nox-studio-mcp"),
+  };
+  // By hand inside the app, and as its configuration says from anywhere.
+  for (const how of [
+    { command: "node", args: [app.cli, "mcp"], cwd },
+    { command, args, cwd: tmpdir() },
+  ]) {
+    const client = new Client({ name: "test", version: "1" });
+    await client.connect(new StdioClientTransport({ ...how, env }));
+    try {
+      const result = await client.callTool({
+        name: "studio_documents",
+        arguments: {},
+      });
+      expect(JSON.stringify(result.content)).toContain(
+        "src/screens/account.tsx",
+      );
+    } finally {
+      await client.close();
+    }
+  }
 });

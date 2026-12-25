@@ -8,7 +8,6 @@ import {
   dragEdit,
   dragProps,
   getState,
-  insert,
   isLoose,
   layerById,
   nameOfLayer,
@@ -26,6 +25,7 @@ import {
   type Rect,
   type Value,
 } from "../state/store";
+import { insertShown } from "../state/overlays";
 import {
   childrenOf,
   outermost,
@@ -908,7 +908,7 @@ export function insertAtSelection(name: string) {
   let child = layers.find((l) => l.id === getState().selected);
   while (child && parentOf(layers, child.id) !== target)
     child = parentOf(layers, child.id);
-  return insert(
+  return insertShown(
     target.id,
     name,
     child?.index === undefined ? undefined : child.index + 1,

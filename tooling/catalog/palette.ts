@@ -88,6 +88,26 @@ export const presets = {
   Progress: empty('aria-label="Progress" value={40}'),
 } satisfies Record<Name, Snippet>;
 
+/**
+ * What an inserted component holds at first, where an empty one would show nothing. Catalog
+ * components with literal properties, as in a `paste`.
+ */
+export const starters: Partial<Record<Name, string>> = {
+  Dialog: `<DialogHeader>
+  <DialogTitle>Dialog title</DialogTitle>
+</DialogHeader>
+<DialogBody>
+  <Text>Say what this dialog is about.</Text>
+</DialogBody>
+<DialogFooter>
+  <Button type="button">Close</Button>
+</DialogFooter>`,
+  Drawer: `<Stack gap={12} padding={16}>
+  <Text weight="semibold">Drawer title</Text>
+  <Text>Say what this drawer is about.</Text>
+</Stack>`,
+};
+
 export type PaletteItem = {
   id: string;
   label: string;
@@ -96,6 +116,8 @@ export type PaletteItem = {
   category: Category;
   description?: string;
   snippet: Snippet;
+  /** What it holds after an `insert`. A `wrap` puts something else inside. */
+  starter?: string;
 };
 const item = (
   id: string,

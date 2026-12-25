@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@lesomnus/nox";
 import { Glyph } from "../icons";
+import { OfflineNotice, useDisconnected } from "./connection";
 import { nameOf, setState, useStudio } from "../state/store";
 
 type Answer = { status: "running" | "starting" | "stopped"; error?: string };
@@ -14,6 +15,7 @@ export function LostNotice() {
   const connected = useStudio((s) => s.edit.connected);
   const deleted = useStudio((s) => s.edit.deleted);
   const file = useStudio((s) => nameOf(s.model.file));
+  const lost = useDisconnected();
   const [stopped, setStopped] = useState(false);
   const [problem, setProblem] = useState("");
   const [starting, setStarting] = useState(false);
@@ -35,6 +37,7 @@ export function LostNotice() {
       clearInterval(timer);
     };
   }, [connected]);
+  if (lost && !stopped) return <OfflineNotice />;
   if (!connected && stopped)
     return (
       <div className="error-notice" role="alert">

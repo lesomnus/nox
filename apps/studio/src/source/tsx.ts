@@ -305,6 +305,23 @@ export function inspect(source: string, file = "screen.tsx") {
       imports,
       (local) => !!resolve(local, near.getStart(ast)),
     );
+  /** Copied elements with the names they have here, and the imports they need. */
+  function printed(
+    given: string | ReturnType<typeof readSnippet>,
+    near: Element,
+    indent: string,
+  ) {
+    const snippet = typeof given === "string" ? readSnippet(given) : given;
+    const changes: Change[] = [];
+    const tags = new Map(
+      snippet.names.map((name) => {
+        const local = named(name, near);
+        changes.push(...local.changes);
+        return [name, local.tag];
+      }),
+    );
+    return { code: snippet.print(tags, indent, newlineOf(source)), changes };
+  }
   /** The layers directly inside an element, without those that code puts there. */
   const inside = (node: Element) =>
     ts.isJsxElement(node)
@@ -382,10 +399,17 @@ export function inspect(source: string, file = "screen.tsx") {
         throw unavailable();
       const target = place(source, node as ts.JsxElement, index);
       const { tag, changes } = named(item.component, node);
-      return applyChanges(source, [
-        ...changes,
-        insertion(target, item.snippet(tag)),
-      ]);
+      let code = item.snippet(tag);
+      if (item.starter) {
+        const starter = printed(item.starter, node, target.indent + "  ");
+        changes.push(...starter.changes);
+        const newline = newlineOf(source);
+        const close = `</${tag}>`;
+        code =
+          code.slice(0, -close.length) +
+          `${newline}${target.indent}  ${starter.code}${newline}${target.indent}${close}`;
+      }
+      return applyChanges(source, [...changes, insertion(target, code)]);
     },
     move(id: string, to: string): Edited {
       const { node } = find(id);
@@ -583,21 +607,8 @@ export function inspect(source: string, file = "screen.tsx") {
       if (!snippet.roots.every((name) => available(layer.name).includes(name)))
         throw unavailable();
       const target = place(source, node as ts.JsxElement, index);
-      const changes: Change[] = [];
-      const tags = new Map(
-        snippet.names.map((name) => {
-          const local = named(name, node);
-          changes.push(...local.changes);
-          return [name, local.tag];
-        }),
-      );
-      return applyChanges(source, [
-        ...changes,
-        insertion(
-          target,
-          snippet.print(tags, target.indent, newlineOf(source)),
-        ),
-      ]);
+      const { code, changes } = printed(snippet, node, target.indent);
+      return applyChanges(source, [...changes, insertion(target, code)]);
     },
     duplicate(id: string): Edited {
       return applyChanges(source, [copy(source, child(id).layer)]);

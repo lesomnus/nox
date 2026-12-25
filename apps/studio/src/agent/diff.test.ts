@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diffLines, hunksOf } from "./diff";
+import { diffLines, hunksOf, pairLines } from "./diff";
 
 const show = (before: string, after: string) =>
   diffLines(before, after)
@@ -49,4 +49,16 @@ it("leaves out lines far from a change", () => {
     { lines: { length: 6 } },
     { skipped: 7 },
   ]);
+});
+
+describe("pairLines", () => {
+  it("puts a line next to the one it became", () => {
+    const pairs = pairLines(diffLines("a\nb\nc", "a\nx\ny\nc"));
+    expect(pairs.map((p) => p.map((l) => l?.text))).toEqual([
+      ["a", "a"],
+      ["b", "x"],
+      [undefined, "y"],
+      ["c", "c"],
+    ]);
+  });
 });

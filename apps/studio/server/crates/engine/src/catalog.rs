@@ -48,6 +48,9 @@ pub struct Preset {
     pub component: Option<String>,
     /// JSX with `{tag}` in place of the local component name.
     pub template: String,
+    /// What it holds after an `insert`, as the source of a `paste`.
+    #[serde(default)]
+    pub starter: Option<String>,
     /// The components that accept it. Every container does when omitted.
     pub parents: Option<Vec<String>>,
 }

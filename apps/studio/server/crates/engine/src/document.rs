@@ -517,6 +517,24 @@ impl<'a> Document<'a> {
         Ok((preset.template.replace("{tag}", &tag), tag, import))
     }
 
+    /// Copied elements with the names they have at `at`, and the imports they need.
+    fn printed(
+        &self,
+        snippet: &Snippet,
+        at: usize,
+        indent: &str,
+    ) -> Result<(String, Vec<Change>), EditError> {
+        let mut imports = Vec::new();
+        let mut tags = HashMap::new();
+        for name in snippet.names() {
+            let (tag, import) = self.reference(name, at)?;
+            imports.extend(import);
+            tags.insert(name, tag);
+        }
+        let code = snippet.print(&tags, indent, newline(self.source));
+        Ok((code, imports))
+    }
+
     fn insert(&self, id: &str, name: &str, index: Option<usize>) -> Result<Edited, EditError> {
         let (layer, element) = self.find(id)?;
         if !layer.container {
@@ -529,9 +547,20 @@ impl<'a> Document<'a> {
             .filter(|preset| preset.fits(&layer.name))
             .ok_or(EditError::UnavailableComponent)?;
         let target = self.placement(element, index)?;
-        let (snippet, _, import) = self.snippet(preset, element.range.start)?;
-        let mut changes = vec![target.insert(&snippet)];
-        changes.extend(import);
+        let at = element.range.start;
+        let (mut code, tag, import) = self.snippet(preset, at)?;
+        let mut changes: Vec<Change> = import.into_iter().collect();
+        if let Some(starter) = &preset.starter {
+            let starter = Snippet::read(starter, self.catalog)?;
+            let outer = &target.indent;
+            let (inner, imports) = self.printed(&starter, at, &format!("{outer}  "))?;
+            changes.extend(imports);
+            let close = format!("</{tag}>");
+            let open = code.strip_suffix(&close).unwrap_or(&code);
+            let newline = newline(self.source);
+            code = format!("{open}{newline}{outer}  {inner}{newline}{outer}{close}");
+        }
+        changes.push(target.insert(&code));
         Ok(Edited::new(self.source, changes))
     }
 
@@ -795,14 +824,7 @@ impl<'a> Document<'a> {
             return Err(EditError::UnavailableComponent);
         }
         let target = self.placement(element, index)?;
-        let mut changes = Vec::new();
-        let mut tags = HashMap::new();
-        for name in snippet.names() {
-            let (tag, import) = self.reference(name, element.range.start)?;
-            changes.extend(import);
-            tags.insert(name, tag);
-        }
-        let code = snippet.print(&tags, &target.indent, newline(self.source));
+        let (code, mut changes) = self.printed(&snippet, element.range.start, &target.indent)?;
         changes.push(target.insert(&code));
         Ok(Edited::new(self.source, changes))
     }

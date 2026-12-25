@@ -2,7 +2,7 @@ import type { Category, ComponentInfo } from "./component";
 import { components as controls } from "./components";
 import type { PropField } from "./fields";
 import { rules } from "./nesting";
-import { layoutPresets, presets, type PaletteItem } from "./palette";
+import { layoutPresets, presets, starters, type PaletteItem } from "./palette";
 import { primitives } from "./primitives";
 
 export type {
@@ -157,6 +157,7 @@ export const palette: readonly PaletteItem[] = [
       component: name,
       category: components[name].category,
       snippet: presets[name],
+      ...(starters[name] && { starter: starters[name] }),
     }),
   ),
 ];

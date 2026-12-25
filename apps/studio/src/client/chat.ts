@@ -29,8 +29,53 @@ export type Outcome =
   | "failed"
   | "interrupted";
 export type ToolState = "running" | "done" | "failed";
+/** Something the person points at with `@` or by selecting several layers. */
+export type Mention =
+  | {
+      kind: "layer";
+      path: string;
+      node: string;
+      name: string;
+      component?: string;
+    }
+  /** `write` tells whether the request may change the file. */
+  | { kind: "file"; path: string; write: boolean };
+/** A new picture in base64, or the name of one that the chat has. */
+export type Attachment = { data: string } | { name: string };
+/** What a message can have besides its text. */
+export type Extras = {
+  mentions?: Mention[];
+  images?: Attachment[];
+  /** Takes the place of the last message, which has this number. */
+  replaces?: number;
+  /** The file was saved elsewhere, which ended an earlier attempt. */
+  again?: boolean;
+};
+export type Usage = {
+  /** Tokens, with those from the cache. */
+  input: number;
+  output: number;
+  /** In US dollars, as the provider estimates it. */
+  cost?: number;
+};
+/** The layers each step of an edit was about, in the version it made. */
+export type Places = {
+  path: string;
+  revision: string;
+  nodes: (string | null)[];
+};
 type EventData =
-  | { type: "turn"; prompt: string; selection: ChatSelection | null }
+  | {
+      type: "turn";
+      prompt: string;
+      selection: ChatSelection | null;
+      mentions?: Mention[];
+      /** Names of pictures. See `pictureUrl`. */
+      images?: string[];
+      replaces?: number;
+      again?: boolean;
+      at?: number;
+    }
   | { type: "status"; status: "waiting" | "working" }
   | {
       type: "task";
@@ -48,8 +93,12 @@ type EventData =
       state: ToolState;
       /** What an edit does, one line per command. */
       steps?: string[];
+      places?: Places;
       detail?: string;
+      /** The name of a picture the tool returned. */
+      image?: string;
     }
+  | ({ type: "usage" } & Usage)
   | { type: "error"; message: string }
   | { type: "done"; outcome: Outcome };
 /** Numbered from 1 within a chat. */
@@ -63,6 +112,8 @@ export type ChatInfo = {
   id: string;
   title: string;
   createdAt: number;
+  /** When the last message was sent. */
+  updatedAt: number;
   running: boolean;
   /** The AI session of the chat, if it has one now. */
   session: string | null;
@@ -77,7 +128,9 @@ export type ChatPart =
       title: string;
       state: ToolState;
       steps?: string[];
+      places?: Places;
       detail?: string;
+      image?: string;
     }
   | { type: "error"; message: string };
 /** A request of the person and everything the agent did about it. */
@@ -85,6 +138,9 @@ export type ChatTurn = {
   turn: number;
   prompt: string;
   selection: ChatSelection | null;
+  mentions: Mention[];
+  images: string[];
+  usage: Usage | null;
   status: "waiting" | "working" | "done";
   /** The ID of a task in `client.state.tasks`. */
   task: string | null;
@@ -95,9 +151,22 @@ export type ChatTurn = {
 /** Adds an event to the turns. */
 export function reduceChat(turns: ChatTurn[], event: ChatEvent): ChatTurn[] {
   if (event.type === "turn") {
-    const { turn, prompt, selection } = event;
+    const { turn, prompt, selection, mentions = [], images = [] } = event;
+    const { replaces } = event;
     const fresh = { status: "waiting", task: null, outcome: null } as const;
-    return [...turns, { turn, prompt, selection, ...fresh, parts: [] }];
+    return [
+      ...(replaces ? turns.filter((t) => t.turn !== replaces) : turns),
+      {
+        turn,
+        prompt,
+        selection,
+        mentions,
+        images,
+        usage: null,
+        ...fresh,
+        parts: [],
+      },
+    ];
   }
   return turns.map((turn) =>
     turn.turn === event.turn ? change(turn, event) : turn,
@@ -122,8 +191,8 @@ function change(turn: ChatTurn, event: ChatEvent): ChatTurn {
       return { ...turn, parts: [...parts.slice(0, -1), { ...last, text }] };
     }
     case "tool": {
-      const { call, name, title, state, steps, detail } = event;
-      const tool = { call, name, title, state, steps, detail };
+      const { type: _, id: _id, turn: _turn, ...tool } = event;
+      const { call } = tool;
       const part: ChatPart = { type: "tool", ...tool };
       const at = parts.findIndex((p) => p.type === "tool" && p.call === call);
       return {
@@ -133,6 +202,10 @@ function change(turn: ChatTurn, event: ChatEvent): ChatTurn {
             ? [...parts, part]
             : parts.map((p, i) => (i === at ? part : p)),
       };
+    }
+    case "usage": {
+      const { input, output, cost } = event;
+      return { ...turn, usage: { input, output, cost } };
     }
     case "error":
       return {
@@ -157,8 +230,10 @@ async function request<T>(
   { url = PATH, fetch: send = fetch }: AgentOptions,
   path: string,
   body?: unknown,
+  method = "POST",
 ): Promise<T> {
   const response = await send(url + path, {
+    ...(method === "DELETE" && { method }),
     ...(body !== undefined && {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -179,6 +254,12 @@ export const agentStatus = (options: AgentOptions = {}) =>
 /** Newest first. They outlive a reload and a restart of Vite. */
 export const listChats = async (options: AgentOptions = {}) =>
   (await request<{ chats: ChatInfo[] }>(options, "/chats")).chats;
+
+/** Removes a conversation with its pictures. Refused while its task is open. */
+export const deleteChat = (id: string, options: AgentOptions = {}) =>
+  request<object>(options, `/chats/${id}`, undefined, "DELETE");
+export const pictureUrl = (chat: string, name: string) =>
+  `${PATH}/chats/${chat}/images/${name}`;
 
 type Started = {
   chat: string;
@@ -221,8 +302,8 @@ export class Chat {
    * Continues the conversation. If the last task still waits for review, the agent goes on with
    * it and `scope` is not used. Otherwise this delegates a new task.
    */
-  async send(prompt: string, scope: Permissions) {
-    const body = { prompt, approver: this.client.session };
+  async send(prompt: string, scope: Permissions, extras: Extras = {}) {
+    const body = { ...extras, prompt, approver: this.client.session };
     const started = await request<Started>(
       this.options,
       `/chats/${this.id}/messages`,
@@ -334,10 +415,10 @@ async function handOver(
  */
 export async function startChat(
   client: StudioClient,
-  { prompt, scope }: { prompt: string; scope: Permissions },
+  { prompt, scope, ...extras }: { prompt: string; scope: Permissions } & Extras,
   options: AgentOptions = {},
 ) {
-  const body = { prompt, approver: client.session };
+  const body = { ...extras, prompt, approver: client.session };
   const started = await request<Started>(options, "/chats", body);
   const chat = new Chat(client, started.chat, options);
   try {
@@ -350,8 +431,12 @@ export async function startChat(
   return chat;
 }
 
-export const sendMessage = (chat: Chat, prompt: string, scope: Permissions) =>
-  chat.send(prompt, scope);
+export const sendMessage = (
+  chat: Chat,
+  prompt: string,
+  scope: Permissions,
+  extras?: Extras,
+) => chat.send(prompt, scope, extras);
 export const cancelChat = (chat: Chat) => chat.cancel();
 
 /**

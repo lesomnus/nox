@@ -50,6 +50,18 @@ function commands(): Finding[] {
       state.bare ? "Show the interface" : "Hide the interface",
       () => setState({ bare: !state.bare }),
     ],
+    ...(["left", "right"] as const).map((side): [string, () => unknown] => {
+      const open =
+        state.panels[side].open ||
+        (side === "right" && state.panels.aside.open);
+      return [
+        `${open ? "Hide" : "Show"} the ${side} panel`,
+        () => {
+          setPanel(side, { open: !open });
+          if (side === "right") setPanel("aside", { open: false });
+        },
+      ];
+    }),
     ["Show code", () => setPanel("bottom", { open: true, tab: "code" })],
     ["Open file…", () => setState({ dialog: "open" })],
     ["Keyboard shortcuts", () => setState({ dialog: "help" })],

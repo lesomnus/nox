@@ -60,6 +60,17 @@ export default defineSetup({
 
 Use `render` in place of `props` for properties that need hooks. **Preview** runs the app's event code, so give the setup example data and not a real account.
 
+## Ask an AI agent
+
+The assistant needs one more package in the app and an API key. `npx nox-studio` then has the same assistant as in the repository of Nox:
+
+```sh
+npm install --save-dev @anthropic-ai/claude-agent-sdk
+ANTHROPIC_API_KEY=… npx nox-studio
+```
+
+An agent that you already use can connect instead. `npx nox-studio mcp --config` prints the entry for its configuration, and needs no key.
+
 ## Limits
 
 - Studio shows one component of a file: the one in `export`, or else the default export, the one named like the file, or the first one.

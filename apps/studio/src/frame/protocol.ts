@@ -108,7 +108,18 @@ export type ToFrame =
   | { type: "measure"; key: number; trials: Trial[] }
   /** Renders the version once more. */
   | { type: "retry" }
-  | { type: "scroll"; by: number };
+  | { type: "scroll"; by: number }
+  /** Asks for a picture of the page, or of one element, as it is in a window of this width. */
+  | { type: "capture"; key: number; width: number; node?: string };
+
+/** A PNG file in base64, with its size in pixels. */
+export type Captured = {
+  data: string;
+  width: number;
+  height: number;
+  /** The page goes on below the picture. */
+  cut: boolean;
+};
 
 type Modifiers = {
   altKey: boolean;
@@ -158,6 +169,14 @@ export type FromFrame =
       key: number;
       snapshot: Snapshot;
       trials: (Box | null)[];
+    }
+  /** The picture, with the version it shows, or why there is none. */
+  | {
+      type: "captured";
+      key: number;
+      revision: string;
+      picture?: Captured;
+      problem?: string;
     }
   /** The revision is empty if no version could be loaded. */
   | { type: "failed"; revision: string; message: string }

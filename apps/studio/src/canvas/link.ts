@@ -18,7 +18,15 @@ import { heightFor, Mirror, newHeight, type Height } from "./mirror";
 
 export type Heard = Exclude<
   FromFrame,
-  { type: "document" | "ready" | "snapshot" | "measured" | "failed" }
+  {
+    type:
+      | "document"
+      | "ready"
+      | "snapshot"
+      | "measured"
+      | "captured"
+      | "failed";
+  }
 >;
 export type LinkEvents = {
   /** New measurements, with the version they belong to. */
@@ -30,6 +38,8 @@ export type LinkEvents = {
 };
 /** An answer that takes longer does not come. The last measurements have to do. */
 const PATIENCE_MS = 1000;
+const CAPTURE_MS = 15_000;
+type CapturedMessage = Extract<FromFrame, { type: "captured" }>;
 
 /** The connection to the document in one frame. */
 export class FrameLink {
@@ -45,6 +55,7 @@ export class FrameLink {
   /** The page may have changed since its height was found out. */
   private stale = false;
   private waiting = new Map<number, (trials: (Box | null)[]) => void>();
+  private captures = new Map<number, (message: CapturedMessage) => void>();
   private keys = 0;
   /** Snapshots are taken over in their order, also if one waits for its version. */
   private queue: Promise<unknown> | undefined;
@@ -108,6 +119,23 @@ export class FrameLink {
     });
   }
 
+  /** A picture of the page. The code of the screen could have made it up. */
+  capture(width: number, node?: string): Promise<CapturedMessage> {
+    const key = ++this.keys;
+    this.post({ type: "capture", key, width, node });
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.captures.delete(key);
+        reject(new Error("The screen did not answer."));
+      }, CAPTURE_MS);
+      this.captures.set(key, (message) => {
+        clearTimeout(timer);
+        this.captures.delete(key);
+        resolve(message);
+      });
+    });
+  }
+
   private settle() {
     for (const answer of [...this.waiting.values()]) answer([]);
   }
@@ -147,6 +175,8 @@ export class FrameLink {
         const { key, snapshot, trials } = message;
         return this.take(snapshot, () => this.waiting.get(key)?.(trials));
       }
+      case "captured":
+        return this.captures.get(message.key)?.(message);
       case "failed":
         return this.events.failed(
           this,

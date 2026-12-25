@@ -378,6 +378,34 @@ test("the screen's code reaches neither the session nor the edit server", async 
   expect(copy.status()).toBe(404);
 });
 
+test("only a page of Studio can make Vite open an editor", async ({
+  studio,
+  page,
+}) => {
+  const { origin, port } = new URL(studio.url);
+  // A file that does not exist, because Vite would start an editor for another one.
+  const path = "/__open-in-editor?file=not-there.tsx";
+  const ask = (url: string) =>
+    fetch(url, { mode: "no-cors" }).then(
+      (response) => response.status,
+      () => 0,
+    );
+  expect(await page.evaluate(ask, path)).toBe(200);
+  const frame = await frameOf(studio);
+  for (const url of [path, path.replace("open", "OPEN")])
+    expect(await frame.evaluate(ask, url)).toBe(403);
+  const status = async (headers: Record<string, string>) =>
+    (await page.request.get(origin + path, { headers })).status();
+  // From another site, as an image or a link.
+  for (const site of ["cross-site", "same-site", "none"])
+    expect(await status({ "sec-fetch-site": site })).toBe(403);
+  expect(await status({ origin: `http://screen.localhost:${port}` })).toBe(403);
+  expect(await status({ origin: "https://example.com" })).toBe(403);
+  expect(
+    await status({ host: "example.com", "sec-fetch-site": "same-origin" }),
+  ).toBe(403);
+});
+
 test("only Studio can frame the screen, and nobody can frame Studio", async ({
   studio,
   page,
