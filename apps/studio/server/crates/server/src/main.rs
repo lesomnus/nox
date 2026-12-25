@@ -1,5 +1,6 @@
 use std::io::Read;
 use std::net::{Ipv4Addr, SocketAddr};
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
@@ -17,6 +18,8 @@ nox-studio-server --root <dir> [options]
 
   --root <dir>           Workspace whose TSX files may be edited
   --port <port>          Loopback port (default 6011, 0 picks a free one)
+  --own <dir>            Directory with sources of Studio itself, which cannot be opened;
+                         relative to the root, repeatable
   --state-dir <dir>      Where to keep the write journal (default <root>/.nox-studio)
   --execution-policy <p> When code of an AI session may run before it is committed:
                          ask (default), trusted-session or never
@@ -29,6 +32,7 @@ NOX_STUDIO_TOKEN and NOX_STUDIO_AGENT_TOKEN set the run tokens; both default to 
 struct Options {
     root: String,
     port: u16,
+    own: Vec<PathBuf>,
     state_dir: Option<String>,
     origins: Vec<String>,
     hosts: Vec<String>,
@@ -41,6 +45,7 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
     let mut options = Options {
         root: String::new(),
         port: 6011,
+        own: Vec::new(),
         state_dir: None,
         origins: vec![
             "http://127.0.0.1:6010".into(),
@@ -59,6 +64,7 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
         match name.as_str() {
             "--root" => root = Some(value),
             "--port" => options.port = value.parse().map_err(|_| "invalid --port")?,
+            "--own" => options.own.push(value.into()),
             "--state-dir" => options.state_dir = Some(value),
             "--execution-policy" => {
                 options.execution = match value.as_str() {
@@ -129,6 +135,7 @@ async fn run(options: Options) -> Result<(), String> {
     if let Some(directory) = options.state_dir {
         settings.state_dir = directory.into();
     }
+    settings.own = options.own;
     settings.execution = options.execution;
     let state_dir = settings.state_dir.clone();
     let studio = Studio::new(

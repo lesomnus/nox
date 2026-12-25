@@ -82,7 +82,7 @@ impl Core {
 
     /// The component, name, line and byte range of a node.
     fn place(&self, source: &str, path: &str, node: &str) -> Outcome<Vec<(&'static str, Value)>> {
-        let model = guarded(|| self.engine.inspect(source, path))?;
+        let model = self.inspect(source, path)?;
         let Some(layer) = model.layers.iter().find(|l| l.id == node) else {
             return Err(Failure::new(
                 Code::InvalidRequest,

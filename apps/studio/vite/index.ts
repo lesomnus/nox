@@ -31,6 +31,10 @@ const noSetup = fileURLToPath(
   new URL("../src/client/no-setup.ts", import.meta.url),
 );
 
+/** Editing these would change Studio under the hands of whoever does it. */
+const own = ["agent", "server", "src", "tests", "vite"].map((name) =>
+  fileURLToPath(new URL("../" + name, import.meta.url)),
+);
 /** Replaces React's JSX runtime in the screen module. See `WorkingFiles`. */
 const runtime = fileURLToPath(
   new URL("../src/frame/jsx-dev-runtime.ts", import.meta.url),
@@ -44,7 +48,7 @@ export function noxStudio({
   setup,
   stateDir,
   executionPolicy,
-}: StudioOptions): Plugin {
+}: StudioOptions): Plugin[] {
   let files: WorkingFiles | undefined;
   let screens: Screens | undefined;
   let runner: AgentRunner | undefined;
@@ -60,6 +64,7 @@ export function noxStudio({
     const path = relative(root, realpathSync(screen)).split(sep).join("/");
     const { server, release } = await useEditServer({
       root,
+      own,
       stateDir,
       executionPolicy,
       log,
@@ -68,6 +73,7 @@ export function noxStudio({
       // The address changes when the server is started again.
       url: () => server.current?.url ?? "http://127.0.0.1:0",
       token: () => server.current?.token ?? "",
+      kind: "tool",
       label: "Vite",
     });
     close = async () => {
@@ -94,7 +100,7 @@ export function noxStudio({
     }
   }
 
-  return {
+  const studio: Plugin = {
     name: "nox-studio",
     enforce: "pre",
     apply: "serve",
@@ -190,4 +196,14 @@ export function noxStudio({
     },
     closeBundle: () => close(),
   };
+  const models: Plugin = {
+    name: "nox-studio-model",
+    enforce: "post",
+    apply: "serve",
+    transform(code, id) {
+      const tail = files?.tail(id);
+      if (tail) return { code: code + tail, map: null };
+    },
+  };
+  return [studio, models];
 }

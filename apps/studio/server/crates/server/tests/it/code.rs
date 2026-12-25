@@ -180,7 +180,7 @@ async fn one_task_mixes_code_and_design_and_is_summed_up_by_symbol() {
     );
     let state = it.human.ok("state.read", json!({})).await;
     let entry = &state["history"]["entries"][0];
-    assert_eq!(entry["by"], json!({ "kind": "ai", "label": "test" }));
+    assert_eq!(entry["by"], json!({ "kind": "ai", "label": "test (2)" }));
     assert_eq!(
         entry["documents"][0]["changes"]["symbolsChanged"],
         total["symbolsChanged"]

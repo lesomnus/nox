@@ -84,6 +84,9 @@ const refuse = (code: string, message: string) =>
   new StudioError(code, message);
 
 /** Runs chats: one AI session each, with a model that has the Studio tools and nothing else. */
+const shorten = (title: string) =>
+  title.length > 32 ? title.slice(0, 31).trimEnd() + "…" : title;
+
 export class AgentRunner {
   private provider: Provider | null;
   private chats = new Map<string, Chat>();
@@ -272,7 +275,8 @@ export class AgentRunner {
       url: () => server.current?.url ?? "http://127.0.0.1:0",
       token: () => server.current?.agentToken ?? "",
       kind: "ai",
-      label: provider.label,
+      // Several chats can be at work at once.
+      label: `${provider.label}: ${shorten(chat.title)}`,
       store: {
         load: () => null,
         save: (value) => writeFileSync(file, value, { mode: 0o600 }),

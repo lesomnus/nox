@@ -102,6 +102,22 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.layer-name[data-named] {
+  font-weight: 500;
+}
+.layer-rename {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  outline: 1px solid var(--studio-accent);
+  background: var(--studio-panel);
+  color: var(--ui-shade-237);
+  font: inherit;
+}
 .layer-text {
   flex: 1 100000 0;
   min-width: 0;
@@ -113,6 +129,12 @@
 .layer-badge {
   flex: none;
   display: grid;
+}
+.layer-visitor {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
 .layer-open {
   flex: none;

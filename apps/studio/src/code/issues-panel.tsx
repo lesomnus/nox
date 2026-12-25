@@ -1,7 +1,7 @@
 import { ScrollArea } from "@lesomnus/nox";
 import { reveal } from "../canvas/view";
 import { Glyph } from "../icons";
-import { iconOf } from "../layers/layers";
+import { iconOf } from "../layers/row";
 import { useIssues, useProblems } from "../state/issues";
 import { layerById, select, setMode, useStudio } from "../state/store";
 import { showCode } from "./reveal";

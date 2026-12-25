@@ -1,10 +1,10 @@
 //! Undo and redo by task, across all files a task changed.
 //!
-//! Entries keep whole snapshots. An entry can be undone or redone only if every one of its files
-//! has exactly the content the entry left there, so history never overwrites anything it does
-//! not know about.
+//! Entries keep whole snapshots. If a file still has the content the entry left there, undo puts
+//! the other snapshot back. If somebody else changed it since, only what the entry changed is taken
+//! back, and only if that is in other places. See `merge.rs`.
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use crate::documents::Change;
 use crate::engine_api::{ChangeSummary, guarded};
 use crate::error::{Code, Failure, Outcome};
+use crate::merge::{hunks, merge, parts};
 use crate::protocol::{HistoryRead, HistoryStep, SessionKind};
 use crate::studio::{Actor, Core};
 use crate::workspace::revision;
@@ -30,6 +31,8 @@ pub struct Entry {
     summary: String,
     task: Option<String>,
     actor: Actor,
+    /// The session that undoes it: the actor, or the approver of a task of an AI session.
+    owner: String,
     at: u64,
     commands: Vec<Value>,
     files: Vec<FileChange>,
@@ -42,6 +45,7 @@ impl Entry {
         summary: String,
         task: Option<String>,
         actor: Actor,
+        owner: String,
         commands: Vec<Value>,
         files: Vec<FileChange>,
     ) -> Self {
@@ -53,6 +57,7 @@ impl Entry {
             summary,
             task,
             actor,
+            owner,
             at,
             commands,
             files,
@@ -85,6 +90,7 @@ impl Entry {
             "summary": self.summary,
             "task": self.task,
             "actor": self.actor.id,
+            "owner": self.owner,
             // The session itself may be gone by now.
             "by": { "kind": self.actor.kind, "label": self.actor.label },
             "at": self.at,
@@ -114,7 +120,11 @@ pub enum Direction {
 
 impl History {
     pub fn view(&self) -> Value {
-        let next = |direction| self.next(direction, None).map(Entry::name);
+        let owners: BTreeSet<_> = self.entries.iter().map(|e| &e.owner).collect();
+        let next = |direction| -> BTreeMap<_, _> {
+            let of = |owner| Some((owner, self.next(direction, None, owner)?.name()));
+            owners.iter().filter_map(|owner| of(*owner)).collect()
+        };
         json!({
             "entries": self.entries.iter().map(Entry::view).collect::<Vec<_>>(),
             "undo": next(Direction::Undo),
@@ -122,10 +132,12 @@ impl History {
         })
     }
 
-    fn next(&self, direction: Direction, document: Option<&str>) -> Option<&Entry> {
+    /// The entry that undo or redo takes when `owner` does not name one.
+    fn next(&self, direction: Direction, document: Option<&str>, owner: &str) -> Option<&Entry> {
         let mut entries = self
             .entries
             .iter()
+            .filter(|e| e.owner == owner)
             .filter(|e| document.is_none_or(|d| e.files.iter().any(|f| f.document == d)));
         match direction {
             Direction::Undo => entries.rfind(|e| e.undone.is_none()),
@@ -139,37 +151,54 @@ impl History {
         self.entries.iter().find(|e| e.name() == name)
     }
 
-    /// The entry that has to be undone or redone first because it shares a file.
+    /// The entry of the same owner that has to be undone or redone first because it shares a file.
     fn blocker(&self, entry: &Entry, direction: Direction) -> Option<&Entry> {
         let documents = entry.documents();
-        let mut others = self.entries.iter().filter(|e| e.touches(&documents));
+        let mut others = self
+            .entries
+            .iter()
+            .filter(|e| e.owner == entry.owner && e.touches(&documents));
         match direction {
             Direction::Undo => others.rfind(|e| e.id > entry.id && e.undone.is_none()),
             Direction::Redo => others.find(|e| e.id < entry.id && e.undone.is_some()),
         }
     }
 
-    /// Adds an entry. Undone entries that can no longer be redone go away: those that share a
-    /// file with it, and later ones that built on those.
+    /// Who else changed a file of the entry since, by label.
+    fn others_since(&self, entry: &Entry) -> Vec<&str> {
+        let documents = entry.documents();
+        let labels: BTreeSet<_> = self
+            .entries
+            .iter()
+            .filter(|e| e.id > entry.id && e.owner != entry.owner && e.touches(&documents))
+            .map(|e| e.actor.label.as_str())
+            .collect();
+        labels.into_iter().collect()
+    }
+
+    /// Adds an entry. Undone entries of its owner that can no longer be redone go away: those that
+    /// share a file with it, and later ones that built on those.
     fn record(&mut self, mut entry: Entry, max_entries: usize, max_bytes: usize) {
         self.issued += 1;
         entry.id = self.issued;
-        self.drop_undone(entry.documents());
+        self.drop_undone(entry.documents(), Some(&entry.owner));
         self.entries.push_back(entry);
         let mut bytes: usize = self.entries.iter().map(Entry::bytes).sum();
         while self.entries.len() > 1 && (self.entries.len() > max_entries || bytes > max_bytes) {
             if let Some(oldest) = self.entries.pop_front()
                 && oldest.undone.is_some()
             {
-                self.drop_undone(oldest.documents());
+                self.drop_undone(oldest.documents(), Some(&oldest.owner));
             }
             bytes = self.entries.iter().map(Entry::bytes).sum();
         }
     }
 
-    fn drop_undone(&mut self, mut lost: BTreeSet<String>) {
+    fn drop_undone(&mut self, mut lost: BTreeSet<String>, owner: Option<&str>) {
         self.entries.retain(|e| {
-            let unreachable = e.undone.is_some() && e.touches(&lost);
+            let unreachable = e.undone.is_some()
+                && owner.is_none_or(|owner| e.owner == owner)
+                && e.touches(&lost);
             if unreachable {
                 lost.extend(e.documents());
             }
@@ -182,7 +211,7 @@ impl History {
     fn forget(&mut self, document: &str) -> bool {
         let count = self.entries.len();
         let start = BTreeSet::from([document.to_owned()]);
-        self.drop_undone(start.clone());
+        self.drop_undone(start.clone(), None);
         let mut lost = start;
         let mut kept = VecDeque::new();
         while let Some(entry) = self.entries.pop_back() {
@@ -268,7 +297,7 @@ impl Core {
             Some(name) => self.history.get(name).ok_or_else(gone)?,
             None => self
                 .history
-                .next(direction, params.document.as_deref())
+                .next(direction, params.document.as_deref(), &actor.id)
                 .ok_or_else(empty)?,
         };
         let (name, documents) = (entry.name(), entry.documents());
@@ -307,26 +336,54 @@ impl Core {
         for document in &documents {
             self.expect_idle(document)?;
         }
-        let changes = entry
-            .files
-            .iter()
-            .map(|file| {
-                let (from, to) = match direction {
-                    Direction::Undo => (&file.after, &file.before),
-                    Direction::Redo => (&file.before, &file.after),
-                };
-                Change {
-                    document: file.document.clone(),
-                    base_revision: revision(from),
-                    after: to.clone(),
-                }
-            })
-            .collect();
-        let id = entry.id;
         let kind = match direction {
             Direction::Undo => "undo",
             Direction::Redo => "redo",
         };
+        let mut changes = Vec::new();
+        let (mut shared, mut fits) = (false, true);
+        for file in &entry.files {
+            let (from, to) = match direction {
+                Direction::Undo => (&file.after, &file.before),
+                Direction::Redo => (&file.before, &file.after),
+            };
+            let current = &self.document(&file.document)?.source;
+            let after = if from == current {
+                to.clone()
+            } else {
+                let combined = self.combine(from, to, current, &file.path)?;
+                shared |= combined.shared;
+                fits &= combined.source.is_some();
+                combined.source.unwrap_or_default()
+            };
+            changes.push(Change {
+                document: file.document.clone(),
+                base_revision: revision(current),
+                after,
+            });
+        }
+        if !fits || (shared && !params.force) {
+            let others = self.history.others_since(entry);
+            let who = match others.as_slice() {
+                [] => "Somebody else".to_owned(),
+                [first @ .., last] if !first.is_empty() => {
+                    format!("{} and {last}", first.join(", "))
+                }
+                [only] | [.., only] => (*only).to_owned(),
+            };
+            let what = match direction {
+                Direction::Undo => "undoing it would lose that work",
+                Direction::Redo => "redoing it would lose that work",
+            };
+            let message = if fits {
+                format!("{who} has changed the same layer since.")
+            } else {
+                format!("{who} has changed the same place since, and {what}.")
+            };
+            return Err(Failure::new(Code::HistoryConflict, message)
+                .with(json!({ "entry": name, "others": others, "force": fits, "op": kind })));
+        }
+        let id = entry.id;
         self.write(
             changes,
             json!({ "kind": kind, "session": actor.id, "entry": name }),
@@ -343,10 +400,47 @@ impl Core {
     }
 }
 
+/// A step of the history on top of what others did.
+struct Combined {
+    /// The new content, if the step can be taken without touching the work of others.
+    source: Option<String>,
+    /// Others changed the same nodes, though maybe in other places.
+    shared: bool,
+}
+
+impl Core {
+    /// Takes the step between two versions on a file that is neither of them.
+    fn combine(&self, from: &str, to: &str, current: &str, path: &str) -> Outcome<Combined> {
+        let (step, later) = (hunks(from, to), hunks(from, current));
+        let inspect = |source: &str| self.inspect(source, path);
+        let base = inspect(from)?;
+        let shared = !parts(from, &base, &step).is_disjoint(&parts(from, &base, &later));
+        let Some(source) = merge(from, &step, &later) else {
+            return Ok(Combined {
+                source: None,
+                shared: true,
+            });
+        };
+        // The text can fit where the code does not, for example without an import that others use
+        // by now. Then a layer would no longer be one.
+        let broken = |source: &str| guarded(|| !self.engine.diagnose(source).is_empty());
+        let layers = |source: &str| Ok(inspect(source)?.layers.len());
+        let complete = layers(&source)? + base.layers.len() == layers(to)? + layers(current)?;
+        let sound = complete && (!broken(&source)? || broken(current)?);
+        Ok(Combined {
+            source: sound.then_some(source),
+            shared,
+        })
+    }
+}
+
 fn gone() -> Failure {
     Failure::new(Code::HistoryNotFound, "This entry is no longer kept.")
 }
 
 fn empty() -> Failure {
-    Failure::new(Code::HistoryEmpty, "There is nothing to undo or redo here.")
+    Failure::new(
+        Code::HistoryEmpty,
+        "This session has nothing to undo or redo here.",
+    )
 }

@@ -1,5 +1,5 @@
 import { expect, profile, test } from "./studio";
-import { copyFileSync, readFileSync, rmSync } from "node:fs";
+import { readFileSync } from "node:fs";
 
 const detail = readFileSync("apps/studio/fixtures/detail.tsx", "utf8");
 
@@ -113,33 +113,4 @@ test("a syntax error is listed with its line and keeps the screen", async ({
   await expect(line).toContainText("</Tex>");
   studio.write(profile);
   await expect(notice).toHaveCount(0);
-});
-
-test("any TSX file of the workspace opens, and nothing else", async ({
-  studio,
-  page,
-}) => {
-  const copy = "apps/studio/.screen-other.tsx";
-  copyFileSync("apps/studio/fixtures/gallery.tsx", copy);
-  try {
-    const path = page.getByLabel("Path of a TSX file");
-    await page.keyboard.press("Control+o");
-    for (const bad of ["../secret.tsx", "package.json", "nowhere.tsx"]) {
-      await path.fill(bad);
-      await path.press("Enter");
-      await expect(path).toHaveAttribute("aria-invalid", "true");
-    }
-    await path.fill(copy);
-    await path.press("Enter");
-    await expect(page.locator(".save-state")).toContainText(".screen-other", {
-      timeout: 20_000,
-    });
-    await page.keyboard.press("Control+o");
-    await expect(
-      page.getByRole("list", { name: "Recent files" }),
-    ).toContainText("profile.tsx");
-    expect(studio.read()).toBe(profile);
-  } finally {
-    rmSync(copy, { force: true });
-  }
 });

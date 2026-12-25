@@ -1,0 +1,121 @@
+import { useState } from "react";
+import { SegmentedControl } from "@lesomnus/nox";
+import type { Layer } from "../../../../tooling/catalog";
+import type { FrameNode } from "../canvas/mirror";
+import { spacingRegions } from "../canvas/spacing";
+import { Glyph } from "../icons";
+import {
+  paddingMode,
+  paddingProps,
+  sideProps,
+  simplify,
+  type PaddingMode,
+  type Side,
+} from "../state/padding";
+import { getState, idsOf, notify, setEach, withPending } from "../state/store";
+import { Field, NumberField } from "./fields";
+
+export const hasSides = (layer: Layer) =>
+  layer.fields.some((f) => f.name === sideProps.left);
+export const isPadding = (name: string) => paddingProps.includes(name);
+
+const modes = [
+  {
+    value: "all",
+    label: "All sides",
+    icon: <Glyph name="padding" size={14} />,
+  },
+  {
+    value: "axes",
+    label: "Horizontal and vertical",
+    icon: <Glyph name="paddingAxes" size={14} />,
+  },
+  {
+    value: "sides",
+    label: "Each side",
+    icon: <Glyph name="paddingSides" size={14} />,
+  },
+];
+const pairs: Record<"axes" | "sides", [prefix: string, side: Side][]> = {
+  axes: [
+    ["X", "left"],
+    ["Y", "top"],
+  ],
+  sides: [
+    ["L", "left"],
+    ["T", "top"],
+    ["R", "right"],
+    ["B", "bottom"],
+  ],
+};
+
+/** One value for all sides, one per axis, or one per side. Others inherit what they show. */
+export function Padding({ layer, node }: { layer: Layer; node?: FrameNode }) {
+  const least = paddingMode(layer);
+  const [wanted, want] = useState<PaddingMode>("all");
+  const order: PaddingMode[] = ["all", "axes", "sides"];
+  // What is set has to be visible.
+  const mode = order[Math.max(order.indexOf(least), order.indexOf(wanted))];
+  function choose(next: PaddingMode) {
+    want(next);
+    if (next === "sides" || order.indexOf(next) >= order.indexOf(least)) return;
+    const { model } = getState();
+    const entries = idsOf(layer.id).flatMap((id) => {
+      const own = model.layers.find((l) => l.id === id);
+      const values = own && simplify(withPending(own), next);
+      return values ? [[id, values] as const] : [];
+    });
+    if (entries.length) void setEach(entries);
+    else notify("Code decides about the padding of this layer.");
+  }
+  const measured = (side: Side) => {
+    const found = node && spacingRegions(node).padding;
+    const rect = found?.find((p) => p.side === side)?.rect;
+    return (
+      rect && (side === "left" || side === "right" ? rect.width : rect.height)
+    );
+  };
+  const field = (name: string) => layer.fields.find((f) => f.name === name);
+  const all = field("padding");
+  return (
+    <>
+      <div className="field">
+        <div className="field-label">
+          <span>Sides</span>
+        </div>
+        <div className="field-control">
+          <SegmentedControl
+            label="Padding sides"
+            size="compact"
+            iconOnly
+            value={mode}
+            options={modes}
+            onChange={(next) => choose(next as PaddingMode)}
+          />
+        </div>
+      </div>
+      {mode === "all" && all && <Field layer={layer} field={all} />}
+      {mode !== "all" && (
+        <div className="field-pair">
+          {pairs[mode].map(([prefix, side]) => {
+            const name =
+              mode === "sides" ? sideProps[side] : `padding${prefix}`;
+            const own = field(name);
+            if (!own) return null;
+            return own.locked ? (
+              <Field key={name} layer={layer} field={own} />
+            ) : (
+              <NumberField
+                key={name}
+                layer={layer}
+                field={own}
+                prefix={prefix}
+                measured={measured(side)}
+              />
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+}

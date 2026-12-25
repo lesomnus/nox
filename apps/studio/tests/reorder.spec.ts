@@ -93,7 +93,10 @@ test("a rejected move is shown at once and rolled back", async ({
   const before = studio.read();
   const request = new Promise<Route>((resolve) => {
     void page.route("**/__nox/server/v1/rpc", (route) =>
-      route.request().postDataJSON().op === "task.batch"
+      route
+        .request()
+        .postDataJSON()
+        .op.match(/^task\.(batch|run)$/)
         ? resolve(route)
         : route.continue(),
     );

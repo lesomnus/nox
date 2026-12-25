@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import {
   FindBar,
   FindBarControls,
@@ -17,7 +18,6 @@ import type { Layer } from "../../../../tooling/catalog";
 import { nameOfGroup, shiftLayer } from "../canvas/edits";
 import { reveal } from "../canvas/view";
 import { openable } from "../frame/protocol";
-import { Glyph } from "../icons";
 import {
   dragEdit,
   getState,
@@ -26,7 +26,12 @@ import {
   isLocked,
   isLoose,
   isSelected,
+  layerById,
   layersOf,
+  nameField,
+  nameLayer,
+  nameOfLayer,
+  notify,
   removeLayers,
   select,
   selectAll,
@@ -35,6 +40,7 @@ import {
   toggleSelected,
   useStudio,
 } from "../state/store";
+import { useOthers } from "../state/others";
 import { useMarks } from "../state/marks";
 import type { NodeCommand } from "../../../../tooling/catalog";
 import { toggleShown } from "../state/actions";
@@ -42,29 +48,16 @@ import { moveCommands } from "../state/arrange";
 import { fits } from "../state/nesting";
 import {
   childrenOf,
+  holdsLayers,
+  indexOf,
   outermost,
   parentOf,
   pathTo,
   subtreeEnd,
 } from "../state/tree";
+import { contentOf, looks, Row, type RowHandlers } from "./row";
+import { ROW, Space, useVisibleRows } from "./window";
 import "./layers.css";
-
-const contentOf = (layer: Layer) =>
-  layer.fields.find((f) => f.name === "content")?.value;
-
-function Badges({ layer }: { layer: Layer }) {
-  const locked = layer.fields.filter((f) => f.locked);
-  if (!locked.length) return null;
-  const repeated = locked.some((f) => f.locked === "Shared expression");
-  const text = repeated
-    ? "Repeated by code, so its properties are read-only"
-    : `Set in code: ${locked.map((f) => f.name).join(", ")}`;
-  return (
-    <span className="layer-badge" role="img" aria-label={text} title={text}>
-      <Glyph name={repeated ? "repeat" : "lock"} size={12} />
-    </span>
-  );
-}
 
 /** A place between or inside rows, for an element that changes its container. */
 type Nest = {
@@ -101,6 +94,7 @@ export function Layers() {
   const inserting = useStudio((s) =>
     s.drag?.kind === "insert" ? s.drag : undefined,
   );
+  const others = useOthers();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState("");
   const [over, setOver] = useState<string>();
@@ -108,6 +102,8 @@ export function Layers() {
   const [rowHeight, setRowHeight] = useState(0);
   const motion = useRef({ y: 0, direction: 0 });
   const list = useRef<HTMLDivElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const [renaming, setRenaming] = useState<string>();
 
   const filter = query.trim().toLowerCase();
   const rows = useMemo(() => {
@@ -115,7 +111,7 @@ export function Layers() {
       const shown = new Set<string>();
       for (const layer of layers)
         if (
-          `${layer.name} ${contentOf(layer) ?? ""}`
+          `${nameOfLayer(layer)} ${layer.name} ${contentOf(layer) ?? ""}`
             .toLowerCase()
             .includes(filter)
         )
@@ -141,10 +137,21 @@ export function Layers() {
         : before,
     );
   }, [selected]);
+  /** Scrolls as far as needed to show a row, which may not exist yet. */
+  const bringIntoView = (index: number) => {
+    const { current: pane } = viewport;
+    if (!pane || !list.current || index < 0) return;
+    const start =
+      list.current.getBoundingClientRect().top -
+      pane.getBoundingClientRect().top +
+      pane.scrollTop;
+    const top = start + index * ROW;
+    if (top < pane.scrollTop) pane.scrollTop = top;
+    else if (top + ROW > pane.scrollTop + pane.clientHeight)
+      pane.scrollTop = top + ROW - pane.clientHeight;
+  };
   useLayoutEffect(() => {
-    list.current
-      ?.querySelector(`[data-layer="${selected}"]`)
-      ?.scrollIntoView({ block: "nearest" });
+    if (selected) bringIntoView(rows.findIndex((l) => l.id === selected));
   }, [selected, rows]);
 
   const toggle = (id: string, open?: boolean) =>
@@ -346,15 +353,38 @@ export function Layers() {
     e.dataTransfer.dropEffect = "move";
     setOver(rows[index].id);
   }
+  function grab(e: React.DragEvent, id: string) {
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("application/x-nox-layer", id);
+    setRowHeight(e.currentTarget.getBoundingClientRect().height);
+    motion.current = { y: e.clientY, direction: 0 };
+    const { layers, revision } = getState().model;
+    if (!isSelected(id)) select(id);
+    const ids = outermost(layers, getState().selection);
+    const edit = dragEdit(
+      ids.length > 1 ? `Move ${ids.length} layers` : undefined,
+    );
+    setDrag({ id, ids, layers, revision, edit, shown: "[]" });
+  }
+  const rowOf = (id: string) =>
+    list.current?.querySelector<HTMLElement>(`[data-layer="${id}"]`);
+  /** Type a name in the row, if the name is not up to code. */
+  function rename(id: string) {
+    const layer = layerById(getState(), id);
+    if (!design || locked || !layer) return;
+    if (nameField(layer)?.locked)
+      return notify("Code decides this layer's properties, so it has no name.");
+    setRenaming(id);
+  }
   function keys(e: React.KeyboardEvent, layer: Layer, index: number) {
     if (e.ctrlKey || e.metaKey) return;
     const focus = (next?: Layer) => {
       if (!next) return;
       if (e.shiftKey) toggleSelected(next.id);
       else choose(next.id);
-      list.current
-        ?.querySelector<HTMLElement>(`[data-layer="${next.id}"]`)
-        ?.focus();
+      // The row may be too far away to exist yet.
+      flushSync(() => bringIntoView(rows.indexOf(next)));
+      rowOf(next.id)?.focus({ preventScroll: true });
     };
     const children = childrenOf(layers, layer.id);
     const open = !collapsed.has(layer.id);
@@ -374,13 +404,60 @@ export function Layers() {
       else focus(parentOf(layers, layer.id));
     } else if (e.key === "Enter" || e.key === " ") choose(layer.id);
     else if (e.key === "Escape") select("");
+    else if (e.key === "F2") rename(layer.id);
     else if (e.key === "Delete" || e.key === "Backspace")
       void removeLayers(isSelected(layer.id) ? selection : [layer.id]);
     else return;
     e.preventDefault();
     e.stopPropagation();
   }
-  const tabStop = rows.some((l) => l.id === selected) ? selected : rows[0]?.id;
+  const place = new Map(rows.map((l, index) => [l.id, index]));
+  const tabStop = place.has(selected) ? selected : rows[0]?.id;
+  // The focus and a drag end when their row goes away, so those rows stay.
+  const shown = useVisibleRows(
+    viewport,
+    rows.length,
+    [tabStop, moving, renaming].map((id) => place.get(id ?? "") ?? -1),
+  );
+  const now: RowHandlers = {
+    click,
+    hover: (id) => design && hover(id),
+    keys(e, id) {
+      const index = place.get(id);
+      if (index !== undefined) keys(e, rows[index], index);
+    },
+    toggle: (id) => toggle(id),
+    menu(e, id) {
+      if (!design) return;
+      e.preventDefault();
+      if (!isSelected(id)) select(id);
+      setState({ menu: { x: e.clientX, y: e.clientY } });
+    },
+    grab,
+    release: () => endMove(false),
+    expose: toggleShown,
+    rename: (id) => rename(id),
+    renamed(id, name) {
+      setRenaming(undefined);
+      if (name !== undefined) nameLayer(id, name);
+      requestAnimationFrame(() => rowOf(id)?.focus());
+    },
+  };
+  const latest = useRef(now);
+  latest.current = now;
+  // The same object for every row and every render, so that rows can stay as they are.
+  const [handlers] = useState<RowHandlers>(() => ({
+    click: (...args) => latest.current.click(...args),
+    hover: (...args) => latest.current.hover(...args),
+    keys: (...args) => latest.current.keys(...args),
+    toggle: (...args) => latest.current.toggle(...args),
+    menu: (...args) => latest.current.menu(...args),
+    grab: (...args) => latest.current.grab(...args),
+    release: (...args) => latest.current.release(...args),
+    expose: (...args) => latest.current.expose(...args),
+    rename: (...args) => latest.current.rename(...args),
+    renamed: (...args) => latest.current.renamed(...args),
+  }));
   return (
     <div className="layers">
       <FindBar className="panel-search">
@@ -398,7 +475,7 @@ export function Layers() {
           />
         </FindBarControls>
       </FindBar>
-      <ScrollArea scrollbarLabel="Scroll layers">
+      <ScrollArea scrollbarLabel="Scroll layers" viewportRef={viewport}>
         <div
           ref={list}
           role="tree"
@@ -433,132 +510,51 @@ export function Layers() {
             endMove(true);
           }}
         >
-          {rows.map((l, index) => {
-            const parent = childrenOf(layers, l.id).length > 0;
-            const open = !!filter || !collapsed.has(l.id);
+          {shown.map((index, i) => {
+            const l = rows[index];
+            const gap = index - (shown[i - 1] ?? -1) - 1;
+            const place = nest?.row === l.id ? nest.edge : undefined;
+            const parent = holdsLayers(layers, indexOf(layers, l.id));
+            const dropping = slot === index;
             return (
               <Fragment key={l.id}>
-                <div
-                  role="treeitem"
-                  className="layer"
-                  data-layer={l.id}
-                  data-moving={drag?.ids.includes(l.id) ?? false}
-                  data-hovered={hovered === l.id}
-                  data-nest={nest?.row === l.id ? nest.edge : undefined}
-                  aria-level={l.depth + 1}
-                  aria-selected={
-                    // The tree shows the order from before the drag.
+                {gap > 0 && <Space rows={gap} />}
+                <Row
+                  {...looks(l)}
+                  parent={parent}
+                  open={!!filter || !collapsed.has(l.id)}
+                  moving={drag?.ids.includes(l.id) ?? false}
+                  hovered={hovered === l.id}
+                  // The tree shows the order from before the drag.
+                  selected={
                     drag ? drag.ids.includes(l.id) : selection.includes(l.id)
                   }
-                  aria-expanded={parent ? open : undefined}
-                  tabIndex={tabStop === l.id ? 0 : -1}
-                  style={{ "--depth": l.depth } as React.CSSProperties}
-                  title={`${l.name}${contentOf(l) ? ` “${contentOf(l)}”` : ""}, line ${l.line}`}
+                  nest={place}
+                  tabStop={tabStop === l.id}
                   draggable={
                     design &&
                     !locked &&
                     !filter &&
                     (!!l.reorderGroup || isLoose(l))
                   }
-                  onDragStart={(e) => {
-                    e.dataTransfer.effectAllowed = "move";
-                    e.dataTransfer.setData("application/x-nox-layer", l.id);
-                    setRowHeight(
-                      e.currentTarget.getBoundingClientRect().height,
-                    );
-                    motion.current = { y: e.clientY, direction: 0 };
-                    const { layers, revision } = getState().model;
-                    if (!isSelected(l.id)) select(l.id);
-                    const ids = outermost(layers, getState().selection);
-                    const edit = dragEdit(
-                      ids.length > 1 ? `Move ${ids.length} layers` : undefined,
-                    );
-                    setDrag({
-                      id: l.id,
-                      ids,
-                      layers,
-                      revision,
-                      edit,
-                      shown: "[]",
-                    });
-                  }}
-                  onDragEnd={() => endMove(false)}
-                  onContextMenu={(e) => {
-                    if (!design) return;
-                    e.preventDefault();
-                    if (!isSelected(l.id)) select(l.id);
-                    setState({ menu: { x: e.clientX, y: e.clientY } });
-                  }}
-                  onPointerEnter={() => design && hover(l.id)}
-                  onClick={(e) => click(e, l.id)}
-                  onKeyDown={(e) => keys(e, l, index)}
-                >
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    className="layer-toggle"
-                    aria-hidden={!parent}
-                    aria-label={`${open ? "Collapse" : "Expand"} ${l.name}`}
-                    data-open={open}
-                    disabled={!parent}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggle(l.id);
-                    }}
-                  >
-                    {parent && <Glyph name="chevron" size={12} />}
-                  </button>
-                  <Glyph name={iconOf(l)} size={14} />
-                  <span className="layer-name">{l.name}</span>
-                  <span className="layer-text">{contentOf(l)}</span>
-                  {marks.has(l.id) && (
-                    <span
-                      className="layer-mark"
-                      role="img"
-                      aria-label={
-                        marks.get(l.id) === "added"
-                          ? "Added by the agent"
-                          : "Changed by the agent"
-                      }
-                      title={
-                        marks.get(l.id) === "added"
-                          ? "Added by the agent"
-                          : "Changed by the agent"
-                      }
-                    />
-                  )}
-                  <Badges layer={l} />
-                  {design && openable.includes(l.name) && (
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      className="layer-open"
-                      aria-pressed={opened.includes(l.id)}
-                      aria-label={`Show ${l.name} while designing`}
-                      title="Show while designing. This does not change the file."
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleShown(l.id);
-                      }}
-                    >
-                      <Glyph
-                        name={opened.includes(l.id) ? "eye" : "eyeOff"}
-                        size={14}
-                      />
-                    </button>
-                  )}
-                </div>
-                <div
-                  aria-hidden="true"
-                  className="layer-slot"
-                  data-drop={
-                    slot === index ? (after ? "after" : "before") : undefined
+                  renaming={renaming === l.id}
+                  exposed={
+                    design && openable.includes(l.name)
+                      ? opened.includes(l.id)
+                      : undefined
                   }
-                  style={{ height: slot === index ? rowHeight : 0 }}
+                  mark={marks.get(l.id)}
+                  others={others.filter((o) => o.layer === l.id)}
+                  drop={dropping ? (after ? "after" : "before") : undefined}
+                  dropHeight={dropping ? rowHeight : 0}
+                  handlers={handlers}
                 />
               </Fragment>
             );
           })}
+          {rows.length > 0 && (
+            <Space rows={rows.length - 1 - (shown.at(-1) ?? -1)} />
+          )}
         </div>
         {!rows.length && (
           <p className="panel-empty">
@@ -571,10 +567,3 @@ export function Layers() {
     </div>
   );
 }
-
-/** Stacks show the direction they lay out their children in. */
-export const iconOf = (layer: Layer) =>
-  layer.name === "Stack" &&
-  layer.fields.find((f) => f.name === "direction")?.value === "row"
-    ? "StackRow"
-    : layer.name;

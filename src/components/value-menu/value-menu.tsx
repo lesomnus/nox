@@ -9,6 +9,7 @@ import {
   Fragment,
   useRef,
   useState,
+  type ComponentPropsWithRef,
   type KeyboardEvent,
   type ReactNode,
   type CSSProperties,
@@ -29,6 +30,7 @@ import {
 import { Section } from "../section-layout/section-layout";
 import { MenuScrollArea } from "../menu-surface/menu-scroll-area";
 import { useMenuAction } from "../menu-surface/use-menu-action";
+import { useMergedRef } from "../../primitives/use-below";
 import { useUI } from "../../providers/ui-provider";
 
 export type ValueOption = {
@@ -87,7 +89,13 @@ export function ValueMenu({
   scrollbarSide,
   columns = 1,
   menuClassName = "",
-}: {
+  ref,
+  className = "",
+  ...props
+}: Omit<
+  ComponentPropsWithRef<"div">,
+  "children" | "onChange" | "onKeyDown" | "onBlur"
+> & {
   label: string;
   /** Always visible above/below the value rows, regardless of opening direction. */
   header?: ReactNode;
@@ -142,7 +150,7 @@ export function ValueMenu({
   const hasHeader = hasMenuRegion(header);
   const hasFooter = hasMenuRegion(footer);
   const hasRegions = hasHeader || hasFooter;
-  const root = useRef<HTMLDivElement>(null);
+  const [root, attach] = useMergedRef<HTMLDivElement>(ref);
   const menu = useRef<HTMLDivElement>(null);
   const id = useId();
   const [query, setQuery] = useState("");
@@ -501,8 +509,9 @@ export function ValueMenu({
   }
   return (
     <div
-      ref={root}
-      className={`${styles.value_menu} value-menu`}
+      {...props}
+      ref={attach}
+      className={`${styles.value_menu} value-menu ${className}`}
       data-variant={variant}
       data-multiline={multiline || undefined}
       data-value={value}

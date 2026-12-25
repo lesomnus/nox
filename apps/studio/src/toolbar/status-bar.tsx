@@ -4,6 +4,8 @@ import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import { Glyph } from "../icons";
 import { useProblems } from "../state/issues";
 import { panelsIn } from "../panels/registry";
+import { People } from "./people";
+import { shareSelection } from "../state/others";
 import {
   dismiss,
   holderOf,
@@ -11,6 +13,7 @@ import {
   nameOf,
   setPanel,
   setState,
+  undoAnyway,
   useStudio,
 } from "../state/store";
 
@@ -26,7 +29,7 @@ export function StatusBar() {
   const holder = useStudio((s) => {
     const holder = holderOf(s);
     if (holder?.task?.state === "submitted") return "submitted";
-    return holder?.kind === "human" ? "Another session" : holder?.label;
+    return holder?.label;
   });
   const deleted = useStudio((s) => s.edit.deleted);
   const behind = useStudio((s) => s.model.revision !== s.edit.revision);
@@ -37,6 +40,7 @@ export function StatusBar() {
     const timer = setTimeout(() => setState({ notice: undefined }), 6000);
     return () => clearTimeout(timer);
   }, [notice]);
+  useEffect(shareSelection, []);
   return (
     <footer className="studio-status">
       <div className="docked">
@@ -58,6 +62,7 @@ export function StatusBar() {
       <p role="status" data-tone={notice?.tone}>
         {notice?.tone === "info" && !problems.length ? notice.text : ""}
       </p>
+      <People />
       <p
         className="save-state"
         data-busy={busy || !connected || !!holder}
@@ -96,12 +101,23 @@ export function ErrorNotice() {
   const text =
     refused?.message ?? (notice?.tone === "error" ? notice.text : undefined);
   if (!text) return null;
+  const travel = refused?.code.startsWith("history_");
+  const anyway = refused?.anyway;
   return (
     <div className="error-notice" role="alert">
       <Glyph name="alert" />
       <div>
-        <strong>Your change was not saved</strong>
+        <strong>
+          {travel
+            ? "Nothing was undone or redone"
+            : "Your change was not saved"}
+        </strong>
         <p>{text}</p>
+        {anyway && (
+          <Button type="button" onClick={() => void undoAnyway()}>
+            {anyway.op === "undo" ? "Undo anyway" : "Redo anyway"}
+          </Button>
+        )}
       </div>
       <Button
         type="button"

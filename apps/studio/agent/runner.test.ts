@@ -148,7 +148,10 @@ describe("chats", options, () => {
 
     let task = await phase(talk, "review");
     expect(task).toMatchObject({
-      by: { kind: "ai", label: "Scripted agent" },
+      by: {
+        kind: "ai",
+        label: expect.stringMatching(/^Scripted agent: .{3,32}$/),
+      },
       execution: "pending",
       note: expect.stringContaining("Added a follow button"),
     });

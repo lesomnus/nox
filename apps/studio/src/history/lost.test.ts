@@ -9,8 +9,8 @@ const entry = (id: string, ...documents: string[]) =>
   }) as HistoryEntry;
 const history = (...entries: HistoryEntry[]): History => ({
   entries,
-  undo: null,
-  redo: null,
+  undo: {},
+  redo: {},
 });
 
 it("finds the entries that a save outside Studio ended", () => {

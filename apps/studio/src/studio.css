@@ -21,6 +21,14 @@
   --studio-added: var(--ui-aurora-color-1);
   --studio-removed: var(--ui-action-error-color);
   --studio-warning: color-mix(in srgb, #e5a000 78%, var(--ui-shade-255));
+  --studio-person-0: #4c8dff;
+  --studio-person-1: #f0803c;
+  --studio-person-2: #2fb67c;
+  --studio-person-3: #c26be0;
+  --studio-person-4: #e5b100;
+  --studio-person-5: #e0527a;
+  --studio-person-6: #17b3c4;
+  --studio-person-7: #9a8468;
   --studio-panel: var(--ui-shade-24);
   --studio-canvas: var(--ui-shade-36);
   --studio-frame: var(--ui-shade-16);

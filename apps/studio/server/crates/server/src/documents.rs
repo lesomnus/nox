@@ -1,12 +1,14 @@
 //! Open TSX documents and their synchronization with the disk.
 
-use std::collections::BTreeMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::engine_api::guarded;
+use crate::engine_api::{Model, guarded};
 use crate::error::{Code, Failure, Outcome};
 use crate::history::FileChange;
 use crate::journal::{Entry, Record, Recovered, Recovery};
@@ -50,6 +52,28 @@ impl Document {
 }
 
 pub type Documents = BTreeMap<String, Document>;
+
+/// How many models are kept: the versions before and after a few edits.
+const MODEL_LIMIT: usize = 8;
+
+/// The latest models, by revision and file.
+#[derive(Default)]
+pub struct Models(RefCell<VecDeque<(String, String, Arc<Model>)>>);
+
+impl Models {
+    fn find(&self, revision: &str, file: &str) -> Option<Arc<Model>> {
+        let models = self.0.borrow();
+        let mut known = models.iter();
+        let (_, _, model) = known.find(|(r, f, _)| r == revision && f == file)?;
+        Some(model.clone())
+    }
+
+    fn keep(&self, revision: String, file: &str, model: &Arc<Model>) {
+        let mut models = self.0.borrow_mut();
+        models.push_front((revision, file.to_owned(), model.clone()));
+        models.truncate(MODEL_LIMIT);
+    }
+}
 
 /// The ID is derived from the canonical path, so aliases collapse into one document and the ID
 /// survives a restart.
@@ -128,9 +152,20 @@ impl Core {
         Ok(json!({ "document": view }))
     }
 
+    /// The model of any version. The latest ones are kept, because several requests ask for each.
+    pub(crate) fn inspect(&self, source: &str, file: &str) -> Outcome<Arc<Model>> {
+        let revision = revision(source);
+        if let Some(known) = self.models.find(&revision, file) {
+            return Ok(known);
+        }
+        let model = Arc::new(guarded(|| self.engine.inspect(source, file))?);
+        self.models.keep(revision, file, &model);
+        Ok(model)
+    }
+
     pub(crate) fn model(&self, source: &str, file: &str) -> Outcome<Value> {
-        let model = guarded(|| self.engine.inspect(source, file))?;
-        serde_json::to_value(model)
+        let model = self.inspect(source, file)?;
+        serde_json::to_value(&*model)
             .map_err(|_| Failure::new(Code::EngineFailed, "The engine returned an invalid model."))
     }
 

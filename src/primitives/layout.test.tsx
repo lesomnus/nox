@@ -177,3 +177,11 @@ it("bounds content without counting its gutters", () => {
     "--nox-content-max:480px;--nox-gutter:calc(var(--ui-space, 4px) * 4)",
   );
 });
+
+it("a side of the padding has a property and a class of its own", () => {
+  const output = html(<Box padding={8} paddingLeft="md" paddingBottom={0} />);
+  expect(output).toContain("--nox-padding:8px");
+  expect(output).toContain("--nox-padding-left:calc(var(--ui-space, 4px) * 3)");
+  expect(output).toContain("--nox-padding-bottom:0px");
+  expect(output).not.toContain("--nox-padding-top");
+});

@@ -61,7 +61,7 @@ test("a refusal goes away with the next save", async ({ studio, page }) => {
   let refuse = true;
   await page.route("**/__nox/server/v1/rpc", async (route) => {
     const { op, requestId } = route.request().postDataJSON();
-    if (!refuse || op !== "task.batch") return route.continue();
+    if (!refuse || op !== "task.run") return route.continue();
     refuse = false;
     await route.fulfill({
       json: {

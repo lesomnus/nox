@@ -12,7 +12,7 @@ The page imports the screen from `@screen`. While someone edits, that module is 
    const { client, edit } = await connectStudio();
    ```
 
-   Every tab has its own session in `sessionStorage`. A reload continues it and drops a drag that was open.
+   Every tab has its own session in `sessionStorage`. A reload continues it and drops a drag that was open. When the tab closes, others can edit the file within 2 seconds.
 
 2. **Follow the screen module.** React Fast Refresh replaces the component in place, so the app keeps its state. `show` then gets the component with the layers and the source of the version that is on the screen.
 
@@ -127,5 +127,7 @@ List `aiTasks(state)`. `task.by.label` is the agent and `task.summary` the reque
 ### History panel
 
 `state.history.entries` is oldest first. Each has `summary`, `by` (`kind` and `label`), `at`, `undone`, and `documents` with `path` and `changes`, which can be null. `describeChanges` works here too. `history.undo` and `history.redo` name the next entry in each direction. `readHistory(client, entry.id)` returns `files` with `before` and `after` for a diff. `edit.undo()` and `edit.redo()` go through the entries of the open screen, and an AI task over several files is one step.
+
+`edit.undo()` and `edit.redo()` move through the entries whose `owner` is this session. If somebody else changed the same nodes since, `edit.getState().error` explains it, and `error.anyway` is there if the step still fits. `edit.undo(error.anyway.entry)` then does it.
 
 `harness.tsx` stays the smallest page. `tests/agent-chat.spec.ts` drives all of this with `NOX_STUDIO_AGENT=scripted`.

@@ -69,6 +69,9 @@ export class Screens {
       // The edit server refuses paths outside the workspace and files that are not TSX.
       const { document } = await this.client.call("document.open", { path });
       if (document.path !== this.current.path) {
+        const { files } = await this.client.call("workspace.list", {});
+        const problem = files.find((f) => f.path === document.path)?.problem;
+        if (problem) throw new Error(problem);
         this.current = { document: document.id, path: document.path };
         await changed();
       }

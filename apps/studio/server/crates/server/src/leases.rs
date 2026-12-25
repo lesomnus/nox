@@ -154,6 +154,9 @@ impl Core {
     pub(crate) fn acquire(&mut self, actor: &Actor, params: LeaseAcquire) -> Outcome<Value> {
         let documents = unique(params.documents.iter())?;
         let ttl = self.ttl(params.ttl_ms)?;
+        if actor.kind == SessionKind::Tool {
+            return Err(Failure::new(Code::Forbidden, "A tool session cannot edit."));
+        }
         for document in &documents {
             self.sync(document)?;
             if actor.kind == SessionKind::Ai && !self.tasks.targeted(&actor.id, document) {
@@ -352,7 +355,12 @@ impl Core {
 
     pub(crate) fn release_session(&mut self, session: &str) {
         self.abandon_submitted(session);
+        self.release_all(session, "session_closed");
+    }
+
+    /// Frees what a session holds and discards its drafts, except where they wait for an approver.
+    pub(crate) fn release_all(&mut self, session: &str, reason: &str) {
         let held = self.held(|l| l.owner == session && !self.tasks.waiting(&l.document, l.token));
-        self.give_back(held, "session_closed");
+        self.give_back(held, reason);
     }
 }

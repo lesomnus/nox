@@ -1,4 +1,5 @@
 import type { ServerState } from "../client";
+import { speakerOf } from "../state/speaker";
 import { getSession, holderOf, useStudio } from "../state/store";
 
 /** Who may change a file, seen from this page. */
@@ -8,9 +9,10 @@ export function leaseOf(state: ServerState, document: string) {
   if (lease.owner === getSession().client.session)
     return { who: "me" as const, text: "You are editing" };
   const owner = state.sessions[lease.owner];
-  if (owner?.kind === "ai")
-    return { who: "ai" as const, text: `${owner.label} is editing` };
-  return { who: "other" as const, text: "Another session is editing" };
+  return {
+    who: owner?.kind === "ai" ? ("ai" as const) : ("other" as const),
+    text: `${speakerOf(owner?.label ?? "Somebody")} is editing`,
+  };
 }
 
 /** Whether this page can edit the open file, for the toolbar. */
@@ -30,7 +32,7 @@ export function EditorBadge() {
       data-who={who}
       title={
         who === "other"
-          ? "Another session is editing this file. You can look around until it is done."
+          ? `${holder?.label} is editing this file. You can look around until it is done.`
           : who === "ai"
             ? "You can look around until it is done."
             : "This page can edit the open file."

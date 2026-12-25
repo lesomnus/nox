@@ -118,3 +118,20 @@ dialog.quick:is([open], [data-closing])::backdrop {
   line-height: 20px;
   color: var(--ui-muted);
 }
+.quick [role="option"][aria-disabled="true"] {
+  color: var(--ui-muted);
+}
+.quick-hint {
+  margin: 8px 2px 0;
+  min-height: 16px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--ui-muted);
+}
+.quick-hint[data-problem="true"] {
+  color: var(--ui-action-error-color);
+}
+/* Paths are longer than names. */
+dialog.quick:has([data-list="Files"]) {
+  width: min(520px, 90vw);
+}

@@ -4,6 +4,8 @@ import {
   useLayoutEffect,
   useRef,
   useSyncExternalStore,
+  type ComponentType,
+  type ReactElement,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -103,6 +105,7 @@ export class ScreenBoundary extends Component<Props, State> {
   private last: string | undefined;
   /** The screen that threw inside a boundary of the app. */
   private broken: RunningScreen | undefined;
+  private running: { of: ComponentType; element: ReactElement } | undefined;
 
   static getDerivedStateFromProps({ screen }: Props, state: State) {
     return screen === state.screen ? null : { screen, failed: false };
@@ -143,10 +146,19 @@ export class ScreenBoundary extends Component<Props, State> {
 
   render() {
     const { screen } = this.props;
-    if (!this.state.failed)
-      return (
-        <Prepared screen={screen} onLeave={this.keep} onError={this.fail} />
-      );
+    if (!this.state.failed) {
+      // React has rendered a new version of the same component when `screen` names it. The same
+      // element keeps it from doing all of that again.
+      if (this.running?.of !== screen.component)
+        this.running = {
+          of: screen.component,
+          element: (
+            <Prepared screen={screen} onLeave={this.keep} onError={this.fail} />
+          ),
+        };
+      return this.running.element;
+    }
+    this.running = undefined;
     // React has replaced the old component already, but not yet what it drew.
     this.keep();
     return (

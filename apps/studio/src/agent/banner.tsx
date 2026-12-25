@@ -11,8 +11,7 @@ import {
 } from "../state/store";
 import { RunCard, useServer } from "./task-card";
 
-const who = ({ kind, label }: Holder) =>
-  kind === "ai" ? label : "Another session";
+const who = ({ label }: Holder) => label;
 
 /** Says who has the file while this page cannot edit, and how to get it back. */
 export function HolderBanner() {

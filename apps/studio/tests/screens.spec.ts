@@ -35,7 +35,7 @@ async function standalone(page: Page, file: string) {
   const root = dirname(file);
   writeFileSync(
     join(root, "index.html"),
-    '<div id="root"></div><script type="module" src="/main.tsx"></script>',
+    '<!doctype html><div id="root"></div><script type="module" src="/main.tsx"></script>',
   );
   writeFileSync(
     join(root, "main.tsx"),
@@ -138,7 +138,10 @@ const change = (source: string, ...edits: [string, string][]) =>
   }, source);
 /** The layer whose tag is on the first line that contains this text. */
 async function pick(studio: Studio, line: string) {
-  const number = studio.read().slice(0, studio.read().indexOf(line)).split("\n");
+  const number = studio
+    .read()
+    .slice(0, studio.read().indexOf(line))
+    .split("\n");
   await studio.page
     .locator(`[role="treeitem"][title$=", line ${number.length}"]`)
     .first()
@@ -164,10 +167,11 @@ test.describe("the profile", () => {
     await pick(studio, "<Divider decorative />");
     await page.keyboard.press("Control+]");
     const divider = "      <Divider decorative />\n";
-    text = change(text, [divider, ""], [
-      "    </Stack>\n  );",
-      `${divider}    </Stack>\n  );`,
-    ]);
+    text = change(
+      text,
+      [divider, ""],
+      ["    </Stack>\n  );", `${divider}    </Stack>\n  );`],
+    );
     await studio.saved(text);
     await sameLayout(studio);
   });
@@ -187,10 +191,14 @@ test.describe("search and list", () => {
     await studio.saved(text);
     await pick(studio, "<Spacer />");
     await page.keyboard.press("Control+]");
-    text = change(text, ["          <Spacer />\n", ""], [
-      "          </Text>\n        </Stack>",
-      "          </Text>\n          <Spacer />\n        </Stack>",
-    ]);
+    text = change(
+      text,
+      ["          <Spacer />\n", ""],
+      [
+        "          </Text>\n        </Stack>",
+        "          </Text>\n          <Spacer />\n        </Stack>",
+      ],
+    );
     await studio.saved(text);
     await pick(studio, "<Stack width={960}");
     await studio.field("height").fill("600");
@@ -243,9 +251,7 @@ test.describe("the gallery", () => {
           studio.screen().getByAltText("Mountains below a low sun"),
         );
         // The padding of the badge is 8 pixels.
-        return Math.round(
-          photo.x + photo.width - (badge.x + badge.width) - 8,
-        );
+        return Math.round(photo.x + photo.width - (badge.x + badge.width) - 8);
       })
       .toBe(16);
     await sameLayout(studio);
@@ -275,14 +281,18 @@ export default function Board() {
       await expect(studio.page.locator(".save-state")).toContainText("Saved");
     }
     await studio.saved(
-      change(start, ["{ Stack }", "{ Stack, Grid }"], [
-        "    </Stack>",
-        `      <Stack direction="row" align="center" gap="sm"></Stack>
+      change(
+        start,
+        ["{ Stack }", "{ Stack, Grid }"],
+        [
+          "    </Stack>",
+          `      <Stack direction="row" align="center" gap="sm"></Stack>
       <Stack direction="row" wrap rowGap="sm" columnGap="xs"></Stack>
       <Stack align="center" justify="center" height={160}></Stack>
       <Grid columns={["1fr", "2fr"]} gap="md" below={{ width: 480, columns: 1 }}></Grid>
     </Stack>`,
-      ]),
+        ],
+      ),
     );
   });
 });
@@ -299,7 +309,9 @@ test("a built app has no editor in it, and its events and keys work", async ({
       build: { outDir, emptyOutDir: true },
     };
     const result = await build({ ...options, build: { ...options.build } });
-    const outputs = [result].flat().flatMap((r) => ("output" in r ? r.output : []));
+    const outputs = [result]
+      .flat()
+      .flatMap((r) => ("output" in r ? r.output : []));
     const modules = outputs.flatMap((o) =>
       o.type === "chunk" ? o.moduleIds : [],
     );
