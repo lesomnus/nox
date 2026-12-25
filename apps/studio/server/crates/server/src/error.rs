@@ -21,6 +21,10 @@ pub enum Code {
     DocumentNotFound,
     DocumentMissing,
     RevisionConflict,
+    LeaseRequired,
+    LeaseHeld,
+    LeaseStale,
+    DelegationInvalid,
     EditRejected,
     EngineFailed,
     IoError,
@@ -40,7 +44,12 @@ impl Code {
             }
             Code::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Code::DocumentNotFound | Code::DocumentMissing => StatusCode::NOT_FOUND,
-            Code::RequestIdReused | Code::RevisionConflict => StatusCode::CONFLICT,
+            Code::RequestIdReused
+            | Code::RevisionConflict
+            | Code::LeaseRequired
+            | Code::LeaseHeld
+            | Code::LeaseStale
+            | Code::DelegationInvalid => StatusCode::CONFLICT,
             Code::EditRejected => StatusCode::UNPROCESSABLE_ENTITY,
             Code::EngineFailed | Code::IoError | Code::Internal => {
                 StatusCode::INTERNAL_SERVER_ERROR

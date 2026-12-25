@@ -276,7 +276,7 @@ impl Client {
     }
 
     #[track_caller]
-    pub fn ok(&self, op: &str, params: Value) -> impl Future<Output = Value> {
+    pub fn ok(&self, op: &str, params: Value) -> impl Future<Output = Value> + use<> {
         let caller = std::panic::Location::caller();
         let op = op.to_owned();
         let client = self.clone();
@@ -289,7 +289,7 @@ impl Client {
 
     /// The error code of a request that must fail.
     #[track_caller]
-    pub fn err(&self, op: &str, params: Value) -> impl Future<Output = String> {
+    pub fn err(&self, op: &str, params: Value) -> impl Future<Output = String> + use<> {
         let caller = std::panic::Location::caller();
         let op = op.to_owned();
         let client = self.clone();
@@ -312,16 +312,25 @@ impl Client {
         Document::from(&result["document"])
     }
 
-    pub fn save_params(&self, document: &Document, source: &str) -> Value {
+    pub async fn acquire(&self, document: &str) -> u64 {
+        let result = self
+            .ok("lease.acquire", json!({ "documents": [document] }))
+            .await;
+        result["leases"][0]["token"].as_u64().unwrap()
+    }
+
+    /// Parameters of a save, with the lease this client gets for it.
+    pub async fn save_params(&self, document: &Document, source: &str) -> Value {
         json!({
             "document": document.id,
+            "token": self.acquire(&document.id).await,
             "baseRevision": document.revision,
             "source": source,
         })
     }
 
     pub async fn save(&self, document: &Document, source: &str) -> Value {
-        let params = self.save_params(document, source);
+        let params = self.save_params(document, source).await;
         self.ok("document.save", params).await
     }
 

@@ -86,14 +86,19 @@ Reads (`state.read`, `document.read`) are always answered afresh.
 
 ### Operations
 
-| Operation       | Parameters                           | Result                                                                             |
-| --------------- | ------------------------------------ | ---------------------------------------------------------------------------------- |
-| `session.open`  | `kind`: `human` or `ai`, `label`     | `session`, `key`, `sessionTtlMs`                                                   |
-| `session.close` | —                                    | —                                                                                  |
-| `state.read`    | —                                    | The state of a snapshot                                                            |
-| `document.open` | `path`                               | `document`: `id`, `path`, `revision`, `source`, `deleted` and the engine's `model` |
-| `document.read` | `document`                           | The same, after checking the disk                                                  |
-| `document.save` | `document`, `baseRevision`, `source` | `document`, `revision`, `changed`. Replaces the whole text. Human sessions only.   |
+| Operation        | Parameters                                    | Result                                                                             |
+| ---------------- | --------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `session.open`   | `kind`: `human` or `ai`, `label`              | `session`, `key`, `sessionTtlMs`                                                   |
+| `session.close`  | —                                             | —                                                                                  |
+| `state.read`     | —                                             | The state of a snapshot                                                            |
+| `document.open`  | `path`                                        | `document`: `id`, `path`, `revision`, `source`, `deleted` and the engine's `model` |
+| `document.read`  | `document`                                    | The same, after checking the disk                                                  |
+| `document.save`  | `document`, `token`, `baseRevision`, `source` | `document`, `revision`, `changed`. Replaces the whole text. Human sessions only.   |
+| `lease.acquire`  | `documents`, `ttlMs`?                         | `leases`, for all documents or none                                                |
+| `lease.renew`    | `leases`: `[{document, token}]`, `ttlMs`?     | `leases`                                                                           |
+| `lease.release`  | `leases`                                      | —                                                                                  |
+| `lease.delegate` | `leases`, `to` (AI session ID), `ttlMs`?      | `leases` with the new owner                                                        |
+| `lease.reclaim`  | `documents`                                   | `leases` that returned                                                             |
 
 A session stays alive while it has an event stream, and otherwise for 5 minutes after its last request.
 
@@ -102,7 +107,7 @@ A session stays alive while it has an event stream, and otherwise for 5 minutes 
 The first message on a stream is a snapshot. Every later message is an event.
 
 ```json
-{ "type": "snapshot", "epoch": "…", "seq": 41, "state": { "sessions": [], "documents": [] } }
+{ "type": "snapshot", "epoch": "…", "seq": 41, "state": { "sessions": [], "documents": [], "leases": [] } }
 { "type": "event", "epoch": "…", "seq": 42, "event": "document.changed", "data": {} }
 ```
 
@@ -111,14 +116,28 @@ The first message on a stream is a snapshot. Every later message is an event.
 - **Reconnecting** starts from a new snapshot. The server does not replay missed events. Replace the local state with the snapshot instead of merging it.
 - A client that reads too slowly gets a new snapshot in the middle of the stream. Handle a snapshot at any time.
 
-| Event              | Data                                                                                              |
-| ------------------ | ------------------------------------------------------------------------------------------------- |
-| `session.opened`   | `session`: `id`, `kind`, `label`, `connected`                                                     |
-| `session.changed`  | `session`. A stream connected or disconnected.                                                    |
-| `session.closed`   | `session` (ID), `reason`: `closed` or `expired`                                                   |
-| `document.opened`  | `document`: `id`, `path`, `revision`, `source`                                                    |
-| `document.changed` | `document`, `previousRevision`, `origin`. `origin.kind` is `save` (with `session`) or `external`. |
-| `document.deleted` | `document` (ID)                                                                                   |
+| Event              | Data                                                                                                                                                      |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session.opened`   | `session`: `id`, `kind`, `label`, `connected`                                                                                                             |
+| `session.changed`  | `session`. A stream connected or disconnected.                                                                                                            |
+| `session.closed`   | `session` (ID), `reason`: `closed` or `expired`                                                                                                           |
+| `document.opened`  | `document`: `id`, `path`, `revision`, `source`                                                                                                            |
+| `document.changed` | `document`, `previousRevision`, `origin`. `origin.kind` is `save` (with `session`) or `external`.                                                         |
+| `lease.changed`    | `document` (ID), `lease` or null, `reason`: `acquired`, `delegated`, `released`, `reclaimed`, `expired`, `session_closed`, `external_change` or `deleted` |
+| `document.deleted` | `document` (ID)                                                                                                                                           |
+
+## Leases
+
+One session at a time may change a file. All components of a file share its lease. Other sessions keep reading, receiving events and previewing.
+
+A lease has `document`, `token`, `owner`, `delegatedFrom` and `expiresInMs`. The **token** is a number from one increasing counter. Every change of hands issues a new one, and every write is checked against the owner and the current token. A delayed request therefore fails even if the same session has regained the lease in the meantime: `lease_required` if nobody holds it, `lease_held` if another session does, and `lease_stale` if the token is old. Tokens are not secret, since using one also takes the owner's session key.
+
+- **Acquire** takes all named documents or none. Acquiring a lease that the session already holds renews it and returns the current token.
+- **Renew** in time. The default duration is 60 seconds; `ttlMs` may be 1000 to 300000. Renewing every third of the duration works well. A renewal causes no event.
+- **Disconnecting** does not release a lease. It expires if it is not renewed, so a client that reconnects in time continues with the same token. An open event stream does not renew leases, because a frozen client could otherwise block a file forever.
+- **Delegate** hands leases from a human session to an AI session in one step. There is no moment in which a third session could take them. A delegated lease cannot be delegated again.
+- **Return.** A delegated lease goes back to the original session when the AI releases it, when it expires, when the AI session ends, or when the original session **reclaims** it. If the original session no longer exists, the document becomes free. The original session does not need to renew anything meanwhile; it only has to stay open.
+- **External changes** give the lease a new token but keep the owner. That stops requests prepared for the old content. Read the document again before continuing. Deletion ends the lease.
 
 ## Files
 
@@ -148,6 +167,10 @@ The first message on a stream is a snapshot. Every later message is an event.
 | `document_missing`       | 404    | The file does not exist                                                     |
 | `request_id_reused`      | 409    | The request ID belongs to a different request                               |
 | `revision_conflict`      | 409    | The content changed. `details` has the document and its current `revision`. |
+| `lease_required`         | 409    | Nobody holds the lease of this document                                     |
+| `lease_held`             | 409    | Another session holds it. `details` names the owner, or `conflicts`.        |
+| `lease_stale`            | 409    | This session holds it under a newer token                                   |
+| `delegation_invalid`     | 409    | Not a human session, not an AI target, or nothing delegated by this session |
 | `edit_rejected`          | 422    | The engine refused the command                                              |
 | `engine_failed`          | 500    | The engine crashed on this document                                         |
 | `io_error`               | 500    | Reading or writing failed                                                   |

@@ -154,6 +154,7 @@ impl Core {
             document.presence = Presence::Present;
             if restored || source != document.source {
                 self.adopt(id, source, json!({ "kind": "external" }));
+                self.fence(id);
             }
         }
         Ok(())
@@ -170,6 +171,7 @@ impl Core {
             Presence::Missing { since } if now.saturating_sub(since) >= grace => {
                 document.presence = Presence::Deleted;
                 self.emit("document.deleted", json!({ "document": id }));
+                self.drop_lease(id, "deleted");
             }
             Presence::Missing { .. } | Presence::Deleted => {}
         }

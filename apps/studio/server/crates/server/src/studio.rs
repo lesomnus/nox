@@ -14,7 +14,10 @@ use crate::disk::Disk;
 use crate::documents::{Change, Documents};
 use crate::engine_api::Engine;
 use crate::error::{Code, Failure, Outcome};
-use crate::protocol::{DocumentSave, Envelope, Reply, Request, SessionKind, SessionOpen};
+use crate::leases::Leases;
+use crate::protocol::{
+    DocumentSave, Envelope, LeaseGrant, Reply, Request, SessionKind, SessionOpen,
+};
 use crate::sessions::{Replay, Replays, Sessions};
 use crate::watch::Watcher;
 use crate::workspace::Workspace;
@@ -24,6 +27,8 @@ pub struct Settings {
     pub root: PathBuf,
     /// How long a session without an event stream may stay silent.
     pub session_ttl: u64,
+    /// The lease duration unless a request names one.
+    pub lease_ttl: u64,
     /// How long a file may be gone before it counts as deleted.
     pub missing_grace: u64,
     /// How often to compare open documents with the disk in case the file system lost a
@@ -36,6 +41,7 @@ impl Settings {
         Self {
             root: root.into(),
             session_ttl: 5 * 60_000,
+            lease_ttl: 60_000,
             missing_grace: 300,
             poll_every: 2_000,
         }
@@ -72,6 +78,7 @@ pub(crate) struct Core {
     pub sessions: Sessions,
     pub replays: Replays,
     pub documents: Documents,
+    pub leases: Leases,
     pub watcher: Watcher,
     polled: u64,
 }
@@ -104,6 +111,7 @@ impl Studio {
                 sessions: Sessions::default(),
                 replays: Replays::default(),
                 documents: Documents::new(),
+                leases: Leases::default(),
                 watcher,
                 polled: 0,
                 settings,
@@ -192,6 +200,7 @@ impl Core {
         json!({
             "sessions": self.sessions.iter().map(|s| s.view()).collect::<Vec<_>>(),
             "documents": self.documents.values().map(|d| d.view()).collect::<Vec<_>>(),
+            "leases": self.leases.iter().map(|l| self.lease_view(l)).collect::<Vec<_>>(),
         })
     }
 
@@ -222,12 +231,14 @@ impl Core {
         for id in self.sessions.lapsed(now, self.settings.session_ttl) {
             self.end_session(&id, "expired");
         }
+        self.expire_leases();
         self.settle_missing();
     }
 
     fn end_session(&mut self, id: &str, reason: &str) {
         if self.sessions.remove(id).is_some() {
             self.emit("session.closed", json!({ "session": id, "reason": reason }));
+            self.release_session(id);
         }
     }
 
@@ -382,6 +393,11 @@ impl Core {
             Request::DocumentOpen(p) => self.open_document(&p.path),
             Request::DocumentRead(p) => self.read_document(&p.document),
             Request::DocumentSave(p) => self.save(actor, p),
+            Request::LeaseAcquire(p) => self.acquire(actor, p),
+            Request::LeaseRenew(p) => self.renew(actor, p),
+            Request::LeaseRelease(p) => self.release(actor, p),
+            Request::LeaseDelegate(p) => self.delegate(actor, p),
+            Request::LeaseReclaim(p) => self.reclaim(actor, p),
         }
     }
 
@@ -392,6 +408,12 @@ impl Core {
                 "AI sessions edit through a task.",
             ));
         }
+        self.sync(&params.document)?;
+        let grant = LeaseGrant {
+            document: params.document.clone(),
+            token: params.token,
+        };
+        self.leases.check(&actor.id, &grant)?;
         let changed = self.write(
             vec![Change {
                 document: params.document.clone(),

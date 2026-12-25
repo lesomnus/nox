@@ -28,6 +28,16 @@ pub enum Request {
     DocumentRead(DocumentRead),
     #[serde(rename = "document.save")]
     DocumentSave(DocumentSave),
+    #[serde(rename = "lease.acquire")]
+    LeaseAcquire(LeaseAcquire),
+    #[serde(rename = "lease.renew")]
+    LeaseRenew(LeaseRenew),
+    #[serde(rename = "lease.release")]
+    LeaseRelease(LeaseRelease),
+    #[serde(rename = "lease.delegate")]
+    LeaseDelegate(LeaseDelegate),
+    #[serde(rename = "lease.reclaim")]
+    LeaseReclaim(LeaseReclaim),
 }
 
 impl Request {
@@ -71,8 +81,51 @@ pub struct DocumentRead {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct DocumentSave {
     pub document: String,
+    pub token: u64,
     pub base_revision: String,
     pub source: String,
+}
+
+/// A lease as its holder knows it.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LeaseGrant {
+    pub document: String,
+    pub token: u64,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct LeaseAcquire {
+    pub documents: Vec<String>,
+    pub ttl_ms: Option<u64>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct LeaseRenew {
+    pub leases: Vec<LeaseGrant>,
+    pub ttl_ms: Option<u64>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LeaseRelease {
+    pub leases: Vec<LeaseGrant>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct LeaseDelegate {
+    pub leases: Vec<LeaseGrant>,
+    pub to: String,
+    pub ttl_ms: Option<u64>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LeaseReclaim {
+    pub documents: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

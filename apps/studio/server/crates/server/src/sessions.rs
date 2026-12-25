@@ -50,6 +50,10 @@ impl Sessions {
         self.by_id.values_mut().find(|s| s.key == key)
     }
 
+    pub fn get(&self, id: &str) -> Option<&Session> {
+        self.by_id.get(id)
+    }
+
     pub fn get_mut(&mut self, id: &str) -> Option<&mut Session> {
         self.by_id.get_mut(id)
     }

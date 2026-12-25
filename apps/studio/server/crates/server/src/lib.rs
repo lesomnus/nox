@@ -6,6 +6,7 @@ mod documents;
 pub mod engine_api;
 pub mod error;
 pub mod http;
+mod leases;
 pub mod protocol;
 mod sessions;
 pub mod studio;

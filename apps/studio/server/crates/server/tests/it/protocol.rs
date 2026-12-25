@@ -38,7 +38,7 @@ async fn a_resent_request_is_applied_once_and_gets_the_stored_response() {
     let a = server.client("human").await;
     let document = a.open("card.tsx").await;
     let mut events = a.subscribe().await;
-    let params = a.save_params(&document, "two");
+    let params = a.save_params(&document, "two").await;
     let first = a.send("save-1", "document.save", params.clone()).await;
     assert_eq!(first.0, 200);
     // Applying it again would fail: the base revision is gone.
@@ -72,7 +72,7 @@ async fn concurrent_copies_of_one_request_are_applied_once() {
     let server = Server::start(&[("card.tsx", "0")]).await;
     let a = server.client("human").await;
     let document = a.open("card.tsx").await;
-    let params = a.save_params(&document, "1");
+    let params = a.save_params(&document, "1").await;
     let copies = (0..12).map(|_| a.send("same", "document.save", params.clone()));
     let replies = futures_util::future::join_all(copies).await;
     assert!(replies.iter().all(|r| *r == replies[0] && r.0 == 200));

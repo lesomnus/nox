@@ -65,19 +65,17 @@ async fn links_cannot_lead_outside_or_split_a_file_into_two_documents() {
 
     // A hard link is a second name that no path can reveal.
     let card = a.open("app/card.tsx").await;
+    let stale = a.save_params(&card, "two").await;
     fs::hard_link(server.path("app/card.tsx"), server.path("twin.tsx")).unwrap();
     assert_eq!(open("twin.tsx").await, "hard_linked");
-    assert_eq!(
-        a.err("document.save", a.save_params(&card, "two")).await,
-        "hard_linked"
-    );
+    assert_eq!(a.err("document.save", stale.clone()).await, "hard_linked");
     fs::remove_file(server.path("twin.tsx")).unwrap();
 
     // An opened path that is redirected later is not followed.
     fs::rename(server.path("app"), server.path("old")).unwrap();
     symlink(outside.path().join("dir"), server.path("app")).unwrap();
     assert_eq!(
-        a.err("document.save", a.save_params(&card, "two")).await,
+        a.err("document.save", stale.clone()).await,
         "document_missing"
     );
     let text = fs::read_to_string(outside.path().join("dir/card.tsx")).unwrap();
@@ -91,7 +89,9 @@ async fn a_stale_request_never_overwrites_an_external_save() {
     let old = a.open("card.tsx").await;
     write(&server.path("card.tsx"), "from the IDE");
     // Checked against the disk, whether or not a notification has arrived.
-    let reply = a.call("document.save", a.save_params(&old, "stale")).await;
+    let reply = a
+        .call("document.save", a.save_params(&old, "stale").await)
+        .await;
     assert_eq!(reply["error"]["code"], "revision_conflict");
     assert_eq!(server.text("card.tsx"), "from the IDE");
     let latest = a.read(&old.id).await;
@@ -127,7 +127,7 @@ async fn an_external_save_during_a_write_wins() {
     let a = server.client("human").await;
     let document = a.open("card.tsx").await;
     assert_eq!(
-        a.err("document.save", a.save_params(&document, "two"))
+        a.err("document.save", a.save_params(&document, "two").await)
             .await,
         "revision_conflict"
     );
@@ -140,8 +140,12 @@ async fn concurrent_saves_of_one_document_are_serialized() {
     let server = Server::start(&[("card.tsx", "0")]).await;
     let a = server.client("human").await;
     let document = a.open("card.tsx").await;
+    let token = a.acquire(&document.id).await;
     let saves = (1..=16).map(|i| {
-        let params = a.save_params(&document, &i.to_string());
+        let params = json!({
+            "document": document.id, "token": token,
+            "baseRevision": document.revision, "source": i.to_string(),
+        });
         a.call("document.save", params)
     });
     let replies = futures_util::future::join_all(saves).await;
@@ -181,7 +185,7 @@ async fn a_failed_write_leaves_the_old_file() {
     let server = Server::with(workspace(&[("card.tsx", "one")]), disk, |_| {}).await;
     let a = server.client("human").await;
     let document = a.open("card.tsx").await;
-    let params = a.save_params(&document, "two");
+    let params = a.save_params(&document, "two").await;
     assert_eq!(a.err("document.save", params.clone()).await, "io_error");
     assert_eq!(server.text("card.tsx"), "one");
     assert_eq!(leftovers(server.dir.path()), 0);
@@ -225,12 +229,12 @@ async fn a_file_that_comes_back_quickly_was_not_deleted() {
     let a = server.client("human").await;
     let mut events = a.subscribe().await;
     let document = a.open("card.tsx").await;
-    events.wait("document.opened").await;
+    let save = a.save_params(&document, "two").await;
+    events.wait("lease.changed").await;
     let path = server.path("card.tsx");
 
     fs::remove_file(&path).unwrap();
     server.studio.refresh();
-    let save = a.save_params(&document, "two");
     assert_eq!(
         a.err("document.save", save.clone()).await,
         "document_missing"
