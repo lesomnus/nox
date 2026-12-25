@@ -9,7 +9,7 @@ import {
   type Model,
 } from "../../../../tooling/catalog";
 import { dom } from "../canvas/dom";
-import { clearPreview, draw } from "../canvas/preview";
+import { clearPreview, draw, drawLive } from "../canvas/preview";
 import { cancelGesture, gestureActive } from "../canvas/gesture";
 import type {
   EditResult,
@@ -83,15 +83,8 @@ export type Guide = {
   label?: string;
 };
 export type Drag =
-  /** A size, spacing or position drag of the selection. An empty label hides the pointer badge. */
-  | {
-      kind: "value";
-      label: string;
-      part?: string;
-      guides?: Guide[];
-      /** Areas elsewhere that have the same size now. */
-      equal?: Rect[];
-    }
+  /** A size, spacing or position drag of the selection. `setHint` tells what it comes to. */
+  | { kind: "value"; part?: string }
   /** Selecting everything in a rectangle. */
   | { kind: "marquee"; rect: Rect }
   /** `parent` is set when the element would leave its container. */
@@ -1089,7 +1082,7 @@ export type PropsDrag = {
 };
 /** Change properties of one element or a group many times and save once. */
 export function dragProps(id: string, summary?: string): PropsDrag {
-  const drag = dragEdit(summary);
+  const drag = dragEdit(summary, true);
   return {
     ...drag,
     update: (values) =>
@@ -1107,16 +1100,25 @@ const still = {
 let shows = () => true;
 /** Whether the canvas shows what a drag asked for last. */
 export const dragShown = () => shows();
-/** Try arrangements in the running app and save the last one. IDs are those from the start. */
-export function dragEdit(summary?: string) {
+/**
+ * Try arrangements in the running app and save the last one. IDs are those from the start. With
+ * `live`, only the canvas follows the pointer. The state has the first position and those where
+ * the pointer rests.
+ */
+export function dragEdit(summary?: string, live = false) {
   if (denied()) return still;
   const before = here();
   let gesture: ReturnType<EditSession["gesture"]> | undefined;
   shows = () => gesture?.shown() ?? true;
   return {
     update(commands: NodeCommand[]) {
+      const quiet = live && !!gesture;
       gesture ??= session.gesture({ at: before.at, summary, drawn: true });
-      gesture.update(commands.map((c) => withScope(c, before.layers)));
+      gesture.update(
+        commands.map((c) => withScope(c, before.layers)),
+        { quiet },
+      );
+      if (live) drawLive();
     },
     commit: () =>
       gesture ? finish(gesture.commit(), before) : Promise.resolve(true),

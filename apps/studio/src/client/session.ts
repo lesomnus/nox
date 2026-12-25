@@ -47,7 +47,7 @@ export type EditOptions = {
 export type GestureOptions = EditOptions & {
   /**
    * The page draws properties and moves between siblings itself. The server then hears of them
-   * when the pointer rests, and now and then before that, instead of each time.
+   * when the pointer rests or lets go, instead of each time.
    */
   drawn?: boolean;
 };
@@ -94,7 +94,16 @@ export type Gesture = {
    * `unset` replaces an earlier one of the same property, and any other command replaces those of
    * earlier calls. Values that arrive faster than the server answers are skipped.
    */
-  update(command: EditCommand | EditCommand[]): void;
+  update(
+    command: EditCommand | EditCommand[],
+    options?: {
+      /**
+       * Whoever follows `state` hears of this position only when the pointer rests. Until then
+       * `drawnNow` and `overlayAt` have it.
+       */
+      quiet?: boolean;
+    },
+  ): void;
   /** Saves the last position. */
   commit(): Promise<EditResult>;
   /** Restores the content from before the gesture. */
@@ -114,10 +123,13 @@ type Pending = {
 };
 type Shown = { revision: string; model: Model; diagnostics: Diagnostic[] };
 
-/** A position of a drag that is drawn already is sent after a pause of this length… */
-const REST_MS = 100;
-/** …or if the last one was sent so long ago, for whoever watches in another window. */
-const WATCHED_MS = 700;
+/**
+ * A position of a drag that is drawn already is sent after a pause of this length. The screen then
+ * renders it exactly, which takes too long to do while the pointer moves.
+ */
+const REST_MS = 150;
+/** A page that is slow gets its positions late, which is no rest. */
+const SLOW_MS = 400;
 const LEASE_MS = 60_000;
 const MODEL_LIMIT = 30;
 const interrupted = () =>
@@ -141,6 +153,11 @@ const isProperty = (
   command: NodeCommand,
 ): command is Extract<NodeCommand, { type: "set" | "unset" }> =>
   command.type === "set" || command.type === "unset";
+/** What only the server can show, as a text to compare. */
+const beyondDrawing = (commands: NodeCommand[]) =>
+  JSON.stringify(
+    commands.filter((c) => (isProperty(c) ? c.path : c.type !== "move")),
+  );
 
 /** The nodes with the same parent, in order. Layers are listed depth first. */
 function siblings(layers: Layer[], id: string) {
@@ -391,12 +408,21 @@ export class EditSession {
     let commands = new Map<string, NodeCommand>();
     let dirty = false;
     let moved = 0;
-    let sent: number | undefined;
+    /** How long the pointer has to rest. */
+    let rest = REST_MS;
+    /** What the last position that the server got had beyond what the page draws. */
+    let sent = "[]";
+    let told = true;
     let ending: "commit" | "cancel" | undefined;
     let wake = () => {};
     let work: Promise<EditResult> | undefined;
 
-    const update: Gesture["update"] = (command) => {
+    const tell = () => {
+      if (told) return;
+      told = true;
+      this.notify();
+    };
+    const update: Gesture["update"] = (command, { quiet = false } = {}) => {
       if (ending) return;
       const given = flatten(command);
       if (!given.every(isProperty))
@@ -410,7 +436,12 @@ export class EditSession {
         commands.set(key, next);
       });
       dirty = true;
-      moved = performance.now();
+      const now = performance.now();
+      if (now - moved < SLOW_MS) {
+        const usual = Math.min(3 * (now - moved), SLOW_MS);
+        rest = Math.max(REST_MS, (3 * rest + usual) / 4);
+      }
+      moved = now;
       pending.commands = [...commands.values()];
       pending.result = undefined;
       // The screen may have caught up with the position before this one.
@@ -423,21 +454,20 @@ export class EditSession {
           ending ??= "cancel";
         });
       }
-      this.notify();
+      told = false;
+      if (!quiet || beyondDrawing(pending.commands) !== sent) tell();
       wake();
     };
     /** How long to hold back the latest position. */
     const hold = () => {
-      const draws = pending.commands.every(
-        (c) => isProperty(c) || c.type === "move",
-      );
-      if (!drawn || !draws || ending || sent === undefined) return 0;
-      const due = Math.min(moved + REST_MS, sent + WATCHED_MS);
-      return due - performance.now();
+      if (!drawn || ending || beyondDrawing(pending.commands) !== sent)
+        return 0;
+      return moved + rest - performance.now();
     };
     const gesture = {
       pending,
       summary,
+      drawn,
       /** Whether these commands are the last ones. */
       ends: () => ending === "commit" && !dirty,
       /** The commands to send, or how the gesture ended. */
@@ -449,12 +479,21 @@ export class EditSession {
           const wait = dirty ? hold() : Infinity;
           if (wait <= 0) {
             dirty = false;
-            sent = performance.now();
+            sent = beyondDrawing(pending.commands);
+            tell();
             return pending.commands;
           }
           if (!dirty && ending) return ending;
           await new Promise<void>((resolve) => {
-            const timer = dirty ? setTimeout(resolve, wait) : undefined;
+            const due = performance.now() + wait;
+            const timer = dirty
+              ? setTimeout(() => {
+                  // The page was busy, so the next position may be waiting behind this.
+                  if (wait && performance.now() - due > 30)
+                    moved = performance.now();
+                  resolve();
+                }, wait)
+              : undefined;
             wake = this.interrupt = () => {
               clearTimeout(timer);
               resolve();
@@ -465,6 +504,7 @@ export class EditSession {
     };
     const end = (how: "commit" | "cancel") => {
       ending ??= how;
+      if (how === "commit") tell();
       wake();
     };
     return {
@@ -532,6 +572,11 @@ export class EditSession {
       ),
       revision,
     );
+  }
+
+  /** `state.overlay` with the positions of a drag that `state` does not have yet. */
+  drawnNow() {
+    return this.draw(this.pending, this.rendered ?? this.state.revision);
   }
 
   layer(id: string): Layer | undefined {
@@ -648,6 +693,7 @@ export class EditSession {
   private async perform(gesture: {
     pending: Pending;
     summary?: string;
+    drawn?: boolean;
     ends(): boolean;
     next(
       failed: () => StudioError | undefined,
@@ -674,6 +720,8 @@ export class EditSession {
     let step = 0;
     let base = pending.base;
     try {
+      // Nobody else may change the file from now on, also if the pointer never rests.
+      if (gesture.drawn) await this.acquire();
       for (;;) {
         const next = await gesture.next(lost);
         if (next === "cancel") {
