@@ -508,6 +508,7 @@ impl Core {
                 Ok(json!({ "files": files, "truncated": truncated }))
             }
             Request::DocumentOpen(p) => self.open_document(&p.path),
+            Request::DocumentCreate(p) => self.create_document(actor, &p),
             Request::DocumentRead(p) => self.read_document(&p.document),
             Request::DocumentPreview(p) => self.preview_document(&p),
             Request::DocumentOutline(p) => self.outline(actor, &p),

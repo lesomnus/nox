@@ -160,6 +160,7 @@ export type Model = {
   revision: string;
   layers: Layer[];
   file: string;
+  empty?: boolean;
   problems?: SourceProblem[];
 };
 

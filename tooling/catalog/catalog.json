@@ -1958,9 +1958,46 @@
       "fields": [
         { "name": "label", "kind": "text", "required": true },
         { "name": "htmlFor", "kind": "text" },
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
         { "name": "fullWidth", "kind": "boolean", "default": false },
         { "name": "required", "kind": "boolean", "default": false },
         { "name": "dirty", "kind": "boolean", "default": false },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "grow", "kind": "number", "unit": "ratio" },
+        { "name": "shrink", "kind": "number", "unit": "ratio" },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
@@ -2546,7 +2583,7 @@
       "id": "nox.preset.column",
       "name": "nox.preset.column",
       "component": "Stack",
-      "template": "<{tag} direction=\"column\" gap=\"sm\" />",
+      "template": "<{tag} gap=\"sm\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2744,7 +2781,7 @@
       "id": "nox.preset.expanded",
       "name": "nox.preset.expanded",
       "component": "Box",
-      "template": "<{tag} width=\"fill\" grow={1} />",
+      "template": "<{tag} width=\"fill\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2839,10 +2876,122 @@
       ]
     },
     {
+      "id": "nox.preset.title",
+      "name": "nox.preset.title",
+      "component": "Text",
+      "template": "<{tag} variant=\"title\" as=\"h1\">Title</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Text",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Button",
+        "LinkButton",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogTitle",
+        "DialogDescription",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableCaption",
+        "TableHead",
+        "TableCell",
+        "ResourceLink",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.preset.heading",
+      "name": "nox.preset.heading",
+      "component": "Text",
+      "template": "<{tag} variant=\"heading\" as=\"h2\">Heading</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Text",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Button",
+        "LinkButton",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogTitle",
+        "DialogDescription",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableCaption",
+        "TableHead",
+        "TableCell",
+        "ResourceLink",
+        "ScrollArea"
+      ]
+    },
+    {
       "id": "nox.preset.text-field",
       "name": "nox.preset.text-field",
       "component": "FormField",
-      "template": "<{tag} label=\"Label\"><input aria-label=\"Label\" /></{tag}>",
+      "template": "<{tag} label=\"Label\"><input /></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.preset.text-area",
+      "name": "nox.preset.text-area",
+      "component": "FormField",
+      "template": "<{tag} label=\"Label\"><textarea rows={3} /></{tag}>",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2904,7 +3053,7 @@
     {
       "id": "nox.layer-item",
       "name": "LayerItem",
-      "template": "<{tag} anchor=\"top-right\" padding={8} />",
+      "template": "<{tag} anchor=\"top-right\" padding=\"sm\" />",
       "parents": ["Layer"],
       "bound": true
     },
@@ -2973,7 +3122,7 @@
     {
       "id": "nox.stack",
       "name": "Stack",
-      "template": "<{tag} gap={8} />",
+      "template": "<{tag} gap=\"sm\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3005,7 +3154,7 @@
     {
       "id": "nox.box",
       "name": "Box",
-      "template": "<{tag} padding={12} />",
+      "template": "<{tag} padding=\"md\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3076,7 +3225,7 @@
     {
       "id": "nox.grid",
       "name": "Grid",
-      "template": "<{tag} columns={2} gap={8} />",
+      "template": "<{tag} columns={2} gap=\"sm\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3507,7 +3656,7 @@
     {
       "id": "nox.form-field",
       "name": "FormField",
-      "template": "<{tag} label=\"Label\"><input aria-label=\"Label\" /></{tag}>",
+      "template": "<{tag} label=\"Label\"><input /></{tag}>",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3606,7 +3755,7 @@
       "id": "nox.drawer",
       "name": "Drawer",
       "template": "<{tag} open={false} onClose={() => {}} />",
-      "starter": "<Stack gap={12} padding={16}>\n  <Text weight=\"semibold\">Drawer title</Text>\n  <Text>Say what this drawer is about.</Text>\n</Stack>",
+      "starter": "<Stack gap=\"md\" padding=\"lg\">\n  <Text weight=\"semibold\">Drawer title</Text>\n  <Text>Say what this drawer is about.</Text>\n</Stack>",
       "parents": [
         "Layer",
         "LayerItem",

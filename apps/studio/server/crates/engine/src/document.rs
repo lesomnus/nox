@@ -250,6 +250,18 @@ impl<'a> Document<'a> {
         self.origins = origins;
     }
 
+    /// What an action replaces that stands for no element at all, such as a `null`.
+    pub(crate) fn vacant(&self, action: &Action) -> Option<Range> {
+        match (action, self.parsed.root) {
+            (Action::Insert { id, .. } | Action::Paste { id, .. }, Some(Root::Nothing(range)))
+                if id == ROOT =>
+            {
+                Some(range)
+            }
+            _ => None,
+        }
+    }
+
     fn shows_nothing(&self, origins: &[Option<Origin>]) -> bool {
         match self.parsed.root {
             None => false,

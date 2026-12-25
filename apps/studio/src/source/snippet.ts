@@ -16,6 +16,36 @@ import { illFormed, valid } from "./value";
 const LENGTH = 64 * 1024;
 const TAGS = 400;
 
+/** What a native text control may have. A field without its control would be of no use. */
+const controls = ["input", "textarea"];
+const controlTypes = [
+  "date",
+  "email",
+  "number",
+  "password",
+  "search",
+  "tel",
+  "text",
+  "time",
+  "url",
+];
+function controlTakes(tag: string, name: string, value: unknown) {
+  switch (name) {
+    case "type":
+      return tag === "input" && controlTypes.includes(value as string);
+    case "required":
+    case "disabled":
+      return typeof value === "boolean";
+    case "rows":
+      return tag === "textarea" && Number.isInteger(value) && Number(value) > 0;
+    case "name":
+    case "placeholder":
+    case "aria-label":
+      return typeof value === "string" && value.length <= 512;
+  }
+  return false;
+}
+
 const invalid = () =>
   new EditError(
     "invalid_snippet",
@@ -78,36 +108,66 @@ export function readSnippet(given: string): Snippet {
     start: node.getStart(ast) - prefix.length,
     end: node.end - prefix.length,
   });
-  function check(
+  function attributesOf(
     node: ts.JsxElement | ts.JsxSelfClosingElement,
-  ): ComponentName {
+    takes: (name: string, attr: ts.JsxAttribute) => boolean,
+  ) {
     const opening = ts.isJsxElement(node) ? node.openingElement : node;
-    const { tagName, attributes, typeArguments } = opening;
-    if (!ts.isIdentifier(tagName) || typeArguments) throw invalid();
-    const name = tagName.text as ComponentName;
-    if (!Object.hasOwn(components, name)) throw invalid();
-    names.add(name);
-    tags.push({ ...at(tagName), name });
     const seen = new Set<string>();
-    for (const attr of attributes.properties) {
+    for (const attr of opening.attributes.properties) {
       if (!ts.isJsxAttribute(attr)) throw invalid();
       const key = attr.name.getText(ast);
-      const spec = Object.hasOwn(components[name].props, key)
-        ? components[name].props[key]
-        : undefined;
-      if (!spec || seen.has(key)) throw invalid();
+      if (seen.has(key) || !takes(key, attr)) throw invalid();
       seen.add(key);
-      if (!valid(spec, literalOf(attr))) throw invalid();
       const value =
         attr.initializer && ts.isJsxExpression(attr.initializer)
           ? attr.initializer.expression
           : attr.initializer;
       if (value && ts.isStringLiteral(value)) verbatim.push(at(value));
     }
+  }
+  /** An `input` or `textarea`, which keeps its name. */
+  function checkControl(
+    node: ts.JsxElement | ts.JsxSelfClosingElement,
+    tag: string,
+    parent: ComponentName,
+  ) {
+    const { typeArguments } = ts.isJsxElement(node)
+      ? node.openingElement
+      : node;
+    if (parent !== "FormField" || typeArguments) throw invalid();
+    if (ts.isJsxElement(node) && node.children.length) throw invalid();
+    attributesOf(node, (name, attr) =>
+      controlTakes(tag, name, literalOf(attr)),
+    );
+  }
+  function check(
+    node: ts.JsxElement | ts.JsxSelfClosingElement,
+  ): ComponentName {
+    const opening = ts.isJsxElement(node) ? node.openingElement : node;
+    const { tagName, typeArguments } = opening;
+    if (!ts.isIdentifier(tagName) || typeArguments) throw invalid();
+    const name = tagName.text as ComponentName;
+    if (!Object.hasOwn(components, name)) throw invalid();
+    names.add(name);
+    tags.push({ ...at(tagName), name });
+    const { props } = components[name];
+    attributesOf(node, (key, attr) => {
+      const spec = Object.hasOwn(props, key) ? props[key] : undefined;
+      return !!spec && valid(spec, literalOf(attr));
+    });
     if (!ts.isJsxElement(node)) return name;
     for (const child of node.children) {
       if (ts.isJsxFragment(child)) throw invalid();
       if (isElement(child)) {
+        const { tagName } = ts.isJsxElement(child)
+          ? child.openingElement
+          : child;
+        const tag = ts.isIdentifier(tagName) ? tagName.text : "";
+        if (controls.includes(tag)) {
+          checkControl(child, tag, name);
+          continue;
+        }
         const inner = check(child);
         if (!containers.includes(name) || !available(name).includes(inner))
           throw invalid();

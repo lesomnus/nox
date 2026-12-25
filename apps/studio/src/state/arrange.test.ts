@@ -59,7 +59,7 @@ describe("arranging several layers", () => {
       `import { Box, Stack, Text } from "@lesomnus/nox";
 export default () => (
   <Stack>
-    <Box padding={12}>
+    <Box padding="md">
       <Text>a</Text>
       <Text>c</Text>
       <Text>d</Text>

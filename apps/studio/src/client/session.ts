@@ -12,6 +12,7 @@ import {
   StudioError,
   type Diagnostic,
   type DraftFile,
+  type AnyCommand,
   type EditCommand,
   type HistoryEntry,
   type Lease,
@@ -140,10 +141,20 @@ function siblings(layers: Layer[], id: string) {
   return ids;
 }
 
-const translated = (
+function translated(
   command: NodeCommand,
   to: (id: string) => string | null,
-): NodeCommand | null => {
+): NodeCommand | null;
+function translated(
+  command: AnyCommand,
+  to: (id: string) => string | null,
+): AnyCommand | null;
+function translated(
+  command: AnyCommand,
+  to: (id: string) => string | null,
+): AnyCommand | null {
+  // It is the same place in every version, and a command without one names its symbol.
+  if (!("id" in command) || command.id === "root") return command;
   const id = to(command.id);
   if (id === null) return null;
   if (command.type === "move") {
@@ -159,14 +170,15 @@ const translated = (
     return parent === null ? null : { ...command, id, parent };
   }
   return { ...command, id };
-};
+}
 
 /**
  * Whether what a command needs is still there after somebody else changed the file. Whoever made
  * it saw the earlier version, so its own node must not have changed, and an index only means
  * something among the same children.
  */
-function applies(command: NodeCommand, at: (id: string) => Match | null) {
+function applies(command: AnyCommand, at: (id: string) => Match | null) {
+  if (!("id" in command) || command.id === "root") return true;
   const node = at(command.id);
   if (!node) return false;
   switch (command.type) {
@@ -368,6 +380,23 @@ export class EditSession {
     const gesture = this.gesture(options);
     gesture.update(command);
     return gesture.commit();
+  }
+
+  /**
+   * Saves commands that write code as one step in the history, with design commands among them.
+   * Nothing is shown ahead, because only the edit server knows what becomes of them.
+   */
+  async applyCode(
+    commands: readonly AnyCommand[],
+    { at = this.state.revision, summary }: EditOptions,
+  ) {
+    this.conflict = this.error = null;
+    return this.enqueue(async () => {
+      const pending: Pending = { base: at, commands: [] };
+      const done = await this.runWhole(commands, pending, summary);
+      if (!done) throw interrupted();
+      return done;
+    });
   }
 
   /** Starts a drag or a scrub. The server hears of it with the first `update`. */
@@ -715,7 +744,11 @@ export class EditSession {
   }
 
   /** The commands of an edit made for one version, for the saved content. */
-  private async edits(commands: NodeCommand[], from: string, base: string) {
+  private async edits(
+    commands: readonly AnyCommand[],
+    from: string,
+    base: string,
+  ) {
     const own = this.way(from, base);
     const others = own ? undefined : await this.outside(from, base);
     const names = (id: string) => (own ? own(id) : (others?.(id)?.to ?? null));
@@ -769,7 +802,7 @@ export class EditSession {
     { files: [file], seq }: { files: DraftFile[]; seq: number },
     base: string,
     pending: Pending,
-    commands: NodeCommand[],
+    commands: readonly AnyCommand[],
     before: number,
   ) {
     this.remember({ ...file, diagnostics: [] });
@@ -791,7 +824,7 @@ export class EditSession {
    * the edit is made for the new content and sent again.
    */
   private async runWhole(
-    commands: NodeCommand[],
+    commands: readonly AnyCommand[],
     pending: Pending,
     summary = summarize(commands),
   ): Promise<EditResult | undefined> {
@@ -1152,7 +1185,7 @@ export class EditSession {
   }
 }
 
-function summarize(commands: NodeCommand[]) {
+function summarize(commands: readonly AnyCommand[]) {
   const [first] = commands;
   if (commands.length > 1) return `Change ${commands.length} things`;
   switch (first?.type) {

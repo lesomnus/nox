@@ -1,0 +1,247 @@
+//! Commands that connect an element with a state, made of the other code commands.
+
+use oxc::ast::AstType;
+
+use super::error::CodeError;
+use super::model::{CodeAction, SymbolKind, Turn};
+use super::outline::{component, entries, find};
+use super::plan::File;
+use super::syntax::{Element, encloses};
+use crate::error::EditError;
+use crate::parse::Range;
+
+pub fn steps(file: &File, node: usize, action: &CodeAction) -> Result<Vec<CodeAction>, CodeError> {
+    let element = file.element(node)?;
+    let owner = owner(file, element.range)?;
+    let set = |id: &String, name: &String, code: String| CodeAction::SetAttribute {
+        id: id.clone(),
+        name: name.clone(),
+        code,
+    };
+    match action {
+        CodeAction::ConnectState {
+            id,
+            name,
+            init,
+            value,
+            event,
+            sets,
+        } => {
+            if !is_free(file, element, value) || !is_idle(file, element, event) {
+                return Err(CodeError::UnsupportedTarget(
+                    "This is connected to something in the code already.",
+                ));
+            }
+            let mut steps = Vec::new();
+            if matches!(file.use_state(), Err(CodeError::MissingImport(_))) {
+                steps.push(CodeAction::AddImport {
+                    module: "react".into(),
+                    name: "useState".into(),
+                    alias: None,
+                    type_only: false,
+                });
+            }
+            steps.push(CodeAction::AddState {
+                component: owner,
+                name: name.clone(),
+                setter: None,
+                value_type: None,
+                init: Some(init.clone()),
+            });
+            let setter = setter_of(name);
+            steps.push(set(id, value, name.clone()));
+            steps.push(set(
+                id,
+                event,
+                match sets {
+                    None => setter,
+                    Some(value) => format!("() => {setter}({value})"),
+                },
+            ));
+            Ok(steps)
+        }
+        CodeAction::ConnectEvent {
+            id,
+            event,
+            state,
+            to,
+            href,
+        } => {
+            if !is_idle(file, element, event) && !turns(file, &owner, element, event) {
+                return Err(CodeError::UnsupportedTarget(
+                    "This does something else in the code already.",
+                ));
+            }
+            let (state, to) = match (state, to, href) {
+                (None, None, None) => {
+                    return Ok(vec![CodeAction::RemoveAttribute {
+                        id: id.clone(),
+                        name: event.clone(),
+                        within: None,
+                    }]);
+                }
+                (None, None, Some(href)) => return Ok(vec![set(id, event, visit(href)?)]),
+                (Some(state), Some(to), None) => (state, to),
+                _ => {
+                    return Err(CodeError::UnsupportedTarget(
+                        "Name a state and what happens to it, or an address, or neither.",
+                    ));
+                }
+            };
+            let entry = find(file.syntax, &format!("{owner}.{state}"))?;
+            let names = entry.item(file.syntax).map(|item| item.names.as_slice());
+            let setter = match names {
+                Some([value, setter]) if entry.kind == SymbolKind::State && value == state => {
+                    setter
+                }
+                _ => return Err(CodeError::UnknownSymbol(format!("{owner}.{state}"))),
+            };
+            Ok(vec![set(id, event, call(setter, *to))])
+        }
+        _ => Err(EditError::UnknownNode.into()),
+    }
+}
+
+/// The same name that [`File::add_state`] gives it.
+fn setter_of(state: &str) -> String {
+    let mut rest = state.chars();
+    let first: String = rest
+        .next()
+        .map(char::to_uppercase)
+        .into_iter()
+        .flatten()
+        .collect();
+    format!("set{first}{}", rest.as_str())
+}
+
+fn call(setter: &str, to: Turn) -> String {
+    match to {
+        Turn::On => format!("() => {setter}(true)"),
+        Turn::Off => format!("() => {setter}(false)"),
+        Turn::Toggle => format!("() => {setter}((value) => !value)"),
+    }
+}
+
+const VISIT: (&str, &str) = ("() => window.location.assign(", ")");
+
+/// An address that is a path or for a web page, a mail or a call, and never code.
+fn visit(href: &str) -> Result<String, CodeError> {
+    let scheme = href
+        .split(['/', '?', '#'])
+        .next()
+        .and_then(|start| start.split_once(':'))
+        .map(|(scheme, _)| scheme.to_ascii_lowercase());
+    let known = scheme.is_none_or(|s| ["http", "https", "mailto", "tel"].contains(&s.as_str()));
+    let plain = !href.chars().any(|c| c.is_whitespace() || c.is_control());
+    if href.is_empty() || href.len() > 2048 || !known || !plain {
+        return Err(CodeError::UnsupportedTarget(
+            "Use a path, or an address that starts with https:, mailto: or tel:.",
+        ));
+    }
+    // JSON is a string of JavaScript too.
+    let text = serde_json::to_string(href).map_err(|_| CodeError::InvalidResult)?;
+    Ok(format!("{}{text}{}", VISIT.0, VISIT.1))
+}
+
+/// The component whose own markup an element is in.
+fn owner(file: &File, element: Range) -> Result<String, CodeError> {
+    let entry = entries(file.syntax)
+        .into_iter()
+        .filter(|entry| entry.is_top())
+        .find(|entry| encloses(entry.range, element))
+        .ok_or(CodeError::UnsupportedTarget("This is not in a component."))?;
+    if entry.kind != SymbolKind::Component {
+        return Err(CodeError::UnsupportedTarget(
+            "Only a function component can have a state. This is something else.",
+        ));
+    }
+    let (_, function) = component(file.syntax, &entry.name)?;
+    // A hook in a list or a callback would not run once per render.
+    let nested = file.syntax.nodes.iter().any(|(kind, range)| {
+        matches!(
+            kind,
+            AstType::ArrowFunctionExpression | AstType::Function | AstType::Class
+        ) && encloses(function.body, *range)
+            && *range != function.body
+            && encloses(*range, element)
+    });
+    if nested {
+        return Err(CodeError::UnsupportedTarget(
+            "This is repeated or made by a function inside the component, so one state would not do. Connect it in code.",
+        ));
+    }
+    Ok(entry.name)
+}
+
+fn attribute<'e>(
+    element: &'e Element,
+    name: &str,
+) -> Option<&'e (Option<String>, Range, Option<Range>)> {
+    element
+        .attributes
+        .iter()
+        .find(|(key, ..)| key.as_deref() == Some(name))
+}
+
+/// Without the braces and white space around it.
+fn code<'s>(file: &File<'s>, element: &Element, name: &str) -> Option<&'s str> {
+    let (.., value) = attribute(element, name)?;
+    let text = value.map_or("true", |range| range.of(file.source)).trim();
+    let inner = text.strip_prefix('{').and_then(|t| t.strip_suffix('}'));
+    Some(inner.unwrap_or(text).trim())
+}
+
+/// Whether an attribute is missing or only has a fixed value.
+fn is_free(file: &File, element: &Element, name: &str) -> bool {
+    code(file, element, name).is_none_or(|text| {
+        let quoted = |mark: char| {
+            text.len() > 1
+                && text.starts_with(mark)
+                && text.ends_with(mark)
+                && !text[1..text.len() - 1].contains(mark)
+        };
+        ["true", "false", "null", "undefined"].contains(&text)
+            || text.parse::<f64>().is_ok()
+            || quoted('"')
+            || quoted('\'')
+    })
+}
+
+/// Whether a handler is missing or an empty function.
+fn is_idle(file: &File, element: &Element, name: &str) -> bool {
+    code(file, element, name).is_none_or(|text| {
+        let text: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+        let Some((parameters, body)) = text.split_once("=>") else {
+            return text == "undefined";
+        };
+        let simple = parameters
+            .trim_start_matches('(')
+            .trim_end_matches(')')
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, '_' | '$' | ','));
+        simple && ["{}", "undefined", "null", "void0"].contains(&body)
+    })
+}
+
+/// Whether a handler is one that this module writes.
+fn turns(file: &File, owner: &str, element: &Element, name: &str) -> bool {
+    let Some(text) = code(file, element, name) else {
+        return false;
+    };
+    let visits = text
+        .strip_prefix(VISIT.0)
+        .and_then(|t| t.strip_suffix(VISIT.1))
+        .is_some_and(|t| serde_json::from_str::<String>(t).is_ok());
+    if visits {
+        return true;
+    }
+    entries(file.syntax)
+        .iter()
+        .filter(|e| e.kind == SymbolKind::State && e.name.starts_with(&format!("{owner}.")))
+        .filter_map(|e| e.item(file.syntax)?.names.get(1))
+        .any(|setter| {
+            [Turn::On, Turn::Off, Turn::Toggle]
+                .iter()
+                .any(|to| call(setter, *to) == text)
+        })
+}

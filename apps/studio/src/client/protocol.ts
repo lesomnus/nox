@@ -34,8 +34,34 @@ export type CodeCommand =
     }
   | { type: "remove_import"; module: string; name: string; alias?: string }
   | { type: "set_attribute"; id: string; name: string; code: string }
+  | {
+      type: "remove_attribute";
+      id: string;
+      name: string;
+      /** The tag of the only such element inside, to change that instead. */
+      within?: string;
+    }
+  | {
+      type: "connect_state";
+      id: string;
+      name: string;
+      init: string;
+      value: string;
+      event: string;
+      sets?: string;
+    }
+  | {
+      type: "connect_event";
+      id: string;
+      event: string;
+      state?: string;
+      to?: "on" | "off" | "toggle";
+      href?: string;
+    }
   | { type: "insert_jsx"; id: string; code: string; index?: number }
   | { type: "replace_range"; range: string; code: string };
+/** A single command of either kind. */
+export type AnyCommand = NodeCommand | CodeCommand;
 export type Edit = { document: string; revision: string } & (
   | EditCommand
   | CodeCommand
@@ -348,6 +374,11 @@ export type Operations = {
   };
   "document.open": {
     params: { path: string };
+    result: { document: ServerDocument & { model: WireModel } };
+  };
+  /** Writes a new file, which must not exist yet. */
+  "document.create": {
+    params: { path: string; source: string };
     result: { document: ServerDocument & { model: WireModel } };
   };
   "document.read": {

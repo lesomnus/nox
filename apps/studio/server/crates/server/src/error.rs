@@ -18,6 +18,7 @@ pub enum Code {
     PathOutsideWorkspace,
     UnsupportedFile,
     HardLinked,
+    AlreadyExists,
     DocumentNotFound,
     DocumentMissing,
     RevisionConflict,
@@ -71,6 +72,7 @@ impl Code {
             | Code::ExpansionNotFound
             | Code::HistoryNotFound => StatusCode::NOT_FOUND,
             Code::RequestIdReused
+            | Code::AlreadyExists
             | Code::RevisionConflict
             | Code::LeaseRequired
             | Code::LeaseHeld

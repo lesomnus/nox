@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
+use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -12,7 +13,8 @@ use crate::engine_api::{Model, guarded};
 use crate::error::{Code, Failure, Outcome};
 use crate::history::FileChange;
 use crate::journal::{Entry, Record, Recovered, Recovery};
-use crate::studio::{Core, secret};
+use crate::protocol::{DocumentCreate, SessionKind};
+use crate::studio::{Actor, Core, secret};
 use crate::workspace::{Location, revision};
 
 /// The largest source a document may have, in bytes.
@@ -141,6 +143,33 @@ impl Core {
             }
         }
         self.read_document(&id)
+    }
+
+    /// Writes a new file and opens it. There is nothing to go back to, so the history has no
+    /// entry for it.
+    pub(crate) fn create_document(
+        &mut self,
+        actor: &Actor,
+        params: &DocumentCreate,
+    ) -> Outcome<Value> {
+        if actor.kind != SessionKind::Human {
+            return Err(Failure::new(
+                Code::Forbidden,
+                "Only a person can add a file.",
+            ));
+        }
+        check_size(params.source.len())?;
+        let target = self.workspace.vacant(&params.path)?;
+        self.disk
+            .create(&target, params.source.as_bytes())
+            .map_err(|error| match error.kind() {
+                io::ErrorKind::AlreadyExists => Failure::new(
+                    Code::AlreadyExists,
+                    format!("{} exists already.", params.path),
+                ),
+                _ => Failure::io("write the file", &error),
+            })?;
+        self.open_document(&params.path)
     }
 
     /// The latest content together with the engine's model of it.

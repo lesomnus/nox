@@ -235,7 +235,7 @@ impl<'a> File<'a> {
     }
 
     /// How this file calls `useState`.
-    fn use_state(&self) -> Result<String, CodeError> {
+    pub fn use_state(&self) -> Result<String, CodeError> {
         let imports = self.syntax.items.iter().filter_map(|i| i.import.as_ref());
         let imports: Vec<&Import> = imports
             .filter(|i| i.module == "react" && !i.type_only)
@@ -680,7 +680,7 @@ impl<'a> File<'a> {
         }))
     }
 
-    fn element(&self, start: usize) -> Result<&'a Element, CodeError> {
+    pub fn element(&self, start: usize) -> Result<&'a Element, CodeError> {
         self.syntax
             .elements
             .iter()
@@ -727,6 +727,46 @@ impl<'a> File<'a> {
                 }
             }
         })
+    }
+
+    pub fn remove_attribute(&self, node: usize, name: &str, within: Option<&str>) -> Plan {
+        let mut element = self.element(node)?;
+        if let Some(tag) = within {
+            let outer = element.range;
+            let mut inside = self.syntax.elements.iter().filter(|e| {
+                let rest = &self.source[e.range.start + 1..e.name_end];
+                rest.trim() == tag && e.range != outer && encloses(outer, e.range)
+            });
+            element = match (inside.next(), inside.next()) {
+                (Some(only), None) => only,
+                _ => {
+                    return Err(CodeError::UnsupportedTarget(
+                        "There has to be exactly one such element inside.",
+                    ));
+                }
+            };
+        }
+        let mut start = element.name_end;
+        for (key, range, _) in &element.attributes {
+            if key.as_deref() == Some(name) {
+                // White space goes with it, and a comment stays.
+                let gap = Range {
+                    start,
+                    end: range.start,
+                };
+                let range = Range {
+                    start: if is_blank(self.text(gap)) {
+                        start
+                    } else {
+                        range.start
+                    },
+                    end: range.end,
+                };
+                return Ok(self.change(range, String::new()));
+            }
+            start = range.end;
+        }
+        Ok(None)
     }
 
     pub fn insert_jsx(&self, node: usize, index: Option<usize>, code: &str) -> Plan {

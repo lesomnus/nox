@@ -2,14 +2,17 @@ import type * as Nox from "@lesomnus/nox";
 import type { ComponentProps } from "react";
 import { define } from "./component";
 import {
+  bounds,
   choice,
   count,
   flag,
   length,
   on,
   pixels,
+  placement,
   ratio,
   required,
+  size,
   slotText,
   text,
 } from "./fields";
@@ -279,9 +282,13 @@ export const components = {
     props: {
       label: required(text),
       htmlFor: text,
+      width: size,
+      height: size,
       fullWidth: flag,
       required: flag,
       dirty: flag,
+      ...bounds,
+      ...placement,
     },
     slots: {
       children: {

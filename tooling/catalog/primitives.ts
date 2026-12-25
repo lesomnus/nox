@@ -16,6 +16,7 @@ import type { ComponentProps } from "react";
 import { define } from "./component";
 import {
   axes,
+  bounds,
   background,
   border,
   choice,
@@ -24,6 +25,7 @@ import {
   flag,
   length,
   pixels,
+  placement,
   radius,
   ratio,
   required,
@@ -35,20 +37,6 @@ import {
   tokenNames,
 } from "./fields";
 
-const selfAlign = choice("start", "center", "end", "stretch", "baseline");
-const bounds = {
-  minWidth: length,
-  maxWidth: length,
-  minHeight: length,
-  maxHeight: length,
-} as const;
-const placement = {
-  grow: ratio,
-  shrink: ratio,
-  basis: space,
-  alignSelf: selfAlign,
-  justifySelf: choice("start", "center", "end", "stretch"),
-} as const;
 // Keep the first four in this order. Studio shows them in the catalog's order.
 const box = {
   width: size,

@@ -30,7 +30,7 @@ pub use catalog::{Catalog, CatalogError, Component, Field, Kind, Preset, Spec};
 pub use code::{
     Allow, BatchError, ByteRange, ChangeKind, ChangeSummary, CodeAction, CodeCommand, CodeError,
     EditCommand, Edited, ImportRef, Outline, RangeHandle, RangeKind, Scope, Symbol, SymbolChange,
-    SymbolKind, Target, edit_batch, edit_code, outline, ranges, replace, summarize,
+    SymbolKind, Target, Turn, edit_batch, edit_code, outline, ranges, replace, summarize,
 };
 pub use css::Syntax;
 pub use document::revision;

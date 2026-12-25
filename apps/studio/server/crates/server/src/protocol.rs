@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::engine_api::{self, Action, Diagnostic, EditCommand, leaves};
+use crate::engine_api::{self, Action, CodeAction, Diagnostic, EditCommand, leaves};
 use crate::error::Failure;
 
 #[derive(Debug, Deserialize)]
@@ -27,6 +27,8 @@ pub enum Request {
     WorkspaceList(Empty),
     #[serde(rename = "document.open")]
     DocumentOpen(DocumentOpen),
+    #[serde(rename = "document.create")]
+    DocumentCreate(DocumentCreate),
     #[serde(rename = "document.read")]
     DocumentRead(DocumentRead),
     #[serde(rename = "document.preview")]
@@ -140,6 +142,13 @@ pub struct SessionOpen {
 #[serde(deny_unknown_fields)]
 pub struct DocumentOpen {
     pub path: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DocumentCreate {
+    pub path: String,
+    pub source: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -403,6 +412,13 @@ impl Edit {
                 .filter_map(Operation::of)
                 .collect(),
             EditCommand::Code(_) => Vec::new(),
+        }
+    }
+
+    pub fn code(&self) -> Option<&CodeAction> {
+        match &self.command {
+            EditCommand::Design(_) => None,
+            EditCommand::Code(command) => Some(&command.action),
         }
     }
 
