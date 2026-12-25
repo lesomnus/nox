@@ -37,7 +37,7 @@ export function attributesOf(opening: string): Attribute[] {
   return found;
 }
 /** The end of a brace group, skipping braces in strings. */
-function closing(text: string, start: number) {
+export function closing(text: string, start: number) {
   let depth = 0;
   for (let i = start; i < text.length; i++) {
     const c = text[i];

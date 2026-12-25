@@ -1,16 +1,19 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { ResizeHandle } from "@lesomnus/nox";
 import { Canvas } from "./canvas/canvas";
+import { ContextMenu } from "./canvas/context-menu";
 import { ProblemNotice } from "./canvas/problem-notice";
 import { dom } from "./canvas/dom";
 import { panBy } from "./canvas/view";
 import type { EditSession } from "./client";
+import { QuickActions } from "./palette/quick-actions";
 import { QuickInsert } from "./palette/quick-insert";
 import { panelsIn, type PanelSlot } from "./panels/registry";
 import { Slot } from "./panels/slot";
 import { setPanel, useStudio } from "./state/store";
 import { HelpDialog } from "./toolbar/help-dialog";
-import { handleShortcut } from "./toolbar/shortcuts";
+import { handleShortcut, listenToClipboard } from "./toolbar/shortcuts";
+import { LostNotice } from "./toolbar/lost-notice";
 import { ErrorNotice, StatusBar } from "./toolbar/status-bar";
 import { OpenDialog } from "./toolbar/open-dialog";
 import { Toolbar } from "./toolbar/toolbar";
@@ -41,20 +44,30 @@ function PanelHandle({ slot, label }: { slot: PanelSlot; label: string }) {
 
 export function Studio({ edit }: { edit: EditSession }) {
   const panels = useStudio((s) => s.panels);
-  const preview = useStudio((s) => s.mode === "preview");
-  const bottom = panels.bottom.open && panelsIn("bottom").length > 0;
-  const aside = panels.aside.open && panelsIn("aside").length > 0;
-  useEffect(() => {
+  const mode = useStudio((s) => s.mode);
+  const bare = useStudio((s) => s.bare);
+  // Neither leaves room for the panels on the sides.
+  const preview = mode === "preview" || bare;
+  const bottom = !bare && panels.bottom.open && panelsIn("bottom").length > 0;
+  const aside = !bare && panels.aside.open && panelsIn("aside").length > 0;
+  // Before the first paint, so that no key is lost once Studio can be seen.
+  useLayoutEffect(() => {
     window.addEventListener("keydown", handleShortcut);
-    return () => window.removeEventListener("keydown", handleShortcut);
+    const forget = listenToClipboard();
+    return () => {
+      window.removeEventListener("keydown", handleShortcut);
+      forget();
+    };
   }, []);
   // The frame stays where it is when the panels make room for the app.
-  const left = useRef(0);
+  const origin = useRef<{ x: number; y: number }>(undefined);
   useLayoutEffect(() => {
-    const next = dom.viewport?.getBoundingClientRect().left ?? 0;
-    if (left.current !== next && left.current) panBy(left.current - next, 0);
-    left.current = next || 0.01;
-  }, [preview]);
+    const next = dom.viewport?.getBoundingClientRect();
+    const { current } = origin;
+    if (next && current && (next.x !== current.x || next.y !== current.y))
+      panBy(current.x - next.x, current.y - next.y);
+    origin.current = next;
+  }, [preview, bare]);
   const line = "var(--ui-resize-handle-size)";
   const columns = [
     ...(preview ? [] : [`${panels.left.size}px`, line]),
@@ -63,8 +76,8 @@ export function Studio({ edit }: { edit: EditSession }) {
     ...(aside ? [line, `${panels.aside.size}px`] : []),
   ];
   return (
-    <div className="studio" data-mode={preview ? "preview" : "design"}>
-      <Toolbar />
+    <div className="studio" data-mode={mode} data-bare={bare || undefined}>
+      {!bare && <Toolbar />}
       <div
         className="workspace"
         style={{ gridTemplateColumns: columns.join(" ") }}
@@ -87,6 +100,7 @@ export function Studio({ edit }: { edit: EditSession }) {
             <Canvas edit={edit} />
             <ProblemNotice />
             <ErrorNotice />
+            <LostNotice />
           </div>
           {bottom && (
             <>
@@ -108,9 +122,11 @@ export function Studio({ edit }: { edit: EditSession }) {
           </>
         )}
       </div>
-      <StatusBar />
+      {!bare && <StatusBar />}
       <HelpDialog />
       <QuickInsert />
+      <QuickActions />
+      <ContextMenu />
       <OpenDialog />
     </div>
   );

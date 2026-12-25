@@ -193,7 +193,17 @@ export type NodeCommand =
   | { type: "insert"; id: string; name: string; index?: number }
   | { type: "move"; id: string; to: string }
   | { type: "reparent"; id: string; parent: string; index?: number }
-  | { type: "wrap"; id: string; name: string }
+  /** Put a new container around an element, or around it and its siblings up to `to`. */
+  | { type: "wrap"; id: string; name: string; to?: string }
+  /** Remove a container and keep what is inside. */
+  | { type: "unwrap"; id: string }
+  /** Turn a container of the catalog into another one, with the properties both of them have. */
+  | { type: "retag"; id: string; name: string }
+  /**
+   * Insert elements written as JSX. They can only be catalog components, under their own names,
+   * with literal properties.
+   */
+  | { type: "paste"; id: string; source: string; index?: number }
   | { type: "duplicate"; id: string }
   | { type: "remove"; id: string };
 export type EditCommand =

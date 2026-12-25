@@ -33,7 +33,9 @@ test("dragging on the canvas moves an element to another container", async ({
   await page.mouse.down();
   await page.mouse.move(gamma.x + 2, gamma.y + 2, { steps: 8 });
   await expect(page.locator(".drop-target .name-tag")).toHaveText("Text → Box");
-  await expect(page.locator(".drop-line")).toBeVisible();
+  // The app shows the result before the release.
+  await expect(page.locator(".drop-slot")).toBeVisible();
+  await expect(studio.node(1)).toHaveText("Alpha");
   expect(studio.read()).toBe(source);
   await page.mouse.up();
   await studio.saved(moved);

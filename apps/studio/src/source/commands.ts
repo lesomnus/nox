@@ -27,7 +27,13 @@ function perform({ operations }: Inspected, command: NodeCommand) {
     case "reparent":
       return operations.reparent(command.id, command.parent, command.index);
     case "wrap":
-      return operations.wrap(command.id, command.name);
+      return operations.wrap(command.id, command.name, command.to);
+    case "unwrap":
+      return operations.unwrap(command.id);
+    case "retag":
+      return operations.retag(command.id, command.name);
+    case "paste":
+      return operations.paste(command.id, command.source, command.index);
     case "duplicate":
       return operations.duplicate(command.id);
     case "remove":
@@ -52,6 +58,9 @@ function flatten(commands: SourceCommand[], expected: string): NodeCommand[] {
       case "move":
       case "reparent":
       case "wrap":
+      case "unwrap":
+      case "retag":
+      case "paste":
       case "duplicate":
       case "remove":
         return [command];
@@ -69,7 +78,8 @@ function remap(before: Inspected, edited: Edited, after: Inspected) {
   return before.model.layers.map(({ id, name, start }): NodeRemap => {
     const at = edited.locate(start);
     const target = at === undefined ? undefined : layers.get(at);
-    return { from: id, to: target?.name === name ? target.id : null };
+    const kept = target?.name === name || edited.renamed === start;
+    return { from: id, to: target && kept ? target.id : null };
   });
 }
 
@@ -97,6 +107,8 @@ export function applyBatch(source: string, commands: SourceCommand[]) {
   for (const step of steps) {
     const command = { ...step, id: current(step.id) };
     if (command.type === "move") command.to = current(command.to);
+    if (command.type === "wrap" && command.to !== undefined)
+      command.to = current(command.to);
     if (command.type === "reparent") command.parent = current(command.parent);
     const edited = perform(file, command);
     // Swapping two equal siblings keeps the text but still moves the nodes.

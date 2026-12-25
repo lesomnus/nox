@@ -3,22 +3,26 @@ import { ActionMenu, Button, ScrollArea } from "@lesomnus/nox";
 import { AddIcon, MoreIcon } from "@lesomnus/nox/icons/semantic";
 import type { Layer } from "../../../../tooling/catalog";
 import { insertTarget } from "../canvas/edits";
-import { layerActions } from "../state/actions";
+import { selectionActions } from "../state/actions";
 import { nodeOf, rectOf, useGeometry } from "../canvas/dom";
 import { showCode } from "../code/reveal";
 import { Glyph } from "../icons";
 import { iconOf } from "../layers/layers";
 import {
   activeLayer,
+  groupId,
   isLoose,
   layersOf,
   nameOf,
+  openInsert,
   pendingValues,
+  retagLayers,
   select,
   setMode,
-  setState,
   useStudio,
 } from "../state/store";
+import { boxes, canBecome } from "../state/nesting";
+import { isMixed, mergeLayers } from "./merge";
 import { pathTo } from "../state/tree";
 import { FrameWidth } from "../toolbar/frame-width";
 import { AutoLayout } from "./auto-layout";
@@ -34,6 +38,12 @@ import "./inspector.css";
 
 export function Inspector() {
   const active = useStudio(activeLayer);
+  const selection = useStudio((s) => s.selection);
+  const layers = useStudio(layersOf);
+  const chosen = useMemo(
+    () => layers.filter((l) => selection.includes(l.id)),
+    [layers, selection],
+  );
   const design = useStudio((s) => s.mode === "design");
   // Stays open while the selection moves, to edit the same thing on many layers.
   const [more, setMore] = useState<readonly SectionName[]>([]);
@@ -58,8 +68,8 @@ export function Inspector() {
         </div>
       ) : active ? (
         <Properties
-          key={active.id}
-          layer={active}
+          key={groupId(chosen.map((l) => l.id))}
+          chosen={chosen}
           more={more}
           onMore={toggle}
         />
@@ -98,18 +108,49 @@ function ScreenProperties() {
 }
 
 /** Show values while they are dragged on the canvas or being written. */
-function useLive(layer: Layer) {
+function useLive(chosen: readonly Layer[]) {
   const overlay = useStudio((s) => s.edit.overlay);
-  return useMemo(() => {
-    const values = pendingValues(overlay, layer.id);
-    if (!Object.keys(values).length) return layer;
-    return {
-      ...layer,
-      fields: layer.fields.map((f) =>
-        f.name in values ? { ...f, value: values[f.name] } : f,
+  return useMemo(
+    () =>
+      mergeLayers(
+        chosen.map((layer) => {
+          const values = pendingValues(overlay, layer.id);
+          if (!Object.keys(values).length) return layer;
+          return {
+            ...layer,
+            fields: layer.fields.map((f) =>
+              f.name in values ? { ...f, value: values[f.name] } : f,
+            ),
+          };
+        }),
       ),
-    };
-  }, [layer, overlay]);
+    [chosen, overlay],
+  );
+}
+
+/** Turn a container into another kind without losing what it holds. */
+function ChangeComponent({ chosen }: { chosen: readonly Layer[] }) {
+  const layers = useStudio(layersOf);
+  const options = boxes.filter((name) =>
+    chosen.every((l) => canBecome(layers, l, name)),
+  );
+  if (!options.length) return null;
+  return (
+    <ActionMenu
+      label="Change component"
+      triggerClassName="icon-button"
+      triggerContent={<Glyph name="repeat" />}
+      items={options.map((name) => ({
+        label: `Change to ${name}`,
+        icon: <Glyph name={name} />,
+        run: () =>
+          void retagLayers(
+            chosen.map((l) => l.id),
+            name,
+          ),
+      }))}
+    />
+  );
 }
 
 const autoNames = [
@@ -122,40 +163,45 @@ const autoNames = [
   "columnGap",
 ];
 function Properties({
-  layer: saved,
+  chosen,
   more,
   onMore,
 }: {
-  layer: Layer;
+  chosen: readonly Layer[];
   more: readonly SectionName[];
   onMore: (name: SectionName) => void;
 }) {
-  const layer = useLive(saved);
+  const layer = useLive(chosen);
+  const [saved] = chosen;
+  const several = chosen.length > 1;
+  const names = new Set(chosen.map((l) => l.name));
   usePreviewCleanup();
   useGeometry();
   const instance = useStudio((s) => s.instance);
   const layers = useStudio(layersOf);
-  const node = nodeOf(layer.id, instance);
+  const node = several ? undefined : nodeOf(layer.id, instance);
   const box = node && rectOf(node);
   const measured: Record<string, number | undefined> = {
     width: box?.width,
     height: box?.height,
   };
-  const parents = pathTo(layers, layer.id).slice(0, -1);
-  const auto = layer.name === "Stack";
-  const loose = isLoose(saved);
+  const parents = several ? [] : pathTo(layers, layer.id).slice(0, -1);
+  const auto = names.size === 1 && layer.name === "Stack";
+  const loose = chosen.every(isLoose);
   return (
     <>
       <header className="inspector-title">
-        <Glyph name={iconOf(layer)} />
-        <h2>{layer.name}</h2>
-        {insertTarget() === saved && (
+        <Glyph name={names.size > 1 ? "Layer" : iconOf(saved)} />
+        <h2>{several ? `${chosen.length} layers` : layer.name}</h2>
+        {several && names.size === 1 && <small>{layer.name}</small>}
+        <ChangeComponent chosen={chosen} />
+        {!several && insertTarget() === saved && (
           <Button
             type="button"
             className="icon-button"
             aria-label={`Insert into ${layer.name}`}
             title="Insert component (/)"
-            onClick={() => setState({ dialog: "insert" })}
+            onClick={() => openInsert()}
           >
             <AddIcon />
           </Button>
@@ -164,7 +210,7 @@ function Properties({
           label="Layer actions"
           triggerClassName="icon-button"
           triggerContent={<MoreIcon />}
-          items={layerActions(saved)}
+          groups={selectionActions()}
           status={loose ? undefined : "Code decides where this layer appears."}
         />
       </header>
@@ -192,6 +238,7 @@ function Properties({
         const hidden = own.filter(
           (f) =>
             isRare(layer, f) &&
+            !isMixed(f) &&
             // Shown with the rest of the auto layout controls.
             !(auto && autoNames.includes(f.name) && !/Gap/.test(f.name)),
         );
@@ -258,11 +305,13 @@ function Properties({
       {!layer.fields.length && (
         <section className="inspector-section">
           <p className="inspector-hint">
-            {layer.name} has no properties to edit here.
+            {several
+              ? "These layers have no properties in common."
+              : `${layer.name} has no properties to edit here.`}
           </p>
         </section>
       )}
-      <Source layer={layer} />
+      {!several && <Source layer={layer} />}
     </>
   );
 }

@@ -9,6 +9,7 @@ import {
   type Change,
 } from "./layout";
 import { printAttribute, printLiteral, printNested, type Value } from "./print";
+import { scalar } from "./literal";
 import { attributeOf, rewriteAttribute } from "./text";
 
 export const attributeName = (attr: ts.JsxAttributeLike) =>
@@ -122,4 +123,12 @@ export function changeAttribute(
   return alone && typeof value === "string"
     ? { start, end: init.end, text: printAttribute(value) }
     : { start: from, end: expr.end, text: printLiteral(value as Value) };
+}
+
+/** The value of an attribute that is one string, number or boolean. */
+export function literalOf(attr: ts.JsxAttribute) {
+  const init = attr.initializer;
+  if (!init) return true;
+  if (ts.isStringLiteral(init)) return attributeOf(init.getText().slice(1, -1));
+  return scalar(expressionOf(attr));
 }

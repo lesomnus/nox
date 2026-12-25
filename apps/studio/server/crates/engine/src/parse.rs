@@ -115,13 +115,19 @@ pub struct Element {
     pub tag: Tag,
     /// `<>…</>`, which has no tag.
     pub fragment: bool,
+    /// The tag name in the opening tag, without type arguments.
+    pub name: Range,
     pub opening: Range,
     /// The end of the tag name and its type arguments.
     pub name_end: usize,
     pub attributes: Vec<Attribute>,
     pub children: Vec<Child>,
+    /// Where each child is, with the braces of an expression.
+    pub places: Vec<Range>,
     /// The start of the closing tag.
     pub closing: Option<usize>,
+    /// The tag name in the closing tag.
+    pub closing_name: Option<Range>,
     /// Inside a function call.
     pub repeated: bool,
     /// Not every render has it.
@@ -902,11 +908,14 @@ impl<'a> Visit<'a> for Reader {
             range: it.span.into(),
             tag,
             fragment: false,
+            name: name.into(),
             opening: opening.span.into(),
             name_end: name_end.end as usize,
             attributes: opening.attributes.iter().map(attribute).collect(),
             children: it.children.iter().map(child).collect(),
+            places: it.children.iter().map(|c| c.span().into()).collect(),
             closing: it.closing_element.as_ref().map(|c| c.span.start as usize),
+            closing_name: (it.closing_element.as_ref()).map(|c| c.name.span().into()),
             repeated: self.calls > 0,
             conditional: self.conditions > 0,
             call: self.call(),
@@ -921,10 +930,13 @@ impl<'a> Visit<'a> for Reader {
             range: it.span.into(),
             tag: Tag::Other,
             fragment: true,
+            name: opening,
             opening,
             name_end: opening.end,
             attributes: Vec::new(),
             children: it.children.iter().map(child).collect(),
+            places: it.children.iter().map(|c| c.span().into()).collect(),
+            closing_name: None,
             closing: Some(it.closing_fragment.span.start as usize),
             repeated: self.calls > 0,
             conditional: self.conditions > 0,

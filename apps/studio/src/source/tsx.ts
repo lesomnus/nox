@@ -24,6 +24,7 @@ import {
   attributesNamed,
   changeAttribute,
   expressionOf,
+  literalOf,
 } from "./attribute";
 import { declaredProps, inferField, isHidden } from "./component";
 import { changeContent, contentOf } from "./content";
@@ -32,9 +33,13 @@ import { duplicateIds, idsIn, renameIds } from "./ids";
 import {
   applyChanges,
   copy,
+  indentOf,
   insertion,
   isElement,
+  isPair,
+  newlineOf,
   place,
+  reindent,
   relocate,
   removal,
   surround,
@@ -59,6 +64,7 @@ import {
 } from "./literal";
 import { callAround, placementOf } from "./placement";
 import { analyze, isIntrinsic } from "./scope";
+import { readSnippet } from "./snippet";
 import {
   move,
   reference,
@@ -72,13 +78,6 @@ export const revision = (code: string) =>
   createHash("sha256").update(code).digest("hex");
 
 const NOX = "@lesomnus/nox";
-
-function literal(attr: ts.JsxAttribute) {
-  const init = attr.initializer;
-  if (!init) return true;
-  if (ts.isStringLiteral(init)) return attributeOf(init.getText().slice(1, -1));
-  return scalar(expressionOf(attr));
-}
 
 /** What each name in the file is imported as. */
 type Imported = { module: string; name: string };
@@ -223,7 +222,7 @@ export function inspect(source: string, file = "screen.tsx") {
       if (ts.isObjectLiteralExpression(expr)) field.single = true;
       return field;
     }
-    field.value = literal(attr);
+    field.value = literalOf(attr);
     if (!valid(spec, field.value)) {
       const { initializer } = attr;
       field.locked = initializer?.getText(ast) ?? "Expression";
@@ -471,6 +470,12 @@ export function inspect(source: string, file = "screen.tsx") {
       imports,
       (local) => !!resolve(local, near.getStart(ast)),
     );
+  /** The layers directly inside an element, without those that code puts there. */
+  const inside = (node: Element) =>
+    isPair(node) ? node.children.flatMap((n) => byElement.get(n) ?? []) : [];
+  /** The children that are not blank text. */
+  const visible = (node: Pair) =>
+    node.children.filter((n) => !ts.isJsxText(n) || n.text.trim());
   /** An element that can leave its place without changing the code around it. */
   function child(id: string) {
     const found = find(id);
@@ -609,15 +614,37 @@ export function inspect(source: string, file = "screen.tsx") {
         );
       return relocate(source, layer, target, verbatim);
     },
-    wrap(id: string, name: string): Edited {
+    wrap(id: string, name: string, to = id): Edited {
       const { layer, node, fixed } = find(id);
+      const { layer: last, node: other } = find(to);
       if (!fixed) throw shared(layer);
+      const run = [node];
+      if (other !== node) {
+        const children = isPair(node.parent) ? visible(node.parent) : [];
+        const ends = [children.indexOf(node), children.indexOf(other)];
+        const between = children.slice(
+          Math.min(...ends),
+          Math.max(...ends) + 1,
+        );
+        // Never take code along whose ownership is unclear.
+        if (ends.includes(-1) || !between.every(isElement))
+          throw new EditError(
+            "not_siblings",
+            "Only elements next to each other can be wrapped together.",
+          );
+        run.splice(0, 1, ...between);
+      }
       const item = paletteItem(name);
       const around = byElement.get(node.parent);
       if (
         !item ||
         !containers.includes(item.component) ||
-        nestingProblem(known(layer), [item.component]) ||
+        !run.every((n) => {
+          const inner = byElement.get(n);
+          return (
+            !inner || !nestingProblem(known(inner.layer), [item.component])
+          );
+        }) ||
         (around && !fits(around, item.component))
       )
         throw unavailable();
@@ -626,14 +653,137 @@ export function inspect(source: string, file = "screen.tsx") {
       const close = `</${tag}>`;
       // Presets with content of their own have no place for the element.
       if (!snippet.endsWith(">" + close)) throw unavailable();
+      const range = {
+        start: Math.min(layer.start, last.start),
+        end: Math.max(layer.end, last.end),
+      };
       return applyChanges(source, [
         ...changes,
         ...surround(
           source,
-          layer,
+          range,
           snippet.slice(0, -close.length),
           close,
           verbatim,
+        ),
+      ]);
+    },
+    unwrap(id: string): Edited {
+      const { layer, node, fixed } = find(id);
+      if (!fixed) throw shared(layer);
+      if (!layer.container) throw notContainer();
+      const content = visible(node as Pair);
+      // Where code expects one value, one element has to remain.
+      if (
+        layer.index === undefined &&
+        !(content.length === 1 && isElement(content[0]))
+      )
+        throw new EditError(
+          "not_child",
+          "Code expects a single element here. Change it in the source.",
+        );
+      const around = byElement.get(node.parent);
+      if (
+        around &&
+        !inside(node).every(({ layer }) => fits(around, known(layer)))
+      )
+        throw unavailable();
+      if (!content.length)
+        return applyChanges(source, [removal(source, layer)]);
+      // White space next to the tags goes away with them.
+      const start = content[0].getStart(ast);
+      const tail = content.at(-1)!;
+      const blank = ts.isJsxText(tail) ? /\s*$/.exec(tail.text)![0].length : 0;
+      const end = tail.end - blank;
+      return applyChanges(source, [
+        { start: layer.start, end: start, text: "" },
+        ...reindent(
+          source,
+          { start, end },
+          indentOf(source, layer.start),
+          verbatim,
+        ),
+        { start: end, end: layer.end, text: "" },
+      ]);
+    },
+    retag(id: string, name: string): Edited {
+      const { layer, node, tag, specs, fixed } = find(id);
+      if (!fixed) throw shared(layer);
+      if (!layer.container) throw notContainer();
+      // The catalog cannot tell what the properties of any other component mean.
+      if (!tag || !known(layer) || !containers.includes(name as ComponentName))
+        throw unavailable();
+      const next = name as ComponentName;
+      if (next === layer.name) return unchanged(source);
+      const { children, closingElement } = node as ts.JsxElement;
+      const { props } = components[next];
+      const attrs = tag.attributes.properties;
+      const around = byElement.get(node.parent);
+      if (
+        (around && !fits(around, next)) ||
+        !inside(node).every((l) => !nestingProblem(known(l.layer), [next])) ||
+        (!holdsText(next) &&
+          children.some((n) => ts.isJsxText(n) && n.text.trim())) ||
+        Object.entries(props).some(
+          ([key, spec]) =>
+            spec.required && !attrs.some((a) => a.name?.getText(ast) === key),
+        )
+      )
+        throw unavailable();
+      const { tag: local, changes } = named(next, node);
+      const keeps = (field: WireProperty) => {
+        const spec = Object.hasOwn(props, field.name)
+          ? props[field.name]
+          : undefined;
+        // Rules for other widths name properties of the old component.
+        if (!spec || spec.kind === "breakpoints") return false;
+        if (field.locked) return spec.kind === specs.get(field.name)?.kind;
+        // Only tracks have parts besides the rules.
+        if (field.parts) return "tracks" in spec && !!spec.tracks;
+        return valid(spec, field.value);
+      };
+      attrs.forEach((attr, i) => {
+        const field = layer.fields.find(
+          (f) => f.name === attr.name?.getText(ast) && f.name !== "content",
+        );
+        if (!field || keeps(field)) return;
+        const start = attr.getStart(ast);
+        const previous = i ? attrs[i - 1].end : tag.attributes.pos;
+        const commented = source.slice(previous, start).trim();
+        changes.push({
+          start: commented ? start : previous,
+          end: attr.end,
+          text: "",
+        });
+      });
+      for (const { tagName } of [tag, closingElement])
+        changes.push({
+          start: tagName.getStart(ast),
+          end: tagName.end,
+          text: local,
+        });
+      return { ...applyChanges(source, changes), renamed: layer.start };
+    },
+    paste(id: string, text: string, index?: number): Edited {
+      const info = find(id);
+      const { node } = info;
+      if (!info.layer.container) throw notContainer();
+      const snippet = readSnippet(text);
+      if (!snippet.roots.every((name) => fits(info, name))) throw unavailable();
+      const target = place(source, node as Pair, index);
+      const changes: Change[] = [];
+      const tags = new Map(
+        snippet.names.map((name) => {
+          const local = named(name, node);
+          changes.push(...local.changes);
+          return [name, local.tag];
+        }),
+      );
+      return applyChanges(source, [
+        ...changes,
+        insertion(
+          target,
+          snippet.print(tags, target.indent, newlineOf(source)),
         ),
       ]);
     },

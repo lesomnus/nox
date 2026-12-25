@@ -1,15 +1,27 @@
 import { useSyncExternalStore } from "react";
-import type { Rect } from "../state/store";
+import { getState, type Rect } from "../state/store";
 
 /** The canvas elements, shared by hit testing, overlays and view commands. */
-export const dom: {
-  viewport: HTMLDivElement | null;
-  art: HTMLDivElement | null;
-} = { viewport: null, art: null };
+export const dom = {
+  viewport: null as HTMLDivElement | null,
+  /** The origin of every position on the canvas. */
+  world: null as HTMLDivElement | null,
+  /** The screen in each frame. */
+  arts: [] as (HTMLDivElement | null)[],
+  /** The frame that is being edited. */
+  get art(): HTMLDivElement | null {
+    return this.arts[getState()?.frame ?? 0] ?? null;
+  },
+};
+export const framesShown = () =>
+  dom.arts.filter((art): art is HTMLDivElement => !!art?.isConnected);
+/** Whether something belongs to the running screen rather than to Studio. */
+export const inScreen = (node: unknown) =>
+  node instanceof Element && framesShown().some((art) => art.contains(node));
 
-export const nodesOf = (id: string) =>
-  id && dom.art
-    ? [...dom.art.querySelectorAll<HTMLElement>(`[data-nox-node="${id}"]`)]
+export const nodesOf = (id: string, art = dom.art) =>
+  id && art
+    ? [...art.querySelectorAll<HTMLElement>(`[data-nox-node="${id}"]`)]
     : [];
 export const nodeOf = (id: string, instance = 0): HTMLElement | undefined => {
   const nodes = nodesOf(id);
@@ -59,14 +71,35 @@ export function watchGeometry(art: HTMLElement) {
   };
 }
 
-/** Scale and origin of the screen as currently painted. */
+/** Scale and origin of the canvas as currently painted. */
 function space() {
-  const { art } = dom;
-  if (!art) return { x: 0, y: 0, zoom: 1 };
-  const r = art.getBoundingClientRect();
-  return { x: r.x, y: r.y, zoom: r.width / art.offsetWidth || 1 };
+  const { art, world } = dom;
+  if (!art || !world) return { x: 0, y: 0, zoom: 1 };
+  const { x, y } = world.getBoundingClientRect();
+  const { width } = art.getBoundingClientRect();
+  return { x, y, zoom: width / art.offsetWidth || 1 };
 }
-/** Element bounds in unscaled CSS pixels from the frame's top-left corner. */
+/** The frame under a point, or the one that is being edited. */
+export function artAt({
+  clientX,
+  clientY,
+}: {
+  clientX: number;
+  clientY: number;
+}) {
+  return (
+    framesShown().find((art) => {
+      const r = art.getBoundingClientRect();
+      return (
+        r.left <= clientX &&
+        clientX <= r.right &&
+        r.top <= clientY &&
+        clientY <= r.bottom
+      );
+    }) ?? dom.art
+  );
+}
+/** Element bounds in unscaled CSS pixels from the first frame's top-left corner. */
 export function rectOf(node: Element): Rect {
   const { x, y, zoom } = space();
   const r = node.getBoundingClientRect();
@@ -89,6 +122,8 @@ export const contains = (outer: Rect, inner: Rect) =>
   outer.y <= inner.y + 0.5 &&
   right(outer) >= right(inner) - 0.5 &&
   bottom(outer) >= bottom(inner) - 0.5;
+export const overlaps = (a: Rect, b: Rect) =>
+  a.x < right(b) && b.x < right(a) && a.y < bottom(b) && b.y < bottom(a);
 export function union(rects: Rect[]): Rect {
   const x = Math.min(...rects.map((r) => r.x));
   const y = Math.min(...rects.map((r) => r.y));
@@ -99,7 +134,7 @@ export function union(rects: Rect[]): Rect {
     height: Math.max(...rects.map(bottom)) - y,
   };
 }
-const inside = (r: Rect, p: { x: number; y: number }, slack = 0) =>
+export const inside = (r: Rect, p: { x: number; y: number }, slack = 0) =>
   p.x >= r.x - slack &&
   p.x <= right(r) + slack &&
   p.y >= r.y - slack &&
@@ -111,16 +146,13 @@ const inside = (r: Rect, p: { x: number; y: number }, slack = 0) =>
  */
 export function hitPath(
   client: { clientX: number; clientY: number },
-  /** An element being dragged, which is always under the pointer. */
-  skip?: Element,
+  art = artAt(client),
 ) {
-  const { art } = dom;
   if (!art) return [];
   const point = pointIn(client);
   let hit: HTMLElement | undefined;
   const reach = 3 / space().zoom;
   for (const node of art.querySelectorAll<HTMLElement>("[data-nox-node]")) {
-    if (skip?.contains(node)) continue;
     const r = rectOf(node);
     if (!r.width && !r.height) continue;
     const thin = Math.min(r.width, r.height) < 2 * reach;
@@ -148,5 +180,6 @@ export function hitPath(
 }
 export const identify = (node: HTMLElement) => {
   const id = node.dataset.noxNode!;
-  return { id, instance: Math.max(0, nodesOf(id).indexOf(node)) };
+  const art = node.closest<HTMLDivElement>(".art");
+  return { id, instance: Math.max(0, nodesOf(id, art).indexOf(node)) };
 };

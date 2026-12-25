@@ -7,7 +7,7 @@ import { StudioClient } from "../src/client/client";
 import type { ExecutionPolicy } from "../src/client/protocol";
 import { useEditServer } from "./edit-server";
 import { WorkingFiles } from "./preview";
-import { PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
+import { isOwnPage, PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
 import { Screens } from "./screens";
 
 export type StudioOptions = {
@@ -116,6 +116,19 @@ export function noxStudio({
           }),
         ),
       );
+      // Tells a page whether waiting for the edit server makes sense. `POST` starts it again.
+      vite.middlewares.use("/__nox/edit-server", async (req, res) => {
+        if (req.method !== "GET" && !(req.method === "POST" && isOwnPage(req)))
+          return void res.writeHead(403).end();
+        let error: string | undefined;
+        if (req.method === "POST")
+          await server.restart().catch((e: Error) => {
+            error = e.message;
+          });
+        res
+          .writeHead(200, { "content-type": "application/json" })
+          .end(JSON.stringify({ status: server.status, error }));
+      });
       vite.middlewares.use(
         "/__nox/screens",
         (req, res) =>

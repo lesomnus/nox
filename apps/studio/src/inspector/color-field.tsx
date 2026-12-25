@@ -10,7 +10,8 @@ import {
 } from "../canvas/preview";
 import { valid } from "../source/value";
 import { setProps, type Value } from "../state/store";
-import { reset, Row, useDraft, type FieldProps } from "./fields";
+import { reset, Row, useDraft, useReason, type FieldProps } from "./fields";
+import { isMixed } from "./merge";
 import { labelOf } from "./sections";
 
 /** Channels of a color as the browser draws it with the current theme. */
@@ -40,8 +41,9 @@ const hex = ({
 export function ColorField({ layer, field }: FieldProps) {
   const { name, value } = field;
   const [open, setOpen] = useState(false);
-  const { draft, start, scrub, cancel, save } = useDraft(layer, name);
+  const { draft, typing, start, scrub, cancel, save } = useDraft(layer, name);
   const cancelled = useRef(false);
+  const { explain, reason } = useReason();
   const id = useId();
   const property = name === "border" ? "border" : "background";
   const allowed = (text: string) =>
@@ -82,8 +84,10 @@ export function ColorField({ layer, field }: FieldProps) {
             aria-label={name}
             type="text"
             maxLength={256}
-            placeholder={name === "color" ? "Inherit" : "None"}
-            data-idle={draft === undefined}
+            placeholder={
+              isMixed(field) ? "Mixed" : name === "color" ? "Inherit" : "None"
+            }
+            data-idle={!typing}
             aria-invalid={
               (!!draft?.trim() && !allowed(draft.trim())) || undefined
             }
@@ -91,6 +95,7 @@ export function ColorField({ layer, field }: FieldProps) {
             onChange={(e) => {
               const text = e.target.value;
               start(text);
+              explain("");
               if (allowed(text.trim()))
                 previewProps(layer.id, { [name]: text.trim() });
               else clearPreview();
@@ -109,13 +114,21 @@ export function ColorField({ layer, field }: FieldProps) {
                 return;
               }
               const text = draft.trim();
-              if (text === "" && value !== undefined) void save(undefined);
+              if (text === "" && (value !== undefined || isMixed(field)))
+                void save(undefined);
               else if (allowed(text)) void save(text);
-              else cancel();
+              else {
+                if (text)
+                  explain(
+                    `“${text.slice(0, 40)}” is not a theme color or a CSS ${property === "border" ? "border such as 1px solid red" : "color such as #1e90ff"}.`,
+                  );
+                cancel();
+              }
             }}
           />
         </div>
       </Row>
+      {reason}
       {open && (
         <div className="color-panel">
           <div role="group" aria-label={`${name} theme colors`}>

@@ -29,6 +29,7 @@ export function StatusBar() {
         "Someone")
       : undefined,
   );
+  const deleted = useStudio((s) => s.edit.deleted);
   const dragging = useStudio((s) => !!s.drag);
   const { open, tab } = useStudio((s) => s.panels.bottom);
   useEffect(() => {
@@ -60,23 +61,25 @@ export function StatusBar() {
       <p
         className="save-state"
         data-busy={busy || !connected || !!holder}
-        data-broken={problems.length > 0}
+        data-broken={problems.length > 0 || deleted}
       >
         {!connected
           ? "Reconnecting to the edit server…"
-          : problems.length
-            ? `${file} has ${problems.length === 1 ? "a problem" : `${problems.length} problems`}`
-            : passing
-              ? "Using the running app while you hold Alt"
-              : !design
-                ? "Preview: using the running app"
-                : holder
-                  ? `${holder} is changing ${file}`
-                  : dragging
-                    ? "Release to save, Esc to cancel"
-                    : busy
-                      ? "Saving…"
-                      : `Saved to ${file}`}
+          : deleted
+            ? `${file} was deleted`
+            : problems.length
+              ? `${file} has ${problems.length === 1 ? "a problem" : `${problems.length} problems`}`
+              : passing
+                ? "Using the running app while you hold Alt"
+                : !design
+                  ? "Preview: using the running app"
+                  : holder
+                    ? `${holder} is changing ${file}`
+                    : dragging
+                      ? "Release to save, Esc to cancel"
+                      : busy
+                        ? "Saving…"
+                        : `Saved to ${file}`}
       </p>
     </footer>
   );

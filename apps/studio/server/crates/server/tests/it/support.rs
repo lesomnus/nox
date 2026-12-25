@@ -537,7 +537,7 @@ pub async fn begin(caller: &Client, actor: &Client, documents: &[&Document]) -> 
         "actor": actor.session,
         "targets": targets,
         "operations": [
-            "set", "unset", "insert", "move", "reparent", "wrap", "duplicate", "remove",
+            "set", "unset", "insert", "move", "reparent", "wrap", "unwrap", "retag", "paste", "duplicate", "remove",
         ],
         "leases": leases,
     });

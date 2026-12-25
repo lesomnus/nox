@@ -8373,5 +8373,907 @@
         }
       ]
     }
+  },
+  {
+    "name": "wrap: siblings up to another",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "wrap", "id": "n1", "name": "Stack", "to": "n3" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Stack gap={8}>\n        <Text>One</Text>\n        <Text\n          as=\"p\"\n        >\n          Two\n        </Text>\n        <Text>Three</Text>\n      </Stack>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "wrap: siblings in the other direction",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "wrap",
+      "id": "n3",
+      "name": "nox.preset.row",
+      "to": "n2"
+    },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Stack direction=\"row\" align=\"center\" gap=\"sm\">\n        <Text\n          as=\"p\"\n        >\n          Two\n        </Text>\n        <Text>Three</Text>\n      </Stack>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "wrap: up to itself",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "wrap", "id": "n2", "name": "Box", "to": "n2" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Box padding={12}>\n        <Text\n          as=\"p\"\n        >\n          Two\n        </Text>\n      </Box>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "wrap: siblings inline",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>a</Text><Box><Text>b</Text> <Text>c</Text></Box><Text>d</Text></Stack>;\n",
+    "command": { "type": "wrap", "id": "n1", "name": "Box", "to": "n2" },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Box padding={12}><Text>a</Text><Box><Text>b</Text> <Text>c</Text></Box></Box><Text>d</Text></Stack>;\n"
+    }
+  },
+  {
+    "name": "wrap: siblings with crlf",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\r\nexport default function Screen() {\r\n  return (\r\n    <Stack gap={16} direction=\"row\">\r\n      <Text>One</Text>\r\n      <Text\r\n        as=\"p\"\r\n      >\r\n        Two\r\n      </Text>\r\n      <Text>Three</Text>\r\n      <Box padding={8}>\r\n        <Text>Four</Text>\r\n        {/* kept */}\r\n        <Text>Five</Text>\r\n      </Box>\r\n    </Stack>\r\n  );\r\n}\r\n",
+    "command": { "type": "wrap", "id": "n1", "name": "Stack", "to": "n2" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\r\nexport default function Screen() {\r\n  return (\r\n    <Stack gap={16} direction=\"row\">\r\n      <Stack gap={8}>\r\n        <Text>One</Text>\r\n        <Text\r\n          as=\"p\"\r\n        >\r\n          Two\r\n        </Text>\r\n      </Stack>\r\n      <Text>Three</Text>\r\n      <Box padding={8}>\r\n        <Text>Four</Text>\r\n        {/* kept */}\r\n        <Text>Five</Text>\r\n      </Box>\r\n    </Stack>\r\n  );\r\n}\r\n"
+    }
+  },
+  {
+    "name": "wrap: siblings with a plain element between",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <hr />\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "wrap", "id": "n2", "name": "Grid", "to": "n3" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Grid columns={2} gap={8}>\n        <Text\n          as=\"p\"\n        >\n          Two\n        </Text>\n        <hr />\n        <Text>Three</Text>\n      </Grid>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "wrap: rejects siblings around a comment",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "wrap", "id": "n5", "name": "Stack", "to": "n6" },
+    "expect": { "error": true, "code": "not_siblings" }
+  },
+  {
+    "name": "wrap: rejects elements with different parents",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "wrap", "id": "n1", "name": "Stack", "to": "n5" },
+    "expect": { "error": true, "code": "not_siblings" }
+  },
+  {
+    "name": "wrap: rejects an unknown end",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "wrap", "id": "n1", "name": "Stack", "to": "n99" },
+    "expect": { "error": true, "code": "unknown_node" }
+  },
+  {
+    "name": "wrap: rejects siblings that the container cannot hold",
+    "source": "import { Box, Grid, GridItem, Text } from \"@lesomnus/nox\";\nexport default () => <Grid><Text>a</Text><GridItem /></Grid>;\n",
+    "command": { "type": "wrap", "id": "n1", "name": "Box", "to": "n2" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "wrap: siblings after one of them moved",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "commands": [
+      { "type": "reparent", "id": "n6", "parent": "n0", "index": 0 },
+      { "type": "wrap", "id": "n6", "name": "Stack", "to": "n1" },
+      { "type": "set", "id": "n0", "name": "gap", "value": "md" }
+    ],
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap=\"md\" direction=\"row\">\n      <Stack gap={8}>\n        <Text>Five</Text>\n        <Text>One</Text>\n      </Stack>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n      </Box>\n    </Stack>\n  );\n}\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": "n3" },
+        { "from": "n2", "to": "n4" },
+        { "from": "n3", "to": "n5" },
+        { "from": "n4", "to": "n6" },
+        { "from": "n5", "to": "n7" },
+        { "from": "n6", "to": "n2" }
+      ]
+    }
+  },
+  {
+    "name": "wrap: siblings after one was removed",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "commands": [
+      { "type": "remove", "id": "n3" },
+      { "type": "wrap", "id": "n1", "name": "Stack", "to": "n3" }
+    ],
+    "expect": { "error": true, "code": "stale_node" }
+  },
+  {
+    "name": "unwrap: keeps children and comments",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "unwrap", "id": "n4" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Text>Four</Text>\n      {/* kept */}\n      <Text>Five</Text>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "unwrap: inline",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>a</Text><Box><Text>b</Text> <Text>c</Text></Box><Text>d</Text></Stack>;\n",
+    "command": { "type": "unwrap", "id": "n2" },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>a</Text><Text>b</Text> <Text>c</Text><Text>d</Text></Stack>;\n"
+    }
+  },
+  {
+    "name": "unwrap: an empty container",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Box padding={4}></Box>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "unwrap", "id": "n1" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "unwrap: the root around one element",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Box padding={8}>\n      <Stack>\n        <Text>\n          Long\n        </Text>\n      </Stack>\n    </Box>\n  );\n}\n",
+    "command": { "type": "unwrap", "id": "n0" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack>\n      <Text>\n        Long\n      </Text>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "unwrap: a root without parentheses",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function A() {\n  return <Box>\n    <Text>a</Text>\n  </Box>;\n}\n",
+    "command": { "type": "unwrap", "id": "n0" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function A() {\n  return <Text>a</Text>;\n}\n"
+    }
+  },
+  {
+    "name": "unwrap: keeps lines of a template",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack>\n      <Box>\n        <Text title={`a\n        b`}>x</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "unwrap", "id": "n1" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack>\n      <Text title={`a\n        b`}>x</Text>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "unwrap: keeps text",
+    "source": "import { Box, Stack } from \"@lesomnus/nox\";\nexport default () => <Stack><Box> hello <b>you</b> </Box></Stack>;\n",
+    "command": { "type": "unwrap", "id": "n1" },
+    "expect": {
+      "output": "import { Box, Stack } from \"@lesomnus/nox\";\nexport default () => <Stack>hello <b>you</b></Stack>;\n"
+    }
+  },
+  {
+    "name": "unwrap: keeps text on its own line",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  const name = \"you\";\n  return (\n    <Stack>\n      <Box>\n        Hello {name}\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "unwrap", "id": "n1" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  const name = \"you\";\n  return (\n    <Stack>\n      Hello {name}\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "unwrap: crlf and tabs",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\r\nexport default function Screen() {\r\n  return (\r\n\t\t<Stack>\r\n\t\t\t<Box>\r\n\t\t\t\t<Text>a</Text>\r\n\t\t\t</Box>\r\n\t\t</Stack>\r\n  );\r\n}\r\n",
+    "command": { "type": "unwrap", "id": "n1" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\r\nexport default function Screen() {\r\n  return (\r\n\t\t<Stack>\r\n\t\t\t<Text>a</Text>\r\n\t\t</Stack>\r\n  );\r\n}\r\n"
+    }
+  },
+  {
+    "name": "unwrap: rejects a root around several elements",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "unwrap", "id": "n0" },
+    "expect": { "error": true, "code": "not_child" }
+  },
+  {
+    "name": "unwrap: rejects a root around text",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Box>text</Box>;\n",
+    "command": { "type": "unwrap", "id": "n0" },
+    "expect": { "error": true, "code": "not_child" }
+  },
+  {
+    "name": "unwrap: a component of text",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "unwrap", "id": "n1" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      One\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "unwrap: rejects children that need the container",
+    "source": "import { Grid, GridItem, Stack } from \"@lesomnus/nox\";\nexport default () => <Stack><Grid><GridItem /></Grid></Stack>;\n",
+    "command": { "type": "unwrap", "id": "n1" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "unwrap: rejects a repeated element",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack>{[1].map((n) => <Box key={n}><Text>a</Text></Box>)}</Stack>;\n",
+    "command": { "type": "unwrap", "id": "n1" },
+    "expect": { "error": true, "code": "shared_node" }
+  },
+  {
+    "name": "unwrap: its children can still be edited",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "commands": [
+      { "type": "unwrap", "id": "n4" },
+      { "type": "set", "id": "n5", "name": "content", "value": "4" },
+      { "type": "move", "id": "n1", "to": "n2" }
+    ],
+    "expect": { "error": true, "code": "not_siblings" }
+  },
+  {
+    "name": "unwrap: the container is gone",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "commands": [
+      { "type": "unwrap", "id": "n4" },
+      { "type": "set", "id": "n4", "name": "padding", "value": 2 }
+    ],
+    "expect": { "error": true, "code": "stale_node" }
+  },
+  {
+    "name": "retag: keeps shared properties",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "retag", "id": "n0", "name": "Grid" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Grid gap={16}>\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Grid>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "retag: keeps what the other does not know",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  const size = 8;\n  return (\n    <Stack\n      key=\"a\"\n      gap=\"md\"\n      direction=\"row\" // side by side\n      justify=\"space-between\"\n      align=\"center\"\n      wrap\n      padding={size}\n      onClick={() => {}}\n      below={{ width: 480, direction: \"column\" }}\n    >\n      <Text>One</Text>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "retag", "id": "n0", "name": "Grid" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  const size = 8;\n  return (\n    <Grid\n      key=\"a\"\n      gap=\"md\" // side by side\n      \n      align=\"center\"\n      padding={size}\n      onClick={() => {}}\n    >\n      <Text>One</Text>\n    </Grid>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "retag: adds an import",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack direction=\"row\" gap={4} radius=\"md\"><Text>a</Text></Stack>;\n",
+    "command": { "type": "retag", "id": "n0", "name": "Box" },
+    "expect": {
+      "output": "import { Stack, Text, Box } from \"@lesomnus/nox\";\nexport default () => <Box radius=\"md\"><Text>a</Text></Box>;\n"
+    }
+  },
+  {
+    "name": "retag: uses the name of this file",
+    "source": "import { Stack as S, Grid as G, Text } from \"@lesomnus/nox\";\nexport default () => <S gap={4}><Text>a</Text></S>;\n",
+    "command": { "type": "retag", "id": "n0", "name": "Grid" },
+    "expect": {
+      "output": "import { Stack as S, Grid as G, Text } from \"@lesomnus/nox\";\nexport default () => <G gap={4}><Text>a</Text></G>;\n"
+    }
+  },
+  {
+    "name": "retag: uses a namespace",
+    "source": "import * as Nox from \"@lesomnus/nox\";\nexport default () => <Nox.Stack gap={4} direction=\"row\"><Nox.Text>a</Nox.Text></Nox.Stack>;\n",
+    "command": { "type": "retag", "id": "n0", "name": "Box" },
+    "expect": {
+      "output": "import * as Nox from \"@lesomnus/nox\";\nexport default () => <Nox.Box><Nox.Text>a</Nox.Text></Nox.Box>;\n"
+    }
+  },
+  {
+    "name": "retag: keeps a comment between properties",
+    "source": "import { Box, Stack } from \"@lesomnus/nox\";\nexport default () => <Stack /* why */ direction=\"row\" padding={4}></Stack>;\n",
+    "command": { "type": "retag", "id": "n0", "name": "Box" },
+    "expect": {
+      "output": "import { Box, Stack } from \"@lesomnus/nox\";\nexport default () => <Box /* why */  padding={4}></Box>;\n"
+    }
+  },
+  {
+    "name": "retag: the same component changes nothing",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "retag", "id": "n0", "name": "Stack" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "retag: rejects a component without children",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "retag", "id": "n4", "name": "Divider" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "retag: rejects a required property",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "retag", "id": "n4", "name": "AspectRatio" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "retag: rejects children that need the container",
+    "source": "import { Grid, GridItem, Stack } from \"@lesomnus/nox\";\nexport default () => <Grid><GridItem /></Grid>;\n",
+    "command": { "type": "retag", "id": "n0", "name": "Stack" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "retag: rejects a parent that cannot hold it",
+    "source": "import { Dialog, DialogBody, Stack } from \"@lesomnus/nox\";\nexport default () => <Stack><DialogBody></DialogBody></Stack>;\n",
+    "command": { "type": "retag", "id": "n1", "name": "GridItem" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "retag: a component of text",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "retag", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Box>One</Box>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "retag: rejects a taken name",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nconst Grid = 1;\nexport default () => <Stack><Text>{Grid}</Text></Stack>;\n",
+    "command": { "type": "retag", "id": "n0", "name": "Grid" },
+    "expect": { "error": true, "code": "name_conflict" }
+  },
+  {
+    "name": "retag: the node stays the same",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "commands": [
+      { "type": "retag", "id": "n0", "name": "Grid" },
+      { "type": "set", "id": "n0", "name": "columns", "value": 2 },
+      { "type": "remove", "id": "n1" }
+    ],
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Grid columns={2} gap={16}>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Grid>\n  );\n}\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": null },
+        { "from": "n2", "to": "n1" },
+        { "from": "n3", "to": "n2" },
+        { "from": "n4", "to": "n3" },
+        { "from": "n5", "to": "n4" },
+        { "from": "n6", "to": "n5" }
+      ]
+    }
+  },
+  {
+    "name": "paste: at the end",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n4",
+      "source": "<Text as=\"p\">Six</Text>"
+    },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n        <Text as=\"p\">Six</Text>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "paste: at an index, with a new import",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Stack gap=\"md\">\n  <Divider decorative />\n  <Icon name=\"add\" />\n</Stack>",
+      "index": 1
+    },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text, Divider, Icon } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Stack gap=\"md\">\n        <Divider decorative />\n        <Icon name=\"add\" />\n      </Stack>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "paste: several elements that were indented",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Text>a</Text>\n      <Box\n        padding={4}\n      >\n        <Text>b</Text>\n\n      </Box>",
+      "index": 0
+    },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>a</Text>\n      <Box\n        padding={4}\n      >\n        <Text>b</Text>\n\n      </Box>\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "paste: into an empty container",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Box></Box>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n1",
+      "source": "<Stack>\n  <Text>a</Text>\n</Stack>"
+    },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Box>\n        <Stack>\n          <Text>a</Text>\n        </Stack>\n      </Box>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "paste: inline",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>a</Text><Box><Text>b</Text> <Text>c</Text></Box><Text>d</Text></Stack>;\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Text>x</Text><Text>y</Text>",
+      "index": 1
+    },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>a</Text><Text>x</Text><Text>y</Text><Box><Text>b</Text> <Text>c</Text></Box><Text>d</Text></Stack>;\n"
+    }
+  },
+  {
+    "name": "paste: crlf",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\r\nexport default function Screen() {\r\n  return (\r\n    <Stack gap={16} direction=\"row\">\r\n      <Text>One</Text>\r\n      <Text\r\n        as=\"p\"\r\n      >\r\n        Two\r\n      </Text>\r\n      <Text>Three</Text>\r\n      <Box padding={8}>\r\n        <Text>Four</Text>\r\n        {/* kept */}\r\n        <Text>Five</Text>\r\n      </Box>\r\n    </Stack>\r\n  );\r\n}\r\n",
+    "command": {
+      "type": "paste",
+      "id": "n4",
+      "source": "<Stack>\n  <Text>a</Text>\n</Stack>\n"
+    },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\r\nexport default function Screen() {\r\n  return (\r\n    <Stack gap={16} direction=\"row\">\r\n      <Text>One</Text>\r\n      <Text\r\n        as=\"p\"\r\n      >\r\n        Two\r\n      </Text>\r\n      <Text>Three</Text>\r\n      <Box padding={8}>\r\n        <Text>Four</Text>\r\n        {/* kept */}\r\n        <Text>Five</Text>\r\n        <Stack>\r\n          <Text>a</Text>\r\n        </Stack>\r\n      </Box>\r\n    </Stack>\r\n  );\r\n}\r\n"
+    }
+  },
+  {
+    "name": "paste: a snippet with crlf",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n4",
+      "source": "\r\n<Stack>\r\n  <Text>a</Text>\r\n</Stack>\r\n"
+    },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n        <Stack>\n          <Text>a</Text>\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "paste: uses the names of this file",
+    "source": "import { Stack as S, Text as T } from \"@lesomnus/nox\";\nexport default () => <S></S>;\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Stack><Text>a</Text></Stack>"
+    },
+    "expect": {
+      "output": "import { Stack as S, Text as T } from \"@lesomnus/nox\";\nexport default () => <S><S><T>a</T></S></S>;\n"
+    }
+  },
+  {
+    "name": "paste: uses a namespace",
+    "source": "import * as Nox from \"@lesomnus/nox\";\nexport default () => <Nox.Stack></Nox.Stack>;\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Stack gap={-0}><Text>{\"a\"}</Text></Stack>"
+    },
+    "expect": {
+      "output": "import * as Nox from \"@lesomnus/nox\";\nexport default () => <Nox.Stack><Nox.Stack gap={-0}><Nox.Text>{\"a\"}</Nox.Text></Nox.Stack></Nox.Stack>;\n"
+    }
+  },
+  {
+    "name": "paste: keeps lines of a string",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Box>\n    <Text>{\"a\"}</Text>\n    <Image alt=\"a\n  b\" />\n  </Box>"
+    },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text, Image } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n      <Box>\n        <Text>{\"a\"}</Text>\n        <Image alt=\"a\n  b\" />\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "paste: text in a component that takes it",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Button type=\"button\">Save &amp; close {\"now\"} {3}</Button>"
+    },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n      <Button type=\"button\">Save &amp; close {\"now\"} {3}</Button>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "paste: rejects code in a property",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Box padding={size} />"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects a handler",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Button onClick={() => {}}>x</Button>"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects code between tags",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "paste", "id": "n0", "source": "<Text>{name}</Text>" },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects a spread",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "paste", "id": "n0", "source": "<Box {...props} />" },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects a plain element",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "paste", "id": "n0", "source": "<div />" },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects a plain element inside",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "paste", "id": "n0", "source": "<Box><b>x</b></Box>" },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects an unknown component",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "paste", "id": "n0", "source": "<Script />" },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects a member",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "paste", "id": "n0", "source": "<Nox.Box />" },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects an unknown property",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Box className=\"x\" />"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects a value that is not allowed",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Box padding={-1} />"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects a property twice",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Box padding={1} padding={2} />"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects text outside an element",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "hello <Text>a</Text>"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects text where none belongs",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Icon name=\"add\">x</Icon>"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects a comment",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Box>{/* x */}</Box>"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects a way out of the snippet",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "</>, <Text>a</Text>, <>"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects a syntax error",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "paste", "id": "n0", "source": "<Box>" },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects nothing",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "paste", "id": "n0", "source": "  \n " },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects a fragment",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "paste", "id": "n0", "source": "<><Text>a</Text></>" },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects a type argument",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "paste", "id": "n0", "source": "<Box<string> />" },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects nesting that is not allowed",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Stack><GridItem /></Stack>"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: an entity in a property stays as it is",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Image alt=\"a &amp; b\" />"
+    },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text, Image } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n      <Image alt=\"a &amp; b\" />\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "paste: rejects true between tags",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "paste", "id": "n0", "source": "<Text>{true}</Text>" },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects too many tags",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text /><Text />"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects a second statement",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Text /></>); alert(1); (<>"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects a parent that cannot hold it",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<GridItem></GridItem>"
+    },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "paste: into a component of text",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "paste", "id": "n1", "source": "<Text>a</Text>" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One<Text>a</Text></Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "paste: rejects a position after the end",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Text>a</Text>",
+      "index": 9
+    },
+    "expect": { "error": true, "code": "invalid_index" }
+  },
+  {
+    "name": "paste: rejects a taken name",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nconst Text = 1;\nexport default () => <Stack>{Text}</Stack>;\n",
+    "command": { "type": "paste", "id": "n0", "source": "<Text>a</Text>" },
+    "expect": { "error": true, "code": "name_conflict" }
+  },
+  {
+    "name": "paste: next to other edits",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "commands": [
+      { "type": "paste", "id": "n4", "source": "<Text>Six</Text>", "index": 0 },
+      { "type": "set", "id": "n5", "name": "content", "value": "4" },
+      { "type": "paste", "id": "n4", "source": "<Divider />" },
+      { "type": "remove", "id": "n1" }
+    ],
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text, Divider } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Six</Text>\n        <Text>4</Text>\n        {/* kept */}\n        <Text>Five</Text>\n        <Divider />\n      </Box>\n    </Stack>\n  );\n}\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": null },
+        { "from": "n2", "to": "n1" },
+        { "from": "n3", "to": "n2" },
+        { "from": "n4", "to": "n3" },
+        { "from": "n5", "to": "n5" },
+        { "from": "n6", "to": "n6" }
+      ]
+    }
+  },
+  {
+    "name": "copy: a duplicate stays while the original moves",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+    "commands": [
+      { "type": "duplicate", "id": "n5" },
+      { "type": "reparent", "id": "n5", "parent": "n0", "index": 1 }
+    ],
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text>Four</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": "n1" },
+        { "from": "n2", "to": "n3" },
+        { "from": "n3", "to": "n4" },
+        { "from": "n4", "to": "n5" },
+        { "from": "n5", "to": "n2" },
+        { "from": "n6", "to": "n7" }
+      ]
+    }
+  },
+  {
+    "name": "unwrap: rejects a leaf",
+    "source": "import { Box, Divider, Stack } from \"@lesomnus/nox\";\nexport default () => <Stack><Divider></Divider></Stack>;\n",
+    "command": { "type": "unwrap", "id": "n1" },
+    "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "retag: rejects a leaf",
+    "source": "import { Box, Divider, Stack } from \"@lesomnus/nox\";\nexport default () => <Stack><Divider></Divider></Stack>;\n",
+    "command": { "type": "retag", "id": "n1", "name": "Box" },
+    "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "paste: rejects a leaf",
+    "source": "import { Box, Divider, Stack } from \"@lesomnus/nox\";\nexport default () => <Stack><Divider></Divider></Stack>;\n",
+    "command": { "type": "paste", "id": "n1", "source": "<Box />" },
+    "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "unwrap: a fragment",
+    "source": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nconst Row = ({ children }: { children: unknown }) => <Stack>{children}</Stack>;\nexport default () => (\n  <Stack>\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n    <Row title=\"x\">\n      <Text>C</Text>\n    </Row>\n    <Chart />\n    <Text>D &amp; E</Text>\n  </Stack>\n);\n",
+    "command": { "type": "unwrap", "id": "x0" },
+    "expect": {
+      "output": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nconst Row = ({ children }: { children: unknown }) => <Stack>{children}</Stack>;\nexport default () => (\n  <Stack>\n    <Text>A</Text>\n    <Text>B</Text>\n    <Row title=\"x\">\n      <Text>C</Text>\n    </Row>\n    <Chart />\n    <Text>D &amp; E</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "unwrap: a local component",
+    "source": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nconst Row = ({ children }: { children: unknown }) => <Stack>{children}</Stack>;\nexport default () => (\n  <Stack>\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n    <Row title=\"x\">\n      <Text>C</Text>\n    </Row>\n    <Chart />\n    <Text>D &amp; E</Text>\n  </Stack>\n);\n",
+    "command": { "type": "unwrap", "id": "x1" },
+    "expect": {
+      "output": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nconst Row = ({ children }: { children: unknown }) => <Stack>{children}</Stack>;\nexport default () => (\n  <Stack>\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n    <Text>C</Text>\n    <Chart />\n    <Text>D &amp; E</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "wrap: elements inside a fragment",
+    "source": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nconst Row = ({ children }: { children: unknown }) => <Stack>{children}</Stack>;\nexport default () => (\n  <Stack>\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n    <Row title=\"x\">\n      <Text>C</Text>\n    </Row>\n    <Chart />\n    <Text>D &amp; E</Text>\n  </Stack>\n);\n",
+    "command": { "type": "wrap", "id": "n2", "name": "nox.stack", "to": "n3" },
+    "expect": {
+      "output": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nconst Row = ({ children }: { children: unknown }) => <Stack>{children}</Stack>;\nexport default () => (\n  <Stack>\n    <>\n      <Stack gap={8}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </>\n    <Row title=\"x\">\n      <Text>C</Text>\n    </Row>\n    <Chart />\n    <Text>D &amp; E</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "wrap: a fragment, a local and an external component together",
+    "source": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nconst Row = ({ children }: { children: unknown }) => <Stack>{children}</Stack>;\nexport default () => (\n  <Stack>\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n    <Row title=\"x\">\n      <Text>C</Text>\n    </Row>\n    <Chart />\n    <Text>D &amp; E</Text>\n  </Stack>\n);\n",
+    "command": { "type": "wrap", "id": "x0", "name": "Box", "to": "x2" },
+    "expect": {
+      "output": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nconst Row = ({ children }: { children: unknown }) => <Stack>{children}</Stack>;\nexport default () => (\n  <Stack>\n    <Box padding={12}>\n      <>\n        <Text>A</Text>\n        <Text>B</Text>\n      </>\n      <Row title=\"x\">\n        <Text>C</Text>\n      </Row>\n      <Chart />\n    </Box>\n    <Text>D &amp; E</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "retag: rejects a fragment",
+    "source": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nconst Row = ({ children }: { children: unknown }) => <Stack>{children}</Stack>;\nexport default () => (\n  <Stack>\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n    <Row title=\"x\">\n      <Text>C</Text>\n    </Row>\n    <Chart />\n    <Text>D &amp; E</Text>\n  </Stack>\n);\n",
+    "command": { "type": "retag", "id": "x0", "name": "Box" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "retag: rejects a local component",
+    "source": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nconst Row = ({ children }: { children: unknown }) => <Stack>{children}</Stack>;\nexport default () => (\n  <Stack>\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n    <Row title=\"x\">\n      <Text>C</Text>\n    </Row>\n    <Chart />\n    <Text>D &amp; E</Text>\n  </Stack>\n);\n",
+    "command": { "type": "retag", "id": "x1", "name": "Box" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "retag: a container with other components in it",
+    "source": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nconst Row = ({ children }: { children: unknown }) => <Stack>{children}</Stack>;\nexport default () => (\n  <Stack>\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n    <Row title=\"x\">\n      <Text>C</Text>\n    </Row>\n    <Chart />\n    <Text>D &amp; E</Text>\n  </Stack>\n);\n",
+    "command": { "type": "retag", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nconst Row = ({ children }: { children: unknown }) => <Stack>{children}</Stack>;\nexport default () => (\n  <Box>\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n    <Row title=\"x\">\n      <Text>C</Text>\n    </Row>\n    <Chart />\n    <Text>D &amp; E</Text>\n  </Box>\n);\n"
+    }
+  },
+  {
+    "name": "paste: into a fragment",
+    "source": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nconst Row = ({ children }: { children: unknown }) => <Stack>{children}</Stack>;\nexport default () => (\n  <Stack>\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n    <Row title=\"x\">\n      <Text>C</Text>\n    </Row>\n    <Chart />\n    <Text>D &amp; E</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "x0",
+      "source": "<Text>P</Text>",
+      "index": 1
+    },
+    "expect": {
+      "output": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nconst Row = ({ children }: { children: unknown }) => <Stack>{children}</Stack>;\nexport default () => (\n  <Stack>\n    <>\n      <Text>A</Text>\n      <Text>P</Text>\n      <Text>B</Text>\n    </>\n    <Row title=\"x\">\n      <Text>C</Text>\n    </Row>\n    <Chart />\n    <Text>D &amp; E</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "paste: into a local component",
+    "source": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nconst Row = ({ children }: { children: unknown }) => <Stack>{children}</Stack>;\nexport default () => (\n  <Stack>\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n    <Row title=\"x\">\n      <Text>C</Text>\n    </Row>\n    <Chart />\n    <Text>D &amp; E</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "x1",
+      "source": "<Text>P &amp; Q</Text>"
+    },
+    "expect": {
+      "output": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nconst Row = ({ children }: { children: unknown }) => <Stack>{children}</Stack>;\nexport default () => (\n  <Stack>\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n    <Row title=\"x\">\n      <Text>C</Text>\n      <Text>P &amp; Q</Text>\n    </Row>\n    <Chart />\n    <Text>D &amp; E</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "paste: rejects a fragment inside a component",
+    "source": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nconst Row = ({ children }: { children: unknown }) => <Stack>{children}</Stack>;\nexport default () => (\n  <Stack>\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n    <Row title=\"x\">\n      <Text>C</Text>\n    </Row>\n    <Chart />\n    <Text>D &amp; E</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n1",
+      "source": "<Box><><Text>P</Text></></Box>"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects a value with parts",
+    "source": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nconst Row = ({ children }: { children: unknown }) => <Stack>{children}</Stack>;\nexport default () => (\n  <Stack>\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n    <Row title=\"x\">\n      <Text>C</Text>\n    </Row>\n    <Chart />\n    <Text>D &amp; E</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n1",
+      "source": "<Stack below={{ width: 1, gap: 2 }}></Stack>"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: rejects invalid CSS",
+    "source": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nconst Row = ({ children }: { children: unknown }) => <Stack>{children}</Stack>;\nexport default () => (\n  <Stack>\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n    <Row title=\"x\">\n      <Text>C</Text>\n    </Row>\n    <Chart />\n    <Text>D &amp; E</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n1",
+      "source": "<Box width=\"wide\"></Box>"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "unwrap: tracks and rules go with the container",
+    "source": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nexport default () => <Stack><Grid columns={[1, 2]}><Text>A</Text></Grid></Stack>;\n",
+    "command": { "type": "unwrap", "id": "n1" },
+    "expect": {
+      "output": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nexport default () => <Stack><Text>A</Text></Stack>;\n"
+    }
+  },
+  {
+    "name": "retag: a grid loses its tracks and rules",
+    "source": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nexport default () => <Stack><Grid columns={[1, 2]} gap={x} below={[{ width: 1, columns: 1 }]} padding=\"calc(1px + 2px)\"><Text>A</Text></Grid></Stack>;\n",
+    "command": { "type": "retag", "id": "n1", "name": "Stack" },
+    "expect": {
+      "output": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nexport default () => <Stack><Stack gap={x} padding=\"calc(1px + 2px)\"><Text>A</Text></Stack></Stack>;\n"
+    }
+  },
+  {
+    "name": "wrap: siblings of a repeated element",
+    "source": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nexport default () => <Stack>{[1].map(() => <Box><Text>A</Text><Text>B</Text></Box>)}</Stack>;\n",
+    "command": { "type": "wrap", "id": "n2", "name": "Stack", "to": "n3" },
+    "expect": { "error": true, "code": "shared_node" }
   }
 ]

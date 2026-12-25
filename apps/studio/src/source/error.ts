@@ -10,6 +10,7 @@ export type EditErrorCode =
   | "invalid_css"
   | "invalid_path"
   | "invalid_index"
+  | "invalid_snippet"
   | "not_container"
   | "not_child"
   | "shared_node"

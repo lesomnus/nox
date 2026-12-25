@@ -73,6 +73,9 @@ export const OPERATIONS: Operation[] = [
   "move",
   "reparent",
   "wrap",
+  "unwrap",
+  "retag",
+  "paste",
   "duplicate",
   "remove",
 ];

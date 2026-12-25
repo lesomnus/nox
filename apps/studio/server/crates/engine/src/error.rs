@@ -18,6 +18,7 @@ pub enum EditError {
     /// The property has no such part.
     InvalidPath,
     InvalidIndex,
+    InvalidSnippet,
     NotContainer,
     /// Code decides where the layer appears. With the reason, such as "Inside a condition (line 3)".
     NotChild(String),
@@ -46,6 +47,7 @@ impl EditError {
             Self::InvalidCss(_) => "invalid_css",
             Self::InvalidPath => "invalid_path",
             Self::InvalidIndex => "invalid_index",
+            Self::InvalidSnippet => "invalid_snippet",
             Self::NotContainer => "not_container",
             Self::NotChild(_) => "not_child",
             Self::SharedNode(_) => "shared_node",
@@ -71,6 +73,9 @@ impl fmt::Display for EditError {
             Self::InvalidValue => "This value is not allowed for the property.",
             Self::RequiredProperty => "This component needs the property.",
             Self::InvalidIndex => "This position does not exist.",
+            Self::InvalidSnippet => {
+                "Only Nox components with fixed properties can be pasted."
+            }
             Self::NotContainer => "Choose a container.",
             Self::InvalidCss(syntax) => syntax.hint(),
             Self::InvalidPath => "This part of the value does not exist.",

@@ -18,6 +18,7 @@ mod model;
 mod parse;
 mod print;
 mod scope;
+mod snippet;
 mod text;
 
 use std::sync::LazyLock;

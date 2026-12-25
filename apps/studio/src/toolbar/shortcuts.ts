@@ -1,27 +1,31 @@
 import { gestureActive } from "../canvas/gesture";
-import { nudge } from "../canvas/edits";
-import { dom } from "../canvas/dom";
-import {
-  reveal,
-  zoomStep,
-  zoomTo,
-  zoomToFit,
-  zoomToSelection,
-} from "../canvas/view";
+import { nudge, shiftSelection } from "../canvas/edits";
+import { dom, inScreen } from "../canvas/dom";
+import { editText } from "../canvas/pick";
+import { zoomStep, zoomTo, zoomToFit, zoomToSelection } from "../canvas/view";
 import {
   activeLayer,
   getState,
-  layersOf,
+  duplicateLayers,
+  openInsert,
   redo,
-  restructure,
+  removeLayers,
   select,
+  selectAll,
   setMode,
   setPanel,
   setState,
   undo,
 } from "../state/store";
-import { mod, wrapSelection } from "../state/actions";
-import { childrenOf, parentOf, siblingsOf } from "../state/tree";
+import {
+  mod,
+  selectChildren,
+  selectParent,
+  unwrapSelection,
+  wrapSelection,
+} from "../state/actions";
+import { copySelection, cutSelection, paste } from "../state/clipboard";
+import { siblingsOf } from "../state/tree";
 
 export function isTextField(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
@@ -43,6 +47,7 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [["P"], "Preview the running screen"],
       [[mod, "E"], "Switch between Design and Preview"],
       [["/"], "Insert a component"],
+      [[mod, "/"], "Find any command, component or screen"],
       [["C"], "Show or hide code"],
       [[mod, "O"], "Open a file"],
       [[mod, "Z"], "Undo"],
@@ -56,8 +61,10 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [["Space", "Drag"], "Pan"],
       [[mod, "Scroll"], "Zoom at the pointer"],
       [[mod, "0"], "Zoom to 100%"],
-      [["Shift", "1"], "Zoom to fit"],
+      [["Shift", "1"], "Fit all frames"],
       [["Shift", "2"], "Zoom to selection"],
+      [["Shift", "R"], "Show or hide rulers"],
+      [[mod, "\\"], "Show or hide the interface"],
     ],
   },
   {
@@ -65,9 +72,13 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
     keys: [
       [["Double-click"], "Go inside, or edit text"],
       [[mod, "Click"], "Select the innermost element"],
-      [["Enter"], "Select the first child"],
+      [["Shift", "Click"], "Add to the selection, or take out"],
+      [["Drag on empty canvas"], "Select everything in an area"],
+      [[mod, "A"], "Select all siblings"],
+      [["Enter"], "Select the children, or edit text"],
+      [["Shift", "Enter"], "Select the parent"],
       [["Esc"], "Select the parent"],
-      [["Tab"], "Next sibling"],
+      [["Tab"], "Next sibling, and after the last one the next control"],
       [["Shift", "Tab"], "Previous sibling"],
       [["Alt", "Hover"], "Measure distances"],
       [["Alt", "Click"], "Use the app without leaving Design"],
@@ -76,10 +87,16 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
   {
     group: "Edit",
     keys: [
-      [["Arrows"], "Reorder among siblings"],
+      [["Arrows"], "Reorder among siblings, or offset a LayerItem"],
+      [[mod, "[ ]"], "Move towards the start or the end"],
       [["Alt", "↑ ↓"], "Reorder in Layers"],
       [["Drag"], "Reorder, or move to another container"],
+      [["Alt", "Drag"], "Drag a copy of the selection"],
+      [[mod, "Drag"], "Resize or space without snapping"],
+      [["Shift", "Drag"], "Turn dragged spacing into a token"],
       [["Shift", "A"], "Wrap in a Stack"],
+      [[mod, "⌫"], "Unwrap a container"],
+      [[mod, "C / X / V"], "Copy, cut and paste"],
       [[mod, "D"], "Duplicate"],
       [["Del"], "Delete"],
       [["↑ ↓"], "Change a number by 1"],
@@ -89,12 +106,14 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
   },
 ];
 
+/** Returns false at the last sibling, where Tab goes on to the next control of the page. */
 const step = (by: 1 | -1) => {
   const { model, selected } = getState();
   const siblings = siblingsOf(model.layers, selected);
   const index = siblings.findIndex((l) => l.id === selected);
-  const next = siblings[(index + by + siblings.length) % siblings.length];
+  const next = siblings[index + by];
   if (next) select(next.id);
+  return !!next;
 };
 
 /** Window-level shortcuts. Fields, menus and the running app keep their keys. */
@@ -114,7 +133,17 @@ export function handleShortcut(e: KeyboardEvent) {
     setState({ dialog: "open" });
     return;
   }
-  if (dom.art?.contains(target)) return;
+  if (command && (key === "/" || e.code === "Slash")) {
+    e.preventDefault();
+    setState({ dialog: "actions" });
+    return;
+  }
+  if (command && e.code === "Backslash") {
+    e.preventDefault();
+    setState({ bare: !state.bare });
+    return;
+  }
+  if (inScreen(target)) return;
   // A property field that is not being edited has nothing of its own to undo.
   const idle =
     target.dataset?.idle === "true" && command && (key === "z" || key === "y");
@@ -130,8 +159,21 @@ export function handleShortcut(e: KeyboardEvent) {
     if (key === "0") return run(() => zoomTo(1));
     if (key === "=" || key === "+") return run(() => zoomStep(1));
     if (key === "-") return run(() => zoomStep(-1));
-    if (key === "d" && state.selected)
-      return run(() => restructure("duplicate", state.selected));
+    if (state.mode !== "design" || !state.selected) return;
+    const { layers } = state.model;
+    if (key === "d") return run(() => duplicateLayers(state.selection));
+    if (e.code === "BracketLeft") return run(() => shiftSelection(-1));
+    if (e.code === "BracketRight") return run(() => shiftSelection(1));
+    if (e.key === "Backspace") return run(unwrapSelection);
+    if (key === "a")
+      return run(() =>
+        selectAll([
+          ...siblingsOf(layers, state.selected)
+            .map((l) => l.id)
+            .filter((id) => id !== state.selected),
+          state.selected,
+        ]),
+      );
     return;
   }
   if (e.shiftKey && e.code === "Digit1") return run(zoomToFit);
@@ -148,37 +190,30 @@ export function handleShortcut(e: KeyboardEvent) {
       }),
     );
   if (state.mode !== "design") return;
-  if (key === "/") return run(() => setState({ dialog: "insert" }));
+  if (key === "/") return run(() => openInsert());
   if (e.shiftKey && key === "a" && state.selected)
-    return run(() => wrapSelection(state.selected));
+    return run(() => wrapSelection());
+  if (e.shiftKey && key === "r")
+    return run(() => setState({ rulers: !state.rulers }));
 
   // The remaining keys act on the selection while the canvas has focus.
   const onCanvas =
     target === document.body ||
     (dom.viewport?.contains(target) &&
-      !target.closest(".frame-label,.frame-edge"));
+      !target.closest(".overlay button,.frame-edge"));
   const layer = activeLayer(state);
   if (!onCanvas || !layer) return;
-  const layers = layersOf(state);
-  const choose = (id = "") => {
-    select(id);
-    reveal(id);
-  };
   switch (e.key) {
     case "Escape":
-      return run(() => choose(parentOf(layers, layer.id)?.id));
-    case "Enter": {
-      const next = e.shiftKey
-        ? parentOf(layers, layer.id)
-        : childrenOf(layers, layer.id)[0];
-      const content = layer.fields.find((f) => f.name === "content");
-      if (next) return run(() => choose(next.id));
-      if (content && !content.locked)
-        return run(() => setState({ editing: layer.id }));
-      return;
-    }
+      return run(selectParent);
+    case "Enter":
+      if (e.shiftKey) return run(selectParent);
+      return run(() => {
+        if (!selectChildren()) editText(layer.id);
+      });
     case "Tab":
-      return run(() => step(e.shiftKey ? -1 : 1));
+      if (step(e.shiftKey ? -1 : 1)) e.preventDefault();
+      return;
     case "ArrowLeft":
       return run(() => nudge(layer, -1, 0, e.shiftKey));
     case "ArrowRight":
@@ -189,6 +224,45 @@ export function handleShortcut(e: KeyboardEvent) {
       return run(() => nudge(layer, 0, 1, e.shiftKey));
     case "Delete":
     case "Backspace":
-      return run(() => restructure("remove", layer.id));
+      return run(() => removeLayers(state.selection));
   }
+}
+
+/** Whether a clipboard shortcut is about layers rather than about text somewhere on the page. */
+function aboutLayers(e: ClipboardEvent) {
+  const { mode, dialog, editing } = getState();
+  const { target } = e;
+  return (
+    mode === "design" &&
+    !dialog &&
+    !editing &&
+    !e.defaultPrevented &&
+    !isTextField(target) &&
+    !inScreen(target) &&
+    (document.getSelection()?.isCollapsed ?? true)
+  );
+}
+/** Copy, cut and paste layers with the shortcuts of the browser. */
+export function listenToClipboard() {
+  const take = (read: () => string | undefined) => (e: ClipboardEvent) => {
+    const text = aboutLayers(e) ? read() : undefined;
+    if (!text) return;
+    e.preventDefault();
+    e.clipboardData?.setData("text/plain", text);
+  };
+  const copy = take(copySelection);
+  const cut = take(cutSelection);
+  const put = (e: ClipboardEvent) => {
+    if (!aboutLayers(e)) return;
+    e.preventDefault();
+    void paste(e.clipboardData?.getData("text/plain") || undefined);
+  };
+  document.addEventListener("copy", copy);
+  document.addEventListener("cut", cut);
+  document.addEventListener("paste", put);
+  return () => {
+    document.removeEventListener("copy", copy);
+    document.removeEventListener("cut", cut);
+    document.removeEventListener("paste", put);
+  };
 }

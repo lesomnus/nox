@@ -1,6 +1,13 @@
-import { getState, hover, layerById, select, setState } from "../state/store";
+import {
+  getState,
+  hover,
+  layerById,
+  select,
+  setFrame,
+  setState,
+} from "../state/store";
 import { pathTo } from "../state/tree";
-import { hitPath, identify } from "./dom";
+import { artAt, dom, hitPath, identify } from "./dom";
 
 type Press = { clientX: number; clientY: number };
 
@@ -39,6 +46,10 @@ export function pickAt(press: Press, deep = false) {
 export function hoverAt(press: Press, deep = false) {
   hover(pickAt(press, deep)?.id ?? "");
 }
+/** Continue in the frame under the pointer. */
+export function enterFrame(press: Press) {
+  setFrame(dom.arts.indexOf(artAt(press)));
+}
 export function drillInto(press: Press) {
   const node = pick(press, "inside");
   if (!node) return;
@@ -46,8 +57,44 @@ export function drillInto(press: Press) {
   const state = getState();
   if (id !== state.selected) return select(id, instance);
   // Nothing is nested deeper. Literal text can be edited in place.
-  const content = layerById(state, id)?.fields.find(
-    (f) => f.name === "content",
-  );
-  if (content && !content.locked) setState({ editing: id });
+  const field = textFieldAt(press, node, id);
+  if (field) editText(id, field);
+}
+
+const texts = ["content", "label", "title", "placeholder", "alt"];
+/** Text properties of a layer that a designer can type into on the canvas. */
+function textFields(id: string) {
+  const fields = layerById(getState(), id)?.fields ?? [];
+  return texts.flatMap((name) => {
+    const field = fields.find((f) => f.name === name && f.kind === "text");
+    return field && !field.locked && field.value ? [field] : [];
+  });
+}
+/** The property whose text is under the pointer, or the first one that can be seen. */
+function textFieldAt(press: Press, node: HTMLElement, id: string) {
+  const fields = textFields(id);
+  const shown = fields.filter((f) => textNode(node, String(f.value)));
+  const hit = shown.find((f) => {
+    const r = textNode(node, String(f.value))!.getBoundingClientRect();
+    return (
+      r.left <= press.clientX &&
+      press.clientX <= r.right &&
+      r.top <= press.clientY &&
+      press.clientY <= r.bottom
+    );
+  });
+  return (hit ?? shown[0] ?? fields.find((f) => f.name === "content"))?.name;
+}
+/** The element that shows a text, which can be the component itself. */
+export function textNode(node: HTMLElement, text: string) {
+  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const { data, parentElement } = walker.currentNode as Text;
+    if (parentElement && data.trim() === text.trim()) return parentElement;
+  }
+}
+/** Type into a layer. The property defaults to the first text it has. */
+export function editText(id: string, name = textFields(id)[0]?.name) {
+  if (name) setState({ editing: id, editingField: name });
+  return !!name;
 }

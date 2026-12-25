@@ -8,6 +8,7 @@ import {
 } from "@lesomnus/nox";
 import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import type { Layer, Property } from "../../../../tooling/catalog";
+import { nodeOf, rectOf } from "../canvas/dom";
 import { startGesture } from "../canvas/gesture";
 import {
   clearPreview,
@@ -23,6 +24,10 @@ import { Glyph } from "../icons";
 import { valid } from "../source/value";
 import {
   dragProps,
+  getState,
+  idsOf,
+  notify,
+  setEach,
   setProps,
   useStudio,
   type PropsDrag,
@@ -30,6 +35,8 @@ import {
 } from "../state/store";
 import { attributeLine } from "../state/source";
 import { ColorField } from "./color-field";
+import { calculate } from "./math";
+import { isMixed } from "./merge";
 import { labelOf } from "./sections";
 
 export type FieldProps = { layer: Layer; field: Property };
@@ -80,7 +87,7 @@ export function Row({
   );
 }
 export const reset = (layer: Layer, field: Property) =>
-  field.value !== undefined &&
+  (field.value !== undefined || isMixed(field)) &&
   !field.locked &&
   !field.required &&
   field.name !== "content" &&
@@ -113,6 +120,22 @@ export function LockedField({ layer, field }: FieldProps) {
   );
 }
 
+/** Says why a typed value was not taken. Also in the status bar, in case the field goes away. */
+export function useReason() {
+  const [reason, setReason] = useState("");
+  return {
+    explain(text: string) {
+      setReason(text);
+      if (text) notify(text);
+    },
+    reason: reason && (
+      <p className="field-reason" role="alert">
+        {reason}
+      </p>
+    ),
+  };
+}
+
 /**
  * Keep what was typed until the file has been written and the screen reloaded.
  * `base` is the revision the edit started from, so typing over an external
@@ -121,14 +144,19 @@ export function LockedField({ layer, field }: FieldProps) {
 export function useDraft(layer: Layer, name: string) {
   const revision = useStudio((s) => s.model.revision);
   const [draft, setDraft] = useState<string>();
+  // Otherwise undo is for the file, also while a value is being saved.
+  const [typing, setTyping] = useState(false);
   const base = useRef(revision);
   const edits = useRef(0);
   const saving = useRef(false);
   const drag = useRef<PropsDrag>(undefined);
   return {
     draft,
+    /** Whether the text is being typed, and not just shown until it is saved. */
+    typing,
     /** Show one of many values, such as while scrubbing. `save` or `cancel` ends it. */
     scrub(shown: string, value: Value) {
+      setTyping(false);
       edits.current++;
       setDraft(shown);
       drag.current ??= dragProps(layer.id, `Set ${name}`);
@@ -138,9 +166,11 @@ export function useDraft(layer: Layer, name: string) {
       if (draft === undefined || saving.current) base.current = revision;
       saving.current = false;
       edits.current++;
+      setTyping(true);
       setDraft(next);
     },
     cancel() {
+      setTyping(false);
       edits.current++;
       setDraft(undefined);
       clearPreview();
@@ -150,6 +180,7 @@ export function useDraft(layer: Layer, name: string) {
     async save(value: Value | undefined) {
       if (saving.current) return;
       saving.current = true;
+      setTyping(false);
       const edit = edits.current;
       const scrubbed = drag.current;
       drag.current = undefined;
@@ -163,7 +194,7 @@ export function useDraft(layer: Layer, name: string) {
 }
 
 export function TextField({ layer, field }: FieldProps) {
-  const { draft, start, cancel, save } = useDraft(layer, field.name);
+  const { draft, typing, start, cancel, save } = useDraft(layer, field.name);
   const id = useId();
   const cancelled = useRef(false);
   return (
@@ -173,8 +204,14 @@ export function TextField({ layer, field }: FieldProps) {
         aria-label={field.name}
         type="text"
         maxLength={512}
-        placeholder={field.default === undefined ? "" : String(field.default)}
-        data-idle={draft === undefined}
+        placeholder={
+          isMixed(field)
+            ? "Mixed"
+            : field.default === undefined
+              ? ""
+              : String(field.default)
+        }
+        data-idle={!typing}
         value={draft ?? String(field.value ?? "")}
         onChange={(e) => start(e.target.value)}
         onKeyDown={(e) => {
@@ -196,7 +233,8 @@ export function TextField({ layer, field }: FieldProps) {
 export function ChoiceField({ layer, field }: FieldProps) {
   if (field.kind !== "choice") return null;
   const value = field.value ?? field.default;
-  const own = String(value ?? "");
+  const mixed = isMixed(field);
+  const own = mixed ? "" : String(value ?? "");
   const icons = layer.name === "Icon" && field.name === "name";
   const options = field.options.includes(own)
     ? field.options
@@ -206,7 +244,7 @@ export function ChoiceField({ layer, field }: FieldProps) {
       <ValueMenu
         label={field.name}
         value={own}
-        display={own ? undefined : "Auto"}
+        display={mixed ? "Mixed" : own ? undefined : "Auto"}
         muted={field.value === undefined}
         searchable={icons}
         options={options.map((value) => ({
@@ -229,7 +267,8 @@ export function BooleanField({ layer, field }: FieldProps) {
       <Checkbox
         id={id}
         aria-label={field.name}
-        checked={!!(field.value ?? field.default)}
+        checked={!isMixed(field) && !!(field.value ?? field.default)}
+        indeterminate={isMixed(field)}
         onChange={(e) =>
           void setProps(layer.id, { [field.name]: e.target.checked })
         }
@@ -238,6 +277,13 @@ export function BooleanField({ layer, field }: FieldProps) {
   );
 }
 
+function sizeNow(id: string, name: string) {
+  const { instance, selection } = getState();
+  const node = nodeOf(id, selection.length > 1 ? 0 : instance);
+  if (!node) return 0;
+  const { width, height } = rectOf(node);
+  return Math.round(name === "height" ? height : width);
+}
 const sizing = [
   { value: "fixed", label: "Fixed", icon: <Glyph name="fixed" size={14} /> },
   { value: "hug", label: "Hug", icon: <Glyph name="hug" size={14} /> },
@@ -266,7 +312,15 @@ export function NumberField({
   const token = isToken(value, tokens);
   const sized = !!field.keywords;
   const keyword = sized && field.keywords!.includes(String(value));
-  const { draft, start, scrub: drag, cancel, save } = useDraft(layer, name);
+  const {
+    draft,
+    typing,
+    start,
+    scrub: drag,
+    cancel,
+    save,
+  } = useDraft(layer, name);
+  const { explain, reason } = useReason();
   const input = useRef<HTMLInputElement>(null);
   const cancelled = useRef(false);
   const id = useId();
@@ -280,9 +334,34 @@ export function NumberField({
   const shown = draft ?? current;
   const parse = (text: string): Value | undefined => {
     const typed = text.trim();
+    const result = calculate(typed);
+    if (result !== undefined) {
+      const tidied = integer
+        ? Math.round(result)
+        : Number(result.toFixed(ratio ? 4 : 2));
+      return valid(field, tidied) ? tidied : undefined;
+    }
     const number = Number(typed);
     const next = typed !== "" && Number.isFinite(number) ? number : typed;
     return typed !== "" && valid(field, next) ? next : undefined;
+  };
+  /** Why `parse` refuses a text. */
+  const objection = (text: string) => {
+    const typed = text.trim();
+    const number = calculate(typed) ?? Number(typed);
+    if (Number.isFinite(number))
+      return number < min
+        ? min > 0
+          ? `${labelOf(name)} has to be at least ${min}.`
+          : `${labelOf(name)} cannot be negative.`
+        : `${labelOf(name)} has to be a whole number.`;
+    const kinds = [
+      "a number",
+      ...(sized ? [field.keywords!.join(" or ")] : []),
+      ...(names.length ? [`a token (${names.join(", ")})`] : []),
+      ...(field.css ? ["a CSS value such as 50%"] : []),
+    ];
+    return `“${typed.slice(0, 40)}” is not ${kinds.join(", ")}.`;
   };
   const fallback = isToken(field.default, tokens)
     ? toPixels(field.default as string, tokens)
@@ -301,6 +380,7 @@ export function NumberField({
   const tidy = (number: number) => Number(number.toFixed(2));
   const change = (text: string) => {
     start(text);
+    explain("");
     const next = parse(text);
     if (next === undefined) clearPreview();
     else previewProps(layer.id, { [name]: next });
@@ -334,17 +414,20 @@ export function NumberField({
       cancel,
     });
   }
-  const placeholder = keyword
-    ? String(Math.round(measured ?? 0))
-    : fallback !== undefined
-      ? String(fallback)
-      : measured !== undefined
-        ? String(Math.round(measured))
-        : (field.kind === "space" && name !== "basis") || name === "radius"
-          ? "0"
-          : /^(min|max)[WH]/.test(name)
-            ? "None"
-            : "Auto";
+  const mixed = isMixed(field);
+  const placeholder = mixed
+    ? "Mixed"
+    : keyword
+      ? String(Math.round(measured ?? 0))
+      : fallback !== undefined
+        ? String(fallback)
+        : measured !== undefined
+          ? String(Math.round(measured))
+          : (field.kind === "space" && name !== "basis") || name === "radius"
+            ? "0"
+            : /^(min|max)[WH]/.test(name)
+              ? "None"
+              : "Auto";
   const plain = draft === undefined && !token;
   const control = (
     <div className="number" data-token={token && draft === undefined}>
@@ -375,7 +458,7 @@ export function NumberField({
         }
         placeholder={placeholder}
         value={shown}
-        data-idle={draft === undefined}
+        data-idle={!typing}
         onChange={(e) => change(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "ArrowUp" || e.key === "ArrowDown") {
@@ -395,9 +478,13 @@ export function NumberField({
           }
           const next = parse(draft);
           const clear =
-            draft.trim() === "" && value !== undefined && !field.required;
-          if (next === undefined && !clear) cancel();
-          else void save(next);
+            draft.trim() === "" &&
+            (value !== undefined || mixed) &&
+            !field.required;
+          if (next === undefined && !clear) {
+            if (draft.trim()) explain(objection(draft));
+            cancel();
+          } else void save(next);
         }}
       />
       {tokens && names.length > 0 ? (
@@ -406,7 +493,13 @@ export function NumberField({
           variant="compact"
           minMenuWidth={112}
           value={token && draft === undefined ? String(value) : "px"}
-          display={plain && typeof value === "string" ? "css" : undefined}
+          display={
+            mixed && draft === undefined
+              ? "–"
+              : plain && typeof value === "string"
+                ? "css"
+                : undefined
+          }
           options={[
             { value: "px", label: "px" },
             ...names.map((unit) => ({
@@ -432,32 +525,51 @@ export function NumberField({
       )}
     </div>
   );
-  if (prefix) return control;
+  if (prefix)
+    return (
+      <div>
+        {control}
+        {reason}
+      </div>
+    );
   return (
-    <Row
-      label={labelOf(name)}
-      htmlFor={id}
-      onPointerDown={scrub}
-      onReset={reset(layer, field)}
-    >
-      {control}
-      {sized && (
-        <SegmentedControl
-          label={`${name} sizing`}
-          size="compact"
-          iconOnly
-          value={
-            value === undefined ? "auto" : keyword ? String(value) : "fixed"
-          }
-          options={sizing}
-          onChange={(next) =>
-            void setProps(layer.id, {
-              [name]: next === "fixed" ? Math.round(measured ?? 0) : next,
-            })
-          }
-        />
-      )}
-    </Row>
+    <>
+      <Row
+        label={labelOf(name)}
+        htmlFor={id}
+        onPointerDown={scrub}
+        onReset={reset(layer, field)}
+      >
+        {control}
+        {sized && (
+          <SegmentedControl
+            label={`${name} sizing`}
+            size="compact"
+            iconOnly
+            value={
+              mixed
+                ? ""
+                : value === undefined
+                  ? "auto"
+                  : keyword
+                    ? String(value)
+                    : "fixed"
+            }
+            options={sizing}
+            onChange={(next) =>
+              // Every element keeps the size it has now.
+              void setEach(
+                idsOf(layer.id).map((id) => [
+                  id,
+                  { [name]: next === "fixed" ? sizeNow(id, name) : next },
+                ]),
+              )
+            }
+          />
+        )}
+      </Row>
+      {reason}
+    </>
   );
 }
 const describeToken = (name: string, kind: Property["tokens"]) => {

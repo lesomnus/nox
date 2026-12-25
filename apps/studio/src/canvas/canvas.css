@@ -37,6 +37,8 @@
   transform-origin: 0 0;
 }
 .art {
+  position: absolute;
+  top: 0;
   display: flow-root;
   min-height: 80px;
   background: var(--studio-frame);
@@ -44,6 +46,10 @@
   font-size: 14px;
   line-height: 1.45;
   box-shadow: 0 0 0 1px var(--studio-line);
+}
+.world:has(.art + .art) .art[data-active="true"] {
+  box-shadow: 0 0 0 1px
+    color-mix(in srgb, var(--studio-accent) 70%, transparent);
 }
 .viewport[data-passing] {
   box-shadow: inset 0 2px 0 var(--studio-live);
@@ -137,6 +143,7 @@
 .selection,
 .hover,
 .twin,
+.member,
 .drop-target,
 .measured {
   outline: 1px solid var(--studio-accent);
@@ -185,6 +192,14 @@
   left: 50%;
   top: calc(100% + 7px);
   translate: -50% 0;
+}
+.size-badge[data-side="above"] {
+  top: auto;
+  bottom: calc(100% + 7px);
+}
+.size-badge[data-side="inside"] {
+  top: auto;
+  bottom: 5px;
 }
 .pointer-badge {
   left: 0;
@@ -349,7 +364,12 @@
   margin-top: -1.5px;
 }
 
+.frame-title {
+  display: flex;
+  gap: 4px;
+}
 .overlay .frame-label {
+  min-width: 0;
   display: flex;
   gap: 8px;
   padding: 2px 0;
@@ -359,11 +379,23 @@
   pointer-events: auto;
   cursor: default;
 }
+.overlay .frame-close {
+  width: 18px;
+  height: 20px;
+  border-radius: 4px;
+  font-size: 14px;
+  color: var(--ui-muted);
+  pointer-events: auto;
+}
+.overlay .frame-close:hover {
+  background: var(--ui-hover);
+  color: var(--ui-shade-237);
+}
+.frame-title[data-active="true"] .frame-label,
 .overlay .frame-label:is(:hover, [aria-pressed="true"]) {
   color: var(--studio-accent-text);
 }
 .frame-label .frame-size {
-  opacity: 0.7;
   font-variant-numeric: tabular-nums;
 }
 .frame-edge {
@@ -410,4 +442,123 @@
 /* The drop target speaks while something is dragged into it. */
 .overlay:has(.drop-target) :is(.size-badge, .handle) {
   visibility: hidden;
+}
+.echo {
+  opacity: 0.6;
+}
+.overlay .marquee {
+  outline: 1px solid var(--studio-accent);
+  background: color-mix(in srgb, var(--studio-accent) 12%, transparent);
+}
+.guide {
+  z-index: 2;
+}
+.equal {
+  background: color-mix(in srgb, var(--studio-measure) 30%, transparent);
+  outline: 1px solid var(--studio-measure);
+}
+
+.overlay .insert-slot {
+  --dot: 5px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  pointer-events: auto;
+}
+.insert-slot span {
+  display: grid;
+  place-items: center;
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  background: var(--studio-accent);
+  color: transparent;
+  font: 600 13px/1 var(--ui-font-sans);
+}
+.insert-slot:hover {
+  --dot: 18px;
+  z-index: 3;
+}
+.insert-slot:hover span {
+  color: var(--studio-on-accent);
+  background: var(--studio-accent-strong);
+}
+.insert-slot:hover::before {
+  content: "";
+  position: absolute;
+  left: 18px;
+  top: 8px;
+  width: calc(var(--length) - 9px);
+  height: 2px;
+  background: var(--studio-accent);
+  pointer-events: none;
+}
+.insert-slot[data-axis="x"]:hover::before {
+  left: 8px;
+  top: 18px;
+  width: 2px;
+  height: calc(var(--length) - 9px);
+}
+.overlay .insert-empty {
+  translate: -50% -50%;
+  padding: 2px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+  background: var(--studio-accent-strong);
+  color: var(--studio-on-accent);
+  pointer-events: auto;
+}
+
+.rulers,
+.ruler {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.rulers {
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+}
+.rulers > i {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  background: var(--studio-panel);
+  border: solid var(--studio-line);
+  border-width: 0 1px 1px 0;
+  box-sizing: border-box;
+}
+.ruler rect:not(.ruler-mark) {
+  fill: var(--studio-panel);
+}
+.ruler path {
+  stroke: var(--ui-shade-119);
+  stroke-width: 1;
+}
+.ruler text {
+  font: 9px var(--ui-font-sans);
+  font-variant-numeric: tabular-nums;
+  fill: var(--ui-muted);
+}
+.ruler text[data-mark] {
+  fill: var(--studio-accent-text);
+  font-weight: 600;
+}
+.ruler-mark {
+  fill: color-mix(in srgb, var(--studio-accent) 28%, transparent);
+}
+.context-menu {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+.context-menu button[aria-haspopup] {
+  opacity: 0;
+  pointer-events: none;
 }

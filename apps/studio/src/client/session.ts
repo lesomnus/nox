@@ -46,6 +46,8 @@ export type EditState = {
   source: string;
   /** The revision on disk. It differs from `revision` during a gesture or another task. */
   savedRevision: string;
+  /** The file is gone from the disk. Nothing can be saved until it is back. */
+  deleted: boolean;
   /** The working document has syntax errors. `model` is the last one without. */
   broken: boolean;
   canUndo: boolean;
@@ -88,6 +90,8 @@ type Pending = {
   /** The revision that contains the commands, and the event that announced it, once known. */
   result?: string;
   seq?: number;
+  /** Where `result` is in `versions`. */
+  place?: number;
 };
 type Shown = { revision: string; model: Model; diagnostics: Diagnostic[] };
 
@@ -137,6 +141,10 @@ const translated = (
     const target = to(command.to);
     return target === null ? null : { ...command, id, to: target };
   }
+  if (command.type === "wrap" && command.to !== undefined) {
+    const last = to(command.to);
+    return last === null ? null : { ...command, id, to: last };
+  }
   if (command.type === "reparent") {
     const parent = to(command.parent);
     return parent === null ? null : { ...command, id, parent };
@@ -158,6 +166,13 @@ export class EditSession {
   private pending: Pending[] = [];
   /** The revision on the screen, if whoever renders it tells. */
   private rendered: string | undefined;
+  /**
+   * The working content over time. A revision is a hash of the content, so it says nothing about
+   * order: going back to an earlier value gives an earlier revision again.
+   */
+  private versions: string[] = [];
+  /** Where the screen is in `versions`. */
+  private reachedVersion = 0;
   private failed: string | undefined;
   private grants: LeaseGrant[] = [];
   private renewal: ReturnType<typeof setInterval> | undefined;
@@ -230,9 +245,32 @@ export class EditSession {
     return this.apply({ type: "reparent", id, parent, index }, options);
   }
 
-  /** Puts a new container around a node. */
-  wrap(id: string, name: string, options?: EditOptions) {
-    return this.apply({ type: "wrap", id, name }, options);
+  /** Puts a new container around a node, or around it and its siblings up to `to`. */
+  wrap(
+    id: string,
+    name: string,
+    { to, ...options }: EditOptions & { to?: string } = {},
+  ) {
+    return this.apply({ type: "wrap", id, name, to }, options);
+  }
+
+  /** Removes a container and keeps what is inside. */
+  unwrap(id: string, options?: EditOptions) {
+    return this.apply({ type: "unwrap", id }, options);
+  }
+
+  /** Turns a container into another one, with the properties both of them have. */
+  retag(id: string, name: string, options?: EditOptions) {
+    return this.apply({ type: "retag", id, name }, options);
+  }
+
+  /** Inserts JSX of catalog components with literal properties. */
+  paste(
+    id: string,
+    source: string,
+    { index, ...options }: EditOptions & { index?: number } = {},
+  ) {
+    return this.apply({ type: "paste", id, source, index }, options);
   }
 
   duplicate(id: string, options?: EditOptions) {
@@ -335,6 +373,7 @@ export class EditSession {
     };
   }
 
+  /** Takes back the latest step, after the edits that are still being saved. Without one, nothing. */
   undo() {
     return this.travel("history.undo");
   }
@@ -395,6 +434,9 @@ export class EditSession {
   /** Tells that the screen shows this revision without an error. */
   renderSucceeded(revision: string) {
     this.rendered = revision;
+    const next = this.versions.indexOf(revision, this.reachedVersion);
+    // The screen can be ahead of the events.
+    this.reachedVersion = next < 0 ? this.arrive(revision) : next;
     this.prune();
     this.notify();
     if (this.failed === undefined) return;
@@ -532,6 +574,7 @@ export class EditSession {
             );
           return { document, revision: base, ...edit };
         });
+        const before = this.versions.length;
         const applied = await client.call("task.batch", {
           task: task.id,
           edits,
@@ -545,6 +588,8 @@ export class EditSession {
         if (pending.commands === next) {
           pending.result = file.revision;
           pending.seq = applied.seq;
+          const known = this.versions.indexOf(file.revision, before);
+          pending.place = known < 0 ? this.arrive(file.revision) : known;
         }
         this.prune();
         await client.reached(applied.seq);
@@ -583,9 +628,16 @@ export class EditSession {
     this.conflict = this.error = null;
     return this.enqueue(async () => {
       const { client, document } = this;
+      const before = client.state!.documents[document]?.revision;
+      // Asked again here, because the edits before this one in the queue are saved now.
+      const possible = client.state!.history.entries.some(
+        (e) =>
+          e.undone === (op === "history.redo") &&
+          e.documents.some((d) => d.document === document),
+      );
+      if (!possible) return { revision: before ?? "", nodes: [] };
       const step = async (documents: string[]) =>
         client.call(op, { document, leases: await this.acquire(documents) });
-      const before = client.state!.documents[document]?.revision;
       const done = await step([document]).catch((e) => {
         // The step also changed other files.
         const { documents } = e instanceof StudioError ? e.details : {};
@@ -714,6 +766,7 @@ export class EditSession {
   private sync() {
     const current = working(this.client.state!, this.document);
     if (current && !this.models.has(current.revision)) void this.fetch();
+    if (current) this.arrive(current.revision);
     this.prune();
     this.notify();
   }
@@ -733,6 +786,12 @@ export class EditSession {
     this.sync();
   }
 
+  /** Adds the latest content to `versions` and returns its place. */
+  private arrive(revision: string) {
+    if (this.versions.at(-1) !== revision) this.versions.push(revision);
+    return this.versions.length - 1;
+  }
+
   private drop(pending: Pending) {
     this.pending = this.pending.filter((p) => p !== pending);
     this.notify();
@@ -743,13 +802,13 @@ export class EditSession {
     const { rendered } = this;
     const server = this.client.state;
     const current = server && working(server, this.document)?.revision;
-    this.pending = this.pending.filter(({ base, result, seq }) => {
+    this.pending = this.pending.filter(({ base, result, seq, place }) => {
       if (!result) return true;
       // Without a renderer that tells, the model is what is shown.
       if (result === base || rendered === undefined) return false;
       // The screen shows the latest content. A later edit may have led back to this edit's base.
       if (rendered === current && server!.seq >= seq!) return false;
-      return rendered === base || !this.links.path(result, rendered);
+      return this.reachedVersion < place!;
     });
   }
 
@@ -826,6 +885,7 @@ export class EditSession {
       source: current?.source ?? this.state?.source ?? "",
       savedRevision:
         server.documents[document]?.revision ?? this.state.savedRevision,
+      deleted: server.documents[document]?.deleted ?? false,
       broken: syntax.length > 0,
       canUndo: entries.some((e) => !e.undone),
       canRedo: entries.some((e) => e.undone),
@@ -872,6 +932,12 @@ function summarize(commands: NodeCommand[]) {
       return `Insert ${first.name}`;
     case "wrap":
       return `Wrap in ${first.name}`;
+    case "unwrap":
+      return "Unwrap a container";
+    case "retag":
+      return `Change to ${first.name}`;
+    case "paste":
+      return "Paste";
     case "duplicate":
       return "Duplicate a layer";
     case "remove":

@@ -14,6 +14,8 @@ export type Change = { start: number; end: number; text: string };
 export type Edited = {
   source: string;
   locate: (at: number) => number | undefined;
+  /** The start of an element that stays the same node under another name. */
+  renamed?: number;
 };
 
 export const unchanged = (source: string): Edited => ({
@@ -47,6 +49,10 @@ export const isElement = (node: ts.Node): node is Element =>
   ts.isJsxElement(node) ||
   ts.isJsxSelfClosingElement(node) ||
   ts.isJsxFragment(node);
+
+/** Whether an element can have something between its tags. */
+export const isPair = (node: ts.Node): node is Pair =>
+  ts.isJsxElement(node) || ts.isJsxFragment(node);
 
 const isBlank = (text: string) => !text.trim();
 export const newlineOf = (source: string) =>
@@ -127,7 +133,7 @@ export const insertion = (
  * Move the lines after the first to another indentation. `verbatim` holds
  * strings and templates, whose line breaks are part of the value.
  */
-function reindent(
+export function reindent(
   source: string,
   { start, end }: Range,
   to: string,
