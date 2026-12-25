@@ -59,6 +59,23 @@ test("quick insert adds next to the selection", async ({ studio, page }) => {
   await expect(studio.layers().nth(4)).toHaveAttribute("aria-selected", "true");
 });
 
+test("quick insert gives the page back at once", async ({ studio, page }) => {
+  await studio.selectLayer(0);
+  await page.keyboard.press("/");
+  const find = page.getByRole("combobox", { name: "Find a component" });
+  await find.fill("Text");
+  // Nothing behind a modal dialog gets a click, also while it fades out.
+  const modal = await find.evaluate(async (input) => {
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    );
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+    return document.querySelectorAll("dialog:modal").length;
+  });
+  expect(modal).toBe(0);
+  await expect.poll(studio.read).not.toBe(profile);
+});
+
 test("an anchored item can be added to a Layer and offset by dragging", async ({
   studio,
   page,

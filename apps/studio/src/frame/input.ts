@@ -68,7 +68,10 @@ export function forwardInput(
     window.addEventListener(name, listener, { capture: true, passive: false });
 
   on("pointerdown", (e) => {
-    const { design = true, passing = false } = state() ?? {};
+    const now = state();
+    // The word of Studio about the held keys can come after the click, which has them as well.
+    if (now?.design && e.altKey && (e.ctrlKey || e.metaKey)) now.passing = true;
+    const { design = true, passing = false } = now ?? {};
     // Without Ctrl/Cmd+Alt a press in Design is about the layers, also when a text field has the focus.
     withheld = e.button === 1 || (design && !(passing && e.altKey));
     pressed = design || e.button === 1;
