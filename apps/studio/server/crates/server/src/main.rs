@@ -6,9 +6,9 @@ use std::time::Duration;
 
 use nox_studio_server::clock::SystemClock;
 use nox_studio_server::disk::RealDisk;
-use nox_studio_server::engine_api::NoEngine;
 use nox_studio_server::http::{Access, serve};
 use nox_studio_server::studio::{Settings, Studio, secret};
+use nox_studio_server::tsx::TsxEngine;
 use tokio::net::TcpListener;
 
 const USAGE: &str = "\
@@ -118,7 +118,7 @@ async fn run(options: Options) -> Result<(), String> {
     }
     let studio = Studio::new(
         settings,
-        Arc::new(NoEngine),
+        Arc::new(TsxEngine::default()),
         Arc::new(RealDisk),
         Arc::new(SystemClock::default()),
     )

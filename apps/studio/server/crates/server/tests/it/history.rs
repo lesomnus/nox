@@ -3,8 +3,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use nox_studio_server::disk::RealDisk;
-use nox_studio_server::engine_api::NoEngine;
 use nox_studio_server::studio::{Settings, Studio};
+use nox_studio_server::tsx::TsxEngine;
 use serde_json::{Value, json};
 
 use crate::support::*;
@@ -434,7 +434,7 @@ async fn one_server_per_workspace() {
     let server = Server::start(&FILES).await;
     let second = Studio::new(
         Settings::new(server.dir.path()),
-        Arc::new(NoEngine),
+        Arc::new(TsxEngine::default()),
         Arc::new(RealDisk),
         server.clock.clone(),
     );

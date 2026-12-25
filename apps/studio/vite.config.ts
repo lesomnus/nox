@@ -1,13 +1,11 @@
 import { fileURLToPath } from "node:url";
-import { basename, resolve } from "node:path";
-import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { defaultClientConditions, defineConfig } from "vite";
-import { Conflict, ScreenDocument } from "./src/source/document";
-import { inspect } from "./src/source/tsx";
+import { noxStudio } from "./vite";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const workspace = resolve(root, "../..");
-// Only a file explicitly chosen at startup can be edited. The browser never supplies a path or source text.
+// Only a file explicitly chosen at startup is shown. The browser never supplies its path.
 const screen = resolve(
   workspace,
   process.env.NOX_SCREEN ?? "apps/studio/fixtures/profile.tsx",
@@ -36,44 +34,10 @@ export default defineConfig({
     ],
   },
   plugins: [
-    {
-      name: "nox-screen",
-      enforce: "pre",
-      apply: "serve",
-      transform(code, id) {
-        if (id === screen) return inspect(code, basename(screen)).preview();
-      },
-      configureServer(server) {
-        const doc = new ScreenDocument(
-          () => readFileSync(screen, "utf8"),
-          (text) => writeFileSync(screen, text),
-        );
-        server.middlewares.use("/__nox/edit", async (req, res) => {
-          if (
-            req.method !== "POST" ||
-            req.headers["content-type"] !== "application/json" ||
-            req.headers.origin !== "http://" + req.headers.host
-          ) {
-            res.writeHead(403).end();
-            return;
-          }
-          try {
-            let body = "";
-            for await (const part of req) {
-              body += part;
-              if (body.length > 4096) throw new Error("Invalid request");
-            }
-            const result = doc.commit(JSON.parse(body));
-            res
-              .writeHead(200, { "content-type": "application/json" })
-              .end(JSON.stringify(result));
-          } catch (e) {
-            res
-              .writeHead(e instanceof Conflict ? 409 : 400)
-              .end(e instanceof Error ? e.message : "Edit failed");
-          }
-        });
-      },
-    },
+    noxStudio({
+      workspace,
+      screen,
+      stateDir: process.env.NOX_STUDIO_STATE_DIR,
+    }),
   ],
 });

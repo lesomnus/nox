@@ -4,7 +4,7 @@ Studio shows a running React screen on a canvas and writes what you change into 
 
 ![The Studio canvas with a selected Stack, the layer tree and its properties](docs/studio.png)
 
-Run `npm ci` and `npm run dev:studio` at the repository root. Open the local URL printed by Vite (normally http://127.0.0.1:6010). The example edits **apps/studio/fixtures/profile.tsx on disk**. Use a clean working tree or a copy of the file when experimenting.
+Run `npm ci` and `npm run dev:studio` at the repository root. This also builds and starts the edit server, which needs [Rust](https://rustup.rs). The first build takes a few minutes. Open the local URL printed by Vite (normally http://127.0.0.1:6010). The example edits **apps/studio/fixtures/profile.tsx on disk**. Use a clean working tree or a copy of the file when experimenting.
 
 ## Editing
 
@@ -22,13 +22,18 @@ Zoom, frame width, panel sizes and the selection are kept in this browser's loca
 
 ## Another screen
 
-Set `NOX_SCREEN` to the path of a trusted TSX module inside this checkout, relative to the repository root. For example, copy the fixture and run `NOX_SCREEN=apps/studio/fixtures/copy.tsx npm run dev:studio`. Only that file is writable through the editor. Use a local development machine and keep the server on loopback. A screen runs as application code in the same page as Studio.
+Set `NOX_SCREEN` to the path of a trusted TSX module inside this checkout, relative to the repository root. For example, copy the fixture and run `NOX_SCREEN=apps/studio/fixtures/copy.tsx npm run dev:studio`. Only TSX files inside the checkout are writable. Use a local development machine and keep the server on loopback. A screen runs as application code in the same page as Studio.
 
 The screen must default-export a component runnable without props. Import editable components from `@lesomnus/nox` by name or as a namespace. The editor recognizes aliases. Keep any required providers in the screen. The inspector edits static literals and explicitly supported properties. Dynamic values, spread props and JSX inside function calls are read-only; the inspector shows the expression and its line. A component declared in the same file is read-only when it is rendered from more than one place or inside a function call, since one edit would change every instance. Nested components defined in other files are opaque. Reordering is restricted to sibling elements separated by whitespace. The editor does not track arbitrary render branches, component instances or external stylesheets. Use simple screens with one rendered instance per source element.
 
 ## Development
 
-The editor is a dev-only Vite app. The server maps JSX source ranges and adds selection attributes to the preview. It validates a revision and a typed command before changing the corresponding source range. No editing metadata is written to the component.
+The editor is a dev-only Vite app. `server` holds the edit server, the only writer of the files. It maps JSX source ranges and validates a revision and a typed command before it changes the corresponding range. [PROTOCOL.md](server/PROTOCOL.md) specifies it. No editing metadata is written to the component.
+
+`vite` holds the Vite plugin. It starts the server and stops it with Vite, forwards the browser's requests to it, and serves the draft of an open task instead of the file, so that others see it before it is saved. `src/client` is the browser's side; its [README](src/client/README.md) explains how a page uses it. `/__nox/edit` is an older endpoint on top of the same server.
+
+- Only one edit server can run per checkout. If another Studio is open, a second one exits and says so. `NOX_STUDIO_STATE_DIR` gives the second one a separate state directory. Use it only if the two do not edit the same files.
+- `NOX_STUDIO_SERVER` names a server that is already built. Cargo is not needed then.
 
 | Directory    | Contents                                                                    |
 | ------------ | --------------------------------------------------------------------------- |
@@ -40,13 +45,15 @@ The editor is a dev-only Vite app. The server maps JSX source ranges and adds se
 | `code/`      | The read-only source panel                                                  |
 | `panels/`    | The panel registry and the resizable areas                                  |
 | `toolbar/`   | Toolbar, shortcuts, help and status bar                                     |
-| `source/`    | The TSX edit engine used by the dev server                                  |
+| `source/`    | The first TSX edit engine; records expected results                         |
 
 Overlays live in a separate layer above the screen. While designing, the screen is `inert` and hit testing uses element bounds, so Studio never adds elements between the screen's own.
 
 `state/engine.ts` lists commands the engine does not accept yet and which of them the UI already uses. Set a flag to `true` once the server supports that command.
 
 ### The edit engine
+
+`src/source` is the first implementation of the engine in TypeScript. Studio does not run it any more. It records the expected results below.
 
 `fixtures/engine/cases.json` holds the expected result of every kind of edit and is shared with the Rust engine. After an intended change in behavior, run `UPDATE_ENGINE_CASES=1 npx vitest run corpus` and review the diff.
 
@@ -69,4 +76,4 @@ Register before the app renders, for example in `panels/builtin.tsx`. `aside` is
 
 ### Tests
 
-Run `npm run check`, `npm test`, and `npm run test:studio` (Playwright Chromium). Each browser test edits a temporary copy on its own port and compares the exact file text. Set `NOX_CHROMIUM` for a local Chromium executable.
+Run `npm run check`, `npm test`, and `npm run test:studio` (Playwright Chromium). They build the edit server first; `NOX_SKIP_STUDIO_SERVER=1 npm test` leaves out the tests that need it. The browser tests edit temporary copies. Set `NOX_CHROMIUM` for a local Chromium executable. Each browser test compares the exact file text.

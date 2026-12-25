@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::engine_api::DesignCommand;
+use crate::engine_api::{DesignCommand, Diagnostic};
 use crate::error::Failure;
 
 #[derive(Debug, Deserialize)]
@@ -27,6 +27,8 @@ pub enum Request {
     DocumentOpen(DocumentOpen),
     #[serde(rename = "document.read")]
     DocumentRead(DocumentRead),
+    #[serde(rename = "document.preview")]
+    DocumentPreview(DocumentPreview),
     #[serde(rename = "document.save")]
     DocumentSave(DocumentSave),
     #[serde(rename = "lease.acquire")]
@@ -57,6 +59,8 @@ pub enum Request {
     TaskResolve(TaskResolve),
     #[serde(rename = "task.attach")]
     TaskAttach(TaskAttach),
+    #[serde(rename = "preview.report")]
+    PreviewReport(PreviewReport),
     #[serde(rename = "history.read")]
     HistoryRead(HistoryRead),
     #[serde(rename = "history.undo")]
@@ -70,7 +74,10 @@ impl Request {
     pub fn is_read(&self) -> bool {
         matches!(
             self,
-            Request::StateRead(_) | Request::DocumentRead(_) | Request::HistoryRead(_)
+            Request::StateRead(_)
+                | Request::DocumentRead(_)
+                | Request::DocumentPreview(_)
+                | Request::HistoryRead(_)
         )
     }
 }
@@ -103,6 +110,34 @@ pub struct DocumentOpen {
 #[serde(deny_unknown_fields)]
 pub struct DocumentRead {
     pub document: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DocumentPreview {
+    pub document: String,
+    /// Fail if the working content has another revision.
+    pub revision: Option<String>,
+}
+
+/// Where running a document failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Stage {
+    /// The development server could not turn it into a module.
+    Transform,
+    /// The module or its component threw an error in a browser.
+    Render,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PreviewReport {
+    pub document: String,
+    pub revision: String,
+    pub stage: Stage,
+    /// Empty when the problem is gone.
+    pub diagnostics: Vec<Diagnostic>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -214,10 +249,14 @@ pub struct TaskApply {
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct TaskBatch {
     pub task: String,
     pub edits: Vec<Edit>,
+    /// The edits replace what the task did to their documents so far, and their revisions and
+    /// node IDs are those of the content the task started from.
+    #[serde(default)]
+    pub from_base: bool,
 }
 
 #[derive(Debug, Deserialize)]

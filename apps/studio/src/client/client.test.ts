@@ -1,0 +1,421 @@
+// @vitest-environment node
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { EditServer } from "../../vite/edit-server";
+import { StudioClient, type KeyStore } from "./client";
+import { Links } from "./links";
+import { StudioError, type EditCommand } from "./protocol";
+import { EditSession } from "./session";
+import { reduce } from "./state";
+
+const SCREEN = `import { Stack, Text } from "@lesomnus/nox";
+
+export default function Screen() {
+  return (
+    <Stack gap={8}>
+      <Text>하나 🎨</Text>
+      <Text variant="muted">Two</Text>
+      <Text>Three</Text>
+    </Stack>
+  );
+}
+`;
+
+describe("links", () => {
+  it("follows nodes over several edits and stops at unknown revisions", () => {
+    const links = new Links();
+    links.add("a", "b", [
+      { from: "n1", to: "n2" },
+      { from: "n2", to: "n1" },
+      { from: "n3", to: null },
+    ]);
+    links.add("b", "c", [{ from: "n2", to: "n5" }]);
+    links.add("c", "a", [{ from: "n5", to: "n1" }]);
+    expect(links.path("a", "c")!("n1")).toBe("n5");
+    expect(links.path("a", "c")!("n3")).toBeNull();
+    expect(links.path("a", "a")!("n1")).toBe("n1");
+    expect(links.path("a", "x")).toBeUndefined();
+  });
+});
+
+describe("state", () => {
+  it("asks for a new snapshot when an event is missing", () => {
+    const state = reduce(undefined, {
+      type: "snapshot",
+      epoch: "e",
+      seq: 4,
+      state: {
+        sessions: [],
+        documents: [],
+        leases: [],
+        tasks: [],
+        history: { entries: [], undo: null, redo: null },
+        diagnostics: [],
+        recovery: null,
+      },
+    });
+    const event = {
+      type: "event",
+      epoch: "e",
+      event: "document.deleted",
+      data: { document: "d" },
+    } as const;
+    expect(reduce(state, { ...event, seq: 5 })?.seq).toBe(5);
+    expect(reduce(state, { ...event, seq: 6 })).toBeUndefined();
+    expect(reduce(state, { ...event, seq: 5, epoch: "f" })).toBeUndefined();
+  });
+});
+
+// CI runs these in the job that has the Rust toolchain.
+describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
+  let server: EditServer;
+  let root: string;
+  let file: string;
+  const clients: StudioClient[] = [];
+  const problems: string[] = [];
+
+  beforeAll(async () => {
+    root = mkdtempSync(join(tmpdir(), "nox-client-"));
+    writeFileSync(join(root, "warmup.tsx"), "");
+    const log = {
+      info: () => {},
+      error: (text: string) => void problems.push(text),
+    };
+    server = await EditServer.start({ root, log });
+  }, 600_000);
+  afterAll(async () => {
+    await server?.stop();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  let count = 0;
+  beforeEach(async () => {
+    file = `screen-${++count}.tsx`;
+    writeFileSync(join(root, file), SCREEN);
+    return async () => {
+      for (const client of clients.splice(0)) await client.close({ end: true });
+    };
+  });
+  const read = () => readFileSync(join(root, file), "utf8");
+
+  function connect(options: { fetch?: typeof fetch; store?: KeyStore } = {}) {
+    const client = new StudioClient({
+      url: () => server.current?.url ?? "http://127.0.0.1:0",
+      token: () => server.current!.token,
+      label: "test",
+      ...options,
+    });
+    clients.push(client);
+    return client;
+  }
+  const open = (options?: Parameters<typeof connect>[0]) =>
+    EditSession.open(connect(options), file);
+  const until = (check: () => unknown) =>
+    vi.waitFor(() => expect(check()).toBeTruthy(), { timeout: 5000 });
+  const failure = async (promise: Promise<unknown>) => {
+    const error = await promise.then(
+      () => undefined,
+      (e) => e,
+    );
+    expect(error).toBeInstanceOf(StudioError);
+    return error as StudioError;
+  };
+
+  /** Holds the answers to an operation until `release`. The server has done the work by then. */
+  function delaying(op: string) {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let answered = () => {};
+    const done = new Promise<void>((resolve) => (answered = resolve));
+    const delayed: typeof fetch = async (url, init) => {
+      const response = await fetch(url, init);
+      if (JSON.parse(String(init?.body)).op === op) {
+        answered();
+        await gate;
+      }
+      return response;
+    };
+    return { fetch: delayed, release, done };
+  }
+
+  it("saves one-shot edits as one step each and undoes them", async () => {
+    const edit = await open();
+    const { model, revision, canUndo } = edit.getState();
+    expect(model.layers.map((l) => l.name)).toEqual([
+      "Stack",
+      "Text",
+      "Text",
+      "Text",
+    ]);
+    expect(canUndo).toBe(false);
+    const done = await edit.set("n0", "gap", 12);
+    expect(read()).toBe(SCREEN.replace("gap={8}", "gap={12}"));
+    const state = edit.getState();
+    expect(state).toMatchObject({
+      revision: done.revision,
+      savedRevision: done.revision,
+      canUndo: true,
+      canRedo: false,
+      busy: false,
+      lease: null,
+      pendingTask: null,
+      overlay: [],
+    });
+    expect(state.revision).not.toBe(revision);
+    await edit.undo();
+    expect(read()).toBe(SCREEN);
+    expect(edit.getState()).toMatchObject({ revision, canRedo: true });
+    await edit.redo();
+    expect(edit.getState().revision).toBe(done.revision);
+  });
+
+  it("translates IDs of edits that wait behind others", async () => {
+    const edit = await open();
+    const at = edit.getState().revision;
+    // All three use the IDs from before the first.
+    const moved = edit.move("n3", "n1", { at });
+    const inserted = edit.insert("n0", "Divider", { at });
+    const named = edit.set("n3", "content", "First", { at });
+    expect(edit.getState().busy).toBe(true);
+    await Promise.all([moved, inserted, named]);
+    const children = read().match(/<(Text|Divider).*/g);
+    expect(children).toEqual([
+      "<Text>First</Text>",
+      "<Text>하나 🎨</Text>",
+      '<Text variant="muted">Two</Text>',
+      "<Divider />",
+    ]);
+    expect(edit.resolve("n3", at)).toBe("n1");
+    expect(edit.client.state!.history.entries).toHaveLength(3 + 1);
+  });
+
+  it("commits a scrub once and shows it to others on the way", async () => {
+    const edit = await open();
+    const other = await open();
+    const before = edit.client.state!.history.entries.length;
+    const gesture = edit.gesture({ summary: "Scrub gap" });
+    for (let gap = 9; gap <= 40; gap++)
+      gesture.update({ type: "set", id: "n0", name: "gap", value: gap });
+    gesture.update({ type: "set", id: "n0", name: "padding", value: 4 });
+    expect(edit.getState().overlay).toHaveLength(2);
+    await until(() => {
+      const { model } = other.getState();
+      return model.layers[0].fields.find((f) => f.name === "gap")?.value === 40;
+    });
+    expect(read()).toBe(SCREEN);
+    expect(other.getState().pendingTask?.summary).toBe("Scrub gap");
+    expect(other.getState().lease?.mine).toBe(false);
+    await gesture.commit();
+    expect(read()).toBe(SCREEN.replace("gap={8}", "gap={40} padding={4}"));
+    const { entries } = edit.client.state!.history;
+    expect(entries).toHaveLength(before + 1);
+    const { entry } = await edit.client.call("history.read", {
+      entry: entries.at(-1)!.id,
+    });
+    expect(entry.commands).toHaveLength(2);
+    await until(() => !other.getState().pendingTask);
+  });
+
+  it("restores everything on cancel", async () => {
+    const edit = await open();
+    const other = await open();
+    const { revision } = edit.getState();
+    const gesture = edit.gesture();
+    // Every position counts from the start of the drag.
+    gesture.update({ type: "move", id: "n1", to: "n3" });
+    await until(() => other.getState().revision !== revision);
+    gesture.update({ type: "move", id: "n1", to: "n2" });
+    await gesture.cancel();
+    expect(edit.getState()).toMatchObject({
+      revision,
+      overlay: [],
+      error: null,
+      conflict: null,
+      pendingTask: null,
+      lease: null,
+    });
+    await until(() => other.getState().revision === revision);
+    expect(read()).toBe(SCREEN);
+    // A gesture that never moved does nothing.
+    await edit.gesture().commit();
+    await edit.gesture().cancel();
+  });
+
+  it("does not apply an edit twice when the preview beats the answer", async () => {
+    const slow = delaying("task.batch");
+    const edit = await open({ fetch: slow.fetch });
+    const base = edit.getState().revision;
+    edit.renderSucceeded(base);
+    const saving = edit.move("n1", "n2");
+    const command: EditCommand = { type: "move", id: "n1", to: "n2" };
+    expect(edit.getState().overlay).toEqual([command]);
+    await slow.done;
+    // The answer is still on its way, but the event is here.
+    await until(() => edit.getState().revision !== base);
+    const next = edit.getState().revision;
+    expect(edit.getState().overlay).toEqual([command]);
+    edit.renderSucceeded(next);
+    expect(edit.getState().overlay).toEqual([]);
+    slow.release();
+    await saving;
+    expect(edit.getState()).toMatchObject({ revision: next, overlay: [] });
+  });
+
+  it("keeps the overlay until a slow preview shows the edit", async () => {
+    const edit = await open();
+    const base = edit.getState().revision;
+    edit.renderSucceeded(base);
+    const { revision } = await edit.set("n0", "gap", 30);
+    expect(edit.getState().overlay).toHaveLength(1);
+    // Back to what the screen still shows, so there is nothing to draw.
+    await edit.set("n0", "gap", 8);
+    expect(edit.getState()).toMatchObject({ revision: base, overlay: [] });
+    // The screen passes through the version in between.
+    edit.renderSucceeded(revision);
+    edit.renderSucceeded(base);
+    expect(edit.getState().overlay).toEqual([]);
+  });
+
+  it("drops a refused edit and explains it", async () => {
+    const edit = await open();
+    const error = await failure(edit.set("n0", "gap", -1));
+    expect(error).toMatchObject({
+      code: "edit_rejected",
+      details: { reason: "invalid_value" },
+    });
+    expect(edit.getState()).toMatchObject({
+      overlay: [],
+      conflict: null,
+      error: { code: "edit_rejected" },
+      pendingTask: null,
+    });
+    edit.dismiss();
+    expect(edit.getState().error).toBeNull();
+    await edit.set("n0", "gap", 9);
+    expect(read()).toContain("gap={9}");
+  });
+
+  it("gives way to an external save", async () => {
+    const edit = await open();
+    const at = edit.getState().revision;
+    const gesture = edit.gesture();
+    gesture.update({ type: "set", id: "n0", name: "gap", value: 20 });
+    await until(() => edit.getState().revision !== at);
+    const external = SCREEN.replace("Three", "Four");
+    writeFileSync(join(root, file), external);
+    // Nobody has to touch the gesture for this.
+    await until(() => edit.getState().conflict);
+    expect(edit.getState().overlay).toEqual([]);
+    gesture.update({ type: "set", id: "n0", name: "gap", value: 21 });
+    expect((await failure(gesture.commit())).code).toBe("revision_conflict");
+    expect(read()).toBe(external);
+    await until(
+      () => edit.getState().model.layers[3].fields[0].value === "Four",
+    );
+    // IDs of the old content mean nothing now.
+    const stale = await failure(edit.set("n0", "gap", 9, { at }));
+    expect(stale.code).toBe("revision_conflict");
+    await edit.set("n0", "gap", 9);
+    expect(edit.getState().conflict).toBeNull();
+    expect(read()).toBe(external.replace("gap={8}", "gap={9}"));
+  });
+
+  it("keeps the last good model while the file has syntax errors", async () => {
+    const edit = await open();
+    const { revision, model } = edit.getState();
+    writeFileSync(join(root, file), SCREEN.replace("</Stack>", ""));
+    await until(() => edit.getState().broken);
+    expect(edit.getState()).toMatchObject({ revision, model });
+    expect(edit.getState().diagnostics[0]).toMatchObject({ stage: "syntax" });
+    const error = await failure(edit.set("n0", "gap", 9));
+    expect(error.message).toContain("Fix the syntax errors");
+    writeFileSync(join(root, file), SCREEN);
+    await until(() => !edit.getState().broken);
+    expect(edit.getState().diagnostics).toEqual([]);
+  });
+
+  it("tells everyone about a screen that throws", async () => {
+    const edit = await open();
+    const other = await open();
+    const { revision } = edit.getState();
+    edit.renderFailed(revision, new Error("name is undefined"));
+    await until(() => other.getState().diagnostics.length);
+    expect(other.getState().diagnostics).toEqual([
+      { stage: "render", message: "name is undefined" },
+    ]);
+    edit.renderSucceeded(revision);
+    await until(() => !other.getState().diagnostics.length);
+  });
+
+  it("refuses to edit what somebody else holds", async () => {
+    const edit = await open();
+    const other = await open();
+    await edit.lock();
+    await until(() => other.getState().lease);
+    expect(other.getState().lease?.mine).toBe(false);
+    expect((await failure(other.set("n0", "gap", 9))).code).toBe("lease_held");
+    await edit.set("n0", "gap", 10);
+    expect(edit.getState().lease?.mine).toBe(true);
+    await edit.unlock();
+    const { revision } = edit.getState();
+    await until(() => !other.getState().lease);
+    await until(() => other.getState().revision === revision);
+    await other.set("n0", "gap", 11);
+    expect(read()).toContain("gap={11}");
+  });
+
+  it("continues its session after a reload and drops the open drag", async () => {
+    let value: string | null = null;
+    const store: KeyStore = {
+      load: () => value,
+      save: (next) => void (value = next),
+    };
+    const edit = await open({ store });
+    const { revision } = edit.getState();
+    const { session } = edit.client;
+    const gesture = edit.gesture();
+    gesture.update({ type: "set", id: "n0", name: "gap", value: 20 });
+    await until(() => edit.getState().revision !== revision);
+    await edit.client.close();
+
+    const again = await open({ store });
+    expect(again.client.session).toBe(session);
+    expect(again.getState()).toMatchObject({
+      revision,
+      pendingTask: null,
+      lease: null,
+    });
+  });
+
+  it("follows the server through a crash", async () => {
+    const edit = await open();
+    await edit.set("n0", "gap", 10);
+    const gesture = edit.gesture();
+    gesture.update({ type: "set", id: "n0", name: "gap", value: 20 });
+    await until(() => edit.getState().pendingTask);
+    const { pid } = server;
+    process.kill(pid!, "SIGKILL");
+    expect((await failure(gesture.commit())).code).toBe("interrupted");
+    const later = SCREEN.replace("Two", "Later");
+    writeFileSync(join(root, file), later);
+    await until(
+      () =>
+        edit.getState().connected &&
+        edit.getState().model.layers[2]?.fields[0].value === "Later",
+    );
+    expect(server.pid).not.toBe(pid);
+    expect(problems.join()).toContain("Starting it again");
+    await edit.set("n0", "gap", 11);
+    expect(read()).toBe(later.replace("gap={8}", "gap={11}"));
+  });
+});

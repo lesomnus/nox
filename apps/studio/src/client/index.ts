@@ -1,0 +1,26 @@
+export {
+  StudioClient,
+  type Answer,
+  type ClientMessage,
+  type ClientOptions,
+  type KeyStore,
+  type Status,
+} from "./client";
+export { connectStudio, keepFresh } from "./browser";
+export { applyOverlay } from "./overlay";
+export * from "./protocol";
+export {
+  EditSession,
+  type EditOptions,
+  type EditResult,
+  type EditState,
+  type Gesture,
+  type Problem,
+} from "./session";
+export {
+  isActive,
+  working,
+  type ServerState,
+  type TaskWithDrafts,
+  type Working,
+} from "./state";

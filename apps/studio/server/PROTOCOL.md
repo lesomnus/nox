@@ -4,7 +4,7 @@ Version `nox-studio.v1`. The server is the only writer of the product's TSX file
 
 ## Running
 
-`npm run dev:studio:server` at the repository root serves the checkout on `http://127.0.0.1:6011`. The first line on standard output is JSON:
+`npm run dev:studio` starts the server together with Studio. `npm run dev:studio:server` at the repository root runs it alone on `http://127.0.0.1:6011`. The first line on standard output is JSON:
 
 ```json
 {
@@ -83,35 +83,37 @@ The server stores the answer to every request that is not a read, successful or 
 - The last 256 answers per session are kept. A later copy of an older request is treated as new. It still cannot do harm, since each write names the revision it was made for.
 - IDs of `session.open` are shared by all holders of the same run token. A UUID keeps two clients from receiving one session.
 
-Reads (`state.read`, `document.read`, `history.read`) are always answered afresh.
+Reads (`state.read`, `document.read`, `document.preview`, `history.read`) are always answered afresh.
 
 ### Operations
 
-| Operation        | Parameters                                                        | Result                                                                                                  |
-| ---------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `session.open`   | `kind`: `human` or `ai`, `label`                                  | `session`, `key`, `sessionTtlMs`                                                                        |
-| `session.close`  | —                                                                 | —                                                                                                       |
-| `state.read`     | —                                                                 | The state of a snapshot                                                                                 |
-| `document.open`  | `path`                                                            | `document`: `id`, `path`, `revision`, `source`, `deleted` and the engine's `model`                      |
-| `document.read`  | `document`                                                        | The same, after checking the disk                                                                       |
-| `document.save`  | `document`, `token`, `baseRevision`, `source`                     | `document`, `revision`, `changed`, `entry`. Replaces the whole text. Human sessions only.               |
-| `lease.acquire`  | `documents`, `ttlMs`?                                             | `leases`, for all documents or none                                                                     |
-| `lease.renew`    | `leases`: `[{document, token}]`, `ttlMs`?                         | `leases`                                                                                                |
-| `lease.release`  | `leases`                                                          | —                                                                                                       |
-| `lease.delegate` | `leases`, `to` (AI session ID), `ttlMs`?, `settle`?               | `leases` with the new owner                                                                             |
-| `lease.reclaim`  | `documents`                                                       | `leases` that returned                                                                                  |
-| `task.begin`     | `summary`, `actor`?, `targets`, `operations`, `leases`, `settle`? | `task`                                                                                                  |
-| `task.apply`     | `task`, `edit`                                                    | `task`, `files` that were edited, with the draft's `revision`, `source` and `model`                     |
-| `task.batch`     | `task`, `edits` (1 to 200)                                        | The same                                                                                                |
-| `task.preview`   | `task`                                                            | `task`, all `files` with `baseRevision`, `baseSource`, `revision`, `source` and `model`, and `commands` |
-| `task.commit`    | `task`, `step`                                                    | `task`, `entry` (history entry ID, or null if nothing changed), `documents` with their revisions        |
-| `task.rollback`  | `task`                                                            | `task`                                                                                                  |
-| `task.expand`    | `task`, `targets`?, `operations`?, `reason`                       | `task` with the open `expansion`                                                                        |
-| `task.resolve`   | `task`, `expansion`, `approve`                                    | `task`                                                                                                  |
-| `task.attach`    | `task`, `leases`                                                  | `task`                                                                                                  |
-| `history.undo`   | `leases`, `document`?, `entry`?                                   | `entry`, `documents` with their revisions                                                               |
-| `history.redo`   | The same                                                          | The same                                                                                                |
-| `history.read`   | `entry`                                                           | `entry` with `commands` and `files`: `document`, `path`, `before`, `after`                              |
+| Operation          | Parameters                                                              | Result                                                                                                  |
+| ------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `session.open`     | `kind`: `human` or `ai`, `label`                                        | `session`, `key`, `sessionTtlMs`                                                                        |
+| `session.close`    | —                                                                       | —                                                                                                       |
+| `state.read`       | —                                                                       | The state of a snapshot                                                                                 |
+| `document.open`    | `path`                                                                  | `document`: `id`, `path`, `revision`, `source`, `deleted` and the engine's `model`                      |
+| `document.read`    | `document`                                                              | The same, after checking the disk                                                                       |
+| `document.preview` | `document`, `revision`?                                                 | The [working content](#working-content) as the development server should run it                         |
+| `document.save`    | `document`, `token`, `baseRevision`, `source`                           | `document`, `revision`, `changed`, `entry`. Replaces the whole text. Human sessions only.               |
+| `lease.acquire`    | `documents`, `ttlMs`?                                                   | `leases`, for all documents or none                                                                     |
+| `lease.renew`      | `leases`: `[{document, token}]`, `ttlMs`?                               | `leases`                                                                                                |
+| `lease.release`    | `leases`                                                                | —                                                                                                       |
+| `lease.delegate`   | `leases`, `to` (AI session ID), `ttlMs`?, `settle`?                     | `leases` with the new owner                                                                             |
+| `lease.reclaim`    | `documents`                                                             | `leases` that returned                                                                                  |
+| `task.begin`       | `summary`, `actor`?, `targets`, `operations`, `leases`, `settle`?       | `task`                                                                                                  |
+| `task.apply`       | `task`, `edit`                                                          | `task`, `files` that were edited, with the draft's `revision`, `source`, `model` and `nodes`            |
+| `task.batch`       | `task`, `edits` (1 to 200), `fromBase`?                                 | The same                                                                                                |
+| `task.preview`     | `task`                                                                  | `task`, all `files` with `baseRevision`, `baseSource`, `revision`, `source` and `model`, and `commands` |
+| `task.commit`      | `task`, `step`                                                          | `task`, `entry` (history entry ID, or null if nothing changed), `documents` with their revisions        |
+| `task.rollback`    | `task`                                                                  | `task`                                                                                                  |
+| `task.expand`      | `task`, `targets`?, `operations`?, `reason`                             | `task` with the open `expansion`                                                                        |
+| `task.resolve`     | `task`, `expansion`, `approve`                                          | `task`                                                                                                  |
+| `task.attach`      | `task`, `leases`                                                        | `task`                                                                                                  |
+| `preview.report`   | `document`, `revision`, `stage`: `transform` or `render`, `diagnostics` | —                                                                                                       |
+| `history.undo`     | `leases`, `document`?, `entry`?                                         | `entry`, `documents` with their revisions                                                               |
+| `history.redo`     | The same                                                                | The same                                                                                                |
+| `history.read`     | `entry`                                                                 | `entry` with `commands` and `files`: `document`, `path`, `before`, `after`                              |
 
 A session stays alive while it has an event stream, and otherwise for 5 minutes after its last request.
 
@@ -120,7 +122,7 @@ A session stays alive while it has an event stream, and otherwise for 5 minutes 
 The first message on a stream is a snapshot. Every later message is an event.
 
 ```json
-{ "type": "snapshot", "epoch": "…", "seq": 41, "state": { "sessions": [], "documents": [], "leases": [], "tasks": [], "history": {}, "recovery": null } }
+{ "type": "snapshot", "epoch": "…", "seq": 41, "state": { "sessions": [], "documents": [], "leases": [], "tasks": [], "history": {}, "diagnostics": [], "recovery": null } }
 { "type": "event", "epoch": "…", "seq": 42, "event": "document.changed", "data": {} }
 ```
 
@@ -141,6 +143,7 @@ The first message on a stream is a snapshot. Every later message is an event.
 | `document.deleted`  | `document` (ID)                                                                                                                                                                         |
 | `task.changed`      | `task`. It began, changed state or scope, or has an open or answered expansion.                                                                                                         |
 | `task.draft`        | `task` (ID), `step`, `drafts`: the changed files with `document`, `revision` and `source`                                                                                               |
+| `preview.reported`  | `document`, `revision`, `session`, `stage`, `diagnostics`. Empty `diagnostics` withdraw an earlier report.                                                                              |
 | `history.changed`   | `history`: `entries`, `undo`, `redo`                                                                                                                                                    |
 | `recovery.finished` | `files`: `path`, `result`. An interrupted write was put right.                                                                                                                          |
 
@@ -210,6 +213,12 @@ The last three states are final; later requests fail with `task_closed`, whose `
 
 `revision` is the revision of the **draft** when the client prepared the request, which the node IDs refer to. All edits of a batch use the revision and IDs from before the batch. The engine follows nodes that move within it, and refuses if it cannot. A batch may span several files. The server checks each edit against the operations, targets, lease and revision, computes all of them, and only then replaces the drafts. A failure names the edit in `details.index` and leaves nothing behind. Each change adds 1 to `step`.
 
+`files[].nodes` lists what every node of the source before the batch is called afterwards: `{ "from": "n2", "to": "n1" }`, or `"to": null` if it is gone. Nodes that are not listed were inserted. A client uses it to keep a selection.
+
+**Dragging and scrubbing.** With `fromBase: true` the edits start again from the content the task began with, and replace what the task did to their documents so far. Their `revision` and node IDs are those of that content, so a client can send the current position of a drag without knowing the drafts in between. The history entry then lists only the last commands.
+
+**Refusals.** `edit_rejected` has the engine's reason in `details.reason`: `syntax`, `unknown_node`, `stale_node`, `unknown_property`, `locked_property`, `invalid_value`, `not_container`, `unavailable_component`, `name_conflict`, `missing_import` or `not_siblings`.
+
 **Commit.** The commit names the `step` that was previewed, so nothing is saved that was not shown. Any session may call `task.preview` to look at a draft; only the actor's call changes the state. When a task of an AI session ends for any reason, its leases return as described above.
 
 **Retrying.** A rejected edit or a failed write (`io_error`) leaves the task as it was. Send a new request to try again. After `task_closed`, read the documents and begin a new task. The server never merges a draft into newer content and never puts an older snapshot back over an external save.
@@ -217,6 +226,14 @@ The last three states are final; later requests fail with `task_closed`, whose `
 **Widening the scope.** The actor asks with `task.expand` and a reason; one request can be open at a time. The approver answers with `task.resolve`. A denial changes nothing. After an approval the actor still has to hold the lease of a new file and add it with `task.attach`. If the file is free, the actor acquires it. If the approver holds it, `lease.delegate` hands it over without a gap. Until then, edits to the file fail with `lease_required`. AI sessions can acquire only the documents their open tasks include.
 
 An AI session has to renew its leases while it works. Letting them expire cancels the task.
+
+## Working content
+
+The working content of a document is the draft of the open task on it, or else the content on disk. A document is in one open task at most, so there is one working content for everybody.
+
+`document.preview` returns `document`, `path`, `revision`, `savedRevision` (on disk), `task` and `step` (null without a draft), `source`, `model`, `diagnostics` and `code`. `code` is the source with a `data-nox-node` attribute on every editable component and the model exported as `__nox`. The development server runs it; nobody writes it to disk. `diagnostics` are the syntax errors, as `{ "message": "…", "line": 3, "column": 7 }`. Line and column start at 1, and columns count UTF-16 units. With `revision` the request fails with `revision_conflict` if the working content is another one.
+
+Whoever runs the working content tells what went wrong with `preview.report`: the development server for the stage `transform`, a browser for `render`. Everyone gets `preview.reported`, including an AI session that made the edit. A report belongs to a revision. When the working content changes it no longer appears in `state.diagnostics`, and a report about an older revision fails with `revision_conflict`. The session withdraws its report with empty `diagnostics`, which also happens when it ends.
 
 ## Undo and redo
 
@@ -295,13 +312,14 @@ Only one server can run per workspace. A second one exits with an error, because
 
 ## Connecting Studio through Vite
 
-The Vite dev server is the intended parent process, so that one command starts and stops both.
+`npm run dev:studio` starts Vite, and `apps/studio/vite` starts the server as its child.
 
-1. Vite starts the server with `--port 0 --exit-with-stdin`, keeps its standard input open, and reads the ready line.
-2. Vite proxies `/__nox/server/*` to `url` and adds `Authorization: Bearer <token>`. It sets `Host` to the target (`changeOrigin: true`) and enables WebSocket proxying. The browser never sees the run token. It uses `X-Nox-Session` and the `session.<key>` subprotocol only.
-3. If Vite does not run on port 6010, it passes its own origins with `--allow-origin`. Vite must check the `Origin` of proxied requests, or leave the header in place so that the server does.
-4. Studio opens a `human` session, subscribes, and opens the screen's document. It keeps the session key in `sessionStorage` so that a reload continues the same session.
+1. The plugin builds the server with cargo, starts it with `--port 0 --exit-with-stdin`, keeps its standard input open, and reads the ready line.
+2. It forwards `/__nox/server/*` to the server and adds `Authorization: Bearer <token>`. The browser never sees the run token. It uses `X-Nox-Session` and the `session.<key>` subprotocol only.
+3. It accepts these requests only from its own pages: `Host` must be a loopback name, and `Origin` must match it. It does not pass `Origin` on, so the port of Vite does not matter to the server.
+4. It opens a session of its own, follows the [working content](#working-content) and serves it in place of the files. A version that cannot be transformed never reaches a browser. The last good one stays, and the reason is sent with `preview.report`.
+5. Studio connects with `src/client`. It keeps the session key in `sessionStorage` so that a reload continues the same session.
 
-When Vite exits for any reason, the server's standard input closes and the server stops. For a server started by hand, use its ready line instead.
+When Vite exits for any reason, the server's standard input closes and the server stops. If the server crashes, Vite reports it and starts it again once; clients open new sessions by themselves. For a server started by hand, use its ready line instead.
 
 The server is a development tool. The npm package does not include `apps/`, and neither Nox nor a product bundle refers to it.
