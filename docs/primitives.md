@@ -223,5 +223,5 @@ ordinary React components without layout styles. Storybook and
 
 `tooling/catalog` describes the props, slots, app bindings and nesting rules the
 editor uses. When you add or rename a prop, update its entry. `npm test` compares
-the catalog with the TypeScript API and names the difference. The package does
-not include it.
+the catalog with the TypeScript API and names the difference. The package has its
+data as `@lesomnus/nox/catalog.json`, and no component imports it.
