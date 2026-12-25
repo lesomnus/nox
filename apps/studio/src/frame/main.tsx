@@ -19,11 +19,12 @@ import {
   type RunningScreen,
   type ScreenHost,
 } from "../client/screen";
-import { loadSetup } from "../client/setup";
+import { giveProps, loadSetup } from "../client/setup";
 import { isInline } from "../state/nesting";
 import { followLayer } from "../state/tree";
 import { draw, tryOut, undraw } from "./draw";
 import "./frame.css";
+import { ROOTS } from "./instances";
 import { forwardInput, holdFocus, holdNavigation } from "./input";
 import {
   checkLooks,
@@ -52,6 +53,7 @@ const post = (message: FromFrame) =>
   parent.postMessage({ nox: message } satisfies Envelope<FromFrame>, "*");
 
 let state: FrameState | undefined;
+let given: FrameState["props"];
 let screen: RunningScreen;
 let rendered = false;
 /** React shows a version that `screen` does not name yet, so nothing measured now has a name. */
@@ -116,7 +118,18 @@ outlines.dataset.noxOverlay = "";
 /** An empty container without a size of its own cannot be seen, so give it one while designing. */
 function outline() {
   const containers = state?.design
-    ? screen.model.layers.filter((l) => l.container && !isInline(l))
+    ? screen.model.layers.filter(
+        // A style sheet decides about the size of an element with a class.
+        (l) =>
+          l.container &&
+          !isInline(l) &&
+          !(
+            l.html &&
+            l.fields.some(
+              (f) => f.name === "className" && (f.value || f.locked),
+            )
+          ),
+      )
     : [];
   const lacks = (layer: Layer, name: "width" | "height") => {
     const field = layer.fields.find((f) => f.name === name);
@@ -224,12 +237,14 @@ function watch() {
     if (!entries.every(isMeasured)) touch();
   });
   const observe = (root: Element) => {
-    if (root.hasAttribute("data-nox-node")) sizes.observe(root);
-    for (const node of root.querySelectorAll("[data-nox-node]"))
-      sizes.observe(node);
+    const watched = `[data-nox-node],[${ROOTS}]`;
+    if (root.matches(watched)) sizes.observe(root);
+    for (const node of root.querySelectorAll(watched)) sizes.observe(node);
   };
   const take = (records: MutationRecord[]) => {
-    for (const { type, target, addedNodes } of records) {
+    for (const { type, target, addedNodes, attributeName } of records) {
+      if (attributeName === ROOTS && target instanceof Element)
+        sizes.observe(target);
       forgetLook(type === "characterData" ? target.parentNode : target);
       // A theme or a font further up reaches everything inside.
       if (target === body) forgetLooks();
@@ -294,9 +309,13 @@ function receive(message: ToFrame) {
     case "state": {
       const before = state;
       ({ state } = message);
+      const changed =
+        JSON.stringify(before?.props) !== JSON.stringify(state.props);
+      if (changed) giveProps((given = state.props));
       begin();
       if (!screen) return;
       if (before?.theme !== state.theme) for (const notify of heard) notify();
+      if (changed) return show({ ...screen });
       redraw();
       return report();
     }
@@ -365,7 +384,7 @@ function Frame() {
   }, [now]);
   return (
     <ThemeProvider storage={theme}>
-      <ScreenBoundary edit={host} root={root} screen={now} />
+      <ScreenBoundary edit={host} root={root} screen={now} props={given} />
     </ThemeProvider>
   );
 }

@@ -41,6 +41,7 @@ import {
   contains,
   dom,
   hitPath,
+  holderIn,
   inside as within,
   nodeOf,
   overlaps,
@@ -319,6 +320,7 @@ export function slotAt(
 }
 /** Where a point falls inside a container, for a line and an insertion. */
 function locateSlot(press: Press, parent: Layer, node: FrameNode) {
+  node = holderIn(node);
   const children = flowChildren(node);
   const rects = children.map((c) => c.rect);
   const axis = flowAxis(node);
@@ -357,6 +359,7 @@ function containersNow(
   return (dom.link?.mirror?.nodes ?? []).flatMap((node) => {
     const layer = node.id && layers.find((l) => l.id === node.id);
     if (!layer || !layer.container) return [];
+    const holder = holderIn(node);
     const parent = parentOf(layers, layer.id);
     return [
       {
@@ -368,11 +371,11 @@ function containersNow(
           // A dialog is not where its element is.
           node.look.position !== "fixed",
         layer,
-        node,
+        node: holder,
         clips: clipsOf(node),
         rect: rectOf(node),
-        axis: flowAxis(node),
-        children: flowChildren(node),
+        axis: flowAxis(holder),
+        children: flowChildren(holder),
       },
     ];
   });

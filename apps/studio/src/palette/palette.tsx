@@ -33,7 +33,13 @@ export function Palette() {
   const groups = [...new Set(found.map((item) => item.category))];
   // Items that nothing on this screen can hold cannot be dropped yet.
   const blocked = useMemo(
-    () => new Map(items.map(({ name }) => [name, homeless(layers, name)])),
+    () =>
+      new Map(
+        items().map(({ name, problem }) => [
+          name,
+          problem ?? homeless(layers, name),
+        ]),
+      ),
     [layers],
   );
   return (

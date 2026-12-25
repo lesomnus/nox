@@ -11,7 +11,8 @@ import { iconOf } from "../layers/row";
 import {
   activeLayer,
   isLocked,
-  isLoose,
+  isRemovable,
+  layerNow,
   layersOf,
   nameOf,
   nameOfLayer,
@@ -19,14 +20,19 @@ import {
   retagLayers,
   select,
   setMode,
+  setState,
   useStudio,
+  whyFixed,
   withPending,
 } from "../state/store";
+import { ownOf } from "../state/app";
+import { isRun, runsOf } from "../state/runs";
 import { boxes, canBecome } from "../state/nesting";
 import { isMixed, mergeLayers } from "./merge";
 import { pathTo } from "../state/tree";
 import { FrameWidth } from "../toolbar/frame-width";
 import { AutoLayout } from "./auto-layout";
+import { MixedContent } from "./content";
 import { Field, NumberField, usePreviewCleanup } from "./fields";
 import { hasSides, isPadding, Padding } from "./padding";
 import {
@@ -36,6 +42,8 @@ import {
   sections,
   type SectionName,
 } from "./sections";
+import { AppliesTo } from "./responsive";
+import { SharedBadge } from "./shared";
 import "./inspector.css";
 
 export function Inspector() {
@@ -86,6 +94,7 @@ export function Inspector() {
 
 function ScreenProperties() {
   const { file, layers } = useStudio((s) => s.model);
+  const given = useStudio((s) => s.previewProps[s.model.file]);
   return (
     <>
       <header className="inspector-title">
@@ -103,6 +112,21 @@ function ScreenProperties() {
           screen responds. The file stays the same.
         </p>
       </section>
+      <section className="inspector-section" aria-label="Preview props">
+        <h3>Preview props</h3>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setState({ dialog: "props" })}
+        >
+          {given ? "Edit preview props…" : "Add preview props…"}
+        </Button>
+        <p className="inspector-hint">
+          {given
+            ? `The canvas passes ${Object.keys(given).join(", ")} to this screen.`
+            : "Values for a screen that gets its data as properties. They never get into the file."}
+        </p>
+      </section>
       <section className="inspector-section" aria-label="Getting started">
         <p className="inspector-hint">
           Select an element on the canvas to edit its properties. Double-click
@@ -116,9 +140,13 @@ function ScreenProperties() {
 /** Show values while they are dragged on the canvas or being written. */
 function useLive(chosen: readonly Layer[]) {
   const overlay = useStudio((s) => s.edit.overlay);
+  const below = useStudio((s) => s.below);
   return useMemo(
-    () => mergeLayers(chosen.map((layer) => withPending(layer, overlay))),
-    [chosen, overlay],
+    () =>
+      mergeLayers(
+        chosen.map((layer) => layerNow(withPending(layer, overlay), below)),
+      ),
+    [chosen, overlay, below],
   );
 }
 
@@ -161,7 +189,7 @@ const Title = memo(function Title({
   const several = chosen.length > 1;
   const names = new Set(chosen.map((l) => l.name));
   const parents = several ? [] : pathTo(layers, saved.id).slice(0, -1);
-  const loose = chosen.every(isLoose);
+  const fixed = chosen.find((l) => !isRemovable(l) && !l.scoped);
   return (
     <>
       <header className="inspector-title">
@@ -187,7 +215,7 @@ const Title = memo(function Title({
           triggerClassName="icon-button"
           triggerContent={<MoreIcon />}
           groups={selectionActions()}
-          status={loose ? undefined : "Code decides where this layer appears."}
+          status={fixed && whyFixed(fixed)}
         />
       </header>
       {parents.length > 0 && (
@@ -255,10 +283,14 @@ function Properties({
     height: useMeasured(() => missing("height")),
   };
   const auto = names.size === 1 && layer.name === "Stack";
+  const mixed = !several && runsOf(layer).length > 0;
   const locked = useStudio(isLocked);
+  const hiddenProps = chosen.flatMap((l) => ownOf(l)?.hiddenProps ?? []);
   return (
     <>
       <Title chosen={chosen} layers={layers} locked={locked} />
+      {!several && <SharedBadge layer={chosen[0]} />}
+      {!several && !locked && <AppliesTo layer={chosen[0]} />}
       {/* The values stay readable while somebody else has the file. */}
       <fieldset className="inspector-fields" disabled={locked}>
         {sections.map((name) => {
@@ -266,7 +298,9 @@ function Properties({
             (f) =>
               sectionOf(layer, f) === name &&
               f.name !== nameAttribute &&
-              (f.kind !== "breakpoints" || f.locked),
+              !hiddenProps.includes(f.name) &&
+              !isRun(f.name) &&
+              !(mixed && f.name === "content"),
           );
           const padding = name === "Spacing" && hasSides(layer);
           const open = more.includes(name);
@@ -286,7 +320,8 @@ function Properties({
               (open || !hidden.includes(f)) && !(padding && isPadding(f.name)),
           );
           const autoSection = auto && name === "Layout";
-          if (!own.length) return null;
+          const text = mixed && name === "Content";
+          if (!own.length && !text) return null;
           const offsets = visible.filter(
             (f) => (f.name === "x" || f.name === "y") && !f.locked,
           );
@@ -313,6 +348,7 @@ function Properties({
                   </button>
                 )}
               </h3>
+              {text && <MixedContent layer={layer} />}
               {autoSection && <AutoLayout layer={layer} />}
               {padding && <Padding layer={layer} instance={instance} />}
               {visible
@@ -356,15 +392,25 @@ function Properties({
           </p>
         </section>
       )}
-      {!several && <Source line={layer.line} opening={layer.opening} />}
+      {!several && <Source {...sourceOf(layer)} />}
     </>
   );
 }
 
-const Source = memo(function Source({
+const sourceOf = ({ name, line, opening, module, placement }: Layer) => ({
+  name,
   line,
   opening,
-}: Pick<Layer, "line" | "opening">) {
+  module,
+  placement,
+});
+const Source = memo(function Source({
+  name,
+  line,
+  opening,
+  module,
+  placement,
+}: ReturnType<typeof sourceOf>) {
   const file = useStudio((s) => s.model.file);
   return (
     <section className="inspector-section source" aria-label="Source">
@@ -379,6 +425,23 @@ const Source = memo(function Source({
           {nameOf(file)}:{line}
         </button>
       </h3>
+      {module && (
+        <p className="inspector-hint">
+          {name} comes from <code>{module}</code>.
+        </p>
+      )}
+      {placement && placement.by !== "root" && (
+        <p className="inspector-hint">
+          <button
+            type="button"
+            className="placement"
+            data-nox-focus-ring=""
+            onClick={() => showCode(placement.line)}
+          >
+            {placement.reason}
+          </button>
+        </p>
+      )}
       <pre>{dedent(opening)}</pre>
     </section>
   );

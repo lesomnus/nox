@@ -30,6 +30,7 @@ import {
   dom,
   FRAME_GAP,
   frameStarts,
+  holderIn,
   nodeOf,
   nodesOf,
   overlaps,
@@ -51,6 +52,7 @@ import { startGesture } from "./gesture";
 import type { FrameNode } from "./mirror";
 import { useNear } from "./near";
 import { pickAt } from "./pick";
+import { scopeOf } from "../state/shared";
 import { carriedSlot, straying } from "./preview";
 import { childrenOf, pathTo } from "../state/tree";
 import { Rulers } from "./rulers";
@@ -310,7 +312,8 @@ function Guides() {
 function InsertButtons({ layer }: { layer: Layer }) {
   const place = useScreenRect();
   const layers = useStudio(layersOf);
-  const node = nodeOf(layer.id);
+  const own = nodeOf(layer.id);
+  const node = own && holderIn(own);
   const children = node ? flowChildren(node) : [];
   const rects = children.map((c) => c.rect);
   const axis = node ? flowAxis(node) : "y";
@@ -726,8 +729,9 @@ export function Overlay({ alt }: { alt: boolean }) {
                 <div
                   className="selection"
                   data-layer={selected.name}
+                  data-shared={!!scopeOf(selected) || undefined}
                   data-locked={selected.fields.some(
-                    (f) => f.locked === "Shared expression",
+                    (f) => f.unlock && f.locked,
                   )}
                   style={
                     {

@@ -1,5 +1,7 @@
 //! `agent.json` in the state directory: where the running server is, for MCP adapters.
 //!
+//! It also names the catalog of the workspace, if the server was started with one.
+//!
 //! The file holds the agent token, which opens AI sessions only. An agent that was not given a
 //! task can read documents with it and change nothing.
 
@@ -18,9 +20,14 @@ pub struct Contact {
 }
 
 impl Contact {
-    pub fn publish(state_dir: &Path, url: &str, agent_token: &str) -> io::Result<Self> {
+    pub fn publish(
+        state_dir: &Path,
+        url: &str,
+        agent_token: &str,
+        catalog: Option<&Path>,
+    ) -> io::Result<Self> {
         let path = state_dir.join(FILE);
-        let text = json!({ "url": url, "agentToken": agent_token }).to_string();
+        let text = json!({ "url": url, "agentToken": agent_token, "catalog": catalog }).to_string();
         // A reader never sees half a file, and nobody else can read it even for a moment.
         let staged = state_dir.join(format!("{FILE}.{}.tmp", std::process::id()));
         let _ = fs::remove_file(&staged);
@@ -51,14 +58,14 @@ mod tests {
     fn the_file_lives_as_long_as_its_server() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join(FILE);
-        let first = Contact::publish(dir.path(), "http://127.0.0.1:1", "a").unwrap();
+        let first = Contact::publish(dir.path(), "http://127.0.0.1:1", "a", None).unwrap();
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             let mode = fs::metadata(&path).unwrap().permissions().mode();
             assert_eq!(mode & 0o777, 0o600);
         }
-        let second = Contact::publish(dir.path(), "http://127.0.0.1:2", "b").unwrap();
+        let second = Contact::publish(dir.path(), "http://127.0.0.1:2", "b", None).unwrap();
         drop(first);
         assert!(fs::read_to_string(&path).unwrap().contains(":2"));
         drop(second);

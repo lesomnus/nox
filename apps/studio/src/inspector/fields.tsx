@@ -30,6 +30,7 @@ import { showCode } from "../code/reveal";
 import { Glyph } from "../icons";
 import { valid } from "../source/value";
 import {
+  consentTo,
   dragProps,
   getState,
   idsOf,
@@ -40,10 +41,13 @@ import {
   type Value,
 } from "../state/store";
 import { attributeLine } from "../state/source";
+import { ContentField } from "./content";
+import { ClassesField, hasClasses } from "./classes";
 import { ColorField } from "./color-field";
 import { calculate } from "./math";
+import { BreakpointsField, TracksField } from "./responsive";
 import { isMixed } from "./merge";
-import { labelOf } from "./sections";
+import { labelOf, spokenName } from "./sections";
 
 export type FieldProps = { layer: Layer; field: Property };
 
@@ -109,6 +113,7 @@ export function Row({
 }
 export const reset = (layer: Layer, field: Property) =>
   (field.value !== undefined || isMixed(field)) &&
+  !(field as { inherited?: true }).inherited &&
   !field.locked &&
   !field.required &&
   field.name !== "content" &&
@@ -116,20 +121,40 @@ export const reset = (layer: Layer, field: Property) =>
 
 const reasons: Record<string, string> = {
   "Shared expression": "Repeated in code",
+  "Shared component": "Part of a shared component",
   "Spread props": "Set by spread props",
   "Duplicate attribute": "Set more than once",
 };
 /** A value the application computes. Show where to change it. */
 export function LockedField({ layer, field }: FieldProps) {
   const reason = reasons[field.locked!];
-  const line = attributeLine(layer, field.name);
+  const line = field.line ?? attributeLine(layer, field.name);
+  if (field.unlock)
+    return (
+      <Row label={labelOf(field.name)}>
+        <button
+          type="button"
+          className="locked"
+          data-shared=""
+          data-nox-focus-ring=""
+          aria-label={`${spokenName(field.name)} is shared, edit it everywhere`}
+          title={`${reason ?? field.locked}. Click to edit it everywhere.`}
+          onClick={() => void consentTo(idsOf(layer.id))}
+        >
+          <Glyph name="repeat" size={12} />
+          <span>
+            {field.value === undefined ? "Default" : String(field.value)}
+          </span>
+        </button>
+      </Row>
+    );
   return (
     <Row label={labelOf(field.name)}>
       <button
         type="button"
         className="locked"
         data-nox-focus-ring=""
-        aria-label={`${field.name} is set in code, line ${line}`}
+        aria-label={`${spokenName(field.name)} is set in code, line ${line}`}
         title={`Set in code: ${reason ?? field.locked}. Open line ${line}.`}
         onClick={() => showCode(line)}
       >
@@ -241,7 +266,7 @@ export function TextField({ layer, field }: FieldProps) {
     <Row label={labelOf(field.name)} htmlFor={id} onReset={reset(layer, field)}>
       <input
         id={id}
-        aria-label={field.name}
+        aria-label={spokenName(field.name)}
         type="text"
         maxLength={512}
         placeholder={
@@ -281,7 +306,7 @@ export function ChoiceField({ layer, field }: FieldProps) {
   return (
     <Row label={labelOf(field.name)} onReset={reset(layer, field)}>
       <ValueMenu
-        label={field.name}
+        label={spokenName(field.name)}
         value={own}
         display={mixed ? "Mixed" : own ? undefined : "Auto"}
         muted={field.value === undefined}
@@ -305,7 +330,7 @@ export function BooleanField({ layer, field }: FieldProps) {
     <Row label={labelOf(field.name)} htmlFor={id} onReset={reset(layer, field)}>
       <Checkbox
         id={id}
-        aria-label={field.name}
+        aria-label={spokenName(field.name)}
         checked={!isMixed(field) && !!(field.value ?? field.default)}
         indeterminate={isMixed(field)}
         onChange={(e) =>
@@ -341,7 +366,7 @@ const Sizing = memo(function Sizing({
 }) {
   return (
     <SegmentedControl
-      label={`${name} sizing`}
+      label={`${spokenName(name)} sizing`}
       size="compact"
       iconOnly
       value={value}
@@ -380,8 +405,9 @@ export const NumberField = memo(function NumberField({
   const small = ratio && !integer && name !== "wheelSmoothing" ? 0.1 : 1;
   const names = tokensOf(tokens);
   const token = isToken(value, tokens);
-  const sized = !!field.keywords;
-  const keyword = sized && field.keywords!.includes(String(value));
+  const sized = !!field.keywords?.includes("fill");
+  const keyword =
+    field.keywords?.length && field.keywords.includes(String(value));
   const {
     draft,
     typing,
@@ -426,7 +452,7 @@ export const NumberField = memo(function NumberField({
         : `${labelOf(name)} has to be a whole number.`;
     const kinds = [
       "a number",
-      ...(sized ? [field.keywords!.join(" or ")] : []),
+      ...(field.keywords ? [field.keywords.join(" or ")] : []),
       ...(names.length ? [`a token (${names.join(", ")})`] : []),
       ...(field.css ? ["a CSS value such as 50%"] : []),
     ];
@@ -524,7 +550,7 @@ export const NumberField = memo(function NumberField({
       <input
         id={id}
         ref={input}
-        aria-label={name}
+        aria-label={spokenName(name)}
         role="spinbutton"
         type="text"
         inputMode="decimal"
@@ -557,7 +583,7 @@ export const NumberField = memo(function NumberField({
       />
       {tokens && names.length > 0 ? (
         <ValueMenu
-          label={name + " unit"}
+          label={spokenName(name) + " unit"}
           variant="compact"
           minMenuWidth={112}
           value={token && draft === undefined ? String(value) : "px"}
@@ -625,6 +651,20 @@ export const NumberField = memo(function NumberField({
           />
         )}
       </Row>
+      {field.tracks && !mixed && typeof (value ?? 1) === "number" && (
+        <button
+          type="button"
+          className="split"
+          data-nox-focus-ring=""
+          onClick={() =>
+            void setProps(layer.id, {
+              [name]: Array.from({ length: Number(value ?? 1) }, () => "1fr"),
+            })
+          }
+        >
+          Set each size
+        </button>
+      )}
       {reason}
     </>
   );
@@ -634,52 +674,13 @@ const describeToken = (name: string, kind: Property["tokens"]) => {
   return px > 999 ? "" : px;
 };
 
-/** `below` rules are edited in code. Show what they change and where. */
-function BreakpointsField({ layer, field }: FieldProps) {
-  const rules = [...(field.locked ?? "").matchAll(/\{([^{}]+)\}/g)].map(
-    ([, body]) =>
-      [...body.matchAll(/(\w+)\s*:\s*("[^"]*"|'[^']*'|\[[^\]]*\]|[^,]+)/g)].map(
-        ([, name, value]) => ({
-          name,
-          value: value.trim().replace(/^["']|["']$/g, ""),
-        }),
-      ),
-  );
-  if (!rules.some((rule) => rule.length))
-    return field.locked ? <LockedField layer={layer} field={field} /> : null;
-  const line = attributeLine(layer, field.name);
-  return (
-    <button
-      type="button"
-      className="breakpoints"
-      data-nox-focus-ring=""
-      aria-label={`Responsive rules, line ${line}`}
-      title={`Edit these rules in the source, line ${line}`}
-      onClick={() => showCode(line)}
-    >
-      {rules.map((rule, index) => (
-        <span key={index}>
-          <b>
-            Below {rule.find((part) => part.name === "width")?.value ?? "?"} px
-            <small>line {line}</small>
-          </b>
-          {rule
-            .filter((part) => part.name !== "width")
-            .map(({ name, value }) => (
-              <span key={name}>
-                {labelOf(name)} <code>{value}</code>
-              </span>
-            ))}
-        </span>
-      ))}
-    </button>
-  );
-}
-
 export const Field = memo(function Field(props: Omit<Shown, "prefix">) {
   const { field } = props;
-  if (field.kind === "breakpoints") return <BreakpointsField {...props} />;
   if (field.locked) return <LockedField {...props} />;
+  if (field.kind === "breakpoints") return <BreakpointsField {...props} />;
+  if (field.parts) return <TracksField {...props} />;
+  if (hasClasses(props)) return <ClassesField {...props} />;
+  if (field.name === "content") return <ContentField {...props} />;
   switch (field.kind) {
     case "text":
       return <TextField {...props} />;

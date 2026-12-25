@@ -21,6 +21,37 @@ export type StudioConfig = {
   port?: number;
   /** Where the edit server keeps its journal. Default: `.nox-studio` in `root`. */
   stateDir?: string;
+  /**
+   * What to say about components of the app, by module and export: `src/ui/card.tsx#Card`,
+   * `src/ui/tag.tsx` for a default export, `@acme/ui#Badge`. Those that a screen imports are found
+   * without this.
+   */
+  components?: Readonly<Record<string, ComponentSetup>>;
+};
+
+/** How Studio offers one component. Everything not named here comes from its types. */
+export type ComponentSetup = {
+  /** Its name in the palette. */
+  label?: string;
+  /** Its section in the palette. Default: `This project`. */
+  group?: string;
+  /** Properties of a new one, as JSON. */
+  props?: Readonly<Record<string, unknown>>;
+  /** What it can hold. Default: what the type of its `children` says. */
+  children?: "any" | "text" | "none";
+  /** The only layers it can be put into, by name. Default: any container. */
+  parents?: readonly string[];
+  /** Properties that the inspector leaves out. */
+  hidden?: readonly string[];
+  /** `false` keeps it out of the palette. */
+  insert?: false;
+  /** Further entries of the palette. `jsx` can use `<{tag}>` for the component, and HTML. */
+  presets?: readonly {
+    label: string;
+    props?: Readonly<Record<string, unknown>>;
+    content?: string;
+    jsx?: string;
+  }[];
 };
 
 /** How to show the component of one file. */

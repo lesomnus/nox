@@ -1,5 +1,6 @@
 import ts from "typescript";
 import type { ComponentName } from "../../../../tooling/catalog";
+import { lastOf } from "./array";
 import { EditError } from "./error";
 import {
   afterOnLine,
@@ -193,7 +194,33 @@ export function reference(
       "name_conflict",
       `${name} already means something else in this file. Import it from Nox under an alias first.`,
     );
-  if (!imports.extendable)
-    throw new EditError("missing_import", "Missing Nox import.");
   return { tag: name, missing: name };
+}
+
+/** Adds an import after the last one, or in front of everything but directives. */
+export function newImport(
+  source: string,
+  file: ts.SourceFile,
+  clause: string,
+  module: string,
+): Change {
+  const newline = newlineOf(source);
+  const { statements } = file;
+  const last = lastOf(statements, (s) => ts.isImportDeclaration(s));
+  if (last && ts.isImportDeclaration(last)) {
+    const quote = last.moduleSpecifier.getText()[0];
+    const end = last.getText().endsWith(";") ? ";" : "";
+    const text = `${newline}import ${clause} from ${quote}${module}${quote}${end}`;
+    return { start: last.end, end: last.end, text };
+  }
+  const directive = statements.findIndex(
+    (s) => !ts.isExpressionStatement(s) || !ts.isStringLiteral(s.expression),
+  );
+  const at = directive > 0 ? statements[directive - 1].end : 0;
+  const text = `import ${clause} from "${module}";`;
+  return {
+    start: at,
+    end: at,
+    text: at ? newline + text : text + newline,
+  };
 }

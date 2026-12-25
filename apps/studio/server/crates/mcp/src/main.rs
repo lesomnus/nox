@@ -24,6 +24,7 @@ Speaks MCP on standard input and output, for an edit server that is already runn
   --label <name>      What people see as the name of this agent (default: AI agent)
 
 NOX_STUDIO_URL and NOX_STUDIO_AGENT_TOKEN name the server instead of the state directory.
+NOX_STUDIO_CATALOG names a file with the components of the workspace, then.
 NOX_STUDIO_SESSION_FILE holds `<id> <key>` of a session that somebody else opens and closes.
 It is a file because other users can see the environment and arguments of some processes.";
 
@@ -52,7 +53,11 @@ fn options() -> Result<Option<Options>, String> {
         }
     }
     let source = match (var("NOX_STUDIO_URL"), var("NOX_STUDIO_AGENT_TOKEN")) {
-        (Some(url), Some(token)) => Source::Fixed { url, token },
+        (Some(url), Some(token)) => Source::Fixed {
+            url,
+            token,
+            catalog: var("NOX_STUDIO_CATALOG").map(PathBuf::from),
+        },
         (None, None) => {
             let dir = state_dir.unwrap_or_else(|| root.join(".nox-studio"));
             Source::File(dir.join("agent.json"))

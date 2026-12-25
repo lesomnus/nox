@@ -16,8 +16,13 @@ export async function loadSetup(
   }
 }
 export const wrapper = () => setup.wrapper;
-export const setupOf = (path: string): ScreenSetup | undefined =>
-  setup.screens?.[path];
+let given: Readonly<Record<string, unknown>> | undefined;
+/** Values that somebody typed in Studio for the screen. They win over those of the setup. */
+export const giveProps = (props: typeof given) => void (given = props);
+export function setupOf(path: string): ScreenSetup | undefined {
+  const own = setup.screens?.[path];
+  return given ? { ...own, props: { ...own?.props, ...given } } : own;
+}
 
 export type ScreenModule = Readonly<Record<string, unknown>>;
 

@@ -15,6 +15,10 @@ export class FrameNode {
     /** The text nodes directly inside it. */
     readonly texts: readonly string[],
     readonly empty: boolean,
+    /** Where the `texts` are, if there is something else next to them. */
+    readonly spots: readonly Box[] = [],
+    /** Stands for a component of the app. The elements it draws are inside. */
+    readonly instance = false,
   ) {}
   /** Itself or the closest element around it that is a layer. */
   layer(): FrameNode | undefined {
@@ -37,20 +41,36 @@ export class Mirror {
   ) {
     const nodes: FrameNode[] = [];
     const { page, boxes } = snapshot;
-    for (const { parent, id, look, texts, empty } of page.nodes) {
+    // After the boxes of the elements come those of the texts in them.
+    let next = page.nodes.length * 4;
+    const boxAt = (at: number): Box => ({
+      x: boxes[at],
+      y: boxes[at + 1],
+      width: boxes[at + 2],
+      height: boxes[at + 3],
+    });
+    for (const {
+      parent,
+      id,
+      look,
+      texts,
+      spots,
+      empty,
+      instance,
+    } of page.nodes) {
       const at = nodes.length * 4;
+      const places = spots
+        ? Array.from({ length: spots }, () => boxAt((next += 4) - 4))
+        : undefined;
       const node = new FrameNode(
         frame,
         id,
-        {
-          x: boxes[at],
-          y: boxes[at + 1],
-          width: boxes[at + 2],
-          height: boxes[at + 3],
-        },
+        boxAt(at),
         page.looks[look],
         texts ?? none,
         !!empty,
+        places,
+        instance,
       );
       node.parent = nodes[parent];
       node.parent?.children.push(node);

@@ -89,6 +89,7 @@ export function Artboard() {
   const opened = useStudio((s) => s.opened);
   const starts = frameStarts(frames);
   const screenTheme = useStudio((s) => s.screenTheme);
+  const props = useStudio((s) => s.previewProps);
   useLayoutEffect(draw, [
     edit,
     model,
@@ -98,6 +99,7 @@ export function Artboard() {
     passing,
     opened,
     screenTheme,
+    props,
   ]);
   useLayoutEffect(adoptActive, [frame]);
   useLayoutEffect(() => {

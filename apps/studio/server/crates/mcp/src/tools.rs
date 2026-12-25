@@ -119,7 +119,7 @@ pub fn list() -> Vec<Value> {
         tool(
             "studio_edit",
             "Edit a screen",
-            "Changes one file of your task with design commands (set, unset, insert, move, reparent, wrap, duplicate, remove) and code commands (add_state, add_function, insert_jsx, set_attribute and others). The draft changes, not the file on disk. Returns what changed by symbol, the new revision, and the layers with their new node IDs. If a command is refused, `details.index` names it and nothing changes. Sending the same call again after a lost answer does not apply it twice.",
+            "Changes one file of your task with design commands (set, unset, list, insert, move, reparent, wrap, duplicate, remove) and code commands (add_state, add_function, insert_jsx, set_attribute and others). The draft changes, not the file on disk. Returns what changed by symbol, the new revision, and the layers with their new node IDs. If a command is refused, `details.index` names it and nothing changes. Sending the same call again after a lost answer does not apply it twice.",
             edit.clone(),
             json!({ "required": edited }),
         ),
@@ -219,6 +219,8 @@ const OPERATIONS: [&str; 11] = [
     "duplicate",
     "remove",
 ];
+/// Design commands that need the permission for `set`.
+const WITH_SET: [&str; 2] = ["list", "renumber"];
 const CODE: [&str; 11] = [
     "set_attribute",
     "insert_jsx",
@@ -236,18 +238,21 @@ const CODE: [&str; 11] = [
 /// One flat object instead of a union, which not every model provider accepts. The edit server
 /// checks the fields of each type.
 fn command() -> Value {
-    let types: Vec<_> = OPERATIONS.iter().chain(&CODE).collect();
+    let types: Vec<_> = OPERATIONS.iter().chain(&WITH_SET).chain(&CODE).collect();
     let text = |what: &str| json!({ "type": "string", "description": what });
     json!({
         "type": "object",
         "properties": {
             "type": { "enum": types },
-            "id": text("Node ID, such as n2. All design commands, set_attribute and insert_jsx."),
-            "name": text("Property (set, unset), component or preset (insert, wrap), component (retag), attribute (set_attribute), state variable (add_state), or exported name (add_import, remove_import)."),
-            "value": { "type": ["string", "number", "boolean"], "description": "set: the new value." },
+            "id": text("Node ID, such as n2, h3 or x1. All design commands, set_attribute and insert_jsx."),
+            "name": text("Property (set, unset, list), component or preset (insert, wrap), component (retag), attribute (set_attribute), state variable (add_state), or exported name (add_import, remove_import)."),
+            "value": { "type": ["string", "number", "boolean", "array", "object"], "description": "set: the new value. An array or object for a property that takes one: `below` ([{ \"width\": 480, \"direction\": \"column\" }]), `columns` and `rows` ([\"1fr\", 200]) or `style` of an HTML element. list with op insert: the new item." },
+            "path": { "type": "array", "items": { "type": ["string", "integer"] }, "description": "set, unset, list: the way to a part of the property. [0, \"direction\"] of `below` is the direction in its first rule, [1] of `columns` the second track, [\"padding\"] of `style` one style." },
+            "op": { "enum": ["insert", "remove"], "description": "list: add or remove a rule of `below`, or a track." },
+            "scope": { "enum": ["template", "definition"], "description": "Allows a design command to change every copy of the element. Only for a layer whose `scoped` or `unlock` names it: template for one that is repeated by .map, definition for one inside a component that is used several times." },
             "to": text("move: the sibling whose place the node takes. wrap: the last of several siblings to put into the container."),
             "parent": text("reparent: node ID of the new container."),
-            "index": { "type": "integer", "minimum": 0, "description": "insert, reparent, paste, insert_jsx: the place among the children. The end if omitted." },
+            "index": { "type": "integer", "minimum": 0, "description": "insert, reparent, paste, insert_jsx: the place among the children. The end if omitted. list: the place of the item, which remove needs." },
             "source": text("paste: elements as JSX. Only catalog components under their own names, with literal properties."),
             "component": text("add_state, add_function, add_const: the component that gets it."),
             "symbol": text("replace_body, replace_declaration, remove_declaration: a name from the outline."),
@@ -294,9 +299,11 @@ pub async fn call(
             .await
             .map(|texts| texts.into_iter().map(Part::Text).collect()),
         "studio_screenshot" => screenshot(studio, &given).await,
-        "studio_catalog" => content::catalog(&given.names("components"))
-            .map(one)
-            .map_err(|e| Failure::new("invalid_request", e)),
+        "studio_catalog" => {
+            content::catalog(&given.names("components"), studio.catalog().as_deref())
+                .map(one)
+                .map_err(|e| Failure::new("invalid_request", e))
+        }
         "studio_edit" => edit(studio, &given, false).await.map(one),
         "studio_validate" => edit(studio, &given, true).await.map(one),
         "studio_request_scope" => request_scope(studio, &given).await.map(one),

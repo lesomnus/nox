@@ -51,7 +51,7 @@ pub struct Problem {
 #[serde(rename_all = "camelCase")]
 pub struct Layer {
     /// Valid for one revision only. See [`crate::apply_batch`]. `n` and a number for components of
-    /// the catalog, `x` and a number for the others.
+    /// the catalog, `h` for an element of HTML and `x` for the others.
     pub id: String,
     /// The catalog name, or the tag for a layer that is not in the catalog.
     pub name: String,
@@ -102,6 +102,12 @@ pub struct Layer {
     pub external: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub module: Option<String>,
+    /// The ID of the component if it is one of the app that an editor offers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
+    /// An element of HTML. Its `name` is the tag.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub html: bool,
     /// Has no element of its own on the screen.
     #[serde(default, skip_serializing_if = "is_false")]
     pub fragment: bool,
@@ -415,6 +421,11 @@ pub enum Action {
         id: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scope: Option<LayerScope>,
+    },
+    /// Gives the static IDs of an element that another one has already a new number. References next
+    /// to it follow. Solves a `duplicate_id`.
+    Renumber {
+        id: String,
     },
     /// All of the commands or none. Their IDs refer to the source before the batch.
     Batch {

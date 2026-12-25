@@ -59,7 +59,7 @@ import {
   pathTo,
   subtreeEnd,
 } from "../state/tree";
-import { contentOf, looks, Row, type RowHandlers } from "./row";
+import { labelOf, looks, Row, type RowHandlers } from "./row";
 import { ROW, Space, useVisibleRows } from "./window";
 import "./layers.css";
 
@@ -119,7 +119,7 @@ export function Layers() {
       const shown = new Set<string>();
       for (const layer of layers)
         if (
-          `${nameOfLayer(layer)} ${layer.name} ${contentOf(layer) ?? ""}`
+          `${nameOfLayer(layer)} ${layer.name} ${labelOf(layer)}`
             .toLowerCase()
             .includes(filter)
         )

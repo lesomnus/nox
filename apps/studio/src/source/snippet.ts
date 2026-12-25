@@ -9,7 +9,7 @@ import {
 import { literalOf } from "./attribute";
 import { EditError } from "./error";
 import { applyChanges, isElement, type Change } from "./layout";
-import { scalar } from "./literal";
+import { hasLock, isStructured, partsOf, scalar } from "./literal";
 import { illFormed, valid } from "./value";
 
 /** Bounds that keep a pasted snippet from exhausting the stack of a parser. */
@@ -97,11 +97,15 @@ export function readSnippet(given: string): Snippet {
         : undefined;
       if (!spec || seen.has(key)) throw invalid();
       seen.add(key);
-      if (!valid(spec, literalOf(attr))) throw invalid();
       const value =
         attr.initializer && ts.isJsxExpression(attr.initializer)
           ? attr.initializer.expression
           : attr.initializer;
+      if (isStructured(spec, value)) {
+        if (partsOf(spec, value).some(hasLock)) throw invalid();
+        continue;
+      }
+      if (!valid(spec, literalOf(attr))) throw invalid();
       if (value && ts.isStringLiteral(value)) verbatim.push(at(value));
     }
     if (!ts.isJsxElement(node)) return name;

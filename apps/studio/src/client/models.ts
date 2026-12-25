@@ -1,10 +1,10 @@
 import {
-  expand,
   type Layer,
   type Model,
   type WireLayer,
   type WireModel,
 } from "../../../../tooling/catalog";
+import { readModel } from "../state/html";
 
 const equal = (a: unknown, b: unknown): boolean => {
   if (Object.is(a, b)) return true;
@@ -39,7 +39,7 @@ function share(layer: Layer, before: Layer | undefined): Layer {
   const next = { ...layer, fields: same ? before.fields : fields };
   return same && equal(next, before) ? before : next;
 }
-/** What `expand` reads of a layer is the same, so its fields are as well. */
+/** What `readModel` reads of a layer is the same, so its fields are as well. */
 const alike = (a: WireLayer, b: WireLayer | undefined) =>
   !!b &&
   a.name === b.name &&
@@ -48,6 +48,7 @@ const alike = (a: WireLayer, b: WireLayer | undefined) =>
   a.local === b.local &&
   a.external === b.external &&
   a.fragment === b.fragment &&
+  a.html === b.html &&
   equal(a.fields, b.fields);
 
 /**
@@ -69,7 +70,7 @@ export function modelOf(wire: WireModel, source: string): Model {
   return model;
 }
 function make(wire: WireModel, source: string, last: Known | undefined): Model {
-  if (last?.wire.file !== wire.file) return expand(wire, source);
+  if (last?.wire.file !== wire.file) return readModel(wire, source);
   // An element that is added or removed shifts the ones after it.
   const by = wire.layers.length - last.wire.layers.length;
   const places = wire.layers.map((layer, i) =>
@@ -79,7 +80,7 @@ function make(wire: WireModel, source: string, last: Known | undefined): Model {
         ? i - by
         : -1,
   );
-  const fresh = expand(
+  const fresh = readModel(
     { ...wire, layers: wire.layers.filter((_, i) => places[i] < 0) },
     source,
   );

@@ -4,8 +4,15 @@ import {
   paletteItem,
   type Layer,
 } from "../../../../tooling/catalog";
+import { ownItem } from "./app";
 import { childrenOf, parentOf, pathTo } from "./tree";
 
+/** Whether the catalog says nothing about it. It can have the same name as a component of Nox. */
+export const isForeign = (layer: Layer) =>
+  !!(layer.html || layer.local || layer.external || layer.fragment);
+/** The name for the rules of the catalog. */
+export const catalogName = (layer: Layer) =>
+  isForeign(layer) ? "" : layer.name;
 const props = (layer: Layer) =>
   Object.fromEntries(
     layer.fields.flatMap((f) =>
@@ -14,11 +21,11 @@ const props = (layer: Layer) =>
   );
 /** The component behind a component name or a palette id. */
 export const componentOf = (name: string) =>
-  paletteItem(name)?.component ?? name;
+  ownItem(name)?.name ?? paletteItem(name)?.component ?? name;
 
 /** A component that holds a line of text rather than a layout. */
-export function isInline({ name }: Layer) {
-  const accepts = infoOf(name)?.slots.children?.accepts;
+export function isInline(layer: Layer) {
+  const accepts = infoOf(catalogName(layer))?.slots.children?.accepts;
   return (
     Array.isArray(accepts) &&
     accepts.includes("text") &&
@@ -32,9 +39,14 @@ export function refusal(
   parent: Layer,
   name: string,
 ): string | undefined {
-  const component = componentOf(name);
-  const ancestors = pathTo(layers, parent.id).map((l) => ({
-    name: l.name,
+  const own = ownItem(name);
+  if (own?.parents && !own.parents.includes(parent.name))
+    return `${own.name} belongs directly inside ${own.parents.join(" or ")}.`;
+  const component = own ? "" : componentOf(name);
+  // A fragment holds what the layer around it does.
+  const around = pathTo(layers, parent.id).filter((l) => !l.fragment);
+  const ancestors = around.map((l) => ({
+    name: catalogName(l),
     props: props(l),
   }));
   const problem = nestingProblem(component, ancestors);
@@ -74,8 +86,9 @@ export const fits = (layers: readonly Layer[], parent: Layer, name: string) =>
 /** Why nothing on the screen can hold a component, or undefined. */
 export function homeless(layers: readonly Layer[], name: string) {
   if (layers.some((l) => fits(layers, l, name))) return undefined;
+  const own = ownItem(name);
   const component = componentOf(name);
-  const parents = infoOf(component)?.parents;
+  const parents = own ? own.parents : infoOf(component)?.parents;
   return parents
     ? `${component} belongs directly inside ${parents.join(" or ")}. Add that first.`
     : "This screen has no container for it.";

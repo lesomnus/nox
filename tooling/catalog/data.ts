@@ -1,7 +1,9 @@
 import { spacing, themeTokens } from "../../src/primitives/tokens";
 import { cssColors } from "./colors";
+import { htmlData } from "./html";
 import {
   available,
+  catalogVersion,
   componentNames,
   components,
   containers,
@@ -11,6 +13,7 @@ import {
 
 // The catalog as plain data for tools that cannot run TypeScript, such as the Rust engine.
 export const catalogData = () => ({
+  version: catalogVersion,
   module: "@lesomnus/nox",
   spacing,
   tokens: Object.fromEntries(
@@ -32,6 +35,7 @@ export const catalogData = () => ({
       ...field,
     })),
   })),
+  html: htmlData(),
   // Layout presets are inserted by their palette id and components by their name.
   presets: palette.map(({ id, component, snippet, starter }) => {
     const parents = componentNames.filter((parent) =>

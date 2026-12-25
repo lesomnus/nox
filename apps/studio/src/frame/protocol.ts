@@ -40,9 +40,13 @@ export type Look = {
 export type Measured = {
   parent: number;
   id?: string;
+  /** Stands for a component of the app, around the elements it begins with. */
+  instance?: true;
   look: number;
   /** The text nodes directly inside it. */
   texts?: string[];
+  /** How many of the `texts` have a box of their own, because the element has more children. */
+  spots?: number;
   empty?: boolean;
 };
 /** The elements in a document, apart from where they are. A drag rarely changes it. */
@@ -108,6 +112,8 @@ export type FrameState = {
    * before Studio hears of it, and then it must not draw anything twice.
    */
   plans: Plan[];
+  /** Values for the properties of the screen, besides those of the setup. */
+  props?: Readonly<Record<string, unknown>>;
 };
 
 /** A property to try out, to see how far the element grows. */

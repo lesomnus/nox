@@ -1,0 +1,76 @@
+import type { PropField } from "./fields";
+
+/**
+ * A component of the app that an editor offers next to those of Nox. The scanner in
+ * `apps/studio/vite/components.ts` finds them, and the engines get them with the catalog.
+ */
+export type ProjectComponent = {
+  /** What an `insert` command names: the module and the export, such as `/src/card#Card`. */
+  id: string;
+  name: string;
+  /** The exported name, or `default`. */
+  export: string;
+  /**
+   * The modules that export it. Those of the app start with `/`, from its root and without an
+   * extension. Others are names of packages.
+   */
+  modules: string[];
+  /** What a new import names, with the extension that the app writes: `/src/card.js`. */
+  from: string;
+  /** Whether it takes any children, and not only text. */
+  container: boolean;
+  /** Whether text between the tags is edited as `content`. */
+  text: boolean;
+  fields: (PropField & { name: string })[];
+  /** JSX with `{tag}` in place of its name in the file. */
+  template: string;
+  /** Other ways to insert it, by what an `insert` command names. */
+  presets?: { id: string; template: string }[];
+  /** The names of the layers it can be put into. Any container without them. */
+  parents?: string[];
+};
+export type Project = {
+  components: ProjectComponent[];
+  /** How a file can name a directory of the app: `["@/", "/src/"]`. */
+  aliases: [string, string][];
+};
+export const noProject: Project = { components: [], aliases: [] };
+
+/** The module that an import in a file of the app means. `file` is relative to the root. */
+export function moduleOf(project: Project, file: string, specifier: string) {
+  let path: string | undefined;
+  if (/^\.\.?(\/|$)/.test(specifier)) {
+    const steps = file.split("/").slice(0, -1);
+    for (const step of specifier.split("/"))
+      if (step === "..") steps.pop();
+      else if (step && step !== ".") steps.push(step);
+    path = "/" + steps.join("/");
+  } else
+    for (const [name, target] of project.aliases)
+      if (specifier.startsWith(name)) {
+        path = target + specifier.slice(name.length);
+        break;
+      }
+  return (path ?? specifier)
+    .replace(/\.[jt]sx?$/, "")
+    .replace(/(?<=.)\/index$/, "");
+}
+/** How a file imports a module: like its other imports, or relative to itself. */
+export function specifierOf(
+  project: Project,
+  file: string,
+  module: string,
+  used: readonly string[],
+) {
+  if (!module.startsWith("/")) return module;
+  for (const [name, target] of project.aliases)
+    if (module.startsWith(target) && used.some((u) => u.startsWith(name)))
+      return name + module.slice(target.length);
+  const from = file.split("/").slice(0, -1);
+  const to = module.slice(1).split("/");
+  while (from.length && to.length > 1 && from[0] === to[0]) {
+    from.shift();
+    to.shift();
+  }
+  return (from.length ? "../".repeat(from.length) : "./") + to.join("/");
+}

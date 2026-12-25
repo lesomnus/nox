@@ -16,7 +16,7 @@ import { getState, idsOf, notify, setEach, withPending } from "../state/store";
 import { Field, NumberField } from "./fields";
 
 export const hasSides = (layer: Layer) =>
-  layer.fields.some((f) => f.name === sideProps.left);
+  !layer.html && layer.fields.some((f) => f.name === sideProps.left);
 export const isPadding = (name: string) => paddingProps.includes(name);
 
 const modes = [

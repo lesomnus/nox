@@ -3,6 +3,7 @@
 // SVG file and draws that. It needs no server and no other program, and the page stays as it is.
 // What it cannot copy are frames of other sites, and layouts that scripts compute from the width
 // of the window.
+import { selectorOf } from "../client/overlay";
 import type { Captured } from "./protocol";
 
 const VIEWPORT = 800;
@@ -251,9 +252,7 @@ async function layOut(text: string, width: number, node?: string) {
     if (!page?.querySelector("foreignObject"))
       throw new Error("The page could not be copied.");
     await page.fonts.ready;
-    const found = node
-      ? page.querySelector(`[data-nox-node="${CSS.escape(node)}"]`)
-      : undefined;
+    const found = node ? page.querySelector(selectorOf(node)) : undefined;
     if (node && !found) throw new Error(`The screen does not show ${node}.`);
     const { body } = { body: page.querySelector("body")! };
     let bottom = body.getBoundingClientRect().bottom;

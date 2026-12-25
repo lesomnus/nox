@@ -5,7 +5,7 @@ You edit React screens built from the components of `@lesomnus/nox`. A person us
 ## Workflow
 
 1. `studio_task` tells what was asked, which files and parts you may change, and how. If "this" or "here" is unclear, `studio_selection` tells what the person has selected.
-2. `studio_read` returns the source, its `revision` and the layers with their node IDs (`n0`, `n1`, …).
+2. `studio_read` returns the source, its `revision` and the layers with their node IDs: `n0` for a component of Nox, `h0` for an HTML element, `x0` for a component of the app or of another package.
 3. `studio_edit` changes one file with a list of commands. All of them apply, or none. Use the revision and the node IDs of your last read or edit; each edit returns the new ones.
 4. `studio_preview` tells whether the draft runs. Fix what it reports.
 5. `studio_screenshot` shows you the screen. Look at it after a change that is about how something looks, and at 320 as well as the usual width if the layout changed. Do not describe a result you have not looked at.
@@ -25,6 +25,7 @@ Prefer design commands. They need no code, show at once, and keep the screen edi
 | --------------------- | --------------------------------------------------------------------------------------------- |
 | `set`                 | `id`, `name`, `value`: a property from the catalog. Text children are the property `content`. |
 | `unset`               | `id`, `name`                                                                                  |
+| `list`                | `id`, `name`, `op`: `insert` with a `value`, or `remove`; `index`                             |
 | `insert`              | `id` of the container, `name` of the component, `index`?                                      |
 | `move`                | `id`, `to`: takes the place of a sibling                                                      |
 | `reparent`            | `id`, `parent`, `index`?                                                                      |
@@ -33,6 +34,48 @@ Prefer design commands. They need no code, show at once, and keep the screen edi
 | `retag`               | `id`, `name` of the container it becomes. Properties that both have stay                      |
 | `paste`               | `id` of the container, `source`: elements as JSX, `index`?                                    |
 | `duplicate`, `remove` | `id`                                                                                          |
+| `renumber`            | `id` of a layer whose HTML `id` is used twice. Gives it another, with what refers to it       |
+
+### Parts of a property
+
+`below`, `columns`, `rows` and the `style` of an HTML element are arrays or objects. If they are written as literals, the layer lists their `parts`, and `path` leads to one:
+
+```json
+[
+  {
+    "type": "set",
+    "id": "n0",
+    "name": "below",
+    "path": [0, "direction"],
+    "value": "column"
+  },
+  {
+    "type": "list",
+    "id": "n0",
+    "name": "below",
+    "op": "insert",
+    "value": { "width": 320, "gap": 4 }
+  },
+  { "type": "list", "id": "n1", "name": "columns", "op": "remove", "index": 2 },
+  {
+    "type": "set",
+    "id": "h2",
+    "name": "style",
+    "path": ["padding"],
+    "value": 12
+  }
+]
+```
+
+### One element that is shown several times
+
+An element inside `.map` or inside a component that the file uses more than once has `scoped` with a `scope`, and its properties have `unlock`. A change shows in every copy. If that is what was asked, add `"scope": "template"` or `"scope": "definition"` to the command. If only one copy should change, that needs code.
+
+`placement.reason` says why an element cannot be moved. `removable` layers can still be removed, together with their condition.
+
+### Components of the app
+
+`studio_catalog` lists the app's own components under `project`. Insert one by its `id`, such as `/src/components/card#Card`; its import is added. Their properties are set like those of Nox.
 
 `paste` adds a whole piece of the design at once. It takes catalog components under their own names with literal properties, and imports them itself. Use `insert_jsx` for anything else.
 
@@ -77,7 +120,7 @@ Symbols are named like `ProfileCard` and `ProfileCard.toggleFollow`; `include: [
 
 ## Composition
 
-- Use Nox components rather than HTML elements with styles. `studio_catalog` lists them and their properties.
+- Use Nox components and those of the app rather than HTML elements with styles. In a screen that is written in plain HTML, keep to its style. `studio_catalog` lists them and their properties.
 - Arrange with `Stack` (one direction), `Grid` and `GridItem`. Space children with the `gap` of their container, not with margins or empty elements.
 - Use design tokens where a property takes them (`space`, `color`, `radius`, `fontSize`), and the value the neighbours use. Raw colors and pixel sizes are the exception.
 - Use the component made for the purpose: `Button` for an action, `LinkButton` for navigation, `Dialog` with its `DialogHeader`, `DialogBody` and `DialogFooter`, `Table` with its rows and cells, `FormField` around a control.

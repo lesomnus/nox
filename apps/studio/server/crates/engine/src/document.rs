@@ -11,17 +11,18 @@ use crate::edit::{
     removal, surround,
 };
 use crate::error::EditError;
-use crate::ids::{Use, duplicate_ids, ids_in, rename_ids};
+use crate::ids::{Use, duplicate_ids, ids_in, rename_ids, renumber_ids};
 use crate::literal::{Structure, check, first_part, is_structured, normal, scalar};
 use crate::model::{
-    Action, Definition, Layer, LayerScope, ListChange, Model, NodeRemap, Placement as Reason,
-    Property, Scoped, Step, Value,
+    Action, Definition, Layer, LayerScope, ListChange, Members, Model, NodeRemap,
+    Placement as Reason, Property, Scoped, Step, Value,
 };
 use crate::parse::{
-    Around, Attribute, Child, Context, Element, Initializer, Parsed, Place, Props, Range, Slot,
-    Tag, is_reserved, parse,
+    Around, Attribute, Child, Context, Element, ImportPlace, Initializer, Parsed, Place, Props,
+    Range, Slot, Tag, is_reserved, parse,
 };
 use crate::print;
+use crate::project::ProjectComponent;
 use crate::scope::Scopes;
 use crate::snippet::Snippet;
 use crate::text::{attribute_of, excerpt};
@@ -44,7 +45,11 @@ enum Origin {
     External {
         name: String,
         module: String,
+        /// With an index into the components of the app.
+        own: Option<usize>,
     },
+    /// With an index into the elements of HTML in the catalog.
+    Html(usize),
     Fragment,
 }
 
@@ -129,12 +134,8 @@ struct Target<'d> {
 }
 
 impl<'a> Document<'a> {
-    pub fn new(source: impl Into<Cow<'a, str>>, file: &str, catalog: &'a Catalog) -> Self {
-        Self::with_width(source, file, catalog, WIDTH)
-    }
-
     /// `width` is the number of columns that the formatter of the project gives a line.
-    pub fn with_width(
+    pub fn new(
         source: impl Into<Cow<'a, str>>,
         file: &str,
         catalog: &'a Catalog,
@@ -172,6 +173,16 @@ impl<'a> Document<'a> {
         document
     }
 
+    /// Where each layer starts, in bytes.
+    pub fn starts(&self) -> impl Iterator<Item = (&str, usize)> {
+        let ids = self.model.layers.iter().map(|layer| layer.id.as_str());
+        ids.zip(
+            self.elements
+                .iter()
+                .map(|e| self.parsed.elements[*e].range.start),
+        )
+    }
+
     pub fn source(&self) -> &str {
         &self.source
     }
@@ -184,7 +195,7 @@ impl<'a> Document<'a> {
         let origins: Vec<Option<Origin>> = (self.parsed.elements.iter())
             .map(|element| self.origin(element, &scopes, &imported))
             .collect();
-        let (mut known, mut others) = (0, 0);
+        let (mut known, mut tags, mut others) = (0, 0, 0);
         let mut layers = Vec::new();
         let mut elements = Vec::new();
         let mut access = Vec::new();
@@ -200,6 +211,7 @@ impl<'a> Document<'a> {
             };
             let (letter, count) = match origin {
                 Origin::Catalog(_) => ("n", &mut known),
+                Origin::Html(_) => ("h", &mut tags),
                 _ => ("x", &mut others),
             };
             let id = format!("{letter}{count}");
@@ -279,6 +291,7 @@ impl<'a> Document<'a> {
         let (object, member) = match &element.tag {
             Tag::Name(name) => (name.as_str(), None),
             Tag::Member(object, name) => (object.as_str(), Some(name.as_str())),
+            Tag::Html(name) => return self.catalog.tag(name).map(Origin::Html),
             Tag::Other => return None,
         };
         if let Some(declaration) = scopes.resolve(object, element.range.start + 1) {
@@ -301,12 +314,22 @@ impl<'a> Document<'a> {
         Some(Origin::External {
             name: member.map_or_else(|| object.into(), |name| format!("{object}.{name}")),
             module: module.into(),
+            own: self.catalog.project.find(&self.model.file, module, name),
         })
     }
 
     fn component(&self, origin: &Origin) -> Option<&'a Component> {
         match origin {
             Origin::Catalog(index) => self.catalog.components.get(*index),
+            Origin::Html(index) => self.catalog.html.tags.get(*index),
+            _ => None,
+        }
+    }
+
+    /// The component of the app that a layer is an instance of.
+    fn own(&self, origin: &Origin) -> Option<&'a ProjectComponent> {
+        match origin {
+            Origin::External { own, .. } => self.catalog.project.components.get((*own)?),
             _ => None,
         }
     }
@@ -314,12 +337,20 @@ impl<'a> Document<'a> {
     fn specs<'d>(&'d self, element: &'d Element, origin: &Origin) -> Specs<'d> {
         let mut specs: Specs = match origin {
             Origin::Fragment => return Vec::new(),
-            Origin::Catalog(_) => {
+            Origin::Catalog(_) | Origin::Html(_) => {
                 let fields = self.component(origin).map(|c| c.fields.as_slice());
                 let fields = fields.unwrap_or_default().iter();
-                return fields.map(|f| (f.name.as_str(), &f.spec)).collect();
+                let fields = fields.map(|f| (f.name.as_str(), &f.spec)).collect();
+                if matches!(origin, Origin::Catalog(_)) {
+                    return fields;
+                }
+                fields
             }
-            Origin::External { .. } => Vec::new(),
+            Origin::External { .. } => {
+                let own = self.own(origin).map(|c| c.component.fields.as_slice());
+                let fields = own.unwrap_or_default().iter();
+                fields.map(|f| (f.name.as_str(), &f.spec)).collect()
+            }
             Origin::Local(index) => {
                 let members = match &self.parsed.declarations[*index].props {
                     Some(Props::Members(members)) => Some(members),
@@ -371,6 +402,7 @@ impl<'a> Document<'a> {
         let element = &self.parsed.elements[index];
         let start = element.range.start;
         let component = self.component(origin);
+        let own = self.own(origin).map(|c| &c.component);
         let is_fragment = matches!(origin, Origin::Fragment);
         let spread = element.has_spread();
         let shared = scopes.shared_at(start);
@@ -400,7 +432,7 @@ impl<'a> Document<'a> {
         };
         let content = match component {
             Some(component) => component.text.then_some(!component.open),
-            None => (!is_fragment).then_some(false),
+            None => (!is_fragment).then_some(own.is_some_and(|c| c.text && !c.container)),
         };
         let content = content.map(|only| {
             let is_layer = |range: Range| {
@@ -426,7 +458,7 @@ impl<'a> Document<'a> {
                     field.locked = Some("Duplicate attribute".into());
                     field.line = Some(self.lines.at(second.start));
                 }
-                if component.is_none() {
+                if component.is_none_or(|c| c.fields.iter().all(|f| f.name != name)) {
                     field.kind = Some(spec.kind);
                     field.options.clone_from(&spec.options);
                     field.signed = spec.signed;
@@ -452,7 +484,11 @@ impl<'a> Document<'a> {
         let is_removable = place.is_none() && self.branch(element).is_some();
         let container = match component {
             Some(component) => component.container,
-            None => is_fragment || element.elements().next().is_some(),
+            None => {
+                is_fragment
+                    || own.is_some_and(|c| c.container)
+                    || element.elements().next().is_some()
+            }
         } && !(element.attributes.iter())
             .any(|a| a.name().is_none_or(|name| name == "children"));
         let is_list = (self.parents[index])
@@ -464,7 +500,9 @@ impl<'a> Document<'a> {
                 Origin::Fragment => "Fragment".into(),
                 Origin::External { name, .. } => name.clone(),
                 Origin::Local(index) => self.parsed.declarations[*index].name.clone(),
-                Origin::Catalog(_) => component.map(|c| c.name.clone()).unwrap_or_default(),
+                Origin::Catalog(_) | Origin::Html(_) => {
+                    component.map(|c| c.name.clone()).unwrap_or_default()
+                }
             },
             line,
             start: units.at(start),
@@ -494,6 +532,8 @@ impl<'a> Document<'a> {
             definition: None,
             external: false,
             module: None,
+            project: None,
+            html: matches!(origin, Origin::Html(_)),
             fragment: is_fragment,
             fields,
         };
@@ -509,8 +549,9 @@ impl<'a> Document<'a> {
             Origin::External { module, .. } => {
                 layer.external = true;
                 layer.module = Some(module.clone());
+                layer.project = self.own(origin).map(|c| c.id.clone());
             }
-            Origin::Catalog(_) | Origin::Fragment => {}
+            Origin::Catalog(_) | Origin::Html(_) | Origin::Fragment => {}
         }
         if !(fixed && is_direct) {
             layer.placement = if let Some(shared) = shared {
@@ -616,7 +657,8 @@ impl<'a> Document<'a> {
         if let Some(structure) = self.structure(spec, value.as_ref()) {
             property.parts = Some(structure.parts());
             property.source = Some(structure.range.of(&self.source).into());
-            property.single = matches!(structure.literal, crate::parse::Literal::Object(_));
+            property.single = spec.kind == Kind::Breakpoints
+                && matches!(structure.literal, crate::parse::Literal::Object(_));
             return property;
         }
         property.value = match value {
@@ -712,7 +754,8 @@ impl<'a> Document<'a> {
         if edited.source == self.source {
             return Ok((edited, None));
         }
-        let read = |source: String| Document::with_width(source, "", self.catalog, self.width);
+        let read =
+            |source: String| Document::new(source, &self.model.file, self.catalog, self.width);
         let mut after = read(edited.source.clone());
         if after.parsed.broken || (edited.touched.is_empty() && edited.fresh.is_none()) {
             return Ok((edited, Some(after)));
@@ -840,6 +883,16 @@ impl<'a> Document<'a> {
                 let renamed = rename_ids(&self.ids, slot.range);
                 let edited = self.edited(Some(copy(&self.source, slot.range, &renamed)));
                 Ok(edited.touching(vec![parent.range.start]))
+            }
+            Action::Renumber { id } => {
+                let own = self.element(self.position(id)?).range;
+                let holds = |e: &&Element| e.range.start <= own.start && own.end <= e.range.end;
+                // From the inside out.
+                let around: Vec<Range> = (self.parsed.elements.iter().filter(holds))
+                    .map(|e| e.range)
+                    .rev()
+                    .collect();
+                Ok(Edited::new(&self.source, renumber_ids(&self.ids, &around)))
             }
             Action::Remove { id, scope } => {
                 let layer = self.single(id, *scope)?;
@@ -984,6 +1037,13 @@ impl<'a> Document<'a> {
         scope: Option<LayerScope>,
     ) -> Result<Edited, EditError> {
         let target = self.target(id, name, scope)?;
+        if let ([Step::Name(step)], None, Kind::Style) = (path, target.attribute, target.spec.kind)
+        {
+            let style = Value::Record(Members(vec![(step.clone(), value.clone())]));
+            let style = normal(target.spec, &style);
+            check(target.spec, &style, self.catalog)?;
+            return Ok(self.attribute(&target, name, &style));
+        }
         if !path.is_empty() {
             let structure = target.structure.ok_or(EditError::InvalidPath)?;
             return Ok(self.inside(target.element, structure.set(path, value)?));
@@ -1040,7 +1100,16 @@ impl<'a> Document<'a> {
         let target = self.target(id, name, scope)?;
         if !path.is_empty() {
             let structure = target.structure.ok_or(EditError::InvalidPath)?;
-            return Ok(self.inside(target.element, structure.unset(path)?));
+            let change = structure.unset(path)?;
+            // An empty style says nothing.
+            if let Some(attribute) = target.attribute
+                && change.is_some()
+                && target.spec.kind == Kind::Style
+                && structure.parts().len() == 1
+            {
+                return Ok(self.without(target.element, attribute.range()));
+            }
+            return Ok(self.inside(target.element, change));
         }
         if target.spec.required || target.is_content {
             return Err(EditError::RequiredProperty);
@@ -1146,7 +1215,6 @@ impl<'a> Document<'a> {
         if self.parsed.names.contains(name) {
             return Err(EditError::NameConflict(name.into()));
         }
-        self.extendable().ok_or(EditError::MissingImport)?;
         Ok((name.into(), true))
     }
 
@@ -1157,8 +1225,75 @@ impl<'a> Document<'a> {
 
     /// The change that imports components.
     fn import(&self, names: &[&str]) -> Option<Change> {
-        let import = self.extendable().filter(|_| !names.is_empty())?;
+        if names.is_empty() {
+            return None;
+        }
+        let Some(import) = self.extendable() else {
+            let clause = format!("{{ {} }}", names.join(", "));
+            return Some(self.new_import(&clause, &self.catalog.module));
+        };
         extend_import_by(&self.source, import, names, self.width)
+    }
+
+    fn new_import(&self, clause: &str, module: &str) -> Change {
+        let ImportPlace { at, after } = self.parsed.import_place;
+        let newline = newline(&self.source);
+        let text = match after {
+            Some((quote, end)) => {
+                format!("{newline}import {clause} from {quote}{module}{quote}{end}")
+            }
+            None if at == 0 => format!("import {clause} from \"{module}\";{newline}"),
+            None => format!("{newline}import {clause} from \"{module}\";"),
+        };
+        Change::insert(at, text)
+    }
+
+    /// The name of a component of the app at `at`, and the import it may need.
+    fn reference_own(&self, own: usize, at: usize) -> (String, Option<Change>) {
+        let project = &self.catalog.project;
+        let component = &project.components[own];
+        let (name, export) = (&component.component.name, &component.export);
+        let file = &self.model.file;
+        let is_it = |module: &str, name: &str| project.find(file, module, name) == Some(own);
+        let scopes = Scopes::new(&self.parsed);
+        for (local, module, name) in &self.parsed.bindings {
+            if scopes.is_declared(local, at) {
+                continue;
+            }
+            if is_it(module, name) {
+                return (local.into(), None);
+            }
+            if name == "*" && is_it(module, export) {
+                return (format!("{local}.{export}"), None);
+            }
+        }
+        let mut tag = name.clone();
+        let mut number = 2;
+        while self.parsed.names.contains(&tag) {
+            tag = format!("{name}{number}");
+            number += 1;
+        }
+        let named = if tag == *export {
+            tag.clone()
+        } else {
+            format!("{export} as {tag}")
+        };
+        let is_default = export == "default";
+        let same = (self.parsed.imports.iter())
+            .find(|i| !is_default && !i.names.is_empty() && is_it(&i.module, export));
+        if let Some(same) = same {
+            let import = extend_import_by(&self.source, same, &[&named], self.width);
+            return (tag, import);
+        }
+        let used: Vec<&str> = self.parsed.modules.iter().map(String::as_str).collect();
+        let module = project.specifier_of(file, &component.from, &used);
+        let clause = if is_default {
+            tag.clone()
+        } else {
+            format!("{{ {named} }}")
+        };
+        let import = self.new_import(&clause, &module);
+        (tag, Some(import))
     }
 
     /// The code of a preset, the tag in it and the import it may need.
@@ -1179,7 +1314,8 @@ impl<'a> Document<'a> {
     /// The catalog name of a layer. The name of any other component means nothing to the catalog.
     fn known(&self, layer: usize) -> Option<&str> {
         let layer = &self.model.layers[layer];
-        (!layer.local && !layer.external && !layer.fragment).then_some(layer.name.as_str())
+        let is_known = !layer.html && !layer.local && !layer.external && !layer.fragment;
+        is_known.then_some(layer.name.as_str())
     }
 
     /// The catalog name of the layer around the children of an element. A fragment holds what the
@@ -1223,6 +1359,19 @@ impl<'a> Document<'a> {
     ) -> Result<Edited, EditError> {
         let position = self.container(id, scope)?;
         let element = self.element(position);
+        let project = &self.catalog.project.components;
+        let own = project.iter().enumerate();
+        if let Some((own, template)) = own.filter_map(|(i, c)| Some((i, c.template(name)?))).next()
+        {
+            let parent = &self.model.layers[position].name;
+            if (project[own].parents.as_ref()).is_some_and(|p| !p.contains(parent)) {
+                return Err(EditError::UnavailableComponent);
+            }
+            let target = self.placement(element, index)?;
+            let (tag, import) = self.reference_own(own, element.range.start);
+            let code = template.replace("{tag}", &tag);
+            return Ok(self.put(element, &target, &code, Vec::from_iter(import)));
+        }
         // Snippets are selected by name, never supplied as code by the client.
         let preset = self
             .catalog
@@ -1669,7 +1818,7 @@ impl Units {
 pub struct Lines(Vec<usize>);
 
 impl Lines {
-    fn new(source: &str) -> Self {
+    pub fn new(source: &str) -> Self {
         let ends = source.char_indices().filter_map(|(at, c)| {
             let end = at + c.len_utf8();
             match c {
@@ -1726,7 +1875,8 @@ impl Tracker {
             | Action::Retag { id, .. }
             | Action::Paste { id, .. }
             | Action::Duplicate { id, .. }
-            | Action::Remove { id, .. } => *id = self.current(id)?,
+            | Action::Remove { id, .. }
+            | Action::Renumber { id } => *id = self.current(id)?,
             Action::Move { id, to, .. } | Action::Reparent { id, parent: to, .. } => {
                 *id = self.current(id)?;
                 *to = self.current(to)?;

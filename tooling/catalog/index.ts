@@ -12,6 +12,14 @@ export type {
   EventBinding,
   Slot,
 } from "./component";
+export { htmlInfo, styleFields, type HtmlInfo } from "./html";
+export {
+  moduleOf,
+  noProject,
+  specifierOf,
+  type Project,
+  type ProjectComponent,
+} from "./project";
 export type { CssSyntax, Field, PropField, RichField } from "./fields";
 export type { Problem, ScreenNode } from "./nesting";
 export { presets, type PaletteItem } from "./palette";

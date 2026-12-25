@@ -1,9 +1,28 @@
 import { themeTokens } from "@lesomnus/nox";
+import { instancesIn, ROOTS } from "./instances";
 import type { Box, Look, Measured, Page, Snapshot } from "./protocol";
 
 const px = (value: string) => parseFloat(value) || 0;
 export function boxOf(node: Element): Box {
   const { x, y, width, height } = node.getBoundingClientRect();
+  return { x, y, width, height };
+}
+
+/** The area of two boxes. One without a size does not count. */
+function around(a: Box, b: Box): Box {
+  if (!a.width && !a.height) return b;
+  const [x, y] = [Math.min(a.x, b.x), Math.min(a.y, b.y)];
+  return {
+    x,
+    y,
+    width: Math.max(a.x + a.width, b.x + b.width) - x,
+    height: Math.max(a.y + a.height, b.y + b.height) - y,
+  };
+}
+function spotOf(text: Text): Box {
+  const range = document.createRange();
+  range.selectNodeContents(text);
+  const { x, y, width, height } = range.getBoundingClientRect();
   return { x, y, width, height };
 }
 
@@ -60,7 +79,15 @@ function lookOf(style: CSSStyleDeclaration, whole: boolean, text: boolean) {
 }
 
 /** What does not change when an element only moves. The same object as long as nothing did. */
-type Known = { id?: string; look: Look; texts?: string[]; empty: boolean };
+type Known = {
+  id?: string;
+  look: Look;
+  texts?: string[];
+  /** The texts are only a part of what the element shows. */
+  spots?: boolean;
+  empty: boolean;
+  instance?: true;
+};
 /** The look is the slow part of a measurement, so it is kept until something may change it. */
 let read = new WeakMap<Element, Known>();
 const looks = new Map<string, Look>();
@@ -77,7 +104,7 @@ function shared(look: Look) {
 function readElement(node: Element): Known {
   const id = node.getAttribute("data-nox-node") ?? undefined;
   // Children of layers and their parents take part in layouts that Studio changes.
-  let whole = !!id;
+  let whole = !!id || node.hasAttribute(ROOTS);
   const texts: string[] = [];
   for (let child = node.firstChild; child; child = child.nextSibling)
     if (child instanceof Text) {
@@ -91,6 +118,7 @@ function readElement(node: Element): Known {
     ...(id && { id }),
     look: shared(lookOf(style, whole, texts.length > 0 || !!id)),
     ...(texts.length && { texts }),
+    ...(texts.length && node.childNodes.length > 1 && { spots: true }),
     empty: !node.firstChild,
   };
 }
@@ -98,6 +126,8 @@ const alike = (a: Known, b: Known) =>
   a.look === b.look &&
   a.id === b.id &&
   a.empty === b.empty &&
+  a.spots === b.spots &&
+  a.instance === b.instance &&
   a.texts?.length === b.texts?.length &&
   !a.texts?.some((text, i) => text !== b.texts![i]);
 
@@ -107,7 +137,10 @@ export const forgetLook = (node: Node | null) =>
 /** The same for everything, such as after a change of the theme. */
 export const forgetLooks = () => void (read = new WeakMap());
 
-/** The last measurement: the elements in document order with what is known about each. */
+/**
+ * The last measurement: the elements in document order with what is known about each. A component
+ * of the app has an entry before the element it begins with.
+ */
 let elements: Element[] = [];
 let places = new Map<Element, number>();
 let parents: number[] = [];
@@ -129,6 +162,10 @@ function readPage(root: HTMLElement) {
     at.push(box.x, box.y, box.width, box.height);
     return nodes.push(node) - 1;
   };
+  const spots: Box[] = [];
+  const instances = instancesIn(root);
+  /** The measured instances by what they are and where they are. */
+  const drawn = new Map<object, Map<number, number>>();
   const visit = (node: Element, parent: number, flows: boolean) => {
     if (ignored.has(node.tagName)) return;
     const box = node.getBoundingClientRect();
@@ -150,7 +187,29 @@ function readPage(root: HTMLElement) {
       covered = true;
     flows &&= !fixed;
     if (flows && shown) content = Math.max(content, box.y + height);
+    for (const { id, key } of instances.get(node) ?? []) {
+      const places = drawn.get(key) ?? new Map<number, number>();
+      drawn.set(key, places);
+      const before = places.get(parent);
+      if (before !== undefined) {
+        if (shown) {
+          const [x, y, w, h] = at.slice(before * 4, before * 4 + 4);
+          const all = around({ x, y, width: w, height: h }, box);
+          at.splice(before * 4, 4, all.x, all.y, all.width, all.height);
+        }
+        parent = before;
+        continue;
+      }
+      const instance = { id, look, empty: false, instance: true } as const;
+      const place = add(node, parent, instance, box);
+      places.set(parent, place);
+      parent = place;
+    }
     const index = add(node, parent, own, box);
+    if (own.spots)
+      for (const child of node.childNodes)
+        if (child instanceof Text && child.data.trim())
+          spots.push(spotOf(child));
     if (node instanceof SVGElement) return;
     let child = node.firstElementChild;
     for (; child; child = child.nextElementSibling)
@@ -167,6 +226,7 @@ function readPage(root: HTMLElement) {
     nodes.some((node, i) => node !== elements[i]);
   if (moved) places = new Map(nodes.map((node, i) => [node, i]));
   elements = nodes;
+  for (const { x, y, width, height } of spots) at.push(x, y, width, height);
   boxes = Float64Array.from(at);
   const same =
     now.length === known.length &&
@@ -180,16 +240,20 @@ function readPage(root: HTMLElement) {
 }
 function describe(): Page {
   const order = new Map<Look, number>();
-  const nodes = known.map(({ id, look, texts, empty }, i): Measured => {
-    if (!order.has(look)) order.set(look, order.size);
-    return {
-      parent: parents[i],
-      ...(id && { id }),
-      look: order.get(look)!,
-      ...(texts && { texts }),
-      ...(empty && { empty }),
-    };
-  });
+  const nodes = known.map(
+    ({ id, look, texts, spots, empty, instance }, i): Measured => {
+      if (!order.has(look)) order.set(look, order.size);
+      return {
+        parent: parents[i],
+        ...(id && { id }),
+        look: order.get(look)!,
+        ...(texts && { texts }),
+        ...(spots && { spots: texts!.length }),
+        ...(instance && { instance }),
+        ...(empty && { empty }),
+      };
+    },
+  );
   return { nodes, looks: [...order.keys()] };
 }
 

@@ -7,6 +7,7 @@ import {
   copyInto,
   getSession,
   getState,
+  isRemovable,
   nameIn,
   notify,
   removeLayers,
@@ -43,7 +44,7 @@ export function copySelection() {
 }
 export function cutSelection() {
   const ids = outermost(getState().model.layers, getState().selection);
-  if (!ids.length || !areLoose(ids)) return;
+  if (!ids.length || !areLoose(ids, isRemovable)) return;
   if (hasCode(textOf(ids)))
     return void notify(
       "This layer uses code of the screen. Drag it, or copy and paste it, to keep that.",

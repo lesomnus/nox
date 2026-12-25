@@ -42,11 +42,11 @@ export async function stageStudio(directory) {
   );
   const manifest = {
     ...studio,
-    // One version for both, because the catalog describes exactly this Nox.
+    // One version for both. Studio explains at its start what another Nox lacks.
     version: nox.version,
     peerDependencies: {
       ...studio.peerDependencies,
-      [nox.name]: nox.version,
+      [nox.name]: `>=${nox.version.split(".")[0]}.0.0`,
       react: nox.peerDependencies.react,
       "react-dom": nox.peerDependencies["react-dom"],
       // Only the assistant needs these.
@@ -54,6 +54,8 @@ export async function stageStudio(directory) {
       "@modelcontextprotocol/client": dev["@modelcontextprotocol/client"],
     },
   };
+  // Reads the types of the app's components. The app may have TypeScript 7, which has no API.
+  manifest.dependencies = { typescript: dev.typescript };
   await writeFile(
     join(directory, "package.json"),
     JSON.stringify(manifest, null, 2) + "\n",

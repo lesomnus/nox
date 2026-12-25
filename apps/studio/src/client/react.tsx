@@ -59,6 +59,8 @@ type Props = {
   root: RefObject<HTMLElement | null>;
   /** Called with the version that is on the screen, which is not `screen` if that throws. */
   onShow?: (screen: RunningScreen) => void;
+  /** Renders the screen again when it is another object. See `giveProps`. */
+  props?: object;
 };
 type State = { screen: RunningScreen; failed: boolean };
 
@@ -105,7 +107,9 @@ export class ScreenBoundary extends Component<Props, State> {
   private last: string | undefined;
   /** The screen that threw inside a boundary of the app. */
   private broken: RunningScreen | undefined;
-  private running: { of: ComponentType; element: ReactElement } | undefined;
+  private running:
+    | { of: ComponentType; props: unknown; element: ReactElement }
+    | undefined;
 
   static getDerivedStateFromProps({ screen }: Props, state: State) {
     return screen === state.screen ? null : { screen, failed: false };
@@ -149,9 +153,11 @@ export class ScreenBoundary extends Component<Props, State> {
     if (!this.state.failed) {
       // React has rendered a new version of the same component when `screen` names it. The same
       // element keeps it from doing all of that again.
-      if (this.running?.of !== screen.component)
+      const { props } = this.props;
+      if (this.running?.of !== screen.component || this.running.props !== props)
         this.running = {
           of: screen.component,
+          props,
           element: (
             <Prepared screen={screen} onLeave={this.keep} onError={this.fail} />
           ),
