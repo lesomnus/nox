@@ -197,6 +197,41 @@ async function space(studio: Studio, page: Page) {
   return times;
 }
 
+/** How long it takes from a click on the canvas until the clicked layer is outlined. */
+async function selects(studio: Studio, page: Page) {
+  const times: number[] = [];
+  for (let i = 1; i <= 12; i++) {
+    const text = studio.screen().getByText(`Row ${i % 8}`, { exact: true });
+    const { x, y } = await studio.center(text);
+    await page.keyboard.down("ControlOrMeta");
+    await page.mouse.move(x, y);
+    const took = page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const row = () =>
+            document.querySelector('[role="treeitem"][aria-selected="true"]');
+          let before: Element | null;
+          let started = 0;
+          const look = () => {
+            const now = row();
+            if (now && now !== before) resolve(performance.now() - started);
+            else requestAnimationFrame(look);
+          };
+          const begin = () => {
+            before = row();
+            started = performance.now();
+            requestAnimationFrame(look);
+          };
+          addEventListener("pointerdown", begin, { capture: true, once: true });
+        }),
+    );
+    await page.mouse.click(x, y);
+    times.push(await took);
+    await page.keyboard.up("ControlOrMeta");
+  }
+  return times.slice(2);
+}
+
 /** How long Studio takes from Enter in a field until it is idle and shows the new version. */
 async function edits(studio: Studio, page: Page) {
   await studio.selectLayer(0);
@@ -277,6 +312,10 @@ test.describe("681 layers", () => {
     check("reorder", await reorder(studio, page, "Row 1", "Row 9"));
     check("move", await move(studio, page));
     check("spacing", await space(studio, page));
+  });
+  test("a click selects soon", async ({ studio, page }, info) => {
+    const times = await selects(studio, page);
+    expect.soft(record(info, "681 layers, select", times)).toBeLessThan(1000);
   });
   test("an edit is done soon", async ({ studio, page }, info) => {
     const times = await edits(studio, page);
