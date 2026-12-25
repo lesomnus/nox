@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::engine_api::{DesignCommand, Diagnostic};
+use crate::engine_api::{self, DesignCommand, Diagnostic};
 use crate::error::Failure;
 
 #[derive(Debug, Deserialize)]
@@ -206,8 +206,13 @@ pub struct LeaseReclaim {
 #[serde(rename_all = "lowercase")]
 pub enum Operation {
     Set,
+    Unset,
     Insert,
     Move,
+    Reparent,
+    Wrap,
+    Duplicate,
+    Remove,
 }
 
 #[derive(Debug, Deserialize)]
@@ -237,7 +242,7 @@ pub struct Edit {
     pub document: String,
     /// The revision of the draft, before the request, that the node IDs refer to.
     pub revision: String,
-    #[serde(flatten)]
+    #[serde(flatten, deserialize_with = "engine_api::edit")]
     pub command: DesignCommand,
 }
 

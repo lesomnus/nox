@@ -63,11 +63,14 @@ impl Engine {
             let mut batch = Batch::new(source, scope, &self.catalog)?;
             for (at, command) in commands.iter().enumerate() {
                 index = at;
-                let given = match command {
-                    EditCommand::Design(command) => &command.revision,
-                    EditCommand::Code(command) => &command.revision,
+                let is_current = match command {
+                    EditCommand::Design(command) => is_current(command, &batch.revision),
+                    EditCommand::Code(command) => command
+                        .revision
+                        .as_ref()
+                        .is_none_or(|r| *r == batch.revision),
                 };
-                if given.as_ref().is_some_and(|r| *r != batch.revision) {
+                if !is_current {
                     return Err(EditError::StaleRevision.into());
                 }
             }
@@ -194,6 +197,15 @@ fn nodes(source: &str, catalog: &Catalog) -> Vec<(String, usize)> {
         .collect()
 }
 
+/// Whether a command and everything in it was made for this version.
+fn is_current(command: &Command, revision: &str) -> bool {
+    command.revision.as_ref().is_none_or(|r| r == revision)
+        && match &command.action {
+            Action::Batch { commands } => commands.iter().all(|c| is_current(c, revision)),
+            _ => true,
+        }
+}
+
 struct Batch<'a> {
     original: &'a str,
     original_syntax: Syntax,
@@ -234,6 +246,9 @@ impl<'a> Batch<'a> {
     }
 
     fn design(&mut self, command: &Command) -> Result<(), CodeError> {
+        if let Action::Batch { commands } = &command.action {
+            return commands.iter().try_for_each(|command| self.design(command));
+        }
         let action = self.tracker.translate(&command.action)?;
         let document = Document::new(&self.source, "", self.catalog);
         let step = document.perform(&action)?;
@@ -248,9 +263,11 @@ impl<'a> Batch<'a> {
         self.tracker.follow(document.remap(&step, &after));
         let difference = difference(&self.source, &step.source);
         self.bytes += match action {
-            // The import and the element are far apart.
-            Action::Insert { .. } => step.source.len().abs_diff(self.source.len()),
-            _ => difference.range.len() + difference.text.len(),
+            Action::Set { .. } | Action::Unset { .. } | Action::Move { .. } => {
+                difference.range.len() + difference.text.len()
+            }
+            // The import and the element, or the old and the new place, are far apart.
+            _ => step.bytes(),
         };
         self.steps.push(vec![difference]);
         self.source = step.source;
@@ -302,6 +319,7 @@ impl<'a> Batch<'a> {
         let action = Action::Insert {
             id: id.into(),
             name: String::new(),
+            index: None,
         };
         let Action::Insert { id, .. } = self.tracker.translate(&action)? else {
             return Err(EditError::UnknownNode.into());

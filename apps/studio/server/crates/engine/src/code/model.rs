@@ -223,7 +223,19 @@ impl<'de> Deserialize<'de> for EditCommand {
         let json = Json::deserialize(deserializer)?;
         let design = matches!(
             json.get("type").and_then(Json::as_str),
-            Some("set" | "insert" | "move" | "undo" | "redo")
+            Some(
+                "set"
+                    | "unset"
+                    | "insert"
+                    | "move"
+                    | "reparent"
+                    | "wrap"
+                    | "duplicate"
+                    | "remove"
+                    | "batch"
+                    | "undo"
+                    | "redo"
+            )
         );
         if design {
             serde_json::from_value(json).map(Self::Design)

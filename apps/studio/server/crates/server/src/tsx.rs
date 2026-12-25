@@ -7,7 +7,9 @@ use oxc::ast_visit::{Visit, walk};
 use oxc::parser::Parser;
 use oxc::span::{GetSpan, SourceType, Span};
 
-use crate::engine_api::{Batch, BatchError, DesignCommand, Diagnostic, EditError, Engine, Model};
+use crate::engine_api::{
+    Batch, BatchError, DesignCommand, Diagnostic, EditError, Engine, Model, leaves,
+};
 
 /// The attribute `preview` adds in front of all others.
 const MARK: &str = "data-nox-node";
@@ -59,10 +61,7 @@ impl Engine for TsxEngine {
 
     fn apply_batch(&self, source: &str, commands: &[DesignCommand]) -> Result<Batch, BatchError> {
         // The server has compared the revision already.
-        let commands: Vec<Command> = commands
-            .iter()
-            .map(|c| Command::from(nox_studio_engine::Action::from(c.clone())))
-            .collect();
+        let commands: Vec<Command> = commands.iter().map(|c| Command::from(c.clone())).collect();
         self.run(source, &commands).map_err(|refusal| BatchError {
             index: self.culprit(source, &commands),
             error: refused(refusal),
@@ -76,11 +75,21 @@ impl Engine for TsxEngine {
         if parsed.fatal_error || parsed.diagnostics.has_errors() {
             return Err(refused(Refusal::Syntax));
         }
-        let ids = match command {
-            // An insert may also extend the import from Nox. That is not a component.
-            DesignCommand::Set { id, .. } | DesignCommand::Insert { id, .. } => vec![id],
-            DesignCommand::Move { id, to } => vec![id, to],
-        };
+        let ids = leaves(command)
+            .into_iter()
+            .flat_map(|command| match command {
+                // An insert may also extend the import from Nox. That is not a component.
+                DesignCommand::Set { id, .. }
+                | DesignCommand::Unset { id, .. }
+                | DesignCommand::Insert { id, .. }
+                | DesignCommand::Wrap { id, .. }
+                | DesignCommand::Duplicate { id }
+                | DesignCommand::Remove { id } => vec![id],
+                DesignCommand::Move { id, to } | DesignCommand::Reparent { id, parent: to, .. } => {
+                    vec![id, to]
+                }
+                DesignCommand::Batch { .. } | DesignCommand::Undo | DesignCommand::Redo => vec![],
+            });
         let mut names = Vec::new();
         for id in ids {
             let mut marks = Marks {
@@ -234,16 +243,13 @@ mod tests {
                 continue;
             };
             object.shift_remove("revision");
-            let parsed = serde_json::from_value::<DesignCommand>(command.clone());
-            if matches!(command["type"].as_str(), Some("undo" | "redo")) {
+            let parsed = crate::engine_api::edit(command.clone());
+            if command.to_string().contains("\"undo\"") || command["type"] == "redo" {
                 assert!(parsed.is_err());
                 continue;
             }
             let parsed = parsed.unwrap_or_else(|e| panic!("{command}: {e}"));
             assert_eq!(serde_json::to_value(&parsed).unwrap(), command);
-            // The engine's own type has the same JSON.
-            let action = nox_studio_engine::Action::from(parsed);
-            assert_eq!(serde_json::to_value(action).unwrap(), command);
             seen += 1;
         }
         assert!(seen > 50, "{seen}");
@@ -320,6 +326,7 @@ export default () => <Stack><Text>6</Text></Stack>;
                 &DesignCommand::Insert {
                     id: id.into(),
                     name: "Text".into(),
+                    index: None,
                 },
             )
         };
@@ -345,6 +352,7 @@ function B() { return <div data-nox-node="n0" /> }"#;
         let edit = DesignCommand::Insert {
             id: "n0".into(),
             name: "Text".into(),
+            index: None,
         };
         assert!(engine.components(forged, &edit).is_err());
     }

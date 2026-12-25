@@ -71,7 +71,7 @@ impl Engine for TextEngine {
                 };
                 Ok(source[..at].to_owned() + &value + &source[at + id.len()..])
             }
-            DesignCommand::Insert { id, name } => {
+            DesignCommand::Insert { id, name, .. } => {
                 let end = locate(source, id)? + id.len();
                 Ok(source[..end].to_owned() + name + &source[end..])
             }
@@ -86,13 +86,17 @@ impl Engine for TextEngine {
                     + id
                     + &source[b + to.len()..])
             }
+            _ => Err(EditError::new("This engine only edits plain text.")),
         }
     }
 
     fn components(&self, source: &str, command: &DesignCommand) -> Result<Vec<String>, EditError> {
         let (DesignCommand::Set { id, .. }
         | DesignCommand::Insert { id, .. }
-        | DesignCommand::Move { id, .. }) = command;
+        | DesignCommand::Move { id, .. }) = command
+        else {
+            return Err(EditError::new("This engine only edits plain text."));
+        };
         let before = &source[..locate(source, id)?];
         let start = before
             .rfind("function ")
@@ -493,7 +497,9 @@ pub async fn begin(caller: &Client, actor: &Client, documents: &[&Document]) -> 
         "summary": "test task",
         "actor": actor.session,
         "targets": targets,
-        "operations": ["set", "insert", "move"],
+        "operations": [
+            "set", "unset", "insert", "move", "reparent", "wrap", "duplicate", "remove",
+        ],
         "leases": leases,
     });
     let result = caller.ok("task.begin", params).await;

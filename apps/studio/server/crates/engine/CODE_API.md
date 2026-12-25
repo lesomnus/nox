@@ -4,7 +4,7 @@ The engine edits TSX in three ways. All of them share one scope, one batch and o
 
 | API    | Commands                             | Use                                                                    |
 | ------ | ------------------------------------ | ---------------------------------------------------------------------- |
-| Design | `set`, `insert`, `move`              | Catalog properties and presets. See `Command` in `src/model.rs`.       |
+| Design | Every `Command` of the catalog       | Catalog properties, presets and structure. See `src/model.rs`.         |
 | Code   | The commands below                   | Functions, state, imports, and JSX with expressions, found in the AST  |
 | Source | `replace_range`, a Code command also | Replaces the exact bytes of a range that the engine issued to the task |
 

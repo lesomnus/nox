@@ -172,7 +172,7 @@ A task records what was asked, who works on it, and what it may change. It is al
   "approver": "s-1",
   "targets": [{ "document": "d-…", "components": ["ProfileCard"] }],
   "attached": ["d-…"],
-  "operations": ["set", "insert", "move"],
+  "operations": ["set", "unset", "insert", "move"],
   "state": "editing",
   "reason": null,
   "step": 0,
@@ -181,7 +181,7 @@ A task records what was asked, who works on it, and what it may change. It is al
 }
 ```
 
-**Begin.** Only a human session begins a task. It names the scope and passes the current lease of every target. Without `actor` it works on the task itself. With an AI session as `actor`, the leases move to that session in the same step, and the caller stays the `approver`. `components` limits a target to named top-level components; `null` or omitted means the whole file. A document can be in one open task at a time (`document_busy`).
+**Begin.** Only a human session begins a task. It names the scope and passes the current lease of every target. Without `actor` it works on the task itself. With an AI session as `actor`, the leases move to that session in the same step, and the caller stays the `approver`. `operations` lists the allowed command types: `set`, `unset`, `insert`, `move`, `reparent`, `wrap`, `duplicate` and `remove`. `components` limits a target to named top-level components; `null` or omitted means the whole file. A document can be in one open task at a time (`document_busy`).
 
 **Settle.** Delegating a document first ends the caller's own open tasks on it. `settle: "commit"`, the default, saves them without a separate preview. `"rollback"` discards them. If the commit fails, nothing is delegated.
 
@@ -211,13 +211,15 @@ The last three states are final; later requests fail with `task_closed`, whose `
 }
 ```
 
+The other types are listed in `tooling/catalog/index.ts`. A `batch` holds `commands` of any type and needs permission for each of them. They count towards the 200 edits of a request. Commands inside a batch have no `revision`. `undo` and `redo` are not edits.
+
 `revision` is the revision of the **draft** when the client prepared the request, which the node IDs refer to. All edits of a batch use the revision and IDs from before the batch. The engine follows nodes that move within it, and refuses if it cannot. A batch may span several files. The server checks each edit against the operations, targets, lease and revision, computes all of them, and only then replaces the drafts. A failure names the edit in `details.index` and leaves nothing behind. Each change adds 1 to `step`.
 
 `files[].nodes` lists what every node of the source before the batch is called afterwards: `{ "from": "n2", "to": "n1" }`, or `"to": null` if it is gone. Nodes that are not listed were inserted. A client uses it to keep a selection.
 
 **Dragging and scrubbing.** With `fromBase: true` the edits start again from the content the task began with, and replace what the task did to their documents so far. Their `revision` and node IDs are those of that content, so a client can send the current position of a drag without knowing the drafts in between. The history entry then lists only the last commands.
 
-**Refusals.** `edit_rejected` has the engine's reason in `details.reason`: `syntax`, `unknown_node`, `stale_node`, `unknown_property`, `locked_property`, `invalid_value`, `not_container`, `unavailable_component`, `name_conflict`, `missing_import` or `not_siblings`.
+**Refusals.** `edit_rejected` has the engine's reason in `details.reason`: `syntax`, `unknown_node`, `stale_node`, `unknown_property`, `locked_property`, `required_property`, `invalid_value`, `invalid_index`, `not_container`, `not_child`, `shared_node`, `own_descendant`, `different_scope`, `unavailable_component`, `name_conflict`, `missing_import` or `not_siblings`.
 
 **Commit.** The commit names the `step` that was previewed, so nothing is saved that was not shown. Any session may call `task.preview` to look at a draft; only the actor's call changes the state. When a task of an AI session ends for any reason, its leases return as described above.
 

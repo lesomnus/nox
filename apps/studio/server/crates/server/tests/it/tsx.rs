@@ -279,3 +279,158 @@ async fn reports_reach_everyone_until_the_content_changes() {
         "revision_conflict"
     );
 }
+
+const PAIR: &str = r#"import { Stack, Text } from "@lesomnus/nox";
+
+export default function Pair() {
+  return (
+    <Stack gap={8}>
+      <Stack width={100}>
+        <Text>한 🎨</Text>
+      </Stack>
+      <Text>둘</Text>
+    </Stack>
+  );
+}
+"#;
+
+/// Applies the command to a fresh file, saves it, checks the undo, and returns the file and nodes.
+async fn once(command: Value) -> (String, Value) {
+    let server = Server::tsx(&[("pair.tsx", PAIR)]).await;
+    let human = server.client("human").await;
+    let pair = human.open("pair.tsx").await;
+    let task = begin(&human, &human, &[&pair]).await;
+    let applied = human
+        .ok(
+            "task.apply",
+            json!({ "task": task, "edit": edit(&pair, command) }),
+        )
+        .await;
+    assert_eq!(server.text("pair.tsx"), PAIR);
+    human.commit(&task).await;
+    let saved = server.text("pair.tsx");
+    let file = &applied["files"][0];
+    assert_eq!(file["source"], saved);
+    let lease = json!({ "document": pair.id, "token": human.acquire(&pair.id).await });
+    human.ok("history.undo", json!({ "leases": [lease] })).await;
+    assert_eq!(server.text("pair.tsx"), PAIR);
+    let nodes = file["nodes"].as_array().unwrap().iter();
+    let names = nodes.map(|n| (n["from"].as_str().unwrap().to_owned(), n["to"].clone()));
+    (saved, Value::Object(names.collect()))
+}
+
+#[tokio::test]
+async fn structural_commands_change_the_file_and_tell_where_nodes_went() {
+    let (saved, nodes) = once(json!({ "type": "unset", "id": "n0", "name": "gap" })).await;
+    assert_eq!(saved, PAIR.replace("<Stack gap={8}>", "<Stack>"));
+    assert_eq!(
+        nodes,
+        json!({ "n0": "n0", "n1": "n1", "n2": "n2", "n3": "n3" })
+    );
+
+    let insert = json!({ "type": "insert", "id": "n0", "name": "Text", "index": 1 });
+    let (saved, nodes) = once(insert).await;
+    let at = |part: &str| saved.find(part).unwrap();
+    assert!(at("</Stack>") < at("<Text>Text") && at("<Text>Text") < at("<Text>둘"));
+    assert_eq!(
+        nodes,
+        json!({ "n0": "n0", "n1": "n1", "n2": "n2", "n3": "n4" })
+    );
+
+    let (saved, nodes) = once(json!({ "type": "remove", "id": "n1" })).await;
+    let inner = "      <Stack width={100}>\n        <Text>한 🎨</Text>\n      </Stack>\n";
+    assert_eq!(saved, PAIR.replace(inner, ""));
+    assert_eq!(
+        nodes,
+        json!({ "n0": "n0", "n1": null, "n2": null, "n3": "n1" })
+    );
+
+    let (saved, nodes) = once(json!({ "type": "duplicate", "id": "n1" })).await;
+    assert_eq!(saved, PAIR.replace(inner, &inner.repeat(2)));
+    assert_eq!(
+        nodes,
+        json!({ "n0": "n0", "n1": "n1", "n2": "n2", "n3": "n5" })
+    );
+
+    let (saved, nodes) = once(json!({ "type": "wrap", "id": "n3", "name": "Box" })).await;
+    let boxed = "<Box padding={12}>\n        <Text>둘</Text>\n      </Box>";
+    let wrapped = PAIR
+        .replace("Stack, Text }", "Stack, Text, Box }")
+        .replace("<Text>둘</Text>", boxed);
+    assert_eq!(saved, wrapped);
+    assert_eq!(
+        nodes,
+        json!({ "n0": "n0", "n1": "n1", "n2": "n2", "n3": "n4" })
+    );
+
+    let reparent = json!({ "type": "reparent", "id": "n3", "parent": "n1", "index": 0 });
+    let (saved, nodes) = once(reparent).await;
+    let moved = PAIR.replace("      <Text>둘</Text>\n", "").replace(
+        "        <Text>한",
+        "        <Text>둘</Text>\n        <Text>한",
+    );
+    assert_eq!(saved, moved);
+    assert_eq!(
+        nodes,
+        json!({ "n0": "n0", "n1": "n1", "n2": "n3", "n3": "n2" })
+    );
+
+    let batch = json!({ "type": "batch", "commands": [
+        { "type": "remove", "id": "n1" },
+        { "type": "set", "id": "n3", "name": "variant", "value": "muted" },
+        { "type": "unset", "id": "n0", "name": "gap" },
+    ]});
+    let (saved, nodes) = once(batch).await;
+    let expected = PAIR
+        .replace(inner, "")
+        .replace("<Stack gap={8}>", "<Stack>")
+        .replace("<Text>둘", "<Text variant=\"muted\">둘");
+    assert_eq!(saved, expected);
+    assert_eq!(nodes["n3"], "n1");
+}
+
+#[tokio::test]
+async fn a_batch_needs_permission_for_each_of_its_commands() {
+    let server = Server::tsx(&[("pair.tsx", PAIR)]).await;
+    let human = server.client("human").await;
+    let pair = human.open("pair.tsx").await;
+    let lease = json!({ "document": pair.id, "token": human.acquire(&pair.id).await });
+    let begun = human
+        .ok(
+            "task.begin",
+            json!({
+                "summary": "값만",
+                "targets": [{ "document": pair.id }],
+                "operations": ["set"],
+                "leases": [lease],
+            }),
+        )
+        .await;
+    let apply =
+        |command: Value| json!({ "task": begun["task"]["id"], "edit": edit(&pair, command) });
+    let set = json!({ "type": "set", "id": "n0", "name": "gap", "value": 1 });
+    let nested = |inner: Value| {
+        let inner = json!({ "type": "batch", "commands": [inner] });
+        json!({ "type": "batch", "commands": [set, inner] })
+    };
+    let hidden = nested(json!({ "type": "remove", "id": "n1" }));
+    let reply = human.call("task.apply", apply(hidden)).await;
+    assert_eq!(reply["error"]["code"], "operation_denied");
+    assert_eq!(reply["error"]["details"]["operation"], "remove");
+    for malformed in [
+        nested(json!({ "type": "undo" })),
+        json!({ "type": "batch", "commands": [] }),
+        nested(json!({ "type": "remove", "id": "n1", "revision": pair.revision })),
+    ] {
+        assert_eq!(
+            human.err("task.apply", apply(malformed)).await,
+            "invalid_request"
+        );
+    }
+    let many = json!({ "type": "batch", "commands": vec![set.clone(); 201] });
+    assert_eq!(
+        human.err("task.apply", apply(many)).await,
+        "invalid_request"
+    );
+    human.ok("task.apply", apply(nested(set.clone()))).await;
+}

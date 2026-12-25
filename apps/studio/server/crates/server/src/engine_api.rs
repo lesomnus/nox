@@ -6,43 +6,45 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use nox_studio_engine::Action;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, de::Error};
 
-pub use nox_studio_engine::{Layer, Model, NodeRemap, Property, Value as Scalar};
+/// One catalog edit. Node `id`s are the ones `inspect` assigned to the source being edited.
+pub use nox_studio_engine::Action as DesignCommand;
+pub use nox_studio_engine::{Command, Layer, Model, NodeRemap, Property, Value as Scalar};
 
 use crate::error::{Code, Failure, Outcome};
 
-/// One catalog edit. Node `id`s are the ones `inspect` assigned to the source being edited.
-///
-/// Unlike [`Action`] it has no `undo` and `redo`: history is an operation of the server, so a
-/// task that contains one is malformed.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "lowercase")]
-pub enum DesignCommand {
-    Set {
-        id: String,
-        name: String,
-        value: Scalar,
-    },
-    Insert {
-        id: String,
-        name: String,
-    },
-    Move {
-        id: String,
-        to: String,
-    },
+/// The commands inside a command, which is one unless it is a batch.
+pub fn leaves(command: &DesignCommand) -> Vec<&DesignCommand> {
+    match command {
+        DesignCommand::Batch { commands } => {
+            commands.iter().flat_map(|c| leaves(&c.action)).collect()
+        }
+        command => vec![command],
+    }
 }
 
-impl From<DesignCommand> for Action {
-    fn from(command: DesignCommand) -> Self {
+/// Reads an edit. History is an operation of the server, so a task that contains `undo` or
+/// `redo` is malformed, and so is a revision inside a batch, since the edit around it has one.
+pub(crate) fn edit<'de, D: Deserializer<'de>>(deserializer: D) -> Result<DesignCommand, D::Error> {
+    fn check(command: &DesignCommand) -> Result<(), &'static str> {
         match command {
-            DesignCommand::Set { id, name, value } => Action::Set { id, name, value },
-            DesignCommand::Insert { id, name } => Action::Insert { id, name },
-            DesignCommand::Move { id, to } => Action::Move { id, to },
+            DesignCommand::Undo | DesignCommand::Redo => Err("History is not an edit."),
+            DesignCommand::Batch { commands } if commands.is_empty() => {
+                Err("A batch needs a command.")
+            }
+            DesignCommand::Batch { commands } => commands.iter().try_for_each(|c| {
+                if c.revision.is_some() {
+                    return Err("Only the edit around a batch has a revision.");
+                }
+                check(&c.action)
+            }),
+            _ => Ok(()),
         }
     }
+    let command = DesignCommand::deserialize(deserializer)?;
+    check(&command).map_err(D::Error::custom)?;
+    Ok(command)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -116,7 +118,10 @@ pub trait Engine: Send + Sync {
                 self.apply(&text, command)
             };
             text = result.map_err(|error| BatchError { index, error })?;
-            renumbered |= !matches!(command, DesignCommand::Set { .. });
+            renumbered |= !matches!(
+                command,
+                DesignCommand::Set { .. } | DesignCommand::Unset { .. }
+            );
         }
         Ok(Batch {
             source: text,

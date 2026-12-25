@@ -545,3 +545,43 @@ fn commands_and_scopes_survive_json() {
     assert!(serde_json::from_value::<EditCommand>(json!({ "type": "run" })).is_err());
     assert!(serde_json::from_value::<Scope>(json!({ "allow": { "exec": true } })).is_err());
 }
+
+#[test]
+fn every_design_command_can_join_a_batch() {
+    let source = "import { Stack, Text } from \"@lesomnus/nox\";\n\
+        export function Card() {\n  return (\n    <Stack gap={8}>\n      <Text>a</Text>\n      \
+        <Stack>\n        <Text>b</Text>\n      </Stack>\n    </Stack>\n  );\n}\n";
+    let scope: Scope = serde_json::from_value(json!({
+        "targets": ["file"], "allow": { "jsx": true, "logic": true }, "imports": ["*"],
+    }))
+    .unwrap();
+    let run = |commands: Json| {
+        let commands: Vec<EditCommand> = serde_json::from_value(commands).unwrap();
+        edit_batch(source, FILE, &scope, &commands)
+    };
+    let edited = run(json!([
+        { "type": "unset", "id": "n0", "name": "gap" },
+        { "type": "batch", "commands": [
+            { "type": "reparent", "id": "n1", "parent": "n2", "index": 0 },
+            { "type": "wrap", "id": "n3", "name": "Box" },
+        ]},
+        { "type": "set_attribute", "id": "n3", "name": "onClick", "code": "() => {}" },
+        { "type": "duplicate", "id": "n1" },
+        { "type": "remove", "id": "n1" },
+        { "type": "insert", "id": "n0", "name": "Text", "index": 0 },
+    ]))
+    .unwrap();
+    let expected = "import { Stack, Text, Box } from \"@lesomnus/nox\";\n\
+        export function Card() {\n  return (\n    <Stack>\n      <Text>Text</Text>\n      \
+        <Stack>\n        <Text>a</Text>\n        <Box padding={12}>\n          \
+        <Text onClick={() => {}}>b</Text>\n        </Box>\n      </Stack>\n    </Stack>\n  );\n}\n";
+    assert_eq!(edited.source, expected);
+    let to: Vec<_> = edited.nodes.iter().map(|n| n.to.as_deref()).collect();
+    assert_eq!(to, [Some("n0"), None, Some("n2"), Some("n5")]);
+    assert!(edited.summary.bytes_changed > 0);
+
+    let stale = json!([{ "type": "batch", "commands": [
+        { "type": "remove", "id": "n1", "revision": "old" },
+    ]}]);
+    assert_eq!(run(stale).unwrap_err().error.code(), "stale_revision");
+}

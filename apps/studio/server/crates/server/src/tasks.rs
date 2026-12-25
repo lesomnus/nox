@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::documents::{Change, check_size};
-use crate::engine_api::{DesignCommand, guarded};
+use crate::engine_api::{DesignCommand, guarded, leaves};
 use crate::error::{Code, Failure, Outcome};
 use crate::history::Entry;
 use crate::leases::grants;
@@ -209,12 +209,19 @@ impl Task {
     }
 }
 
-fn operation(command: &DesignCommand) -> Operation {
-    match command {
+/// What a command does, or none for one that is not an edit by itself.
+fn operation(command: &DesignCommand) -> Option<Operation> {
+    Some(match command {
         DesignCommand::Set { .. } => Operation::Set,
+        DesignCommand::Unset { .. } => Operation::Unset,
         DesignCommand::Insert { .. } => Operation::Insert,
         DesignCommand::Move { .. } => Operation::Move,
-    }
+        DesignCommand::Reparent { .. } => Operation::Reparent,
+        DesignCommand::Wrap { .. } => Operation::Wrap,
+        DesignCommand::Duplicate { .. } => Operation::Duplicate,
+        DesignCommand::Remove { .. } => Operation::Remove,
+        DesignCommand::Batch { .. } | DesignCommand::Undo | DesignCommand::Redo => return None,
+    })
 }
 
 fn invalid(message: &str) -> Failure {
@@ -411,13 +418,15 @@ impl Core {
     /// Checks one edit against the scope and the draft it was made for.
     fn permit(&self, task: &Task, edit: &Edit, from_base: bool) -> Outcome<()> {
         let details = json!({ "document": edit.document });
-        let operation = operation(&edit.command);
-        if !task.operations.contains(&operation) {
-            return Err(Failure::new(
-                Code::OperationDenied,
-                "The task does not allow this operation.",
-            )
-            .with(json!({ "operation": operation })));
+        for command in leaves(&edit.command) {
+            let operation = operation(command);
+            if !operation.is_some_and(|o| task.operations.contains(&o)) {
+                return Err(Failure::new(
+                    Code::OperationDenied,
+                    "The task does not allow this operation.",
+                )
+                .with(json!({ "operation": operation })));
+            }
         }
         let Some(components) = task.targets.get(&edit.document) else {
             return Err(
@@ -456,7 +465,8 @@ impl Core {
 
     /// Applies all edits or none. Every edit is checked and computed before a draft changes.
     pub(crate) fn batch(&mut self, caller: &Actor, params: TaskBatch) -> Outcome<Value> {
-        if params.edits.is_empty() || params.edits.len() > BATCH_LIMIT {
+        let count: usize = params.edits.iter().map(|e| leaves(&e.command).len()).sum();
+        if count == 0 || count > BATCH_LIMIT {
             return Err(invalid("A batch must have 1 to 200 edits."));
         }
         self.guard(caller, &params.task)?;

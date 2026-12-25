@@ -118,6 +118,16 @@ impl Edited {
         }
     }
 
+    /// Bytes removed plus bytes inserted. Siblings that change places count as neither.
+    pub fn bytes(&self) -> usize {
+        let changes = match &self.relocation {
+            Relocation::Changes(changes) => changes,
+            Relocation::Element { around, .. } => around,
+            Relocation::Subtrees(_) => return 0,
+        };
+        changes.iter().map(|c| c.range.len() + c.text.len()).sum()
+    }
+
     /// The new position of an element that starts at `at`, or none when the edit removed it.
     pub fn locate(&self, at: usize) -> Option<usize> {
         match &self.relocation {
