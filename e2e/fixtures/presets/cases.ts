@@ -102,6 +102,12 @@ export const cases: Record<string, string> = {
     use("AspectRatio") + use("Stack", use("Text", long) + use("Divider")),
   ),
 
+  headings: use("column", use("title") + use("heading") + use("Text", long)),
+  "fields in a row": use(
+    "row",
+    use("text-field", undefined, 'width="fill"') + use("Button"),
+  ),
+
   stack: use("Stack", block(40) + block(60)),
   box: use("Box", block(40)),
   grid: use(
@@ -136,7 +142,7 @@ export const cases: Record<string, string> = {
       use("Tabs") +
       use("PageSearch"),
   ),
-  form: use("Form", use("FormField") + use("text-field")),
+  form: use("Form", use("FormField") + use("text-field") + use("text-area")),
   status: use("column", use("Skeleton") + use("Progress")),
   // Shown, because nothing of a closed one has a place.
   dialog: use("Dialog").replace("open={false}", "open"),

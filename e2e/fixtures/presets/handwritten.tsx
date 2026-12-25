@@ -244,6 +244,38 @@ export const handwritten: Record<string, () => ReactNode> = {
     </Split>
   ),
 
+  headings: () => (
+    <div style={column}>
+      <h1
+        style={{
+          margin: 0,
+          font: "600 1.5em/1.2 var(--ui-font-sans)",
+          letterSpacing: "-0.03em",
+        }}
+      >
+        Title
+      </h1>
+      <h2
+        style={{
+          margin: 0,
+          font: "600 1.2em/1.25 var(--ui-font-sans)",
+          letterSpacing: "-0.025em",
+        }}
+      >
+        Heading
+      </h2>
+      <span>{long}</span>
+    </div>
+  ),
+  "fields in a row": () => (
+    <div style={row}>
+      <FormField label="Label" htmlFor="row" style={{ flex: 1, minWidth: 0 }}>
+        <input id="row" />
+      </FormField>
+      <Button type="button">Button</Button>
+    </div>
+  ),
+
   stack: () => (
     <div style={column}>
       <Block w={40} />
@@ -351,11 +383,14 @@ export const handwritten: Record<string, () => ReactNode> = {
   ),
   form: () => (
     <Form columns={2}>
-      <FormField label="Label">
-        <input aria-label="Label" />
+      <FormField label="Label" htmlFor="one">
+        <input id="one" />
       </FormField>
-      <FormField label="Label">
-        <input aria-label="Label" />
+      <FormField label="Label" htmlFor="two">
+        <input id="two" />
+      </FormField>
+      <FormField label="Label" htmlFor="three">
+        <textarea id="three" rows={3} />
       </FormField>
     </Form>
   ),
