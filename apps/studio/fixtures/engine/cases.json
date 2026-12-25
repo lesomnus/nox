@@ -11719,7 +11719,14 @@
               { "name": "level", "kind": "number", "signed": true },
               { "name": "open", "kind": "boolean" }
             ],
-            "template": "<{tag} title=\"Title\" />"
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
           },
           {
             "id": "/src/ui/tag#default",
@@ -11730,7 +11737,8 @@
             "text": true,
             "fields": [],
             "template": "<{tag}>Tag</{tag}>",
-            "parents": ["Stack", "Card"]
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
           },
           {
             "id": "@acme/ui#Badge",
@@ -11747,7 +11755,8 @@
                 "required": true
               }
             ],
-            "template": "<{tag} count={1} />"
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
           }
         ]
       }
@@ -11872,7 +11881,14 @@
               { "name": "level", "kind": "number", "signed": true },
               { "name": "open", "kind": "boolean" }
             ],
-            "template": "<{tag} title=\"Title\" />"
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
           },
           {
             "id": "/src/ui/tag#default",
@@ -11883,7 +11899,8 @@
             "text": true,
             "fields": [],
             "template": "<{tag}>Tag</{tag}>",
-            "parents": ["Stack", "Card"]
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
           },
           {
             "id": "@acme/ui#Badge",
@@ -11900,7 +11917,8 @@
                 "required": true
               }
             ],
-            "template": "<{tag} count={1} />"
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
           }
         ]
       }
@@ -11931,7 +11949,14 @@
               { "name": "level", "kind": "number", "signed": true },
               { "name": "open", "kind": "boolean" }
             ],
-            "template": "<{tag} title=\"Title\" />"
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
           },
           {
             "id": "/src/ui/tag#default",
@@ -11942,7 +11967,8 @@
             "text": true,
             "fields": [],
             "template": "<{tag}>Tag</{tag}>",
-            "parents": ["Stack", "Card"]
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
           },
           {
             "id": "@acme/ui#Badge",
@@ -11959,7 +11985,8 @@
                 "required": true
               }
             ],
-            "template": "<{tag} count={1} />"
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
           }
         ]
       }
@@ -11988,7 +12015,14 @@
               { "name": "level", "kind": "number", "signed": true },
               { "name": "open", "kind": "boolean" }
             ],
-            "template": "<{tag} title=\"Title\" />"
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
           },
           {
             "id": "/src/ui/tag#default",
@@ -11999,7 +12033,8 @@
             "text": true,
             "fields": [],
             "template": "<{tag}>Tag</{tag}>",
-            "parents": ["Stack", "Card"]
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
           },
           {
             "id": "@acme/ui#Badge",
@@ -12016,7 +12051,8 @@
                 "required": true
               }
             ],
-            "template": "<{tag} count={1} />"
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
           }
         ]
       }
@@ -12050,7 +12086,14 @@
               { "name": "level", "kind": "number", "signed": true },
               { "name": "open", "kind": "boolean" }
             ],
-            "template": "<{tag} title=\"Title\" />"
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
           },
           {
             "id": "/src/ui/tag#default",
@@ -12061,7 +12104,8 @@
             "text": true,
             "fields": [],
             "template": "<{tag}>Tag</{tag}>",
-            "parents": ["Stack", "Card"]
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
           },
           {
             "id": "@acme/ui#Badge",
@@ -12078,7 +12122,8 @@
                 "required": true
               }
             ],
-            "template": "<{tag} count={1} />"
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
           }
         ]
       }
@@ -12107,7 +12152,14 @@
               { "name": "level", "kind": "number", "signed": true },
               { "name": "open", "kind": "boolean" }
             ],
-            "template": "<{tag} title=\"Title\" />"
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
           },
           {
             "id": "/src/ui/tag#default",
@@ -12118,7 +12170,8 @@
             "text": true,
             "fields": [],
             "template": "<{tag}>Tag</{tag}>",
-            "parents": ["Stack", "Card"]
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
           },
           {
             "id": "@acme/ui#Badge",
@@ -12135,7 +12188,8 @@
                 "required": true
               }
             ],
-            "template": "<{tag} count={1} />"
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
           }
         ]
       }
@@ -12166,7 +12220,14 @@
               { "name": "level", "kind": "number", "signed": true },
               { "name": "open", "kind": "boolean" }
             ],
-            "template": "<{tag} title=\"Title\" />"
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
           },
           {
             "id": "/src/ui/tag#default",
@@ -12177,7 +12238,8 @@
             "text": true,
             "fields": [],
             "template": "<{tag}>Tag</{tag}>",
-            "parents": ["Stack", "Card"]
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
           },
           {
             "id": "@acme/ui#Badge",
@@ -12194,14 +12256,15 @@
                 "required": true
               }
             ],
-            "template": "<{tag} count={1} />"
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
           }
         ]
       }
     },
     "command": { "type": "insert", "id": "n0", "name": "/src/ui/tag#default" },
     "expect": {
-      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nimport Tag from \"../ui/tag\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag>Tag</Tag>\n  </Stack>\n);\n"
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nimport Tag from \"../ui/tag.js\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag>Tag</Tag>\n  </Stack>\n);\n"
     }
   },
   {
@@ -12225,7 +12288,14 @@
               { "name": "level", "kind": "number", "signed": true },
               { "name": "open", "kind": "boolean" }
             ],
-            "template": "<{tag} title=\"Title\" />"
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
           },
           {
             "id": "/src/ui/tag#default",
@@ -12236,7 +12306,8 @@
             "text": true,
             "fields": [],
             "template": "<{tag}>Tag</{tag}>",
-            "parents": ["Stack", "Card"]
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
           },
           {
             "id": "@acme/ui#Badge",
@@ -12253,7 +12324,8 @@
                 "required": true
               }
             ],
-            "template": "<{tag} count={1} />"
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
           }
         ]
       }
@@ -12284,7 +12356,14 @@
               { "name": "level", "kind": "number", "signed": true },
               { "name": "open", "kind": "boolean" }
             ],
-            "template": "<{tag} title=\"Title\" />"
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
           },
           {
             "id": "/src/ui/tag#default",
@@ -12295,7 +12374,8 @@
             "text": true,
             "fields": [],
             "template": "<{tag}>Tag</{tag}>",
-            "parents": ["Stack", "Card"]
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
           },
           {
             "id": "@acme/ui#Badge",
@@ -12312,14 +12392,15 @@
                 "required": true
               }
             ],
-            "template": "<{tag} count={1} />"
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
           }
         ]
       }
     },
     "command": { "type": "insert", "id": "x1", "name": "/src/ui/tag#default" },
     "expect": {
-      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nimport Tag from \"../ui/tag\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text<Tag>Tag</Tag></Card>\n  </Stack>\n);\n"
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nimport Tag from \"../ui/tag.js\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text<Tag>Tag</Tag></Card>\n  </Stack>\n);\n"
     }
   },
   {
@@ -12343,7 +12424,14 @@
               { "name": "level", "kind": "number", "signed": true },
               { "name": "open", "kind": "boolean" }
             ],
-            "template": "<{tag} title=\"Title\" />"
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
           },
           {
             "id": "/src/ui/tag#default",
@@ -12354,7 +12442,8 @@
             "text": true,
             "fields": [],
             "template": "<{tag}>Tag</{tag}>",
-            "parents": ["Stack", "Card"]
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
           },
           {
             "id": "@acme/ui#Badge",
@@ -12371,7 +12460,8 @@
                 "required": true
               }
             ],
-            "template": "<{tag} count={1} />"
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
           }
         ]
       }
@@ -12402,7 +12492,14 @@
               { "name": "level", "kind": "number", "signed": true },
               { "name": "open", "kind": "boolean" }
             ],
-            "template": "<{tag} title=\"Title\" />"
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
           },
           {
             "id": "/src/ui/tag#default",
@@ -12413,7 +12510,8 @@
             "text": true,
             "fields": [],
             "template": "<{tag}>Tag</{tag}>",
-            "parents": ["Stack", "Card"]
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
           },
           {
             "id": "@acme/ui#Badge",
@@ -12430,7 +12528,8 @@
                 "required": true
               }
             ],
-            "template": "<{tag} count={1} />"
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
           }
         ]
       }
@@ -12459,7 +12558,14 @@
               { "name": "level", "kind": "number", "signed": true },
               { "name": "open", "kind": "boolean" }
             ],
-            "template": "<{tag} title=\"Title\" />"
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
           },
           {
             "id": "/src/ui/tag#default",
@@ -12470,7 +12576,8 @@
             "text": true,
             "fields": [],
             "template": "<{tag}>Tag</{tag}>",
-            "parents": ["Stack", "Card"]
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
           },
           {
             "id": "@acme/ui#Badge",
@@ -12487,14 +12594,15 @@
                 "required": true
               }
             ],
-            "template": "<{tag} count={1} />"
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
           }
         ]
       }
     },
     "command": { "type": "insert", "id": "n0", "name": "/src/ui/tag#default" },
     "expect": {
-      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from '@/ui';\nimport Tag from '@/ui/tag';\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag>Tag</Tag>\n  </Stack>\n);\n"
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from '@/ui';\nimport Tag from '@/ui/tag.js';\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag>Tag</Tag>\n  </Stack>\n);\n"
     }
   },
   {
@@ -12518,7 +12626,14 @@
               { "name": "level", "kind": "number", "signed": true },
               { "name": "open", "kind": "boolean" }
             ],
-            "template": "<{tag} title=\"Title\" />"
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
           },
           {
             "id": "/src/ui/tag#default",
@@ -12529,7 +12644,8 @@
             "text": true,
             "fields": [],
             "template": "<{tag}>Tag</{tag}>",
-            "parents": ["Stack", "Card"]
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
           },
           {
             "id": "@acme/ui#Badge",
@@ -12546,14 +12662,15 @@
                 "required": true
               }
             ],
-            "template": "<{tag} count={1} />"
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
           }
         ]
       }
     },
     "command": { "type": "insert", "id": "n0", "name": "/src/ui/tag#default" },
     "expect": {
-      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"./index\";\nimport Tag from \"./tag\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag>Tag</Tag>\n  </Stack>\n);\n"
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"./index\";\nimport Tag from \"./tag.js\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag>Tag</Tag>\n  </Stack>\n);\n"
     }
   },
   {
@@ -12577,7 +12694,14 @@
               { "name": "level", "kind": "number", "signed": true },
               { "name": "open", "kind": "boolean" }
             ],
-            "template": "<{tag} title=\"Title\" />"
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
           },
           {
             "id": "/src/ui/tag#default",
@@ -12588,7 +12712,8 @@
             "text": true,
             "fields": [],
             "template": "<{tag}>Tag</{tag}>",
-            "parents": ["Stack", "Card"]
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
           },
           {
             "id": "@acme/ui#Badge",
@@ -12605,14 +12730,15 @@
                 "required": true
               }
             ],
-            "template": "<{tag} count={1} />"
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
           }
         ]
       }
     },
     "command": { "type": "insert", "id": "n0", "name": "/src/ui/tag#default" },
     "expect": {
-      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nimport Tag2 from \"../ui/tag\";\nconst Tag = 1;\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag2>Tag</Tag2>\n  </Stack>\n);\n"
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nimport Tag2 from \"../ui/tag.js\";\nconst Tag = 1;\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag2>Tag</Tag2>\n  </Stack>\n);\n"
     }
   },
   {
@@ -12636,7 +12762,14 @@
               { "name": "level", "kind": "number", "signed": true },
               { "name": "open", "kind": "boolean" }
             ],
-            "template": "<{tag} title=\"Title\" />"
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
           },
           {
             "id": "/src/ui/tag#default",
@@ -12647,7 +12780,8 @@
             "text": true,
             "fields": [],
             "template": "<{tag}>Tag</{tag}>",
-            "parents": ["Stack", "Card"]
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
           },
           {
             "id": "@acme/ui#Badge",
@@ -12664,7 +12798,8 @@
                 "required": true
               }
             ],
-            "template": "<{tag} count={1} />"
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
           }
         ]
       }
@@ -12695,7 +12830,14 @@
               { "name": "level", "kind": "number", "signed": true },
               { "name": "open", "kind": "boolean" }
             ],
-            "template": "<{tag} title=\"Title\" />"
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
           },
           {
             "id": "/src/ui/tag#default",
@@ -12706,7 +12848,8 @@
             "text": true,
             "fields": [],
             "template": "<{tag}>Tag</{tag}>",
-            "parents": ["Stack", "Card"]
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
           },
           {
             "id": "@acme/ui#Badge",
@@ -12723,7 +12866,8 @@
                 "required": true
               }
             ],
-            "template": "<{tag} count={1} />"
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
           }
         ]
       }
@@ -12754,7 +12898,14 @@
               { "name": "level", "kind": "number", "signed": true },
               { "name": "open", "kind": "boolean" }
             ],
-            "template": "<{tag} title=\"Title\" />"
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
           },
           {
             "id": "/src/ui/tag#default",
@@ -12765,7 +12916,8 @@
             "text": true,
             "fields": [],
             "template": "<{tag}>Tag</{tag}>",
-            "parents": ["Stack", "Card"]
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
           },
           {
             "id": "@acme/ui#Badge",
@@ -12782,7 +12934,8 @@
                 "required": true
               }
             ],
-            "template": "<{tag} count={1} />"
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
           }
         ]
       }
@@ -12813,7 +12966,14 @@
               { "name": "level", "kind": "number", "signed": true },
               { "name": "open", "kind": "boolean" }
             ],
-            "template": "<{tag} title=\"Title\" />"
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
           },
           {
             "id": "/src/ui/tag#default",
@@ -12824,7 +12984,8 @@
             "text": true,
             "fields": [],
             "template": "<{tag}>Tag</{tag}>",
-            "parents": ["Stack", "Card"]
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
           },
           {
             "id": "@acme/ui#Badge",
@@ -12841,7 +13002,8 @@
                 "required": true
               }
             ],
-            "template": "<{tag} count={1} />"
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
           }
         ]
       }
@@ -12922,6 +13084,78 @@
     "command": { "type": "insert", "id": "n0", "name": "Divider" },
     "expect": {
       "output": "import {\n  Button,\n  Stack,\n  Divider,\n} from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <Button type=\"button\" variant=\"solid\">Save</Button>\n    <Divider />\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "project: inserts a preset",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": {
+      "type": "insert",
+      "id": "n0",
+      "name": "/src/ui/card#Card:loud"
+    },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Card title=\"Loud\" tone=\"loud\">\n      <p>Text</p>\n    </Card>\n  </Stack>\n);\n"
     }
   }
 ]

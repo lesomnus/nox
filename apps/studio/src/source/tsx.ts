@@ -620,12 +620,7 @@ export function inspect(
     });
     if (same)
       return { tag, changes: [extendImport(source, same, [name], width)] };
-    const module = specifierOf(
-      project,
-      file,
-      item.modules[0],
-      all.map(moduleIn),
-    );
+    const module = specifierOf(project, file, item.from, all.map(moduleIn));
     const clause = single ? tag : `{ ${name} }`;
     return { tag, changes: [newImport(source, ast, clause, module)] };
   }
@@ -800,13 +795,15 @@ export function inspect(
       scope?: LayerScope,
     ): Edited {
       const info = container(id, scope);
-      const own = project.components.find((c) => c.id === name);
+      const preset = (c: ProjectComponent) =>
+        c.presets?.find((p) => p.id === name);
+      const own = project.components.find((c) => c.id === name || preset(c));
       if (own) {
         if (own.parents && !own.parents.includes(info.layer.name))
           throw unavailable();
         const target = place(source, info.node, slotsOf(info.node), index);
         const { tag, changes } = namedOwn(own, info.node);
-        const code = own.template.replaceAll("{tag}", tag);
+        const code = (preset(own) ?? own).template.replaceAll("{tag}", tag);
         return put(info.node, target, code, changes);
       }
       const item = paletteItem(name);

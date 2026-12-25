@@ -28,6 +28,7 @@ import {
   wrapCommands,
   type Place,
 } from "./arrange";
+import { ownItem } from "./app";
 import { sourceName } from "./html";
 import {
   layerBelow,
@@ -1087,7 +1088,13 @@ export const retagLayers = (given: readonly string[], name: string) =>
       { summary: `Change to ${name}` },
     ),
   );
-export const labelOfItem = (name: string) => paletteItem(name)?.label ?? name;
+export const labelOfItem = (name: string) => {
+  const own = ownItem(name);
+  const preset = own?.presets?.findIndex((p) => p.id === name) ?? -1;
+  return (
+    own?.presetLabels[preset] ?? own?.label ?? paletteItem(name)?.label ?? name
+  );
+};
 type Recent = { files: string[] };
 export const recentFiles = () => load<Recent>("recent").files ?? [];
 /** Open another TSX file of the workspace. The dev server reloads every Studio page then. */

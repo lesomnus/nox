@@ -22,14 +22,36 @@ pub struct ProjectComponent {
     pub component: Component,
     /// The exported name, or `default`.
     pub export: String,
-    /// The modules that export it, the best one to import first. Those of the app start with `/`,
-    /// from its root and without an extension. Others are names of packages.
+    /// The modules that export it. Those of the app start with `/`, from its root and without an
+    /// extension. Others are names of packages.
     pub modules: Vec<String>,
+    /// What a new import names, with the extension that the app writes: `/src/card.js`.
+    pub from: String,
     /// JSX with `{tag}` in place of its name in the file.
     pub template: String,
+    /// Other ways to insert it, by what an `insert` command names.
+    #[serde(default)]
+    pub presets: Vec<ProjectPreset>,
     /// The names of the layers it can be put into. Any container without them.
     #[serde(default)]
     pub parents: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct ProjectPreset {
+    pub id: String,
+    pub template: String,
+}
+
+impl ProjectComponent {
+    /// The template that an `insert` command names.
+    pub fn template(&self, name: &str) -> Option<&str> {
+        if self.id == name {
+            return Some(&self.template);
+        }
+        let preset = self.presets.iter().find(|p| p.id == name)?;
+        Some(&preset.template)
+    }
 }
 
 impl Project {

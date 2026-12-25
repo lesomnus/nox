@@ -1,4 +1,5 @@
 import { categories, palette } from "../../../../tooling/catalog";
+import { appInfo, appProject } from "../state/app";
 
 // Names a designer may look for that differ from the component name.
 const words: Record<string, string> = {
@@ -65,26 +66,63 @@ const words: Record<string, string> = {
   "nox.preset.split": "sidebar two columns responsive",
   "nox.preset.text-field": "input textbox textfield textinput entry email",
 };
-/** Everything the catalog can insert. Presets keep their id as their name. */
-export const items = [...palette]
-  .sort(
-    (a, b) => categories.indexOf(a.category) - categories.indexOf(b.category),
-  )
-  .map((item) => {
-    const plain = !item.id.startsWith("nox.preset.");
-    return {
-      ...item,
-      /** What an `insert` command calls it. */
-      name: plain ? item.component : item.id,
-      words: `${plain ? "" : item.component} ${words[plain ? item.component : item.id] ?? ""}`,
+export type Item = {
+  /** What an `insert` command calls it. */
+  name: string;
+  label: string;
+  component: string;
+  category: string;
+  description?: string;
+  words: string;
+  /** Why it cannot be inserted anywhere. */
+  problem?: string;
+};
+const catalogItems = () =>
+  [...palette]
+    .sort(
+      (a, b) => categories.indexOf(a.category) - categories.indexOf(b.category),
+    )
+    .map((item): Item => {
+      const plain = !item.id.startsWith("nox.preset.");
+      return {
+        ...item,
+        name: plain ? item.component : item.id,
+        words: `${plain ? "" : item.component} ${words[plain ? item.component : item.id] ?? ""}`,
+      };
+    });
+const appItems = () =>
+  appProject().components.flatMap((c): Item[] => {
+    if (c.hidden) return [];
+    const item = {
+      component: c.name,
+      category: c.group,
+      description: `${c.name} from ${c.modules[0].replace(/^\//, "")}`,
+      words: `${c.name} app own`,
+      problem: c.problem,
     };
+    return [
+      { ...item, name: c.id, label: c.label },
+      ...(c.presets ?? []).map((p, i) => ({
+        ...item,
+        name: p.id,
+        label: c.presetLabels[i],
+        problem: undefined,
+      })),
+    ];
   });
+let known: { app: unknown; items: Item[] } | undefined;
+/** Everything that can be inserted, what belongs to the app first. Presets have their id as name. */
+export const items = () => {
+  if (known?.app !== appInfo())
+    known = { app: appInfo(), items: [...appItems(), ...catalogItems()] };
+  return known.items;
+};
 /** What the query names, best first: by the start of a name, by another word for it, by a mention. */
 export const search = (query: string) => {
   const parts = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (!parts.length) return items;
+  if (!parts.length) return items();
   const all = parts.join(" ");
-  return items
+  return items()
     .flatMap((item) => {
       const label = item.label.toLowerCase();
       const names = `${label} ${item.component} ${item.words}`.toLowerCase();

@@ -8,12 +8,14 @@ import { connectStudio } from "./client";
 import { fetchVersion } from "./client/version";
 import { watchHistory } from "./history/lost";
 import "./panels/builtin";
+import { loadApp } from "./state/app";
 import { connect, showScreen } from "./state/store";
 import "./studio.css";
 
 // The screen itself runs in frames of another origin. This page only knows its layers and text.
 const root = createRoot(document.getElementById("root")!);
 try {
+  await loadApp();
   const { client, edit } = await connectStudio();
   connect(edit);
   showScreen((await fetchVersion()) ?? edit.getState());

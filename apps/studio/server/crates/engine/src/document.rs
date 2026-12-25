@@ -1279,7 +1279,7 @@ impl<'a> Document<'a> {
             return (tag, import);
         }
         let used: Vec<&str> = self.parsed.modules.iter().map(String::as_str).collect();
-        let module = project.specifier_of(file, &component.modules[0], &used);
+        let module = project.specifier_of(file, &component.from, &used);
         let clause = if is_default {
             tag.clone()
         } else {
@@ -1353,14 +1353,16 @@ impl<'a> Document<'a> {
         let position = self.container(id, scope)?;
         let element = self.element(position);
         let project = &self.catalog.project.components;
-        if let Some(own) = project.iter().position(|c| c.id == name) {
+        let own = project.iter().enumerate();
+        if let Some((own, template)) = own.filter_map(|(i, c)| Some((i, c.template(name)?))).next()
+        {
             let parent = &self.model.layers[position].name;
             if (project[own].parents.as_ref()).is_some_and(|p| !p.contains(parent)) {
                 return Err(EditError::UnavailableComponent);
             }
             let target = self.placement(element, index)?;
             let (tag, import) = self.reference_own(own, element.range.start);
-            let code = project[own].template.replace("{tag}", &tag);
+            let code = template.replace("{tag}", &tag);
             return Ok(self.put(element, &target, &code, Vec::from_iter(import)));
         }
         // Snippets are selected by name, never supplied as code by the client.

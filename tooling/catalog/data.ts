@@ -3,6 +3,7 @@ import { cssColors } from "./colors";
 import { htmlData } from "./html";
 import {
   available,
+  catalogVersion,
   componentNames,
   components,
   containers,
@@ -12,6 +13,7 @@ import {
 
 // The catalog as plain data for tools that cannot run TypeScript, such as the Rust engine.
 export const catalogData = () => ({
+  version: catalogVersion,
   module: "@lesomnus/nox",
   spacing,
   tokens: Object.fromEntries(

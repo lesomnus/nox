@@ -622,3 +622,56 @@
 .placement:hover {
   color: var(--ui-shade-237);
 }
+.classes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 6px;
+  background: var(--ui-shade-108);
+}
+.classes ul {
+  display: contents;
+}
+.classes li {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  border-radius: 4px;
+  background: var(--ui-shade-120);
+}
+.classes code {
+  overflow: hidden;
+  padding-left: 6px;
+  font: 11px/20px var(--ui-font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.classes button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 20px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-muted);
+}
+.classes button:hover {
+  color: inherit;
+}
+.classes input {
+  flex: 1;
+  min-width: 72px;
+  height: 20px;
+  padding: 0 4px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: 11px/20px var(--ui-font-mono);
+}
+.classes:focus-within {
+  outline: 1px solid var(--ui-focus-ring, var(--ui-accent));
+}

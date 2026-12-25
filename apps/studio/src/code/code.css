@@ -97,3 +97,7 @@
   flex: none;
   color: var(--ui-muted);
 }
+.issues [data-notice] {
+  padding: 4px 8px;
+  font: 12px/18px var(--ui-font-sans);
+}

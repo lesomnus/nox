@@ -25,6 +25,7 @@ import {
   whyFixed,
   withPending,
 } from "../state/store";
+import { ownOf } from "../state/app";
 import { isRun, runsOf } from "../state/runs";
 import { boxes, canBecome } from "../state/nesting";
 import { isMixed, mergeLayers } from "./merge";
@@ -191,6 +192,7 @@ function Properties({
   const fixed = chosen.find((l) => !isRemovable(l) && !l.scoped);
   const mixed = !several && runsOf(layer).length > 0;
   const locked = useStudio(isLocked);
+  const hiddenProps = chosen.flatMap((l) => ownOf(l)?.hiddenProps ?? []);
   return (
     <>
       <header className="inspector-title">
@@ -242,6 +244,7 @@ function Properties({
             (f) =>
               sectionOf(layer, f) === name &&
               f.name !== nameAttribute &&
+              !hiddenProps.includes(f.name) &&
               !isRun(f.name) &&
               !(mixed && f.name === "content"),
           );

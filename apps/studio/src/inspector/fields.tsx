@@ -36,6 +36,7 @@ import {
 } from "../state/store";
 import { attributeLine } from "../state/source";
 import { ContentField } from "./content";
+import { ClassesField, hasClasses } from "./classes";
 import { ColorField } from "./color-field";
 import { calculate } from "./math";
 import { BreakpointsField, TracksField } from "./responsive";
@@ -621,6 +622,7 @@ export function Field(props: FieldProps & { measured?: number }) {
   if (field.locked) return <LockedField {...props} />;
   if (field.kind === "breakpoints") return <BreakpointsField {...props} />;
   if (field.parts) return <TracksField {...props} />;
+  if (hasClasses(props)) return <ClassesField {...props} />;
   if (field.name === "content") return <ContentField {...props} />;
   switch (field.kind) {
     case "text":

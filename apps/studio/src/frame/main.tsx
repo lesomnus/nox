@@ -97,7 +97,18 @@ outlines.dataset.noxOverlay = "";
 /** An empty container without a size of its own cannot be seen, so give it one while designing. */
 function outline() {
   const containers = state?.design
-    ? screen.model.layers.filter((l) => l.container && !isInline(l))
+    ? screen.model.layers.filter(
+        // A style sheet decides about the size of an element with a class.
+        (l) =>
+          l.container &&
+          !isInline(l) &&
+          !(
+            l.html &&
+            l.fields.some(
+              (f) => f.name === "className" && (f.value || f.locked),
+            )
+          ),
+      )
     : [];
   const lacks = (layer: Layer, name: "width" | "height") => {
     const field = layer.fields.find((f) => f.name === name);

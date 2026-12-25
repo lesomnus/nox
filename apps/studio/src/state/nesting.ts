@@ -4,6 +4,7 @@ import {
   paletteItem,
   type Layer,
 } from "../../../../tooling/catalog";
+import { ownItem } from "./app";
 import { childrenOf, parentOf, pathTo } from "./tree";
 
 /** Whether the catalog says nothing about it. It can have the same name as a component of Nox. */
@@ -20,7 +21,7 @@ const props = (layer: Layer) =>
   );
 /** The component behind a component name or a palette id. */
 export const componentOf = (name: string) =>
-  paletteItem(name)?.component ?? name;
+  ownItem(name)?.name ?? paletteItem(name)?.component ?? name;
 
 /** A component that holds a line of text rather than a layout. */
 export function isInline(layer: Layer) {
@@ -38,7 +39,10 @@ export function refusal(
   parent: Layer,
   name: string,
 ): string | undefined {
-  const component = componentOf(name);
+  const own = ownItem(name);
+  if (own?.parents && !own.parents.includes(parent.name))
+    return `${own.name} belongs directly inside ${own.parents.join(" or ")}.`;
+  const component = own ? "" : componentOf(name);
   // A fragment holds what the layer around it does.
   const around = pathTo(layers, parent.id).filter((l) => !l.fragment);
   const ancestors = around.map((l) => ({
@@ -76,8 +80,9 @@ export const fits = (layers: readonly Layer[], parent: Layer, name: string) =>
 /** Why nothing on the screen can hold a component, or undefined. */
 export function homeless(layers: readonly Layer[], name: string) {
   if (layers.some((l) => fits(layers, l, name))) return undefined;
+  const own = ownItem(name);
   const component = componentOf(name);
-  const parents = infoOf(component)?.parents;
+  const parents = own ? own.parents : infoOf(component)?.parents;
   return parents
     ? `${component} belongs directly inside ${parents.join(" or ")}. Add that first.`
     : "This screen has no container for it.";

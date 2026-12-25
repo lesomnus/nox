@@ -202,7 +202,10 @@ test("edits touch only their own characters, and undo restores the file", async 
       "-\t\t\t<Stack gap={16} padding={8}   width={360}>",
       "+\t\t\t<Stack gap={20} padding={8}   width={360}>",
       '-\t\t\t\t\t<Button type="button" loading={saving} onClick={() => void save()}>Save</Button>',
-      '+\t\t\t\t\t<Button type="button" loading={saving} onClick={() => void save()}>Save changes</Button>',
+      // On one line it would be 98 columns wide, and the project has none of its own settings.
+      '+\t\t\t\t\t<Button type="button" loading={saving} onClick={() => void save()}>',
+      "+\t\t\t\t\t\tSave changes",
+      "+\t\t\t\t\t</Button>",
     ]);
   await studio.button("Undo").click();
   await expect.poll(() => app.diff().length).toBe(2);

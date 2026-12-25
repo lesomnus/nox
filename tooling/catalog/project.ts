@@ -11,10 +11,12 @@ export type ProjectComponent = {
   /** The exported name, or `default`. */
   export: string;
   /**
-   * The modules that export it, the best one to import first. Those of the app start with `/`,
-   * from its root and without an extension. Others are names of packages.
+   * The modules that export it. Those of the app start with `/`, from its root and without an
+   * extension. Others are names of packages.
    */
   modules: string[];
+  /** What a new import names, with the extension that the app writes: `/src/card.js`. */
+  from: string;
   /** Whether it takes any children, and not only text. */
   container: boolean;
   /** Whether text between the tags is edited as `content`. */
@@ -22,6 +24,8 @@ export type ProjectComponent = {
   fields: (PropField & { name: string })[];
   /** JSX with `{tag}` in place of its name in the file. */
   template: string;
+  /** Other ways to insert it, by what an `insert` command names. */
+  presets?: { id: string; template: string }[];
   /** The names of the layers it can be put into. Any container without them. */
   parents?: string[];
 };

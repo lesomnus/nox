@@ -2,6 +2,7 @@ import { Button, ScrollArea } from "@lesomnus/nox";
 import { reveal } from "../canvas/view";
 import { Glyph } from "../icons";
 import { iconOf } from "../layers/row";
+import { appInfo } from "../state/app";
 import { useIssues, useProblems } from "../state/issues";
 import {
   isLocked,
@@ -19,10 +20,18 @@ export function IssuesPanel() {
   const state = useStudio((s) => s);
   const problems = useProblems();
   const locked = useStudio(isLocked);
+  const { notices } = appInfo();
   return (
     <ScrollArea scrollbarLabel="Scroll issues">
-      {issues.length + problems.length ? (
+      {issues.length + problems.length + notices.length ? (
         <ul className="issues">
+          {notices.map((notice) => (
+            <li key={notice} data-notice="">
+              <Glyph name="alert" size={14} />
+              <span>{notice}</span>
+              <small>project</small>
+            </li>
+          ))}
           {problems.map(({ message, line }, index) => (
             <li key={"problem" + index} data-problem="">
               <button

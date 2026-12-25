@@ -6,6 +6,7 @@ import { AGENT_PREFIX, handleAgent } from "../agent/http";
 import { AgentRunner } from "../agent/runner";
 import { StudioClient } from "../src/client/client";
 import type { ExecutionPolicy } from "../src/client/protocol";
+import { noApp, writeCatalog, type AppInfo } from "./app";
 import { useEditServer } from "./edit-server";
 import { findImporter } from "./links";
 import { separateOrigins } from "./origins";
@@ -22,6 +23,10 @@ export type StudioOptions = {
   screens?: readonly string[];
   /** A module that default-exports a `StudioSetup`. */
   setup?: string;
+  /** What is known about the app that the workspace belongs to. */
+  app?: AppInfo;
+  /** For files that are made at every start. Default: the state directory. */
+  cacheDir?: string;
   /** Where the edit server keeps its journal. Default: `.nox-studio` in the workspace. */
   stateDir?: string;
   /** When code of an AI session may run before it is committed. Default: `ask`. */
@@ -48,6 +53,8 @@ export function noxStudio({
   screens: patterns = [],
   setup,
   stateDir,
+  app = noApp,
+  cacheDir,
   executionPolicy,
 }: StudioOptions): Plugin[] {
   let files: WorkingFiles | undefined;
@@ -68,6 +75,11 @@ export function noxStudio({
       own,
       stateDir,
       executionPolicy,
+      catalog: await writeCatalog(
+        app,
+        cacheDir ?? stateDir ?? join(root, ".nox-studio"),
+      ),
+      printWidth: app.printWidth,
       log,
     });
     const client = new StudioClient({
@@ -180,6 +192,11 @@ export function noxStudio({
           })
           .end(JSON.stringify(found ?? null));
       });
+      vite.middlewares.use("/__nox/app", (_, res) =>
+        res
+          .writeHead(200, { "content-type": "application/json" })
+          .end(JSON.stringify(app)),
+      );
       vite.middlewares.use("/__nox/screen", (_, res) =>
         res.writeHead(200, { "content-type": "application/json" }).end(
           JSON.stringify({
