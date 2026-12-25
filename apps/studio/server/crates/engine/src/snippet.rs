@@ -66,14 +66,32 @@ impl Snippet {
         // The first one is the fragment that the snippet is in.
         let elements = parsed.elements.get(1..)?;
         let mut names: HashMap<usize, &Component> = HashMap::new();
+        let mut controls = HashSet::new();
         for element in elements {
-            names.insert(element.range.start, component(element, catalog)?);
+            if let Some(tag) = control(element, &self.source) {
+                check_control(element, tag, &self.source)?;
+                controls.insert(element.range.start);
+            } else {
+                names.insert(element.range.start, component(element, catalog)?);
+            }
         }
         let mut end = self.inner.start;
         for element in elements {
-            let own = names[&element.range.start];
+            let Some(own) = names.get(&element.range.start) else {
+                // Not as one of the outermost elements, which are components.
+                if element.range.start >= end {
+                    return None;
+                }
+                continue;
+            };
             check(element, own, &self.source, catalog)?;
             for child in element.elements() {
+                if controls.contains(&child.start) {
+                    if own.name != "FormField" {
+                        return None;
+                    }
+                    continue;
+                }
                 let child = names.get(&child.start)?;
                 if !own.container || !catalog.accepts(Some(&own.name), Some(&child.name)) {
                     return None;
@@ -162,6 +180,39 @@ fn component<'c>(element: &Element, catalog: &'c Catalog) -> Option<&'c Componen
         Tag::Name(name) if element.name_end == element.name.end => catalog.component(name),
         _ => None,
     }
+}
+
+/// A native text control. A field without its control would be of no use.
+fn control<'s>(element: &Element, source: &'s str) -> Option<&'s str> {
+    let tag = element.name.of(source);
+    (element.name_end == element.name.end && ["input", "textarea"].contains(&tag)).then_some(tag)
+}
+
+const CONTROL_TYPES: [&str; 9] = [
+    "date", "email", "number", "password", "search", "tel", "text", "time", "url",
+];
+
+/// It keeps its name, has nothing inside, and only properties that say what it is for.
+fn check_control(element: &Element, tag: &str, source: &str) -> Option<()> {
+    let mut seen = HashSet::new();
+    for attribute in &element.attributes {
+        let Attribute::Named { name, value, .. } = attribute else {
+            return None;
+        };
+        let fits = match (name.as_str(), literal(source, value.as_ref())?) {
+            ("type", Value::Text(text)) => tag == "input" && CONTROL_TYPES.contains(&text.as_str()),
+            ("required" | "disabled", Value::Boolean(_)) => true,
+            ("rows", Value::Number(rows)) => tag == "textarea" && rows > 0.0 && rows.fract() == 0.0,
+            ("name" | "placeholder" | "aria-label", Value::Text(text)) => {
+                text.encode_utf16().count() <= 512
+            }
+            _ => false,
+        };
+        if !fits || !seen.insert(name) {
+            return None;
+        }
+    }
+    element.children.is_empty().then_some(())
 }
 
 /// The value of an attribute that is one string, number or boolean.

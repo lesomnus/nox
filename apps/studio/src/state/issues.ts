@@ -15,7 +15,13 @@ function issuesOf({ source, model }: StudioState) {
           message,
           line,
           layer,
-          ...(layer && { fix: { type: "renumber", id: layer } as const }),
+          ...(layer && {
+            fix: {
+              label: "Fix",
+              summary: "Fix an ID",
+              commands: [{ type: "renumber" as const, id: layer }],
+            },
+          }),
         })),
         ...lintSource(source, model.layers),
       ],

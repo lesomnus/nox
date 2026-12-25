@@ -195,6 +195,10 @@ impl Disk for BrokenDisk {
         self.powered()?;
         RealDisk.discard(staged)
     }
+
+    fn create(&self, target: &Path, bytes: &[u8]) -> io::Result<()> {
+        RealDisk.create(target, bytes)
+    }
 }
 
 pub struct Server {

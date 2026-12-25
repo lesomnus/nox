@@ -244,7 +244,7 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
     expect(read()).toContain(`<Stack>
       <Text>하나 🎨</Text>
       <Text variant="muted">Two</Text>
-      <Stack gap={8}>
+      <Stack gap="sm">
         <Text>하나 🎨</Text>
         <Text>Three</Text>
       </Stack>

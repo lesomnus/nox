@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ValueMenu } from "@lesomnus/nox";
 import {
   nameOf,
@@ -11,26 +11,40 @@ import {
 type Screens = { current: string; screens: string[] };
 const labelOf = (path: string) => nameOf(path).replace(/\.tsx$/, "");
 const other = "\0open";
+const create = "\0new";
 
 /** Switch to another screen the dev server offers, or open any other file. */
 export function ScreenMenu() {
   const [list, setList] = useState<Screens>();
-  const update = () =>
-    void fetch("/__nox/screens")
+  const latest = useRef(0);
+  // Files come and go outside of Studio. Nothing tells about those that nobody opened yet.
+  const refresh = useCallback(() => {
+    const turn = ++latest.current;
+    fetch("/__nox/screens")
       .then((response) => (response.ok ? response.json() : undefined))
-      .then((next?: Screens) => next?.screens && setList(next))
+      .then((next?: Screens) => {
+        if (turn === latest.current && next?.screens) setList(next);
+      })
       .catch(() => {});
-  useEffect(update, []);
+  }, []);
+  useEffect(() => {
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => {
+      latest.current++;
+      window.removeEventListener("focus", refresh);
+    };
+  }, [refresh]);
   if (!list) return null;
   const paths = [...new Set([...list.screens, ...recentFiles()])];
   const twice = (path: string) =>
     paths.filter((p) => labelOf(p) === labelOf(path)).length > 1;
   return (
-    // Files come and go while Studio is open.
     <div
       className="screen-menu"
-      onPointerDownCapture={update}
-      onFocusCapture={update}
+      onPointerEnter={refresh}
+      onPointerDown={refresh}
+      onFocus={refresh}
     >
       <ValueMenu
         label="Screen"
@@ -46,9 +60,11 @@ export function ScreenMenu() {
               <small>{path.split("/").slice(-2, -1)}</small>
             ) : undefined,
           })),
+          { value: create, label: "New screen…" },
           { value: other, label: "Open file…" },
         ]}
         choose={async (path) => {
+          if (path === create) return setState({ dialog: "new" });
           if (path === other) return setState({ dialog: "open" });
           if (path === list.current) return;
           await openScreen(path).catch((e: Error) =>

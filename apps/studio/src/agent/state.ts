@@ -1,3 +1,4 @@
+import { keepPicture } from "./before";
 import { useSyncExternalStore } from "react";
 import {
   agentStatus,
@@ -399,6 +400,7 @@ export async function send(
     const { client } = getSession();
     const { external, chat } = state;
     const open = chat && !external && openTask(client, chat.getState());
+    if (!open) await keepPicture();
     const wide = await widen(permissions(state), open ? [] : named);
     // An open request keeps its permissions. The agent can ask for more.
     const writable = open ? open.targets : wide.targets;

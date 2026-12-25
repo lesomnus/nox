@@ -8,6 +8,7 @@ import {
   useStudio,
   type Holder,
 } from "../state/store";
+import { toggleMarks, useMarks, useMarksShown } from "../state/marks";
 import { showAssistant } from "./state";
 import { countOf, Decide, useServer } from "./task-card";
 
@@ -64,6 +65,7 @@ export function HolderBanner() {
               </Button>
             )}
             <Decide task={task} />
+            <MarksToggle />
           </>
         )}
       </div>
@@ -89,6 +91,22 @@ export function HolderBanner() {
         </Button>
       )}
     </div>
+  );
+}
+function MarksToggle() {
+  const shown = useMarksShown();
+  if (!useMarks().size) return null;
+  const label = shown ? "Hide marks" : "Show marks";
+  return (
+    <Button
+      type="button"
+      className="icon-button"
+      aria-label={label}
+      title={`${label} on what changed`}
+      onClick={toggleMarks}
+    >
+      <Glyph name={shown ? "eye" : "eyeOff"} size={14} />
+    </Button>
   );
 }
 const stop = (task: TaskWithDrafts) =>

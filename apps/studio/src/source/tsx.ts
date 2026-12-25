@@ -36,6 +36,7 @@ import { declaredProps, inferField, isHidden } from "./component";
 import { changeContent, contentOf } from "./content";
 import { EditError } from "./error";
 import { duplicateIds, idsIn, renameIds, renumberIds } from "./ids";
+import { createImport, extendImport, removeImport, usedNames } from "./imports";
 import {
   applyChanges,
   copy,
@@ -48,8 +49,10 @@ import {
   reindent,
   relocate,
   removal,
+  stepOf,
   surround,
   unchanged,
+  unitOf,
   type Change,
   type Edited,
   type Element,
@@ -72,13 +75,12 @@ import {
   unsetPart,
 } from "./literal";
 import { callAround, placementOf } from "./placement";
+import { isBlankElement, rootOf } from "./root";
 import { analyze, isIntrinsic, isNameTaken } from "./scope";
 import { readSnippet } from "./snippet";
 import {
   branchOf,
-  extendImport,
   move,
-  newImport,
   reference,
   reorderableChildren,
   slotsOf,
@@ -93,6 +95,8 @@ export const revision = (code: string) =>
   createHash("sha256").update(code).digest("hex");
 
 const NOX = "@lesomnus/nox";
+/** What a command calls the element that the screen shows, which need not be a layer. */
+export const ROOT = "root";
 
 /** What each name in the file is imported as. */
 type Imported = { module: string; name: string };
@@ -455,11 +459,21 @@ export function inspect(
       lastOf(infos, ({ layer }) => layer.start <= at && at < layer.end)?.layer
         .id,
   );
+  const root = broken ? undefined : rootOf(ast);
+  const isEmpty =
+    !!root &&
+    ("nothing" in root ||
+      (isBlankElement(root.element) &&
+        !(
+          byElement.has(root.element) &&
+          !byElement.get(root.element)!.layer.fragment
+        )));
   const wire: WireModel = {
     version: 2,
     revision: revision(source),
     file,
     layers: infos.map((i) => i.layer),
+    ...(isEmpty && { empty: true }),
     ...(problems.length && { problems }),
   };
 
@@ -529,6 +543,31 @@ export function inspect(
       structure: isStructured(spec, expr) ? expr : undefined,
     };
   }
+  const stepIn = (indent: string) => (indent ? stepOf(indent) : unitOf(source));
+  /** The names of Nox components that are imported as they are, and what else uses them. */
+  const own = () => {
+    const used = usedNames(ast);
+    const specifiers = ast.statements.flatMap((s) => {
+      if (!ts.isImportDeclaration(s) || s.importClause?.isTypeOnly) return [];
+      const { importClause, moduleSpecifier } = s;
+      const bindings = importClause?.namedBindings;
+      const names =
+        bindings && ts.isNamedImports(bindings) ? bindings : undefined;
+      if (!names || (moduleSpecifier as ts.StringLiteral).text !== NOX)
+        return [];
+      return names.elements.filter(
+        (e) =>
+          !e.isTypeOnly &&
+          !e.propertyName &&
+          Object.hasOwn(components, e.name.text),
+      );
+    });
+    return specifiers.map((specifier) => ({
+      name: specifier.name.text,
+      used: used.has(specifier.name.text),
+      specifier,
+    }));
+  };
   let tidied: Tidy | undefined;
   const tidy = () => (tidied ??= tidier(ast, verbatim, width));
   const apply = (node: Element, change: Change | undefined): Edited =>
@@ -540,7 +579,7 @@ export function inspect(
       : unchanged(source);
   /** Puts new source at a place next to other changes. */
   function put(
-    parent: Element,
+    parent: Element | undefined,
     target: Placement,
     text: string,
     changes: readonly Change[],
@@ -549,7 +588,7 @@ export function inspect(
     const start = shift(changes, target.start) + target.before.length;
     return {
       ...edited,
-      touched: [parent.getStart(ast)],
+      touched: parent ? [parent.getStart(ast)] : [],
       fresh: { start, end: start + text.length },
     };
   }
@@ -572,29 +611,28 @@ export function inspect(
   const shared = (layer: WireLayer) =>
     new EditError("shared_node", because(layer));
   /** The names that components have in this file, and what they need to be imported. */
-  function named(names: readonly ComponentName[], near: Element) {
+  function named(names: readonly ComponentName[], near: Element | number) {
+    const at = typeof near === "number" ? near : near.getStart(ast);
     const all = names.map((name) =>
-      reference(
-        ast,
-        name,
-        imports,
-        (local) => !!resolve(local, near.getStart(ast)),
-      ),
+      reference(ast, name, imports, (local) => !!resolve(local, at)),
     );
     const missing = all.flatMap((r) => r.missing ?? []);
     return {
       tags: all.map((r) => r.tag),
-      changes: !missing.length
-        ? []
-        : imports.extendable
-          ? [extendImport(source, imports.extendable, missing, width)]
-          : [newImport(source, ast, `{ ${missing.join(", ")} }`, NOX)],
+      changes: missing.length
+        ? [
+            imports.extendable
+              ? extendImport(source, imports.extendable, missing, width)
+              : createImport(ast, NOX, missing, width),
+          ]
+        : [],
     };
   }
   /** The same for a component of the app. */
-  function namedOwn(item: ProjectComponent, near: Element) {
+  function namedOwn(item: ProjectComponent, near: Element | number) {
+    const at = typeof near === "number" ? near : near.getStart(ast);
     for (const [local, { module, name }] of imported) {
-      if (resolve(local, near.getStart(ast))) continue;
+      if (resolve(local, at)) continue;
       if (projectOf(module, name) === item) return { tag: local, changes: [] };
       if (name === "*" && projectOf(module, item.export) === item)
         return { tag: `${local}.${item.export}`, changes: [] };
@@ -621,8 +659,8 @@ export function inspect(
     if (same)
       return { tag, changes: [extendImport(source, same, [name], width)] };
     const module = specifierOf(project, file, item.from, all.map(moduleIn));
-    const clause = single ? tag : `{ ${name} }`;
-    return { tag, changes: [newImport(source, ast, clause, module)] };
+    const names = single ? tag : [name];
+    return { tag, changes: [createImport(ast, module, names, width)] };
   }
   /** The layers directly inside an element, without those that code puts there. */
   const inside = (node: Element) =>
@@ -667,6 +705,55 @@ export function inspect(
     const found = find(id);
     if (!found.container || !isOpen(found, scope)) throw notContainer();
     return found;
+  }
+  /** Where a new child goes: inside a layer, or in what the screen shows. */
+  function placeIn(
+    id: string,
+    index: number | undefined,
+    scope: LayerScope | undefined,
+    names: readonly string[],
+  ) {
+    const inside = (node: Element, info: Info | undefined) => {
+      if (!names.every((name) => fits(info, name))) throw unavailable();
+      const target = place(source, node, slotsOf(node), index);
+      return {
+        target,
+        parent: node as Element | undefined,
+        holder: info?.layer.name,
+      };
+    };
+    if (id !== ROOT) {
+      const info = container(id, scope);
+      return inside(info.node, info);
+    }
+    if (broken) find(id);
+    if (!root)
+      throw new EditError(
+        "no_root",
+        "Studio cannot tell what this screen shows. Return an element from its component in the source.",
+      );
+    const blank =
+      "nothing" in root
+        ? root.nothing
+        : ts.isJsxFragment(root.element) && isBlankElement(root.element)
+          ? { start: root.element.getStart(ast), end: root.element.end }
+          : undefined;
+    if (!blank) {
+      const { element } = root as { element: Element };
+      const info = byElement.get(element);
+      if (info) container(info.layer.id, scope);
+      return inside(element, info);
+    }
+    if (index)
+      throw new EditError("invalid_index", "This position does not exist.");
+    if (!names.every((name) => fits(undefined, name))) throw unavailable();
+    const target: Placement = {
+      ...blank,
+      indent: indentOf(source, blank.start),
+      before: "",
+      after: "",
+    };
+    return { target, parent: undefined, holder: undefined };
   }
   /** The catalog name of a layer. The name of any other component means nothing to the catalog. */
   const known = (layer: WireLayer | undefined) =>
@@ -794,34 +881,36 @@ export function inspect(
       index?: number,
       scope?: LayerScope,
     ): Edited {
-      const info = container(id, scope);
       const preset = (c: ProjectComponent) =>
         c.presets?.find((p) => p.id === name);
       const own = project.components.find((c) => c.id === name || preset(c));
       if (own) {
-        if (own.parents && !own.parents.includes(info.layer.name))
+        const { target, parent, holder } = placeIn(id, index, scope, []);
+        if (own.parents && !own.parents.includes(holder ?? ""))
           throw unavailable();
-        const target = place(source, info.node, slotsOf(info.node), index);
-        const { tag, changes } = namedOwn(own, info.node);
+        const { tag, changes } = namedOwn(own, parent ?? target.start);
         const code = (preset(own) ?? own).template.replaceAll("{tag}", tag);
-        return put(info.node, target, code, changes);
+        return put(parent, target, code, changes);
       }
       const item = paletteItem(name);
-      if (!item || !fits(info, item.component)) throw unavailable();
-      const target = place(source, info.node, slotsOf(info.node), index);
+      if (!item) {
+        if (id !== ROOT) container(id, scope);
+        throw unavailable();
+      }
+      const { target, parent } = placeIn(id, index, scope, [item.component]);
       const starter = item.starter ? readSnippet(item.starter) : undefined;
       const names = [item.component, ...(starter?.names ?? [])];
-      const { tags, changes } = named(names, info.node);
+      const { tags, changes } = named(names, parent ?? target.start);
       let code = item.snippet(tags[0]);
       if (starter) {
         const newline = newlineOf(source);
-        const inner = target.indent + "  ";
+        const inner = target.indent + stepIn(target.indent);
         const map = new Map(
           starter.names.map((name, i) => [name, tags[i + 1]]),
         );
         code = `${code.replace(/ \/>$/, ">")}${newline}${inner}${starter.print(map, inner, newline)}${newline}${target.indent}</${tags[0]}>`;
       }
-      return put(info.node, target, code, changes);
+      return put(parent, target, code, changes);
     },
     move(id: string, to: string, scope?: LayerScope): Edited {
       const info = find(id);
@@ -1080,18 +1169,22 @@ export function inspect(
       index?: number,
       scope?: LayerScope,
     ): Edited {
-      const info = container(id, scope);
-      const { node } = info;
+      if (id !== ROOT) container(id, scope);
       const snippet = readSnippet(text);
-      if (!snippet.roots.every((name) => fits(info, name))) throw unavailable();
-      const target = place(source, node, slotsOf(node), index);
-      const { tags, changes } = named(snippet.names, node);
-      const code = snippet.print(
-        new Map(snippet.names.map((name, i) => [name, tags[i]])),
-        target.indent,
-        newlineOf(source),
-      );
-      return put(node, target, code, changes);
+      const { target, parent } = placeIn(id, index, scope, snippet.roots);
+      const { tags, changes } = named(snippet.names, parent ?? target.start);
+      const map = new Map(snippet.names.map((name, i) => [name, tags[i]]));
+      const newline = newlineOf(source);
+      // A component returns one element.
+      const several = !parent && snippet.roots.length > 1;
+      const inner = several
+        ? target.indent + stepIn(target.indent)
+        : target.indent;
+      const print = snippet.print(map, inner, newline);
+      const code = several
+        ? `<>${newline}${inner}${print}${newline}${target.indent}</>`
+        : print;
+      return put(parent, target, code, changes);
     },
     duplicate(id: string, scope?: LayerScope): Edited {
       const { slot } = child(id, scope);
@@ -1146,6 +1239,17 @@ export function inspect(
     preview,
     broken,
     tidy,
+    /** The imported components that nothing uses. */
+    unused: () => own().flatMap((i) => (i.used ? [] : [i.name])),
+    used: () => own().flatMap((i) => (i.used ? [i.name] : [])),
+    /** The source without the import of a component, which nothing may use. */
+    without(name: string) {
+      const found = own().find((i) => i.name === name && !i.used);
+      if (!found) return source;
+      return applyChanges(source, [
+        removeImport(source, found.specifier, width),
+      ]).source;
+    },
     operations,
     edit: (id: string, key: string, value: AnyValue, options?: Options) =>
       operations.set(id, key, value, options).source,

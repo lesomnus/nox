@@ -49,6 +49,12 @@ export function expand(
       ],
     };
   });
-  const { revision, file, problems } = model;
-  return { revision, file, layers, ...(problems && { problems }) };
+  const { revision, file, problems, empty } = model;
+  return {
+    revision,
+    file,
+    layers,
+    ...(empty && { empty }),
+    ...(problems && { problems }),
+  };
 }

@@ -3,7 +3,7 @@ import { insertAtSelection, insertTarget } from "../canvas/edits";
 import { zoomTo, zoomToFit, zoomToSelection } from "../canvas/view";
 import { Glyph } from "../icons";
 import { selectionActions } from "../state/actions";
-import { fits } from "../state/nesting";
+import { fits, fitsRoot } from "../state/nesting";
 import {
   canRedo,
   canUndo,
@@ -64,6 +64,7 @@ function commands(): Finding[] {
     }),
     ["Show code", () => setPanel("bottom", { open: true, tab: "code" })],
     ["Open file…", () => setState({ dialog: "open" })],
+    ["New screen…", () => setState({ dialog: "new" })],
     ["Keyboard shortcuts", () => setState({ dialog: "help" })],
   ];
   return [
@@ -93,7 +94,10 @@ function inserts(query: string): Finding[] {
   const target = insertTarget();
   const around = target ? pathTo(layers, target.id) : [];
   return search(query)
-    .filter(({ name }) => around.some((l) => fits(layers, l, name)))
+    .filter(
+      ({ name }) =>
+        fitsRoot(layers, name) || around.some((l) => fits(layers, l, name)),
+    )
     .map(({ name, label }) => ({
       key: `insert-${name}`,
       label: `Insert ${label}`,

@@ -385,7 +385,8 @@ function Context({ fixed }: { fixed: boolean }) {
                   )
                 }
               >
-                {m.write ? "may change" : "read only"}
+                <i aria-hidden="true" />
+                May change
               </button>
             )}
           </Chip>

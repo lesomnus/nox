@@ -54,6 +54,16 @@ pub enum SymbolKind {
     Statement,
 }
 
+/// What an event does to a state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Turn {
+    On,
+    Off,
+    /// To the opposite of what it is.
+    Toggle,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Symbol {
     /// `ProfileCard`, `ProfileCard.toggleFollow`, `ProfileCard.jsx` or `import:react`.
@@ -197,6 +207,34 @@ pub enum CodeAction {
         id: String,
         name: String,
         code: String,
+    },
+    /// Does nothing if the element does not have it.
+    RemoveAttribute { id: String, name: String },
+    /// Adds a state to the component around an element, which shows and changes a value with it.
+    ConnectState {
+        id: String,
+        /// Of the state.
+        name: String,
+        init: String,
+        /// The attribute that shows it, such as `checked`.
+        value: String,
+        /// The attribute that changes it, such as `onChange`.
+        event: String,
+        /// What the event sets it to. Without it, the event brings the value.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        sets: Option<String>,
+    },
+    /// Makes an event change a state that is `true` or `false`, or go to an address. Without
+    /// either, it does nothing any more.
+    ConnectEvent {
+        id: String,
+        event: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        state: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to: Option<Turn>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        href: Option<String>,
     },
     InsertJsx {
         id: String,

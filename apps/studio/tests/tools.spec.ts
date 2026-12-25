@@ -45,7 +45,7 @@ test("F and R draw a container where the pointer is", async ({
       alpha +
         line("Beta") +
         line("Gamma") +
-        "        <Stack width={120} height={60} gap={8} />\n",
+        '        <Stack width={120} height={60} gap="sm" />\n',
     ),
   );
   await expect(canvas).not.toHaveAttribute("data-tool");

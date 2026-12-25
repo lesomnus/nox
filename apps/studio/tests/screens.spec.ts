@@ -169,10 +169,7 @@ test.describe("the profile", () => {
     await studio.saved(text);
     await pick(studio, '<Stack direction="row" align="center" gap={12}>');
     await page.getByRole("radio", { name: "Align top left" }).click();
-    text = change(text, [
-      'align="center" gap={12}',
-      'align="start" gap={12} justify="start"',
-    ]);
+    text = change(text, ['align="center" gap={12}', 'align="start" gap={12}']);
     await studio.saved(text);
     await pick(studio, "<Divider decorative />");
     await page.keyboard.press("Control+]");

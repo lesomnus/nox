@@ -317,7 +317,7 @@ test("the files of the app are found and opened by name", async ({
     files.getByRole("option", { name: "account.tsx" }),
   ).toBeVisible();
   const paths = app.git("ls-files", "*.tsx").split("\n").filter(Boolean);
-  await expect(files.getByRole("option")).toHaveCount(paths.length);
+  await expect(files.getByRole("option")).toHaveCount(paths.length + 1); // “New screen…”
   await find.fill("orders");
   await find.press("Enter");
   await expect(page.locator(".save-state")).toContainText("orders.tsx", {

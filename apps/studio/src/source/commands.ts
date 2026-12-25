@@ -5,7 +5,7 @@ import type {
 } from "../../../../tooling/catalog";
 import { EditError } from "./error";
 import { applyChanges, type Edited } from "./layout";
-import { inspect, revision } from "./tsx";
+import { inspect, revision, ROOT } from "./tsx";
 
 // IDs depend on the position in the file. `to` is null when the node no longer exists.
 export type NodeRemap = { from: string; to: string | null };
@@ -171,7 +171,10 @@ export function applyBatch(
   let nodes = file.model.layers.map(
     ({ id }): NodeRemap => ({ from: id, to: id }),
   );
+  /** Components that a step took the last use of. */
+  const dropped = new Set<string>();
   const current = (id: string) => {
+    if (id === ROOT) return id;
     const node = nodes.find((n) => n.from === id);
     if (!node)
       throw new EditError("unknown_node", "This component no longer exists.");
@@ -195,9 +198,15 @@ export function applyBatch(
       from,
       to: to === null ? null : (moved.get(to) ?? null),
     }));
+    if (edited.source !== code) {
+      const unused = new Set(next.unused());
+      for (const name of file.used()) if (unused.has(name)) dropped.add(name);
+    }
     code = edited.source;
     file = next;
   }
+  // The steps together decide what is used, so that a layer can leave and come back.
+  for (const name of dropped) code = read(code).without(name);
   return { source: code, nodes };
 }
 
