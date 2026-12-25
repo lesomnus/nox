@@ -10,6 +10,8 @@ use oxc::syntax::operator::UnaryOperator;
 use oxc::syntax::scope::ScopeFlags;
 
 use crate::catalog::{Kind, Spec};
+use crate::imports::{Head, Used};
+use crate::root::{Root, root};
 use crate::scope::{Declaration, Reference};
 
 /// Byte offsets into the source.
@@ -57,6 +59,11 @@ pub struct Parsed {
     pub references: Vec<Reference>,
     /// Every name that is bound or read, including types.
     pub names: HashSet<String>,
+    /// Every name that the code outside of the imports uses.
+    pub used: HashSet<String>,
+    pub head: Head,
+    /// What the screen shows.
+    pub root: Option<Root>,
     /// Blocks and functions, which decide what local names mean.
     pub regions: Vec<Range>,
     /// Strings and templates, whose line breaks are part of the value.
@@ -147,6 +154,9 @@ pub enum Props {
 /// A value import. Type-only names are kept because they take part in the formatting.
 #[derive(Debug)]
 pub struct Import {
+    pub range: Range,
+    /// The end of the default import.
+    pub default: Option<usize>,
     pub module: String,
     pub namespace: Option<String>,
     pub names: Vec<ImportedName>,
@@ -311,9 +321,14 @@ pub fn parse(source: &str) -> Parsed {
     }
     let mut names = Names::default();
     names.visit_program(&result.program);
+    let mut used = Used::default();
+    used.visit_program(&result.program);
     let mut reader = Reader {
         parsed: Parsed {
             names: names.0,
+            used: used.0,
+            head: Head::read(&result.program),
+            root: root(&result.program),
             imports: result.program.body.iter().filter_map(import).collect(),
             defaults: (result.program.body.iter())
                 .filter_map(default_import)
@@ -346,7 +361,7 @@ pub fn parse(source: &str) -> Parsed {
     parsed
 }
 
-fn bare<'e, 'a>(expression: &'e Expression<'a>) -> &'e Expression<'a> {
+pub fn bare<'e, 'a>(expression: &'e Expression<'a>) -> &'e Expression<'a> {
     match expression {
         Expression::ParenthesizedExpression(it) => bare(&it.expression),
         _ => expression,
@@ -479,6 +494,8 @@ fn import(statement: &Statement) -> Option<Import> {
         return None;
     }
     let mut result = Import {
+        range: import.span.into(),
+        default: None,
         module: import.source.value.as_str()?.into(),
         namespace: None,
         names: Vec::new(),
@@ -494,7 +511,9 @@ fn import(statement: &Statement) -> Option<Import> {
             ImportDeclarationSpecifier::ImportNamespaceSpecifier(s) => {
                 result.namespace = Some(s.local.name.to_string());
             }
-            ImportDeclarationSpecifier::ImportDefaultSpecifier(_) => {}
+            ImportDeclarationSpecifier::ImportDefaultSpecifier(s) => {
+                result.default = Some(s.span.end as usize);
+            }
         }
     }
     Some(result)
@@ -770,7 +789,7 @@ fn contained(container: &JSXExpressionContainer) -> (Range, Literal) {
 }
 
 /// Wrappers that render the component they receive once.
-fn is_wrapper(callee: &Expression) -> bool {
+pub fn is_wrapper(callee: &Expression) -> bool {
     let name = match callee {
         Expression::Identifier(it) => it.name.as_str(),
         Expression::StaticMemberExpression(it) => it.property.name.as_str(),

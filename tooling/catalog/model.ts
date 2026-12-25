@@ -144,6 +144,8 @@ export type WireModel = {
   revision: string;
   file: string;
   layers: WireLayer[];
+  /** The screen shows nothing yet. Commands can name what it shows `root`. */
+  empty?: boolean;
   problems?: SourceProblem[];
 };
 

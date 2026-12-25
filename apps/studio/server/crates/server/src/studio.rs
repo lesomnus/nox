@@ -483,9 +483,9 @@ impl Core {
         }
         let key = secret().map_err(|e| Failure::io("create a session key", &e))?;
         let now = self.clock.now();
-        let session = self
-            .sessions
-            .open(key.clone(), params.kind, params.label, params.idle_ms, now);
+        let session =
+            self.sessions
+                .open(key.clone(), params.kind, params.label, params.idle_ms, now);
         let view = session.view();
         self.emit("session.opened", json!({ "session": view.clone() }));
         Ok(json!({

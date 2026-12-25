@@ -20,6 +20,9 @@ pub struct Model {
     pub revision: String,
     pub file: String,
     pub layers: Vec<Layer>,
+    /// The screen shows nothing yet. Commands can name what it shows `root`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub empty: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub problems: Vec<Problem>,
 }
@@ -31,6 +34,7 @@ impl Default for Model {
             revision: String::new(),
             file: String::new(),
             layers: Vec::new(),
+            empty: false,
             problems: Vec::new(),
         }
     }

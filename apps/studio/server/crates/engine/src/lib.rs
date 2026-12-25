@@ -13,10 +13,12 @@ mod document;
 mod edit;
 mod error;
 mod ids;
+mod imports;
 mod literal;
 mod model;
 mod parse;
 mod print;
+mod root;
 mod scope;
 mod snippet;
 mod text;
@@ -90,6 +92,7 @@ impl Engine {
         flatten(commands, &document.model.revision, &mut steps)?;
         document.check_syntax()?;
         let mut tracker = Tracker::new(&document.model);
+        let mut dropped = Vec::new();
         for action in steps {
             let (edited, after) = document.perform_with_next(&tracker.translate(action)?)?;
             let Some(after) = after else {
@@ -98,7 +101,14 @@ impl Engine {
                 continue;
             };
             tracker.follow(document.remap(&edited, &after));
+            dropped.extend(document.dropped(&after));
             document = after;
+        }
+        // The steps together decide what is used, so that a layer can leave and come back.
+        for name in dropped {
+            if let Some(source) = document.without_import(&name) {
+                document = Document::with_width(source, "", &self.catalog, self.width);
+            }
         }
         Ok((document.source().into(), tracker.finish()))
     }

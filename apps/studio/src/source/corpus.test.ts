@@ -29,7 +29,11 @@ function outcome(run: () => object) {
   }
 }
 
-const summary = ({ layers, problems }: WireModel) => ({ layers, problems });
+const summary = ({ layers, problems, empty }: WireModel) => ({
+  layers,
+  problems,
+  empty,
+});
 
 function run(c: Case) {
   const { command, commands, source } = c;

@@ -3632,7 +3632,7 @@
   {
     "name": "recognize: nothing to edit",
     "source": "export default () => <div />;\n",
-    "expectModel": { "layers": [] }
+    "expectModel": { "layers": [], "empty": true }
   },
   {
     "name": "recognize: a file with a syntax error has no layers",
@@ -4625,7 +4625,7 @@
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap={8}>\n      <Box padding={12}>\n        <Text>One</Text>\n        <Text\n          variant=\"muted\"\n          title={`first\n  second`}\n        >\n          Two\n        </Text>\n      </Box>\n      <Text>Three</Text>\n      <Grid columns={2}></Grid>\n    </Stack>\n  );\n}\n",
     "command": { "type": "remove", "id": "n1" },
     "expect": {
-      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap={8}>\n      <Text>Three</Text>\n      <Grid columns={2}></Grid>\n    </Stack>\n  );\n}\n"
+      "output": "import { Grid, Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap={8}>\n      <Text>Three</Text>\n      <Grid columns={2}></Grid>\n    </Stack>\n  );\n}\n"
     }
   },
   {
@@ -4633,7 +4633,7 @@
     "source": "import { Stack, Text, Box } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Box><Text>B</Text></Box><Text>C</Text></Stack>;\n",
     "command": { "type": "remove", "id": "n2" },
     "expect": {
-      "output": "import { Stack, Text, Box } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Text>C</Text></Stack>;\n"
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Text>C</Text></Stack>;\n"
     }
   },
   {
@@ -4653,11 +4653,11 @@
     }
   },
   {
-    "name": "remove: keeps the import",
+    "name": "remove: takes the import with the last use",
     "source": "import { Stack, Divider } from \"@lesomnus/nox\";\nexport default () => <Stack><Divider /></Stack>;\n",
     "command": { "type": "remove", "id": "n1" },
     "expect": {
-      "output": "import { Stack, Divider } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n"
+      "output": "import { Stack } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n"
     }
   },
   {
@@ -4679,7 +4679,7 @@
     "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack>{on && <Text>A</Text>}</Stack>;\n",
     "command": { "type": "remove", "id": "n1" },
     "expect": {
-      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n"
+      "output": "import { Stack } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n"
     }
   },
   {
@@ -6685,7 +6685,7 @@
     "source": "import { Stack, Text, Box, Grid, Button, Image, DialogTitle } from \"@lesomnus/nox\";\nexport default () => <Stack>{on && <Text>A</Text>}</Stack>;\n",
     "command": { "type": "remove", "id": "n1" },
     "expect": {
-      "output": "import { Stack, Text, Box, Grid, Button, Image, DialogTitle } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n"
+      "output": "import { Stack, Box, Grid, Button, Image, DialogTitle } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n"
     }
   },
   {
@@ -8597,7 +8597,7 @@
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
     "command": { "type": "unwrap", "id": "n4" },
     "expect": {
-      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Text>Four</Text>\n      {/* kept */}\n      <Text>Five</Text>\n    </Stack>\n  );\n}\n"
+      "output": "import { Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Text>Four</Text>\n      {/* kept */}\n      <Text>Five</Text>\n    </Stack>\n  );\n}\n"
     }
   },
   {
@@ -8605,7 +8605,7 @@
     "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>a</Text><Box><Text>b</Text> <Text>c</Text></Box><Text>d</Text></Stack>;\n",
     "command": { "type": "unwrap", "id": "n2" },
     "expect": {
-      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>a</Text><Text>b</Text> <Text>c</Text><Text>d</Text></Stack>;\n"
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>a</Text><Text>b</Text> <Text>c</Text><Text>d</Text></Stack>;\n"
     }
   },
   {
@@ -8621,7 +8621,7 @@
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Box padding={8}>\n      <Stack>\n        <Text>\n          Long\n        </Text>\n      </Stack>\n    </Box>\n  );\n}\n",
     "command": { "type": "unwrap", "id": "n0" },
     "expect": {
-      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack>\n      <Text>\n        Long\n      </Text>\n    </Stack>\n  );\n}\n"
+      "output": "import { Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack>\n      <Text>\n        Long\n      </Text>\n    </Stack>\n  );\n}\n"
     }
   },
   {
@@ -8629,7 +8629,7 @@
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function A() {\n  return <Box>\n    <Text>a</Text>\n  </Box>;\n}\n",
     "command": { "type": "unwrap", "id": "n0" },
     "expect": {
-      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function A() {\n  return <Text>a</Text>;\n}\n"
+      "output": "import { Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function A() {\n  return <Text>a</Text>;\n}\n"
     }
   },
   {
@@ -8637,7 +8637,7 @@
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack>\n      <Box>\n        <Text title={`a\n        b`}>x</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
     "command": { "type": "unwrap", "id": "n1" },
     "expect": {
-      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack>\n      <Text title={`a\n        b`}>x</Text>\n    </Stack>\n  );\n}\n"
+      "output": "import { Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack>\n      <Text title={`a\n        b`}>x</Text>\n    </Stack>\n  );\n}\n"
     }
   },
   {
@@ -8645,7 +8645,7 @@
     "source": "import { Box, Stack } from \"@lesomnus/nox\";\nexport default () => <Stack><Box> hello <b>you</b> </Box></Stack>;\n",
     "command": { "type": "unwrap", "id": "n1" },
     "expect": {
-      "output": "import { Box, Stack } from \"@lesomnus/nox\";\nexport default () => <Stack>hello <b>you</b></Stack>;\n"
+      "output": "import { Stack } from \"@lesomnus/nox\";\nexport default () => <Stack>hello <b>you</b></Stack>;\n"
     }
   },
   {
@@ -8653,7 +8653,7 @@
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  const name = \"you\";\n  return (\n    <Stack>\n      <Box>\n        Hello {name}\n      </Box>\n    </Stack>\n  );\n}\n",
     "command": { "type": "unwrap", "id": "n1" },
     "expect": {
-      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  const name = \"you\";\n  return <Stack>Hello {name}</Stack>;\n}\n"
+      "output": "import { Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  const name = \"you\";\n  return <Stack>Hello {name}</Stack>;\n}\n"
     }
   },
   {
@@ -8661,7 +8661,7 @@
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\r\nexport default function Screen() {\r\n  return (\r\n\t\t<Stack>\r\n\t\t\t<Box>\r\n\t\t\t\t<Text>a</Text>\r\n\t\t\t</Box>\r\n\t\t</Stack>\r\n  );\r\n}\r\n",
     "command": { "type": "unwrap", "id": "n1" },
     "expect": {
-      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\r\nexport default function Screen() {\r\n  return (\r\n\t\t<Stack>\r\n\t\t\t<Text>a</Text>\r\n\t\t</Stack>\r\n  );\r\n}\r\n"
+      "output": "import { Grid, Stack, Text } from \"@lesomnus/nox\";\r\nexport default function Screen() {\r\n  return (\r\n\t\t<Stack>\r\n\t\t\t<Text>a</Text>\r\n\t\t</Stack>\r\n  );\r\n}\r\n"
     }
   },
   {
@@ -8720,7 +8720,7 @@
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
     "command": { "type": "retag", "id": "n0", "name": "Grid" },
     "expect": {
-      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Grid gap={16}>\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Grid>\n  );\n}\n"
+      "output": "import { Box, Grid, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Grid gap={16}>\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Grid>\n  );\n}\n"
     }
   },
   {
@@ -8728,7 +8728,7 @@
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  const size = 8;\n  return (\n    <Stack\n      key=\"a\"\n      gap=\"md\"\n      direction=\"row\" // side by side\n      justify=\"space-between\"\n      align=\"center\"\n      wrap\n      padding={size}\n      onClick={() => {}}\n      below={{ width: 480, direction: \"column\" }}\n    >\n      <Text>One</Text>\n    </Stack>\n  );\n}\n",
     "command": { "type": "retag", "id": "n0", "name": "Grid" },
     "expect": {
-      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  const size = 8;\n  return (\n    <Grid\n      key=\"a\"\n      gap=\"md\" // side by side\n      \n      align=\"center\"\n      padding={size}\n      onClick={() => {}}\n    >\n      <Text>One</Text>\n    </Grid>\n  );\n}\n"
+      "output": "import { Box, Grid, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  const size = 8;\n  return (\n    <Grid\n      key=\"a\"\n      gap=\"md\" // side by side\n      \n      align=\"center\"\n      padding={size}\n      onClick={() => {}}\n    >\n      <Text>One</Text>\n    </Grid>\n  );\n}\n"
     }
   },
   {
@@ -8736,7 +8736,7 @@
     "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack direction=\"row\" gap={4} radius=\"md\"><Text>a</Text></Stack>;\n",
     "command": { "type": "retag", "id": "n0", "name": "Box" },
     "expect": {
-      "output": "import { Stack, Text, Box } from \"@lesomnus/nox\";\nexport default () => <Box radius=\"md\"><Text>a</Text></Box>;\n"
+      "output": "import { Text, Box } from \"@lesomnus/nox\";\nexport default () => <Box radius=\"md\"><Text>a</Text></Box>;\n"
     }
   },
   {
@@ -8760,7 +8760,7 @@
     "source": "import { Box, Stack } from \"@lesomnus/nox\";\nexport default () => <Stack /* why */ direction=\"row\" padding={4}></Stack>;\n",
     "command": { "type": "retag", "id": "n0", "name": "Box" },
     "expect": {
-      "output": "import { Box, Stack } from \"@lesomnus/nox\";\nexport default () => <Box /* why */  padding={4}></Box>;\n"
+      "output": "import { Box } from \"@lesomnus/nox\";\nexport default () => <Box /* why */  padding={4}></Box>;\n"
     }
   },
   {
@@ -8818,7 +8818,7 @@
       { "type": "remove", "id": "n1" }
     ],
     "expect": {
-      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Grid columns={2} gap={16}>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Grid>\n  );\n}\n",
+      "output": "import { Box, Grid, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Grid columns={2} gap={16}>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Grid>\n  );\n}\n",
       "nodes": [
         { "from": "n0", "to": "n0" },
         { "from": "n1", "to": null },
@@ -9370,7 +9370,7 @@
     "source": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nexport default () => <Stack><Grid columns={[1, 2]}><Text>A</Text></Grid></Stack>;\n",
     "command": { "type": "unwrap", "id": "n1" },
     "expect": {
-      "output": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nexport default () => <Stack><Text>A</Text></Stack>;\n"
+      "output": "import { Stack, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nexport default () => <Stack><Text>A</Text></Stack>;\n"
     }
   },
   {
@@ -9378,7 +9378,7 @@
     "source": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nexport default () => <Stack><Grid columns={[1, 2]} gap={x} below={[{ width: 1, columns: 1 }]} padding=\"calc(1px + 2px)\"><Text>A</Text></Grid></Stack>;\n",
     "command": { "type": "retag", "id": "n1", "name": "Stack" },
     "expect": {
-      "output": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nexport default () => <Stack><Stack gap={x} padding=\"calc(1px + 2px)\"><Text>A</Text></Stack></Stack>;\n"
+      "output": "import { Stack, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nexport default () => <Stack><Stack gap={x} padding=\"calc(1px + 2px)\"><Text>A</Text></Stack></Stack>;\n"
     }
   },
   {
@@ -9462,7 +9462,7 @@
     "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Box data-nox-name=\"Hero\">x</Box></Stack>;\n",
     "command": { "type": "retag", "id": "n1", "name": "Stack" },
     "expect": {
-      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Stack data-nox-name=\"Hero\">x</Stack></Stack>;\n"
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack padding=\"md\" paddingLeft={4}><Stack data-nox-name=\"Hero\">x</Stack></Stack>;\n"
     }
   },
   {
@@ -10181,7 +10181,7 @@
     "source": "import { Stack, Text, Box, Grid, Button, Image, Tabs } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap={8}>\n      <Text>A</Text>\n    </Stack>\n  );\n}\n",
     "command": { "type": "remove", "id": "n1" },
     "expect": {
-      "output": "import { Stack, Text, Box, Grid, Button, Image, Tabs } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <Stack gap={8}></Stack>;\n}\n"
+      "output": "import { Stack, Box, Grid, Button, Image, Tabs } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <Stack gap={8}></Stack>;\n}\n"
     }
   },
   {
@@ -10279,7 +10279,7 @@
     "source": "import { Stack, Text, Box, Grid, Button, Image, Tabs } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Box />\n  </Stack>\n);\n",
     "command": { "type": "unwrap", "id": "n1" },
     "expect": {
-      "output": "import { Stack, Text, Box, Grid, Button, Image, Tabs } from \"@lesomnus/nox\";\n\nexport default () => <Stack></Stack>;\n"
+      "output": "import { Stack, Text, Grid, Button, Image, Tabs } from \"@lesomnus/nox\";\n\nexport default () => <Stack></Stack>;\n"
     }
   },
   {
@@ -10612,7 +10612,7 @@
     "source": "import { Stack, Text, Box, Grid, Button, Image, Tabs } from \"@lesomnus/nox\";\n\nexport function Page({ open, items }: Props) {\n  return (\n    <Stack gap={8}>\n      <Text>First</Text>\n      {open && <Text variant=\"muted\">Second</Text>}\n      {items.map((item) => (\n        <Stack key={item.id} gap={4}>\n          <Text>{item.name}</Text>\n          <Image alt=\"\" src={item.image} />\n        </Stack>\n      ))}\n      {open ? <Text>Yes</Text> : <Text>No</Text>}\n      {open ? <Text>Maybe</Text> : null}\n      <Text>Last</Text>\n    </Stack>\n  );\n}\n",
     "command": { "type": "remove", "id": "n5", "scope": "template" },
     "expect": {
-      "output": "import { Stack, Text, Box, Grid, Button, Image, Tabs } from \"@lesomnus/nox\";\n\nexport function Page({ open, items }: Props) {\n  return (\n    <Stack gap={8}>\n      <Text>First</Text>\n      {open && <Text variant=\"muted\">Second</Text>}\n      {items.map((item) => (\n        <Stack key={item.id} gap={4}>\n          <Text>{item.name}</Text>\n        </Stack>\n      ))}\n      {open ? <Text>Yes</Text> : <Text>No</Text>}\n      {open ? <Text>Maybe</Text> : null}\n      <Text>Last</Text>\n    </Stack>\n  );\n}\n"
+      "output": "import { Stack, Text, Box, Grid, Button, Tabs } from \"@lesomnus/nox\";\n\nexport function Page({ open, items }: Props) {\n  return (\n    <Stack gap={8}>\n      <Text>First</Text>\n      {open && <Text variant=\"muted\">Second</Text>}\n      {items.map((item) => (\n        <Stack key={item.id} gap={4}>\n          <Text>{item.name}</Text>\n        </Stack>\n      ))}\n      {open ? <Text>Yes</Text> : <Text>No</Text>}\n      {open ? <Text>Maybe</Text> : null}\n      <Text>Last</Text>\n    </Stack>\n  );\n}\n"
     }
   },
   {
@@ -10694,7 +10694,7 @@
     "source": "import { Stack, Text, Box, Grid, Button, Image, Tabs } from \"@lesomnus/nox\";\n\nexport function Page({ open, items }: Props) {\n  return (\n    <Stack gap={8}>\n      <Text>First</Text>\n      {open && <Text variant=\"muted\">Second</Text>}\n      {items.map((item) => (\n        <Stack key={item.id} gap={4}>\n          <Text>{item.name}</Text>\n          <Image alt=\"\" src={item.image} />\n        </Stack>\n      ))}\n      {open ? <Text>Yes</Text> : <Text>No</Text>}\n      {open ? <Text>Maybe</Text> : null}\n      <Text>Last</Text>\n    </Stack>\n  );\n}\n",
     "command": { "type": "remove", "id": "n3", "scope": "template" },
     "expect": {
-      "output": "import { Stack, Text, Box, Grid, Button, Image, Tabs } from \"@lesomnus/nox\";\n\nexport function Page({ open, items }: Props) {\n  return (\n    <Stack gap={8}>\n      <Text>First</Text>\n      {open && <Text variant=\"muted\">Second</Text>}\n      {open ? <Text>Yes</Text> : <Text>No</Text>}\n      {open ? <Text>Maybe</Text> : null}\n      <Text>Last</Text>\n    </Stack>\n  );\n}\n"
+      "output": "import { Stack, Text, Box, Grid, Button, Tabs } from \"@lesomnus/nox\";\n\nexport function Page({ open, items }: Props) {\n  return (\n    <Stack gap={8}>\n      <Text>First</Text>\n      {open && <Text variant=\"muted\">Second</Text>}\n      {open ? <Text>Yes</Text> : <Text>No</Text>}\n      {open ? <Text>Maybe</Text> : null}\n      <Text>Last</Text>\n    </Stack>\n  );\n}\n"
     }
   },
   {
@@ -10850,7 +10850,7 @@
     "source": "import { Stack, Text, Box } from \"@lesomnus/nox\";\n\nexport default ({ items }) => (\n  <Stack>\n    {items.map((item) => (\n      <Box key={item.id} padding={4}>\n        <Text lines={1}>{item.name}</Text>\n      </Box>\n    ))}\n  </Stack>\n);\n",
     "command": { "type": "unwrap", "id": "n1", "scope": "template" },
     "expect": {
-      "output": "import { Stack, Text, Box } from \"@lesomnus/nox\";\n\nexport default ({ items }) => (\n  <Stack>\n    {items.map((item) => (\n      <Text key={item.id} lines={1}>\n        {item.name}\n      </Text>\n    ))}\n  </Stack>\n);\n"
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default ({ items }) => (\n  <Stack>\n    {items.map((item) => (\n      <Text key={item.id} lines={1}>\n        {item.name}\n      </Text>\n    ))}\n  </Stack>\n);\n"
     }
   },
   {
@@ -10858,7 +10858,7 @@
     "source": "import { Stack, Text, Box } from \"@lesomnus/nox\";\n\nexport default ({ items }) => (\n  <Stack>\n    {items && items.map((item) => (\n      <Text key={item.id}>{item.name}</Text>\n    ))}\n  </Stack>\n);\n",
     "command": { "type": "remove", "id": "n1", "scope": "template" },
     "expect": {
-      "output": "import { Stack, Text, Box } from \"@lesomnus/nox\";\n\nexport default ({ items }) => <Stack></Stack>;\n"
+      "output": "import { Stack, Box } from \"@lesomnus/nox\";\n\nexport default ({ items }) => <Stack></Stack>;\n"
     }
   },
   {
@@ -10906,5 +10906,434 @@
     "expect": {
       "output": "import { Stack, Text, Dialog } from \"@lesomnus/nox\";\n\nexport default function Card() {\n  return (\n    <Stack gap={8}>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n"
     }
+  },
+  {
+    "name": "root: replaces null and adds the import",
+    "source": "export default function Empty() {\n  return null;\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Stack" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Empty() {\n  return <Stack gap={8} />;\n}\n"
+    }
+  },
+  {
+    "name": "root: a preset with content gets parentheses",
+    "source": "export default function Empty() {\n  return null;\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Dialog" },
+    "expect": {
+      "output": "import {\n  Dialog,\n  DialogHeader,\n  DialogTitle,\n  DialogBody,\n  Text,\n  DialogFooter,\n  Button,\n} from \"@lesomnus/nox\";\n\nexport default function Empty() {\n  return (\n    <Dialog open={false} onClose={() => {}}>\n      <DialogHeader>\n        <DialogTitle>Dialog title</DialogTitle>\n      </DialogHeader>\n      <DialogBody>\n        <Text>Say what this dialog is about.</Text>\n      </DialogBody>\n      <DialogFooter>\n        <Button type=\"button\">Close</Button>\n      </DialogFooter>\n    </Dialog>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "root: replaces an empty fragment",
+    "source": "export default function Empty() {\n  return <></>;\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Stack" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Empty() {\n  return <Stack gap={8} />;\n}\n"
+    }
+  },
+  {
+    "name": "root: replaces a fragment on several lines",
+    "source": "export default function Empty() {\n  return (\n    <>\n    </>\n  );\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Text" },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\n\nexport default function Empty() {\n  return <Text>Text</Text>;\n}\n"
+    }
+  },
+  {
+    "name": "root: fills an element without a layer",
+    "source": "export default function Empty() {\n  return <main></main>;\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Stack" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Empty() {\n  return (\n    <main>\n      <Stack gap={8} />\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "root: fills an element that closes itself",
+    "source": "export default function Empty() {\n  return (\n    <main />\n  );\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Stack" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Empty() {\n  return (\n    <main>\n      <Stack gap={8} />\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "root: goes after other elements",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <h1>Hi</h1>\n    </main>\n  );\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Stack" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <main>\n      <h1>Hi</h1>\n      <Stack gap={8} />\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "root: tabs, single quotes and no semicolons",
+    "source": "import { useState } from 'react'\n\nexport default function Empty() {\n\tconst [open] = useState(false)\n\treturn null\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Dialog" },
+    "expect": {
+      "output": "import { useState } from 'react'\nimport {\n\tDialog,\n\tDialogHeader,\n\tDialogTitle,\n\tDialogBody,\n\tText,\n\tDialogFooter,\n\tButton,\n} from '@lesomnus/nox'\n\nexport default function Empty() {\n\tconst [open] = useState(false)\n\treturn (\n\t\t<Dialog open={false} onClose={() => {}}>\n\t\t\t<DialogHeader>\n\t\t\t\t<DialogTitle>Dialog title</DialogTitle>\n\t\t\t</DialogHeader>\n\t\t\t<DialogBody>\n\t\t\t\t<Text>Say what this dialog is about.</Text>\n\t\t\t</DialogBody>\n\t\t\t<DialogFooter>\n\t\t\t\t<Button type=\"button\">Close</Button>\n\t\t\t</DialogFooter>\n\t\t</Dialog>\n\t)\n}\n"
+    }
+  },
+  {
+    "name": "root: nothing to go by without semicolons",
+    "source": "export default function Empty() {\n  return null\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Stack" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\"\n\nexport default function Empty() {\n  return <Stack gap={8} />\n}\n"
+    }
+  },
+  {
+    "name": "root: an arrow function",
+    "source": "const Empty = () => null;\nexport default Empty;\n",
+    "command": { "type": "insert", "id": "root", "name": "Stack" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\n\nconst Empty = () => <Stack gap={8} />;\nexport default Empty;\n"
+    }
+  },
+  {
+    "name": "root: inside memo",
+    "source": "import { memo } from \"react\";\n\nexport default memo(function Empty() {\n  return null;\n});\n",
+    "command": { "type": "insert", "id": "root", "name": "Stack" },
+    "expect": {
+      "output": "import { memo } from \"react\";\nimport { Stack } from \"@lesomnus/nox\";\n\nexport default memo(function Empty() {\n  return <Stack gap={8} />;\n});\n"
+    }
+  },
+  {
+    "name": "root: after a directive",
+    "source": "\"use client\";\n\nexport default function Empty() {\n  return undefined;\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Stack" },
+    "expect": {
+      "output": "\"use client\";\n\nimport { Stack } from \"@lesomnus/nox\";\n\nexport default function Empty() {\n  return <Stack gap={8} />;\n}\n"
+    }
+  },
+  {
+    "name": "root: after a license",
+    "source": "/* Copyright */\n\n// About the screen.\nexport default function Empty() {\n  return null;\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Stack" },
+    "expect": {
+      "output": "/* Copyright */\n\nimport { Stack } from \"@lesomnus/nox\";\n\n// About the screen.\nexport default function Empty() {\n  return <Stack gap={8} />;\n}\n"
+    }
+  },
+  {
+    "name": "root: crlf",
+    "source": "export default function Empty() {\r\n  return null;\r\n}\r\n",
+    "command": { "type": "insert", "id": "root", "name": "Stack" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\r\n\r\nexport default function Empty() {\r\n  return <Stack gap={8} />;\r\n}\r\n"
+    }
+  },
+  {
+    "name": "root: an import on a line with code",
+    "source": "import a from \"a\"; const b = a;\nexport default function Empty() {\n  return null;\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Stack" },
+    "expect": {
+      "output": "import a from \"a\";\nimport { Stack } from \"@lesomnus/nox\";\n const b = a;\nexport default function Empty() {\n  return <Stack gap={8} />;\n}\n"
+    }
+  },
+  {
+    "name": "root: the last return counts",
+    "source": "export default function Page({ user }) {\n  if (!user) return null;\n  return null;\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Stack" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page({ user }) {\n  if (!user) return null;\n  return <Stack gap={8} />;\n}\n"
+    }
+  },
+  {
+    "name": "root: a condition is refused",
+    "source": "export default function Page({ user }) {\n  return user ? null : undefined;\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Stack" },
+    "expect": { "error": true, "code": "no_root" }
+  },
+  {
+    "name": "root: a component that returns nothing is refused",
+    "source": "export default function Page() {\n  return;\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Stack" },
+    "expect": { "error": true, "code": "no_root" }
+  },
+  {
+    "name": "root: without a default export",
+    "source": "export function Empty() {\n  return null;\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Stack" },
+    "expect": { "error": true, "code": "no_root" }
+  },
+  {
+    "name": "root: is the layer that the screen shows",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack>\n      <Text>One</Text>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Text" },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack>\n      <Text>One</Text>\n      <Text>Text</Text>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "root: a layer that is no container",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <Text>One</Text>;\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Text" },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <Text>One<Text>Text</Text></Text>;\n}\n"
+    }
+  },
+  {
+    "name": "root: another place does not exist",
+    "source": "export default function Empty() {\n  return null;\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Stack", "index": 1 },
+    "expect": { "error": true, "code": "invalid_index" }
+  },
+  {
+    "name": "root: something with that name",
+    "source": "export default function Stack() {\n  return null;\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Stack" },
+    "expect": { "error": true, "code": "name_conflict" }
+  },
+  {
+    "name": "root: a component that needs a parent",
+    "source": "export default function Empty() {\n  return null;\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Tab" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "root: pastes one element",
+    "source": "export default function Empty() {\n  return null;\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "root",
+      "source": "<Stack gap={8}>\n  <Text>One</Text>\n</Stack>"
+    },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Empty() {\n  return (\n    <Stack gap={8}>\n      <Text>One</Text>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "root: pastes several in a fragment",
+    "source": "export default function Empty() {\n  return null;\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "root",
+      "source": "<Text>One</Text>\n<Text>Two</Text>"
+    },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\n\nexport default function Empty() {\n  return (\n    <>\n      <Text>One</Text>\n      <Text>Two</Text>\n    </>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "root: again after the first",
+    "source": "export default function Empty() {\n  return null;\n}\n",
+    "commands": [
+      { "type": "insert", "id": "root", "name": "Stack" },
+      { "type": "insert", "id": "root", "name": "Text" }
+    ],
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Empty() {\n  return (\n    <Stack gap={8}>\n      <Text>Text</Text>\n    </Stack>\n  );\n}\n",
+      "nodes": []
+    }
+  },
+  {
+    "name": "root: a removed fragment",
+    "source": "export default function Empty() {\n  return <></>;\n}\n",
+    "commands": [{ "type": "insert", "id": "root", "name": "Stack" }],
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Empty() {\n  return <Stack gap={8} />;\n}\n",
+      "nodes": [{ "from": "x0", "to": null }]
+    }
+  },
+  {
+    "name": "import: a namespace import takes no names",
+    "source": "import * as Nox from \"@lesomnus/nox/icons\";\n\nexport default function Empty() {\n  return null;\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Text" },
+    "expect": {
+      "output": "import * as Nox from \"@lesomnus/nox/icons\";\nimport { Text } from \"@lesomnus/nox\";\n\nexport default function Empty() {\n  return <Text>Text</Text>;\n}\n"
+    }
+  },
+  {
+    "name": "import: wraps with tabs in a file with tabs",
+    "source": "import { Badge, Box, Button, Checkbox, Grid, Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n\treturn (\n\t\t<Stack>\n\t\t\t<Box />\n\t\t</Stack>\n\t);\n}\n\nexport const all = [Badge, Button, Checkbox, Grid];\n",
+    "command": { "type": "insert", "id": "n0", "name": "SegmentedControl" },
+    "expect": {
+      "output": "import {\n\tBadge,\n\tBox,\n\tButton,\n\tCheckbox,\n\tGrid,\n\tStack,\n\tSegmentedControl,\n} from \"@lesomnus/nox\";\n\nexport default function Page() {\n\treturn (\n\t\t<Stack>\n\t\t\t<Box />\n\t\t\t<SegmentedControl\n\t\t\t\tlabel=\"View\"\n\t\t\t\tvalue=\"one\"\n\t\t\t\toptions={[\n\t\t\t\t\t{ value: \"one\", label: \"One\" },\n\t\t\t\t\t{ value: \"two\", label: \"Two\" },\n\t\t\t\t]}\n\t\t\t\tonChange={() => {}}\n\t\t\t/>\n\t\t</Stack>\n\t);\n}\n\nexport const all = [Badge, Button, Checkbox, Grid];\n"
+    }
+  },
+  {
+    "name": "import: wraps with four spaces",
+    "source": "import { Badge, Box, Button, Checkbox, Grid, Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n    return (\n        <Stack>\n            <Box />\n        </Stack>\n    );\n}\n\nexport const all = [Badge, Button, Checkbox, Grid];\n",
+    "command": { "type": "insert", "id": "n0", "name": "SegmentedControl" },
+    "expect": {
+      "output": "import {\n    Badge,\n    Box,\n    Button,\n    Checkbox,\n    Grid,\n    Stack,\n    SegmentedControl,\n} from \"@lesomnus/nox\";\n\nexport default function Page() {\n    return (\n        <Stack>\n            <Box />\n            <SegmentedControl\n              label=\"View\"\n              value=\"one\"\n              options={[\n                { value: \"one\", label: \"One\" },\n                { value: \"two\", label: \"Two\" },\n              ]}\n              onChange={() => {}}\n            />\n        </Stack>\n    );\n}\n\nexport const all = [Badge, Button, Checkbox, Grid];\n"
+    }
+  },
+  {
+    "name": "import: one line again after the last use",
+    "source": "import {\n  Badge,\n  Box,\n  Button,\n  Grid,\n  Stack,\n  SegmentedControl,\n} from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack>\n      <Box />\n    </Stack>\n  );\n}\n\nexport const all = [Badge, Button, Grid];\nvoid SegmentedControl;\n",
+    "command": { "type": "remove", "id": "n1" },
+    "expect": {
+      "output": "import { Badge, Button, Grid, Stack, SegmentedControl } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <Stack></Stack>;\n}\n\nexport const all = [Badge, Button, Grid];\nvoid SegmentedControl;\n"
+    }
+  },
+  {
+    "name": "import: lines that were a choice stay",
+    "source": "import {\n  Box,\n  Stack,\n} from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack>\n      <Box />\n    </Stack>\n  );\n}\n",
+    "command": { "type": "remove", "id": "n1" },
+    "expect": {
+      "output": "import {\n  Stack,\n} from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <Stack></Stack>;\n}\n"
+    }
+  },
+  {
+    "name": "import: the only name goes with its line",
+    "source": "import { Box } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <main>\n      {true && <Box />}\n    </main>\n  );\n}\n",
+    "command": { "type": "remove", "id": "n0" },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "import: a default import stays",
+    "source": "import nox, { Box } from \"@lesomnus/nox\";\n\nexport default () => <main>{nox && <Box />}</main>;\n",
+    "command": { "type": "remove", "id": "n0" },
+    "expect": {
+      "output": "import nox from \"@lesomnus/nox\";\n\nexport default () => <main></main>;\n"
+    }
+  },
+  {
+    "name": "import: a type still uses it",
+    "source": "import { Box, Stack } from \"@lesomnus/nox\";\n\ntype Props = typeof Box;\n\nexport default function Page() {\n  return (\n    <Stack>\n      <Box />\n    </Stack>\n  );\n}\n",
+    "command": { "type": "remove", "id": "n1" },
+    "expect": {
+      "output": "import { Box, Stack } from \"@lesomnus/nox\";\n\ntype Props = typeof Box;\n\nexport default function Page() {\n  return <Stack></Stack>;\n}\n"
+    }
+  },
+  {
+    "name": "import: an export still uses it",
+    "source": "import { Box, Stack } from \"@lesomnus/nox\";\n\nexport { Box };\n\nexport default function Page() {\n  return (\n    <Stack>\n      <Box />\n    </Stack>\n  );\n}\n",
+    "command": { "type": "remove", "id": "n1" },
+    "expect": {
+      "output": "import { Box, Stack } from \"@lesomnus/nox\";\n\nexport { Box };\n\nexport default function Page() {\n  return <Stack></Stack>;\n}\n"
+    }
+  },
+  {
+    "name": "import: another module has the same name",
+    "source": "import { Box, Stack } from \"@lesomnus/nox\";\nexport { Box as Case } from \"./box\";\n\nexport default function Page() {\n  return (\n    <Stack>\n      <Box />\n    </Stack>\n  );\n}\n",
+    "command": { "type": "remove", "id": "n1" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nexport { Box as Case } from \"./box\";\n\nexport default function Page() {\n  return <Stack></Stack>;\n}\n"
+    }
+  },
+  {
+    "name": "import: a property is no use",
+    "source": "import { Box, Stack } from \"@lesomnus/nox\";\n\nexport const names = { Box: 1, a: names.Box };\n\nexport default function Page() {\n  return (\n    <Stack>\n      <Box />\n    </Stack>\n  );\n}\n",
+    "command": { "type": "remove", "id": "n1" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\n\nexport const names = { Box: 1, a: names.Box };\n\nexport default function Page() {\n  return <Stack></Stack>;\n}\n"
+    }
+  },
+  {
+    "name": "import: an alias stays",
+    "source": "import { Box as Card, Stack } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Card />\n  </Stack>\n);\n",
+    "command": { "type": "remove", "id": "n1" },
+    "expect": {
+      "output": "import { Box as Card, Stack } from \"@lesomnus/nox\";\n\nexport default () => <Stack></Stack>;\n"
+    }
+  },
+  {
+    "name": "import: one that was not used before stays",
+    "source": "import { Box, Grid, Stack } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Box />\n  </Stack>\n);\n",
+    "command": { "type": "remove", "id": "n1" },
+    "expect": {
+      "output": "import { Grid, Stack } from \"@lesomnus/nox\";\n\nexport default () => <Stack></Stack>;\n"
+    }
+  },
+  {
+    "name": "import: a layer that comes back keeps its import",
+    "source": "import { Box, Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack>\n      <Box />\n    </Stack>\n  );\n}\n",
+    "commands": [
+      { "type": "remove", "id": "n1" },
+      { "type": "insert", "id": "n0", "name": "Box" }
+    ],
+    "expect": {
+      "output": "import { Box, Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding={12} />\n    </Stack>\n  );\n}\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": null }
+      ]
+    }
+  },
+  {
+    "name": "import: added and dropped in one batch",
+    "source": "import { Box, Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack>\n      <Box />\n    </Stack>\n  );\n}\n",
+    "commands": [
+      { "type": "retag", "id": "n1", "name": "Grid" },
+      { "type": "retag", "id": "n1", "name": "Stack" }
+    ],
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack />\n    </Stack>\n  );\n}\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "root: a model of null",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return null;\n}\n",
+    "expectModel": { "layers": [], "empty": true }
+  },
+  {
+    "name": "root: a model of an empty fragment",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <></>;\n}\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "x0",
+          "name": "Fragment",
+          "fragment": true,
+          "line": 4,
+          "start": 88,
+          "end": 93,
+          "openingEnd": 90,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 4)",
+            "line": 4
+          },
+          "container": true,
+          "fields": []
+        }
+      ],
+      "empty": true
+    }
+  },
+  {
+    "name": "root: a model of an empty element",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <main> </main>;\n}\n",
+    "expectModel": { "layers": [], "empty": true }
+  },
+  {
+    "name": "root: a model of text",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <main>Hi</main>;\n}\n",
+    "expectModel": { "layers": [] }
+  },
+  {
+    "name": "root: a model of an empty Stack",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <Stack />;\n}\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "line": 4,
+          "start": 88,
+          "end": 97,
+          "openingEnd": 97,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 4)",
+            "line": 4
+          },
+          "container": true,
+          "fields": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "root: a model of undefined in parentheses",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (undefined);\n}\n",
+    "expectModel": { "layers": [], "empty": true }
   }
 ]

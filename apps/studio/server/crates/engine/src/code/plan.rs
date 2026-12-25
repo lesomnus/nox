@@ -9,7 +9,8 @@ use super::outline::{component, find};
 use super::snippet::{self, Nature, Snippet, nature};
 use super::syntax::{Element, Function, Import, Item, Syntax, encloses};
 use super::verify::is_top;
-use crate::edit::{Change, extend_import};
+use crate::edit::Change;
+use crate::imports;
 use crate::parse::{self, Range};
 use crate::print::is_blank;
 
@@ -540,10 +541,12 @@ impl<'a> File<'a> {
         };
         let import = parse::Import {
             module: import.module.clone(),
+            range: Range { start: 0, end: 0 },
+            default: None,
             namespace: None,
             names: import.names.iter().map(copy).collect(),
         };
-        extend_import(self.source, &import, name)
+        imports::extend(self.source, &import, &[name], usize::MAX)
     }
 
     fn new_import(&self, last: Option<Range>, code: String) -> Change {

@@ -78,6 +78,7 @@ impl Engine {
                 index = at;
                 batch.run(command)?;
             }
+            batch.prune()?;
             Ok(batch.finish(file))
         });
         result.map_err(|error| BatchError { index, error })
@@ -244,6 +245,8 @@ struct Batch<'a> {
     /// The changes of each step, to follow the handles of the original source.
     steps: Vec<Vec<Change>>,
     bytes: usize,
+    /// Components that a design command took the last use of.
+    dropped: Vec<String>,
 }
 
 impl<'a> Batch<'a> {
@@ -261,6 +264,7 @@ impl<'a> Batch<'a> {
             tracker: Tracker::new(&document.model),
             steps: Vec::new(),
             bytes: 0,
+            dropped: Vec::new(),
         })
     }
 
@@ -289,6 +293,7 @@ impl<'a> Batch<'a> {
         verify::permissions(before, after, self.scope, Some(&self.catalog.module))?;
         let after = Document::new(&step.source, "", self.catalog);
         self.tracker.follow(document.remap(&step, &after));
+        self.dropped.extend(document.dropped(&after));
         let difference = difference(&self.source, &step.source);
         self.bytes += match action {
             Action::Set { .. } | Action::Unset { .. } | Action::Move { .. } => {
@@ -300,6 +305,25 @@ impl<'a> Batch<'a> {
         self.steps.push(vec![difference]);
         self.source = step.source;
         self.syntax = syntax;
+        Ok(())
+    }
+
+    /// Takes back the imports of components that the design commands left without a use.
+    fn prune(&mut self) -> Result<(), CodeError> {
+        for name in std::mem::take(&mut self.dropped) {
+            let document = Document::new(&self.source, "", self.catalog);
+            let Some(source) = document.without_import(&name) else {
+                continue;
+            };
+            let syntax = read(&source).ok_or(CodeError::InvalidResult)?;
+            let (before, after) = self.versions(&source, &syntax);
+            verify::permissions(before, after, self.scope, Some(&self.catalog.module))?;
+            let difference = difference(&self.source, &source);
+            self.bytes += difference.range.len() + difference.text.len();
+            self.steps.push(vec![difference]);
+            self.source = source;
+            self.syntax = syntax;
+        }
         Ok(())
     }
 

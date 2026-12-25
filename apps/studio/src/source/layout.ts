@@ -62,6 +62,11 @@ const isBlank = (text: string) => !text.trim();
 export const newlineOf = (source: string) =>
   source.includes("\r\n") ? "\r\n" : "\n";
 export const stepOf = (indent: string) => (indent.includes("\t") ? "\t" : "  ");
+/** What a file indents by, where there is no line to look at. */
+export const unitOf = (source: string) =>
+  /^\t/m.test(source)
+    ? "\t"
+    : (/^ {2,8}(?=[^ *\r\n])/m.exec(source)?.[0] ?? "  ");
 export const beforeOnLine = (source: string, at: number) =>
   source.slice(source.lastIndexOf("\n", at - 1) + 1, at);
 export const afterOnLine = (source: string, at: number) => {

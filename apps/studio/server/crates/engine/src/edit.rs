@@ -1,6 +1,5 @@
-use crate::parse::{Element, Import, Range};
+use crate::parse::{Element, Range};
 use crate::print::{is_blank, is_space};
-use crate::text::columns;
 
 #[derive(Debug)]
 pub struct Change {
@@ -189,62 +188,6 @@ impl Edited {
     }
 }
 
-/// Adds a name to an import.
-pub fn extend_import(source: &str, import: &Import, name: &str) -> Option<Change> {
-    extend_import_by(source, import, &[name], usize::MAX)
-}
-
-/// Adds names after the last one, repeating the spacing in front of it so that one name per line
-/// stays that way. They get lines of their own if one line has no room for them.
-pub fn extend_import_by(
-    source: &str,
-    import: &Import,
-    names: &[&str],
-    width: usize,
-) -> Option<Change> {
-    let (first, last) = (import.names.first()?.range, import.names.last()?.range);
-    let before = slice(source, 0, last.start);
-    let space = &before[before.trim_end_matches(is_space).len()..];
-    let separator = match space.rfind('\n') {
-        Some(newline) => {
-            let start = newline - usize::from(space[..newline].ends_with('\r'));
-            &space[start..]
-        }
-        None if import.names.len() > 1 => space,
-        None => " ",
-    };
-    let names_with = |before: &str, after: &str| -> String {
-        (names.iter())
-            .map(|name| format!("{before}{name}{after}"))
-            .collect()
-    };
-    let text = names_with(&format!(",{separator}"), "");
-    let added = Change::insert(last.end, text);
-    let start = source[..first.start].rfind('{')?;
-    let end = last.end + source[last.end..].find('}')? + 1;
-    let list = slice(source, start, end);
-    let tail = after_on_line(source, end);
-    let line = format!(
-        "{}{list}{}",
-        before_on_line(source, start),
-        tail.strip_suffix('\r').unwrap_or(tail)
-    );
-    let old = columns(&line);
-    let is_plain = !list.contains(['\n']) && !list.contains("//") && !list.contains("/*");
-    if !is_plain || old > width || old.saturating_add(columns(&added.text)) <= width {
-        return Some(added);
-    }
-    let newline = newline(source);
-    let gap = format!("{newline}  ");
-    let old: String = (import.names.iter())
-        .map(|name| format!("{gap}{},", name.range.of(source)))
-        .collect();
-    Some(Change {
-        range: Range { start, end },
-        text: format!("{{{old}{}{newline}}}", names_with(&gap, ",")),
-    })
-}
-
 pub const BLANKS: [char; 2] = [' ', '\t'];
 
 pub fn newline(source: &str) -> &'static str {
@@ -257,6 +200,20 @@ pub fn newline(source: &str) -> &'static str {
 
 pub fn step(indent: &str) -> &'static str {
     if indent.contains('\t') { "\t" } else { "  " }
+}
+
+/// What a file indents by, where there is no line to look at.
+pub fn unit_of(source: &str) -> &str {
+    if source.lines().any(|line| line.starts_with('\t')) {
+        return "\t";
+    }
+    let units = source.split('\n').filter_map(|line| {
+        let rest = line.trim_start_matches(' ');
+        let size = line.len() - rest.len();
+        let is_code = !rest.is_empty() && !rest.starts_with(['*', '\r']);
+        ((2..=8).contains(&size) && is_code).then(|| &line[..size])
+    });
+    units.into_iter().next().unwrap_or("  ")
 }
 
 pub fn before_on_line(source: &str, at: usize) -> &str {
@@ -294,6 +251,16 @@ pub struct Placement {
 }
 
 impl Placement {
+    /// In place of code that shows nothing.
+    pub fn instead(range: Range, indent: String) -> Self {
+        Self {
+            range,
+            indent,
+            before: String::new(),
+            after: String::new(),
+        }
+    }
+
     /// `children` are the elements and the braces around code that count as one. Without `index`,
     /// the element becomes the last one.
     pub fn new(source: &str, parent: &Element, children: &[Range], index: Option<usize>) -> Self {
