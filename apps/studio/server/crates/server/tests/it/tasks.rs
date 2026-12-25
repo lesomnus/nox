@@ -402,6 +402,49 @@ async fn a_snapshot_contains_unfinished_drafts() {
 }
 
 #[tokio::test]
+async fn a_change_can_complete_the_one_before() {
+    let server = Server::start(&[("a.tsx", "one")]).await;
+    let (human, other) = (server.client("human").await, server.client("human").await);
+    let a = human.open("a.tsx").await;
+    let run = async |client: &Client, old: &str, new: &str, extend: Option<&Value>| {
+        let doc = client.read(&a.id).await;
+        let edits = json!([set(&doc, old, new)]);
+        let mut params = json!({ "summary": format!("to {new}"), "edits": edits });
+        if let Some(entry) = extend {
+            params["extend"] = entry.clone();
+        }
+        client.ok("task.run", params).await["entry"].clone()
+    };
+    let count = async || {
+        let state = human.ok("state.read", json!({})).await;
+        state["history"]["entries"].as_array().unwrap().len()
+    };
+    let first = run(&human, "one", "two", None).await;
+    assert_eq!(run(&human, "two", "three", Some(&first)).await, first);
+    let entry = human.ok("history.read", json!({ "entry": first })).await["entry"].clone();
+    assert_eq!(entry["summary"], "to two");
+    assert_eq!(entry["commands"].as_array().unwrap().len(), 2);
+    assert_eq!(entry["files"][0]["before"], "one");
+    assert_eq!(entry["files"][0]["after"], "three");
+    assert_eq!(count().await, 1);
+
+    // It is a step of its own once somebody else changed the file, or for somebody else.
+    let theirs = run(&other, "three", "four", Some(&first)).await;
+    assert_ne!(theirs, first);
+    let mine = run(&human, "four", "five", Some(&first)).await;
+    assert_ne!(mine, first);
+    assert_eq!(count().await, 3);
+
+    // One undo takes back all of it.
+    let token = human.acquire(&a.id).await;
+    let leases = json!({ "leases": [{ "document": a.id, "token": token }] });
+    human.ok("history.undo", leases).await;
+    assert_eq!(server.text("a.tsx"), "four");
+    // An entry that was undone is not completed.
+    assert_ne!(run(&human, "four", "six", Some(&mine)).await, mine);
+}
+
+#[tokio::test]
 async fn one_request_can_make_and_save_a_change() {
     let server = Server::start(&[("a.tsx", "gap=8"), ("b.tsx", "pad=1")]).await;
     let (human, other) = (server.client("human").await, server.client("human").await);

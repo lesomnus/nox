@@ -22,6 +22,7 @@ import {
   getState,
   isLoose,
   layerById,
+  getSession,
   nameOfLayer,
   notify,
   pendingValues,
@@ -998,6 +999,8 @@ export async function insertText() {
   textExpected();
   const before = getState().pick;
   const added = await insertAtSelection("Text");
+  // What is typed now and the layer are one step.
+  const step = added ? getSession().nextStep("undo")?.id : undefined;
   const ready = () => {
     const { selected, model, pick } = getState();
     const node = nodeOf(selected);
@@ -1010,5 +1013,5 @@ export async function insertText() {
     await new Promise((resolve) => setTimeout(resolve, 20));
   const text = textArrived();
   const { selected } = getState();
-  if (added && ready()) startText(selected, "content", text || undefined);
+  if (added && ready()) startText(selected, "content", text || undefined, step);
 }

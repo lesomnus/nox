@@ -521,6 +521,9 @@ pub struct TaskCommit {
 pub struct TaskRun {
     pub summary: String,
     pub edits: Vec<Edit>,
+    /// The history entry that this change completes, so that one undo takes both back.
+    #[serde(default)]
+    pub extend: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

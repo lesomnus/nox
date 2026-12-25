@@ -598,14 +598,15 @@ impl Core {
             }],
             json!({ "kind": "save", "session": actor.id }),
         )?;
-        let entry = self.remember(history::Entry::new(
+        let entry = history::Entry::new(
             "Save".into(),
             None,
             actor.clone(),
             actor.id.clone(),
             Vec::new(),
             written,
-        ));
+        );
+        let entry = self.remember(entry, None);
         let revision = &self.document(&params.document)?.revision;
         Ok(json!({
             "document": params.document,

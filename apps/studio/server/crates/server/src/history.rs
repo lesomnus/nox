@@ -179,8 +179,10 @@ impl History {
     /// Adds an entry. Undone entries of its owner that can no longer be redone go away: those that
     /// share a file with it, and later ones that built on those.
     fn record(&mut self, mut entry: Entry, max_entries: usize, max_bytes: usize) {
-        self.issued += 1;
-        entry.id = self.issued;
+        if entry.id == 0 {
+            self.issued += 1;
+            entry.id = self.issued;
+        }
         self.drop_undone(entry.documents(), Some(&entry.owner));
         self.entries.push_back(entry);
         let mut bytes: usize = self.entries.iter().map(Entry::bytes).sum();
@@ -192,6 +194,21 @@ impl History {
             }
             bytes = self.entries.iter().map(Entry::bytes).sum();
         }
+    }
+
+    /// The place of an entry that a change can become a part of: nothing happened to the only file
+    /// of both since.
+    fn extendable(&self, name: &str, by: &Entry) -> Option<usize> {
+        let at = self.entries.iter().position(|e| e.name() == name)?;
+        let entry = &self.entries[at];
+        let ([old], [new]) = (entry.files.as_slice(), by.files.as_slice()) else {
+            return None;
+        };
+        let follows = old.document == new.document && old.after == new.before;
+        let documents = by.documents();
+        let is_last = !(self.entries.iter().skip(at + 1))
+            .any(|later| later.undone.is_none() && later.touches(&documents));
+        (entry.owner == by.owner && entry.undone.is_none() && follows && is_last).then_some(at)
     }
 
     fn drop_undone(&mut self, mut lost: BTreeSet<String>, owner: Option<&str>) {
@@ -235,10 +252,21 @@ impl History {
 }
 
 impl Core {
-    /// Records changes that were just written. Returns the ID of the entry, if there is one.
-    pub(crate) fn remember(&mut self, mut entry: Entry) -> Option<String> {
+    /// Records changes that were just written, as a part of the entry `extend` if that is possible.
+    /// Returns the ID of the entry, if there is one.
+    pub(crate) fn remember(&mut self, mut entry: Entry, extend: Option<&str>) -> Option<String> {
         if entry.files.is_empty() {
             return None;
+        }
+        let at = extend.and_then(|name| self.history.extendable(name, &entry));
+        if let Some(first) = at.and_then(|at| self.history.entries.remove(at)) {
+            // It becomes the latest one, with its own name.
+            entry.id = first.id;
+            entry.summary = first.summary;
+            entry.commands.splice(0..0, first.commands);
+            for (file, old) in entry.files.iter_mut().zip(first.files) {
+                file.before = old.before;
+            }
         }
         for file in &mut entry.files {
             // An entry without a summary is better than a save that fails after it was written.
