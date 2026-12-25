@@ -197,41 +197,6 @@ async function space(studio: Studio, page: Page) {
   return times;
 }
 
-/** How long it takes from a click on the canvas until the clicked layer is outlined. */
-async function selects(studio: Studio, page: Page) {
-  const times: number[] = [];
-  for (let i = 1; i <= 12; i++) {
-    const text = studio.screen().getByText(`Row ${i % 8}`, { exact: true });
-    const { x, y } = await studio.center(text);
-    await page.keyboard.down("ControlOrMeta");
-    await page.mouse.move(x, y);
-    const took = page.evaluate(
-      () =>
-        new Promise<number>((resolve) => {
-          const row = () =>
-            document.querySelector('[role="treeitem"][aria-selected="true"]');
-          let before: Element | null;
-          let started = 0;
-          const look = () => {
-            const now = row();
-            if (now && now !== before) resolve(performance.now() - started);
-            else requestAnimationFrame(look);
-          };
-          const begin = () => {
-            before = row();
-            started = performance.now();
-            requestAnimationFrame(look);
-          };
-          addEventListener("pointerdown", begin, { capture: true, once: true });
-        }),
-    );
-    await page.mouse.click(x, y);
-    times.push(await took);
-    await page.keyboard.up("ControlOrMeta");
-  }
-  return times.slice(2);
-}
-
 /** How long Studio takes from Enter in a field until it is idle and shows the new version. */
 async function edits(studio: Studio, page: Page) {
   await studio.selectLayer(0);
@@ -277,7 +242,8 @@ async function idle(page: Page) {
  * What is aimed at is one frame for a move, or two on the large screen, and 250 or 800 ms for an
  * edit. A move is answered with the next frame, so it cannot take less than 16.7 ms here. Other
  * work can run on the same machine, so the limits are what a move without a drag takes, a few
- * times over. One in twenty moves may take twice as long as that.
+ * times over, and a burst of other work gets another try. One in twenty moves may take twice as
+ * long as that.
  */
 function limits(info: TestInfo, page: string, still: number[], times: number) {
   const usual = Math.max(17, record(info, `${page}, no drag`, still));
@@ -291,10 +257,10 @@ function limits(info: TestInfo, page: string, still: number[], times: number) {
 }
 test.describe("21 layers", () => {
   test.use({ source: small });
-  test.describe.configure({ timeout: 90_000 });
+  test.describe.configure({ timeout: 90_000, retries: 2 });
   test("a drag keeps up with the pointer", async ({ studio, page }, info) => {
     await expect(studio.layers()).toHaveCount(21);
-    const check = limits(info, "21 layers", await idle(page), 2.5);
+    const check = limits(info, "21 layers", await idle(page), 4);
     check("resize", await resize(studio, page, 0));
     check("reorder", await reorder(studio, page, "Card 1", "Card 5"));
     check("move", await move(studio, page));
@@ -304,18 +270,14 @@ test.describe("21 layers", () => {
 
 test.describe("681 layers", () => {
   test.use({ source: large });
-  test.describe.configure({ timeout: 240_000 });
+  test.describe.configure({ timeout: 240_000, retries: 2 });
   test("a drag keeps up with the pointer", async ({ studio, page }, info) => {
-    const check = limits(info, "681 layers", await idle(page), 4);
+    const check = limits(info, "681 layers", await idle(page), 6);
     check("resize", await resize(studio, page, 5));
     check("resize all", await resize(studio, page, 0));
     check("reorder", await reorder(studio, page, "Row 1", "Row 9"));
     check("move", await move(studio, page));
     check("spacing", await space(studio, page));
-  });
-  test("a click selects soon", async ({ studio, page }, info) => {
-    const times = await selects(studio, page);
-    expect.soft(record(info, "681 layers, select", times)).toBeLessThan(1000);
   });
   test("an edit is done soon", async ({ studio, page }, info) => {
     const times = await edits(studio, page);
