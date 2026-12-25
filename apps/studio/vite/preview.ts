@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
+import * as vite from "vite";
 import {
   normalizePath,
-  transformWithEsbuild,
   type EnvironmentModuleNode,
   type ViteDevServer,
 } from "vite";
@@ -11,6 +11,19 @@ import type { Diagnostic, Result } from "../src/client/protocol";
 import { working } from "../src/client/state";
 import { VERSION_EVENT, type ScreenVersion } from "../src/client/version";
 import type { Screen } from "./screens";
+
+/** Vite 8 replaced esbuild. */
+const { transformWithOxc: withOxc } = vite as unknown as {
+  transformWithOxc?: (
+    code: string,
+    file: string,
+    options: { jsx: { runtime: "automatic" } },
+  ) => Promise<unknown>;
+};
+const compile = (code: string, file: string) =>
+  withOxc
+    ? withOxc(code, file, { jsx: { runtime: "automatic" } })
+    : vite.transformWithEsbuild(code, file, { jsx: "automatic" });
 
 type Version = {
   revision: string;
@@ -224,8 +237,7 @@ export class WorkingFiles {
     this.files.set(id, next);
     try {
       const modules = this.modules(id);
-      if (!modules.length)
-        await transformWithEsbuild(next.code, id, { jsx: "automatic" });
+      if (!modules.length) await compile(next.code, id);
       for (const module of modules) {
         this.invalidate(module);
         await this.vite.environments.client.transformRequest(module.url);

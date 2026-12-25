@@ -104,11 +104,22 @@ export class AgentRunner {
 
   async status(): Promise<AgentStatus> {
     const launcher = fileURLToPath(new URL("mcp.mjs", import.meta.url));
-    const env = { NOX_STUDIO_STATE_DIR: this.options.stateDir };
+    const env: Record<string, string> = {
+      NOX_STUDIO_STATE_DIR: this.options.stateDir,
+    };
+    // Otherwise the launcher finds the one that was built with the server.
+    if (process.env.NOX_STUDIO_SERVER || process.env.NOX_STUDIO_MCP)
+      await mcpAdapter(this.options.server.program).then(
+        (path) => (env.NOX_STUDIO_MCP = path),
+        () => {},
+      );
+    const variables = Object.entries(env)
+      .map(([name, value]) => `--env ${quote(`${name}=${value}`)}`)
+      .join(" ");
     const entry = { command: "node", args: [launcher], env };
     const external = {
       config: JSON.stringify({ mcpServers: { "nox-studio": entry } }, null, 2),
-      command: `claude mcp add nox-studio --env ${quote(`NOX_STUDIO_STATE_DIR=${env.NOX_STUDIO_STATE_DIR}`)} -- node ${quote(launcher)} --label "Claude Code"`,
+      command: `claude mcp add nox-studio ${variables} -- node ${quote(launcher)} --label "Claude Code"`,
     };
     if (!this.provider)
       return {

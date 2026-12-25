@@ -17,6 +17,7 @@ import {
   type RunningScreen,
   type ScreenHost,
 } from "../client/screen";
+import { loadSetup } from "../client/setup";
 import { isInline } from "../state/nesting";
 import { followLayer } from "../state/tree";
 import { draw, tryOut, undraw } from "./draw";
@@ -244,10 +245,12 @@ holdFocus(() => state);
 holdNavigation(post);
 const started = new Promise<void>((resolve) => (begin = resolve));
 post({ type: "ready" });
+await loadSetup(() => import("@studio-setup"));
 // A screen that throws while it loads must not keep the frame from following the file.
-const first = await import("@screen").catch(() => undefined);
+let reason: unknown;
+const first = await import("@screen").catch((e) => void (reason = e));
 await started;
-const follower = followScreen(host, first, show, leave);
+const follower = followScreen(host, first ?? undefined, show, leave, reason);
 createRoot(container).render(<Frame />);
 watch();
 // Written here, because Vite looks for it in the module that imports the screen.
