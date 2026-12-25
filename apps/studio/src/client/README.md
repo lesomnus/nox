@@ -56,7 +56,7 @@ The page imports the screen from `@screen`. While someone edits, that module is 
 `edit.getState()` returns a new object for each change. `useEditState` follows it in React, `edit.subscribe` elsewhere.
 
 - `source` is the text of the working document, also while it has syntax errors.
-- `model` and `revision` describe the working document: the open draft of any session, or else the file. `savedRevision` is the file. While the file has syntax errors, `broken` is true and `model` stays the last good one.
+- `model` and `revision` describe the working document: the open draft of any session, or else the file. `savedRevision` is the file. While the file has syntax errors, `broken` is true and `model` stays the last good one. While the finished draft of an agent waits for this person, edits, undo and redo are about that draft instead of the file (`task.amend`).
 - `overlay` lists edits of this client that the screen does not show yet. `useOverlay` draws properties and moves between siblings; pass it a `StyleOf` for properties it does not know. A layer list can draw them as well.
 - `lease` tells who may edit, with `mine`. An edit takes the lease and gives it back. `edit.lock()` keeps it until `unlock()`. If somebody else has it, edits fail with `lease_held`.
 - `pendingTask` is the open task on the document, for example of an AI session.
