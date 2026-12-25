@@ -224,7 +224,6 @@ const scripts: Script[] = [
 
 /** Does a few fixed edits through the real MCP tools, without a model or a network. */
 export class Scripted implements Provider {
-  private pace = Number(process.env.NOX_STUDIO_SCRIPTED_PACE ?? 400);
   name = "scripted" as const;
   label = "Scripted agent";
 
@@ -256,7 +255,9 @@ export class Scripted implements Provider {
     };
     const pause = () =>
       new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, this.pace);
+        // Read each time, because a test sets it after Vite has started.
+        const pace = Number(process.env.NOX_STUDIO_SCRIPTED_PACE ?? 400);
+        const timer = setTimeout(resolve, pace);
         turn.signal.addEventListener("abort", () => {
           clearTimeout(timer);
           resolve();
