@@ -224,9 +224,22 @@
   pointer-events: none;
   font: 500 11px/16px var(--ui-font-sans);
 }
-.overlay > * {
+.overlay > *,
+.guides > * {
   position: absolute;
+  left: 0;
+  top: 0;
   box-sizing: border-box;
+}
+.overlay > .guides {
+  z-index: 2;
+}
+/* What follows a drag is painted apart from the rest. */
+.overlay {
+  contain: layout style;
+}
+.overlay > :is(.selection, .drop-slot, .guides) {
+  will-change: transform;
 }
 .overlay button {
   border: 0;

@@ -5,6 +5,7 @@ import { getSession, getState, setState, showScreen } from "../state/store";
 import { dom, touchGeometry } from "./dom";
 import { explainLoad } from "./explain";
 import { gestureActive } from "./gesture";
+import { moved } from "./follow";
 import type { FrameLink, Heard, LinkEvents } from "./link";
 import { draw } from "./preview";
 import { framesMeasured } from "./view";
@@ -105,6 +106,7 @@ export const linkEvents: LinkEvents = {
     touchGeometry();
     framesMeasured();
   },
+  moved,
   failed(link, revision, message) {
     rendered.delete(link);
     const session = getSession();

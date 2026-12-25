@@ -44,6 +44,22 @@ test.describe("a box with little padding", () => {
     await page.mouse.up();
     await expect.poll(studio.read).toMatch(/paddingTop=\{12\}|top: 12/);
     expect(studio.read()).toContain("height={120}");
+
+    // They stay at the edge while the box follows a drag.
+    const edge = async () => {
+      const own = (await studio.button("Resize right").boundingBox())!;
+      const now = await studio.box(studio.node(0));
+      return { width: now.width, off: own.x - (now.x + now.width) };
+    };
+    const { off } = await edge();
+    expect(off).toBeCloseTo(-1, 0);
+    await page.mouse.move(x + width + 2, middle[1]);
+    await page.mouse.down();
+    await page.mouse.move(x + width + 42, middle[1], { steps: 5 });
+    await expect.poll(async () => (await edge()).width).not.toBe(width);
+    await expect.poll(async () => (await edge()).off).toBeCloseTo(off, 0);
+    await page.mouse.up();
+    await expect.poll(studio.read).toMatch(/width=\{3[1-9]\d\}/);
   });
 });
 

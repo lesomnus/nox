@@ -6,23 +6,27 @@ const card = (i: number) => `        <Box padding={8} background="surface">
           <Text>Card ${i}</Text>
         </Box>
 `;
-/** 21 layers: a header, a paragraph, a grid of six cards and a row of buttons. */
-const small = `import { Box, Button, Grid, Stack, Text } from "@lesomnus/nox";
+/** A Layer with something that can be put anywhere on it: four layers. */
+const badge = `      <Layer width={320} height={120}>
+        <LayerItem x={40} y={20}>
+          <Box padding={4}>
+            <Text>Badge</Text>
+          </Box>
+        </LayerItem>
+      </Layer>
+`;
+/** 21 layers: a header, a paragraph, a grid of six cards and something in a Layer. */
+const small = `import { Box, Grid, Layer, LayerItem, Stack, Text } from "@lesomnus/nox";
 
 export default function Team() {
   return (
     <Stack width={440} gap={16} padding={24} background="surface">
-      <Stack direction="row" align="center" gap={12}>
-        <Text variant="title">Team</Text>
+${badge}      <Stack direction="row" gap={12}>
         <Text variant="muted">6 members</Text>
       </Stack>
       <Text>Everybody who works on this project.</Text>
       <Grid columns={2} gap="sm">
 ${[1, 2, 3, 4, 5, 6].map(card).join("")}      </Grid>
-      <Stack direction="row" gap="sm">
-        <Button type="button">Invite</Button>
-        <Button type="button">Leave</Button>
-      </Stack>
     </Stack>
   );
 }
@@ -52,14 +56,14 @@ export default function Card() {
   );
 }
 `;
-/** 681 layers: 170 rows of four. */
-const large = `import { Box, Stack, Text } from "@lesomnus/nox";
+/** 681 layers: something in a Layer and 169 rows of four. */
+const large = `import { Box, Layer, LayerItem, Stack, Text } from "@lesomnus/nox";
 
 export default function Big() {
   return (
     <Stack width={440} gap={8} padding={16}>
-${Array.from(
-  { length: 170 },
+${badge}${Array.from(
+  { length: 169 },
   (_, i) => `      <Stack direction="row" gap={8}>
         <Text>Row ${i}</Text>
         <Box padding={4}>
@@ -102,6 +106,8 @@ async function follow(page: Page, path: { x: number; y: number }[]) {
 async function resize(studio: Studio, page: Page, layer: number) {
   await studio.selectLayer(layer);
   const edge = await studio.center(studio.button("Resize right"));
+  // The middle of the outer layer can be far below the window.
+  edge.y = Math.min(edge.y, 500);
   await page.mouse.move(edge.x, edge.y);
   await page.mouse.down();
   const times = await follow(
@@ -141,6 +147,56 @@ async function reorder(studio: Studio, page: Page, from: string, to: string) {
   return times;
 }
 
+/** Drags the element in the Layer in a circle. */
+async function move(studio: Studio, page: Page) {
+  const badge = studio.screen().getByText("Badge", { exact: true });
+  await studio.click(badge, { modifiers: ["ControlOrMeta"] });
+  // From the text to the Box and to the LayerItem.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  const start = await studio.center(badge);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  const steps = 60;
+  const times = await follow(
+    page,
+    Array.from({ length: steps }, (_, i) => {
+      const angle = (2 * Math.PI * i) / steps;
+      return {
+        x: start.x + 40 * Math.sin(angle) + 5,
+        y: start.y + 30 * (1 - Math.cos(angle)),
+      };
+    }),
+  );
+  await expect(page.locator(".save-state")).toContainText("Release to save");
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  return times;
+}
+
+/** Drags the space between the children of the outer layer. */
+async function space(studio: Studio, page: Page) {
+  await studio.selectLayer(0);
+  // In a long list only the gap at the pointer can be taken hold of.
+  const first = await studio.box(studio.node(1));
+  await page.mouse.move(first.x + 200, first.y + first.height + 4);
+  const gap = await studio.center(studio.button("Gap 1"));
+  await page.mouse.move(gap.x, gap.y);
+  await page.mouse.down();
+  const steps = 60;
+  const times = await follow(
+    page,
+    Array.from({ length: steps }, (_, i) => ({
+      x: gap.x,
+      y: gap.y + 40 * (1 - Math.abs((2 * i) / steps - 1)),
+    })),
+  );
+  await expect(page.locator(".save-state")).toContainText("Release to save");
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  return times;
+}
+
 /** How long Studio takes from Enter in a field until it is idle and shows the new version. */
 async function edits(studio: Studio, page: Page) {
   await studio.selectLayer(0);
@@ -172,30 +228,56 @@ async function edits(studio: Studio, page: Page) {
   return times.slice(2);
 }
 
+/** Moves the pointer where nothing is to do, which tells how busy the machine is. */
+async function idle(page: Page) {
+  const box = (await page.locator(".viewport").boundingBox())!;
+  const y = box.y + box.height - 30;
+  return follow(
+    page,
+    Array.from({ length: 45 }, (_, i) => ({ x: box.x + 30 + i, y })),
+  );
+}
+
 /**
- * The limits are generous, because other work can run on the same machine. What is aimed at is
- * 16 to 25 ms for a move, or 50 ms on the large screen, and 250 or 800 ms for an edit.
+ * What is aimed at is one frame for a move, or two on the large screen, and 250 or 800 ms for an
+ * edit. A move is answered with the next frame, so it cannot take less than 16.7 ms here. Other
+ * work can run on the same machine, so the limits are what a move without a drag takes, a few
+ * times over, and a burst of other work gets another try. One in twenty moves may take three
+ * times as long as that.
  */
+function limits(info: TestInfo, page: string, still: number[], times: number) {
+  const usual = Math.max(17, record(info, `${page}, no drag`, still));
+  const most = 15 + times * usual;
+  return (what: string, values: number[]) => {
+    const middle = record(info, `${page}, ${what}`, values);
+    expect.soft(middle, `median of ${what}`).toBeLessThan(most);
+    const slow = Math.max(3 * most, 3 * worst(still));
+    expect.soft(worst(values), `95% of ${what}`).toBeLessThan(slow);
+  };
+}
 test.describe("21 layers", () => {
   test.use({ source: small });
+  test.describe.configure({ timeout: 90_000, retries: 2 });
   test("a drag keeps up with the pointer", async ({ studio, page }, info) => {
     await expect(studio.layers()).toHaveCount(21);
-    const resizing = await resize(studio, page, 0);
-    expect.soft(record(info, "21 layers, resize", resizing)).toBeLessThan(120);
-    const moving = await reorder(studio, page, "Card 1", "Card 5");
-    expect.soft(record(info, "21 layers, reorder", moving)).toBeLessThan(120);
+    const check = limits(info, "21 layers", await idle(page), 4);
+    check("resize", await resize(studio, page, 0));
+    check("reorder", await reorder(studio, page, "Card 1", "Card 5"));
+    check("move", await move(studio, page));
+    check("spacing", await space(studio, page));
   });
 });
 
 test.describe("681 layers", () => {
   test.use({ source: large });
-  test.describe.configure({ timeout: 240_000 });
+  test.describe.configure({ timeout: 240_000, retries: 2 });
   test("a drag keeps up with the pointer", async ({ studio, page }, info) => {
-    // The middle of the outer layer is far below the window.
-    const resizing = await resize(studio, page, 1);
-    expect.soft(record(info, "681 layers, resize", resizing)).toBeLessThan(350);
-    const moving = await reorder(studio, page, "Row 1", "Row 9");
-    expect.soft(record(info, "681 layers, reorder", moving)).toBeLessThan(350);
+    const check = limits(info, "681 layers", await idle(page), 8);
+    check("resize", await resize(studio, page, 5));
+    check("resize all", await resize(studio, page, 0));
+    check("reorder", await reorder(studio, page, "Row 1", "Row 9"));
+    check("move", await move(studio, page));
+    check("spacing", await space(studio, page));
   });
   test("an edit is done soon", async ({ studio, page }, info) => {
     const times = await edits(studio, page);
