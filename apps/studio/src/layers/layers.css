@@ -126,6 +126,49 @@
   white-space: nowrap;
   color: var(--ui-muted);
 }
+/* The property of the layer around it. */
+.layer-prop {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  line-height: 16px;
+  color: var(--ui-muted);
+  background: var(--ui-hover);
+}
+.layer-empty {
+  height: 28px;
+  padding-left: min(calc(6px + var(--depth) * 12px), 45%);
+}
+.layer-empty > button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 24px;
+  margin: 2px 0;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: 1px dashed var(--studio-line-strong);
+  border-radius: 5px;
+  background: none;
+  color: var(--ui-muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: start;
+}
+.layer-empty > button:hover {
+  color: inherit;
+  background: var(--ui-hover);
+}
+.layer-empty[data-nest="inside"] > button {
+  border: 1px solid var(--studio-accent);
+  background: color-mix(in srgb, var(--studio-accent) 12%, transparent);
+}
 .layer-badge {
   flex: none;
   display: grid;

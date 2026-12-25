@@ -107,8 +107,6 @@ export type EditServerOptions = {
   executionPolicy?: ExecutionPolicy;
   /** A file with what can be edited. Default: the catalog that the server was built with. */
   catalog?: string;
-  /** The columns of a line. Default: 80. */
-  printWidth?: number;
   log: Log;
 };
 
@@ -177,13 +175,12 @@ export class EditServer {
 
   private spawn() {
     const { root, own = [], stateDir, executionPolicy, log } = this.options;
-    const { catalog, printWidth } = this.options;
+    const { catalog } = this.options;
     // Vite checks where a request comes from and does not forward the Origin.
     const args = ["--root", root, "--port", "0", "--exit-with-stdin"];
     for (const directory of own) args.push("--own", directory);
     if (stateDir) args.push("--state-dir", stateDir);
     if (catalog) args.push("--catalog", catalog);
-    if (printWidth) args.push("--print-width", String(printWidth));
     if (executionPolicy) args.push("--execution-policy", executionPolicy);
     const child = spawn(this.program, args, {
       stdio: ["pipe", "pipe", "pipe"],

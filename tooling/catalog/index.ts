@@ -117,7 +117,7 @@ export type {
   WireModel,
   WireProperty,
 } from "./model";
-export { expand } from "./expand";
+export { expand, fillSlots } from "./expand";
 
 export const { nestingProblem, lintScreen } = rules(components);
 

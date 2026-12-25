@@ -158,7 +158,11 @@ export type WireModel = {
   problems?: SourceProblem[];
 };
 
-export type Property = PropField & Omit<WireProperty, keyof PropField>;
+export type Property = PropField &
+  Omit<WireProperty, keyof PropField> & {
+    /** The layer that is the value of the property. */
+    filled?: string;
+  };
 export type Layer = Omit<WireLayer, "fields"> & {
   /** The opening tag. */
   opening: string;
@@ -196,7 +200,7 @@ export type NodeCommand =
       scope?: LayerScope;
     }
   /**
-   * Add or remove a `below` rule or a grid track. `path` leads to a list inside
+   * Add or remove a `below` rule, a grid track or an item of a list. `path` leads to a list inside
    * the property, such as the columns of a rule.
    */
   | {
@@ -215,6 +219,17 @@ export type NodeCommand =
       name: string;
       op: "remove";
       index: number;
+      path?: Path;
+      scope?: LayerScope;
+    }
+  /** Put the item at `index` where the one at `to` is now. */
+  | {
+      type: "list";
+      id: string;
+      name: string;
+      op: "move";
+      index: number;
+      to: number;
       path?: Path;
       scope?: LayerScope;
     }

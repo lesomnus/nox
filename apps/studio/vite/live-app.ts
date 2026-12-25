@@ -1,13 +1,7 @@
 import { dirname, join, relative, resolve } from "node:path";
 import { Worker } from "node:worker_threads";
 import type { ViteDevServer } from "vite";
-import {
-  noApp,
-  printWidthOf,
-  usesTailwind,
-  writeCatalog,
-  type AppInfo,
-} from "./app";
+import { noApp, usesTailwind, writeCatalog, type AppInfo } from "./app";
 import {
   aliasesOf,
   keepFound,
@@ -16,6 +10,7 @@ import {
   type Request,
   type Scanned,
 } from "./components";
+import { formatFiles, isFormatFile, readFormats } from "./format";
 import type { Log } from "./edit-server";
 
 export type AppOptions = {
@@ -27,6 +22,15 @@ export type AppOptions = {
   directory: string;
   nox?: Pick<AppInfo, "catalog" | "notices">;
 };
+
+const formatsOf = (
+  { request: { root }, screen, screens }: AppOptions,
+  opened: Iterable<string>,
+) =>
+  readFormats(root, [
+    screen,
+    ...[...screens(), ...opened].map((file) => resolve(root, file)),
+  ]);
 
 /** Saves come in groups, and a search is not free. */
 const QUIET_MS = 250;
@@ -65,10 +69,10 @@ export class LiveApp {
 
   static async open(options: AppOptions) {
     const { request, directory, nox, screen } = options;
-    const [kept, tailwind, printWidth] = await Promise.all([
+    const [kept, tailwind, format] = await Promise.all([
       readFound(directory, request),
       usesTailwind(request.root),
-      printWidthOf(request.root, screen),
+      formatsOf(options, []),
     ]);
     const { root, viteAlias } = request;
     const app = new LiveApp(options, {
@@ -79,7 +83,7 @@ export class LiveApp {
       screenProps: kept?.found.screenProps ?? {},
       catalog: nox?.catalog,
       tailwind,
-      printWidth,
+      format,
       notices: [...(nox?.notices ?? []), ...(kept?.found.notices ?? [])],
       ...(!kept?.fresh && { reading: true }),
     });
@@ -107,6 +111,8 @@ export class LiveApp {
       if (/\/node_modules\/(?!\.package-lock\.json$)/.test(file)) return;
       const added = event === "add" || event === "unlink";
       if (!added && event !== "change") return;
+      if (isFormatFile(file) || (added && /\.[jt]sx$/.test(file)))
+        void this.reformat();
       // What Studio serves of itself changes only while somebody works on it.
       if (relative(this.options.request.root, given).startsWith("..")) return;
       if (added ? !/\.[cm]?[jt]sx?$/.test(file) : !this.watched.has(file))
@@ -123,7 +129,7 @@ export class LiveApp {
         "tsconfig.json",
         "node_modules/.package-lock.json",
       ].map((name) => join(root, name));
-      const files = [...own, ...this.files].map(slashes);
+      const files = [...own, ...formatFiles(root), ...this.files].map(slashes);
       const fresh = files.filter((file) => !this.watched.has(file));
       for (const file of fresh) this.watched.add(file);
       // A directory tells about new files as well, but the root may hold much else.
@@ -145,6 +151,7 @@ export class LiveApp {
     if (this.opened.has(screen) || this.options.screens().includes(screen))
       return;
     this.opened.add(screen);
+    void this.reformat();
     this.ask(0);
   }
 
@@ -162,6 +169,15 @@ export class LiveApp {
     this.timer = setTimeout(() => void this.read(), after);
   }
 
+  /** Reads the settings of the formatter again, which takes no thread. */
+  private async reformat() {
+    const format = await formatsOf(this.options, this.opened);
+    if (this.closed) return;
+    await this.replace({ ...this.info, format }).catch((e: Error) =>
+      this.log.error(e.message),
+    );
+  }
+
   private async read() {
     if (this.running || this.closed || !this.wanted) return;
     this.running = true;
@@ -174,14 +190,18 @@ export class LiveApp {
       screens: [...new Set([...this.options.screens(), ...this.opened])],
     };
     const started = Date.now();
-    const { reading: _, ...before } = this.info;
-    let next: AppInfo = before;
+    // The settings can change while this waits.
+    const rest = () => {
+      const { reading: _, ...others } = this.info;
+      return others;
+    };
+    let next: AppInfo;
     try {
       const scanned = await this.scan(now, moved);
       if (this.closed) return;
       const { project, screenProps, notices } = scanned.found;
       next = {
-        ...before,
+        ...rest(),
         project,
         screenProps,
         notices: [...(nox?.notices ?? []), ...notices],
@@ -193,6 +213,7 @@ export class LiveApp {
     } catch (e) {
       if (this.closed) return;
       const problem = `Studio could not read the types of the app's components: ${(e as Error).message}`;
+      const before = rest();
       next = {
         ...before,
         notices: [...new Set([...before.notices, problem])],

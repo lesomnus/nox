@@ -28,7 +28,9 @@ struct Case {
 #[serde(deny_unknown_fields)]
 struct Options {
     file: Option<String>,
-    width: Option<usize>,
+    /// The settings of the formatter for the file.
+    #[serde(default)]
+    format: Json,
     #[serde(default)]
     project: Project,
 }
@@ -41,12 +43,19 @@ impl Options {
     fn engine(&self) -> Engine {
         let mut catalog = Catalog::default();
         catalog.project = self.project.clone();
-        Engine::new(catalog).with_width(self.width.unwrap_or(80))
+        if self.format.is_object() {
+            let format = json!({ "default": self.format });
+            catalog.format = serde_json::from_value(format).expect("the settings are valid");
+        }
+        Engine::new(catalog)
     }
 }
 
 fn cases() -> Vec<Case> {
-    serde_json::from_str(CASES).expect("cases.json is valid")
+    // More of them than the repository keeps, such as from `DUMP=<file> npx vitest run prettier`.
+    let others = std::env::var("NOX_ENGINE_CASES").ok();
+    let others = others.map(|path| std::fs::read_to_string(path).expect("the file exists"));
+    serde_json::from_str(others.as_deref().unwrap_or(CASES)).expect("the cases are valid")
 }
 
 fn error(e: EditError) -> Json {

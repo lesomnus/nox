@@ -1202,23 +1202,36 @@ export const copyInto = (ids: readonly string[], place: Place) =>
   });
 
 /** Add a palette item to a container and select it. A closed dialog opens to show it. */
-export function insert(parent: string, name: string, index?: number) {
+export function insert(
+  parent: string,
+  name: string,
+  index?: number,
+  slot?: string,
+) {
   if (!isLocked(state)) {
     lendOpened(parent);
     keepOpened();
   }
-  return run({ type: "insert", id: parent, name, index }, { follow: "new" });
+  return run(
+    { type: "insert", id: parent, name, index, slot },
+    { follow: "new" },
+  );
 }
 
 /** Whether an element can be removed or moved without changing other code. */
 export const isLoose = (layer: Layer | undefined) => layer?.index !== undefined;
 /** Whether it can be deleted, which also works for one of the two branches of a condition. */
 export const isRemovable = (layer: Layer | undefined) =>
-  isLoose(layer) || !!layer?.removable;
+  isLoose(layer) || !!layer?.removable || layer?.prop !== undefined;
+/** Whether it can move to another container, which also works for the value of a property. */
+export const isMovable = (layer: Layer | undefined) =>
+  isLoose(layer) || layer?.prop !== undefined;
 
 /** Why a layer cannot be moved, copied or deleted. */
 export function whyFixed(layer: Layer | undefined) {
   const { by, reason } = layer?.placement ?? {};
+  if (layer?.prop !== undefined)
+    return `It is the ${layer.prop} of the layer around it, which holds one element. Drag it to another container in Layers first.`;
   if (by === "root")
     return `This is ${reason![0].toLowerCase()}${reason!.slice(1)}, so it stays where it is.`;
   return `Code decides where this layer appears${reason ? `: ${reason[0].toLowerCase()}${reason.slice(1)}` : ""}. Change it in the source instead.`;

@@ -64,3 +64,26 @@ export function expand(
   const { revision, file, problems } = model;
   return { revision, file, layers, ...(problems && { problems }) };
 }
+
+/**
+ * An element as the value of a property is a layer of its own, and no code that nobody can change.
+ * Tells each property which layer that is. For all layers of a model.
+ */
+export function fillSlots(layers: readonly Layer[]): Layer[] {
+  const next = [...layers];
+  const around: number[] = [];
+  layers.forEach((layer, index) => {
+    around.length = layer.depth;
+    around.push(index);
+    const prop = layer.prop ?? layer.scoped?.prop;
+    const holder = around.at(-2);
+    if (prop === undefined || holder === undefined) return;
+    const fields = next[holder].fields.map((field) => {
+      if (field.name !== prop) return field;
+      const { locked: _, line: __, ...others } = field;
+      return { ...others, filled: layer.id } as Property;
+    });
+    next[holder] = { ...next[holder], fields };
+  });
+  return next;
+}

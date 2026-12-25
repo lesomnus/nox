@@ -2,10 +2,11 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { catalogVersion, componentNames } from "../../../tooling/catalog";
 import type { CatalogData } from "../../../tooling/catalog/adopt";
 import type { AppProject, ScreenProp } from "./components";
+import type { Formats } from "./format";
 
 /** What Studio knows about the app besides its files. The page gets all of it. */
 export type AppInfo = {
@@ -15,8 +16,8 @@ export type AppInfo = {
   /** What the screens take, by path. */
   screenProps?: Record<string, ScreenProp[]>;
   tailwind: boolean;
-  /** The columns of a line in the settings of Prettier. */
-  printWidth?: number;
+  /** How the app formats its files. */
+  format?: Formats;
   /** What does not fit together, for the person at the screen. */
   notices: string[];
   /** The types are being read. The components are missing, or those of an earlier start. */
@@ -115,21 +116,6 @@ export async function usesTailwind(root: string) {
   );
 }
 
-export async function printWidthOf(root: string, screen: string) {
-  try {
-    const path = createRequire(join(root, "package.json")).resolve("prettier");
-    const module = await import(/* @vite-ignore */ pathToFileURL(path).href);
-    const { resolveConfig } = module.default ?? module;
-    const config = await resolveConfig(screen, { editorconfig: true });
-    const width = config?.printWidth;
-    return Number.isInteger(width) && width >= 20 && width <= 1000
-      ? (width as number)
-      : undefined;
-  } catch {
-    // Without Prettier or with a configuration that it refuses, its default counts.
-  }
-}
-
 /** Writes what the edit server reads, and returns the path. */
 export async function writeCatalog(app: AppInfo, directory: string) {
   const { components, aliases } = app.project;
@@ -139,7 +125,11 @@ export async function writeCatalog(app: AppInfo, directory: string) {
   // Agents may read it at any time.
   await writeFile(
     path + ".new",
-    JSON.stringify({ ...catalog, project: { components, aliases } }),
+    JSON.stringify({
+      ...catalog,
+      project: { components, aliases },
+      format: app.format,
+    }),
   );
   await rename(path + ".new", path);
   return path;

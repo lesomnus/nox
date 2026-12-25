@@ -1,8 +1,9 @@
-import type { Layer, Property } from "../../../../tooling/catalog";
+import type { Layer, Path, Property } from "../../../../tooling/catalog";
 import { splitName } from "../state/parts";
 
 export const sections = [
   "Content",
+  "Slots",
   "Layout",
   "Size",
   "Spacing",
@@ -48,7 +49,11 @@ const quiet =
   );
 const text = "variant as font size weight align wrap lines truncate color";
 /** Group by meaning so properties added to the catalog find a sensible place. */
-export function sectionOf(layer: Layer, { name, kind }: Property): SectionName {
+export function sectionOf(
+  layer: Layer,
+  { name, kind, filled }: Property,
+): SectionName {
+  if (kind === "slot" || filled) return "Slots";
   if (layer.name === "Text" && text.split(" ").includes(name))
     return "Typography";
   if (layer.html && htmlSections.has(name)) return htmlSections.get(name)!;
@@ -76,6 +81,7 @@ export const isRare = (layer: Layer, field: Property) =>
   field.value === undefined &&
   !field.parts &&
   !field.locked &&
+  !field.filled &&
   ((layer.html && quiet.includes(field.name)) ||
     (sectionOf(layer, field) === "Behavior"
       ? field.name !== "disabled"
@@ -106,10 +112,13 @@ const plain = (name: string) =>
   name[0].toUpperCase() +
     name.slice(1).replace(/[A-Z]/g, (c) => " " + c.toLowerCase());
 /** Also for a part, which has a name such as `below/0/columns/1`. */
+const isTrack = (name: string, path: Path) =>
+  name === "below" ? path.length > 1 : /^(columns|rows|grid)/.test(name);
 export function labelOf(given: string) {
   const { name, path } = splitName(given);
   const last = path.at(-1);
-  if (typeof last === "number") return `Track ${last + 1}`;
+  if (typeof last === "number")
+    return `${isTrack(name, path) ? "Track" : "Item"} ${last + 1}`;
   return plain(last ?? name);
 }
 /** What a screen reader calls a field. It tells the parts of a layer apart. */
@@ -121,7 +130,7 @@ export function spokenName(given: string) {
       ? step
       : name === "below" && i === 0
         ? `rule ${step + 1}`
-        : `track ${step + 1}`,
+        : `${isTrack(name, path) ? "track" : "item"} ${step + 1}`,
   );
   return (name === "below" ? words : [name, ...words]).join(" ");
 }

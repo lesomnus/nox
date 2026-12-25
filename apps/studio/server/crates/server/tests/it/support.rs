@@ -263,7 +263,7 @@ impl Server {
         let mut settings = Settings::new(dir.path());
         configure(&mut settings);
         let catalog = settings.catalog.as_ref().map(fs::read_to_string);
-        let engine = TsxEngine::new(catalog.transpose().unwrap().as_deref(), None).unwrap();
+        let engine = TsxEngine::new(catalog.transpose().unwrap().as_deref()).unwrap();
         let (engine, disk) = (Arc::new(engine), Arc::new(RealDisk));
         Self::run(dir.into(), engine, disk, settings, Arc::default()).await
     }

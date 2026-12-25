@@ -18,13 +18,14 @@ use crate::model::{
     Placement as Reason, Property, Scoped, Step, Value,
 };
 use crate::parse::{
-    Around, Attribute, Child, Context, Element, Held, ImportPlace, Initializer, Parsed, Place, Props,
-    Range, Slot, Tag, is_reserved, parse,
+    Around, Attribute, Child, Context, Element, Held, ImportPlace, Initializer, Parsed, Place,
+    Props, Range, Slot, Tag, is_reserved, parse,
 };
 use crate::print;
 use crate::project::ProjectComponent;
 use crate::scope::Scopes;
 use crate::snippet::Snippet;
+use crate::style::Style;
 use crate::text::{attribute_of, excerpt};
 use crate::tidy::Tidy;
 
@@ -69,9 +70,6 @@ const TELLING: [&str; 6] = ["title", "label", "aria-label", "alt", "placeholder"
 /// Methods that call what they get for every item.
 const REPEATS: [&str; 5] = ["map", "flatMap", "forEach", "from", "reduce"];
 
-/// The columns of a line, unless the formatter of the project has another number.
-pub const WIDTH: usize = 80;
-
 /// Every property an element can have, in the order of the catalog.
 type Specs<'d> = Vec<(&'d str, &'d Spec)>;
 
@@ -102,8 +100,8 @@ pub struct Document<'a> {
     /// The element each element is the value of a property of, and the place among those.
     holders: Vec<Option<(usize, usize)>>,
     ids: Vec<Use>,
-    /// The columns of a line, from the settings of the formatter.
-    width: usize,
+    /// How new code is written.
+    style: Style,
 }
 
 /// What a layer allows.
@@ -136,13 +134,7 @@ struct Target<'d> {
 }
 
 impl<'a> Document<'a> {
-    /// `width` is the number of columns that the formatter of the project gives a line.
-    pub fn new(
-        source: impl Into<Cow<'a, str>>,
-        file: &str,
-        catalog: &'a Catalog,
-        width: usize,
-    ) -> Self {
+    pub fn new(source: impl Into<Cow<'a, str>>, file: &str, catalog: &'a Catalog) -> Self {
         let source = source.into();
         let parsed = parse(&source);
         let mut parents = vec![None; parsed.elements.len()];
@@ -178,7 +170,7 @@ impl<'a> Document<'a> {
             ids: ids_in(&source, &parsed.elements),
             source,
             parsed,
-            width,
+            style: catalog.format.of(file),
         };
         document.read();
         document
@@ -495,8 +487,7 @@ impl<'a> Document<'a> {
         let is_direct = element.context == Context::Element;
         let held = self.held(index);
         let prop = held.and_then(|(parent, held)| parent.attributes[held.attribute].name());
-        let is_removable =
-            place.is_none() && held.is_none() && self.branch(element).is_some();
+        let is_removable = place.is_none() && held.is_none() && self.branch(element).is_some();
         let container = match component {
             Some(component) => component.container,
             None => {
@@ -773,22 +764,35 @@ impl<'a> Document<'a> {
         if edited.source == self.source {
             return Ok((edited, None));
         }
-        let read =
-            |source: String| Document::new(source, &self.model.file, self.catalog, self.width);
+        let read = |source: String| Document::new(source, &self.model.file, self.catalog);
         let mut after = read(edited.source.clone());
-        if after.parsed.broken || (edited.touched.is_empty() && edited.fresh.is_none()) {
+        if after.parsed.broken {
+            return Ok((edited, Some(after)));
+        }
+        // An element keeps its number, and `starts` are the places right after the edit.
+        let starts = after.tidy().starts();
+        let styled = (after.style).restyle(&after.source, &after.parsed, &edited.written());
+        if !styled.is_empty() {
+            after = read(apply(&after.source, &styled));
+            edited.lay(
+                after.source.to_string(),
+                starts.clone(),
+                after.tidy().starts(),
+            );
+        }
+        if edited.touched.is_empty() && edited.fresh.is_none() {
             return Ok((edited, Some(after)));
         }
         // Elements are followed by their number, because layout never changes their order.
         let old = self.tidy();
-        let starts = after.tidy().starts();
         let around = edited.touched.iter().flat_map(|at| old.around(*at));
         let all = edited.touched.iter().copied().chain(around);
         let (mut tidy, mut long) = (Vec::new(), Vec::new());
+        let places = after.tidy().starts();
         for at in all {
             let number = edited
                 .locate(at)
-                .and_then(|to| starts.binary_search(&to).ok());
+                .and_then(|to| places.binary_search(&to).ok());
             let Some(number) = number else { continue };
             if old.is_tidy(at) {
                 tidy.push(number);
@@ -824,7 +828,7 @@ impl<'a> Document<'a> {
         Tidy {
             source: &self.source,
             parsed: &self.parsed,
-            width: self.width,
+            style: self.style,
         }
     }
 
@@ -848,6 +852,7 @@ impl<'a> Document<'a> {
                 name,
                 op,
                 index,
+                to,
                 value,
                 path,
                 scope,
@@ -860,6 +865,14 @@ impl<'a> Document<'a> {
                     }
                     ListChange::Remove => {
                         self.take(&target, path, index.ok_or(EditError::InvalidIndex)?)
+                    }
+                    ListChange::Move => {
+                        let structure = target.structure.ok_or(EditError::InvalidPath)?;
+                        let (Some(index), Some(to)) = (*index, *to) else {
+                            return Err(EditError::InvalidIndex);
+                        };
+                        let change = structure.shift(path, index, to)?;
+                        Ok(self.inside(target.element, change))
                     }
                 }
             }
@@ -1199,7 +1212,8 @@ impl<'a> Document<'a> {
         scope: Option<LayerScope>,
     ) -> Result<Edited, EditError> {
         let target = self.target(id, name, scope)?;
-        if let ([Step::Name(step)], None, Kind::Style) = (path, target.attribute, target.spec.kind)
+        if let ([Step::Name(step)], None, Kind::Style | Kind::Object) =
+            (path, target.attribute, target.spec.kind)
         {
             let style = Value::Record(Members(vec![(step.clone(), value.clone())]));
             let style = normal(target.spec, &style);
@@ -1226,7 +1240,7 @@ impl<'a> Document<'a> {
             }
             let content = Content::read(&self.source, &self.parsed, target.element);
             return content
-                .change(name, text, self.width)
+                .change(name, text, &self.style)
                 .map(|c| self.inside(target.element, Some(c)));
         }
         if is_same && target.attribute.is_some() {
@@ -1298,7 +1312,8 @@ impl<'a> Document<'a> {
         if let Some(structure) = target.structure {
             return Ok(self.inside(target.element, structure.insert(path, index, value)?));
         }
-        let takes_list = target.spec.kind == Kind::Breakpoints || target.spec.tracks;
+        let takes_list =
+            matches!(target.spec.kind, Kind::Breakpoints | Kind::List) || target.spec.tracks;
         if target.attribute.is_some() || !path.is_empty() || !takes_list {
             return Err(EditError::InvalidPath);
         }
@@ -1358,7 +1373,13 @@ impl<'a> Document<'a> {
             return Err(EditError::InvalidIndex);
         }
         let slots: Vec<Range> = parent.slots.iter().map(|slot| slot.range).collect();
-        Ok(Placement::new(&self.source, parent, &slots, index))
+        Ok(Placement::new(
+            &self.source,
+            parent,
+            &slots,
+            index,
+            &self.style,
+        ))
     }
 
     /// The name a component has at `at`, and whether it has to be imported.
@@ -1397,7 +1418,7 @@ impl<'a> Document<'a> {
             let clause = format!("{{ {} }}", names.join(", "));
             return Some(self.new_import(&clause, &self.catalog.module));
         };
-        extend_import_by(&self.source, import, names, self.width)
+        extend_import_by(&self.source, import, names, &self.style)
     }
 
     fn new_import(&self, clause: &str, module: &str) -> Change {
@@ -1407,8 +1428,14 @@ impl<'a> Document<'a> {
             Some((quote, end)) => {
                 format!("{newline}import {clause} from {quote}{module}{quote}{end}")
             }
-            None if at == 0 => format!("import {clause} from \"{module}\";{newline}"),
-            None => format!("{newline}import {clause} from \"{module}\";"),
+            None => {
+                let text = format!("import {clause} from \"{module}\"{}", self.style.end);
+                if at == 0 {
+                    text + newline
+                } else {
+                    format!("{newline}{text}")
+                }
+            }
         };
         Change::insert(at, text)
     }
@@ -1447,7 +1474,7 @@ impl<'a> Document<'a> {
         let same = (self.parsed.imports.iter())
             .find(|i| !is_default && !i.names.is_empty() && is_it(&i.module, export));
         if let Some(same) = same {
-            let import = extend_import_by(&self.source, same, &[&named], self.width);
+            let import = extend_import_by(&self.source, same, &[&named], &self.style);
             return (tag, import);
         }
         let used: Vec<&str> = self.parsed.modules.iter().map(String::as_str).collect();
@@ -1555,7 +1582,7 @@ impl<'a> Document<'a> {
         let (tag, is_missing) = self.reference(preset.component(), at)?;
         let mut missing = Vec::from_iter(is_missing.then(|| preset.component()));
         let (outer, newline) = (&target.indent, newline(&self.source));
-        let inner = format!("{outer}  ");
+        let inner = format!("{outer}{}", self.style.step(outer));
         let content = self.printed(&starter, at, &inner, &mut missing)?;
         let code = preset.template.replace("{tag}", &tag);
         let open = code.strip_suffix(" />").unwrap_or(&code);
@@ -1598,7 +1625,10 @@ impl<'a> Document<'a> {
             if !is_empty {
                 return Err(EditError::OccupiedSlot);
             }
-            if !self.catalog.fits_slot(self.known(to), prop, self.known(layer)) {
+            if !self
+                .catalog
+                .fits_slot(self.known(to), prop, self.known(layer))
+            {
                 return Err(EditError::UnavailableComponent);
             }
         } else if moving.child && parent.range == container.range {
@@ -1723,7 +1753,14 @@ impl<'a> Document<'a> {
         };
         let start = shift(import.as_slice(), range.start);
         let close = format!("</{tag}>");
-        let mut changes = surround(&self.source, range, &open, &close, &self.parsed.verbatim);
+        let mut changes = surround(
+            &self.source,
+            range,
+            &open,
+            &close,
+            &self.parsed.verbatim,
+            &self.style,
+        );
         changes.extend(import);
         changes.extend(key.map(|key| Change {
             range: key.range,

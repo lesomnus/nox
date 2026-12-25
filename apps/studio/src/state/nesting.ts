@@ -5,6 +5,7 @@ import {
   type Layer,
 } from "../../../../tooling/catalog";
 import { ownItem } from "./app";
+import { propOf } from "./slots";
 import { childrenOf, parentOf, pathTo } from "./tree";
 
 /** Whether the catalog says nothing about it. It can have the same name as a component of Nox. */
@@ -38,7 +39,14 @@ export function refusal(
   layers: readonly Layer[],
   parent: Layer,
   name: string,
+  /** The property it becomes the value of, instead of a child. */
+  slot?: string,
 ): string | undefined {
+  // A fragment in a property holds what the property does.
+  if (!slot && parent.fragment && propOf(parent)) {
+    const outer = parentOf(layers, parent.id);
+    if (outer) return refusal(layers, outer, name, propOf(parent));
+  }
   const own = ownItem(name);
   if (own?.parents && !own.parents.includes(parent.name))
     return `${own.name} belongs directly inside ${own.parents.join(" or ")}.`;
@@ -49,8 +57,9 @@ export function refusal(
     name: catalogName(l),
     props: props(l),
   }));
-  const problem = nestingProblem(component, ancestors);
-  if (problem) return problem;
+  if (slot && !component) return;
+  const problem = nestingProblem(component, ancestors, slot);
+  if (problem || slot) return problem;
   if (!parent.container)
     return `Code controls what is inside this ${parent.name}.`;
   // Possible in code, but a designer adding text means a new line of it.
@@ -80,8 +89,12 @@ export function canBecome(
     )
   );
 }
-export const fits = (layers: readonly Layer[], parent: Layer, name: string) =>
-  !refusal(layers, parent, name);
+export const fits = (
+  layers: readonly Layer[],
+  parent: Layer,
+  name: string,
+  slot?: string,
+) => !refusal(layers, parent, name, slot);
 
 /** Why nothing on the screen can hold a component, or undefined. */
 export function homeless(layers: readonly Layer[], name: string) {

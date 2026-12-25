@@ -75,7 +75,6 @@ export function noxStudio({
       stateDir,
       executionPolicy,
       catalog: app?.catalog,
-      printWidth: app?.info.printWidth,
       log,
     });
     const client = new StudioClient({

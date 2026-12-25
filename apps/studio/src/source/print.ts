@@ -72,12 +72,15 @@ export const printLiteral = (
   old?: { quote: string; value: string },
 ) => (typeof value === "string" ? printString(value, old) : printScalar(value));
 
+/** The name of a member of an object. */
+export const printName = (name: string) =>
+  /^[A-Za-z_$][\w$]*$/.test(name) ? name : printString(name);
 /** An array or object literal on one line. */
 export function printNested(value: Nested): string {
   if (Array.isArray(value)) return `[${value.map(printNested).join(", ")}]`;
   if (typeof value !== "object") return printScalar(value);
   const members = Object.entries(value).map(
-    ([name, member]) => `${name}: ${printNested(member)}`,
+    ([name, member]) => `${printName(name)}: ${printNested(member)}`,
   );
-  return `{ ${members.join(", ")} }`;
+  return members.length ? `{ ${members.join(", ")} }` : "{}";
 }

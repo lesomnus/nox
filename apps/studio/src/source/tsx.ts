@@ -68,6 +68,7 @@ import {
   isStructured,
   normal,
   partsOf,
+  movePart,
   removePart,
   scalar,
   setPart,
@@ -89,6 +90,7 @@ import {
   type NoxImports,
   type Slot,
 } from "./structure";
+import { Style, type Format } from "./style";
 import { attributeOf, excerpt } from "./text";
 import { tidier, type Tidy } from "./tidy";
 import { illFormed, valid } from "./value";
@@ -179,16 +181,17 @@ function labelOf(text: string | undefined, fields: readonly WireProperty[]) {
 export function inspect(
   source: string,
   file = "screen.tsx",
-  /** The columns of a line, from the settings of the formatter. */
   {
-    width = 80,
+    format,
     project = noProject,
   }: {
-    width?: number;
+    /** The settings of the formatter of the app for this file. */
+    format?: Format;
     /** What the app has besides Nox. `file` is then relative to its root. */
     project?: Project;
   } = {},
 ) {
+  const style = new Style(format);
   const ast = ts.createSourceFile(
     file,
     source,
@@ -560,7 +563,7 @@ export function inspect(
     };
   }
   let tidied: Tidy | undefined;
-  const tidy = () => (tidied ??= tidier(ast, verbatim, width));
+  const tidy = () => (tidied ??= tidier(ast, verbatim, style));
   const apply = (node: Element, change: Change | undefined): Edited =>
     change
       ? {
@@ -617,8 +620,8 @@ export function inspect(
       changes: !missing.length
         ? []
         : imports.extendable
-          ? [extendImport(source, imports.extendable, missing, width)]
-          : [newImport(source, ast, `{ ${missing.join(", ")} }`, NOX)],
+          ? [extendImport(source, imports.extendable, missing, style)]
+          : [newImport(source, ast, `{ ${missing.join(", ")} }`, NOX, style)],
     };
   }
   /** The same for a component of the app. */
@@ -649,10 +652,10 @@ export function inspect(
         : [];
     });
     if (same)
-      return { tag, changes: [extendImport(source, same, [name], width)] };
+      return { tag, changes: [extendImport(source, same, [name], style)] };
     const module = specifierOf(project, file, item.from, all.map(moduleIn));
     const clause = single ? tag : `{ ${name} }`;
-    return { tag, changes: [newImport(source, ast, clause, module)] };
+    return { tag, changes: [newImport(source, ast, clause, module, style)] };
   }
   /** The layers directly inside an element, without those that code puts there. */
   const inside = (node: Element) =>
@@ -795,7 +798,12 @@ export function inspect(
       );
       if (path?.length) {
         const [step] = path;
-        if (!attr && spec.kind === "style" && path.length === 1) {
+        if (
+          !attr &&
+          (spec.kind === "style" || spec.kind === "object") &&
+          path.length === 1 &&
+          typeof step === "string"
+        ) {
           const style = normal(spec, { [step]: value } as AnyValue);
           check(spec, style);
           return apply(
@@ -820,7 +828,7 @@ export function inspect(
         if (field!.value === value) return unchanged(source);
         return apply(
           node,
-          changeContent(source, node as ts.JsxElement, key, value, width),
+          changeContent(source, node as ts.JsxElement, key, value, style),
         );
       }
       if (attr && field?.value === value) return unchanged(source);
@@ -864,7 +872,8 @@ export function inspect(
       key: string,
       change:
         | { op: "insert"; index?: number; value: AnyValue }
-        | { op: "remove"; index: number },
+        | { op: "remove"; index: number }
+        | { op: "move"; index: number; to: number },
       { path = [], scope }: Options = {},
     ): Edited {
       const { node, tag, spec, attr, structure, specs } = property(
@@ -874,8 +883,10 @@ export function inspect(
       );
       if (!structure) {
         const takesList =
-          spec.kind === "breakpoints" || ("tracks" in spec && spec.tracks);
-        if (attr || path.length || change.op === "remove" || !takesList)
+          spec.kind === "breakpoints" ||
+          spec.kind === "list" ||
+          ("tracks" in spec && spec.tracks);
+        if (attr || path.length || change.op !== "insert" || !takesList)
           throw refuse("invalid_path");
         if (change.index)
           throw new EditError("invalid_index", "This position does not exist.");
@@ -889,6 +900,11 @@ export function inspect(
         return apply(
           node,
           insertPart(source, spec, structure, path, change.index, change.value),
+        );
+      if (change.op === "move")
+        return apply(
+          node,
+          movePart(source, spec, structure, path, change.index, change.to),
         );
       const removed = removePart(source, spec, structure, path, change.index);
       if (removed || path.length) return apply(node, removed);
@@ -905,7 +921,8 @@ export function inspect(
       const opened = slot === undefined ? undefined : opening(id, slot, scope);
       const info = opened?.info ?? container(id, scope);
       const targeted = () =>
-        opened?.target ?? place(source, info.node, slotsOf(info.node), index);
+        opened?.target ??
+        place(source, info.node, slotsOf(info.node), index, style);
       const preset = (c: ProjectComponent) =>
         c.presets?.find((p) => p.id === name);
       const own = project.components.find((c) => c.id === name || preset(c));
@@ -926,7 +943,7 @@ export function inspect(
       let code = item.snippet(tags[0]);
       if (starter) {
         const newline = newlineOf(source);
-        const inner = target.indent + "  ";
+        const inner = target.indent + style.step(target.indent);
         const map = new Map(
           starter.names.map((name, i) => [name, tags[i + 1]]),
         );
@@ -964,7 +981,7 @@ export function inspect(
         );
       const siblings = slotsOf(parent.node);
       const target =
-        opened?.target ?? place(source, parent.node, siblings, index);
+        opened?.target ?? place(source, parent.node, siblings, index, style);
       if (opened) {
         if (moving.parent === parent.node && layer.prop === into)
           return unchanged(source);
@@ -1068,6 +1085,7 @@ export function inspect(
               .replace(/^<\S+/, (tag) => tag + (key?.text ?? "")) + ">",
             `</${tags[0]}>`,
             verbatim,
+            style,
           ),
           ...(key ? [{ ...key, text: "" }] : []),
         ]),
@@ -1214,7 +1232,7 @@ export function inspect(
       if (!snippet.roots.every((name) => fits(info, name, slot)))
         throw unavailable();
       const target =
-        opened?.target ?? place(source, node, slotsOf(node), index);
+        opened?.target ?? place(source, node, slotsOf(node), index, style);
 
       const { tags, changes } = named(snippet.names, node);
       const code = snippet.print(
@@ -1288,6 +1306,8 @@ export function inspect(
     preview,
     broken,
     tidy,
+    /** What the settings of the project change in what was just written. */
+    restyle: (written: readonly Range[]) => style.restyle(ast, written),
     operations,
     edit: (id: string, key: string, value: AnyValue, options?: Options) =>
       operations.set(id, key, value, options).source,

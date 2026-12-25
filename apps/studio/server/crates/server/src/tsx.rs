@@ -14,24 +14,18 @@ use crate::engine_api::{
 
 pub struct TsxEngine {
     engine: Tsx,
-    width: Option<usize>,
 }
 
 impl TsxEngine {
-    /// `catalog` is JSON with what can be edited, and `width` the columns of a line. Both have
-    /// defaults.
-    pub fn new(catalog: Option<&str>, width: Option<usize>) -> Result<Self, String> {
+    /// `catalog` is JSON with what can be edited and how the project formats its files. The default
+    /// is the one that comes with the engine.
+    pub fn new(catalog: Option<&str>) -> Result<Self, String> {
         let catalog = match catalog {
             Some(json) => Catalog::from_json(json).map_err(|e| e.to_string())?,
             None => Catalog::default(),
         };
-        let engine = Tsx::new(catalog);
         Ok(Self {
-            engine: match width {
-                Some(width) => engine.with_width(width),
-                None => engine,
-            },
-            width,
+            engine: Tsx::new(catalog),
         })
     }
 }
@@ -40,7 +34,6 @@ impl Default for TsxEngine {
     fn default() -> Self {
         Self {
             engine: Tsx::new(Default::default()),
-            width: None,
         }
     }
 }
@@ -51,7 +44,7 @@ impl Engine for TsxEngine {
     }
 
     fn with_catalog(&self, catalog: &str) -> Result<Arc<dyn Engine>, String> {
-        Ok(Arc::new(Self::new(Some(catalog), self.width)?))
+        Ok(Arc::new(Self::new(Some(catalog))?))
     }
 
     fn edit(
@@ -180,15 +173,17 @@ mod tests {
         let mut seen = 0;
         for case in cases() {
             let options = &case["options"];
-            let width = options["width"].as_u64().map(|w| w as usize);
             let mut catalog: Value = serde_json::from_str(CATALOG).unwrap();
             if options["project"].is_object() {
                 catalog["project"] = options["project"].clone();
             }
+            if options["format"].is_object() {
+                catalog["format"] = json!({ "default": options["format"] });
+            }
             // Building an engine takes longer than most cases.
             let own;
             let engine = if options.is_object() {
-                own = TsxEngine::new(Some(&catalog.to_string()), width).unwrap();
+                own = TsxEngine::new(Some(&catalog.to_string())).unwrap();
                 &own
             } else {
                 &engine

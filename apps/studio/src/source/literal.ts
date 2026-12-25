@@ -16,7 +16,7 @@ import {
   type Change,
   type Range,
 } from "./layout";
-import { printLiteral, printNested, type Value } from "./print";
+import { printLiteral, printName, printNested, type Value } from "./print";
 import { illFormed, inNumbers, problem, valid } from "./value";
 
 function stringLiteral(node: ts.Node | undefined) {
@@ -45,11 +45,29 @@ const width: Field = { kind: "number", unit: "px", required: true };
 const membersOf = (field: PropField): Record<string, PropField> =>
   field.kind === "breakpoints"
     ? { width, ...field.fields }
-    : field.kind === "style"
+    : field.kind === "style" || field.kind === "object"
       ? field.fields
       : {};
 const takesTracks = (field: PropField) => "tracks" in field && !!field.tracks;
 const track: PropField = { kind: "number", unit: "px", tracks: true };
+
+/** What a step leads to. A rule has the properties of its list. */
+const within = (field: PropField, step: string | number) => {
+  if (typeof step === "string") {
+    const fields = membersOf(field);
+    return Object.hasOwn(fields, step) ? fields[step] : undefined;
+  }
+  return field.kind === "list"
+    ? field.item
+    : field.kind === "breakpoints"
+      ? field
+      : track;
+};
+/** Whether the parts of a literal have names, unlike the items of a list. */
+const isNamed = (field: PropField, rule = false) =>
+  field.kind === "style" ||
+  field.kind === "object" ||
+  (field.kind === "breakpoints" && rule);
 
 /** Whether an attribute with this literal is edited part by part. */
 export const isStructured = (
@@ -59,9 +77,10 @@ export const isStructured = (
   !!node &&
   (field.kind === "breakpoints"
     ? ts.isArrayLiteralExpression(node) || ts.isObjectLiteralExpression(node)
-    : field.kind === "style"
+    : field.kind === "style" || field.kind === "object"
       ? ts.isObjectLiteralExpression(node)
-      : takesTracks(field) && ts.isArrayLiteralExpression(node));
+      : (field.kind === "list" || takesTracks(field)) &&
+        ts.isArrayLiteralExpression(node));
 
 const locked = (node: ts.Node): Part => {
   const file = node.getSourceFile();
@@ -109,8 +128,7 @@ export function partsOf(
     object.properties.map((member) =>
       memberPart(membersOf(field), member, [...object.properties]),
     );
-  if (field.kind === "style")
-    return members(node as ts.ObjectLiteralExpression);
+  if (isNamed(field)) return members(node as ts.ObjectLiteralExpression);
   const items = ts.isArrayLiteralExpression(node) ? node.elements : [node];
   if (field.kind === "breakpoints")
     return items.map((item) =>
@@ -118,6 +136,15 @@ export function partsOf(
         ? { parts: members(item) }
         : locked(item),
     );
+  if (field.kind === "list")
+    return items.map((item) => {
+      const value = scalar(item);
+      return valid(field.item, value)
+        ? { value }
+        : isStructured(field.item, item)
+          ? { parts: partsOf(field.item, item) }
+          : locked(item);
+    });
   return items.map((item) => {
     const value = scalar(item);
     return valid(track, value) && typeof value !== "boolean"
@@ -138,7 +165,11 @@ const valueOf = (part: Part): AnyValue | undefined =>
 export function normal(field: PropField, value: AnyValue): AnyValue {
   if (typeof value !== "object")
     return takesTracks(field) ? value : inNumbers(field, value);
-  if (field.kind !== "breakpoints" && field.kind !== "style") return value;
+  if (field.kind === "list")
+    return Array.isArray(value)
+      ? (value.map((item) => normal(field.item, item)) as AnyValue)
+      : value;
+  if (field.kind !== "breakpoints" && !isNamed(field)) return value;
   if (Array.isArray(value))
     return value.map((rule) => normal(field, rule)) as AnyValue;
   const fields = membersOf(field);
@@ -157,6 +188,9 @@ export function normal(field: PropField, value: AnyValue): AnyValue {
   ) as AnyValue;
 }
 
+const normalItem = (field: PropField, value: AnyValue) =>
+  normal(field.kind === "list" ? field.item : field, value);
+
 /** Throws unless the property can hold the value, which may be a structure. */
 export function check(field: PropField, value: AnyValue) {
   if (typeof value !== "object") {
@@ -173,6 +207,18 @@ export function check(field: PropField, value: AnyValue) {
     if (Array.isArray(value) || !Object.keys(value).length) throw refuse();
     return checkMembers(field, value);
   }
+  if (field.kind === "object") {
+    // Only code can give a part of it.
+    if (Array.isArray(value) || field.partial) throw refuse();
+    for (const [name, { required }] of Object.entries(field.fields))
+      if (required && !Object.hasOwn(value, name)) throw refuse();
+    return checkMembers(field, value);
+  }
+  if (field.kind === "list") {
+    if (!Array.isArray(value)) throw refuse();
+    for (const item of value) check(field.item, item as AnyValue);
+    return;
+  }
   if (!takesTracks(field) && field.kind !== "breakpoints") throw refuse();
   if (Array.isArray(value)) {
     if (!value.length) throw refuse();
@@ -187,6 +233,7 @@ function checkItem(field: PropField, value: AnyValue) {
       "invalid_value",
       "This value is not allowed for the property.",
     );
+  if (field.kind === "list") return check(field.item, value);
   if (field.kind !== "breakpoints") {
     if (typeof value === "object" || typeof value === "boolean") throw refuse();
     return check(track, value);
@@ -211,6 +258,14 @@ const inside = (node: ts.Node): Range => ({
   start: node.getStart() + 1,
   end: node.end - 1,
 });
+/** The comma and the comment that end the line of an item. */
+function trailing(source: string, end: number) {
+  const [, comma = "", comment = ""] =
+    /^(,?)([ \t]*(?:\/\/[^\r\n]*|\/\*[^\r\n]*\*\/))[ \t]*\r?$/.exec(
+      afterOnLine(source, end),
+    ) ?? [];
+  return { comma, comment };
+}
 /** Adds an item after `index - 1`, following how the items around it are laid out. */
 function insertItem(
   source: string,
@@ -231,12 +286,9 @@ function insertItem(
     : " ";
   if (!index) return { start: at, end: at, text: text + "," + gap };
   // A comment at the end of the line stays with the item it is about.
-  const rest = /^(,?)([ \t]*(?:\/\/[^\r\n]*|\/\*[^\r\n]*\*\/))[ \t]*\r?$/.exec(
-    afterOnLine(source, near.end),
-  );
-  if (!rest || gap === " ")
+  const { comma, comment } = trailing(source, near.end);
+  if (!comment || gap === " ")
     return { start: near.end, end: near.end, text: "," + gap + text };
-  const [, comma, comment] = rest;
   return {
     start: near.end,
     end: near.end + comma.length + comment.length,
@@ -248,10 +300,25 @@ function removeItem(
   items: readonly ts.Node[],
   index: number,
 ): Change {
+  // Nothing is left between the brackets.
+  if (items.length === 1) {
+    const all = inside(items[0].parent);
+    if (!/\/[/*]/.test(source.slice(all.start, items[0].getStart())))
+      if (!/\/[/*]/.test(source.slice(items[0].end, all.end)))
+        return { ...all, text: "" };
+  }
   const { start, end } = {
     start: items[index].getStart(),
     end: items[index].end,
   };
+  const { comment } = trailing(source, end);
+  // A comment at the end of the line goes with the item it is about.
+  if (comment && startsLine(source, start))
+    return {
+      start: start - indentOf(source, start).length,
+      end: Math.min(source.length, end + afterOnLine(source, end).length + 1),
+      text: "",
+    };
   const previous = items[index - 1]?.end;
   if (previous !== undefined) {
     const between = source.slice(previous, start);
@@ -295,19 +362,19 @@ function follow(field: PropField, literal: Literal, path: Path) {
     field,
     list: literal,
     parts: partsOf(field, literal),
-    rule: field.kind === "style",
+    rule: isNamed(field),
   };
   for (const step of path.slice(0, -1)) {
     const { index, node } = child(place, step);
     const part = place.parts[index];
     if (part?.locked !== undefined) throw fromCode();
     if (!part?.parts || !node) throw noPart();
+    const inner = within(place.field, step)!;
     place = {
-      field:
-        typeof step === "string" ? membersOf(place.field)[step] : place.field,
+      field: inner,
       list: node as Literal,
       parts: part.parts,
-      rule: typeof step === "number",
+      rule: isNamed(inner, typeof step === "number"),
     };
   }
   return place;
@@ -346,7 +413,10 @@ export function setPart(
   const step = path.at(-1)!;
   const { index, node } = child(place, step);
   const fields = membersOf(place.field);
-  value = normal(typeof step === "string" ? fields[step] : place.field, value);
+  value =
+    typeof step === "string"
+      ? normal(fields[step], value)
+      : normalItem(place.field, value);
   if (typeof step === "string") check(fields[step], value);
   else checkItem(place.field, value);
   const part = place.parts[index];
@@ -367,7 +437,7 @@ export function setPart(
       object,
       object.properties,
       at,
-      `${step}: ${printNested(value)}`,
+      `${printName(String(step))}: ${printNested(value)}`,
     );
   }
   if (hasLock(part)) throw fromCode();
@@ -408,15 +478,17 @@ export function unsetPart(
 
 /** The literal a list command is about. `member` is missing when a rule does not have it yet. */
 function listAt(field: PropField, literal: Literal, path: Path) {
-  if (!path.length && field.kind === "style") throw noPart();
+  if (!path.length && isNamed(field)) throw noPart();
   if (!path.length)
     return { field, list: literal, parts: partsOf(field, literal) };
   const place = follow(field, literal, path);
   const { index, node } = child(place, path.at(-1)!);
   const step = path.at(-1)!;
   const inner =
-    typeof step === "string" ? membersOf(place.field)[step] : undefined;
-  if (!inner || !takesTracks(inner)) throw noPart();
+    typeof step === "string" || place.field.kind === "list"
+      ? within(place.field, step)
+      : undefined;
+  if (!inner || !(takesTracks(inner) || inner.kind === "list")) throw noPart();
   if (index < 0) return { field: inner, owner: place };
   const part = place.parts[index];
   if (part.locked !== undefined) throw fromCode();
@@ -435,7 +507,7 @@ export function insertPart(
   value: AnyValue,
 ): Change {
   const found = listAt(field, literal, path);
-  value = normal(found.field, value);
+  value = normalItem(found.field, value);
   checkItem(found.field, value);
   if (!found.list) {
     if (index) throw noIndex();
@@ -464,12 +536,12 @@ export function removePart(
   path: Path,
   index: number,
 ): Change | undefined {
-  const { list, parts } = listAt(field, literal, path);
+  const { field: own, list, parts } = listAt(field, literal, path);
   if (!list) throw noPart();
   if (!Number.isInteger(index) || index < 0 || index >= parts.length)
     throw noIndex();
   if (hasLock(parts[index])) throw fromCode();
-  if (parts.length > 1)
+  if (parts.length > 1 || own.kind === "list")
     return removeItem(
       source,
       (list as ts.ArrayLiteralExpression).elements,
@@ -478,9 +550,52 @@ export function removePart(
   return path.length ? unsetPart(source, field, literal, path) : undefined;
 }
 
+/** Puts an item of a list at another index. What code computes in it comes along. */
+export function movePart(
+  source: string,
+  field: PropField,
+  literal: Literal,
+  path: Path,
+  index: number,
+  to: number,
+): Change | undefined {
+  const { list } = listAt(field, literal, path);
+  if (!list || !ts.isArrayLiteralExpression(list)) throw noPart();
+  const { elements } = list;
+  for (const at of [index, to])
+    if (!Number.isInteger(at) || at < 0 || at >= elements.length)
+      throw noIndex();
+  if (index === to) return;
+  const [first, last] = [Math.min(index, to), Math.max(index, to)];
+  const places = elements.slice(first, last + 1).map((item) => {
+    const start = item.getStart();
+    // The comment goes with the item, and the comma does not.
+    const comma = source[item.end] === "," ? "," : "";
+    const { comment } = startsLine(source, start)
+      ? trailing(source, item.end)
+      : { comment: "" };
+    const end = item.end + comma.length + comment.length;
+    return { start, end, comma, comment, text: item.getText() };
+  });
+  const texts = places.map(({ text, comment }) => ({ text, comment }));
+  if (index < to) texts.push(texts.shift()!);
+  else texts.unshift(texts.pop()!);
+  // The commas and line breaks stay where they are.
+  const text = places.map((place, i) => {
+    const next = places[i + 1];
+    const gap = next ? source.slice(place.end, next.start) : "";
+    return texts[i].text + place.comma + texts[i].comment + gap;
+  });
+  return {
+    start: places[0].start,
+    end: places.at(-1)!.end,
+    text: text.join(""),
+  };
+}
+
 /** What a new attribute gets when a list is created by its first item. */
 export function firstPart(field: PropField, value: AnyValue): AnyValue {
-  value = normal(field, value);
+  value = normalItem(field, value);
   checkItem(field, value);
   return field.kind === "breakpoints" ? value : ([value] as AnyValue);
 }
@@ -489,11 +604,10 @@ export function compare(field: PropField, literal: Literal, value: AnyValue) {
   const parts = partsOf(field, literal);
   if (parts.some(hasLock)) throw fromCode();
   const all = parts.map((p) => valueOf(p)!);
-  const now =
-    field.kind === "style"
-      ? valueOf({ parts })
-      : ts.isObjectLiteralExpression(literal)
-        ? all[0]
-        : all;
+  const now = isNamed(field)
+    ? valueOf({ parts })
+    : ts.isObjectLiteralExpression(literal)
+      ? all[0]
+      : all;
   return JSON.stringify(now) === JSON.stringify(value);
 }

@@ -555,7 +555,8 @@ impl Core {
         let invalid = |message: String| Failure::new(Code::InvalidRequest, message);
         let path = (self.settings.catalog.as_ref())
             .ok_or_else(|| invalid("The server was started without a catalog.".into()))?;
-        let text = std::fs::read_to_string(path).map_err(|e| Failure::io("read the catalog", &e))?;
+        let text =
+            std::fs::read_to_string(path).map_err(|e| Failure::io("read the catalog", &e))?;
         let engine = guarded(|| self.engine.with_catalog(&text))?.map_err(invalid)?;
         self.engine = engine;
         self.models = Models::default();

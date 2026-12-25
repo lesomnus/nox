@@ -1,6 +1,6 @@
 use crate::parse::{Element, Import, Range};
 use crate::print::{is_blank, is_space};
-use crate::text::columns;
+use crate::style::Style;
 
 #[derive(Debug)]
 pub struct Change {
@@ -155,6 +155,25 @@ impl Edited {
         changes.iter().map(|c| c.range.len() + c.text.len()).sum()
     }
 
+    /// Where the new source has text that an edit wrote.
+    pub fn written(&self) -> Vec<Range> {
+        let Relocation::Changes(changes) = &self.relocation else {
+            return Vec::new();
+        };
+        let (mut added, mut removed) = (0, 0);
+        let mut written = Vec::new();
+        for change in changes {
+            let start = change.range.start + added - removed;
+            let end = start + change.text.len();
+            if start < end {
+                written.push(Range { start, end });
+            }
+            added += change.text.len();
+            removed += change.range.len();
+        }
+        written
+    }
+
     pub fn touching(mut self, touched: Vec<usize>) -> Self {
         self.touched = touched;
         self
@@ -197,7 +216,7 @@ impl Edited {
 
 /// Adds a name to an import.
 pub fn extend_import(source: &str, import: &Import, name: &str) -> Option<Change> {
-    extend_import_by(source, import, &[name], usize::MAX)
+    extend_import_by(source, import, &[name], &Style::unlimited())
 }
 
 /// Adds names after the last one, repeating the spacing in front of it so that one name per line
@@ -206,8 +225,9 @@ pub fn extend_import_by(
     source: &str,
     import: &Import,
     names: &[&str],
-    width: usize,
+    style: &Style,
 ) -> Option<Change> {
+    let width = style.width;
     let (first, last) = (import.names.first()?.range, import.names.last()?.range);
     let before = slice(source, 0, last.start);
     let space = &before[before.trim_end_matches(is_space).len()..];
@@ -235,19 +255,21 @@ pub fn extend_import_by(
         before_on_line(source, start),
         tail.strip_suffix('\r').unwrap_or(tail)
     );
-    let old = columns(&line);
+    let old = style.columns(&line);
     let is_plain = !list.contains(['\n']) && !list.contains("//") && !list.contains("/*");
-    if !is_plain || old > width || old.saturating_add(columns(&added.text)) <= width {
+    if !is_plain || old > width || old.saturating_add(style.columns(&added.text)) <= width {
         return Some(added);
     }
     let newline = newline(source);
-    let gap = format!("{newline}  ");
+    let gap = format!("{newline}{}", style.step(before_on_line(source, start)));
     let old: String = (import.names.iter())
         .map(|name| format!("{gap}{},", name.range.of(source)))
         .collect();
+    let mut all = old + &names_with(&gap, ",");
+    all.truncate(all.len() - 1 + style.comma.len());
     Some(Change {
         range: Range { start, end },
-        text: format!("{{{old}{}{newline}}}", names_with(&gap, ",")),
+        text: format!("{{{all}{newline}}}"),
     })
 }
 
@@ -259,10 +281,6 @@ pub fn newline(source: &str) -> &'static str {
     } else {
         "\n"
     }
-}
-
-pub fn step(indent: &str) -> &'static str {
-    if indent.contains('\t') { "\t" } else { "  " }
 }
 
 pub fn before_on_line(source: &str, at: usize) -> &str {
@@ -302,7 +320,13 @@ pub struct Placement {
 impl Placement {
     /// `children` are the elements and the braces around code that count as one. Without `index`,
     /// the element becomes the last one.
-    pub fn new(source: &str, parent: &Element, children: &[Range], index: Option<usize>) -> Self {
+    pub fn new(
+        source: &str,
+        parent: &Element,
+        children: &[Range],
+        index: Option<usize>,
+        style: &Style,
+    ) -> Self {
         let newline = newline(source);
         let Some(closing) = parent.closing else {
             // `<Stack />` gets a closing tag.
@@ -313,7 +337,7 @@ impl Placement {
                     .trim_end_matches(is_space)
                     .len();
             let indent = indent_of(source, outer.start);
-            let inner = format!("{indent}{}", step(indent));
+            let inner = format!("{indent}{}", style.step(indent));
             let tag = parent.name.of(source);
             // The tag of a line comment has a line of its own.
             let open = if slice(source, start, slash).contains('\n') {
@@ -356,7 +380,7 @@ impl Placement {
                 };
             }
             // Open up an empty element that has its line to itself.
-            let inner = format!("{indent}{}", step(indent));
+            let inner = format!("{indent}{}", style.step(indent));
             return Self {
                 range,
                 before: format!("{newline}{inner}"),
@@ -378,7 +402,7 @@ impl Placement {
             .filter(|last| starts_line(source, last.start))
             .map(|last| indent_of(source, last.start))
             .filter(|sibling| sibling.len() > indent.len() && sibling.starts_with(indent));
-        let inner = sibling.map_or_else(|| format!("{indent}{}", step(indent)), Into::into);
+        let inner = sibling.map_or_else(|| format!("{indent}{}", style.step(indent)), Into::into);
         Self {
             range,
             before: inner[indent.len()..].into(),
@@ -482,6 +506,7 @@ pub fn surround(
     open: &str,
     close: &str,
     verbatim: &[Range],
+    style: &Style,
 ) -> Vec<Change> {
     if !is_block(source, range) {
         return vec![
@@ -491,7 +516,7 @@ pub fn surround(
     }
     let newline = newline(source);
     let indent = indent_of(source, range.start);
-    let inner = format!("{indent}{}", step(indent));
+    let inner = format!("{indent}{}", style.step(indent));
     let mut changes = vec![Change::insert(
         range.start,
         format!("{open}{newline}{inner}"),

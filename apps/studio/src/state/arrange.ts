@@ -3,7 +3,12 @@ import { indexOf, outermost, parentOf } from "./tree";
 
 type Layers = readonly Layer[];
 /** `index` counts the JSX elements of the parent before the edit. The end when omitted. */
-export type Place = { parent: string; index?: number };
+export type Place = {
+  parent: string;
+  index?: number;
+  /** A property that takes one element, such as `icon`. */
+  slot?: string;
+};
 
 const byId = (layers: Layers, id: string) => layers[indexOf(layers, id)];
 /** The places of these layers in one parent, or undefined if they have different ones. */
@@ -22,9 +27,13 @@ export const areSiblings = (layers: Layers, ids: readonly string[]) =>
 export function moveCommands(
   layers: Layers,
   given: readonly string[],
-  { parent, index }: Place,
+  { parent, index, slot }: Place,
 ): NodeCommand[] {
   const ids = outermost(layers, given);
+  if (slot !== undefined)
+    return ids.length === 1
+      ? [{ type: "reparent", id: ids[0], parent, slot }]
+      : [];
   const own = placesIn(layers, ids);
   if (own?.parent === parent && index !== undefined) {
     const [first] = own.places;

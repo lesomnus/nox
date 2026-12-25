@@ -10,14 +10,13 @@ import {
   newlineOf,
   reindent,
   startsLine,
-  stepOf,
   type Change,
   type Element,
   type Range,
 } from "./layout";
 import { isCondition } from "./placement";
 import { heldBy } from "./structure";
-import { columns } from "./text";
+import type { Style } from "./style";
 
 // Lays out elements the way Prettier does, as far as an edit can change them. Code it does not know stays as it is.
 
@@ -106,8 +105,9 @@ export type Tidy = ReturnType<typeof tidier>;
 export function tidier(
   ast: ts.SourceFile,
   verbatim: readonly Range[],
-  width: number,
+  style: Style,
 ) {
+  const { columns, width } = style;
   const source = ast.text;
   const newline = newlineOf(source);
   const range = (node: ts.Node): Range => ({
@@ -177,14 +177,16 @@ export function tidier(
         items.every((i) => i.kind === items[0].kind && size(i) > 1)
       : hasBreak(source.slice(node.getStart(ast), items[0].getStart(ast)));
     const flats = parts.flatMap((p) => p.flat ?? []);
-    const [open, close] = isList ? ["[", "]"] : ["{ ", " }"];
+    const [open, close] = isList
+      ? ["[", "]"]
+      : ["{" + style.pad, style.pad + "}"];
     return {
       flat:
         forced || flats.length < parts.length
           ? undefined
           : open + flats.join(", ") + close,
       broken(indent) {
-        const inner = indent + stepOf(indent);
+        const inner = indent + style.step(indent);
         const lines: string[] = [];
         if (isList && items.length > 1 && node.elements.every(isNumber)) {
           for (const flat of flats) {
@@ -201,6 +203,7 @@ export function tidier(
               flat !== undefined && columns(inner + flat) + 1 <= width;
             lines.push(inner + (fits ? flat : part.broken(inner)) + ",");
           }
+        lines.push(lines.pop()!.slice(0, style.comma ? undefined : -1));
         return [open.trim(), ...lines, indent + close.trim()].join(newline);
       },
     };
@@ -218,7 +221,7 @@ export function tidier(
       return {
         flat: hasBreak(flat) ? undefined : `${name.trimEnd()}${flat}}`,
         broken(indent) {
-          const inner = indent + stepOf(indent);
+          const inner = indent + style.step(indent);
           const text = print(inner, columns(inner));
           return `${name.trimEnd()}${newline}${inner}${text}${newline}${indent}}`;
         },
@@ -274,16 +277,21 @@ export function tidier(
       isString(first.initializer);
     if (
       flats.length === parts.length &&
+      !(style.single && attrs.length > 1) &&
       (single || used + columns(flat) + after <= width)
     )
       return flat;
-    const inner = indent + stepOf(indent);
+    const inner = indent + style.step(indent);
     const lines = parts.map(({ flat, broken }) =>
       flat !== undefined && columns(inner + flat) <= width
         ? flat
         : broken(inner),
     );
-    return [name, ...lines].join(newline + inner) + newline + indent + close;
+    return (
+      [name, ...lines].join(newline + inner) +
+      (style.sameLine && close === ">" ? "" : newline + indent) +
+      close
+    );
   }
 
   type Visits = (node: Element) => boolean;
@@ -307,7 +315,7 @@ export function tidier(
       const open = opening(node, indent, used, columns(close) + after, visits);
       return open && open + close;
     }
-    const inner = indent + stepOf(indent);
+    const inner = indent + style.step(indent);
     const open = opening(node, indent, used, 0, visits);
     if (open === undefined) return;
     const attrs = ts.isJsxElement(node)
@@ -383,7 +391,7 @@ export function tidier(
       return;
     const { start, end } = range(node);
     const indent = indentOf(source, start);
-    const inner = indent + stepOf(indent);
+    const inner = indent + style.step(indent);
     const inside = (branch: ts.Expression): ts.Expression =>
       ts.isParenthesizedExpression(branch) ? inside(branch.expression) : branch;
     const [yes, no] = [inside(node.whenTrue), inside(node.whenFalse)];
@@ -487,7 +495,7 @@ export function tidier(
       ? undefined
       : element(node, indent, columns(before), columns(after), visits);
     if (flat !== undefined && !hasBreak(flat)) return at(region, flat);
-    const inner = indent + stepOf(indent);
+    const inner = indent + style.step(indent);
     const text = element(node, inner, columns(inner), 0, visits);
     return at(region, text && `(${newline}${inner}${text}${newline}${indent})`);
   }

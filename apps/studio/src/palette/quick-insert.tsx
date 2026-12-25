@@ -8,7 +8,7 @@ import {
   useStudio,
 } from "../state/store";
 import { pathTo } from "../state/tree";
-import { fits, homeless } from "../state/nesting";
+import { fits, homeless, refusal } from "../state/nesting";
 import { insertShown } from "../state/overlays";
 import { search } from "./components";
 import { Finder } from "./finder";
@@ -26,7 +26,11 @@ export function QuickInsert() {
   return (
     <Finder
       open={open}
-      title={target ? `Insert into ${nameOfLayer(target)}` : "Insert component"}
+      title={
+        target
+          ? `Insert into ${nameOfLayer(target)}${at?.slot ? `, ${at.slot}` : ""}`
+          : "Insert component"
+      }
       label="Find a component"
       list="Components"
       placeholder="Row, text, button…"
@@ -36,7 +40,7 @@ export function QuickInsert() {
         search(query)
           .map((item) => ({
             ...item,
-            fits: around.some((l) => fits(layers, l, item.name)),
+            fits: around.some((l) => fits(layers, l, item.name, at?.slot)),
           }))
           // Somebody who looks for one by name should learn why it cannot be here.
           .filter((item) => item.fits || query.trim())
@@ -48,12 +52,14 @@ export function QuickInsert() {
             detail: description ?? (label === component ? "" : component),
             ...(!fits && {
               problem:
-                homeless(layers, name) ??
+                (at?.slot
+                  ? refusal(layers, target!, name, at.slot)
+                  : homeless(layers, name)) ??
                 `${target ? nameOfLayer(target) : "This place"} cannot hold ${component}.`,
             }),
             run: () =>
               at
-                ? insertShown(at.parent, name, at.index)
+                ? insertShown(at.parent, name, at.index, at.slot)
                 : insertAtSelection(name),
           }))
       }

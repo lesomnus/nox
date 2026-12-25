@@ -27,15 +27,34 @@ pub fn scalar(literal: &Literal) -> Option<Value> {
 /// Whether an attribute with this literal is edited part by part.
 pub fn is_structured(spec: &Spec, literal: &Literal) -> bool {
     match literal {
-        Literal::List(_) => spec.kind == Kind::Breakpoints || spec.tracks,
-        Literal::Object(_) => matches!(spec.kind, Kind::Breakpoints | Kind::Style),
+        Literal::List(_) => matches!(spec.kind, Kind::Breakpoints | Kind::List) || spec.tracks,
+        Literal::Object(_) => spec.kind == Kind::Breakpoints || is_named(spec, false),
         _ => false,
     }
 }
 
-/// A property that a `below` rule or a style can have.
+/// Whether the parts of a literal have names, unlike the items of a list.
+fn is_named(spec: &Spec, rule: bool) -> bool {
+    match spec.kind {
+        Kind::Style | Kind::Object => true,
+        Kind::Breakpoints => rule,
+        _ => false,
+    }
+}
+
+/// What a step leads to. A rule has the properties of its list.
+fn within<'s>(spec: &'s Spec, step: &Step) -> Option<&'s Spec> {
+    match (step, spec.kind) {
+        (Step::Name(name), _) => member_of(spec, name),
+        (Step::Index(_), Kind::List) => spec.item.as_deref(),
+        (Step::Index(_), Kind::Breakpoints) => Some(spec),
+        (Step::Index(_), _) => Some(&TRACK),
+    }
+}
+
+/// A property that a `below` rule, a style or an object can have.
 fn member_of<'s>(spec: &'s Spec, name: &str) -> Option<&'s Spec> {
-    if !matches!(spec.kind, Kind::Breakpoints | Kind::Style) {
+    if !is_named(spec, true) {
         return None;
     }
     if name == "width" && spec.kind == Kind::Breakpoints {
@@ -84,7 +103,10 @@ pub fn normal(spec: &Spec, value: &Value) -> Value {
         Value::List(rules) if spec.kind == Kind::Breakpoints => {
             Value::List(rules.iter().map(|rule| normal(spec, rule)).collect())
         }
-        Value::Record(Members(members)) if matches!(spec.kind, Kind::Breakpoints | Kind::Style) => {
+        Value::List(items) if spec.kind == Kind::List => {
+            Value::List(items.iter().map(|item| normal_item(spec, item)).collect())
+        }
+        Value::Record(Members(members)) if is_named(spec, true) => {
             let member = |(name, value): &(String, Value)| {
                 let value = member_of(spec, name)
                     .map_or_else(|| value.clone(), |member| normal(member, value));
@@ -97,6 +119,10 @@ pub fn normal(spec: &Spec, value: &Value) -> Value {
         }
         _ => value.clone(),
     }
+}
+
+fn normal_item(spec: &Spec, value: &Value) -> Value {
+    normal(spec.item.as_deref().unwrap_or(spec), value)
 }
 
 /// Whether the property can hold the value, which may be a structure.
@@ -114,6 +140,17 @@ pub fn check(spec: &Spec, value: &Value, catalog: &Catalog) -> Result<(), EditEr
         Value::Record(Members(members)) if spec.kind == Kind::Style && !members.is_empty() => {
             check_members(spec, members, catalog)
         }
+        Value::Record(Members(members)) if spec.kind == Kind::Object => {
+            let has = |name: &String| members.iter().any(|(n, _)| n == name);
+            if spec.partial || (spec.fields.iter()).any(|(name, spec)| spec.required && !has(name))
+            {
+                return Err(EditError::InvalidValue);
+            }
+            check_members(spec, members, catalog)
+        }
+        Value::List(items) if spec.kind == Kind::List => {
+            (items.iter()).try_for_each(|item| check_item(spec, item, catalog))
+        }
         Value::List(_) | Value::Record(_) => Err(EditError::InvalidValue),
         _ => spec.check(value, catalog).map_err(refused),
     }
@@ -121,6 +158,9 @@ pub fn check(spec: &Spec, value: &Value, catalog: &Catalog) -> Result<(), EditEr
 
 /// The same for one rule or one track.
 fn check_item(spec: &Spec, value: &Value, catalog: &Catalog) -> Result<(), EditError> {
+    if let Some(item) = &spec.item {
+        return check(item, value, catalog);
+    }
     match value {
         Value::Text(_) | Value::Number(_) if spec.kind != Kind::Breakpoints => {
             check(&TRACK, value, catalog)
@@ -148,13 +188,37 @@ fn check_members(
 
 /// What a new attribute gets when a list is created by its first item.
 pub fn first_part(spec: &Spec, value: &Value, catalog: &Catalog) -> Result<Value, EditError> {
-    let value = normal(spec, value);
+    let value = normal_item(spec, value);
     check_item(spec, &value, catalog)?;
     Ok(if spec.kind == Kind::Breakpoints {
         value
     } else {
         Value::List(vec![value])
     })
+}
+
+/// The comma and the comment that end the line of an item.
+fn trailing(source: &str, end: usize) -> (&str, &str) {
+    let rest = after_on_line(source, end);
+    let (comma, comment) = match rest.strip_prefix(',') {
+        Some(rest) => (",", rest),
+        None => ("", rest),
+    };
+    let comment = comment.strip_suffix('\r').unwrap_or(comment);
+    let is_line = comment.trim_start_matches(BLANKS).starts_with("//");
+    let comment = if is_line {
+        comment
+    } else {
+        comment.trim_end_matches(BLANKS)
+    };
+    let body = comment.trim_start_matches(BLANKS);
+    let is_comment = !comment.contains('\r')
+        && (is_line || (body.starts_with("/*") && body.ends_with("*/") && body.len() > 3));
+    if is_comment {
+        (comma, comment)
+    } else {
+        ("", "")
+    }
 }
 
 /// A literal with the property it belongs to.
@@ -199,7 +263,7 @@ impl<'d> Structure<'d> {
 
     /// Describes a literal. Whatever code computes in it is locked by itself.
     pub fn parts(&self) -> Vec<Part> {
-        if self.spec.kind == Kind::Style {
+        if is_named(self.spec, false) {
             return self.members(self.literal);
         }
         let items: Vec<(Range, &Literal)> = match self.literal {
@@ -215,6 +279,22 @@ impl<'d> Structure<'d> {
                     },
                     _ => self.locked(range),
                 };
+            }
+            if let Some(spec) = self.spec.item.as_deref() {
+                let value = scalar(item).filter(|value| spec.accepts(value, self.catalog));
+                if value.is_some() {
+                    return Part {
+                        value,
+                        ..Part::default()
+                    };
+                }
+                if is_structured(spec, item) {
+                    return Part {
+                        parts: Some(self.at(spec, (range, item)).parts()),
+                        ..Part::default()
+                    };
+                }
+                return self.locked(range);
             }
             match scalar(item) {
                 Some(value)
@@ -284,7 +364,7 @@ impl<'d> Structure<'d> {
         if parts.iter().any(Part::has_lock) {
             return Err(EditError::LockedProperty);
         }
-        if self.spec.kind == Kind::Style {
+        if is_named(self.spec, false) {
             let all = Part {
                 parts: Some(parts),
                 ..Part::default()
@@ -303,7 +383,7 @@ impl<'d> Structure<'d> {
         let mut holder = Holder {
             parts: self.parts(),
             inner: self,
-            rule: self.spec.kind == Kind::Style,
+            rule: is_named(self.spec, false),
         };
         let steps = path.len().saturating_sub(1);
         for step in &path[..steps] {
@@ -316,16 +396,11 @@ impl<'d> Structure<'d> {
             let (Some(parts), Some(node)) = (parts, node) else {
                 return Err(EditError::InvalidPath);
             };
-            let spec = match step {
-                Step::Name(name) => {
-                    member_of(holder.inner.spec, name).ok_or(EditError::InvalidPath)?
-                }
-                Step::Index(_) => holder.inner.spec,
-            };
+            let spec = within(holder.inner.spec, step).ok_or(EditError::InvalidPath)?;
             holder = Holder {
                 inner: self.at(spec, node),
                 parts,
-                rule: matches!(step, Step::Index(_)),
+                rule: is_named(spec, matches!(step, Step::Index(_))),
             };
         }
         Ok(holder)
@@ -345,7 +420,7 @@ impl<'d> Structure<'d> {
                 value
             }
             Step::Index(_) => {
-                let value = normal(spec, value);
+                let value = normal_item(spec, value);
                 check_item(spec, &value, self.catalog)?;
                 value
             }
@@ -362,7 +437,7 @@ impl<'d> Structure<'d> {
                 place.is_some() && place < own
             });
             let at = before.map_or(holder.parts.len(), |i| i + 1);
-            let text = format!("{name}: {}", print::nested(value));
+            let text = format!("{}: {}", print::name(name), print::nested(value));
             return Ok(Some(holder.inner.insert_item(at, &text)));
         };
         if part.has_lock() {
@@ -406,18 +481,21 @@ impl<'d> Structure<'d> {
     /// The list a command is about, or the property of a rule that does not have it yet.
     fn list(self, path: &[Step]) -> Result<Result<Self, &'d Spec>, EditError> {
         let Some(step) = path.last() else {
-            if self.spec.kind == Kind::Style {
+            if is_named(self.spec, false) {
                 return Err(EditError::InvalidPath);
             }
             return Ok(Ok(self));
         };
         let holder = self.follow(path)?;
         let (index, node) = holder.child(step)?;
+        let outer = holder.inner.spec;
         let spec = match step {
-            Step::Name(name) => member_of(holder.inner.spec, name),
-            Step::Index(_) => None,
+            Step::Index(_) if outer.kind != Kind::List => None,
+            _ => within(outer, step),
         };
-        let spec = spec.filter(|s| s.tracks).ok_or(EditError::InvalidPath)?;
+        let spec = spec
+            .filter(|s| s.tracks || s.kind == Kind::List)
+            .ok_or(EditError::InvalidPath)?;
         let Some(index) = index else {
             return Ok(Err(spec));
         };
@@ -439,7 +517,7 @@ impl<'d> Structure<'d> {
         let list = match self.list(path)? {
             Ok(list) => list,
             Err(spec) => {
-                let value = &normal(spec, value);
+                let value = &normal_item(spec, value);
                 check_item(spec, value, self.catalog)?;
                 if index.is_some_and(|i| i > 0) {
                     return Err(EditError::InvalidIndex);
@@ -447,7 +525,7 @@ impl<'d> Structure<'d> {
                 return self.set(path, &Value::List(vec![value.clone()]));
             }
         };
-        let value = &normal(list.spec, value);
+        let value = &normal_item(list.spec, value);
         check_item(list.spec, value, self.catalog)?;
         let count = list.items().len();
         let at = index.unwrap_or(count);
@@ -478,7 +556,7 @@ impl<'d> Structure<'d> {
         if part.has_lock() {
             return Err(EditError::LockedProperty);
         }
-        if parts.len() > 1 {
+        if parts.len() > 1 || list.spec.kind == Kind::List {
             return Ok(Some(list.remove_item(index)));
         }
         if path.is_empty() {
@@ -486,6 +564,67 @@ impl<'d> Structure<'d> {
         } else {
             self.unset(path)
         }
+    }
+
+    /// Puts an item at another index. What code computes in it comes along.
+    pub fn shift(
+        self,
+        path: &[Step],
+        index: usize,
+        to: usize,
+    ) -> Result<Option<Change>, EditError> {
+        let list = self.list(path)?.map_err(|_| EditError::InvalidPath)?;
+        if !matches!(list.literal, Literal::List(_)) {
+            return Err(EditError::InvalidPath);
+        }
+        let items = list.items();
+        if index >= items.len() || to >= items.len() {
+            return Err(EditError::InvalidIndex);
+        }
+        if index == to {
+            return Ok(None);
+        }
+        let source = self.source;
+        let places = &items[index.min(to)..=index.max(to)];
+        // The comment goes with the item, and the comma does not.
+        let ends: Vec<(&str, &str)> = (places.iter())
+            .map(|item| {
+                let comma = if source[item.end..].starts_with(',') {
+                    ","
+                } else {
+                    ""
+                };
+                let on_line = starts_line(source, item.start);
+                let comment = if on_line {
+                    trailing(source, item.end).1
+                } else {
+                    ""
+                };
+                (comma, comment)
+            })
+            .collect();
+        let end_of = |i: usize| places[i].end + ends[i].0.len() + ends[i].1.len();
+        let mut texts: Vec<(&str, &str)> = (places.iter().zip(&ends))
+            .map(|(item, (_, comment))| (item.of(source), *comment))
+            .collect();
+        if index < to {
+            texts.rotate_left(1);
+        } else {
+            texts.rotate_right(1);
+        }
+        // The commas and line breaks stay where they are.
+        let mut text = String::new();
+        for (i, (item, comment)) in texts.iter().enumerate() {
+            let gap = (places.get(i + 1)).map_or("", |next| &source[end_of(i)..next.start]);
+            text.extend([*item, ends[i].0, *comment, gap]);
+        }
+        Ok(Some(Change {
+            range: Range {
+                start: places[0].start,
+                end: end_of(places.len() - 1),
+            },
+            text,
+        }))
     }
 
     /// The ranges of the items of an array or the members of an object. An object where a list is
@@ -531,22 +670,8 @@ impl<'d> Structure<'d> {
             return Change::insert(near.start, format!("{text},{gap}"));
         }
         // A comment at the end of the line stays with the item it is about.
-        let rest = after_on_line(source, near.end);
-        let (comma, comment) = match rest.strip_prefix(',') {
-            Some(rest) => (",", rest),
-            None => ("", rest),
-        };
-        let comment = comment.strip_suffix('\r').unwrap_or(comment);
-        let is_line = comment.trim_start_matches(BLANKS).starts_with("//");
-        let comment = if is_line {
-            comment
-        } else {
-            comment.trim_end_matches(BLANKS)
-        };
-        let body = comment.trim_start_matches(BLANKS);
-        let is_comment = !comment.contains('\r')
-            && (is_line || (body.starts_with("/*") && body.ends_with("*/") && body.len() > 3));
-        if !own_line || !is_comment {
+        let (comma, comment) = trailing(source, near.end);
+        if !own_line || comment.is_empty() {
             return Change::insert(near.end, format!(",{gap}{text}"));
         }
         Change {
@@ -568,6 +693,18 @@ impl<'d> Structure<'d> {
             range: Range { start, end },
             text: String::new(),
         };
+        // Nothing is left between the brackets.
+        let (first, last) = (self.range.start + 1, self.range.end - 1);
+        if slots.len() == 1 && !commented(between(first, start)) && !commented(between(end, last)) {
+            return cut(first, last);
+        }
+        // A comment at the end of the line goes with the item it is about.
+        if starts_line(source, start) && !trailing(source, end).1.is_empty() {
+            return cut(
+                start - indent_of(source, start).len(),
+                source.len().min(end + after_on_line(source, end).len() + 1),
+            );
+        }
         // A comment between them belongs to the item in front.
         if let Some(previous) = index.checked_sub(1).map(|i| slots[i].end)
             && !commented(between(previous, start))

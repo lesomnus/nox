@@ -320,6 +320,8 @@ pub struct Command {
 pub enum ListChange {
     Insert,
     Remove,
+    /// Puts the item at `index` where the one at `to` is.
+    Move,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -353,6 +355,8 @@ pub enum Action {
         op: ListChange,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         index: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to: Option<usize>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         value: Option<Value>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]

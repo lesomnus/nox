@@ -14,7 +14,7 @@ import {
 } from "./layout";
 import { isCondition } from "./placement";
 import { isNameTaken } from "./scope";
-import { columns } from "./text";
+import type { Style } from "./style";
 
 // Names under which this file can refer to Nox components.
 export type NoxImports = {
@@ -184,7 +184,7 @@ export function extendImport(
   source: string,
   imports: ts.NamedImports,
   names: readonly string[],
-  width: number,
+  { columns, width, step, comma, pad }: Style,
 ): Change {
   const { elements } = imports;
   const last = elements.at(-1)!;
@@ -206,7 +206,7 @@ export function extendImport(
   return {
     start,
     end: imports.end,
-    text: `{${all.map((name) => newline + "  " + name + ",").join("")}${newline}}`,
+    text: `{${all.map((name) => newline + step(head) + name).join(",")}${comma}${newline}}`,
   };
 }
 
@@ -239,6 +239,7 @@ export function newImport(
   file: ts.SourceFile,
   clause: string,
   module: string,
+  { end: semicolon }: Style,
 ): Change {
   const newline = newlineOf(source);
   const { statements } = file;
@@ -253,7 +254,7 @@ export function newImport(
     (s) => !ts.isExpressionStatement(s) || !ts.isStringLiteral(s.expression),
   );
   const at = directive > 0 ? statements[directive - 1].end : 0;
-  const text = `import ${clause} from "${module}";`;
+  const text = `import ${clause} from "${module}"${semicolon}`;
   return {
     start: at,
     end: at,

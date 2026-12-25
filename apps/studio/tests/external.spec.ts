@@ -403,6 +403,24 @@ test("the app's own components have an inspector and a place in the palette", as
     .toContain('+\t\t\t<Card title="What is next" tone="loud">');
   await expect(studio.screen().locator(".card-loud")).toBeVisible();
 
+  // Its type says that `badge` takes elements, and its comment what for.
+  await page
+    .getByRole("button", { name: "Insert into badge", exact: true })
+    .click();
+  const find = page.getByRole("combobox", { name: "Find a component" });
+  await find.fill("plan badge");
+  await find.press("Enter");
+  await expect
+    .poll(app.diff)
+    .toEqual([
+      "+import PlanBadge from '#app/components/plan-badge.js'",
+      '-\t\t\t<Card title="Next steps">',
+      '+\t\t\t<Card title="What is next" tone="loud" badge={<PlanBadge plan="Team" />}>',
+    ]);
+  await expect(studio.screen().locator("h2 .badge")).toBeVisible();
+  await studio.button("Undo").click();
+  await expect.poll(app.diff).toHaveLength(2);
+
   await page.getByRole("tab", { name: "Components" }).click();
   await expect(
     page.getByRole("region", { name: "Cards" }).getByRole("button"),
@@ -479,6 +497,127 @@ test("the inspector follows the types of the app while Studio is open", async ({
     await expect(
       page.getByRole("textbox", { name: "words", exact: true }),
     ).toHaveValue("New here", { timeout: 30_000 });
+  } finally {
+    rmSync(added, { force: true });
+  }
+});
+
+test("objects, lists and functions follow the types of a component", async ({
+  app,
+  studio,
+}) => {
+  const { page } = studio;
+  const screen = join(app.root, "src/screens/welcome.tsx");
+  const added = join(app.root, "src/components/plan.tsx");
+  const written = () => readFileSync(screen, "utf8");
+  try {
+    writeFileSync(
+      added,
+      `type Step = { label: string; tone?: 'calm' | 'loud'; done?: boolean }
+type Props = {
+  steps: Step[]
+  /** What the plan is about. */
+  about?: { owner: string; tags?: string[] }
+  columns?: 1 | 2 | 3
+  /**
+   * How far it is.
+   * @min 0
+   * @max 100
+   */
+  progress?: number
+  /** @deprecated Use tone instead. */
+  loud?: boolean
+  onPick?: (step: Step) => void
+}
+export function Plan({ steps, about, columns = 1, progress = 0 }: Props) {
+  return (
+    <ol data-columns={columns}>
+      {steps.map((s) => <li key={s.label}>{s.label}</li>)}
+      <li>{about?.owner ?? 'Nobody'} {progress}%</li>
+    </ol>
+  )
+}
+`,
+    );
+    writeFileSync(
+      screen,
+      "import { Plan } from '#app/components/plan.js'\n" +
+        written().replace(
+          "\t\t</main>",
+          `\t\t\t<Plan
+\t\t\t\tsteps={[
+\t\t\t\t\t{ label: 'Design' }, // first
+\t\t\t\t\t{ label: 'Build', done: true },
+\t\t\t\t\t{ label: Date.name },
+\t\t\t\t]}
+\t\t\t\tonPick={() => undefined}
+\t\t\t/>
+\t\t</main>`,
+        ),
+    );
+    await open(studio, "welcome");
+    await studio.click(studio.screen().getByText("Design", { exact: true }));
+    await expect(studio.selection()).toHaveAttribute("data-layer", "Plan");
+    const steps = page.getByRole("group", { name: "Steps", exact: true });
+    await expect(steps).toBeVisible({ timeout: 30_000 });
+
+    // A field of an item, one that it does not have yet, and one that code decides.
+    const label = page.getByRole("textbox", { name: "steps item 1 label" });
+    await label.fill("Draw");
+    await label.press("Enter");
+    await expect.poll(written).toContain("{ label: 'Draw' }, // first");
+    await page.getByRole("button", { name: "Add to steps item 1" }).click();
+    await page.getByRole("menuitem", { name: "Tone" }).click();
+    await expect
+      .poll(written)
+      .toMatch(/\{ label: 'Draw', tone: ["']calm["'] \}, \/\/ first/);
+    await expect(
+      steps.getByRole("button", { name: /steps item 3 label is set in code/ }),
+    ).toBeVisible();
+
+    // Items move with their comments and with what code computes in them.
+    await page.getByRole("button", { name: "Move steps item 3 up" }).click();
+    await expect
+      .poll(written)
+      .toMatch(/label: Date\.name \},\s+\{ label: 'Build', done: true \},\n/);
+    await page.getByRole("button", { name: "Remove steps item 3" }).click();
+    await expect.poll(written).not.toContain("Build");
+    await page
+      .getByRole("button", { name: "Add to steps", exact: true })
+      .click();
+    await expect.poll(written).toMatch(/\{ label: (""|'') \},\n/);
+
+    // An object begins with what it needs.
+    await page.getByRole("button", { name: "Set about" }).click();
+    const owner = page.getByRole("textbox", { name: "about owner" });
+    await owner.fill("Ada");
+    await owner.press("Enter");
+    await expect.poll(written).toMatch(/about=\{\{ owner: ["']Ada["'] \}\}/);
+    await expect(studio.screen().getByText("Ada 0%")).toBeVisible();
+
+    // Numbers have the bounds of the type, and the comments are at hand.
+    const progress = studio.field("progress");
+    await progress.fill("120");
+    await progress.press("Enter");
+    await expect(page.getByRole("alert")).toHaveText(
+      "Use a number from 0 to 100.",
+    );
+    await progress.fill("60");
+    await progress.press("Enter");
+    await expect.poll(written).toContain("progress={60}");
+    await page.getByRole("button", { name: "About Progress" }).click();
+    await expect(page.getByText("How far it is.")).toBeVisible();
+    await expect(page.getByText("Use tone instead.")).toBeVisible();
+    await page.getByRole("combobox", { name: "columns", exact: true }).click();
+    await page.getByRole("option", { name: "3" }).click();
+    await expect.poll(written).toContain("columns={3}");
+    if (process.env.SHOTS)
+      await page.screenshot({ path: `${process.env.SHOTS}/structure.png` });
+
+    await page
+      .getByRole("button", { name: /^onPick is handled in code, line/ })
+      .click();
+    await expect(page.locator(".code")).toBeVisible();
   } finally {
     rmSync(added, { force: true });
   }

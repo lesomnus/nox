@@ -67,6 +67,10 @@ pub struct Parsed {
     pub regions: Vec<Range>,
     /// Strings and templates, whose line breaks are part of the value.
     pub verbatim: Vec<Range>,
+    /// Every string between quotes, and whether it is the value of an attribute.
+    pub strings: Vec<(Range, bool)>,
+    /// The braces of every object and every list of imports, and what is between them.
+    pub braces: Vec<(Range, Range)>,
     /// Every JSX element and fragment in source order.
     pub elements: Vec<Element>,
     /// The members of the object types that the file declares, by name.
@@ -505,7 +509,7 @@ fn held(items: &[JSXAttributeItem], source: &str) -> Vec<Held> {
             expression,
             Expression::LogicalExpression(_) | Expression::ConditionalExpression(_)
         );
-        shown(expression, &mut slot).then(|| Held {
+        shown(expression, &mut slot).then_some(Held {
             attribute,
             value,
             alone: is_only && is_element,
@@ -1197,6 +1201,49 @@ impl<'a> Visit<'a> for Reader<'_> {
 
     fn visit_string_literal(&mut self, it: &StringLiteral<'a>) {
         self.parsed.verbatim.push(it.span.into());
+        self.parsed.strings.push((it.span.into(), false));
+    }
+
+    fn visit_jsx_attribute_value(&mut self, it: &JSXAttributeValue<'a>) {
+        if let JSXAttributeValue::StringLiteral(text) = it {
+            self.parsed.verbatim.push(text.span.into());
+            self.parsed.strings.push((text.span.into(), true));
+            return;
+        }
+        walk::walk_jsx_attribute_value(self, it);
+    }
+
+    fn visit_import_declaration(&mut self, it: &ImportDeclaration<'a>) {
+        let named = (it.specifiers.iter().flatten())
+            .filter(|s| matches!(s, ImportDeclarationSpecifier::ImportSpecifier(_)));
+        let spans: Vec<Range> = named.map(|s| s.span().into()).collect();
+        if let (Some(first), Some(last)) = (spans.first(), spans.last()) {
+            let before = &self.source[..first.start];
+            let after = &self.source[last.end..];
+            if let (Some(start), Some(end)) = (before.rfind('{'), after.find('}')) {
+                let outer = Range {
+                    start,
+                    end: last.end + end + 1,
+                };
+                let inner = Range {
+                    start: first.start,
+                    end: last.end,
+                };
+                self.parsed.braces.push((outer, inner));
+            }
+        }
+        walk::walk_import_declaration(self, it);
+    }
+
+    fn visit_object_expression(&mut self, it: &ObjectExpression<'a>) {
+        if let (Some(first), Some(last)) = (it.properties.first(), it.properties.last()) {
+            let inner = Range {
+                start: Range::from(first.span()).start,
+                end: Range::from(last.span()).end,
+            };
+            self.parsed.braces.push((it.span.into(), inner));
+        }
+        walk::walk_object_expression(self, it);
     }
 
     fn visit_template_element(&mut self, it: &TemplateElement<'a>) {

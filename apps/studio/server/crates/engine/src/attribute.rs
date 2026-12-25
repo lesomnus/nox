@@ -41,13 +41,7 @@ pub fn add(source: &str, element: &Element, name: &str, value: &Value, order: &[
 }
 
 /// The same for an attribute that is printed already.
-pub fn add_text(
-    source: &str,
-    element: &Element,
-    name: &str,
-    text: &str,
-    order: &[&str],
-) -> Change {
+pub fn add_text(source: &str, element: &Element, name: &str, text: &str, order: &[&str]) -> Change {
     let attributes = &element.attributes;
     let place = |a: &&Attribute| {
         a.name()

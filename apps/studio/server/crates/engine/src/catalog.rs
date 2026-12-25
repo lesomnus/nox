@@ -8,6 +8,7 @@ use crate::css::{LARGEST, Syntax, is_css, is_extreme};
 use crate::model::Value;
 use crate::print::{is_control, is_space};
 use crate::project::Project;
+use crate::style::Formats;
 
 /// The components, properties and presets the engine may edit.
 ///
@@ -32,6 +33,9 @@ pub struct Catalog {
     /// What the app has besides these.
     #[serde(default)]
     pub project: Project,
+    /// How the formatter of the project writes its files.
+    #[serde(default)]
+    pub format: Formats,
     /// The index of every component by its name.
     #[serde(skip)]
     by_name: HashMap<String, usize>,
@@ -133,6 +137,24 @@ pub struct Spec {
     /// The properties a breakpoint can change, or those of a style.
     #[serde(default, deserialize_with = "members")]
     pub fields: Vec<(String, Spec)>,
+    /// Something it needs can only come from code.
+    #[serde(default)]
+    pub partial: bool,
+    /// What every item of a list is.
+    #[serde(default)]
+    pub item: Option<Box<Spec>>,
+    /// What the types of the app say about a number.
+    #[serde(default)]
+    pub limits: Limits,
+    /// The only numbers it takes.
+    #[serde(default)]
+    pub allowed: Option<Vec<f64>>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct Limits {
+    min: Option<f64>,
+    max: Option<f64>,
 }
 
 fn members<'de, D: serde::Deserializer<'de>>(json: D) -> Result<Vec<(String, Spec)>, D::Error> {
@@ -170,7 +192,24 @@ impl Spec {
             min: None,
             unit: None,
             fields: Vec::new(),
+            partial: false,
+            item: None,
+            limits: Limits {
+                min: None,
+                max: None,
+            },
+            allowed: None,
         }
+    }
+
+    /// A file that has another number still shows it.
+    fn is_outside(&self, value: &Value) -> bool {
+        let Value::Number(value) = value else {
+            return false;
+        };
+        (self.allowed.as_ref()).is_some_and(|allowed| !allowed.contains(value))
+            || self.limits.min.is_some_and(|min| *value < min)
+            || self.limits.max.is_some_and(|max| *value > max)
     }
 
     pub(crate) fn pixels(mut self) -> Self {
@@ -263,6 +302,9 @@ impl Spec {
     }
 
     pub(crate) fn check(&self, value: &Value, catalog: &Catalog) -> Result<(), Refusal> {
+        if self.is_outside(value) {
+            return Err(Refusal::Value);
+        }
         if self.accepts(value, catalog) {
             let too_large = match value {
                 Value::Number(number) => self.unit.is_some() && number.abs() > LARGEST,

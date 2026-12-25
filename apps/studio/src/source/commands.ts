@@ -5,6 +5,7 @@ import type {
 } from "../../../../tooling/catalog";
 import { EditError } from "./error";
 import { applyChanges, type Edited } from "./layout";
+import type { Format } from "./style";
 import { inspect, revision } from "./tsx";
 
 // IDs depend on the position in the file. `to` is null when the node no longer exists.
@@ -17,7 +18,7 @@ export type SourceCommand = { revision?: string } & (
 /** What the engine has to know about the app. `file` is relative to its root. */
 export type SourceOptions = {
   file?: string;
-  width?: number;
+  format?: Format;
   project?: Project;
 };
 type Inspected = ReturnType<typeof inspect>;
@@ -129,7 +130,29 @@ function arrange(
   read: (source: string) => Inspected,
 ): { edited: Edited; after: Inspected } {
   let after = read(edited.source);
-  const { touched = [], fresh, locate } = edited;
+  const { touched = [], fresh, written = [] } = edited;
+  const styled = after.broken ? [] : after.restyle(written);
+  let { locate } = edited;
+  if (styled.length) {
+    const next = applyChanges(edited.source, styled);
+    const first = locate;
+    locate = (at) => {
+      const to = first(at);
+      return to === undefined ? undefined : next.locate(to);
+    };
+    const isNew = (at: number) => fresh && fresh.start <= at && at < fresh.end;
+    const ends = after
+      .tidy()
+      .starts.filter(isNew)
+      .map((at) => next.locate(at)!);
+    after = read(next.source);
+    edited = {
+      ...edited,
+      source: next.source,
+      locate,
+      ...(ends.length && { fresh: { start: ends[0], end: ends.at(-1)! + 1 } }),
+    };
+  }
   if (after.broken || !(touched.length || fresh)) return { edited, after };
   // Elements are followed by their number, because layout never changes their order.
   const { starts } = after.tidy();
@@ -143,9 +166,10 @@ function arrange(
   const { isTidy, isLong } = before.tidy();
   const tidy = numbers(isTidy);
   const long = numbers((at) => !isTidy(at) && !isLong(at));
-  if (fresh)
+  const range = edited.fresh;
+  if (range)
     starts.forEach((at, i) => {
-      if (fresh.start <= at && at < fresh.end) tidy.push(i);
+      if (range.start <= at && at < range.end) tidy.push(i);
     });
   for (let round = 0; round < 8; round++) {
     const { starts, arrange } = after.tidy();

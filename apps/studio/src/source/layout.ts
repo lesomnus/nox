@@ -1,5 +1,6 @@
 import ts from "typescript";
 import { EditError } from "./error";
+import type { Style } from "./style";
 
 export type Element = ts.JsxElement | ts.JsxSelfClosingElement | ts.JsxFragment;
 /** An element that can hold others. */
@@ -18,6 +19,8 @@ export type Edited = {
   renamed?: number;
   /** The old starts of the elements whose layout the edit may have changed. */
   touched?: readonly number[];
+  /** Where the new source has text that an edit wrote. */
+  written?: readonly Range[];
   /** The elements that start here are new. */
   fresh?: Range;
 };
@@ -32,12 +35,17 @@ export function applyChanges(source: string, changes: Change[]): Edited {
   const ordered = [...changes].sort((a, b) => a.start - b.start);
   let result = "";
   let end = 0;
+  const written: Range[] = [];
   for (const change of ordered) {
-    result += source.slice(end, change.start) + change.text;
+    result += source.slice(end, change.start);
+    const start = result.length;
+    result += change.text;
+    if (change.text) written.push({ start, end: result.length });
     end = change.end;
   }
   return {
     source: result + source.slice(end),
+    written,
     locate(at) {
       let to = at;
       for (const { start, end, text } of ordered) {
@@ -61,7 +69,6 @@ export const isPair = (node: ts.Node): node is Pair =>
 const isBlank = (text: string) => !text.trim();
 export const newlineOf = (source: string) =>
   source.includes("\r\n") ? "\r\n" : "\n";
-export const stepOf = (indent: string) => (indent.includes("\t") ? "\t" : "  ");
 export const beforeOnLine = (source: string, at: number) =>
   source.slice(source.lastIndexOf("\n", at - 1) + 1, at);
 export const afterOnLine = (source: string, at: number) => {
@@ -94,7 +101,8 @@ export function place(
   source: string,
   parent: Element,
   children: readonly Range[],
-  index?: number,
+  index: number | undefined,
+  style: Style,
 ): Placement {
   if (
     index !== undefined &&
@@ -108,7 +116,7 @@ export function place(
     const head = source.slice(outer.start, outer.end - 2).trimEnd();
     const start = outer.start + head.length;
     const indent = indentOf(source, outer.start);
-    const inner = indent + stepOf(indent);
+    const inner = indent + style.step(indent);
     const block = isBlock(source, outer);
     // The tag of a line comment has a line of its own.
     const open = source.slice(start, outer.end - 2).includes("\n")
@@ -129,7 +137,7 @@ export function place(
     if (parent.children.length || !isBlock(source, outer))
       return { start: at, end: at, indent, before: "", after: "" };
     // Open up an empty element that has its line to itself.
-    const inner = indent + stepOf(indent);
+    const inner = indent + style.step(indent);
     return {
       start: at,
       end: at,
@@ -155,7 +163,7 @@ export function place(
   const inner =
     sibling.length > indent.length && sibling.startsWith(indent)
       ? sibling
-      : indent + stepOf(indent);
+      : indent + style.step(indent);
   return {
     start: at,
     end: at,
@@ -279,6 +287,7 @@ export function surround(
   open: string,
   close: string,
   verbatim: readonly Range[],
+  style: Style,
 ): Change[] {
   const { start, end } = range;
   if (!isBlock(source, range))
@@ -288,7 +297,7 @@ export function surround(
     ];
   const newline = newlineOf(source);
   const indent = indentOf(source, start);
-  const inner = indent + stepOf(indent);
+  const inner = indent + style.step(indent);
   return [
     { start, end: start, text: open + newline + inner },
     ...reindent(source, range, inner, verbatim),

@@ -7,6 +7,7 @@ import {
   type Property,
   type WireModel,
 } from "../../../../tooling/catalog";
+import { appProject } from "./app";
 import { partName } from "./parts";
 
 /**
@@ -62,7 +63,10 @@ function lift(layer: Layer): Layer {
 
 /** What an engine sent, the way the inspector and the canvas use it. */
 export function readModel(model: WireModel, source: string): Model {
-  const all = expand(model, source, { lockParts: false });
+  const all = expand(model, source, {
+    lockParts: false,
+    project: appProject(),
+  });
   return all.layers.some((l) => l.html)
     ? { ...all, layers: all.layers.map(lift) }
     : all;

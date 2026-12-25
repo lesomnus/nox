@@ -228,6 +228,49 @@
   background: var(--ui-hover);
 }
 
+/* What a property such as `icon` holds. */
+.slot-value {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  background: var(--ui-form-control-background);
+  font: inherit;
+  text-align: start;
+}
+.slot-value[data-empty] {
+  border: 1px dashed var(--studio-line-strong);
+  color: var(--ui-muted);
+  background: none;
+}
+.slot-value > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.slot-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  color: var(--ui-muted);
+  background: none;
+}
+:is(.slot-value, .slot-button):hover {
+  color: inherit;
+  background: var(--ui-hover);
+}
+
 .alignment {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -677,4 +720,117 @@
 }
 .classes:focus-within {
   outline: 1px solid var(--studio-accent);
+}
+
+/* Objects and lists, one inside the other. */
+.structure,
+.structure-item {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.structure {
+  padding: 4px 0;
+}
+.structure > header,
+.structure-line {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 28px;
+  font-size: 11px;
+}
+.structure > header > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ui-muted);
+}
+.structure > header > small {
+  color: var(--ui-muted);
+  font-size: 10px;
+}
+.structure-item > :not(.structure-line),
+.structure > :not(header, .structure-item) {
+  margin-left: 6px;
+  padding-left: 8px;
+  border-left: 1px solid var(--studio-line);
+}
+.structure-line > .icon-button {
+  flex: none;
+  width: 22px;
+}
+.structure-title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 5px;
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-align: start;
+}
+.structure-title:hover {
+  background: var(--ui-hover);
+}
+.structure-title > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.structure-title[data-open="true"] > .glyph {
+  rotate: 90deg;
+}
+.structure-value {
+  flex: 1;
+  min-width: 0;
+}
+.structure-value > .field {
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+.structure-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--ui-muted);
+  background: none;
+  font: inherit;
+  font-size: 11px;
+}
+.structure-add:hover {
+  color: inherit;
+  background: var(--ui-hover);
+}
+.locked[data-unset] {
+  opacity: 0.7;
+}
+
+/* What the types of the app say about a property. */
+.field-label > .field-help {
+  color: var(--ui-muted);
+  font: 500 10px/14px var(--ui-font-sans);
+}
+.field[data-deprecated] .field-label > :first-child {
+  text-decoration: line-through;
+}
+.field-about {
+  color: var(--ui-muted);
+  font-size: 11px;
+  line-height: 16px;
+}
+.field-about > p {
+  margin: 0 0 4px;
+  white-space: pre-line;
 }
