@@ -15,6 +15,9 @@ import type {
 import type { ComponentProps } from "react";
 import { define } from "./component";
 import {
+  axes,
+  background,
+  border,
   choice,
   color,
   count,
@@ -25,6 +28,7 @@ import {
   ratio,
   required,
   responsive,
+  sides,
   size,
   space,
   text,
@@ -49,12 +53,12 @@ const placement = {
 const box = {
   width: size,
   height: size,
-  padding: space,
+  padding: sides,
   radius,
-  paddingX: space,
-  paddingY: space,
-  background: color,
-  border: color,
+  paddingX: axes,
+  paddingY: axes,
+  background,
+  border,
   color,
   overflow: choice("visible", "hidden", "clip", "auto", "scroll"),
   ...bounds,
@@ -62,7 +66,7 @@ const box = {
 } as const;
 const any = { children: { accepts: "any" } } as const;
 const gaps = {
-  gap: responsive(space),
+  gap: responsive(axes),
   rowGap: responsive(space),
   columnGap: responsive(space),
 } as const;
@@ -140,6 +144,7 @@ export const primitives = {
       ratio: {
         ...required(choice("1 / 1", "4 / 3", "3 / 2", "16 / 9", "9 / 16")),
         css: true,
+        syntax: "ratio",
       },
       ...box,
     },
@@ -162,11 +167,13 @@ export const primitives = {
       ratio: {
         ...choice("1 / 1", "4 / 3", "3 / 2", "16 / 9", "9 / 16"),
         css: true,
+        syntax: "ratio",
       },
       radius,
-      placeholder: color,
+      placeholder: background,
       ...bounds,
       ...placement,
+      loading: choice("lazy", "eager"),
     },
     example: "primitives-layer--badge-over-photo",
   }),
@@ -234,6 +241,7 @@ export const primitives = {
       height: size,
       ...bounds,
       ...placement,
+      id: text,
     },
     slots: { children: { accepts: ["text", "Text", "Icon", "LinkButton"] } },
     example: "primitives-text--variants",

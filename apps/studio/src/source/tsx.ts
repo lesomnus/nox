@@ -1,17 +1,34 @@
 import ts from "typescript";
 import { createHash } from "node:crypto";
 import {
-  available,
   components,
   containers,
+  expand,
   holdsText,
+  infoOf,
+  nestingProblem,
   paletteItem,
   type ComponentName,
-  type Layer,
-  type Model,
-  type Property,
+  type LayerScope,
+  type Path,
+  type PropField,
+  type Value as AnyValue,
+  type WireLayer,
+  type WireModel,
+  type WireProperty,
 } from "../../../../tooling/catalog";
+import { lastOf } from "./array";
+import {
+  addAttribute,
+  attributeName,
+  attributesNamed,
+  changeAttribute,
+  expressionOf,
+} from "./attribute";
+import { declaredProps, inferField, isHidden } from "./component";
+import { changeContent, contentOf } from "./content";
 import { EditError } from "./error";
+import { duplicateIds, idsIn, renameIds } from "./ids";
 import {
   applyChanges,
   copy,
@@ -25,13 +42,22 @@ import {
   type Change,
   type Edited,
   type Element,
+  type Pair,
 } from "./layout";
 import {
-  printAttribute,
-  printContent,
-  printLiteral,
-  type Value,
-} from "./print";
+  check,
+  compare,
+  firstPart,
+  hasLock,
+  insertPart,
+  isStructured,
+  partsOf,
+  removePart,
+  scalar,
+  setPart,
+  unsetPart,
+} from "./literal";
+import { callAround, placementOf } from "./placement";
 import { analyze, isIntrinsic } from "./scope";
 import {
   move,
@@ -39,64 +65,75 @@ import {
   reorderableChildren,
   type NoxImports,
 } from "./structure";
+import { attributeOf, excerpt } from "./text";
 import { illFormed, valid } from "./value";
 
 export const revision = (code: string) =>
   createHash("sha256").update(code).digest("hex");
 
-const entity = /&(#\d+|#[xX][\da-fA-F]+|[A-Za-z][A-Za-z\d]*);/;
-
-function stringLiteral(node: ts.Node | undefined) {
-  return node && ts.isStringLiteral(node) && !illFormed.test(node.text)
-    ? node.text
-    : undefined;
-}
+const NOX = "@lesomnus/nox";
 
 function literal(attr: ts.JsxAttribute) {
   const init = attr.initializer;
   if (!init) return true;
-  // Entities are decoded at runtime, so the raw text is not the value.
-  if (ts.isStringLiteral(init))
-    return entity.test(init.text) ? undefined : init.text;
-  const expr = ts.isJsxExpression(init) && init.expression;
-  if (!expr) return;
-  if (ts.isNumericLiteral(expr)) return Number(expr.text);
-  if (
-    ts.isPrefixUnaryExpression(expr) &&
-    expr.operator === ts.SyntaxKind.MinusToken &&
-    ts.isNumericLiteral(expr.operand)
-  )
-    return -Number(expr.operand.text);
-  if (expr.kind === ts.SyntaxKind.TrueKeyword) return true;
-  if (expr.kind === ts.SyntaxKind.FalseKeyword) return false;
-  return stringLiteral(expr);
+  if (ts.isStringLiteral(init)) return attributeOf(init.getText().slice(1, -1));
+  return scalar(expressionOf(attr));
 }
 
-function noxImports(ast: ts.SourceFile) {
-  const imports: NoxImports = { names: new Map(), namespaces: new Set() };
+/** What each name in the file is imported as. */
+type Imported = { module: string; name: string };
+function importsOf(ast: ts.SourceFile) {
+  const nox: NoxImports = { names: new Map(), namespaces: new Set() };
+  const all = new Map<string, Imported>();
   for (const s of ast.statements) {
     if (
       !ts.isImportDeclaration(s) ||
       s.importClause?.isTypeOnly ||
-      !ts.isStringLiteral(s.moduleSpecifier) ||
-      s.moduleSpecifier.text !== "@lesomnus/nox"
+      !ts.isStringLiteral(s.moduleSpecifier)
     )
       continue;
+    const module = s.moduleSpecifier.text;
+    const own = module === NOX;
+    if (s.importClause?.name)
+      all.set(s.importClause.name.text, { module, name: "default" });
     const bindings = s.importClause?.namedBindings;
     if (!bindings) continue;
     if (ts.isNamespaceImport(bindings)) {
-      imports.namespaces.add(bindings.name.text);
+      all.set(bindings.name.text, { module, name: "*" });
+      if (own) nox.namespaces.add(bindings.name.text);
       continue;
     }
-    if (bindings.elements.length) imports.extendable ??= bindings;
+    if (own && bindings.elements.length) nox.extendable ??= bindings;
     for (const spec of bindings.elements) {
       if (spec.isTypeOnly) continue;
       const name = (spec.propertyName ?? spec.name).text;
-      if (Object.hasOwn(components, name))
-        imports.names.set(spec.name.text, name as ComponentName);
+      all.set(spec.name.text, { module, name });
+      if (own && Object.hasOwn(components, name))
+        nox.names.set(spec.name.text, name as ComponentName);
     }
   }
-  return imports;
+  return { nox, all };
+}
+
+type Info = {
+  layer: WireLayer;
+  node: Element;
+  tag?: ts.JsxOpeningLikeElement;
+  /** Every property that can be set, in the order of the catalog. */
+  specs: Map<string, PropField>;
+  /** Rendered in one place only, so an edit changes a single element. */
+  fixed: boolean;
+};
+type Options = { path?: Path; scope?: LayerScope };
+
+/** The properties that tell one layer from another, the most telling first. */
+const telling = ["title", "label", "aria-label", "alt", "placeholder", "name"];
+function labelOf(text: string | undefined, fields: readonly WireProperty[]) {
+  const values = telling.map(
+    (name) => fields.find((f) => f.name === name)?.value,
+  );
+  for (const value of [text, ...values])
+    if (typeof value === "string" && value.trim()) return excerpt(value, 40);
 }
 
 // Inspect the original TSX before Vite lowers JSX. Preview annotations never touch disk.
@@ -112,110 +149,210 @@ export function inspect(source: string, file = "screen.tsx") {
   const broken =
     (ast as unknown as { parseDiagnostics: unknown[] }).parseDiagnostics
       .length > 0;
-  const imports = noxImports(ast);
-  const { resolve, isShared, isSameScope } = analyze(ast);
-  function component(tag: ts.JsxTagNameExpression) {
-    const at = tag.getStart(ast);
-    if (ts.isIdentifier(tag))
-      return isIntrinsic(tag.text) || resolve(tag.text, at)
+  const { nox: imports, all: imported } = importsOf(ast);
+  const { resolve, sharedAt, isSameScope } = analyze(ast);
+  const lineOf = (at: number) => ast.getLineAndCharacterOfPosition(at).line + 1;
+
+  /** What an element with a tag of the catalog, the file or another module is. */
+  type Kind = Partial<
+    Pick<WireLayer, "local" | "definition" | "external" | "module" | "fragment">
+  > & { name: string; declaration?: ts.Node };
+  function kindOf(node: Element): Kind | undefined {
+    if (ts.isJsxFragment(node)) return { name: "Fragment", fragment: true };
+    const { tagName: tag } = ts.isJsxElement(node) ? node.openingElement : node;
+    const member = ts.isPropertyAccessExpression(tag);
+    const object = member ? tag.expression : tag;
+    if (!ts.isIdentifier(object)) return;
+    if (!member && isIntrinsic(object.text)) return;
+    const declared = resolve(object.text, tag.getStart(ast));
+    if (declared)
+      return member
         ? undefined
-        : imports.names.get(tag.text);
+        : {
+            name: object.text,
+            local: true,
+            definition: { line: lineOf(declared.start), start: declared.start },
+            declaration: declared.node,
+          };
+    const source = imported.get(object.text);
+    if (!source) return;
+    const { module } = source;
+    const name = member ? tag.name.text : source.name;
     if (
-      ts.isPropertyAccessExpression(tag) &&
-      ts.isIdentifier(tag.expression) &&
-      imports.namespaces.has(tag.expression.text) &&
-      !resolve(tag.expression.text, at) &&
-      Object.hasOwn(components, tag.name.text)
+      member &&
+      source.name !== "*" &&
+      !(module === "react" && source.name === "default")
     )
-      return tag.name.text as ComponentName;
+      return;
+    if (module === "react" && name === "Fragment")
+      return { name, fragment: true };
+    if (module === NOX && Object.hasOwn(components, name)) return { name };
+    return {
+      name: member ? `${object.text}.${name}` : object.text,
+      external: true,
+      module,
+    };
   }
-  const layers: Layer[] = [];
-  const elements = new Map<string, Element>();
-  const locations = new Map<string, ts.JsxOpeningLikeElement>();
-  // Rendered in one place only, so an edit changes a single element.
-  const fixedIds = new Set<string>();
+
+  function specsOf(kind: Kind, tag?: ts.JsxOpeningLikeElement) {
+    if (kind.fragment) return new Map<string, PropField>();
+    if (!kind.local && !kind.external)
+      return new Map(
+        Object.entries(components[kind.name as ComponentName].props),
+      );
+    const specs = kind.declaration
+      ? declaredProps(ast, kind.declaration)
+      : new Map<string, PropField>();
+    for (const attr of tag?.attributes.properties ?? []) {
+      const name = attributeName(attr);
+      if (name === undefined || specs.has(name) || isHidden(name)) continue;
+      const { initializer } = attr as ts.JsxAttribute;
+      const quoted = !!initializer && ts.isStringLiteral(initializer);
+      const expr = expressionOf(attr as ts.JsxAttribute);
+      specs.set(name, inferField(initializer && (expr ?? initializer), quoted));
+    }
+    return specs;
+  }
+
+  function read(name: string, spec: PropField, attr: ts.JsxAttribute) {
+    const field: WireProperty = { name };
+    const expr = expressionOf(attr);
+    if (isStructured(spec, expr)) {
+      field.parts = partsOf(spec, expr);
+      field.source = expr.getText(ast);
+      if (ts.isObjectLiteralExpression(expr)) field.single = true;
+      return field;
+    }
+    field.value = literal(attr);
+    if (!valid(spec, field.value)) {
+      const { initializer } = attr;
+      field.locked = initializer?.getText(ast) ?? "Expression";
+      field.line = lineOf((initializer ?? attr).getStart(ast));
+    }
+    return field;
+  }
+
+  const infos: Info[] = [];
+  const byId = new Map<string, Info>();
+  const byElement = new Map<ts.Node, Info>();
+  const count = { n: 0, x: 0 };
   // Line breaks inside these are part of a value.
   const verbatim: { start: number; end: number }[] = [];
+  function add(node: Element, kind: Kind, depth: number, repeated: boolean) {
+    const tag = ts.isJsxFragment(node)
+      ? undefined
+      : ts.isJsxElement(node)
+        ? node.openingElement
+        : node;
+    const start = node.getStart(ast);
+    const { declaration: _, name, ...flags } = kind;
+    const foreign = !!(kind.local || kind.external || kind.fragment);
+    const attrs = tag?.attributes.properties ?? [];
+    const spread = attrs.some((a) => ts.isJsxSpreadAttribute(a));
+    const shared = sharedAt(start);
+    const fixed = !repeated && !shared;
+    const scope = shared ? "definition" : repeated ? "template" : undefined;
+    const specs = specsOf(kind, tag);
+    // The widest reason wins.
+    const everywhere = shared
+      ? "Shared component"
+      : spread
+        ? "Spread props"
+        : repeated
+          ? "Shared expression"
+          : undefined;
+    /** Its own source says more about a property than the reason all of them share. */
+    const lock = (field: WireProperty, byTag: boolean): WireProperty => {
+      const reason = byTag || !spread ? everywhere : scope && everywhere;
+      return !reason || field.locked !== undefined
+        ? field
+        : {
+            ...field,
+            locked: reason,
+            ...(scope && !(byTag && spread) && { unlock: scope }),
+          };
+    };
+    const fields: WireProperty[] = [];
+    const content =
+      tag && (foreign || holdsText(name))
+        ? contentOf(
+            source,
+            node,
+            !foreign && infoOf(name)?.slots.children?.accepts !== "any",
+            (child) => !!kindOf(child),
+            lineOf,
+          )
+        : undefined;
+    for (const field of content?.fields ?? []) fields.push(lock(field, false));
+    for (const [key, spec] of specs) {
+      const [attr, second] = tag ? attributesNamed(tag, key) : [];
+      if (!attr && !foreign) continue;
+      const field = attr ? read(key, spec, attr) : { name: key };
+      if (second) {
+        field.locked = "Duplicate attribute";
+        field.line = lineOf(second.getStart(ast));
+      }
+      fields.push(lock({ ...(foreign && spec), ...field }, true));
+    }
+    const label = labelOf(content?.label, fields);
+    const { parent } = node;
+    const index =
+      fixed && isElement(parent)
+        ? (parent as Pair).children.filter(isElement).indexOf(node)
+        : undefined;
+    const children = ts.isJsxSelfClosingElement(node)
+      ? undefined
+      : node.children;
+    const id = foreign ? `x${count.x++}` : `n${count.n++}`;
+    const layer: WireLayer = {
+      id,
+      name,
+      ...flags,
+      line: lineOf(start),
+      start,
+      end: node.end,
+      openingEnd: ts.isJsxFragment(node) ? node.openingFragment.end : tag!.end,
+      depth,
+      ...(index === undefined
+        ? {
+            placement: shared
+              ? {
+                  by: "component",
+                  reason: `Inside ${shared.name}, which is used more than once (line ${lineOf(shared.start)})`,
+                  line: lineOf(shared.start),
+                }
+              : repeated
+                ? callAround(node)
+                : placementOf(node),
+          }
+        : { index }),
+      container:
+        fixed &&
+        !!children &&
+        (kind.fragment ||
+          (foreign
+            ? children.some(isElement)
+            : containers.includes(name as ComponentName))) &&
+        !attrs.some(
+          (a) => ts.isJsxSpreadAttribute(a) || attributeName(a) === "children",
+        ),
+      ...(label && { label }),
+      ...(everywhere && !kind.fragment && { locked: everywhere }),
+      ...(scope && !spread && !kind.fragment && { scope }),
+      ...(repeated && { repeated }),
+      fields,
+    };
+    const info = { layer, node, tag, specs, fixed };
+    infos.push(info);
+    byId.set(id, info);
+    byElement.set(node, info);
+  }
   function visit(node: ts.Node, depth = 0, repeated = false) {
     if (ts.isStringLiteral(node) || ts.isTemplateLiteralToken(node))
       verbatim.push({ start: node.getStart(ast), end: node.end });
-    if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
-      const tag = ts.isJsxElement(node) ? node.openingElement : node;
-      const name = component(tag.tagName);
-      if (name) {
-        const attrs = tag.attributes.properties;
-        const id = "n" + layers.length;
-        const shared = isShared(tag.getStart(ast));
-        const fixed = !repeated && !shared;
-        elements.set(id, node);
-        locations.set(id, tag);
-        if (fixed) fixedIds.add(id);
-        const fields = Object.entries(components[name].props).map(
-          ([key, spec]): Property => {
-            const field: Property = { ...spec, name: key };
-            const attr = attrs.find(
-              (a) => ts.isJsxAttribute(a) && a.name.getText(ast) === key,
-            );
-            if (attr && ts.isJsxAttribute(attr)) {
-              field.value = literal(attr);
-              if (!valid(field, field.value))
-                field.locked = attr.initializer?.getText(ast) ?? "Expression";
-            }
-            if (
-              attrs.filter(
-                (a) => ts.isJsxAttribute(a) && a.name.getText(ast) === key,
-              ).length > 1
-            )
-              field.locked = "Duplicate attribute";
-            if (repeated) field.locked = "Shared expression";
-            if (attrs.some((a) => ts.isJsxSpreadAttribute(a)))
-              field.locked = "Spread props";
-            if (shared) field.locked = "Shared component";
-            return field;
-          },
-        );
-        const container =
-          fixed &&
-          ts.isJsxElement(node) &&
-          containers.includes(name) &&
-          !attrs.some(
-            (a) =>
-              ts.isJsxSpreadAttribute(a) || a.name.getText(ast) === "children",
-          );
-        if (
-          fixed &&
-          holdsText(name) &&
-          ts.isJsxElement(node) &&
-          node.children.length === 1
-        ) {
-          const child = node.children[0];
-          const text = ts.isJsxText(child)
-            ? /[&\n\r]/.test(child.text) || !child.text.trim()
-              ? undefined
-              : child.text
-            : ts.isJsxExpression(child)
-              ? stringLiteral(child.expression)
-              : undefined;
-          if (text !== undefined)
-            fields.unshift({ kind: "text", name: "content", value: text });
-        }
-        layers.push({
-          id,
-          name,
-          container,
-          line: ast.getLineAndCharacterOfPosition(tag.getStart(ast)).line + 1,
-          start: node.getStart(ast),
-          end: node.end,
-          depth,
-          index:
-            fixed && ts.isJsxElement(node.parent)
-              ? node.parent.children.filter(isElement).indexOf(node)
-              : undefined,
-          opening: tag.getText(ast),
-          fields,
-        });
-        depth++;
-      }
+    if (isElement(node)) {
+      const kind = kindOf(node);
+      if (kind) add(node, kind, depth++, repeated);
     }
     ts.forEachChild(node, (child) =>
       visit(child, depth, repeated || ts.isCallExpression(node)),
@@ -223,30 +360,41 @@ export function inspect(source: string, file = "screen.tsx") {
   }
   if (!broken) visit(ast);
   // Only expose direct siblings the source rewriter can move safely.
-  const byElement = new Map(
-    layers.map((layer) => [elements.get(layer.id)!, layer]),
-  );
-  for (const [parent, layer] of byElement) {
+  for (const { layer, node } of infos) {
     if (!layer.container) continue;
-    const group = reorderableChildren(parent).flatMap(
+    const group = reorderableChildren(node).flatMap(
       (n) => byElement.get(n) ?? [],
     );
     if (group.length > 1)
-      for (const item of group) item.reorderGroup = layer.id;
+      for (const item of group) item.layer.reorderGroup = layer.id;
   }
-  const model: Model = { revision: revision(source), layers, file };
+  const ids = broken ? [] : idsIn(ast);
+  const problems = duplicateIds(
+    ids,
+    lineOf,
+    (at) =>
+      lastOf(infos, ({ layer }) => layer.start <= at && at < layer.end)?.layer
+        .id,
+  );
+  const wire: WireModel = {
+    version: 2,
+    revision: revision(source),
+    file,
+    layers: infos.map((i) => i.layer),
+    ...(problems.length && { problems }),
+  };
+
   function preview() {
-    const marks = [...locations].map(([id, tag]) => {
+    const marks = infos.flatMap(({ layer, tag }) => {
+      if (!tag || layer.fragment || layer.module === "react") return [];
       // Type arguments belong to the tag name, so the attribute goes after them.
       const at = tag.attributes.pos;
-      return { start: at, end: at, text: ` data-nox-node="${id}"` };
+      // A component of the app may pass its props on to an element with a mark of its own.
+      const name =
+        layer.local || layer.external ? "data-nox-instance" : "data-nox-node";
+      return [{ start: at, end: at, text: ` ${name}="${layer.id}"` }];
     });
-    return (
-      applyChanges(source, marks).source +
-      "\nexport const __nox=" +
-      JSON.stringify(model) +
-      ";\n"
-    );
+    return applyChanges(source, marks).source;
   }
   function find(id: string) {
     if (broken)
@@ -254,62 +402,57 @@ export function inspect(source: string, file = "screen.tsx") {
         "syntax",
         "Fix the syntax errors in this file before editing.",
       );
-    const layer = layers.find((l) => l.id === id);
-    if (!layer)
+    const info = byId.get(id);
+    if (!info)
       throw new EditError("unknown_node", "This component no longer exists.");
-    return { layer, node: elements.get(id)!, tag: locations.get(id)! };
+    return info;
   }
-  function contentChange(node: Element, value: string): Change {
-    const child = (node as ts.JsxElement).children[0];
-    const expr = ts.isJsxExpression(child) && child.expression;
-    if (!expr)
-      return { start: child.pos, end: child.end, text: printContent(value) };
-    const start = expr.getStart(ast);
-    return { start, end: expr.end, text: printLiteral(value, source[start]) };
-  }
-  function attributeChange(
-    tag: ts.JsxOpeningLikeElement,
-    key: string,
-    value: Value,
-  ): Change {
-    const attr = tag.attributes.properties.find(
-      (a) => ts.isJsxAttribute(a) && a.name.getText(ast) === key,
+  const refuse = (
+    code:
+      | "unknown_property"
+      | "locked_property"
+      | "required_property"
+      | "invalid_path",
+  ) =>
+    new EditError(
+      code,
+      code === "required_property"
+        ? "This component needs the property."
+        : code === "invalid_path"
+          ? "This part of the value does not exist."
+          : "This property cannot be changed.",
     );
-    if (!attr || !ts.isJsxAttribute(attr)) {
-      const end = tag.attributes.end;
-      return { start: end, end, text: ` ${key}=${printAttribute(value)}` };
-    }
-    const init = attr.initializer;
-    if (!init)
-      return {
-        start: attr.end,
-        end: attr.end,
-        text: "=" + printAttribute(value),
-      };
-    const start = init.getStart(ast);
-    if (ts.isStringLiteral(init))
-      return {
-        start,
-        end: init.end,
-        text: printAttribute(value, source[start]),
-      };
-    const expr = (init as ts.JsxExpression).expression!;
-    const from = expr.getStart(ast);
-    if (ts.isStringLiteral(expr))
-      return {
-        start: from,
-        end: expr.end,
-        text: printLiteral(value, source[from]),
-      };
-    // Drop the braces around a number that becomes a token, unless they also hold a comment.
-    const bare =
-      typeof value === "string" &&
-      !source.slice(start + 1, from).trim() &&
-      !source.slice(expr.end, init.end - 1).trim();
-    return bare
-      ? { start, end: init.end, text: printAttribute(value) }
-      : { start: from, end: expr.end, text: printLiteral(value) };
+  const isContent = (name: string) => /^content(\.\d+)?$/.test(name);
+  /** A property that a command with this scope can change. */
+  function property(id: string, name: string, scope?: LayerScope) {
+    const info = find(id);
+    const { layer, tag, specs } = info;
+    const field = layer.fields.find((f) => f.name === name);
+    const spec: PropField | undefined =
+      field && isContent(name) && !specs.has(name)
+        ? { kind: "text" }
+        : specs.get(name);
+    if (!spec) throw refuse("unknown_property");
+    const { locked, unlock } = field ?? {
+      locked: layer.locked,
+      unlock: layer.scope,
+    };
+    if (locked !== undefined && !(unlock && unlock === scope))
+      throw refuse("locked_property");
+    const attr = tag && attributesNamed(tag, name)[0];
+    const expr = attr && expressionOf(attr);
+    return {
+      ...info,
+      tag: tag!,
+      spec,
+      field,
+      attr,
+      structure: isStructured(spec, expr) ? expr : undefined,
+    };
   }
+  const apply = (change: Change | undefined) =>
+    change ? applyChanges(source, [change]) : unchanged(source);
+
   const notContainer = () =>
     new EditError("not_container", "Choose a container.");
   const unavailable = () =>
@@ -317,11 +460,10 @@ export function inspect(source: string, file = "screen.tsx") {
       "unavailable_component",
       "This component cannot be added here.",
     );
-  const shared = () =>
-    new EditError(
-      "shared_node",
-      "Code renders this layer more than once. Change it in the source.",
-    );
+  const because = (layer: WireLayer) =>
+    `${layer.placement?.reason ?? "Code renders this layer more than once"}. Change it in the source.`;
+  const shared = (layer: WireLayer) =>
+    new EditError("shared_node", because(layer));
   const named = (name: ComponentName, near: Element) =>
     reference(
       ast,
@@ -332,75 +474,98 @@ export function inspect(source: string, file = "screen.tsx") {
   /** An element that can leave its place without changing the code around it. */
   function child(id: string) {
     const found = find(id);
-    if (!fixedIds.has(id)) throw shared();
+    if (!found.fixed) throw shared(found.layer);
     if (found.layer.index === undefined)
-      throw new EditError(
-        "not_child",
-        "Code decides where this layer appears. Change it in the source.",
-      );
+      throw new EditError("not_child", because(found.layer));
     return found;
   }
+  /** Whether a layer can hold a component. A fragment holds what the layer around it does. */
+  function fits(parent: Info | undefined, name: string): boolean {
+    if (parent?.layer.fragment)
+      return fits(byElement.get(parent.node.parent), name);
+    return !nestingProblem(name, [parent?.layer.name ?? "Fragment"]);
+  }
   const operations = {
-    set(id: string, key: string, value: unknown): Edited {
-      const { layer, node, tag } = find(id);
-      const field = layer.fields.find((f) => f.name === key);
-      const reject = (code: "unknown_property" | "locked_property") =>
-        new EditError(code, "This property cannot be changed.");
-      if (!field) throw reject("unknown_property");
-      if (field.locked) throw reject("locked_property");
-      if (!valid(field, value))
-        throw new EditError(
-          "invalid_value",
-          "This value is not allowed for the property.",
-        );
-      if (field.value === value) return unchanged(source);
-      return applyChanges(source, [
-        key === "content"
-          ? contentChange(node, value as string)
-          : attributeChange(tag, key, value),
-      ]);
-    },
-    unset(id: string, key: string): Edited {
-      const { layer, tag } = find(id);
-      const field = layer.fields.find((f) => f.name === key);
-      if (!field)
-        throw new EditError(
-          "unknown_property",
-          "This property cannot be changed.",
-        );
-      if (field.locked)
-        throw new EditError(
-          "locked_property",
-          "This property cannot be changed.",
-        );
-      if (field.required || key === "content")
-        throw new EditError(
-          "required_property",
-          "This component needs the property.",
-        );
-      const attrs = tag.attributes.properties;
-      const at = attrs.findIndex(
-        (a) => ts.isJsxAttribute(a) && a.name.getText(ast) === key,
+    set(id: string, key: string, value: AnyValue, options: Options = {}) {
+      const { path, scope } = options;
+      const { node, tag, spec, field, attr, structure, specs } = property(
+        id,
+        key,
+        scope,
       );
-      if (at < 0) return unchanged(source);
-      const range = { start: attrs[at].getStart(ast), end: attrs[at].end };
-      const previous = at ? attrs[at - 1].end : tag.attributes.pos;
-      // A comment in front of the property stays where it is.
-      const commented = source.slice(previous, range.start).trim();
-      return applyChanges(source, [
-        commented
-          ? removal(source, range)
-          : { start: previous, end: range.end, text: "" },
-      ]);
+      if (path?.length) {
+        if (!attr || !structure) throw refuse("invalid_path");
+        return apply(setPart(source, spec, structure, path, value));
+      }
+      if (isContent(key) && !specs.has(key)) {
+        // Text can be longer than any property.
+        if (
+          typeof value !== "string" ||
+          value.length > 10_000 ||
+          illFormed.test(value)
+        )
+          throw new EditError(
+            "invalid_value",
+            "This value is not allowed for the property.",
+          );
+        if (field!.value === value) return unchanged(source);
+        return apply(changeContent(source, node as ts.JsxElement, key, value));
+      }
+      check(spec, value);
+      if (structure && compare(spec, structure, value))
+        return unchanged(source);
+      if (!attr)
+        return apply(addAttribute(source, tag, key, value, [...specs.keys()]));
+      if (field?.value === value) return unchanged(source);
+      return apply(changeAttribute(source, attr, value));
+    },
+    unset(id: string, key: string, { path, scope }: Options = {}): Edited {
+      const { tag, spec, attr, structure, specs } = property(id, key, scope);
+      if (path?.length) {
+        if (!structure) throw refuse("invalid_path");
+        return apply(unsetPart(source, spec, structure, path));
+      }
+      if (spec.required || !specs.has(key)) throw refuse("required_property");
+      if (!attr) return unchanged(source);
+      if (structure && partsOf(spec, structure).some(hasLock))
+        throw refuse("locked_property");
+      return removeAttribute(tag, attr);
+    },
+    list(
+      id: string,
+      key: string,
+      change:
+        | { op: "insert"; index?: number; value: AnyValue }
+        | { op: "remove"; index: number },
+      { path = [], scope }: Options = {},
+    ): Edited {
+      const { tag, spec, attr, structure, specs } = property(id, key, scope);
+      if (!structure) {
+        const takesList =
+          spec.kind === "breakpoints" || ("tracks" in spec && spec.tracks);
+        if (attr || path.length || change.op === "remove" || !takesList)
+          throw refuse("invalid_path");
+        if (change.index)
+          throw new EditError("invalid_index", "This position does not exist.");
+        const value = firstPart(spec, change.value);
+        return apply(addAttribute(source, tag, key, value, [...specs.keys()]));
+      }
+      if (change.op === "insert")
+        return apply(
+          insertPart(source, spec, structure, path, change.index, change.value),
+        );
+      const removed = removePart(source, spec, structure, path, change.index);
+      if (removed || path.length) return apply(removed);
+      if (spec.required) throw refuse("required_property");
+      return removeAttribute(tag, attr!);
     },
     insert(id: string, name: string, index?: number): Edited {
-      const { layer, node } = find(id);
-      if (!layer.container) throw notContainer();
+      const info = find(id);
+      if (!info.layer.container) throw notContainer();
       const item = paletteItem(name);
-      if (!item || !available(layer.name).includes(item.component))
-        throw unavailable();
-      const target = place(source, node as ts.JsxElement, index);
-      const { tag, changes } = named(item.component, node);
+      if (!item || !fits(info, item.component)) throw unavailable();
+      const target = place(source, info.node as Pair, index);
+      const { tag, changes } = named(item.component, info.node);
       return applyChanges(source, [
         ...changes,
         insertion(target, item.snippet(tag)),
@@ -409,7 +574,7 @@ export function inspect(source: string, file = "screen.tsx") {
     move(id: string, to: string): Edited {
       const { node } = find(id);
       const { node: destination } = find(to);
-      if (!byElement.get(node.parent as Element)?.container)
+      if (!byElement.get(node.parent)?.layer.container)
         throw new EditError(
           "not_siblings",
           "Only direct siblings in a container can be reordered.",
@@ -418,24 +583,23 @@ export function inspect(source: string, file = "screen.tsx") {
     },
     reparent(id: string, to: string, index?: number): Edited {
       const { layer, node } = child(id);
-      const { layer: parent, node: container } = find(to);
-      if (!parent.container) throw notContainer();
-      if (parent.start >= layer.start && parent.end <= layer.end)
+      const parent = find(to);
+      if (!parent.layer.container) throw notContainer();
+      if (parent.layer.start >= layer.start && parent.layer.end <= layer.end)
         throw new EditError(
           "own_descendant",
           "A layer cannot be moved into itself.",
         );
       // Only elements with a closing tag are containers.
-      const destination = container as ts.JsxElement;
+      const destination = parent.node as Pair;
       const target = place(source, destination, index);
       if (destination === node.parent) {
         const siblings = destination.children.filter(isElement);
         const from = siblings.indexOf(node);
         const slot = index ?? siblings.length;
         if (slot === from || slot === from + 1) return unchanged(source);
-      } else if (!available(parent.name).includes(layer.name))
-        throw unavailable();
-      if (!isSameScope(layer.start, parent.start))
+      } else if (!fits(parent, layer.name)) throw unavailable();
+      if (!isSameScope(layer.start, parent.layer.start))
         throw new EditError(
           "different_scope",
           "This layer may use values that do not exist there. Move it in the source.",
@@ -443,15 +607,15 @@ export function inspect(source: string, file = "screen.tsx") {
       return relocate(source, layer, target, verbatim);
     },
     wrap(id: string, name: string): Edited {
-      const { layer, node } = find(id);
-      if (!fixedIds.has(id)) throw shared();
+      const { layer, node, fixed } = find(id);
+      if (!fixed) throw shared(layer);
       const item = paletteItem(name);
-      const around = byElement.get(node.parent as Element);
+      const around = byElement.get(node.parent);
       if (
         !item ||
         !containers.includes(item.component) ||
-        !available(item.component).includes(layer.name) ||
-        (around && !available(around.name).includes(item.component))
+        nestingProblem(layer.name, [item.component]) ||
+        (around && !fits(around, item.component))
       )
         throw unavailable();
       const { tag, changes } = named(item.component, node);
@@ -471,19 +635,39 @@ export function inspect(source: string, file = "screen.tsx") {
       ]);
     },
     duplicate(id: string): Edited {
-      return applyChanges(source, [copy(source, child(id).layer)]);
+      const { layer } = child(id);
+      return applyChanges(source, [copy(source, layer, renameIds(ids, layer))]);
     },
     remove(id: string): Edited {
       return applyChanges(source, [removal(source, child(id).layer)]);
     },
   };
+  function removeAttribute(
+    tag: ts.JsxOpeningLikeElement,
+    attr: ts.JsxAttribute,
+  ): Edited {
+    const attrs = tag.attributes.properties;
+    const at = attrs.indexOf(attr);
+    const range = { start: attr.getStart(ast), end: attr.end };
+    const previous = at ? attrs[at - 1].end : tag.attributes.pos;
+    // A comment in front of the property stays where it is.
+    const commented = source.slice(previous, range.start).trim();
+    return applyChanges(source, [
+      commented
+        ? removal(source, range)
+        : { start: previous, end: range.end, text: "" },
+    ]);
+  }
   return {
-    model,
+    /** What the engines send. */
+    wire,
+    /** The same with everything the catalog and the source say about it. */
+    model: expand(wire, source, { lockParts: false }),
     preview,
     broken,
     operations,
-    edit: (id: string, key: string, value: unknown) =>
-      operations.set(id, key, value).source,
+    edit: (id: string, key: string, value: AnyValue, options?: Options) =>
+      operations.set(id, key, value, options).source,
     insert: (id: string, name: string, index?: number) =>
       operations.insert(id, name, index).source,
     move: (id: string, to: string) => operations.move(id, to).source,

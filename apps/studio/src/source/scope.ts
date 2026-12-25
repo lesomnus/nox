@@ -1,6 +1,8 @@
 import ts from "typescript";
+import { lastOf } from "./array";
 
 type Declaration = {
+  node: ts.Node;
   name: string;
   start: number;
   end: number;
@@ -89,6 +91,7 @@ export function analyze(ast: ts.SourceFile) {
       ts.isIdentifier(node.name)
     )
       declarations.push({
+        node,
         name: node.name.text,
         start: node.getStart(ast),
         end: node.end,
@@ -132,8 +135,9 @@ export function analyze(ast: ts.SourceFile) {
         >((best, r) => (best && best.end - best.start <= r.end - r.start ? best : r), undefined);
     return closest(a) === closest(b);
   }
-  const isShared = (at: number) =>
-    declarations.some((d) => d.shared && contains(d, at));
+  /** The innermost component around a place that is rendered more than once. */
+  const sharedAt = (at: number) =>
+    lastOf(declarations, (d) => d.shared && contains(d, at));
 
   const uses = new Map<Declaration, Reference[]>();
   for (const reference of references) {
@@ -146,10 +150,10 @@ export function analyze(ast: ts.SourceFile) {
   for (let changed = true; changed; ) {
     changed = false;
     for (const [target, refs] of uses)
-      if (!target.shared && refs.some((r) => isShared(r.at)))
+      if (!target.shared && refs.some((r) => !!sharedAt(r.at)))
         changed = target.shared = true;
   }
-  return { resolve, isShared, isSameScope };
+  return { resolve, sharedAt, isSameScope };
 }
 
 // Whether importing `name` would collide with a binding or capture a reference, such as the global Image.

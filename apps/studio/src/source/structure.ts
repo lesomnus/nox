@@ -14,7 +14,7 @@ export type NoxImports = {
 
 // Never move a child through an expression or a comment whose ownership is unclear.
 export function reorderableChildren(parent: ts.Node) {
-  if (!ts.isJsxElement(parent)) return [];
+  if (!ts.isJsxElement(parent) && !ts.isJsxFragment(parent)) return [];
   const children = parent.children.filter(
     (n) => !ts.isJsxText(n) || n.text.trim(),
   );

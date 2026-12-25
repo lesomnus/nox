@@ -1,5 +1,9 @@
 import type { ComponentType } from "react";
-import type { Model } from "../../../../tooling/catalog";
+import {
+  expand,
+  type Model,
+  type WireModel,
+} from "../../../../tooling/catalog";
 import type { EditSession } from "./session";
 
 /** One version of the screen, with the layers its `data-nox-node` attributes refer to. */
@@ -9,7 +13,7 @@ export type RunningScreen = {
   source: string;
 };
 type Evaluated = {
-  model: Model;
+  model: WireModel;
   source: string;
   /** How often the module ran, which also happens after a change in one of its imports. */
   count: number;
@@ -57,7 +61,7 @@ export function followScreen(
   const present = (now = evaluated()) =>
     show({
       component,
-      model: now?.model ?? edit.getState().model,
+      model: now ? expand(now.model, now.source) : edit.getState().model,
       source: now?.source ?? edit.getState().source,
     });
   const threw = () =>

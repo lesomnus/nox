@@ -7,6 +7,8 @@ export type EditErrorCode =
   | "locked_property"
   | "required_property"
   | "invalid_value"
+  | "invalid_css"
+  | "invalid_path"
   | "invalid_index"
   | "not_container"
   | "not_child"

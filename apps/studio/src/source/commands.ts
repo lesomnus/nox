@@ -15,9 +15,11 @@ type Inspected = ReturnType<typeof inspect>;
 function perform({ operations }: Inspected, command: NodeCommand) {
   switch (command.type) {
     case "set":
-      return operations.set(command.id, command.name, command.value);
+      return operations.set(command.id, command.name, command.value, command);
     case "unset":
-      return operations.unset(command.id, command.name);
+      return operations.unset(command.id, command.name, command);
+    case "list":
+      return operations.list(command.id, command.name, command, command);
     case "insert":
       return operations.insert(command.id, command.name, command.index);
     case "move":
@@ -45,6 +47,7 @@ function flatten(commands: SourceCommand[], expected: string): NodeCommand[] {
         return flatten(command.commands, expected);
       case "set":
       case "unset":
+      case "list":
       case "insert":
       case "move":
       case "reparent":

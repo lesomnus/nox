@@ -1,8 +1,8 @@
 // The wire types of `apps/studio/server/PROTOCOL.md`.
 import type {
   EditCommand,
-  Model,
   NodeCommand,
+  WireModel,
 } from "../../../../tooling/catalog";
 
 /** A catalog command that edits the source. Undo and redo are operations of the server. */
@@ -63,8 +63,8 @@ export type Lease = LeaseGrant & {
   delegatedFrom: string | null;
   expiresInMs: number;
 };
-/** What a task may do. A `batch` needs the operations of its commands. */
-export type Operation = NodeCommand["type"];
+/** What a task may do. A `batch` needs the operations of its commands, and `list` needs `set`. */
+export type Operation = Exclude<NodeCommand["type"], "list">;
 /** Design commands a task may allow, by their `type`. */
 export const OPERATIONS: Operation[] = [
   "set",
@@ -154,7 +154,7 @@ export type DraftFile = {
   document: string;
   revision: string;
   source: string;
-  model: Model;
+  model: WireModel;
   nodes: NodeRemap[];
   summary: ChangeSummary;
 };
@@ -300,11 +300,11 @@ export type Operations = {
   "state.read": { params: None; result: Snapshot };
   "document.open": {
     params: { path: string };
-    result: { document: ServerDocument & { model: Model } };
+    result: { document: ServerDocument & { model: WireModel } };
   };
   "document.read": {
     params: { document: string };
-    result: { document: ServerDocument & { model: Model } };
+    result: { document: ServerDocument & { model: WireModel } };
   };
   "document.preview": {
     params: { document: string; revision?: string };
@@ -319,7 +319,7 @@ export type Operations = {
       withheld: { revision: string; execution: Execution } | null;
       source: string;
       code: string;
-      model: Model;
+      model: WireModel;
       diagnostics: Diagnostic[];
     };
   };

@@ -5,7 +5,7 @@ import {
   type EnvironmentModuleNode,
   type ViteDevServer,
 } from "vite";
-import type { Model } from "../../../tooling/catalog";
+import type { WireModel } from "../../../tooling/catalog";
 import type { StudioClient } from "../src/client/client";
 import type { Diagnostic, Result } from "../src/client/protocol";
 import { working } from "../src/client/state";
@@ -205,7 +205,12 @@ export class WorkingFiles {
 
   /** Nothing can be shown yet, but the editor should still open. */
   private placeholder({ revision }: Version): Version {
-    const model: Model = { revision, layers: [], file: this.screen.path };
+    const model: WireModel = {
+      version: 2,
+      revision,
+      layers: [],
+      file: this.screen.path,
+    };
     const code = `export default function Screen() { return null }\n`;
     return { revision, code: code + register(model, "") };
   }
@@ -242,18 +247,16 @@ export class WorkingFiles {
 }
 
 /** Tells `followScreen` what ran, once all of the module did. */
-const register = (model: Model, source: string) =>
+const register = (model: WireModel, source: string) =>
   `;globalThis.__noxScreen = { model: ${JSON.stringify(model)}, source: ${JSON.stringify(source)}, ` +
   `url: import.meta.url, count: (globalThis.__noxScreen?.count ?? 0) + 1 };\n`;
 
 /**
- * The marked source with the model beside it. The server exports the model, but React only
- * keeps the state of a module that exports nothing but components.
+ * The marked source with the model beside it. It is no export, because React only keeps the
+ * state of a module that exports nothing but components.
  */
-function moduleOf({ code, model, source }: Result<"document.preview">) {
-  const end = code.lastIndexOf("\nexport const __nox=");
-  return (end < 0 ? code : code.slice(0, end)) + "\n" + register(model, source);
-}
+const moduleOf = ({ code, model, source }: Result<"document.preview">) =>
+  code + "\n" + register(model, source);
 
 function describe(error: unknown): Diagnostic[] {
   const { message, errors, loc } = error as {

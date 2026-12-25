@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import * as nox from "@lesomnus/nox";
 import { themeTokens } from "../../src/primitives/tokens";
 import { baseline } from "./baseline";
+import { elementAttributes, globalAttributes, svgAttributes } from "./native";
 import {
   available,
   catalogVersion,
@@ -58,6 +59,10 @@ const globals = [
   "unset",
   "-moz-initial",
 ];
+
+/** Values an editor could write as a literal. */
+const isStatic = (prop: PropType) =>
+  prop.open || prop.number || prop.boolean || prop.literals.size > 0;
 
 const types = new Map<string, Map<string, PropType>>();
 let snippetErrors: string[];
@@ -121,6 +126,26 @@ beforeAll(() => {
   }
 }, 60_000);
 
+/** Slots for whole parts of a screen, where a bare string makes no sense. */
+const elementSlots = [
+  "LinkButton.trailing",
+  "LinkButton.icon",
+  "LinkButton.leading",
+  "ResourceLink.trailing",
+  "ResourceLink.icon",
+  "ResourceLink.leading",
+  "ValueMenu.header",
+  "ValueMenu.footer",
+  "ValueMenu.valueIcon",
+  "Dialog.decoration",
+  "AppShell.navigation",
+  "PageToolbar.actions",
+  "PageToolbar.center",
+  "ListPage.toolbar",
+  "DetailPage.toolbar",
+  "SectionHeading.actions",
+];
+
 describe.each(componentNames)("%s", (name) => {
   const info = components[name];
   it("matches the public props", () => {
@@ -142,6 +167,25 @@ describe.each(componentNames)("%s", (name) => {
       if (prop.own && !described.has(key) && key !== "ref")
         problems.push(`${key} is new and not described`);
     }
+    const left = new Set([
+      ...Object.keys(info.props),
+      ...info.omitted,
+      ...globalAttributes,
+      ...elementAttributes,
+      ...(name === "Icon" ? svgAttributes : []),
+    ]);
+    // A binding or a slot that also takes a literal needs a field for it.
+    for (const [key, prop] of props)
+      if (
+        isStatic(prop) &&
+        !left.has(key) &&
+        !key.startsWith("aria-") &&
+        key !== "children" &&
+        !elementSlots.includes(`${name}.${key}`)
+      )
+        problems.push(`${key} takes a literal but has no field`);
+    if (info.interactive && !info.props["aria-label"] && !info.props.label)
+      problems.push("has no field for its accessible name");
     for (const key of Object.keys(info.events))
       if (!props.get(key)?.callable) problems.push(`${key} is not callable`);
     for (const [key, field] of Object.entries(info.props)) {

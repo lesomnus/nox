@@ -113,7 +113,9 @@ export function pendingValues(overlay: readonly NodeCommand[], id: string) {
   const values: Record<string, Value | undefined> = {};
   for (const command of overlay)
     if (command.id !== id) continue;
-    else if (command.type === "set") values[command.name] = command.value;
+    else if ("path" in command && command.path) continue;
+    else if (command.type === "set" && typeof command.value !== "object")
+      values[command.name] = command.value;
     else if (command.type === "unset") values[command.name] = undefined;
   return values;
 }

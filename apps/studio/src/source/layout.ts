@@ -1,7 +1,11 @@
 import ts from "typescript";
 import { EditError } from "./error";
 
-export type Element = ts.JsxElement | ts.JsxSelfClosingElement;
+export type Element = ts.JsxElement | ts.JsxSelfClosingElement | ts.JsxFragment;
+/** An element that can hold others. */
+export type Pair = ts.JsxElement | ts.JsxFragment;
+export const closingOf = (node: Pair) =>
+  ts.isJsxFragment(node) ? node.closingFragment : node.closingElement;
 export type Change = { start: number; end: number; text: string };
 /**
  * `locate` maps the start of an element to its new position, or to nothing
@@ -40,25 +44,28 @@ export function applyChanges(source: string, changes: Change[]): Edited {
 }
 
 export const isElement = (node: ts.Node): node is Element =>
-  ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node);
+  ts.isJsxElement(node) ||
+  ts.isJsxSelfClosingElement(node) ||
+  ts.isJsxFragment(node);
 
 const isBlank = (text: string) => !text.trim();
-const newlineOf = (source: string) => (source.includes("\r\n") ? "\r\n" : "\n");
-const stepOf = (indent: string) => (indent.includes("\t") ? "\t" : "  ");
+export const newlineOf = (source: string) =>
+  source.includes("\r\n") ? "\r\n" : "\n";
+export const stepOf = (indent: string) => (indent.includes("\t") ? "\t" : "  ");
 const beforeOnLine = (source: string, at: number) =>
   source.slice(source.lastIndexOf("\n", at - 1) + 1, at);
-const afterOnLine = (source: string, at: number) => {
+export const afterOnLine = (source: string, at: number) => {
   const end = source.indexOf("\n", at);
   return source.slice(at, end < 0 ? source.length : end);
 };
-const indentOf = (source: string, at: number) =>
+export const indentOf = (source: string, at: number) =>
   /^[ \t]*/.exec(beforeOnLine(source, at))![0];
-const startsLine = (source: string, at: number) =>
+export const startsLine = (source: string, at: number) =>
   isBlank(beforeOnLine(source, at));
 
-type Range = { start: number; end: number };
+export type Range = { start: number; end: number };
 /** The element has its lines to itself. */
-const isBlock = (source: string, { start, end }: Range) =>
+export const isBlock = (source: string, { start, end }: Range) =>
   startsLine(source, start) && isBlank(afterOnLine(source, end));
 
 export type Placement = {
@@ -68,11 +75,7 @@ export type Placement = {
   after: string;
 };
 /** Where an element becomes the `index`th one of a container, or the last. */
-export function place(
-  source: string,
-  parent: ts.JsxElement,
-  index?: number,
-): Placement {
+export function place(source: string, parent: Pair, index?: number): Placement {
   const elements = parent.children.filter(isElement);
   if (
     index !== undefined &&
@@ -81,7 +84,7 @@ export function place(
     throw new EditError("invalid_index", "This position does not exist.");
   const newline = newlineOf(source);
   const next = index === undefined ? undefined : elements[index];
-  const at = (next ?? parent.closingElement).getStart();
+  const at = (next ?? closingOf(parent)).getStart();
   const indent = indentOf(source, at);
   if (!startsLine(source, at)) {
     const outer = { start: parent.getStart(), end: parent.end };
@@ -163,9 +166,21 @@ export function removal(source: string, range: Range): Change {
   return { start: start - leading, end: end + trailing, text: "" };
 }
 
-export function copy(source: string, range: Range): Change {
+/** `renamed` are changes inside the copy. */
+export function copy(
+  source: string,
+  range: Range,
+  renamed: readonly Change[] = [],
+): Change {
   const { start, end } = range;
-  const text = source.slice(start, end);
+  const text = applyChanges(
+    source.slice(start, end),
+    renamed.map((c) => ({
+      ...c,
+      start: c.start - start,
+      end: c.end - start,
+    })),
+  ).source;
   const gap = isBlock(source, range)
     ? newlineOf(source) + indentOf(source, start)
     : "";

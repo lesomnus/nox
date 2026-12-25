@@ -1,5 +1,5 @@
 import {
-  components,
+  infoOf,
   lintScreen,
   type Layer,
   type ScreenNode,
@@ -80,7 +80,7 @@ function screenTree(source: string, layers: readonly Layer[]) {
     rest += source.slice(from, layer.end).replace(/<\/[^<]*$/, "");
     rest = rest.replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, "").trim();
     if (rest) {
-      const accepts = components[layer.name].slots.children?.accepts;
+      const accepts = infoOf(layer.name)?.slots.children?.accepts;
       if (accepts === "any" || accepts?.includes("text") || !/[{<]/.test(rest))
         children.push({ name: "text" });
       // An expression cannot be checked, but it does count as content.

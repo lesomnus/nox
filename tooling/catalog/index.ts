@@ -12,7 +12,7 @@ export type {
   EventBinding,
   Slot,
 } from "./component";
-export type { Field, PropField, RichField } from "./fields";
+export type { CssSyntax, Field, PropField, RichField } from "./fields";
 export type { Problem, ScreenNode } from "./nesting";
 export { presets, type PaletteItem } from "./palette";
 
@@ -20,7 +20,7 @@ export { presets, type PaletteItem } from "./palette";
  * Format and content version. Removing or renaming an entry, field or option is
  * a major change. Additions are minor. The tests compare it with baseline.ts.
  */
-export const catalogVersion = "1.0.0";
+export const catalogVersion = "1.1.0";
 
 const definitions = { ...primitives, ...controls };
 export type ComponentName = keyof typeof definitions;
@@ -51,65 +51,43 @@ export const containers: readonly ComponentName[] = componentNames.filter(
   },
 );
 
+/** What the catalog says about a layer, or nothing for a component of the app. */
+export const infoOf = (name: string): ComponentInfo | undefined =>
+  Object.hasOwn(components, name)
+    ? components[name as ComponentName]
+    : undefined;
+
 /** Whether a literal between the tags is allowed. It is edited as `content`. */
-export function holdsText(name: ComponentName) {
-  const accepts = components[name].slots.children?.accepts;
+export function holdsText(name: string) {
+  const accepts = infoOf(name)?.slots.children?.accepts;
   return accepts === "any" || !!accepts?.includes("text");
 }
 
-export type Property = PropField & {
-  name: string;
-  value?: string | number | boolean;
-  locked?: string;
-};
-export type Layer = {
-  /** Valid for one revision only. */
-  id: string;
-  name: ComponentName;
-  line: number;
-  /** Position in the source, in UTF-16 units. `opening` starts at `start`. */
-  start: number;
-  end: number;
-  depth: number;
-  /**
-   * Place among the JSX elements of the element around it. Absent when code
-   * decides where the element appears, so it cannot be moved or removed.
-   */
-  index?: number;
-  reorderGroup?: string;
-  container: boolean;
-  opening: string;
-  fields: Property[];
-};
-export type Model = { revision: string; layers: Layer[]; file: string };
-/**
- * An edit of one element. `index` counts the JSX elements directly inside a
- * container before the edit, and means the end when omitted.
- */
-export type NodeCommand =
-  | { type: "set"; id: string; name: string; value: string | number | boolean }
-  /** Return a property to its default. */
-  | { type: "unset"; id: string; name: string }
-  /** `name` is a component or the id of a palette item. */
-  | { type: "insert"; id: string; name: string; index?: number }
-  | { type: "move"; id: string; to: string }
-  | { type: "reparent"; id: string; parent: string; index?: number }
-  | { type: "wrap"; id: string; name: string }
-  | { type: "duplicate"; id: string }
-  | { type: "remove"; id: string };
-export type EditCommand =
-  | NodeCommand
-  /** All of the commands or none. Their IDs refer to the source before the batch. */
-  | { type: "batch"; commands: EditCommand[] };
-export type Command = { revision: string } & (
-  | EditCommand
-  | { type: "undo" | "redo" }
-);
+export type {
+  Command,
+  EditCommand,
+  Layer,
+  LayerScope,
+  ListValue,
+  Model,
+  NodeCommand,
+  Part,
+  Path,
+  Placement,
+  Property,
+  Scalar,
+  SourceProblem,
+  Value,
+  WireLayer,
+  WireModel,
+  WireProperty,
+} from "./model";
+export { expand } from "./expand";
 
 export const { nestingProblem, lintScreen } = rules(components);
 
-/** Components that can be inserted directly into a parent. */
-export function available(parent: ComponentName): string[] {
+/** Components that can be inserted directly into a parent, which may be one the catalog does not know. */
+export function available(parent: string): string[] {
   return componentNames.filter((name) => !nestingProblem(name, [parent]));
 }
 
