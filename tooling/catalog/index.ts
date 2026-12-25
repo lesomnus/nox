@@ -12,7 +12,7 @@ export type {
   EventBinding,
   Slot,
 } from "./component";
-export { htmlInfo, styleFields, type HtmlInfo } from "./html";
+export { htmlInfo, styleFields, swapsOf, type HtmlInfo } from "./html";
 export {
   moduleOf,
   noProject,
@@ -68,6 +68,24 @@ export const containers: readonly ComponentName[] = componentNames.filter(
   },
 );
 
+const allFields = new WeakMap<ComponentInfo, Record<string, PropField>>();
+/** Every property that a file can set: the static ones and those that take elements. */
+export function fieldsOf(info: ComponentInfo): Record<string, PropField> {
+  let fields = allFields.get(info);
+  if (fields) return fields;
+  fields = { ...info.props };
+  for (const [name, { accepts, required }] of Object.entries(info.slots)) {
+    if (name === "children") continue;
+    const only = accepts === "any" ? undefined : accepts;
+    fields[name] = {
+      ...(fields[name] ?? { kind: "slot", ...(required && { required }) }),
+      ...(only && { accepts: only.filter((n) => /^[A-Z]/.test(n)) }),
+    };
+  }
+  allFields.set(info, fields);
+  return fields;
+}
+
 /** What the catalog says about a layer, or nothing for a component of the app. */
 export const infoOf = (name: string): ComponentInfo | undefined =>
   Object.hasOwn(components, name)
@@ -99,7 +117,7 @@ export type {
   WireModel,
   WireProperty,
 } from "./model";
-export { expand } from "./expand";
+export { expand, fillSlots } from "./expand";
 
 export const { nestingProblem, lintScreen } = rules(components);
 

@@ -1,10 +1,13 @@
 import {
+  htmlInfo,
   infoOf,
   nestingProblem,
   paletteItem,
+  swapsOf,
   type Layer,
 } from "../../../../tooling/catalog";
 import { ownItem } from "./app";
+import { propOf } from "./slots";
 import { childrenOf, parentOf, pathTo } from "./tree";
 
 /** Whether the catalog says nothing about it. It can have the same name as a component of Nox. */
@@ -13,6 +16,9 @@ export const isForeign = (layer: Layer) =>
 /** The name for the rules of the catalog. */
 export const catalogName = (layer: Layer) =>
   isForeign(layer) ? "" : layer.name;
+/** The same, or the tag for the rules of HTML. */
+const ruledName = (layer: Layer) =>
+  layer.html && !layer.drawing ? layer.name : catalogName(layer);
 const props = (layer: Layer) =>
   Object.fromEntries(
     layer.fields.flatMap((f) =>
@@ -38,7 +44,14 @@ export function refusal(
   layers: readonly Layer[],
   parent: Layer,
   name: string,
+  /** The property it becomes the value of, instead of a child. */
+  slot?: string,
 ): string | undefined {
+  // A fragment in a property holds what the property does.
+  if (!slot && parent.fragment && propOf(parent)) {
+    const outer = parentOf(layers, parent.id);
+    if (outer) return refusal(layers, outer, name, propOf(parent));
+  }
   const own = ownItem(name);
   if (own?.parents && !own.parents.includes(parent.name))
     return `${own.name} belongs directly inside ${own.parents.join(" or ")}.`;
@@ -46,11 +59,12 @@ export function refusal(
   // A fragment holds what the layer around it does.
   const around = pathTo(layers, parent.id).filter((l) => !l.fragment);
   const ancestors = around.map((l) => ({
-    name: catalogName(l),
+    name: ruledName(l),
     props: props(l),
   }));
-  const problem = nestingProblem(component, ancestors);
-  if (problem) return problem;
+  if (slot && (!component || htmlInfo(component))) return;
+  const problem = nestingProblem(component, ancestors, slot);
+  if (problem || slot) return problem;
   if (!parent.container)
     return `Code controls what is inside this ${parent.name}.`;
   // Possible in code, but a designer adding text means a new line of it.
@@ -59,13 +73,22 @@ export function refusal(
 }
 /** The plain containers, which can stand in for each other. */
 export const boxes = ["Stack", "Grid", "Box"] as const;
-/** Whether a container can become another kind where it is and with what it holds. */
+/** What a layer could be instead, if its place and its content allow it. */
+export const kindsFor = (layer: Layer): readonly string[] =>
+  layer.html && !layer.drawing
+    ? swapsOf(layer.name)
+    : isForeign(layer)
+      ? []
+      : boxes.some((b) => b === layer.name)
+        ? boxes.filter((b) => b !== layer.name)
+        : [];
+/** Whether a layer can become another kind where it is and with what it holds. */
 export function canBecome(
   layers: readonly Layer[],
   layer: Layer,
   name: Layer["name"],
 ) {
-  if (!boxes.some((b) => b === layer.name) || layer.name === name) return false;
+  if (!kindsFor(layer).includes(name)) return false;
   const parent = parentOf(layers, layer.id);
   // The way to it is all that counts.
   const next = pathTo(layers, layer.id).map((l) =>
@@ -80,8 +103,12 @@ export function canBecome(
     )
   );
 }
-export const fits = (layers: readonly Layer[], parent: Layer, name: string) =>
-  !refusal(layers, parent, name);
+export const fits = (
+  layers: readonly Layer[],
+  parent: Layer,
+  name: string,
+  slot?: string,
+) => !refusal(layers, parent, name, slot);
 
 /** What commands call the place of the screen's first element. */
 export const ROOT = "root";

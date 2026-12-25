@@ -32,6 +32,15 @@ function fieldOf(type: ts.TypeNode | undefined): PropField | undefined {
   }
   if (ts.isLiteralTypeNode(type) && ts.isStringLiteral(type.literal))
     return { kind: "choice", options: [type.literal.text] };
+  if (ts.isTypeReferenceNode(type)) {
+    const { typeName } = type;
+    const name = ts.isIdentifier(typeName) ? typeName : typeName.right;
+    if (name.text === "ReactNode") return { kind: "text", slot: true };
+    if (["ReactElement", "Element"].includes(name.text))
+      return name.text === "Element" && ts.isIdentifier(typeName)
+        ? undefined
+        : { kind: "slot" };
+  }
 }
 
 /** The props a component declares in the file, for the types an editor can offer. */

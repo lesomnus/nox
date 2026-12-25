@@ -3,6 +3,7 @@ import type { WireProperty } from "../../../../tooling/catalog";
 import { isElement, type Change, type Element, type Range } from "./layout";
 import { printExpression, printLiteral } from "./print";
 import { scalar } from "./literal";
+import type { Style } from "./style";
 import { excerpt, rewriteText, textOf } from "./text";
 
 /** A child that says something. White space and comments between the others do not. */
@@ -117,7 +118,7 @@ export function changeContent(
   node: ts.JsxElement,
   name: string,
   value: string,
-  width: number,
+  style: Style,
 ): Change {
   const all = pieces(node);
   const range = inner(node);
@@ -126,7 +127,7 @@ export function changeContent(
     return {
       ...range,
       text: value.trim()
-        ? rewriteText(source, range, value, width, element)
+        ? rewriteText(source, range, value, style, element)
         : printExpression(value),
     };
   const sole = name === "content";
@@ -144,6 +145,6 @@ export function changeContent(
   const alone = sole && node.children.length === 1;
   return {
     ...text,
-    text: rewriteText(source, text, value, width, alone ? element : undefined),
+    text: rewriteText(source, text, value, style, alone ? element : undefined),
   };
 }

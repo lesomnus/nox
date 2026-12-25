@@ -1,0 +1,107 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { readTheme, themeFromCss } from "./tailwind";
+
+let root = "";
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), "nox-tailwind-"));
+  write("package.json", "{}");
+});
+afterEach(() => rmSync(root, { recursive: true, force: true }));
+const write = (name: string, text: string) => {
+  mkdirSync(dirname(join(root, name)), { recursive: true });
+  writeFileSync(join(root, name), text);
+};
+const pack = (version: string) =>
+  write("node_modules/tailwindcss/package.json", JSON.stringify({ version }));
+
+describe("the theme of Tailwind", () => {
+  it("comes from CSS since version 4", async () => {
+    pack("4.1.0");
+    write(
+      "node_modules/tailwindcss/theme.css",
+      `@theme default {
+  --color-red-500: oklch(63.7% 0.237 25.331);
+  --spacing: 0.25rem;
+  --container-md: 28rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: calc(1.75 / 1.125);
+  --text-shadow-sm: 0px 1px 0px black;
+  --font-weight-bold: 700;
+  --radius-md: 0.375rem;
+}`,
+    );
+    write(
+      "src/app.css",
+      `@import "tailwindcss" prefix(tw);
+/* @theme { --color-gone: red; } */
+:root { --brand: #123; }
+@theme inline {
+  --color-*: initial;
+  --color-brand: var(--color-ink);
+  --color-ink: #112233;
+  --spacing-gutter: 18px;
+  @keyframes spin { to { rotate: 360deg; } }
+  --text-huge: 5rem;
+}`,
+    );
+    write("dist/old.css", "@theme { --color-old: red; }");
+    expect(await readTheme(root)).toEqual({
+      prefix: "tw:",
+      step: 4,
+      spacing: { gutter: 18 },
+      sizes: { md: 448 },
+      colors: {
+        inherit: "inherit",
+        current: "currentColor",
+        transparent: "transparent",
+        brand: "#112233",
+        ink: "#112233",
+      },
+      text: { lg: 18, huge: 80 },
+      weights: { bold: 700 },
+      radius: { md: 6 },
+    });
+  });
+
+  it("comes from the configuration before that", async () => {
+    pack("3.4.0");
+    // As much of the package as Studio uses.
+    write(
+      "node_modules/tailwindcss/loadConfig.js",
+      "module.exports = (path) => require(path);",
+    );
+    write(
+      "node_modules/tailwindcss/resolveConfig.js",
+      "module.exports = (config) => config;",
+    );
+    write(
+      "tailwind.config.cjs",
+      `module.exports = { prefix: "tw-", theme: {
+  spacing: { 0: "0px", 4: "1rem", px: "1px", half: "50%" },
+  maxWidth: { 4: "1rem", md: "28rem" },
+  colors: { white: "#fff", red: { DEFAULT: "#f00", 500: "rgb(1 2 3 / <alpha-value>)" }, f: () => "x" },
+  fontSize: { lg: ["1.125rem", { lineHeight: "1.75rem" }] },
+  fontWeight: { bold: "700" },
+  borderRadius: { DEFAULT: "0.25rem", full: "9999px" },
+} };`,
+    );
+    expect(await readTheme(root)).toEqual({
+      prefix: "tw-",
+      spacing: { 0: 0, 4: 16, px: 1 },
+      sizes: { md: 448 },
+      sizesForMax: true,
+      colors: { white: "#fff", red: "#f00", "red-500": "rgb(1 2 3)" },
+      text: { lg: 18 },
+      weights: { bold: 700 },
+      radius: { DEFAULT: 4, full: 9999 },
+    });
+  });
+
+  it("is unknown without the package", async () => {
+    expect(await readTheme(root)).toBeUndefined();
+    expect(themeFromCss([]).step).toBeUndefined();
+  });
+});

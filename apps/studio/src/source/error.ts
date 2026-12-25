@@ -16,6 +16,7 @@ export type EditErrorCode =
   | "no_root"
   | "not_child"
   | "shared_node"
+  | "occupied_slot"
   | "own_descendant"
   | "different_scope"
   | "unavailable_component"

@@ -1,21 +1,20 @@
 import ts from "typescript";
-import {
-  afterOnLine,
-  newlineOf,
-  startsLine,
-  unitOf,
-  type Change,
-} from "./layout";
+import { afterOnLine, newlineOf, startsLine, type Change } from "./layout";
 import { isLabel } from "./scope";
-import { columns } from "./text";
+import type { Style } from "./style";
 
 /** The names in braces, one per line. */
-const spread = (source: string, names: readonly string[]) => {
+const spread = (
+  source: string,
+  names: readonly string[],
+  { comma, deeper }: Style,
+) => {
   const newline = newlineOf(source);
-  const unit = unitOf(source);
-  return `{${names.map((name) => newline + unit + name + ",").join("")}${newline}}`;
+  const unit = deeper("", source);
+  return `{${names.map((name) => newline + unit + name).join(",")}${comma}${newline}}`;
 };
-const joined = (names: readonly string[]) => `{ ${names.join(", ")} }`;
+const joined = (names: readonly string[], { pad }: Style) =>
+  `{${pad}${names.join(", ")}${pad}}`;
 
 /** The text in front of an import and behind it on the same lines. */
 const around = (source: string, node: ts.Node) => ({
@@ -31,7 +30,7 @@ export function extendImport(
   source: string,
   imports: ts.NamedImports,
   names: readonly string[],
-  width: number,
+  style: Style,
 ): Change {
   const { elements } = imports;
   const last = elements.at(-1)!;
@@ -45,10 +44,11 @@ export function extendImport(
   const list = source.slice(start + 1, imports.end - 1);
   if (list.includes("\n") || /\/[*/]/.test(list)) return added;
   const { head, tail } = around(source, imports);
-  const old = columns(head + source.slice(start, imports.end) + tail);
-  if (old > width || old + columns(text) <= width) return added;
+  const old = style.columns(head + source.slice(start, imports.end) + tail);
+  if (old > style.width || old + style.columns(text) <= style.width)
+    return added;
   const all = [...elements.map((e) => e.getText()), ...names];
-  return { start, end: imports.end, text: spread(source, all) };
+  return { start, end: imports.end, text: spread(source, all, style) };
 }
 
 /** Where the comments at the top end that are not about the first statement. */
@@ -69,7 +69,7 @@ export function createImport(
   ast: ts.SourceFile,
   module: string,
   names: readonly string[] | string,
-  width: number,
+  style: Style,
 ): Change {
   const source = ast.text;
   const newline = newlineOf(source);
@@ -88,13 +88,15 @@ export function createImport(
   const quote = like.startsWith("'") ? "'" : '"';
   const ends = last
     ? last.getText(ast).endsWith(";")
-    : /;[ \t]*\r?(\n|$)/.test(source);
+    : (style.semi ?? /;[ \t]*\r?(\n|$)/.test(source));
   const line = (list: string) =>
     `import ${list} from ${quote}${module}${quote}${ends ? ";" : ""}`;
-  const short = line(typeof names === "string" ? names : joined(names));
+  const short = line(typeof names === "string" ? names : joined(names, style));
   const code =
-    typeof names !== "string" && columns(short) > width && names.length > 1
-      ? line(spread(source, names))
+    typeof names !== "string" &&
+    style.columns(short) > style.width &&
+    names.length > 1
+      ? line(spread(source, names, style))
       : short;
   if (!above) {
     const at = topOf(source);
@@ -132,7 +134,7 @@ export function usedNames(ast: ts.SourceFile) {
 export function removeImport(
   source: string,
   specifier: ts.ImportSpecifier,
-  width: number,
+  style: Style,
 ): Change {
   const list = specifier.parent;
   const { elements } = list;
@@ -155,15 +157,15 @@ export function removeImport(
   const index = elements.indexOf(specifier);
   const { head, tail } = around(source, list);
   const fits = (names: readonly string[]) =>
-    columns(head + joined(names) + tail) <= width;
+    style.columns(head + joined(names, style) + tail) <= style.width;
   const left = names.filter((_, i) => i !== index);
   // One name per line, because one line had no room for them.
   if (
-    source.slice(start, list.end) === spread(source, names) &&
+    source.slice(start, list.end) === spread(source, names, style) &&
     !fits(names) &&
     fits(left)
   )
-    return { start, end: list.end, text: joined(left) };
+    return { start, end: list.end, text: joined(left, style) };
   return index + 1 < elements.length
     ? {
         start: specifier.getStart(),

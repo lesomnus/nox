@@ -25,6 +25,7 @@ const Frame = memo(function Frame({
   const design = useStudio((s) => s.mode === "design");
   const inert = useStudio((s) => s.mode === "design" && !s.passing);
   const active = useStudio((s) => s.frame === index);
+  const state = useStudio((s) => s.frameStates?.[index]);
   const iframe = useRef<HTMLIFrameElement>(null);
   const [silent, setSilent] = useState(false);
   useLayoutEffect(() => {
@@ -66,7 +67,7 @@ const Frame = memo(function Frame({
     >
       <iframe
         ref={iframe}
-        title={`Screen at ${width} pixels`}
+        title={`Screen at ${width} pixels${state === undefined ? "" : `, ${state || "as set up"}`}`}
         src={screenOrigin(location) + "/"}
         // Without permission to replace this page or to open others. It has another origin than
         // Studio, so its own origin gives it nothing of Studio's.
@@ -96,7 +97,9 @@ export function Artboard() {
   const opened = useStudio((s) => s.opened);
   const starts = frameStarts(frames);
   const screenTheme = useStudio((s) => s.screenTheme);
-  const props = useStudio((s) => s.previewProps);
+  const states = useStudio((s) => s.previewStates);
+  const shown = useStudio((s) => s.shownState);
+  const frameStates = useStudio((s) => s.frameStates);
   useLayoutEffect(draw, [
     edit,
     model,
@@ -106,7 +109,9 @@ export function Artboard() {
     passing,
     opened,
     screenTheme,
-    props,
+    states,
+    shown,
+    frameStates,
   ]);
   useLayoutEffect(adoptActive, [frame]);
   useLayoutEffect(() => {

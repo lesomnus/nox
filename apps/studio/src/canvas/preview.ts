@@ -1,5 +1,8 @@
 import { themeTokens, type ThemeTokenKind } from "@lesomnus/nox";
+import type { Layer } from "../../../../tooling/catalog";
 import type { NodeCommand } from "../client";
+import { appInfo } from "../state/app";
+import { splitClasses, stylesOf } from "../state/tailwind";
 import { knownVersion, latestVersion } from "../client/version";
 import type { Plan } from "../frame/protocol";
 import { cssOf, isToken } from "../frame/styles";
@@ -9,6 +12,7 @@ import {
   idsOf,
   nameIn,
   propCommands,
+  shownPreview,
   type Rect,
   type Value,
 } from "../state/store";
@@ -89,6 +93,77 @@ function strays(revision: string) {
     )
   );
 }
+/** What the classes of the saved file were, and which ones it got a moment ago. */
+const built = {
+  revision: "",
+  classes: new Set<string>(),
+  fresh: new Set<string>(),
+};
+/** How long Tailwind may take after a save. */
+const BUILD_MS = 1500;
+const layersAt = (revision: string) => {
+  const { model } = getState();
+  return model.revision === revision
+    ? model.layers
+    : (getSession().modelOf(revision) ?? knownVersion(revision)?.model)?.layers;
+};
+const classNames = (layer: Layer) =>
+  splitClasses(
+    String(layer.fields.find((f) => f.name === "className")?.value ?? ""),
+  );
+function followSaved(revision: string) {
+  if (built.revision === revision) return;
+  const layers = layersAt(revision);
+  if (!layers) return;
+  const now = new Set(layers.flatMap((l) => (l.html ? classNames(l) : [])));
+  if (built.revision)
+    for (const name of now)
+      if (!built.classes.has(name)) {
+        built.fresh.add(name);
+        setTimeout(() => built.fresh.delete(name) && draw(), BUILD_MS);
+      }
+  Object.assign(built, { revision, classes: now });
+}
+/**
+ * Tailwind writes the CSS of a class when the file has it, which it does not during a drag. Until
+ * then, the style that a new class stands for is drawn.
+ */
+function classStyles(
+  commands: readonly NodeCommand[],
+  revision: string,
+): NodeCommand[] {
+  const theme = appInfo().utilities;
+  if (!theme) return [];
+  const given = new Map(
+    commands.flatMap((c) =>
+      (c.type === "set" || c.type === "unset") && c.name === "className"
+        ? [[c.id, c.type === "set" ? String(c.value) : ""] as const]
+        : [],
+    ),
+  );
+  return (layersAt(revision) ?? []).flatMap((layer) => {
+    if (!layer.html) return [];
+    const own = given.get(layer.id);
+    const classes = own === undefined ? classNames(layer) : splitClasses(own);
+    const isNew = (name: string) =>
+      !built.classes.has(name) || built.fresh.has(name);
+    if (!classes.some(isNew)) return [];
+    // What `style` says wins over every class.
+    const styled = (name: string) =>
+      layer.fields.some(
+        (f) =>
+          (f.name === name || f.name === `style/${name}`) &&
+          f.value !== undefined &&
+          f.utility === undefined,
+      );
+    return Object.entries(stylesOf(classes, theme, isNew)).flatMap(
+      ([name, value]): NodeCommand[] =>
+        styled(name)
+          ? []
+          : [{ type: "set", id: layer.id, name: "style", path: [name], value }],
+    );
+  });
+}
 /** The versions to draw something on. A frame can show the next one before Studio hears of it. */
 function revisionsNow() {
   const { edit, model } = getState();
@@ -105,17 +180,18 @@ function planFor(revision: string, index: number): Omit<Plan, "opened"> {
   const session = getSession();
   const names = (from: string, id: string) => nameIn(id, from, revision);
   const start = frameStart(index);
+  const commands = [
+    ...(revision === model.revision
+      ? session.drawnNow()
+      : session.overlayAt(revision, knownVersion(revision)?.model)),
+    ...local.commands.flatMap((c) => {
+      const id = names(local.revision, c.id);
+      return id ? [{ ...c, id }] : [];
+    }),
+  ];
   return {
     revision,
-    commands: [
-      ...(revision === model.revision
-        ? session.drawnNow()
-        : session.overlayAt(revision, knownVersion(revision)?.model)),
-      ...local.commands.flatMap((c) => {
-        const id = names(local.revision, c.id);
-        return id ? [{ ...c, id }] : [];
-      }),
-    ],
+    commands: [...commands, ...classStyles(commands, revision)],
     ...(carried &&
       index === frame && {
         carried: {
@@ -129,9 +205,10 @@ function planFor(revision: string, index: number): Omit<Plan, "opened"> {
 }
 /** Tell every frame what to draw. A frame draws only what belongs to the version it shows. */
 export function draw() {
-  const { mode, passing, opened, model } = getState();
+  const state = getState();
+  const { edit, mode, passing, opened } = state;
   const design = mode === "design";
-  const props = getState().previewProps[model.file];
+  if (appInfo().utilities) followSaved(edit.savedRevision);
   const revisions = revisionsNow();
   dom.links.forEach((link, index) => {
     if (!link) return;
@@ -145,7 +222,15 @@ export function draw() {
           : [],
       }),
     );
-    link.show({ theme: themeNow(), design, passing, plans, props });
+    const preview = shownPreview(state, index);
+    link.show({
+      theme: themeNow(),
+      design,
+      passing,
+      plans,
+      props: preview?.props,
+      situation: preview?.name,
+    });
   });
 }
 /**

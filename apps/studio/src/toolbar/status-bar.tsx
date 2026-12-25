@@ -6,6 +6,7 @@ import { useIssues, useProblems } from "../state/issues";
 import { panelsIn } from "../panels/registry";
 import { mod } from "../state/actions";
 import { People } from "./people";
+import { useApp } from "../state/app";
 import { shareSelection } from "../state/others";
 import {
   dismiss,
@@ -22,6 +23,7 @@ import {
 export function StatusBar() {
   const file = useStudio((s) => nameOf(s.model.file));
   const notice = useStudio((s) => s.notice);
+  const { reading } = useApp();
   const busy = useStudio(isBusy);
   const design = useStudio((s) => s.mode === "design");
   const passing = useStudio((s) => s.passing);
@@ -62,7 +64,11 @@ export function StatusBar() {
         })}
       </div>
       <p role="status" data-tone={notice?.tone}>
-        {notice?.tone === "info" && !problems.length ? notice.text : ""}
+        {notice?.tone === "info" && !problems.length
+          ? notice.text
+          : reading
+            ? "Reading the project’s components…"
+            : ""}
       </p>
       <People />
       <p

@@ -50,7 +50,14 @@ export function partOf(
     part = at(part?.parts, step);
     if (typeof step === "string")
       spec =
-        step === "width" ? width : responsiveFields(spec as Property)[step];
+        spec?.kind === "object"
+          ? Object.hasOwn(spec.fields, step)
+            ? spec.fields[step]
+            : undefined
+          : step === "width"
+            ? width
+            : responsiveFields(spec as Property)[step];
+    else if (spec?.kind === "list") spec = spec.item;
     else if (spec?.kind !== "breakpoints") spec = track;
     if (!spec) return;
   }

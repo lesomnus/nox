@@ -73,6 +73,10 @@ pub struct Parsed {
     pub regions: Vec<Range>,
     /// Strings and templates, whose line breaks are part of the value.
     pub verbatim: Vec<Range>,
+    /// Every string between quotes, and whether it is the value of an attribute.
+    pub strings: Vec<(Range, bool)>,
+    /// The braces of every object and every list of imports, and what is between them.
+    pub braces: Vec<(Range, Range)>,
     /// Every JSX element and fragment in source order.
     pub elements: Vec<Element>,
     /// The members of the object types that the file declares, by name.
@@ -111,6 +115,20 @@ pub struct Slot {
     pub list: bool,
     /// Code that has no elements in a real slot.
     others: Vec<Range>,
+}
+
+/// A property whose value shows one element, or nothing, or one for every item of a list.
+#[derive(Debug, Clone)]
+pub struct Held {
+    /// The index of the attribute.
+    pub attribute: usize,
+    /// What is between the braces.
+    pub value: Range,
+    /// Nothing but the element is between the braces.
+    pub alone: bool,
+    /// Nothing but a condition is between the braces.
+    pub condition: bool,
+    pub shown: Slot,
 }
 
 #[derive(Debug)]
@@ -181,6 +199,8 @@ pub struct Element {
     pub tag: Tag,
     /// `<>…</>`, which has no tag.
     pub fragment: bool,
+    /// Inside an `<svg>`, whose parts mean nothing on their own.
+    pub drawing: bool,
     /// The tag name in the opening tag, without type arguments.
     pub name: Range,
     pub opening: Range,
@@ -206,6 +226,8 @@ pub struct Element {
     pub outer: Range,
     pub context: Context,
     pub slots: Vec<Slot>,
+    /// The properties that have an element as their value.
+    pub held: Vec<Held>,
 }
 
 /// Code around an element.
@@ -331,6 +353,7 @@ pub fn parse(source: &str) -> Parsed {
     let mut used = Used::default();
     used.visit_program(&result.program);
     let mut reader = Reader {
+        source,
         parsed: Parsed {
             names: names.0,
             used: used.0,
@@ -360,6 +383,7 @@ pub fn parse(source: &str) -> Parsed {
         conditions: 0,
         scopes: Vec::new(),
         calls: 0,
+        drawings: 0,
         ignored: HashSet::new(),
         called: HashSet::new(),
     };
@@ -371,6 +395,9 @@ pub fn parse(source: &str) -> Parsed {
     for (index, slots) in slots.iter_mut().enumerate() {
         slots.retain(|slot| !slot.others.iter().any(|range| parsed.has_element(*range)));
         parsed.elements[index].slots = std::mem::take(slots);
+        let mut held = std::mem::take(&mut parsed.elements[index].held);
+        held.retain(|h| !(h.shown.others.iter()).any(|range| parsed.has_element(*range)));
+        parsed.elements[index].held = held;
     }
     parsed
 }
@@ -469,6 +496,44 @@ fn slots(children: &[JSXChild]) -> Vec<Slot> {
         shows.then_some(slot)
     };
     children.iter().filter_map(slot).collect()
+}
+
+/// The attributes that have an element as their value.
+fn held(items: &[JSXAttributeItem], source: &str) -> Vec<Held> {
+    let held = |(attribute, item): (usize, &JSXAttributeItem)| {
+        let JSXAttributeItem::Attribute(it) = item else {
+            return None;
+        };
+        let Some(JSXAttributeValue::ExpressionContainer(braces)) = &it.value else {
+            return None;
+        };
+        let expression = braces.expression.as_expression()?;
+        let (value, outer): (Range, Range) = (expression.span().into(), braces.span.into());
+        let mut slot = Slot {
+            range: it.span.into(),
+            element: value.start,
+            list: false,
+            others: Vec::new(),
+        };
+        let is_element = matches!(
+            expression,
+            Expression::JSXElement(_) | Expression::JSXFragment(_)
+        );
+        let blank = |start, end| crate::print::is_blank(Range { start, end }.of(source));
+        let is_only = blank(outer.start + 1, value.start) && blank(value.end, outer.end - 1);
+        let is_condition = matches!(
+            expression,
+            Expression::LogicalExpression(_) | Expression::ConditionalExpression(_)
+        );
+        shown(expression, &mut slot).then_some(Held {
+            attribute,
+            value,
+            alone: is_only && is_element,
+            condition: is_only && is_condition,
+            shown: slot,
+        })
+    };
+    items.iter().enumerate().filter_map(held).collect()
 }
 
 /// A branch of a condition without its parentheses.
@@ -665,6 +730,22 @@ fn spec(it: &TSType) -> Option<Spec> {
             signed: true,
             ..Spec::new(Kind::Number)
         }),
+        TSType::TSTypeReference(it) => {
+            let (name, is_member) = match &it.type_name {
+                TSTypeName::IdentifierReference(it) => (it.name.as_str(), false),
+                TSTypeName::QualifiedName(it) => (it.right.name.as_str(), true),
+                TSTypeName::ThisExpression(_) => return None,
+            };
+            match name {
+                "ReactNode" => Some(Spec {
+                    slot: true,
+                    ..Spec::new(Kind::Text)
+                }),
+                "ReactElement" => Some(Spec::new(Kind::Slot)),
+                "Element" if is_member => Some(Spec::new(Kind::Slot)),
+                _ => None,
+            }
+        }
         _ => option(it).map(|only| choice(vec![only])),
     }
 }
@@ -747,7 +828,8 @@ enum Node {
     Other,
 }
 
-struct Reader {
+struct Reader<'s> {
+    source: &'s str,
     parsed: Parsed,
     frames: Vec<Frame>,
     /// The number of enclosing conditions.
@@ -755,6 +837,8 @@ struct Reader {
     scopes: Vec<Range>,
     /// The number of enclosing calls.
     calls: usize,
+    /// The number of enclosing `<svg>`.
+    drawings: usize,
     /// Positions of identifiers that do not use the value, such as the object of a member access.
     ignored: HashSet<u32>,
     /// Positions of identifiers that the innermost call uses only once.
@@ -832,7 +916,7 @@ pub fn is_wrapper(callee: &Expression) -> bool {
         })
 }
 
-impl Reader {
+impl Reader<'_> {
     fn within(&mut self, span: Span, visit: impl FnOnce(&mut Self)) {
         self.scopes.push(span.into());
         self.parsed.regions.push(span.into());
@@ -955,7 +1039,7 @@ impl Reader {
     }
 }
 
-impl<'a> Visit<'a> for Reader {
+impl<'a> Visit<'a> for Reader<'_> {
     fn enter_node(&mut self, kind: AstKind<'a>) {
         let mut at = kind.span().start;
         let node = match kind {
@@ -1108,6 +1192,49 @@ impl<'a> Visit<'a> for Reader {
 
     fn visit_string_literal(&mut self, it: &StringLiteral<'a>) {
         self.parsed.verbatim.push(it.span.into());
+        self.parsed.strings.push((it.span.into(), false));
+    }
+
+    fn visit_jsx_attribute_value(&mut self, it: &JSXAttributeValue<'a>) {
+        if let JSXAttributeValue::StringLiteral(text) = it {
+            self.parsed.verbatim.push(text.span.into());
+            self.parsed.strings.push((text.span.into(), true));
+            return;
+        }
+        walk::walk_jsx_attribute_value(self, it);
+    }
+
+    fn visit_import_declaration(&mut self, it: &ImportDeclaration<'a>) {
+        let named = (it.specifiers.iter().flatten())
+            .filter(|s| matches!(s, ImportDeclarationSpecifier::ImportSpecifier(_)));
+        let spans: Vec<Range> = named.map(|s| s.span().into()).collect();
+        if let (Some(first), Some(last)) = (spans.first(), spans.last()) {
+            let before = &self.source[..first.start];
+            let after = &self.source[last.end..];
+            if let (Some(start), Some(end)) = (before.rfind('{'), after.find('}')) {
+                let outer = Range {
+                    start,
+                    end: last.end + end + 1,
+                };
+                let inner = Range {
+                    start: first.start,
+                    end: last.end,
+                };
+                self.parsed.braces.push((outer, inner));
+            }
+        }
+        walk::walk_import_declaration(self, it);
+    }
+
+    fn visit_object_expression(&mut self, it: &ObjectExpression<'a>) {
+        if let (Some(first), Some(last)) = (it.properties.first(), it.properties.last()) {
+            let inner = Range {
+                start: Range::from(first.span()).start,
+                end: Range::from(last.span()).end,
+            };
+            self.parsed.braces.push((it.span.into(), inner));
+        }
+        walk::walk_object_expression(self, it);
     }
 
     fn visit_template_element(&mut self, it: &TemplateElement<'a>) {
@@ -1213,6 +1340,7 @@ impl<'a> Visit<'a> for Reader {
             JSXElementName::Identifier(id) => Tag::Html(id.name.to_string()),
             _ => Tag::Other,
         };
+        let is_drawing = matches!(&tag, Tag::Html(name) if name == "svg");
         let name = opening.name.span();
         let name_end = opening.type_arguments.as_ref().map_or(name, |t| t.span);
         let (outer, context) = self.context(it.span);
@@ -1220,6 +1348,7 @@ impl<'a> Visit<'a> for Reader {
             range: it.span.into(),
             tag,
             fragment: false,
+            drawing: self.drawings > 0,
             name: name.into(),
             opening: opening.span.into(),
             name_end: name_end.end as usize,
@@ -1235,8 +1364,11 @@ impl<'a> Visit<'a> for Reader {
             outer,
             context,
             slots: slots(&it.children),
+            held: held(&opening.attributes, self.source),
         });
+        self.drawings += usize::from(is_drawing);
         walk::walk_jsx_element(self, it);
+        self.drawings -= usize::from(is_drawing);
     }
 
     fn visit_jsx_fragment(&mut self, it: &JSXFragment<'a>) {
@@ -1246,6 +1378,7 @@ impl<'a> Visit<'a> for Reader {
             range: it.span.into(),
             tag: Tag::Other,
             fragment: true,
+            drawing: false,
             name: opening,
             opening,
             name_end: opening.end,
@@ -1261,6 +1394,7 @@ impl<'a> Visit<'a> for Reader {
             outer,
             context,
             slots: slots(&it.children),
+            held: Vec::new(),
         });
         walk::walk_jsx_fragment(self, it);
     }

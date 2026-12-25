@@ -116,6 +116,8 @@ export type FrameState = {
   plans: Plan[];
   /** Values for the properties of the screen, besides those of the setup. */
   props?: Readonly<Record<string, unknown>>;
+  /** The name of the preview state that they come from. */
+  situation?: string;
 };
 
 /** A property to try out, to see how far the element grows. */

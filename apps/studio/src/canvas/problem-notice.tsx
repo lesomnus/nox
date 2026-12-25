@@ -52,9 +52,9 @@ export function ProblemNotice() {
               type="button"
               variant="outline"
               title="Give the screen the properties that the app passes to it"
-              onClick={() => setState({ dialog: "props" })}
+              onClick={() => setState({ dialog: "states" })}
             >
-              Preview props…
+              Preview states…
             </Button>
           </div>
         )}

@@ -8,6 +8,7 @@ use crate::css::{LARGEST, Syntax, is_css, is_extreme};
 use crate::model::Value;
 use crate::print::{is_control, is_space};
 use crate::project::Project;
+use crate::style::Formats;
 
 /// The components, properties and presets the engine may edit.
 ///
@@ -32,6 +33,9 @@ pub struct Catalog {
     /// What the app has besides these.
     #[serde(default)]
     pub project: Project,
+    /// How the formatter of the project writes its files.
+    #[serde(default)]
+    pub format: Formats,
     /// The index of every component by its name.
     #[serde(skip)]
     by_name: HashMap<String, usize>,
@@ -48,7 +52,33 @@ pub struct Component {
     /// Whether a literal between its tags is allowed. It is edited as `content`.
     #[serde(default)]
     pub text: bool,
+    /// The only components that can directly contain it.
+    #[serde(default)]
+    pub parents: Option<Vec<String>>,
+    /// Takes input, so it cannot contain another one that does.
+    #[serde(default)]
+    pub interactive: bool,
+    /// Only for a tag of HTML.
+    #[serde(flatten)]
+    pub content: Content,
     pub fields: Vec<Field>,
+}
+
+/// What HTML says about a tag. Matches `HtmlInfo` in `tooling/catalog/html.ts`.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct Content {
+    /// Its categories. Without any, it belongs only where `holds` names it.
+    #[serde(default)]
+    pub is: Vec<String>,
+    /// The categories and the tags that it takes as children.
+    #[serde(default)]
+    pub holds: Vec<String>,
+    /// Those with the same word can stand in for each other.
+    #[serde(default)]
+    pub swap: Option<String>,
+    /// It has nothing to edit.
+    #[serde(default)]
+    pub still: bool,
 }
 
 /// Matches `htmlData` in `tooling/catalog/html.ts`.
@@ -80,6 +110,14 @@ pub enum Kind {
     Breakpoints,
     /// An object of CSS properties.
     Style,
+    /// An object that the file holds as a literal.
+    Object,
+    /// An array of `item`.
+    List,
+    /// Elements and no text.
+    Slot,
+    /// Only code can give it.
+    Function,
 }
 
 /// What a property takes. Matches `PropField` in `tooling/catalog/fields.ts`.
@@ -105,6 +143,12 @@ pub struct Spec {
     pub signed: bool,
     #[serde(default)]
     pub required: bool,
+    /// Text that can also be elements.
+    #[serde(default)]
+    pub slot: bool,
+    /// The only components that fit into a slot.
+    #[serde(default)]
+    pub accepts: Option<Vec<String>>,
     #[serde(default)]
     pub min: Option<f64>,
     /// Such as `px`. The numbers of a component of the app have none.
@@ -113,6 +157,24 @@ pub struct Spec {
     /// The properties a breakpoint can change, or those of a style.
     #[serde(default, deserialize_with = "members")]
     pub fields: Vec<(String, Spec)>,
+    /// Something it needs can only come from code.
+    #[serde(default)]
+    pub partial: bool,
+    /// What every item of a list is.
+    #[serde(default)]
+    pub item: Option<Box<Spec>>,
+    /// What the types of the app say about a number.
+    #[serde(default)]
+    pub limits: Limits,
+    /// The only numbers it takes.
+    #[serde(default)]
+    pub allowed: Option<Vec<f64>>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct Limits {
+    min: Option<f64>,
+    max: Option<f64>,
 }
 
 fn members<'de, D: serde::Deserializer<'de>>(json: D) -> Result<Vec<(String, Spec)>, D::Error> {
@@ -145,10 +207,29 @@ impl Spec {
             tracks: false,
             signed: false,
             required: false,
+            slot: false,
+            accepts: None,
             min: None,
             unit: None,
             fields: Vec::new(),
+            partial: false,
+            item: None,
+            limits: Limits {
+                min: None,
+                max: None,
+            },
+            allowed: None,
         }
+    }
+
+    /// A file that has another number still shows it.
+    fn is_outside(&self, value: &Value) -> bool {
+        let Value::Number(value) = value else {
+            return false;
+        };
+        (self.allowed.as_ref()).is_some_and(|allowed| !allowed.contains(value))
+            || self.limits.min.is_some_and(|min| *value < min)
+            || self.limits.max.is_some_and(|max| *value > max)
     }
 
     pub(crate) fn pixels(mut self) -> Self {
@@ -184,13 +265,24 @@ impl Spec {
         self.css.then(|| self.syntax.unwrap_or(fallback))
     }
 
+    /// Whether elements can be the value.
+    pub(crate) fn takes_elements(&self) -> bool {
+        self.kind == Kind::Slot || (self.kind == Kind::Text && self.slot)
+    }
+
     /// Whether the property takes a literal. The TypeScript engine has the same rules.
     pub(crate) fn accepts(&self, value: &Value, catalog: &Catalog) -> bool {
         match value {
             Value::Boolean(_) => self.kind == Kind::Boolean,
             Value::Text(text) => match self.kind {
                 Kind::Text => text.encode_utf16().count() <= 512,
-                Kind::Boolean | Kind::Breakpoints | Kind::Style => false,
+                Kind::Boolean
+                | Kind::Breakpoints
+                | Kind::Style
+                | Kind::Object
+                | Kind::List
+                | Kind::Slot
+                | Kind::Function => false,
                 kind => {
                     let has = |names: &[String]| names.iter().any(|n| n == text);
                     (kind == Kind::Choice && self.options.as_deref().is_some_and(has))
@@ -230,6 +322,9 @@ impl Spec {
     }
 
     pub(crate) fn check(&self, value: &Value, catalog: &Catalog) -> Result<(), Refusal> {
+        if self.is_outside(value) {
+            return Err(Refusal::Value);
+        }
         if self.accepts(value, catalog) {
             let too_large = match value {
                 Value::Number(number) => self.unit.is_some() && number.abs() > LARGEST,
@@ -305,6 +400,9 @@ impl Catalog {
             serde_json::from_str(json).map_err(|e| CatalogError(e.to_string()))?;
         for tag in &mut catalog.html.tags {
             tag.open = true;
+            if tag.content.still {
+                continue;
+            }
             tag.fields.extend(catalog.html.common.iter().cloned());
         }
         for component in catalog
@@ -343,14 +441,74 @@ impl Catalog {
         by_id.or_else(|| self.presets.iter().find(|preset| preset.name == name))
     }
 
-    /// Whether `parent` can directly contain `child`. Either is missing when it is not in the
-    /// catalog.
+    fn html(&self, name: Option<&str>) -> Option<&Component> {
+        self.tag(name?).map(|index| &self.html.tags[index])
+    }
+
+    /// Whether HTML allows it. A component of Nox goes wherever content does. What any other
+    /// component shows is unknown, so it can be anywhere.
+    fn allows(&self, parent: Option<&str>, child: Option<&str>) -> bool {
+        let (outer, inner) = (self.html(parent), self.html(child));
+        if (parent, child) == (Some("form"), Some("form")) {
+            return false;
+        }
+        let (Some(parent), Some(child)) = (parent, child) else {
+            return true;
+        };
+        let takes_input = |tag: Option<&Component>, name: &str| {
+            tag.or_else(|| self.component(name))
+                .is_some_and(|it| it.interactive)
+        };
+        if (outer.is_some() || inner.is_some())
+            && takes_input(outer, parent)
+            && takes_input(inner, child)
+        {
+            return false;
+        }
+        match (outer, inner) {
+            (Some(outer), Some(inner)) => (outer.content.holds.iter())
+                .any(|held| held == child || inner.content.is.contains(held)),
+            (Some(outer), None) => (outer.content.holds.iter())
+                .any(|held| matches!(held.as_str(), "flow" | "phrasing")),
+            (None, Some(inner)) => !inner.content.is.is_empty(),
+            (None, None) => true,
+        }
+    }
+
+    /// Whether `parent` can directly contain `child`. Either is missing when nothing is known about
+    /// it.
     pub(crate) fn accepts(&self, parent: Option<&str>, child: Option<&str>) -> bool {
+        if !self.allows(parent, child) {
+            return false;
+        }
+        let parent = parent.filter(|name| self.tag(name).is_none());
+        let child = child.filter(|name| self.tag(name).is_none());
         match (parent, child) {
             (_, Some(child)) => self.preset(child).is_some_and(|preset| preset.fits(parent)),
             (Some(parent), None) => self.component(parent).is_some_and(|c| c.open),
             (None, None) => true,
         }
+    }
+
+    /// Whether a component can be the value of a property of `parent`. What the catalog does not
+    /// know can be an icon as well as anything else.
+    pub(crate) fn fits_slot(&self, parent: Option<&str>, prop: &str, child: Option<&str>) -> bool {
+        let Some(child) = child.and_then(|name| self.component(name)) else {
+            return true;
+        };
+        let holds = |names: &[String], name: &str| names.iter().any(|n| n == name);
+        if (child.parents.as_deref()).is_some_and(|p| !holds(p, parent.unwrap_or_default())) {
+            return false;
+        }
+        let Some(parent) = parent.and_then(|name| self.component(name)) else {
+            return true;
+        };
+        let accepts = (parent.fields.iter())
+            .find(|field| field.name == prop && field.spec.takes_elements())
+            .is_some_and(|field| {
+                (field.spec.accepts.as_deref()).is_none_or(|names| holds(names, &child.name))
+            });
+        accepts && !(parent.interactive && child.interactive)
     }
 
     pub(crate) fn has_token(&self, kind: &str, name: &str) -> bool {

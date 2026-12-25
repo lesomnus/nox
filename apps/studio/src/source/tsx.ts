@@ -4,11 +4,13 @@ import {
   components,
   containers,
   expand,
+  fieldsOf,
   htmlInfo,
   holdsText,
   infoOf,
   moduleOf,
   nestingProblem,
+  swapsOf,
   noProject,
   paletteItem,
   specifierOf,
@@ -26,6 +28,7 @@ import {
 import { lastOf } from "./array";
 import {
   addAttribute,
+  addText,
   attributeName,
   attributesNamed,
   changeAttribute,
@@ -49,10 +52,8 @@ import {
   reindent,
   relocate,
   removal,
-  stepOf,
   surround,
   unchanged,
-  unitOf,
   type Change,
   type Edited,
   type Element,
@@ -69,6 +70,7 @@ import {
   isStructured,
   normal,
   partsOf,
+  movePart,
   removePart,
   scalar,
   setPart,
@@ -80,13 +82,16 @@ import { analyze, isIntrinsic, isNameTaken } from "./scope";
 import { readSnippet } from "./snippet";
 import {
   branchOf,
+  heldBy,
   move,
   reference,
   reorderableChildren,
   slotsOf,
+  type Held,
   type NoxImports,
   type Slot,
 } from "./structure";
+import { Style, type Format } from "./style";
 import { attributeOf, excerpt } from "./text";
 import { tidier, type Tidy } from "./tidy";
 import { illFormed, valid } from "./value";
@@ -145,10 +150,25 @@ type Info = {
   scope?: LayerScope;
   /** The child of another element that it is, or the braces around it. */
   slot?: Slot & { parent: Pair; index: number };
+  /** The value of a property of another element that it is. */
+  held?: Held & { parent: Element };
   /** Whether its children can be edited, one by one or in all copies. */
   container: boolean;
 };
 type Options = { path?: Path; scope?: LayerScope };
+const tagOf = (node: Exclude<Element, ts.JsxFragment>) =>
+  ts.isJsxElement(node) ? node.openingElement : node;
+/** What an engine says about a property that the catalog does not have. */
+const brief = (spec: PropField): Partial<WireProperty> => ({
+  kind: spec.kind,
+  ...(spec.kind === "choice" && { options: spec.options }),
+  ...(spec.signed && { signed: true }),
+  ...(spec.required && { required: true }),
+  ...(spec.slot && { slot: true }),
+});
+/** Whether elements can be the value of a property. */
+const takesElements = (spec: PropField) =>
+  spec.kind === "slot" || !!(spec.kind === "text" && spec.slot);
 
 /** The properties that tell one layer from another, the most telling first. */
 const telling = ["title", "label", "aria-label", "alt", "placeholder", "name"];
@@ -164,16 +184,17 @@ function labelOf(text: string | undefined, fields: readonly WireProperty[]) {
 export function inspect(
   source: string,
   file = "screen.tsx",
-  /** The columns of a line, from the settings of the formatter. */
   {
-    width = 80,
+    format,
     project = noProject,
   }: {
-    width?: number;
+    /** The settings of the formatter of the app for this file. */
+    format?: Format;
     /** What the app has besides Nox. `file` is then relative to its root. */
     project?: Project;
   } = {},
 ) {
+  const style = new Style(format);
   const ast = ts.createSourceFile(
     file,
     source,
@@ -197,11 +218,25 @@ export function inspect(
   };
   const lineOf = (at: number) => ast.getLineAndCharacterOfPosition(at).line + 1;
 
+  /** Whether an element is inside an `<svg>`, whose parts mean nothing on their own. */
+  function inDrawing(node: ts.Node) {
+    for (let n = node.parent; n; n = n.parent)
+      if (ts.isJsxElement(n) && n.openingElement.tagName.getText(ast) === "svg")
+        return true;
+    return false;
+  }
+
   /** What an element with a tag of the catalog, the file or another module is. */
   type Kind = Partial<
     Pick<
       WireLayer,
-      "html" | "local" | "definition" | "external" | "module" | "fragment"
+      | "html"
+      | "drawing"
+      | "local"
+      | "definition"
+      | "external"
+      | "module"
+      | "fragment"
     >
   > & { name: string; declaration?: ts.Node; own?: ProjectComponent };
   function kindOf(node: Element): Kind | undefined {
@@ -211,7 +246,9 @@ export function inspect(
     const object = member ? tag.expression : tag;
     if (!ts.isIdentifier(object)) return;
     if (!member && isIntrinsic(object.text))
-      return htmlInfo(object.text) && { name: object.text, html: true };
+      return inDrawing(node)
+        ? { name: object.text, html: true, drawing: true }
+        : htmlInfo(object.text) && { name: object.text, html: true };
     const declared = resolve(object.text, tag.getStart(ast));
     if (declared)
       return member
@@ -244,10 +281,15 @@ export function inspect(
   }
 
   function specsOf(kind: Kind, tag?: ts.JsxOpeningLikeElement) {
-    if (kind.fragment) return new Map<string, PropField>();
+    if (
+      kind.fragment ||
+      kind.drawing ||
+      (kind.html && htmlInfo(kind.name)!.still)
+    )
+      return new Map<string, PropField>();
     if (!kind.html && !kind.local && !kind.external)
       return new Map(
-        Object.entries(components[kind.name as ComponentName].props),
+        Object.entries(fieldsOf(components[kind.name as ComponentName])),
       );
     const specs = kind.declaration
       ? declaredProps(ast, kind.declaration)
@@ -286,6 +328,21 @@ export function inspect(
     return field;
   }
 
+  /** An attribute of HTML says the same with `width="24"` as with `width={24}`. */
+  function readNumber(
+    field: WireProperty,
+    spec: PropField,
+    attr?: ts.JsxAttribute,
+  ) {
+    const text = attr && literalOf(attr);
+    if (spec.kind !== "number" || typeof text !== "string") return;
+    if (field.locked === undefined || !/^\d+(\.\d+)?$/.test(text)) return;
+    if (!valid(spec, Number(text))) return;
+    field.value = Number(text);
+    delete field.locked;
+    delete field.line;
+  }
+
   const infos: Info[] = [];
   const byId = new Map<string, Info>();
   const byElement = new Map<ts.Node, Info>();
@@ -301,25 +358,29 @@ export function inspect(
     const start = node.getStart(ast);
     const { declaration: _, own, name, ...flags } = kind;
     const foreign = !!(kind.local || kind.external || kind.fragment);
-    const html = kind.html ? htmlInfo(name) : undefined;
+    const html = kind.html && !kind.drawing ? htmlInfo(name) : undefined;
     const attrs = tag?.attributes.properties ?? [];
     const spread = attrs.some((a) => ts.isJsxSpreadAttribute(a));
     const shared = sharedAt(start);
-    const fixed = !repeated && !shared;
-    const scope: LayerScope | undefined = shared
-      ? "definition"
-      : repeated
-        ? "template"
-        : undefined;
+    const fixed = !repeated && !shared && !kind.drawing;
+    const scope: LayerScope | undefined = kind.drawing
+      ? undefined
+      : shared
+        ? "definition"
+        : repeated
+          ? "template"
+          : undefined;
     const specs = specsOf(kind, tag);
     // The widest reason wins.
-    const everywhere = shared
-      ? "Shared component"
-      : spread
-        ? "Spread props"
-        : repeated
-          ? "Shared expression"
-          : undefined;
+    const everywhere = kind.drawing
+      ? "Part of a drawing"
+      : shared
+        ? "Shared component"
+        : spread
+          ? "Spread props"
+          : repeated
+            ? "Shared expression"
+            : undefined;
     /** Its own source says more about a property than the reason all of them share. */
     const lock = (field: WireProperty, byTag: boolean): WireProperty => {
       const reason = byTag || !spread ? everywhere : scope && everywhere;
@@ -333,7 +394,10 @@ export function inspect(
     };
     const fields: WireProperty[] = [];
     const content =
-      tag && !kind.fragment && (foreign || (html ? html.text : holdsText(name)))
+      tag &&
+      !kind.fragment &&
+      !kind.drawing &&
+      (foreign || (html ? html.text : holdsText(name)))
         ? contentOf(
             source,
             node,
@@ -349,15 +413,17 @@ export function inspect(
       const [attr, second] = tag ? attributesNamed(tag, key) : [];
       if (!attr && !foreign) continue;
       const field = attr ? read(key, spec, attr) : { name: key };
+      if (html) readNumber(field, spec, attr);
       const alien = foreign || (html && !Object.hasOwn(html.props, key));
       if (second) {
         field.locked = "Duplicate attribute";
         field.line = lineOf(second.getStart(ast));
       }
-      fields.push(lock({ ...(alien && spec), ...field }, true));
+      fields.push(lock({ ...(alien && brief(spec)), ...field }, true));
     }
     const label = labelOf(content?.label, fields);
     const slot = slots.get(node);
+    const held = holders.get(node);
     const children = isPair(node) ? node.children : [];
     const container =
       (!!kind.fragment ||
@@ -365,16 +431,19 @@ export function inspect(
           ? !!own?.container || children.some(isElement)
           : html
             ? html.container
-            : containers.includes(name as ComponentName))) &&
+            : kind.drawing
+              ? false
+              : containers.includes(name as ComponentName))) &&
       !attrs.some(
         (a) => ts.isJsxSpreadAttribute(a) || attributeName(a) === "children",
       );
-    const removable = !slot && !!branchOf(node);
+    const removable = !slot && !held && !!branchOf(node);
     const placed = {
+      ...(held && { prop: held.prop }),
       ...(slot && { index: slot.index }),
       ...(removable && { removable }),
     };
-    const letter = foreign ? "x" : html ? "h" : "n";
+    const letter = foreign ? "x" : kind.html ? "h" : "n";
     const id = `${letter}${count[letter]++}`;
     const layer: WireLayer = {
       id,
@@ -390,15 +459,21 @@ export function inspect(
       ...(fixed && isElement(node.parent)
         ? undefined
         : {
-            placement: shared
+            placement: kind.drawing
               ? {
-                  by: "component",
-                  reason: `Inside ${shared.name}, which is used more than once (line ${lineOf(shared.at)})`,
-                  line: lineOf(shared.at),
+                  by: "drawing",
+                  reason: "Part of a drawing",
+                  line: lineOf(start),
                 }
-              : repeated
-                ? callAround(node)
-                : placementOf(node),
+              : shared
+                ? {
+                    by: "component",
+                    reason: `Inside ${shared.name}, which is used more than once (line ${lineOf(shared.at)})`,
+                    line: lineOf(shared.at),
+                  }
+                : repeated
+                  ? callAround(node)
+                  : placementOf(node),
           }),
       container: fixed && container,
       ...(label && { label }),
@@ -406,22 +481,26 @@ export function inspect(
       ...(scope && !spread && !kind.fragment && { scope }),
       ...(repeated && { repeated }),
       ...(scope &&
-        (slot || removable || container) && {
+        (slot || held || removable || container) && {
           scoped: {
             scope,
             ...placed,
             ...(container && { container }),
-            ...(slot?.list && { list: true }),
+            ...((slot ?? held)?.list && { list: true }),
           },
         }),
       fields,
     };
-    const info = { layer, node, tag, specs, fixed, scope, slot, container };
+    const info: Info = {
+      ...{ layer, node, tag, specs, fixed, scope },
+      ...{ slot, held, container },
+    };
     infos.push(info);
     byId.set(id, info);
     byElement.set(node, info);
   }
   const slots = new Map<Element, NonNullable<Info["slot"]>>();
+  const holders = new Map<Element, NonNullable<Info["held"]>>();
   function visit(node: ts.Node, depth = 0, repeated = false) {
     if (ts.isStringLiteral(node) || ts.isTemplateLiteralToken(node))
       verbatim.push({ start: node.getStart(ast), end: node.end });
@@ -430,6 +509,11 @@ export function inspect(
         slotsOf(node).forEach((slot, index) =>
           slots.set(slot.element, { ...slot, parent: node, index }),
         );
+      if (!ts.isJsxFragment(node))
+        for (const attr of tagOf(node).attributes.properties) {
+          const held = heldBy(attr);
+          if (held) holders.set(held.element, { ...held, parent: node });
+        }
       const kind = kindOf(node);
       if (kind) add(node, kind, depth++, repeated);
     }
@@ -543,7 +627,6 @@ export function inspect(
       structure: isStructured(spec, expr) ? expr : undefined,
     };
   }
-  const stepIn = (indent: string) => (indent ? stepOf(indent) : unitOf(source));
   /** The names of Nox components that are imported as they are, and what else uses them. */
   const own = () => {
     const used = usedNames(ast);
@@ -569,7 +652,7 @@ export function inspect(
     }));
   };
   let tidied: Tidy | undefined;
-  const tidy = () => (tidied ??= tidier(ast, verbatim, width));
+  const tidy = () => (tidied ??= tidier(ast, verbatim, style));
   const apply = (node: Element, change: Change | undefined): Edited =>
     change
       ? {
@@ -622,8 +705,8 @@ export function inspect(
       changes: missing.length
         ? [
             imports.extendable
-              ? extendImport(source, imports.extendable, missing, width)
-              : createImport(ast, NOX, missing, width),
+              ? extendImport(source, imports.extendable, missing, style)
+              : createImport(ast, NOX, missing, style),
           ]
         : [],
     };
@@ -657,10 +740,10 @@ export function inspect(
         : [];
     });
     if (same)
-      return { tag, changes: [extendImport(source, same, [name], width)] };
+      return { tag, changes: [extendImport(source, same, [name], style)] };
     const module = specifierOf(project, file, item.from, all.map(moduleIn));
     const names = single ? tag : [name];
-    return { tag, changes: [createImport(ast, module, names, width)] };
+    return { tag, changes: [createImport(ast, module, names, style)] };
   }
   /** The layers directly inside an element, without those that code puts there. */
   const inside = (node: Element) =>
@@ -695,6 +778,38 @@ export function inspect(
     if (!isOpen(found, scope)) throw shared(found.layer);
     return found;
   }
+  /** What moves with an element that can leave its place, and what goes away there. */
+  function movable(id: string, scope?: LayerScope) {
+    const { slot, held, layer, tag } = open(id, scope);
+    if (!slot && !held) throw new EditError("not_child", because(layer));
+    if (!held)
+      return {
+        layer,
+        tag,
+        parent: slot!.parent as Element,
+        range: { start: slot!.start, end: slot!.end },
+        cut: removal(source, slot!),
+        braces: !isElement(slot!.node),
+        slot,
+      };
+    const owner = tagOf(held.parent as ts.JsxElement);
+    const spec = byElement.get(held.parent)?.specs.get(held.prop);
+    if (spec?.required) throw refuse("required_property");
+    const attr = owner.attributes.properties.find(
+      (a) => a.getStart(ast) === held.range.start,
+    )!;
+    return {
+      layer,
+      tag,
+      parent: held.parent,
+      range: held.value,
+      cut: attributeRemoval(owner, attr),
+      braces: false,
+      // Between tags, code needs the braces that a property has anyway.
+      code: !held.alone,
+      slot,
+    };
+  }
   /** An element that can leave its place without changing the code around it. */
   function child(id: string, scope?: LayerScope) {
     const { slot, ...found } = open(id, scope);
@@ -706,22 +821,34 @@ export function inspect(
     if (!found.container || !isOpen(found, scope)) throw notContainer();
     return found;
   }
-  /** Where a new child goes: inside a layer, or in what the screen shows. */
+  /** Where a new child goes: inside a layer, in a property of it, or in what the screen shows. */
   function placeIn(
     id: string,
-    index: number | undefined,
-    scope: LayerScope | undefined,
+    {
+      index,
+      scope,
+      slot,
+    }: { index?: number; scope?: LayerScope; slot?: string },
     names: readonly string[],
   ) {
     const inside = (node: Element, info: Info | undefined) => {
       if (!names.every((name) => fits(info, name))) throw unavailable();
-      const target = place(source, node, slotsOf(node), index);
+      const target = place(source, node, slotsOf(node), index, style);
       return {
         target,
         parent: node as Element | undefined,
         holder: info?.layer.name,
       };
     };
+    if (slot !== undefined) {
+      const { info, target } = opening(id, slot, scope);
+      if (!names.every((name) => fits(info, name, slot))) throw unavailable();
+      return {
+        target,
+        parent: info.node as Element | undefined,
+        holder: info.layer.name as string | undefined,
+      };
+    }
     if (id !== ROOT) {
       const info = container(id, scope);
       return inside(info.node, info);
@@ -755,15 +882,65 @@ export function inspect(
     };
     return { target, parent: undefined, holder: undefined };
   }
-  /** The catalog name of a layer. The name of any other component means nothing to the catalog. */
+  /** Refuses a place that cannot get anything, whatever it is. */
+  function reach(id: string, scope?: LayerScope, slot?: string) {
+    if (slot !== undefined) opening(id, slot, scope);
+    else if (id !== ROOT) container(id, scope);
+  }
+  /** The catalog name or the tag of a layer. The name of any other component means nothing to the catalog. */
   const known = (layer: WireLayer | undefined) =>
-    !layer || layer.html || layer.local || layer.external || layer.fragment
+    !layer || layer.drawing || layer.local || layer.external || layer.fragment
       ? ""
       : layer.name;
   /** Whether a layer can hold a component. A fragment holds what the layer around it does. */
-  function fits(parent: Info | undefined, name: string): boolean {
-    if (parent?.layer.fragment) return fits(aroundOf(parent), name);
-    return !nestingProblem(name, [known(parent?.layer)]);
+  function fits(
+    parent: Info | undefined,
+    name: string,
+    slot?: string,
+  ): boolean {
+    if (!slot && parent?.layer.fragment) return stays(parent, name, true);
+    // What the catalog does not know can be an icon as well as anything else.
+    if (slot && (!name || htmlInfo(name))) return true;
+    return !nestingProblem(name, [known(parent?.layer)], slot);
+  }
+  /** Whether a component can be where a layer is. `always` also where code decides that. */
+  function stays({ slot, held }: Info, name: string, always = false): boolean {
+    const parent = slot ?? held;
+    if (!parent) return !always || fits(undefined, name);
+    const around = byElement.get(parent.parent);
+    return !around && !always ? true : fits(around, name, held?.prop);
+  }
+  /** Where a property of a layer can take an element, and the change that puts it there. */
+  function opening(id: string, name: string, scope?: LayerScope) {
+    const info = open(id, scope);
+    const { tag, specs, layer } = info;
+    const spec = specs.get(name);
+    if (!tag || layer.html || !spec) throw refuse("unknown_property");
+    const [attr, second] = attributesNamed(tag, name);
+    const inside = attr && heldBy(attr);
+    if (!takesElements(spec) && !inside) throw refuse("unknown_property");
+    const spread = tag.attributes.properties.some(ts.isJsxSpreadAttribute);
+    if (spread || second) throw refuse("locked_property");
+    const value = attr && literalOf(attr);
+    const nothing =
+      !!attr &&
+      ["null", "undefined", "false"].includes(
+        expressionOf(attr)?.getText(ast) ?? "",
+      );
+    if (attr && !inside && !nothing && typeof value !== "string")
+      throw refuse("locked_property");
+    const mark = "\0";
+    const { start, end, text } = attr
+      ? {
+          start: attr.name.end,
+          end: attr.end,
+          text: `={${mark}}`,
+        }
+      : addText(source, tag, name, `${name}={${mark}}`, []);
+    const [before, after] = text.split(mark);
+    const indent = indentOf(source, start);
+    const target: Placement = { start, end, indent, before, after };
+    return { info, target, empty: !attr || nothing };
   }
   const operations = {
     set(id: string, key: string, value: AnyValue, options: Options = {}) {
@@ -775,7 +952,12 @@ export function inspect(
       );
       if (path?.length) {
         const [step] = path;
-        if (!attr && spec.kind === "style" && path.length === 1) {
+        if (
+          !attr &&
+          (spec.kind === "style" || spec.kind === "object") &&
+          path.length === 1 &&
+          typeof step === "string"
+        ) {
           const style = normal(spec, { [step]: value } as AnyValue);
           check(spec, style);
           return apply(
@@ -800,7 +982,7 @@ export function inspect(
         if (field!.value === value) return unchanged(source);
         return apply(
           node,
-          changeContent(source, node as ts.JsxElement, key, value, width),
+          changeContent(source, node as ts.JsxElement, key, value, style),
         );
       }
       if (attr && field?.value === value) return unchanged(source);
@@ -844,7 +1026,8 @@ export function inspect(
       key: string,
       change:
         | { op: "insert"; index?: number; value: AnyValue }
-        | { op: "remove"; index: number },
+        | { op: "remove"; index: number }
+        | { op: "move"; index: number; to: number },
       { path = [], scope }: Options = {},
     ): Edited {
       const { node, tag, spec, attr, structure, specs } = property(
@@ -854,8 +1037,10 @@ export function inspect(
       );
       if (!structure) {
         const takesList =
-          spec.kind === "breakpoints" || ("tracks" in spec && spec.tracks);
-        if (attr || path.length || change.op === "remove" || !takesList)
+          spec.kind === "breakpoints" ||
+          spec.kind === "list" ||
+          ("tracks" in spec && spec.tracks);
+        if (attr || path.length || change.op !== "insert" || !takesList)
           throw refuse("invalid_path");
         if (change.index)
           throw new EditError("invalid_index", "This position does not exist.");
@@ -870,6 +1055,11 @@ export function inspect(
           node,
           insertPart(source, spec, structure, path, change.index, change.value),
         );
+      if (change.op === "move")
+        return apply(
+          node,
+          movePart(source, spec, structure, path, change.index, change.to),
+        );
       const removed = removePart(source, spec, structure, path, change.index);
       if (removed || path.length) return apply(node, removed);
       if (spec.required) throw refuse("required_property");
@@ -880,12 +1070,17 @@ export function inspect(
       name: string,
       index?: number,
       scope?: LayerScope,
+      slot?: string,
     ): Edited {
       const preset = (c: ProjectComponent) =>
         c.presets?.find((p) => p.id === name);
       const own = project.components.find((c) => c.id === name || preset(c));
       if (own) {
-        const { target, parent, holder } = placeIn(id, index, scope, []);
+        const { target, parent, holder } = placeIn(
+          id,
+          { index, scope, slot },
+          [],
+        );
         if (own.parents && !own.parents.includes(holder ?? ""))
           throw unavailable();
         const { tag, changes } = namedOwn(own, parent ?? target.start);
@@ -894,17 +1089,19 @@ export function inspect(
       }
       const item = paletteItem(name);
       if (!item) {
-        if (id !== ROOT) container(id, scope);
+        reach(id, scope, slot);
         throw unavailable();
       }
-      const { target, parent } = placeIn(id, index, scope, [item.component]);
+      const { target, parent } = placeIn(id, { index, scope, slot }, [
+        item.component,
+      ]);
       const starter = item.starter ? readSnippet(item.starter) : undefined;
       const names = [item.component, ...(starter?.names ?? [])];
       const { tags, changes } = named(names, parent ?? target.start);
       let code = item.snippet(tags[0]);
       if (starter) {
         const newline = newlineOf(source);
-        const inner = target.indent + stepIn(target.indent);
+        const inner = target.indent + style.deeper(target.indent, source);
         const map = new Map(
           starter.names.map((name, i) => [name, tags[i + 1]]),
         );
@@ -928,30 +1125,51 @@ export function inspect(
       to: string,
       index?: number,
       scope?: LayerScope,
+      into?: string,
     ): Edited {
-      const { layer, slot } = child(id, scope);
-      const parent = container(to, scope);
+      const moving = movable(id, scope);
+      const { layer, slot, range } = moving;
+      const opened = into === undefined ? undefined : opening(to, into, scope);
+      const parent = opened?.info ?? container(to, scope);
       const at = parent.layer.start;
-      if (at >= slot.start && at < slot.end)
+      if (at >= range.start && at < range.end)
         throw new EditError(
           "own_descendant",
           "A layer cannot be moved into itself.",
         );
       const siblings = slotsOf(parent.node);
-      const target = place(source, parent.node, siblings, index);
-      if (parent.node === slot.parent) {
+      const target =
+        opened?.target ?? place(source, parent.node, siblings, index, style);
+      if (opened) {
+        if (moving.parent === parent.node && layer.prop === into)
+          return unchanged(source);
+        if (!opened.empty)
+          throw new EditError(
+            "occupied_slot",
+            "Something is in this place already. Remove or replace it first.",
+          );
+        if (!fits(parent, known(layer), into)) throw unavailable();
+      } else if (slot && parent.node === slot.parent) {
         const to = index ?? siblings.length;
         if (to === slot.index || to === slot.index + 1)
           return unchanged(source);
       } else if (!fits(parent, known(layer))) throw unavailable();
-      if (!isSameScope(slot.start, at))
+      if (!isSameScope(range.start, at))
         throw new EditError(
           "different_scope",
           "This layer may use values that do not exist there. Move it in the source.",
         );
+      if (opened && moving.braces) {
+        // The braces around the code become those of the property.
+        target.before = target.before.slice(0, -1);
+        target.after = target.after.slice(1);
+      } else if (!opened && moving.code) {
+        target.before += "{";
+        target.after = "}" + target.after;
+      }
       return {
-        ...relocate(source, slot, target, verbatim),
-        touched: [slot.parent.getStart(ast), at, ...startsIn(slot)],
+        ...relocate(source, range, target, verbatim, moving.cut),
+        touched: [moving.parent.getStart(ast), at, ...startsIn(range)],
       };
     },
     wrap(
@@ -982,7 +1200,6 @@ export function inspect(
         run.splice(0, 1, ...between);
       }
       const item = paletteItem(name);
-      const around = aroundOf(info);
       if (
         !item ||
         !containers.includes(item.component) ||
@@ -992,7 +1209,7 @@ export function inspect(
             !inner || !nestingProblem(known(inner.layer), [item.component])
           );
         }) ||
-        (around && !fits(around, item.component))
+        !stays(info, item.component)
       )
         throw unavailable();
       const { tags, changes } = named([item.component], node);
@@ -1026,6 +1243,7 @@ export function inspect(
               .replace(/^<\S+/, (tag) => tag + (key?.text ?? "")) + ">",
             `</${tags[0]}>`,
             verbatim,
+            style,
           ),
           ...(key ? [{ ...key, text: "" }] : []),
         ]),
@@ -1049,11 +1267,7 @@ export function inspect(
           "not_child",
           "Code expects a single element here. Change it in the source.",
         );
-      const around = aroundOf(info);
-      if (
-        around &&
-        !inside(node).every(({ layer }) => fits(around, known(layer)))
-      )
+      if (!inside(node).every(({ layer }) => stays(info, known(layer))))
         throw unavailable();
       const touched = [
         ...(direct ? [slot!.parent.getStart(ast)] : []),
@@ -1102,6 +1316,7 @@ export function inspect(
     retag(id: string, name: string, scope?: LayerScope): Edited {
       const info = open(id, scope);
       const { layer, node, tag, specs } = info;
+      if (tag && layer.html) return retagHtml(info, name);
       if (!info.container) throw notContainer();
       // The catalog cannot tell what the properties of any other component mean.
       if (!tag || !known(layer) || !containers.includes(name as ComponentName))
@@ -1113,9 +1328,8 @@ export function inspect(
         : [[], []];
       const { props } = components[next];
       const attrs = tag.attributes.properties;
-      const around = aroundOf(info);
       if (
-        (around && !fits(around, next)) ||
+        !stays(info, next) ||
         !inside(node).every((l) => !nestingProblem(known(l.layer), [next])) ||
         (!holdsText(next) &&
           children.some((n) => ts.isJsxText(n) && n.text.trim())) ||
@@ -1168,22 +1382,29 @@ export function inspect(
       text: string,
       index?: number,
       scope?: LayerScope,
+      slot?: string,
     ): Edited {
-      if (id !== ROOT) container(id, scope);
+      reach(id, scope, slot);
       const snippet = readSnippet(text);
-      const { target, parent } = placeIn(id, index, scope, snippet.roots);
+      const { target, parent } = placeIn(
+        id,
+        { index, scope, slot },
+        snippet.roots,
+      );
       const { tags, changes } = named(snippet.names, parent ?? target.start);
       const map = new Map(snippet.names.map((name, i) => [name, tags[i]]));
       const newline = newlineOf(source);
       // A component returns one element.
       const several = !parent && snippet.roots.length > 1;
       const inner = several
-        ? target.indent + stepIn(target.indent)
+        ? target.indent + style.deeper(target.indent, source)
         : target.indent;
       const print = snippet.print(map, inner, newline);
       const code = several
         ? `<>${newline}${inner}${print}${newline}${target.indent}</>`
-        : print;
+        : slot !== undefined && snippet.roots.length > 1
+          ? `<>${print}</>`
+          : print;
       return put(parent, target, code, changes);
     },
     duplicate(id: string, scope?: LayerScope): Edited {
@@ -1202,7 +1423,14 @@ export function inspect(
       return changes.length ? applyChanges(source, changes) : unchanged(source);
     },
     remove(id: string, scope?: LayerScope): Edited {
-      const { layer, node, slot } = open(id, scope);
+      const { layer, node, slot, held } = open(id, scope);
+      if (held) {
+        const { cut, parent } = movable(id, scope);
+        return {
+          ...applyChanges(source, [cut]),
+          touched: [parent.getStart(ast)],
+        };
+      }
       const branch = slot ? undefined : branchOf(node);
       if (branch) return applyChanges(source, [{ ...branch, text: "null" }]);
       if (!slot) throw new EditError("not_child", because(layer));
@@ -1212,33 +1440,65 @@ export function inspect(
       };
     },
   };
+  /** Tags that can stand in for each other have the same attributes, so all of them stay. */
+  function retagHtml(info: Info, name: string): Edited {
+    const { layer, node, tag } = info;
+    if (name === layer.name) return unchanged(source);
+    if (
+      !swapsOf(layer.name).includes(name) ||
+      !stays(info, name) ||
+      !inside(node).every((l) => !nestingProblem(known(l.layer), [name]))
+    )
+      throw unavailable();
+    const names = [
+      tag!,
+      ...(ts.isJsxElement(node) ? [node.closingElement] : []),
+    ];
+    return {
+      ...applyChanges(
+        source,
+        names.map(({ tagName }) => ({
+          start: tagName.getStart(ast),
+          end: tagName.end,
+          text: name,
+        })),
+      ),
+      renamed: layer.start,
+      touched: [layer.start],
+    };
+  }
   function removeAttribute(
     node: Element,
     tag: ts.JsxOpeningLikeElement,
     attr: ts.JsxAttribute,
   ): Edited {
+    return apply(node, attributeRemoval(tag, attr));
+  }
+  function attributeRemoval(
+    tag: ts.JsxOpeningLikeElement,
+    attr: ts.JsxAttributeLike,
+  ): Change {
     const attrs = tag.attributes.properties;
     const at = attrs.indexOf(attr);
     const range = { start: attr.getStart(ast), end: attr.end };
     const previous = at ? attrs[at - 1].end : tag.attributes.pos;
     // A comment in front of the property stays where it is.
     const commented = source.slice(previous, range.start).trim();
-    return apply(
-      node,
-      commented
-        ? removal(source, range)
-        : { start: previous, end: range.end, text: "" },
-    );
+    return commented
+      ? removal(source, range)
+      : { start: previous, end: range.end, text: "" };
   }
   return {
     source,
     /** What the engines send. */
     wire,
     /** The same with everything the catalog and the source say about it. */
-    model: expand(wire, source, { lockParts: false }),
+    model: expand(wire, source, { lockParts: false, project }),
     preview,
     broken,
     tidy,
+    /** What the settings of the project change in what was just written. */
+    restyle: (written: readonly Range[]) => style.restyle(ast, written),
     /** The imported components that nothing uses. */
     unused: () => own().flatMap((i) => (i.used ? [] : [i.name])),
     used: () => own().flatMap((i) => (i.used ? [i.name] : [])),
@@ -1247,7 +1507,7 @@ export function inspect(
       const found = own().find((i) => i.name === name && !i.used);
       if (!found) return source;
       return applyChanges(source, [
-        removeImport(source, found.specifier, width),
+        removeImport(source, found.specifier, style),
       ]).source;
     },
     operations,

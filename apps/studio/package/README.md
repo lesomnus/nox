@@ -63,7 +63,7 @@ export default defineSetup({
 
 A screen that throws because the app passes it something can be fixed in two ways:
 
-- **In Studio** — **Preview props…** in the error, or in the inspector while nothing is selected, takes JSON. The dialog lists the properties with their types. The values are kept in `preview-props.json` in the state directory, for this machine only. They win over those of the setup, and do not reach a screen with `render`.
+- **In Studio** — **Preview states…** in the error, or in the inspector while nothing is selected, takes JSON for any number of named situations, such as _Empty_, _Loading_ and _Error_. The dialog lists the properties with their types. The menu in the toolbar switches between the states, and **Compare states** shows them side by side. They are kept in `preview-states.json` in the state directory, for this machine only. Their values win over those of the setup, and over what `render` passes to `Screen`.
 - **In the setup module** — For everybody who works on the app, and for values that JSON does not have.
 
 Replace providers that load data with ones that hold an example. A session, a router and a query cache look like this:
@@ -94,7 +94,7 @@ Use `render` in place of `props` for properties that need hooks. **Preview** run
 
 ## The app's own components
 
-Studio reads the types of every component that a screen imports, with the TypeScript of the app, or with its own if that is version 7, which other programs cannot use yet. They are in Components under **This project** and have an inspector: strings, numbers, booleans and unions of strings become fields, and `children` decides whether something can be put inside. Studio makes up what is required, such as `title="Title"` or `onClose={() => {}}`. If it cannot, the component says what is missing. The first start takes some seconds in a large app. Later ones use the answer until a file changes. A component that you add while Studio runs is there after the next start.
+Studio reads the types of every component that a screen imports, with the TypeScript of the app, or with its own if that is version 7, which other programs cannot use yet. They are in Components under **This project** and have an inspector: strings, numbers, booleans and unions of strings become fields, and `children` decides whether something can be put inside. Studio makes up what is required, such as `title="Title"` or `onClose={() => {}}`. If it cannot, the component says what is missing. In a large app that takes some seconds, during which Studio is ready for everything else. The answer is kept in the state directory for the next start. While Studio runs, it follows the source files, `tsconfig.json` and the lock file: a component or a property that you add is there a moment after you save.
 
 `components` in the configuration adds what types do not tell, and components that no screen imports yet:
 
@@ -127,6 +127,16 @@ export default defineConfig({
 | `insert`   | `false` leaves it out of Components                                                           |
 | `presets`  | More entries, with a `label` and `props`, `content` or `jsx` with `<{tag}>` for the component |
 
+Properties for elements, such as `icon` or `header` with the type `ReactNode`, are rows in Layers, below the component. Insert or drag an element into one.
+
+## Tailwind
+
+If the app has Tailwind, the inspector and the handles on the canvas read and write classes on HTML elements: layout, spacing, size, color and typography. Dragging the padding of `p-4` makes it `p-6`, and a value that the theme has no name for becomes `p-[13px]`. The theme comes from `@theme` in the style sheets of the project, or from `tailwind.config.*` before version 4.
+
+- What an element has in `style` stays there. An element with a `style` and no class gets further styles there as well.
+- Classes with a variant, such as `md:p-4` or `hover:underline`, are chips that Studio leaves alone. They can still win over what the inspector says.
+- `gap-x-2` and `gap-y-2` lock the gap. A class list that code puts together is locked as a whole.
+
 ## Ask an AI agent
 
 The assistant needs one more package in the app and an API key. `npx nox-studio` then has the same assistant as in the repository of Nox:
@@ -141,8 +151,9 @@ An agent that you already use can connect instead. `npx nox-studio mcp --config`
 ## Limits
 
 - Studio shows one component of a file: the one in `export`, or else the default export, the one named like the file, or the first one.
-- Properties that are objects, arrays or functions are not in the inspector. An element that a component gets in a property other than `children` can be changed, but not added.
-- Studio does not read style sheets. A class list is text, or chips if the project uses Tailwind.
-- Layout follows `printWidth` of Prettier and the indentation of the file. Other settings, such as `jsxSingleQuote` or `singleAttributePerLine`, are not followed for new code.
+- Objects and arrays can be edited while they are literals. A function is shown as **Handled in code**, with a way to its line.
+- Studio does not read style sheets, apart from the theme of Tailwind. In a project without it, a class list is text.
+- New code follows the Prettier configuration of the project, or `.editorconfig`, except `arrowParens`, `objectWrap` and `quoteProps`. `overrides` and configurations that are not JSON need Prettier installed in the project.
+- What a component of the app renders is unknown, so Studio lets you put one anywhere in a table or a list.
 - A value that code decides is locked and names its line.
 - Lists of `screens` are read again when the menu is loaded, but new dependencies can make the page start over once.

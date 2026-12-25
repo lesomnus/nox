@@ -15,7 +15,7 @@ Version `nox-studio.v1`. The server is the only writer of the product's TSX file
 }
 ```
 
-`--port 0` picks a free port. `--allow-origin` and `--allow-host` extend the allowlists. `--own <dir>`, which can be repeated, names a directory with sources of Studio itself; `document.open` refuses its files. `--state-dir` moves the directory for the write journal. `--execution-policy` is `ask` (default), `trusted-session` or `never`; see [Running code](#running-code). `--catalog <file>` replaces the catalog of components, and `--print-width <n>` is the width of a line in the project (default 80). `--exit-with-stdin` stops the server when its parent goes away. `NOX_STUDIO_TOKEN` and `NOX_STUDIO_AGENT_TOKEN` fix the run tokens; without them every run creates new ones.
+`--port 0` picks a free port. `--allow-origin` and `--allow-host` extend the allowlists. `--own <dir>`, which can be repeated, names a directory with sources of Studio itself; `document.open` refuses its files. `--state-dir` moves the directory for the write journal. `--execution-policy` is `ask` (default), `trusted-session` or `never`; see [Running code](#running-code). `--catalog <file>` replaces the catalog of components. It can also say in `format` how the project formats its files: `default` and, by path, `files` have the settings of Prettier under their own names, such as `printWidth` and `singleQuote`. `--exit-with-stdin` stops the server when its parent goes away. `NOX_STUDIO_TOKEN` and `NOX_STUDIO_AGENT_TOKEN` fix the run tokens; without them every run creates new ones.
 
 ## Transport
 
@@ -92,6 +92,7 @@ Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `d
 | `session.open`           | `kind`: `human`, `ai` or `tool`, `label`, `idleMs`?                                                | `session`, `key`, `sessionTtlMs`                                                                                           |
 | `session.close`          | —                                                                                                  | —                                                                                                                          |
 | `state.read`             | —                                                                                                  | The state of a snapshot                                                                                                    |
+| `catalog.reload`         | —                                                                                                  | Nothing. The server reads the file of `--catalog` again. Tool sessions only.                                               |
 | `workspace.list`         | —                                                                                                  | [`files`](#files-to-open) and `truncated`                                                                                  |
 | `document.open`          | `path`                                                                                             | `document`: `id`, `path`, `revision`, `source`, `deleted` and the engine's `model`                                         |
 | `document.create`        | `path`, `source`                                                                                   | The same, for a [new file](#new-files)                                                                                     |
@@ -163,6 +164,7 @@ The first message on a stream is a snapshot. Every later message is an event.
 | `preview.reported`  | `document`, `revision`, `session`, `stage`, `diagnostics`. Empty `diagnostics` withdraw an earlier report.                                                                              |
 | `capture.requested` | `capture` (ID), `session` (who is asked), `task`, `document`, `width`, `node`                                                                                                           |
 | `history.changed`   | `history`: `entries`, `undo`, `redo`                                                                                                                                                    |
+| `catalog.changed`   | Nothing. Components have other properties now, so ask for `document.preview` again. The revision of a document can be the same.                                                         |
 | `recovery.finished` | `files`: `path`, `result`. An interrupted write was put right.                                                                                                                          |
 
 ## Files to open
@@ -251,7 +253,7 @@ The last three states are final; later requests fail with `task_closed`, whose `
 
 **Review.** With `review: true` only the approver commits. The AI session ends its work with `task.submit`, and its `note` tells the approver what it did. A submitted task waits: its leases do not expire, and they stay with it if the AI session ends. If the approver's session ends there is nobody to wait for, and the task is cancelled. The approver commits, rolls back, or reclaims the files; the AI session can also go on editing, which takes the task back and restarts the time of its leases. Submitting withdraws an open `expansion`. A task without `review` can be submitted as well.
 
-**Edits.** An edit is a design command of the catalog or a code command, with the document it is for. A batch may mix both. [CODE_API.md](crates/engine/CODE_API.md) lists the code commands.
+**Edits.** An edit is a design command of the catalog or a code command, with the document it is for. A batch may mix both. [CODE_API.md](crates/engine/CODE_API.md) lists the code commands, and `EditCommand` in `tooling/catalog/model.ts` the design commands. `insert`, `paste` and `reparent` take a `slot`, the property that gets the element, in place of an `index`; `reparent` into one that has an element fails with `occupied_slot`. A layer that is the value of a property has it as `prop`, and a part of an `<svg>` has `drawing`.
 
 ```json
 {

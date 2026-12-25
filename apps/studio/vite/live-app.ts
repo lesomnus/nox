@@ -1,0 +1,292 @@
+import { dirname, join, relative, resolve } from "node:path";
+import { Worker } from "node:worker_threads";
+import type { ViteDevServer } from "vite";
+import { noApp, usesTailwind, writeCatalog, type AppInfo } from "./app";
+import {
+  aliasesOf,
+  keepFound,
+  readFound,
+  slashes,
+  type Request,
+  type Scanned,
+} from "./components";
+import { formatFiles, isFormatFile, readFormats } from "./format";
+import { isThemeFile, readTheme, themeFiles } from "./tailwind";
+import type { Log } from "./edit-server";
+
+export type AppOptions = {
+  screen: string;
+  request: Request;
+  /** The screens there are now. */
+  screens: () => string[];
+  /** For answers that take long to find, and the catalog of the edit server. */
+  directory: string;
+  nox?: Pick<AppInfo, "catalog" | "notices">;
+};
+
+const formatsOf = (
+  { request: { root }, screen, screens }: AppOptions,
+  opened: Iterable<string>,
+) =>
+  readFormats(root, [
+    screen,
+    ...[...screens(), ...opened].map((file) => resolve(root, file)),
+  ]);
+
+/** Saves come in groups, and a search is not free. */
+const QUIET_MS = 250;
+const SETTINGS = /(^|\/)(tsconfig[^/]*|package)\.json$/;
+
+/**
+ * What Studio knows about the app, and goes on to learn. The types of a large app take many
+ * seconds to read, so that happens in a thread of its own, and Studio starts without them or with
+ * those of the last time.
+ */
+export class LiveApp {
+  private worker: Worker | undefined;
+  private requests = new Map<
+    number,
+    { resolve(scanned: Scanned): void; reject(error: Error): void }
+  >();
+  private count = 0;
+  private files: string[] = [];
+  private watched = new Set<string>();
+  /** Screens that somebody opened without the menu. */
+  private opened = new Set<string>();
+  private wanted = false;
+  private moved = false;
+  private running = false;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private lastTook = 0;
+  private closed = false;
+  private stop = () => {};
+  private tell: (info: AppInfo) => Promise<void> = async () => {};
+  private log: Log = { info: () => {}, error: () => {} };
+
+  private constructor(
+    private options: AppOptions,
+    public info: AppInfo,
+  ) {}
+
+  static async open(options: AppOptions) {
+    const { request, directory, nox, screen } = options;
+    const [kept, tailwind, format, utilities] = await Promise.all([
+      readFound(directory, request),
+      usesTailwind(request.root),
+      formatsOf(options, []),
+      readTheme(request.root),
+    ]);
+    const { root, viteAlias } = request;
+    const app = new LiveApp(options, {
+      project: kept?.found.project ?? {
+        components: [],
+        aliases: aliasesOf(root, viteAlias),
+      },
+      screenProps: kept?.found.screenProps ?? {},
+      catalog: nox?.catalog,
+      tailwind,
+      utilities: tailwind ? utilities : undefined,
+      format,
+      notices: [...(nox?.notices ?? []), ...(kept?.found.notices ?? [])],
+      ...(!kept?.fresh && { reading: true }),
+    });
+    app.files = kept?.files ?? [];
+    app.wanted = !kept?.fresh;
+    await writeCatalog(app.info, directory);
+    return app;
+  }
+
+  /** What the edit server reads at its start and with `catalog.reload`. */
+  get catalog() {
+    return join(this.options.directory, "catalog.json");
+  }
+
+  /** Follows the files. `tell` gets everything that is new, after the catalog was written. */
+  follow(
+    { watcher }: Pick<ViteDevServer, "watcher">,
+    log: Log,
+    tell: (info: AppInfo) => Promise<void>,
+  ) {
+    this.log = log;
+    this.tell = tell;
+    const heard = (event: string, given: string) => {
+      const file = slashes(given);
+      if (/\/node_modules\/(?!\.package-lock\.json$)/.test(file)) return;
+      const added = event === "add" || event === "unlink";
+      if (!added && event !== "change") return;
+      if (isFormatFile(file) || (added && /\.[jt]sx$/.test(file)))
+        void this.reformat();
+      if (this.info.tailwind && isThemeFile(file)) void this.retheme();
+      // What Studio serves of itself changes only while somebody works on it.
+      if (relative(this.options.request.root, given).startsWith("..")) return;
+      if (added ? !/\.[cm]?[jt]sx?$/.test(file) : !this.watched.has(file))
+        return;
+      this.moved ||= added || SETTINGS.test(file);
+      this.ask();
+    };
+    watcher.on("all", heard);
+    this.stop = () => void watcher.off("all", heard);
+    const watch = () => {
+      const { root } = this.options.request;
+      const own = [
+        "package.json",
+        "tsconfig.json",
+        "node_modules/.package-lock.json",
+      ].map((name) => join(root, name));
+      const files = [
+        ...own,
+        ...formatFiles(root),
+        ...(this.info.tailwind ? themeFiles(root) : []),
+        ...this.files,
+      ].map(slashes);
+      const fresh = files.filter((file) => !this.watched.has(file));
+      for (const file of fresh) this.watched.add(file);
+      // A directory tells about new files as well, but the root may hold much else.
+      const places = fresh.map((file) =>
+        dirname(file) === slashes(root) || file.includes("/node_modules/")
+          ? file
+          : dirname(file),
+      );
+      if (places.length) watcher.add([...new Set(places)]);
+    };
+    this.watch = watch;
+    watch();
+    if (this.wanted) this.ask(0);
+  }
+  private watch = () => {};
+
+  /** Reads what a screen imports that is not in the menu. */
+  include(screen: string) {
+    if (this.opened.has(screen) || this.options.screens().includes(screen))
+      return;
+    this.opened.add(screen);
+    void this.reformat();
+    this.ask(0);
+  }
+
+  async close() {
+    this.closed = true;
+    clearTimeout(this.timer);
+    this.stop();
+    await this.worker?.terminate();
+  }
+
+  private ask(after = Math.min(5000, Math.max(QUIET_MS, this.lastTook))) {
+    this.wanted = true;
+    clearTimeout(this.timer);
+    // Reading may take a while on a large app, so it does not follow every save on its heels.
+    this.timer = setTimeout(() => void this.read(), after);
+  }
+
+  /** Reads the settings of the formatter again, which takes no thread. */
+  private async reformat() {
+    const format = await formatsOf(this.options, this.opened);
+    if (this.closed) return;
+    await this.replace({ ...this.info, format }).catch((e: Error) =>
+      this.log.error(e.message),
+    );
+  }
+
+  private async retheme() {
+    const utilities = await readTheme(this.options.request.root);
+    if (this.closed) return;
+    await this.replace({ ...this.info, utilities }).catch((e: Error) =>
+      this.log.error(e.message),
+    );
+  }
+
+  private async read() {
+    if (this.running || this.closed || !this.wanted) return;
+    this.running = true;
+    this.wanted = false;
+    const { moved } = this;
+    this.moved = false;
+    const { request, directory, nox } = this.options;
+    const now: Request = {
+      ...request,
+      screens: [...new Set([...this.options.screens(), ...this.opened])],
+    };
+    const started = Date.now();
+    // The settings can change while this waits.
+    const rest = () => {
+      const { reading: _, ...others } = this.info;
+      return others;
+    };
+    let next: AppInfo;
+    try {
+      const scanned = await this.scan(now, moved);
+      if (this.closed) return;
+      const { project, screenProps, notices } = scanned.found;
+      next = {
+        ...rest(),
+        project,
+        screenProps,
+        notices: [...(nox?.notices ?? []), ...notices],
+      };
+      this.files = scanned.files;
+      this.watch();
+      // A file may have changed meanwhile, and then the next answer is the one to keep.
+      if (!this.wanted) await keepFound(directory, now, scanned);
+    } catch (e) {
+      if (this.closed) return;
+      const problem = `Studio could not read the types of the app's components: ${(e as Error).message}`;
+      const before = rest();
+      next = {
+        ...before,
+        notices: [...new Set([...before.notices, problem])],
+      };
+    } finally {
+      this.lastTook = Date.now() - started;
+      this.running = false;
+    }
+    await this.replace(next).catch((e: Error) => this.log.error(e.message));
+    if (this.wanted) this.ask();
+  }
+
+  private async replace(next: AppInfo) {
+    const before = this.info;
+    if (JSON.stringify(next) === JSON.stringify(before)) return;
+    this.info = next;
+    for (const notice of next.notices)
+      if (!before.notices.includes(notice)) this.log.info(notice);
+    const { components } = next.project;
+    if (before.reading && components.length)
+      this.log.info(
+        `Read the types of ${components.length} components in ${(this.lastTook / 1000).toFixed(1)} s.`,
+      );
+    await writeCatalog(next, this.options.directory);
+    await this.tell(next);
+  }
+
+  private scan(request: Request, moved: boolean) {
+    const id = ++this.count;
+    this.worker ??= this.start();
+    this.worker.postMessage({ id, request, moved });
+    return new Promise<Scanned>((resolve, reject) =>
+      this.requests.set(id, { resolve, reject }),
+    );
+  }
+
+  private start() {
+    const worker = new Worker(new URL("./scan-worker.mjs", import.meta.url), {
+      workerData: { root: resolve(this.options.request.root) },
+    });
+    worker.unref();
+    worker.on("message", ({ id, scanned, error }) => {
+      const request = this.requests.get(id);
+      this.requests.delete(id);
+      if (error === undefined) request?.resolve(scanned);
+      else request?.reject(new Error(error));
+    });
+    const end = (error: Error) => {
+      if (this.worker === worker) this.worker = undefined;
+      for (const { reject } of this.requests.values()) reject(error);
+      this.requests.clear();
+    };
+    worker.on("error", end);
+    worker.on("exit", () => end(new Error("The thread ended.")));
+    return worker;
+  }
+}
+/** For the examples of this repository, which have no app around them. */
+export const infoOf = (app: LiveApp | undefined) => app?.info ?? noApp;

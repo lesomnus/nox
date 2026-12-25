@@ -30,10 +30,27 @@ pub fn nested(value: &Value) -> String {
             format!("[{}]", items.join(", "))
         }
         Value::Record(Members(members)) => {
-            let member = |(name, value): &(String, Value)| format!("{name}: {}", nested(value));
+            let member =
+                |(own, value): &(String, Value)| format!("{}: {}", name(own), nested(value));
             let members: Vec<String> = members.iter().map(member).collect();
+            if members.is_empty() {
+                return "{}".into();
+            }
             format!("{{ {} }}", members.join(", "))
         }
+    }
+}
+
+/// The name of a member of an object.
+pub fn name(name: &str) -> String {
+    let is_word = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '$');
+    if name.chars().all(is_word)
+        && !name.starts_with(|c: char| c.is_ascii_digit())
+        && !name.is_empty()
+    {
+        name.into()
+    } else {
+        string(name, None)
     }
 }
 
@@ -46,7 +63,7 @@ fn number(value: f64) -> String {
 
 /// The quotes around a string that Prettier picks: the usual ones, unless the others need fewer
 /// escapes.
-fn quote_for(value: &str, usual: char) -> char {
+pub fn quote_for(value: &str, usual: char) -> char {
     let other = if usual == '"' { '\'' } else { '"' };
     let count = |quote: char| value.matches(quote).count();
     if count(usual) > count(other) {

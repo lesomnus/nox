@@ -1,4 +1,5 @@
 import {
+  fillSlots,
   type Layer,
   type Model,
   type WireLayer,
@@ -22,9 +23,13 @@ const equal = (a: unknown, b: unknown): boolean => {
 };
 
 const LIMIT = 60;
-type Known = { wire: WireModel; model: Model };
+/** `plain` does not say yet which layers are the values of properties. */
+type Known = { wire: WireModel; plain: Model; model: Model };
 const known = new Map<string, Known>();
 let latest: Known | undefined;
+
+/** Makes every model again, because the same source means more now. */
+export const forgetModels = () => known.clear();
 
 /** A layer with every part that is the same as before taken from there. */
 function share(layer: Layer, before: Layer | undefined): Layer {
@@ -49,6 +54,7 @@ const alike = (a: WireLayer, b: WireLayer | undefined) =>
   a.external === b.external &&
   a.fragment === b.fragment &&
   a.html === b.html &&
+  a.drawing === b.drawing &&
   equal(a.fields, b.fields);
 
 /**
@@ -62,8 +68,19 @@ export function modelOf(wire: WireModel, source: string): Model {
   // A version that cannot be shown yet has no layers.
   if (found?.wire.layers.length === wire.layers.length)
     return (latest = found).model;
-  const model = make(wire, source, latest);
-  latest = { wire, model };
+  const plain = make(wire, source, latest);
+  const layers = fillSlots(plain.layers).map((layer, i) =>
+    layer === plain.layers[i] ? layer : share(layer, latest?.model.layers[i]),
+  );
+  const same = layers.every((layer, i) => layer === latest?.model.layers[i]);
+  const model = {
+    ...plain,
+    layers:
+      same && latest && layers.length === latest.model.layers.length
+        ? latest.model.layers
+        : layers,
+  };
+  latest = { wire, plain, model };
   known.delete(key);
   known.set(key, latest);
   if (known.size > LIMIT) known.delete(known.keys().next().value!);
@@ -87,13 +104,13 @@ function make(wire: WireModel, source: string, last: Known | undefined): Model {
   let made = 0;
   const layers = wire.layers.map((layer, i): Layer => {
     const place = places[i];
-    if (place < 0) return share(fresh.layers[made++], last.model.layers[i]);
-    const before = last.model.layers[place];
+    if (place < 0) return share(fresh.layers[made++], last.plain.layers[i]);
+    const before = last.plain.layers[place];
     const opening = source.slice(layer.start, layer.openingEnd);
     const next = { ...layer, opening, fields: before.fields };
     return equal(next, before) ? before : next;
   });
   const same =
-    !by && layers.every((layer, i) => layer === last.model.layers[i]);
-  return { ...fresh, layers: same ? last.model.layers : layers };
+    !by && layers.every((layer, i) => layer === last.plain.layers[i]);
+  return { ...fresh, layers: same ? last.plain.layers : layers };
 }

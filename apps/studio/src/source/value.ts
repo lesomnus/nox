@@ -81,6 +81,24 @@ export const inNumbers = (field: PropField, value: AnyValue): AnyValue => {
   return digits === undefined ? value : Number(digits);
 };
 
+/** What the types of the app say about a number. A file that has another one still shows it. */
+export function outside(field: PropField | Property, value: AnyValue) {
+  if (typeof value !== "number") return;
+  if (field.kind !== "number" && field.kind !== "space") return;
+  const { allowed, limits: { min, max } = {} } = field;
+  if (allowed && !allowed.includes(value))
+    return `Use ${allowed.join(" or ")}.`;
+  if (
+    (min === undefined || value >= min) &&
+    (max === undefined || value <= max)
+  )
+    return;
+  if (min === undefined) return `Use a number up to ${max}.`;
+  return max === undefined
+    ? `Use a number from ${min}.`
+    : `Use a number from ${min} to ${max}.`;
+}
+
 /** Why a property does not take a value, for the person who typed it. */
 export function problem(
   field: PropField | Property,
@@ -89,6 +107,8 @@ export function problem(
   | { code: "invalid_css" | "invalid_value" | "out_of_range"; message: string }
   | undefined {
   const syntax = syntaxOf(field);
+  const message = outside(field, value);
+  if (message) return { code: "invalid_value", message };
   if (valid(field, value))
     return isTooLarge(field, value)
       ? {

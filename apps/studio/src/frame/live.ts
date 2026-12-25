@@ -1,4 +1,4 @@
-import { applyOverlay, selectorOf } from "../client/overlay";
+import { applyOverlay, inlineStyle, selectorOf } from "../client/overlay";
 import { evaluatedModel } from "../client/screen";
 import { boxOf, forgetLook } from "./measure";
 import type { Box, Plan } from "./protocol";
@@ -85,7 +85,8 @@ export const canDraw = ({ commands, carried }: Position) =>
   !carried?.strays &&
   commands.every((c) =>
     c.type === "set"
-      ? !c.path && typeof c.value !== "object" && c.name !== "style"
+      ? typeof c.value !== "object" &&
+        (c.name === "style" ? c.path?.length === 1 : !c.path)
       : // A copy lies below the element that moves on.
         c.type === "move" || c.type === "duplicate",
   );
@@ -110,7 +111,11 @@ export function drawLive(plan: Position, moved: boolean): Box | undefined {
     const nodes = nodesOf(command.id);
     if (!nodes.length) continue;
     const { id, name, value } = command;
-    for (const [property, css] of stylesOf(nodes[0], layers, id, name, value))
+    const own =
+      name === "style"
+        ? inlineStyle(String(command.path![0]), value)
+        : stylesOf(nodes[0], layers, id, name, value);
+    for (const [property, css] of own)
       for (const node of nodes) give(node, property, css);
   }
   const wanted = JSON.stringify(order);

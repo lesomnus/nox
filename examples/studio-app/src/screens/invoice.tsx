@@ -2,7 +2,7 @@ import { Stack, Text } from '@lesomnus/nox'
 
 type Line = { name: string; price: number }
 
-/** Throws without its data, which only the app has. Studio takes it from "Preview props". */
+/** Throws without its data, which only the app has. Studio takes it from "Preview states". */
 export default function Invoice({
 	invoice,
 	note,

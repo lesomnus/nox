@@ -1,6 +1,9 @@
 import type { Layer, NodeCommand } from "../../../../tooling/catalog";
 import { copyCommands, moveCommands } from "../state/arrange";
 import { shift } from "../state/shift";
+import { appInfo } from "../state/app";
+import { isUtility } from "../state/html";
+import { stepsOf, utilityFor } from "../state/tailwind";
 import { fits, fitsRoot, homeless, refusal, ROOT } from "../state/nesting";
 import {
   areLoose,
@@ -274,15 +277,16 @@ function space(press: Press, layer: Layer, region: Region, click: () => void) {
   const drag = dragProps(layer.id);
   const value = valueNow(layer, name);
   const start = toPixels(value, "space");
-  const token = isToken(value, "space");
+  // An element of HTML does not know the tokens. Its scale is the one of the classes.
+  const token = !layer.html && isToken(value, "space");
   const elsewhere = spacingElsewhere(
     layer.id,
     "gap" in region ? "gap" : "padding",
   );
-  const tokens = tokensOf("space").map((name) => ({
-    name,
-    px: toPixels(name, "space"),
-  }));
+  const theme = isUtility(layer, name) ? appInfo().utilities : undefined;
+  const tokens = theme
+    ? stepsOf(theme)
+    : tokensOf("space").map((name) => ({ name, px: toPixels(name, "space") }));
   const horizontal =
     "gap" in region
       ? region.gap === "x"
@@ -300,16 +304,18 @@ function space(press: Press, layer: Layer, region: Region, click: () => void) {
       if (!free)
         px =
           nearest([...tokens, ...elsewhere], (s) => s.px - px, 1.5)?.px ?? px;
-      const named = !free && (token || event.shiftKey);
+      const named = !free && !layer.html && (token || event.shiftKey);
       const value = named ? nearestToken(px, "space") : px;
       const shown = named ? toPixels(value, "space") : px;
       const near = tokens.find((t) => t.px === px);
       dragging({ kind: "value", part });
       setHint({
         label:
-          near && !named && !free
+          near && !named && !free && !layer.html
             ? `${px} · Shift for ${near.name}`
-            : describe(value),
+            : near && theme
+              ? `${px} · ${utilityFor(name, px, theme)}`
+              : describe(value),
         equal: elsewhere.find((s) => s.px === shown)?.rects,
       });
       drag.update({ [name]: value });

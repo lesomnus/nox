@@ -27,6 +27,7 @@ import { useWindowWidth } from "../panels/width";
 import { useDisconnected } from "./connection";
 import { FrameWidth, presets, toggleCompare } from "./frame-width";
 import { ScreenMenu } from "./screen-menu";
+import { StateMenu, useStateGroup } from "./state-menu";
 import { ThemeMenu, useThemeGroups } from "./theme-menu";
 import { mod } from "./shortcuts";
 import "./toolbar.css";
@@ -88,7 +89,8 @@ function ZoomMenu() {
 /** What has no room in the toolbar of a narrow window. */
 function MoreMenu({ widths }: { widths: boolean }) {
   const width = useStudio((s) => s.frameWidth);
-  const several = useStudio((s) => s.frames.length > 1);
+  const several = useStudio((s) => s.frames.length > 1 && !s.frameStates);
+  const states = useStateGroup();
   const themes = useThemeGroups();
   return (
     <ActionMenu
@@ -114,6 +116,7 @@ function MoreMenu({ widths }: { widths: boolean }) {
               },
             ]
           : []),
+        ...(states ? [states] : []),
         {
           label: "Studio",
           items: [
@@ -189,6 +192,7 @@ export function Toolbar() {
       actions={
         <>
           {width >= 980 && <FrameWidth plain={!roomy} />}
+          {width >= 980 && <StateMenu />}
           <span className="divide" />
           <ZoomMenu />
           <span className="divide" />

@@ -436,13 +436,13 @@
   height: 16px;
   font-size: 10px;
 }
-.props-dialog p {
+.states-dialog p {
   margin: 0 0 10px;
   color: var(--ui-muted);
   font-size: 12px;
   line-height: 18px;
 }
-.props-dialog ul {
+.states-dialog ul {
   max-height: 120px;
   margin: 0 0 8px;
   padding: 0;
@@ -450,10 +450,10 @@
   list-style: none;
   color: var(--ui-muted);
 }
-.props-dialog code {
+.states-dialog code {
   font: 11px/18px var(--ui-font-mono);
 }
-.props-dialog textarea {
+.states-dialog textarea {
   box-sizing: border-box;
   width: 100%;
   min-height: 160px;
@@ -465,9 +465,47 @@
   font: 12px/18px var(--ui-font-mono);
   resize: vertical;
 }
-.props-dialog p[role="alert"] {
+.states-dialog p[role="alert"] {
   margin: 8px 0 0;
   color: var(--ui-action-error-color);
+}
+.states-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.states-list button,
+.states-name button {
+  min-height: 28px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.states-list [aria-pressed="true"] {
+  border-color: var(--studio-accent, var(--ui-focus));
+  background: var(--ui-shade-16);
+  font-weight: 600;
+}
+.states-name {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.states-name input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid var(--studio-line-strong);
+  border-radius: 6px;
+  background: var(--ui-shade-16);
+  color: inherit;
+  font: 12px/18px var(--ui-font-sans);
+}
+.preview-state span {
+  overflow: hidden;
+  max-width: 110px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .problem-actions {
   display: flex;

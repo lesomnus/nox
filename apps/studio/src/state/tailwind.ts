@@ -1,0 +1,397 @@
+import type { Value } from "../../../../tooling/catalog";
+
+/** What the utilities of a project stand for. Lengths are pixels. */
+export type TailwindTheme = {
+  /** In front of every utility: `tw:` since version 4, `tw-` before. */
+  prefix?: string;
+  /** One step of a scale without an end, as in `p-13`. */
+  step?: number;
+  spacing: Readonly<Record<string, number>>;
+  /** Names for widths alone, such as `md` in `max-w-md`. */
+  sizes: Readonly<Record<string, number>>;
+  /** Those names are for `max-w` and nothing else. */
+  sizesForMax?: boolean;
+  colors: Readonly<Record<string, string>>;
+  text: Readonly<Record<string, number>>;
+  weights: Readonly<Record<string, number>>;
+  /** `DEFAULT` is the one without a name. */
+  radius: Readonly<Record<string, number>>;
+};
+type Values = Readonly<Record<string, Value | undefined>>;
+
+const sides = ["Top", "Right", "Bottom", "Left"] as const;
+/** The styles that a utility such as `px` sets, from the least to the most specific. */
+const spaced: Record<string, readonly string[]> = {
+  p: ["padding"],
+  px: ["paddingLeft", "paddingRight"],
+  py: ["paddingTop", "paddingBottom"],
+  m: ["margin"],
+  mx: ["marginLeft", "marginRight"],
+  my: ["marginTop", "marginBottom"],
+  ...Object.fromEntries(
+    sides.flatMap((side) => [
+      ["p" + side[0].toLowerCase(), ["padding" + side]],
+      ["m" + side[0].toLowerCase(), ["margin" + side]],
+    ]),
+  ),
+  gap: ["gap"],
+  size: ["width", "height"],
+  w: ["width"],
+  h: ["height"],
+  "min-w": ["minWidth"],
+  "max-w": ["maxWidth"],
+  "min-h": ["minHeight"],
+  "max-h": ["maxHeight"],
+  inset: ["top", "right", "bottom", "left"],
+  "inset-x": ["left", "right"],
+  "inset-y": ["top", "bottom"],
+  top: ["top"],
+  right: ["right"],
+  bottom: ["bottom"],
+  left: ["left"],
+};
+const utilityOf = new Map(
+  Object.entries(spaced).flatMap(([name, props]) =>
+    props.length === 1 ? [[props[0], name]] : [],
+  ),
+);
+const signed = /^(m|inset|top|right|bottom|left)/;
+const sized = /^(size|w|h|(min|max)-[wh])$/;
+const sizes: Record<string, string> = {
+  full: "100%",
+  auto: "auto",
+  fit: "fit-content",
+  min: "min-content",
+  max: "max-content",
+};
+
+/** The words of a style, with the first one for a value that has several. */
+const words: Record<string, Record<string, string>> = {
+  display: Object.fromEntries([
+    ...["block", "flex", "grid", "inline", "inline-block", "inline-flex"].map(
+      (name) => [name, name],
+    ),
+    ["hidden", "none"],
+  ]),
+  flexDirection: {
+    "flex-row": "row",
+    "flex-col": "column",
+    "flex-row-reverse": "row-reverse",
+    "flex-col-reverse": "column-reverse",
+  },
+  flexWrap: { "flex-wrap": "wrap", "flex-nowrap": "nowrap" },
+  alignItems: {
+    "items-start": "start",
+    "items-center": "center",
+    "items-end": "end",
+    "items-baseline": "baseline",
+    "items-stretch": "stretch",
+  },
+  justifyContent: {
+    "justify-start": "start",
+    "justify-center": "center",
+    "justify-end": "end",
+    "justify-between": "space-between",
+    "justify-around": "space-around",
+    "justify-evenly": "space-evenly",
+  },
+  textAlign: Object.fromEntries(
+    ["left", "center", "right", "justify", "start", "end"].map((name) => [
+      "text-" + name,
+      name,
+    ]),
+  ),
+  position: Object.fromEntries(
+    ["static", "relative", "absolute", "fixed", "sticky"].map((n) => [n, n]),
+  ),
+};
+const wordOf = new Map(
+  Object.entries(words).flatMap(([prop, all]) =>
+    Object.entries(all).map(([name, value]) => [name, [prop, value]] as const),
+  ),
+);
+const colored: Record<string, string> = {
+  text: "color",
+  bg: "backgroundColor",
+};
+/** The styles that classes can say. */
+export const utilityProps: ReadonlySet<string> = new Set([
+  ...Object.keys(words),
+  ...utilityOf.keys(),
+  ...Object.values(colored),
+  ...["fontSize", "fontWeight", "borderRadius", "opacity"],
+]);
+
+/** The names of widths that a utility takes. */
+const sizesFor = (utility: string, theme: TailwindTheme) =>
+  !sized.test(utility) || (theme.sizesForMax && utility !== "max-w")
+    ? {}
+    : theme.sizes;
+
+const own = <T>(map: Readonly<Record<string, T>>, name: string) =>
+  Object.hasOwn(map, name) ? map[name] : undefined;
+const keyOf = <T>(map: Readonly<Record<string, T>>, value: T) =>
+  Object.keys(map).find((name) => map[name] === value);
+
+const inBrackets = (text: string) => /^\[(.+)\]$/.exec(text)?.[1];
+/** `[13px]` as the number 13, and other lengths as they are. */
+function lengthIn(text: string): Value | undefined {
+  const given = inBrackets(text)?.replaceAll("_", " ");
+  if (!given || /^(--|var\(|theme\()/.test(given)) return;
+  const pixels = /^(-?[\d.]+)px$/.exec(given);
+  if (pixels) return Number(pixels[1]);
+  return given === "0" ? 0 : given;
+}
+function stepsIn(theme: TailwindTheme, name: string) {
+  const known = own(theme.spacing, name);
+  if (known !== undefined) return known;
+  if (theme.step === undefined || !/^\d+(\.(25|5|75))?$/.test(name)) return;
+  return Number(name) * theme.step;
+}
+
+type Meaning = { styles: Record<string, Value>; rank: number };
+/** What one utility does, if this module knows it. A variant says it for some cases only. */
+function meaningOf(utility: string, theme: TailwindTheme): Meaning | undefined {
+  const word = wordOf.get(utility);
+  if (word) return { styles: { [word[0]]: word[1] }, rank: 0 };
+  const negative = utility.startsWith("-");
+  const text = negative ? utility.slice(1) : utility;
+  // The longest name first, because `min-w` is no `min`.
+  const at = [...text.matchAll(/-/g)].map(({ index }) => index).reverse();
+  for (const index of at) {
+    const name = text.slice(0, index);
+    const rest = text.slice(index + 1);
+    const props = own(spaced, name);
+    if (props) {
+      if (negative && !signed.test(name)) return;
+      const fraction = /^(\d+)\/(\d+)$/.exec(rest);
+      const value =
+        stepsIn(theme, rest) ??
+        (rest === "px" ? 1 : undefined) ??
+        own(sizesFor(name, theme), rest) ??
+        (sized.test(name) || (signed.test(name) && rest === "auto")
+          ? own(sizes, rest)
+          : undefined) ??
+        (fraction
+          ? `${+((Number(fraction[1]) / Number(fraction[2])) * 100).toFixed(4)}%`
+          : lengthIn(rest));
+      if (value === undefined || (negative && typeof value !== "number"))
+        return;
+      const amount = negative && value ? -(value as number) : value;
+      return {
+        styles: Object.fromEntries(props.map((prop) => [prop, amount])),
+        // One side wins over an axis, and that over all of them.
+        rank: 4 - props.length,
+      };
+    }
+    const color = own(colored, name);
+    if (color) {
+      const size = own(theme.text, rest);
+      if (name === "text" && size !== undefined)
+        return { styles: { fontSize: size }, rank: 0 };
+      if (own(theme.colors, rest) !== undefined)
+        return { styles: { [color]: rest }, rank: 0 };
+      const given = lengthIn(rest);
+      if (given === undefined) return;
+      const isLength =
+        typeof given === "number" || /^[\d.]+[a-z%]+$/.test(given as string);
+      if (isLength && name === "bg") return;
+      return { styles: { [isLength ? "fontSize" : color]: given }, rank: 0 };
+    }
+    if (name === "font") {
+      const value = own(theme.weights, rest) ?? Number(inBrackets(rest));
+      return value ? { styles: { fontWeight: value }, rank: 0 } : undefined;
+    }
+    if (name === "rounded") {
+      const value =
+        own(theme.radius, rest) ??
+        { none: 0, full: 9999 }[rest] ??
+        lengthIn(rest);
+      return value === undefined
+        ? undefined
+        : { styles: { borderRadius: value }, rank: 0 };
+    }
+    if (name === "opacity") {
+      const value = /^\d+$/.test(rest)
+        ? Number(rest) / 100
+        : Number(inBrackets(rest));
+      return Number.isNaN(value)
+        ? undefined
+        : { styles: { opacity: value }, rank: 0 };
+    }
+  }
+  const plain = own(theme.radius, "DEFAULT");
+  if (utility === "rounded" && plain !== undefined)
+    return { styles: { borderRadius: plain }, rank: 0 };
+}
+
+export const splitClasses = (text: string) => text.split(/\s+/).filter(Boolean);
+/** The part after the prefix, or undefined for a class with a variant or of another origin. */
+function utilityIn(name: string, { prefix = "" }: TailwindTheme) {
+  // The sign goes before the prefix of version 3.
+  const sign = prefix.endsWith("-") && name.startsWith("-") ? "-" : "";
+  const rest = name.slice(sign.length);
+  if (!rest.startsWith(prefix)) return;
+  const utility = sign + rest.slice(prefix.length);
+  return isVariant(utility) || /^!|!$/.test(utility) ? undefined : utility;
+}
+/** Whether a class counts only in some cases, such as `md:p-4` or `hover:underline`. */
+export const isVariant = (name: string, prefix = "") => {
+  const plain =
+    prefix && name.startsWith(prefix) ? name.slice(prefix.length) : name;
+  return plain.replace(/\[[^\]]*\]/g, "").includes(":");
+};
+
+export type Uses = Map<string, { value: Value; utility: string }>;
+/** What the classes of an element say about its style, whatever the width or the state is. */
+export function readUtilities(
+  classes: readonly string[],
+  theme: TailwindTheme,
+): Uses {
+  const found = classes.flatMap((name) => {
+    const utility = utilityIn(name, theme);
+    const meaning = utility && meaningOf(utility, theme);
+    return meaning ? [{ name, ...meaning }] : [];
+  });
+  const uses: Uses = new Map();
+  for (const { name, styles } of found.sort((a, b) => a.rank - b.rank))
+    for (const [prop, value] of Object.entries(styles))
+      uses.set(prop, { value, utility: name });
+  return uses;
+}
+/** The classes that say something about a style which this module does not read. */
+export function unreadable(classes: readonly string[], prop: string) {
+  if (prop !== "gap") return;
+  const found = classes.filter((name) => /^(\w+[-:])?gap-[xy]-/.test(name));
+  return found.length ? found.join(" ") : undefined;
+}
+
+const bracketed = (value: Value) =>
+  `[${typeof value === "number" ? `${value}px` : String(value).trim().replace(/\s+/g, "_")}]`;
+
+/** The utility for a value: the one of the theme, or else one with the value in brackets. */
+export function utilityFor(prop: string, value: Value, theme: TailwindTheme) {
+  const add = (utility: string) => {
+    const { prefix = "" } = theme;
+    return utility.startsWith("-") && prefix.endsWith("-")
+      ? `-${prefix}${utility.slice(1)}`
+      : prefix + utility;
+  };
+  if (Object.hasOwn(words, prop)) {
+    const wanted = String(value).replace(/^flex-(start|end)$/, "$1");
+    const word = keyOf(words[prop], wanted);
+    return word && add(word);
+  }
+  const spacing = utilityOf.get(prop);
+  if (spacing) {
+    const minus = typeof value === "number" && value < 0 ? "-" : "";
+    const size = minus ? -(value as number) : value;
+    const steps = typeof size === "number" && theme.step && size / theme.step;
+    const known =
+      typeof size === "number"
+        ? (keyOf(theme.spacing, size) ??
+          (steps !== undefined &&
+          steps !== false &&
+          Number.isInteger(steps < 4 ? steps * 2 : steps)
+            ? String(steps)
+            : undefined) ??
+          keyOf(sizesFor(spacing, theme), size))
+        : sized.test(spacing) || size === "auto"
+          ? keyOf(sizes, String(size))
+          : undefined;
+    return add(`${minus}${spacing}-${known ?? bracketed(size)}`);
+  }
+  if (prop === "color" || prop === "backgroundColor") {
+    const name = prop === "color" ? "text" : "bg";
+    const text = String(value);
+    const known =
+      own(theme.colors, text) === undefined ? keyOf(theme.colors, text) : text;
+    return add(`${name}-${known ?? bracketed(text)}`);
+  }
+  const scales: Record<string, [string, TailwindTheme["text"]]> = {
+    fontSize: ["text", theme.text],
+    fontWeight: ["font", theme.weights],
+    borderRadius: ["rounded", { none: 0, full: 9999, ...theme.radius }],
+  };
+  const [name, scale] = scales[prop] ?? [];
+  if (name && scale) {
+    const words: Record<string, number> = { normal: 400, bold: 700 };
+    const amount =
+      prop === "fontWeight" ? (words[value as string] ?? value) : value;
+    const known = keyOf(scale, amount as number);
+    if (known === "DEFAULT") return add(name);
+    if (known) return add(`${name}-${known}`);
+    return add(
+      `${name}-${prop === "fontWeight" ? `[${amount}]` : bracketed(amount)}`,
+    );
+  }
+  if (prop === "opacity") {
+    const percent = Math.round(Number(value) * 1e4) / 100;
+    return add(
+      Number.isInteger(theme.step ? percent : percent / 5)
+        ? `opacity-${percent}`
+        : `opacity-[${value}]`,
+    );
+  }
+}
+
+/**
+ * The class list with other values. A utility for the same style is replaced where it is. One that
+ * also sets another side stays as it is if the new one wins over it, and is taken apart otherwise.
+ */
+export function writeUtilities(
+  classes: readonly string[],
+  values: Values,
+  theme: TailwindTheme,
+): string[] {
+  let next = [...classes];
+  for (const [prop, value] of Object.entries(values)) {
+    const wanted =
+      value === undefined ? undefined : utilityFor(prop, value, theme);
+    if (value !== undefined && !wanted) continue;
+    let placed = false;
+    next = next.flatMap((name) => {
+      const utility = utilityIn(name, theme);
+      const styles = utility && meaningOf(utility, theme)?.styles;
+      if (!styles || !Object.hasOwn(styles, prop)) return [name];
+      const others = Object.entries(styles).filter(([other]) => other !== prop);
+      if (others.length) {
+        if (wanted) return [name];
+        return others.flatMap(
+          ([other, amount]) => utilityFor(other, amount, theme) ?? [],
+        );
+      }
+      if (!wanted || placed) return [];
+      placed = true;
+      return [wanted];
+    });
+    if (wanted && !placed) next.push(wanted);
+  }
+  return next;
+}
+
+/** The lengths to snap to. */
+export function stepsOf(theme: TailwindTheme) {
+  const { step } = theme;
+  const named = Object.entries(theme.spacing);
+  const counted = step
+    ? [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5]
+        .concat(Array.from({ length: 93 }, (_, i) => i + 4))
+        .map((n): [string, number] => [String(n), n * step])
+    : [];
+  return [...counted, ...named].map(([name, px]) => ({ name, px }));
+}
+/** The styles that come from some of the classes, with the CSS of the colors. */
+export function stylesOf(
+  classes: readonly string[],
+  theme: TailwindTheme,
+  counts: (name: string) => boolean,
+): Record<string, Value> {
+  return Object.fromEntries(
+    [...readUtilities(classes, theme)].flatMap(([prop, { value, utility }]) =>
+      counts(utility)
+        ? [[prop, own(theme.colors, String(value)) ?? value]]
+        : [],
+    ),
+  );
+}

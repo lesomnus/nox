@@ -1,7 +1,10 @@
 import {
+  createContext,
   memo,
+  useContext,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -28,7 +31,7 @@ import {
 } from "../canvas/preview";
 import { showCode } from "../code/reveal";
 import { Glyph } from "../icons";
-import { problem, valid } from "../source/value";
+import { outside, problem, valid } from "../source/value";
 import {
   consentTo,
   dragProps,
@@ -48,6 +51,8 @@ import { calculate } from "./math";
 import { BreakpointsField, TracksField } from "./responsive";
 import { isMixed } from "./merge";
 import { labelOf, spokenName } from "./sections";
+import { SlotField, UseElement } from "./slot-field";
+import { FunctionField, ListField, ObjectField } from "./structure";
 
 export type FieldProps = { layer: Layer; field: Property };
 
@@ -68,6 +73,9 @@ const sameField = (a: Shown, b: Shown) =>
   (!a.field.locked ||
     (a.layer.line === b.layer.line && a.layer.opening === b.layer.opening));
 
+/** What the types of the app say about a property, for the row that shows it. */
+const About = createContext<Pick<Property, "description" | "deprecated">>({});
+
 export function Row({
   label,
   htmlFor,
@@ -82,20 +90,36 @@ export function Row({
   onReset?: (() => void) | false;
   children: ReactNode;
 }) {
-  return (
-    <div className="field">
+  const { description, deprecated } = useContext(About);
+  const [helps, setHelps] = useState(false);
+  const helpId = useId();
+  const row = (
+    <div className="field" data-deprecated={!!deprecated || undefined}>
       <div className="field-label">
         {htmlFor ? (
           <label
             htmlFor={htmlFor}
             data-scrub={!!onPointerDown}
-            title={onPointerDown && "Drag to change"}
+            title={description ?? (onPointerDown && "Drag to change")}
             onPointerDown={onPointerDown}
           >
             {label}
           </label>
         ) : (
-          <span>{label}</span>
+          <span title={description}>{label}</span>
+        )}
+        {(description || deprecated) && (
+          <button
+            type="button"
+            className="field-help"
+            data-nox-focus-ring=""
+            aria-label={`About ${label}`}
+            aria-expanded={helps}
+            aria-controls={helpId}
+            onClick={() => setHelps(!helps)}
+          >
+            ?
+          </button>
         )}
         {onReset && (
           <button
@@ -111,6 +135,20 @@ export function Row({
       </div>
       <div className="field-control">{children}</div>
     </div>
+  );
+  if (!description && !deprecated) return row;
+  return (
+    <>
+      {row}
+      <div id={helpId} className="field-about" hidden={!helps && !deprecated}>
+        {deprecated && (
+          <p>
+            <strong>Deprecated.</strong> {deprecated === true ? "" : deprecated}
+          </p>
+        )}
+        {helps && description && <p>{description}</p>}
+      </div>
+    </>
   );
 }
 export const reset = (layer: Layer, field: Property) =>
@@ -292,6 +330,9 @@ export function TextField({ layer, field }: FieldProps) {
           if (draft !== undefined) void save(draft);
         }}
       />
+      {field.slot && !isMixed(field) && (
+        <UseElement layer={layer} field={field} />
+      )}
     </Row>
   );
 }
@@ -321,6 +362,32 @@ export function ChoiceField({ layer, field }: FieldProps) {
           ) : undefined,
         }))}
         choose={(value) => setProps(layer.id, { [field.name]: value })}
+      />
+    </Row>
+  );
+}
+
+/** One of a few numbers. */
+function AllowedField({ layer, field }: FieldProps) {
+  if (field.kind !== "number" && field.kind !== "space") return null;
+  const value = field.value ?? field.default;
+  const mixed = isMixed(field);
+  const own = mixed || value === undefined ? "" : String(value);
+  const numbers = (field.allowed ?? []).map(String);
+  const options = [...numbers, ...(field.keywords ?? [])];
+  return (
+    <Row label={labelOf(field.name)} onReset={reset(layer, field)}>
+      <ValueMenu
+        label={spokenName(field.name)}
+        value={own}
+        display={mixed ? "Mixed" : own || "Auto"}
+        muted={field.value === undefined}
+        options={options.map((value) => ({ value, label: value }))}
+        choose={(value) =>
+          setProps(layer.id, {
+            [field.name]: numbers.includes(value) ? Number(value) : value,
+          })
+        }
       />
     </Row>
   );
@@ -401,7 +468,12 @@ export const NumberField = memo(function NumberField({
   const measured = size === "mixed" ? undefined : size;
   const { name, value, tokens } = field;
   const least = "min" in field ? field.min : undefined;
-  const min = field.signed ? -Infinity : (least ?? 0);
+  const limits = "limits" in field ? field.limits : undefined;
+  const min = Math.max(
+    field.signed ? -Infinity : (least ?? 0),
+    limits?.min ?? -Infinity,
+  );
+  const max = limits?.max ?? Infinity;
   const integer = least !== undefined;
   const ratio = field.unit === "ratio";
   const small = ratio && !integer && name !== "wheelSmoothing" ? 0.1 : 1;
@@ -436,16 +508,22 @@ export const NumberField = memo(function NumberField({
       const tidied = integer
         ? Math.round(result)
         : Number(result.toFixed(ratio ? 4 : 2));
-      return valid(field, tidied) ? tidied : undefined;
+      return valid(field, tidied) && !outside(field, tidied)
+        ? tidied
+        : undefined;
     }
     const number = Number(typed);
     const next = typed !== "" && Number.isFinite(number) ? number : typed;
-    return typed !== "" && valid(field, next) ? next : undefined;
+    return typed !== "" && valid(field, next) && !outside(field, next)
+      ? next
+      : undefined;
   };
   /** Why `parse` refuses a text. */
   const objection = (text: string) => {
     const typed = text.trim();
     const number = calculate(typed) ?? Number(typed);
+    const limit = outside(field, number);
+    if (limit) return limit;
     if (Number.isFinite(number))
       return number < min
         ? min > 0
@@ -473,7 +551,7 @@ export const NumberField = memo(function NumberField({
     );
   };
   const round = (number: number) =>
-    Math.max(min, Math.round(number / small) * small);
+    Math.min(max, Math.max(min, Math.round(number / small) * small));
   const tidy = (number: number) => Number(number.toFixed(2));
   const change = (text: string) => {
     start(text);
@@ -678,9 +756,25 @@ const describeToken = (name: string, kind: Property["tokens"]) => {
 };
 
 export const Field = memo(function Field(props: Omit<Shown, "prefix">) {
+  const { description, deprecated } = props.field;
+  const about = useMemo(
+    () => ({ description, deprecated }),
+    [description, deprecated],
+  );
+  return (
+    <About value={about}>
+      <Control {...props} />
+    </About>
+  );
+}, sameField);
+function Control(props: Omit<Shown, "prefix">) {
   const { field } = props;
+  if (field.kind === "function") return <FunctionField {...props} />;
   if (field.locked) return <LockedField {...props} />;
+  if (field.kind === "slot" || field.filled) return <SlotField {...props} />;
   if (field.kind === "breakpoints") return <BreakpointsField {...props} />;
+  if (field.kind === "object") return <ObjectField {...props} />;
+  if (field.kind === "list") return <ListField {...props} />;
   if (field.parts) return <TracksField {...props} />;
   if (hasClasses(props)) return <ClassesField {...props} />;
   if (field.name === "content") return <ContentField {...props} />;
@@ -695,9 +789,13 @@ export const Field = memo(function Field(props: Omit<Shown, "prefix">) {
       return <ColorField {...props} />;
     case "number":
     case "space":
-      return <NumberField {...props} />;
+      return field.allowed ? (
+        <AllowedField {...props} />
+      ) : (
+        <NumberField {...props} />
+      );
   }
-}, sameField);
+}
 
 /** Forget a half-typed value when another element is selected. */
 export function usePreviewCleanup() {

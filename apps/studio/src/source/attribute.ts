@@ -44,7 +44,15 @@ export function addAttribute(
   value: AnyValue,
   order: readonly string[],
 ): Change {
-  const text = printNew(name, value);
+  return addText(source, tag, name, printNew(name, value), order);
+}
+export function addText(
+  source: string,
+  tag: ts.JsxOpeningLikeElement,
+  name: string,
+  text: string,
+  order: readonly string[],
+): Change {
   const attrs = tag.attributes.properties;
   if (!attrs.length) {
     const at = tag.attributes.end;

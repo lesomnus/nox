@@ -1,5 +1,6 @@
 use crate::parse::{Element, Range};
 use crate::print::{is_blank, is_space};
+use crate::style::Style;
 
 #[derive(Debug)]
 pub struct Change {
@@ -83,13 +84,19 @@ impl Edited {
         }
     }
 
-    /// Moves an element to a place outside itself, following the indentation there.
-    pub fn relocate(source: &str, range: Range, target: &Placement, verbatim: &[Range]) -> Self {
+    /// Moves an element to a place outside itself, following the indentation there. `cut` is what
+    /// goes away at the old place.
+    pub fn relocate(
+        source: &str,
+        range: Range,
+        target: &Placement,
+        verbatim: &[Range],
+        cut: Change,
+    ) -> Self {
         let inner = reindent(source, range, &target.indent, verbatim);
         let mut text = apply(source, &inner);
         let tail = source.len() - range.end;
         text = slice(&text, range.start, text.len() - tail).into();
-        let cut = removal(source, range);
         let shift = if cut.range.start < target.range.start {
             cut.range.len()
         } else {
@@ -146,6 +153,25 @@ impl Edited {
             Relocation::Subtrees(_) => return 0,
         };
         changes.iter().map(|c| c.range.len() + c.text.len()).sum()
+    }
+
+    /// Where the new source has text that an edit wrote.
+    pub fn written(&self) -> Vec<Range> {
+        let Relocation::Changes(changes) = &self.relocation else {
+            return Vec::new();
+        };
+        let (mut added, mut removed) = (0, 0);
+        let mut written = Vec::new();
+        for change in changes {
+            let start = change.range.start + added - removed;
+            let end = start + change.text.len();
+            if start < end {
+                written.push(Range { start, end });
+            }
+            added += change.text.len();
+            removed += change.range.len();
+        }
+        written
     }
 
     pub fn touching(mut self, touched: Vec<usize>) -> Self {
@@ -247,7 +273,7 @@ pub struct Placement {
     pub range: Range,
     pub indent: String,
     pub before: String,
-    after: String,
+    pub after: String,
 }
 
 impl Placement {
@@ -263,7 +289,13 @@ impl Placement {
 
     /// `children` are the elements and the braces around code that count as one. Without `index`,
     /// the element becomes the last one.
-    pub fn new(source: &str, parent: &Element, children: &[Range], index: Option<usize>) -> Self {
+    pub fn new(
+        source: &str,
+        parent: &Element,
+        children: &[Range],
+        index: Option<usize>,
+        style: &Style,
+    ) -> Self {
         let newline = newline(source);
         let Some(closing) = parent.closing else {
             // `<Stack />` gets a closing tag.
@@ -274,7 +306,7 @@ impl Placement {
                     .trim_end_matches(is_space)
                     .len();
             let indent = indent_of(source, outer.start);
-            let inner = format!("{indent}{}", step(indent));
+            let inner = format!("{indent}{}", style.step(indent));
             let tag = parent.name.of(source);
             // The tag of a line comment has a line of its own.
             let open = if slice(source, start, slash).contains('\n') {
@@ -317,7 +349,7 @@ impl Placement {
                 };
             }
             // Open up an empty element that has its line to itself.
-            let inner = format!("{indent}{}", step(indent));
+            let inner = format!("{indent}{}", style.step(indent));
             return Self {
                 range,
                 before: format!("{newline}{inner}"),
@@ -339,7 +371,7 @@ impl Placement {
             .filter(|last| starts_line(source, last.start))
             .map(|last| indent_of(source, last.start))
             .filter(|sibling| sibling.len() > indent.len() && sibling.starts_with(indent));
-        let inner = sibling.map_or_else(|| format!("{indent}{}", step(indent)), Into::into);
+        let inner = sibling.map_or_else(|| format!("{indent}{}", style.step(indent)), Into::into);
         Self {
             range,
             before: inner[indent.len()..].into(),
@@ -443,6 +475,7 @@ pub fn surround(
     open: &str,
     close: &str,
     verbatim: &[Range],
+    style: &Style,
 ) -> Vec<Change> {
     if !is_block(source, range) {
         return vec![
@@ -452,7 +485,7 @@ pub fn surround(
     }
     let newline = newline(source);
     let indent = indent_of(source, range.start);
-    let inner = format!("{indent}{}", step(indent));
+    let inner = format!("{indent}{}", style.step(indent));
     let mut changes = vec![Change::insert(
         range.start,
         format!("{open}{newline}{inner}"),
