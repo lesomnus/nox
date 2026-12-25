@@ -102,14 +102,14 @@ div 202 333.2 572 53.6 s0
       span 258 350.2 35 18 s25
 div 976 360 0 0 s5
 
-# components-filechip--inline-text (system font, sizes are not compared)
+# components-filechip--inline-text
 div 202 315 572 90 s26
   div 218 347 540 26 s1
     p 218 347 540 26 s27
-      a 263.3 347 112.7 26 s28
-        span 265.3 349 108.7 22 s29
-        span 291.3 350 79.7 19 s30
-          code 291.3 350 79.7 19 s31
+      a 263 347 114 26 s28
+        span 265 349 110 22 s29
+        span 291 351 81 18 s30
+          code 291 351 81 18 s31
 div 976 360 0 0 s5
 
 # components-filechip--text-layout

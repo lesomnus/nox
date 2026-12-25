@@ -15,11 +15,11 @@ s13 padding-top: 2px; padding-right: 2px; padding-bottom: 2px; padding-left: 2px
 s14 color: rgb(237, 237, 237); font-family: monospace; font-size: 14px; line-height: 19.6px
 s15 display: block; color: rgb(237, 237, 237); font-family: monospace; font-size: 14px; line-height: 19.6px; text-overflow: ellipsis; text-wrap: nowrap; overflow-x: hidden; overflow-y: hidden
 
-# components-suggestiongrid--candidates (system font, sizes are not compared)
+# components-suggestiongrid--candidates
 div 202 225.5 572 269 s0
   div 218 241.5 540 237 s1
     div 218 241.5 600 237 s2
-      input 218 241.5 179 21 s3
+      input 218 241.5 155 21 s3
       div 218 262.5 600 216 s4
         div 0 0 0 0 s5
           button 220 264.5 146 32 s6
@@ -77,18 +77,18 @@ div 202 225.5 572 269 s0
             span 676 450.7 134 19.6 s9
 div 976 360 0 0 s11
 
-# components-suggestiongrid--empty (system font, sizes are not compared)
+# components-suggestiongrid--empty
 div 202 319.7 572 80.6 s12
   div 218 335.7 540 48.6 s1
     div 218 335.7 600 48.6 s2
-      input 218 335.7 179 21 s3
+      input 218 335.7 155 21 s3
       div 218 356.7 600 27.6 s4
         div 220 358.7 596 23.6 s13
           div 222 360.7 592 19.6 s14
             span 222 360.7 592 19.6 s15
 div 976 360 0 0 s11
 
-# components-suggestiongrid--radial (system font, sizes are not compared)
+# components-suggestiongrid--radial
 div 202 225.5 572 269 s0
   div 218 241.5 540 237 s1
     div 218 241.5 600 237 s2
@@ -147,5 +147,5 @@ div 202 225.5 572 269 s0
             span 526 429.7 134 19.6 s9
           button 670 423.5 146 32 s8
             span 676 429.7 134 19.6 s9
-      input 218 457.5 179 21 s3
+      input 218 457.5 155 21 s3
 div 976 360 0 0 s11
