@@ -9,7 +9,11 @@
     "wrapped": "import * as React from \"react\";\nimport { Button } from \"@lesomnus/nox\";\n\nconst Icon = () => <Button>i</Button>;\n\nconst Menu = React.memo(function Menu() {\n  const ref = React.useRef(null);\n  React.useEffect(() => {\n    ref.current?.focus();\n  }, []);\n  React.useEffect(() => {});\n  const close = React.useCallback(() => {}, []);\n  return <Button ref={ref} onClick={close}>Close</Button>;\n});\n\nexport default Menu;\n",
     "imports": "import React, { useState, type FC } from \"react\";\nimport {\n  Stack,\n  Text as Label,\n  Button,\n} from \"@lesomnus/nox\";\nimport type { Row } from './row';\nimport './style.css'\n\nexport const View: FC<Row> = () => {\n  const [on] = useState(true);\n  return <Stack>{on}</Stack>;\n};\n",
     "crlf": "import { Stack, Text } from \"@lesomnus/nox\";\r\nimport { useState } from \"react\";\r\nimport type { Holder } from \"./holder\";\r\n\r\nconst LIMIT = 3;\r\n\r\nexport function ProfileCard({ holder }: { holder: Holder }) {\r\n  const label = holder.name; // shown first\r\n  const rename = () => {\r\n    save(label);\r\n  };\r\n\r\n  return (\r\n    <Stack gap={8}>\r\n      <Text>{label}</Text>\r\n      <Text onClick={rename}>Rename</Text>\r\n    </Stack>\r\n  );\r\n}\r\n\r\n// The other card must not change.\r\nexport function OtherCard() {\r\n  const rename = () => {};\r\n  return <Stack onClick={rename}>Other</Stack>;\r\n}\r\n\r\nfunction save(name: string) {\r\n  if (name.length > LIMIT) console.log(name);\r\n}\r\n",
-    "bom": "﻿import { Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n"
+    "bom": "﻿import { Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
+    "controls": "import { Button, Dialog, Stack, Switch, Text } from \"@lesomnus/nox\";\n\nexport default function Settings() {\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Digest\" checked={false} onChange={() => {}} />\n      <Button type=\"button\">Details</Button>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+    "connected": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nexport function Page({ save }: { save: () => void }) {\n  const [on, setOn] = useState(false);\n  const [open, setOpen] = useState(false);\n  return (\n    <Stack>\n      <Switch label=\"On\" checked={on} onChange={setOn} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Button onClick={save}>Save</Button>\n      <Button\n        type=\"button\"\n        onClick={() => {}}\n      >\n        Idle\n      </Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n    </Stack>\n  );\n}\n",
+    "shapes": "import { Stack, Switch } from \"@lesomnus/nox\";\n\nexport const Arrow = () => <Switch label=\"A\" checked={false} onChange={() => {}} />;\n\nexport function List({ all }: { all: string[] }) {\n  return (\n    <Stack>\n      {all.map((name) => (\n        <Switch key={name} label={name} checked={false} onChange={() => {}} />\n      ))}\n    </Stack>\n  );\n}\n\nconst row = <Switch label=\"B\" checked={false} onChange={() => {}} />;\n\nexport class Old {\n  render() {\n    return <Switch label=\"C\" checked={false} onChange={() => {}} />;\n  }\n}\n",
+    "tabs": "import * as React from 'react'\nimport { Switch } from '@lesomnus/nox'\n\nexport function A() {\n\tconst id = React.useId()\n\treturn <Switch label='A' checked={false} onChange={(_) => {}} />\n}\n"
   },
   "scopes": {
     "file": {
@@ -4020,7 +4024,11 @@
       "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Text>A</Text></Stack>;\n",
       "scope": "file",
       "commands": [
-        { "type": "move", "id": "n1", "to": "n2" },
+        {
+          "type": "move",
+          "id": "n1",
+          "to": "n2"
+        },
         {
           "type": "set_attribute",
           "id": "n1",
@@ -4031,7 +4039,12 @@
       "expect": {
         "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Text hidden={true}>A</Text></Stack>;\n",
         "summary": {
-          "symbolsChanged": [{ "name": "default.jsx", "change": "modified" }],
+          "symbolsChanged": [
+            {
+              "name": "default.jsx",
+              "change": "modified"
+            }
+          ],
           "jsxNodesChanged": 1,
           "bytesChanged": 14
         }
@@ -4237,6 +4250,646 @@
       ],
       "expect": {
         "error": "too_complex"
+      }
+    },
+    {
+      "name": "connect: a switch gets a state",
+      "source": "controls",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n1",
+          "name": "digest",
+          "init": "false",
+          "value": "checked",
+          "event": "onChange"
+        }
+      ],
+      "expect": {
+        "output": "import { Button, Dialog, Stack, Switch, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\n\nexport default function Settings() {\n  const [digest, setDigest] = useState(false);\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Digest\" checked={digest} onChange={setDigest} />\n      <Button type=\"button\">Details</Button>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Settings.digest",
+              "change": "added"
+            },
+            {
+              "name": "Settings.jsx",
+              "change": "modified"
+            }
+          ],
+          "importsAdded": [
+            {
+              "module": "react",
+              "name": "useState",
+              "local": "useState"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 109
+        }
+      }
+    },
+    {
+      "name": "connect: a dialog that closes itself",
+      "source": "controls",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n3",
+          "name": "open",
+          "init": "false",
+          "value": "open",
+          "event": "onClose",
+          "sets": "false"
+        }
+      ],
+      "expect": {
+        "output": "import { Button, Dialog, Stack, Switch, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\n\nexport default function Settings() {\n  const [open, setOpen] = useState(false);\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Digest\" checked={false} onChange={() => {}} />\n      <Button type=\"button\">Details</Button>\n      <Dialog open={open} onClose={() => setOpen(false)}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Settings.open",
+              "change": "added"
+            },
+            {
+              "name": "Settings.jsx",
+              "change": "modified"
+            }
+          ],
+          "importsAdded": [
+            {
+              "module": "react",
+              "name": "useState",
+              "local": "useState"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 102
+        }
+      }
+    },
+    {
+      "name": "connect: a button opens a dialog that has no state yet",
+      "source": "controls",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n3",
+          "name": "open",
+          "init": "false",
+          "value": "open",
+          "event": "onClose",
+          "sets": "false"
+        },
+        {
+          "type": "connect_event",
+          "id": "n2",
+          "event": "onClick",
+          "state": "open",
+          "to": "on"
+        }
+      ],
+      "expect": {
+        "output": "import { Button, Dialog, Stack, Switch, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\n\nexport default function Settings() {\n  const [open, setOpen] = useState(false);\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Digest\" checked={false} onChange={() => {}} />\n      <Button type=\"button\" onClick={() => setOpen(true)}>Details</Button>\n      <Dialog open={open} onClose={() => setOpen(false)}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Settings.open",
+              "change": "added"
+            },
+            {
+              "name": "Settings.jsx",
+              "change": "modified"
+            }
+          ],
+          "importsAdded": [
+            {
+              "module": "react",
+              "name": "useState",
+              "local": "useState"
+            }
+          ],
+          "jsxNodesChanged": 2,
+          "bytesChanged": 132
+        }
+      }
+    },
+    {
+      "name": "connect: a button toggles a state",
+      "source": "connected",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "n4",
+          "event": "onClick",
+          "state": "on",
+          "to": "toggle"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nexport function Page({ save }: { save: () => void }) {\n  const [on, setOn] = useState(false);\n  const [open, setOpen] = useState(false);\n  return (\n    <Stack>\n      <Switch label=\"On\" checked={on} onChange={setOn} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Button onClick={save}>Save</Button>\n      <Button\n        type=\"button\"\n        onClick={() => setOn((value) => !value)}\n      >\n        Idle\n      </Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Page.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 26
+        }
+      }
+    },
+    {
+      "name": "connect: another state than before",
+      "source": "connected",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "n2",
+          "event": "onClick",
+          "state": "on",
+          "to": "off"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nexport function Page({ save }: { save: () => void }) {\n  const [on, setOn] = useState(false);\n  const [open, setOpen] = useState(false);\n  return (\n    <Stack>\n      <Switch label=\"On\" checked={on} onChange={setOn} />\n      <Button onClick={() => setOn(false)}>Open</Button>\n      <Button onClick={save}>Save</Button>\n      <Button\n        type=\"button\"\n        onClick={() => {}}\n      >\n        Idle\n      </Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Page.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 13
+        }
+      }
+    },
+    {
+      "name": "connect: nothing any more",
+      "source": "connected",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "n2",
+          "event": "onClick"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nexport function Page({ save }: { save: () => void }) {\n  const [on, setOn] = useState(false);\n  const [open, setOpen] = useState(false);\n  return (\n    <Stack>\n      <Switch label=\"On\" checked={on} onChange={setOn} />\n      <Button>Open</Button>\n      <Button onClick={save}>Save</Button>\n      <Button\n        type=\"button\"\n        onClick={() => {}}\n      >\n        Idle\n      </Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Page.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 30
+        }
+      }
+    },
+    {
+      "name": "connect: an empty handler of several lines goes away",
+      "source": "connected",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "n4",
+          "event": "onClick"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nexport function Page({ save }: { save: () => void }) {\n  const [on, setOn] = useState(false);\n  const [open, setOpen] = useState(false);\n  return (\n    <Stack>\n      <Switch label=\"On\" checked={on} onChange={setOn} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Button onClick={save}>Save</Button>\n      <Button\n        type=\"button\"\n      >\n        Idle\n      </Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Page.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 27
+        }
+      }
+    },
+    {
+      "name": "connect: a button goes to a page",
+      "source": "controls",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "n2",
+          "event": "onClick",
+          "href": "/orders?a=\"1\"&b=2"
+        }
+      ],
+      "expect": {
+        "output": "import { Button, Dialog, Stack, Switch, Text } from \"@lesomnus/nox\";\n\nexport default function Settings() {\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Digest\" checked={false} onChange={() => {}} />\n      <Button type=\"button\" onClick={() => window.location.assign(\"/orders?a=\\\"1\\\"&b=2\")}>Details</Button>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Settings.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 62
+        }
+      }
+    },
+    {
+      "name": "connect: a page after another",
+      "source": "connected",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "n2",
+          "event": "onClick",
+          "href": "/a"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nexport function Page({ save }: { save: () => void }) {\n  const [on, setOn] = useState(false);\n  const [open, setOpen] = useState(false);\n  return (\n    <Stack>\n      <Switch label=\"On\" checked={on} onChange={setOn} />\n      <Button onClick={() => window.location.assign(\"/a\")}>Open</Button>\n      <Button onClick={save}>Save</Button>\n      <Button\n        type=\"button\"\n        onClick={() => {}}\n      >\n        Idle\n      </Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Page.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 39
+        }
+      }
+    },
+    {
+      "name": "connect: refuses an address that is code",
+      "source": "controls",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "n2",
+          "event": "onClick",
+          "href": "JavaScript:alert(1)"
+        }
+      ],
+      "expect": {
+        "error": "unsupported_target"
+      }
+    },
+    {
+      "name": "connect: refuses an address with a space",
+      "source": "controls",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "n2",
+          "event": "onClick",
+          "href": "/a b"
+        }
+      ],
+      "expect": {
+        "error": "unsupported_target"
+      }
+    },
+    {
+      "name": "connect: refuses an address and a state",
+      "source": "connected",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "n2",
+          "event": "onClick",
+          "state": "open",
+          "to": "on",
+          "href": "/a"
+        }
+      ],
+      "expect": {
+        "error": "unsupported_target"
+      }
+    },
+    {
+      "name": "connect: a button that has no handler to lose",
+      "source": "controls",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "n2",
+          "event": "onClick"
+        }
+      ],
+      "expect": {
+        "output": "import { Button, Dialog, Stack, Switch, Text } from \"@lesomnus/nox\";\n\nexport default function Settings() {\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Digest\" checked={false} onChange={() => {}} />\n      <Button type=\"button\">Details</Button>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+        "summary": {}
+      }
+    },
+    {
+      "name": "connect: a namespace of React and tabs",
+      "source": "tabs",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n0",
+          "name": "a",
+          "init": "false",
+          "value": "checked",
+          "event": "onChange"
+        }
+      ],
+      "expect": {
+        "output": "import * as React from 'react'\nimport { Switch } from '@lesomnus/nox'\n\nexport function A() {\n\tconst [a, setA] = React.useState(false)\n\tconst id = React.useId()\n\treturn <Switch label='A' checked={a} onChange={setA} />\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "A.a",
+              "change": "added"
+            },
+            {
+              "name": "A.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 60
+        }
+      }
+    },
+    {
+      "name": "connect: refuses what is connected",
+      "source": "connected",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n1",
+          "name": "digest",
+          "init": "false",
+          "value": "checked",
+          "event": "onChange"
+        }
+      ],
+      "expect": {
+        "error": "unsupported_target"
+      }
+    },
+    {
+      "name": "connect: refuses a handler of the app",
+      "source": "connected",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "n3",
+          "event": "onClick",
+          "state": "open",
+          "to": "on"
+        }
+      ],
+      "expect": {
+        "error": "unsupported_target"
+      }
+    },
+    {
+      "name": "connect: refuses a state that does not exist",
+      "source": "connected",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "n4",
+          "event": "onClick",
+          "state": "missing",
+          "to": "on"
+        }
+      ],
+      "expect": {
+        "error": "unknown_symbol"
+      }
+    },
+    {
+      "name": "connect: refuses a prop in place of a state",
+      "source": "connected",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "n4",
+          "event": "onClick",
+          "state": "save",
+          "to": "on"
+        }
+      ],
+      "expect": {
+        "error": "unknown_symbol"
+      }
+    },
+    {
+      "name": "connect: refuses half of an instruction",
+      "source": "connected",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "n4",
+          "event": "onClick",
+          "state": "open"
+        }
+      ],
+      "expect": {
+        "error": "unsupported_target"
+      }
+    },
+    {
+      "name": "connect: refuses a taken name",
+      "source": "connected",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "n4",
+          "event": "onClick"
+        },
+        {
+          "type": "connect_state",
+          "id": "n5",
+          "name": "on",
+          "init": "false",
+          "value": "modal",
+          "event": "onClosed"
+        }
+      ],
+      "expect": {
+        "error": "name_conflict",
+        "index": 1
+      }
+    },
+    {
+      "name": "connect: refuses a name that is none",
+      "source": "controls",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n1",
+          "name": "my switch",
+          "init": "false",
+          "value": "checked",
+          "event": "onChange"
+        }
+      ],
+      "expect": {
+        "error": "invalid_name"
+      }
+    },
+    {
+      "name": "connect: refuses an arrow function without a body",
+      "source": "shapes",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n0",
+          "name": "digest",
+          "init": "false",
+          "value": "checked",
+          "event": "onChange"
+        }
+      ],
+      "expect": {
+        "error": "unsupported_target"
+      }
+    },
+    {
+      "name": "connect: refuses a list",
+      "source": "shapes",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n2",
+          "name": "digest",
+          "init": "false",
+          "value": "checked",
+          "event": "onChange"
+        }
+      ],
+      "expect": {
+        "error": "unsupported_target"
+      }
+    },
+    {
+      "name": "connect: refuses an element outside of a component",
+      "source": "shapes",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n3",
+          "name": "digest",
+          "init": "false",
+          "value": "checked",
+          "event": "onChange"
+        }
+      ],
+      "expect": {
+        "error": "unsupported_target"
+      }
+    },
+    {
+      "name": "connect: refuses a class",
+      "source": "shapes",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n4",
+          "name": "digest",
+          "init": "false",
+          "value": "checked",
+          "event": "onChange"
+        }
+      ],
+      "expect": {
+        "error": "unsupported_target"
+      }
+    },
+    {
+      "name": "connect: needs permission for logic",
+      "source": "controls",
+      "scope": "nothing",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n1",
+          "name": "digest",
+          "init": "false",
+          "value": "checked",
+          "event": "onChange"
+        }
+      ],
+      "expect": {
+        "error": "import_denied"
+      }
+    },
+    {
+      "name": "connect: needs permission for the import",
+      "source": "import { Switch } from \"@lesomnus/nox\";\nexport function ProfileCard() {\n  return <Switch label=\"A\" checked={false} onChange={() => {}} />;\n}\n",
+      "scope": "handler",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n0",
+          "name": "digest",
+          "init": "false",
+          "value": "checked",
+          "event": "onChange"
+        }
+      ],
+      "expect": {
+        "error": "import_denied"
+      }
+    },
+    {
+      "name": "connect: attribute: removes one",
+      "source": "connected",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "remove_attribute",
+          "id": "n3",
+          "name": "onClick"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nexport function Page({ save }: { save: () => void }) {\n  const [on, setOn] = useState(false);\n  const [open, setOpen] = useState(false);\n  return (\n    <Stack>\n      <Switch label=\"On\" checked={on} onChange={setOn} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Button>Save</Button>\n      <Button\n        type=\"button\"\n        onClick={() => {}}\n      >\n        Idle\n      </Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Page.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 15
+        }
       }
     }
   ]

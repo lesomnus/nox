@@ -5,15 +5,23 @@ import {
   type NodeCommand,
   type ScreenNode,
 } from "../../../../tooling/catalog";
+import type { AnyCommand } from "../client";
 import { catalogName, isForeign } from "./nesting";
-import { childrenOf } from "./tree";
+import { childrenOf, subtreeEnd } from "./tree";
+import { addState, idleHandlers, needsState } from "./wiring";
 
+/** An edit that solves an issue. `lines` is code to look at before. */
+export type Fix = {
+  label: string;
+  summary: string;
+  commands: AnyCommand[];
+  lines?: string[];
+};
 export type Issue = {
   layer?: string;
   line: number;
   message: string;
-  /** An edit that solves it. */
-  fix?: NodeCommand;
+  fix?: Fix;
 };
 
 type Attribute = { name: string; start: number; end: number; text?: string };
@@ -119,6 +127,118 @@ function find(root: ScreenNode, path: readonly (string | number)[]) {
   return node;
 }
 
+function removeImport(names: string, local: string): Fix {
+  const [, name = local] =
+    new RegExp(
+      `([\\w$]+)\\s+as\\s+${local.replace(/\$/g, "\\$")}(?![\\w$])`,
+    ).exec(names) ?? [];
+  return {
+    label: "Remove unused import",
+    summary: `Remove the import of ${local}`,
+    commands: [
+      {
+        type: "remove_import",
+        module: "@lesomnus/nox",
+        name,
+        ...(name !== local && { alias: local }),
+      },
+    ],
+  };
+}
+
+/** Handlers that a preset or somebody left empty, so that a control does nothing. */
+function deadControls(source: string, layers: readonly Layer[]): Issue[] {
+  return layers.flatMap((layer): Issue[] => {
+    const [handler] = idleHandlers(layer);
+    if (!handler) return [];
+    const { id, line, name } = layer;
+    const issue = {
+      layer: id,
+      line,
+      message: `${handler} of ${name} does nothing.`,
+    };
+    if (!needsState(layer)) return [issue];
+    const { summary, lines, commands } = addState(layer, source);
+    return [
+      { ...issue, fix: { label: "Add state", summary, lines, commands } },
+    ];
+  });
+}
+
+const inputs = ["input", "textarea", "select"];
+/** Inputs that a screen reader calls something else than the label next to them. */
+function misnamedInputs(layers: readonly Layer[]): Issue[] {
+  return layers.flatMap((layer): Issue[] => {
+    const label = valueOf(layer, "label");
+    if (layer.name !== "FormField" || typeof label !== "string") return [];
+    const inside = layers.slice(
+      layers.indexOf(layer) + 1,
+      subtreeEnd(layers, layers.indexOf(layer)),
+    );
+    const found = inside.filter((l) => l.html && inputs.includes(l.name));
+    if (found.length !== 1) return [];
+    const [{ id, line }] = found;
+    const name = valueOf(found[0], "aria-label");
+    if (typeof name !== "string" || name === label) return [];
+    return [
+      {
+        layer: id,
+        line,
+        message: `The field “${label}” is announced as “${name}”.`,
+        fix: {
+          label: "Use the label",
+          summary: `Name the input after “${label}”`,
+          commands: [{ type: "remove_attribute", id, name: "aria-label" }],
+        },
+      },
+    ];
+  });
+}
+
+const valueOf = (layer: Layer, name: string) =>
+  layer.fields.find((f) => f.name === name)?.value;
+const pages = ["AppShell", "ListPage", "DetailPage", "PageToolbar"];
+/**
+ * Pages without a first heading. Only a screen that looks like a page counts, with a title or a
+ * layout for pages. A card can leave the heading to the page around it.
+ */
+function missingHeading(source: string, layers: readonly Layer[]): Issue[] {
+  if (/<h1\b|\bas=\{?\s*["']h1["']/.test(source)) return [];
+  const title = layers.find(
+    (l) => l.name === "Text" && valueOf(l, "variant") === "title",
+  );
+  const page = layers.find((l) => pages.includes(l.name));
+  if (!title)
+    return page
+      ? [
+          {
+            layer: page.id,
+            line: page.line,
+            message:
+              "This page has no main heading (h1). Add a Title, or set the Element of a Text.",
+          },
+        ]
+      : [];
+  const as = title.fields.find((f) => f.name === "as");
+  const { id, line } = title;
+  const issue = {
+    layer: id,
+    line,
+    message: "This page has no main heading (h1). Its title could be one.",
+  };
+  if (!as || as.locked) return [issue];
+  return [
+    {
+      ...issue,
+      fix: {
+        label: "Make it the h1",
+        summary: "Make the title the main heading",
+        commands: [{ type: "set", id, name: "as", value: "h1" }],
+      },
+    },
+  ];
+}
+
 /** Imports of Nox components that nothing in the file mentions. */
 function unusedImports(source: string): Issue[] {
   const imports = /import\s*\{([^}]*)\}\s*from\s*["']@lesomnus\/nox["']/g;
@@ -141,6 +261,7 @@ function unusedImports(source: string): Issue[] {
           .slice(0, match.index + match[0].search(new RegExp(`\\b${name}\\b`)))
           .split("\n").length,
         message: `${name} is imported but not used.`,
+        fix: removeImport(match[1], name),
       }));
   });
 }
@@ -160,5 +281,11 @@ export function lintSource(source: string, layers: readonly Layer[]): Issue[] {
         : [];
     }),
   );
-  return [...problems, ...unusedImports(source)];
+  return [
+    ...problems,
+    ...deadControls(source, layers),
+    ...misnamedInputs(layers),
+    ...missingHeading(source, layers),
+    ...unusedImports(source),
+  ];
 }

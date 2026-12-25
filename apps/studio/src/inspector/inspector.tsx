@@ -30,6 +30,7 @@ import { isRun, runsOf } from "../state/runs";
 import { boxes, canBecome } from "../state/nesting";
 import { isMixed, mergeLayers } from "./merge";
 import { pathTo } from "../state/tree";
+import { Wiring } from "./wiring";
 import { FrameWidth } from "../toolbar/frame-width";
 import { AutoLayout } from "./auto-layout";
 import { MixedContent } from "./content";
@@ -291,6 +292,7 @@ function Properties({
       <Title chosen={chosen} layers={layers} locked={locked} />
       {!several && <SharedBadge layer={chosen[0]} />}
       {!several && !locked && <AppliesTo layer={chosen[0]} />}
+      {!several && !locked && <Wiring layer={chosen[0]} />}
       {/* The values stay readable while somebody else has the file. */}
       <fieldset className="inspector-fields" disabled={locked}>
         {sections.map((name) => {

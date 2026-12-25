@@ -247,7 +247,7 @@ describe("MCP adapter", options, () => {
     const { seq } = await commitTask(human, current(human, task.id));
     await human.reached(seq);
     expect(workspace.read(path).replace(/\s+/g, " ")).toContain(
-      "<Grid gap={8}> <Stack gap={8}> <Text>One</Text> <Text>Two</Text> </Stack> <Text>Three</Text> <Button>New</Button> </Grid>",
+      '<Grid gap={8}> <Stack gap="sm"> <Text>One</Text> <Text>Two</Text> </Stack> <Text>Three</Text> <Button>New</Button> </Grid>',
     );
   });
 

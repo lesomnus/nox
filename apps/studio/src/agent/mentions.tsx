@@ -24,13 +24,23 @@ const matches = (query: string, ...texts: string[]) =>
 /** Layers of the screen, and the files of the workspace. */
 function optionsFor(query: string, files: string[]): Option[] {
   const { layers, file } = getState().model;
-  const found: Option[] = [];
+  const found: (Option & { rank: number })[] = [];
   for (const layer of layers) {
     const content = layer.fields.find((f) => f.name === "content")?.value;
     const name = nameOfLayer(layer);
     const detail = content ? `“${content}”` : `line ${layer.line}`;
     if (!matches(query, name, layer.name, String(content ?? ""))) continue;
+    // What somebody named comes first, then the kinds, and then what a text says.
+    const starts = name.toLowerCase().startsWith(query.toLowerCase());
+    const rank = !matches(query, name)
+      ? matches(query, layer.name)
+        ? 2
+        : 3
+      : starts && name !== layer.name
+        ? 0
+        : 1;
     found.push({
+      rank: query ? rank : 0,
       key: layer.id,
       name,
       detail,
@@ -38,6 +48,7 @@ function optionsFor(query: string, files: string[]): Option[] {
       mention: { kind: "layer", path: file, node: layer.id, name },
     });
   }
+  found.sort((a, b) => a.rank - b.rank);
   const folder = (path: string) => path.split("/").slice(0, -1).join("/");
   // A match in the name counts more than one in a directory, and then what is next to this file.
   const rank = (path: string) =>
@@ -57,7 +68,14 @@ function optionsFor(query: string, files: string[]): Option[] {
     );
   // Both kinds are there, however many layers there are.
   const some = screens.slice(0, Math.max(3, SHOWN - found.length));
-  return [...found.slice(0, SHOWN - some.length), ...some];
+  const shown = found.slice(0, SHOWN - some.length);
+  // The very name of a file is worth more than what a text says.
+  const at = shown.filter((o) => o.rank < 3).length;
+  const exact = (o: Option) =>
+    [o.name, o.name.replace(/\.\w+$/, "")].includes(query);
+  const first = some.filter(exact);
+  const rest = some.filter((o) => !exact(o));
+  return [...shown.slice(0, at), ...first, ...shown.slice(at), ...rest];
 }
 
 export type MentionList = {

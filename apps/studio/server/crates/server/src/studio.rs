@@ -325,6 +325,11 @@ impl Core {
         for id in self.sessions.lapsed(now, self.settings.session_ttl) {
             self.end_session(&id, "expired");
         }
+        for id in self.sessions.idle(now) {
+            if !self.tasks.busy(&id) {
+                self.end_session(&id, "expired");
+            }
+        }
         for id in self.sessions.away(now, self.settings.away_grace) {
             self.release_all(&id, "disconnected");
         }
@@ -470,11 +475,17 @@ impl Core {
                 "The label is longer than 200 bytes.",
             ));
         }
+        if params.idle_ms.is_some_and(|idle| idle < 1000) {
+            return Err(Failure::new(
+                Code::InvalidRequest,
+                "idleMs must be at least 1000.",
+            ));
+        }
         let key = secret().map_err(|e| Failure::io("create a session key", &e))?;
         let now = self.clock.now();
-        let session = self
-            .sessions
-            .open(key.clone(), params.kind, params.label, now);
+        let session =
+            self.sessions
+                .open(key.clone(), params.kind, params.label, params.idle_ms, now);
         let view = session.view();
         self.emit("session.opened", json!({ "session": view.clone() }));
         Ok(json!({
@@ -497,6 +508,7 @@ impl Core {
                 Ok(json!({ "files": files, "truncated": truncated }))
             }
             Request::DocumentOpen(p) => self.open_document(&p.path),
+            Request::DocumentCreate(p) => self.create_document(actor, &p),
             Request::DocumentRead(p) => self.read_document(&p.document),
             Request::DocumentPreview(p) => self.preview_document(&p),
             Request::DocumentOutline(p) => self.outline(actor, &p),

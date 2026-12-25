@@ -102,6 +102,17 @@ fn exports_component(rest: &str) -> bool {
             .is_some_and(named)
 }
 
+/// A name that every file system and import takes as it is.
+fn is_file_name(name: &str) -> bool {
+    name.len() <= 100
+        && name.strip_suffix(".tsx").is_some_and(|stem| {
+            stem.starts_with(|c: char| c.is_ascii_alphanumeric())
+                && stem
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+        })
+}
+
 impl Workspace {
     pub fn new(root: &Path, own: &[PathBuf]) -> io::Result<Self> {
         let root = root.canonicalize()?;
@@ -186,6 +197,54 @@ impl Workspace {
         let location = Location { relative, path };
         self.verify(&location.path)?;
         Ok(location)
+    }
+
+    /// Where a new file may go: in a folder that exists, under a name that nothing has yet.
+    pub fn vacant(&self, raw: &str) -> Outcome<PathBuf> {
+        let (folder, name) = raw.rsplit_once('/').unwrap_or(("", raw));
+        if !is_file_name(name) {
+            return Err(Failure::new(
+                Code::InvalidRequest,
+                "A file name starts with a letter or a digit, has only letters, digits, \
+                 \".\", \"-\" and \"_\", and ends with .tsx.",
+            ));
+        }
+        // An absolute path or `..` would say more about the machine than the project.
+        let plain = Path::new(folder)
+            .components()
+            .all(|part| matches!(part, Component::Normal(_) | Component::CurDir));
+        if !plain || raw.starts_with('/') {
+            return Err(outside());
+        }
+        let directory = self
+            .root
+            .join(folder)
+            .canonicalize()
+            .ok()
+            .filter(|path| path.is_dir())
+            .ok_or_else(|| {
+                Failure::new(
+                    Code::DocumentMissing,
+                    format!("The folder {folder} does not exist."),
+                )
+            })?;
+        // A link may lead anywhere.
+        let inner = directory.strip_prefix(&self.root).map_err(|_| outside())?;
+        let inner = relative(inner)
+            .ok_or_else(|| Failure::new(Code::UnsupportedFile, "The path is not valid Unicode."))?;
+        if let Some(part) = inner.split('/').find(|part| PRIVATE_DIRS.contains(part)) {
+            return Err(Failure::new(
+                Code::UnsupportedFile,
+                format!("Files in {part} cannot be edited."),
+            ));
+        }
+        if let Some(own) = self.owner(&format!("{inner}/{name}")) {
+            return Err(Failure::new(
+                Code::UnsupportedFile,
+                format!("Files in {own} are part of Nox Studio itself."),
+            ));
+        }
+        Ok(directory.join(name))
     }
 
     /// The directory of Studio's own sources that a file is in.

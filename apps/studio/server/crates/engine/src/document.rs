@@ -7,22 +7,24 @@ use crate::attribute::{self, named};
 use crate::catalog::{Catalog, Component, Field, Kind, Preset, Spec};
 use crate::content::Content;
 use crate::edit::{
-    Change, Edited, Placement, apply, copy, extend_import_by, indent_of, newline, reindent,
-    removal, surround,
+    Change, Edited, Placement, apply, copy, indent_of, newline, reindent, removal, step, surround,
+    unit_of,
 };
 use crate::error::EditError;
 use crate::ids::{Use, duplicate_ids, ids_in, rename_ids, renumber_ids};
+use crate::imports::{self, Clause};
 use crate::literal::{Structure, check, first_part, is_structured, normal, scalar};
 use crate::model::{
     Action, Definition, Layer, LayerScope, ListChange, Members, Model, NodeRemap,
     Placement as Reason, Property, Scoped, Step, Value,
 };
 use crate::parse::{
-    Around, Attribute, Child, Context, Element, ImportPlace, Initializer, Parsed, Place, Props,
-    Range, Slot, Tag, is_reserved, parse,
+    Around, Attribute, Child, Context, Element, Initializer, Parsed, Place, Props, Range, Slot,
+    Tag, is_reserved, parse,
 };
 use crate::print;
 use crate::project::ProjectComponent;
+use crate::root::{ROOT, Root, is_blank_element};
 use crate::scope::Scopes;
 use crate::snippet::Snippet;
 use crate::text::{attribute_of, excerpt};
@@ -251,12 +253,36 @@ impl<'a> Document<'a> {
             let element = elements.iter().rfind(holds)?;
             Some(layers[by_element[*element]?].id.clone())
         };
+        self.model.empty = self.shows_nothing(&origins);
         self.model.problems = duplicate_ids(&self.ids, &self.lines, closest);
         self.model.layers = layers;
         self.elements = elements;
         self.access = access;
         self.layers = by_element;
         self.origins = origins;
+    }
+
+    /// What an action replaces that stands for no element at all, such as a `null`.
+    pub(crate) fn vacant(&self, action: &Action) -> Option<Range> {
+        match (action, self.parsed.root) {
+            (Action::Insert { id, .. } | Action::Paste { id, .. }, Some(Root::Nothing(range)))
+                if id == ROOT =>
+            {
+                Some(range)
+            }
+            _ => None,
+        }
+    }
+
+    fn shows_nothing(&self, origins: &[Option<Origin>]) -> bool {
+        match self.parsed.root {
+            None => false,
+            Some(Root::Nothing(_)) => true,
+            Some(Root::Element(start)) => self.parsed.element_at(start).is_some_and(|index| {
+                matches!(origins[index], None | Some(Origin::Fragment))
+                    && is_blank_element(&self.source, &self.parsed.elements[index])
+            }),
+        }
     }
 
     fn imported(&self) -> HashMap<&str, Imported<'_>> {
@@ -930,14 +956,19 @@ impl<'a> Document<'a> {
     /// Puts new source at a place next to other changes.
     fn put(
         &self,
-        parent: &Element,
+        parent: Option<&Element>,
         target: &Placement,
         text: &str,
         mut changes: Vec<Change>,
     ) -> Edited {
         let start = shift(&changes, target.range.start) + target.before.len();
         changes.push(target.insert(text));
-        let mut edited = Edited::new(&self.source, changes).touching(vec![parent.range.start]);
+        let mut edited = Edited::new(&self.source, changes).touching(
+            parent
+                .map(|parent| parent.range.start)
+                .into_iter()
+                .collect(),
+        );
         edited.fresh = Some(Range {
             start,
             end: start + text.len(),
@@ -1188,6 +1219,60 @@ impl<'a> Document<'a> {
         self.inside(element, Some(change))
     }
 
+    /// Where a new child goes: inside a layer, or in what the screen shows. Without an element, it
+    /// takes the place of nothing.
+    fn place(
+        &self,
+        id: &str,
+        index: Option<usize>,
+        scope: Option<LayerScope>,
+        fits: impl Fn(Option<&str>) -> bool,
+    ) -> Result<(Placement, Option<&Element>), EditError> {
+        let inside = |element: usize| {
+            if !fits(self.holder(Some(element))) {
+                return Err(EditError::UnavailableComponent);
+            }
+            let element = &self.parsed.elements[element];
+            Ok((self.placement(element, index)?, Some(element)))
+        };
+        if id != ROOT {
+            return inside(self.elements[self.container(id, scope)?]);
+        }
+        self.check_syntax()?;
+        let blank = match self.parsed.root.ok_or(EditError::NoRoot)? {
+            Root::Nothing(range) => range,
+            Root::Element(start) => {
+                let index = self.parsed.element_at(start).ok_or(EditError::NoRoot)?;
+                let element = &self.parsed.elements[index];
+                if !(element.fragment && is_blank_element(&self.source, element)) {
+                    if let Some(layer) = self.layers[index] {
+                        self.container(&self.model.layers[layer].id, scope)?;
+                    }
+                    return inside(index);
+                }
+                element.range
+            }
+        };
+        if index.is_some_and(|index| index > 0) {
+            return Err(EditError::InvalidIndex);
+        }
+        if !fits(None) {
+            return Err(EditError::UnavailableComponent);
+        }
+        let indent = indent_of(&self.source, blank.start).into();
+        Ok((Placement::instead(blank, indent), None))
+    }
+
+    /// One more level of indentation.
+    fn deeper(&self, indent: &str) -> String {
+        let step = if indent.is_empty() {
+            unit_of(&self.source)
+        } else {
+            step(indent)
+        };
+        format!("{indent}{step}")
+    }
+
     fn placement(&self, parent: &Element, index: Option<usize>) -> Result<Placement, EditError> {
         if index.is_some_and(|index| index > parent.slots.len()) {
             return Err(EditError::InvalidIndex);
@@ -1223,29 +1308,54 @@ impl<'a> Document<'a> {
         self.imports().find(|import| !import.names.is_empty())
     }
 
+    /// The components that are imported as they are, with the import and their place in it.
+    fn known_names(&self) -> impl Iterator<Item = (&str, &crate::parse::Import, usize)> {
+        self.imports().flat_map(|import| {
+            let names = import.names.iter().enumerate();
+            let names = names.filter(|(_, n)| {
+                !n.is_type && n.local == n.imported && self.catalog.component(&n.local).is_some()
+            });
+            names.map(move |(index, n)| (n.local.as_str(), import, index))
+        })
+    }
+
+    /// The imported components that this version uses and the next one does not.
+    pub fn dropped(&self, after: &Document) -> Vec<String> {
+        let unused: Vec<_> = (after.known_names())
+            .filter(|(name, ..)| !after.parsed.used.contains(*name))
+            .map(|(name, ..)| name)
+            .collect();
+        let used = self
+            .known_names()
+            .filter(|(name, ..)| self.parsed.used.contains(*name));
+        used.filter(|(name, ..)| unused.contains(name))
+            .map(|(name, ..)| name.to_owned())
+            .collect()
+    }
+
+    /// The source without the import of a component, if nothing uses that.
+    pub fn without_import(&self, name: &str) -> Option<String> {
+        if self.parsed.used.contains(name) {
+            return None;
+        }
+        let (_, import, index) = self.known_names().find(|(own, ..)| *own == name)?;
+        let change = imports::remove(&self.source, import, index, self.width)?;
+        Some(apply(&self.source, &[change]))
+    }
+
     /// The change that imports components.
     fn import(&self, names: &[&str]) -> Option<Change> {
         if names.is_empty() {
             return None;
         }
-        let Some(import) = self.extendable() else {
-            let clause = format!("{{ {} }}", names.join(", "));
-            return Some(self.new_import(&clause, &self.catalog.module));
-        };
-        extend_import_by(&self.source, import, names, self.width)
+        match self.extendable() {
+            Some(import) => imports::extend(&self.source, import, names, self.width),
+            None => Some(self.new_import(Clause::Names(names), &self.catalog.module)),
+        }
     }
 
-    fn new_import(&self, clause: &str, module: &str) -> Change {
-        let ImportPlace { at, after } = self.parsed.import_place;
-        let newline = newline(&self.source);
-        let text = match after {
-            Some((quote, end)) => {
-                format!("{newline}import {clause} from {quote}{module}{quote}{end}")
-            }
-            None if at == 0 => format!("import {clause} from \"{module}\";{newline}"),
-            None => format!("{newline}import {clause} from \"{module}\";"),
-        };
-        Change::insert(at, text)
+    fn new_import(&self, clause: Clause, module: &str) -> Change {
+        imports::create(&self.source, &self.parsed.head, module, clause, self.width)
     }
 
     /// The name of a component of the app at `at`, and the import it may need.
@@ -1282,17 +1392,18 @@ impl<'a> Document<'a> {
         let same = (self.parsed.imports.iter())
             .find(|i| !is_default && !i.names.is_empty() && is_it(&i.module, export));
         if let Some(same) = same {
-            let import = extend_import_by(&self.source, same, &[&named], self.width);
+            let import = imports::extend(&self.source, same, &[&named], self.width);
             return (tag, import);
         }
         let used: Vec<&str> = self.parsed.modules.iter().map(String::as_str).collect();
         let module = project.specifier_of(file, &component.from, &used);
+        let names = [named.as_str()];
         let clause = if is_default {
-            tag.clone()
+            Clause::Default(&tag)
         } else {
-            format!("{{ {named} }}")
+            Clause::Names(&names)
         };
-        let import = self.new_import(&clause, &module);
+        let import = self.new_import(clause, &module);
         (tag, Some(import))
     }
 
@@ -1357,29 +1468,32 @@ impl<'a> Document<'a> {
         index: Option<usize>,
         scope: Option<LayerScope>,
     ) -> Result<Edited, EditError> {
-        let position = self.container(id, scope)?;
-        let element = self.element(position);
         let project = &self.catalog.project.components;
         let own = project.iter().enumerate();
         if let Some((own, template)) = own.filter_map(|(i, c)| Some((i, c.template(name)?))).next()
         {
-            let parent = &self.model.layers[position].name;
-            if (project[own].parents.as_ref()).is_some_and(|p| !p.contains(parent)) {
+            let (target, element) = self.place(id, index, scope, |_| true)?;
+            let layer = element.and_then(|element| self.parsed.element_at(element.range.start));
+            let layer = layer.and_then(|element| self.layers[element]);
+            let parent = layer.map(|layer| &self.model.layers[layer].name);
+            let parents = project[own].parents.as_ref();
+            if parents.is_some_and(|p| parent.is_none_or(|parent| !p.contains(parent))) {
                 return Err(EditError::UnavailableComponent);
             }
-            let target = self.placement(element, index)?;
-            let (tag, import) = self.reference_own(own, element.range.start);
+            let at = element.map_or(target.range.start, |element| element.range.start);
+            let (tag, import) = self.reference_own(own, at);
             let code = template.replace("{tag}", &tag);
             return Ok(self.put(element, &target, &code, Vec::from_iter(import)));
         }
         // Snippets are selected by name, never supplied as code by the client.
-        let preset = self
-            .catalog
-            .preset(name)
-            .filter(|preset| preset.fits(self.holder(Some(self.elements[position]))))
-            .ok_or(EditError::UnavailableComponent)?;
-        let target = self.placement(element, index)?;
-        let at = element.range.start;
+        let Some(preset) = self.catalog.preset(name) else {
+            if id != ROOT {
+                self.container(id, scope)?;
+            }
+            return Err(EditError::UnavailableComponent);
+        };
+        let (target, element) = self.place(id, index, scope, |parent| preset.fits(parent))?;
+        let at = element.map_or(target.range.start, |element| element.range.start);
         let Some(starter) = &preset.starter else {
             let (snippet, _, import) = self.snippet(preset, at)?;
             return Ok(self.put(element, &target, &snippet, Vec::from_iter(import)));
@@ -1388,7 +1502,7 @@ impl<'a> Document<'a> {
         let (tag, is_missing) = self.reference(preset.component(), at)?;
         let mut missing = Vec::from_iter(is_missing.then(|| preset.component()));
         let (outer, newline) = (&target.indent, newline(&self.source));
-        let inner = format!("{outer}  ");
+        let inner = self.deeper(outer);
         let content = self.printed(&starter, at, &inner, &mut missing)?;
         let code = preset.template.replace("{tag}", &tag);
         let open = code.strip_suffix(" />").unwrap_or(&code);
@@ -1714,18 +1828,26 @@ impl<'a> Document<'a> {
         index: Option<usize>,
         scope: Option<LayerScope>,
     ) -> Result<Edited, EditError> {
-        let position = self.container(id, scope)?;
-        let element = self.element(position);
-        let snippet = Snippet::read(text, self.catalog)?;
-        let parent = self.holder(Some(self.elements[position]));
-        let accepts = |name: &String| self.catalog.accepts(parent, Some(name));
-        if !snippet.roots.iter().all(accepts) {
-            return Err(EditError::UnavailableComponent);
+        if id != ROOT {
+            self.container(id, scope)?;
         }
-        let target = self.placement(element, index)?;
+        let snippet = Snippet::read(text, self.catalog)?;
+        let (target, element) = self.place(id, index, scope, |parent| {
+            let accepts = |name: &String| self.catalog.accepts(parent, Some(name));
+            snippet.roots.iter().all(accepts)
+        })?;
         let mut missing = Vec::new();
-        let at = element.range.start;
-        let code = self.printed(&snippet, at, &target.indent, &mut missing)?;
+        let at = element.map_or(target.range.start, |element| element.range.start);
+        // A component returns one element.
+        let several = element.is_none() && snippet.roots.len() > 1;
+        let code = if several {
+            let (outer, newline) = (&target.indent, newline(&self.source));
+            let inner = self.deeper(outer);
+            let content = self.printed(&snippet, at, &inner, &mut missing)?;
+            format!("<>{newline}{inner}{content}{newline}{outer}</>")
+        } else {
+            self.printed(&snippet, at, &target.indent, &mut missing)?
+        };
         let import = Vec::from_iter(self.import(&missing));
         Ok(self.put(element, &target, &code, import))
     }
@@ -1852,6 +1974,9 @@ impl Tracker {
     }
 
     fn current(&self, id: &str) -> Result<String, EditError> {
+        if id == ROOT {
+            return Ok(id.into());
+        }
         let node = self.nodes.iter().find(|n| n.from == id);
         let node = node.ok_or(EditError::UnknownNode)?;
         node.to.clone().ok_or(EditError::StaleNode)

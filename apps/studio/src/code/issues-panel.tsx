@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Button, ScrollArea } from "@lesomnus/nox";
 import { reveal } from "../canvas/view";
 import { Glyph } from "../icons";
@@ -7,11 +8,12 @@ import { useIssues, useProblems } from "../state/issues";
 import {
   isLocked,
   layerById,
-  run,
+  runCode,
   select,
   setMode,
   useStudio,
 } from "../state/store";
+import { CodeReview } from "./code-review";
 import { showCode } from "./reveal";
 
 /** What to finish before the screen is used, linked to the layers. */
@@ -20,6 +22,8 @@ export function IssuesPanel() {
   const state = useStudio((s) => s);
   const problems = useProblems();
   const locked = useStudio(isLocked);
+  /** The issue whose fix is being looked at. */
+  const [review, setReview] = useState<string>();
   const { notices } = appInfo();
   return (
     <ScrollArea scrollbarLabel="Scroll issues">
@@ -47,8 +51,9 @@ export function IssuesPanel() {
           ))}
           {issues.map(({ layer: id, line, message, fix }, index) => {
             const layer = id ? layerById(state, id) : undefined;
+            const key = `${id} ${line} ${message}`;
             return (
-              <li key={index}>
+              <li key={index} data-fixable={!!fix || undefined}>
                 <button
                   type="button"
                   data-nox-focus-ring="inset"
@@ -66,13 +71,29 @@ export function IssuesPanel() {
                 {fix && (
                   <Button
                     type="button"
+                    variant="outline"
+                    className="issue-fix"
                     disabled={locked}
-                    aria-label={`Fix: ${message}`}
-                    title="Give it another ID, together with what refers to it"
-                    onClick={() => void run(fix, { summary: "Fix an ID" })}
+                    aria-label={`${fix.label}: ${message}`}
+                    aria-expanded={fix.lines ? review === key : undefined}
+                    onClick={() => {
+                      if (!fix.lines)
+                        return void runCode(fix.commands, fix.summary);
+                      setReview(review === key ? undefined : key);
+                    }}
                   >
-                    Fix
+                    {fix.label}
                   </Button>
+                )}
+                {fix?.lines && review === key && (
+                  <CodeReview
+                    lines={fix.lines}
+                    onCancel={() => setReview(undefined)}
+                    onApply={() => {
+                      setReview(undefined);
+                      void runCode(fix.commands, fix.summary);
+                    }}
+                  />
                 )}
               </li>
             );

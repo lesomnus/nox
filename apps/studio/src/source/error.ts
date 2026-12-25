@@ -13,6 +13,7 @@ export type EditErrorCode =
   | "invalid_index"
   | "invalid_snippet"
   | "not_container"
+  | "no_root"
   | "not_child"
   | "shared_node"
   | "own_descendant"

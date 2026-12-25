@@ -12,7 +12,9 @@ import { useCodeColors } from "../code/colors";
 import { highlightLines } from "../code/highlight";
 import { Glyph } from "../icons";
 import { load, save } from "../state/persist";
-import { nameOf } from "../state/store";
+import { getState, nameOf, useStudio } from "../state/store";
+import { captureScreen } from "../canvas/capture";
+import { pictureBefore, type Picture } from "./before";
 import type { FileText } from "./changes";
 import { diffLines, hunksOf, pairLines, type DiffLine } from "./diff";
 
@@ -109,19 +111,67 @@ export function DiffTable({
   );
 }
 
+/** The screen before and after, as the canvas draws it. */
+function Pictures({ before }: { before: Picture }) {
+  const revision = useStudio((s) => s.model.revision);
+  const [after, setAfter] = useState<Picture>();
+  const [problem, setProblem] = useState<string>();
+  useEffect(() => {
+    let active = true;
+    captureScreen(before.frame).then(
+      (picture) => {
+        if (!active) return;
+        setAfter(picture);
+        setProblem(undefined);
+      },
+      (e: Error) => active && setProblem(e.message),
+    );
+    return () => void (active = false);
+  }, [before, revision]);
+  const picture = (name: string, { data, width, height }: Picture) => (
+    <img
+      src={`data:image/png;base64,${data}`}
+      width={width}
+      height={height}
+      alt={`The screen ${name}`}
+    />
+  );
+  return (
+    <div className="diff-pictures">
+      <figure>
+        <figcaption>Before</figcaption>
+        {picture("before", before)}
+      </figure>
+      <figure>
+        <figcaption>After</figcaption>
+        {after ? (
+          picture("after", after)
+        ) : (
+          <p className="card-line">{problem ?? "…"}</p>
+        )}
+      </figure>
+    </div>
+  );
+}
+
 /** Every changed file at the width of the window, to read before saving. */
 export function DiffDialog({
   open,
   onClose,
   texts,
   problem,
+  drawn = false,
 }: {
   open: boolean;
   onClose: () => void;
   /** Undefined while they are read. */
   texts: FileText[] | undefined;
   problem?: string;
+  /** The canvas shows the version after the changes. */
+  drawn?: boolean;
 }) {
+  const [looking, setLooking] = useState(false);
+  const saved = useStudio((s) => s.edit.savedRevision);
   const [chosen, setChosen] = useState<string>();
   const [style, setStyle] = useState<Style>(() =>
     load<{ style: Style }>("diff").style === "unified" ? "unified" : "split",
@@ -130,6 +180,12 @@ export function DiffDialog({
   const body = useRef<HTMLDivElement>(null);
   const colors = useCodeColors();
   const file = texts?.find((t) => t.path === chosen) ?? texts?.[0];
+  // Only the file on the canvas has pictures.
+  const before =
+    open && drawn && file?.path === getState().model.file
+      ? pictureBefore(file.path, saved)
+      : undefined;
+  const pictures = looking && !!before;
   const hunks = () => [
     ...(body.current?.querySelectorAll<HTMLElement>("[data-change]") ?? []),
   ];
@@ -138,7 +194,7 @@ export function DiffDialog({
     setAt(0);
     setCount(hunks().length);
     body.current?.scrollTo({ top: 0 });
-  }, [file, open, style]);
+  }, [file, open, style, pictures]);
   useEffect(() => {
     hunks().forEach((row, i) => row.toggleAttribute("data-current", i === at));
   });
@@ -152,7 +208,7 @@ export function DiffDialog({
       <DialogHeader>
         <DialogTitle>Changes</DialogTitle>
         <div className="diff-tools">
-          <div className="diff-steps">
+          <div className="diff-steps" hidden={pictures}>
             <Button
               type="button"
               className="icon-button"
@@ -178,12 +234,15 @@ export function DiffDialog({
           <SegmentedControl
             label="Layout of the changes"
             size="compact"
-            value={style}
+            value={pictures ? "pictures" : style}
             options={[
+              ...(before ? [{ value: "pictures", label: "Pictures" }] : []),
               { value: "split", label: "Side by side" },
               { value: "unified", label: "Unified" },
             ]}
             onChange={(value) => {
+              setLooking(value === "pictures");
+              if (value === "pictures") return;
               const next = value === "unified" ? "unified" : "split";
               setStyle(next);
               save("diff", { style: next });
@@ -226,7 +285,11 @@ export function DiffDialog({
                   <span>{file.path}</span>
                   <small>{tally(file)}</small>
                 </h3>
-                <DiffTable {...file} style={style} />
+                {pictures ? (
+                  <Pictures before={before} />
+                ) : (
+                  <DiffTable {...file} style={style} />
+                )}
               </>
             ) : (
               <p className="card-line">{texts ? "Nothing changed." : "…"}</p>

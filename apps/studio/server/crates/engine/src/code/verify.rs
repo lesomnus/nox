@@ -21,6 +21,25 @@ const DEPTH: usize = 400;
 pub struct Version<'a> {
     pub source: &'a str,
     pub syntax: &'a Syntax,
+    /// Where a screen shows nothing, such as a `null`, and its first element is about to go.
+    pub vacant: Option<Range>,
+}
+
+impl Version<'_> {
+    /// The outermost JSX in order, and what stands in for it.
+    fn jsx(&self) -> Vec<Range> {
+        let mut jsx: Vec<_> = self.syntax.jsx.iter().copied().chain(self.vacant).collect();
+        jsx.sort_by_key(|range| range.start);
+        jsx.into_iter()
+            .map(|range| {
+                if Some(range) == self.vacant {
+                    parenthesized(self.source, range)
+                } else {
+                    laid_out(self.source, range)
+                }
+            })
+            .collect()
+    }
 }
 
 /// Where a position goes. An insertion pushes what starts there, but does not extend what ends there.
@@ -167,9 +186,6 @@ fn pairs<'a>(before: Version<'a>, after: Version<'a>) -> Result<Vec<(usize, usiz
 /// comment there still counts as code. No code means something else with them, since JSX cannot
 /// follow a name the way the arguments of a call do.
 fn parenthesized(source: &str, jsx: Range) -> Range {
-    if !source[jsx.start..].starts_with('<') {
-        return jsx;
-    }
     let before = source[..jsx.start].trim_end_matches(is_space);
     let after = source[jsx.end..].trim_start_matches(is_space);
     match (before.strip_suffix('('), after.strip_prefix(')')) {
@@ -181,11 +197,19 @@ fn parenthesized(source: &str, jsx: Range) -> Range {
     }
 }
 
+fn laid_out(source: &str, jsx: Range) -> Range {
+    if jsx.of(source).starts_with('<') {
+        parenthesized(source, jsx)
+    } else {
+        jsx
+    }
+}
+
 /// The text of `range` with a mark in place of each part.
 fn masked(source: &str, range: Range, parts: &[Range]) -> String {
     let mut result = String::new();
     let mut start = range.start;
-    let parts = parts.iter().map(|part| parenthesized(source, *part));
+    let parts = parts.iter().map(|part| laid_out(source, *part));
     for part in parts.filter(|part| encloses(range, *part)) {
         let end = part.start;
         result += Range { start, end }.of(source);
@@ -199,16 +223,12 @@ fn masked(source: &str, range: Range, parts: &[Range]) -> String {
 
 /// JSX and logic of an item that differ.
 fn aspects(before: Version, after: Version, old: &Item, new: &Item) -> (bool, bool) {
-    let logic = masked(before.source, old.range, &before.syntax.jsx)
-        != masked(after.source, new.range, &after.syntax.jsx);
+    let logic = masked(before.source, old.range, &before.jsx())
+        != masked(after.source, new.range, &after.jsx());
     let jsx = |version: Version, item: &Item| {
-        let jsx = version.syntax.jsx.iter();
-        jsx.filter(|j| encloses(item.range, **j))
-            .map(|j| {
-                parenthesized(version.source, *j)
-                    .of(version.source)
-                    .to_string()
-            })
+        let jsx = version.jsx().into_iter();
+        jsx.filter(|j| encloses(item.range, *j))
+            .map(|j| j.of(version.source).to_string())
             .collect::<Vec<_>>()
     };
     (jsx(before, old) != jsx(after, new), logic)

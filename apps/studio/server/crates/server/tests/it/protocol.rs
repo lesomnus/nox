@@ -336,3 +336,30 @@ fn the_program_reports_its_address_and_stops_with_its_parent() {
     drop(child.stdin.take());
     assert!(child.wait().unwrap().success());
 }
+
+#[tokio::test]
+async fn a_session_that_does_nothing_can_end_with_its_stream_open() {
+    let server = Server::start(&[("card.tsx", "one")]).await;
+    let human = server.client("human").await;
+    let mut events = human.subscribe().await;
+    let open = json!({ "kind": "ai", "label": "Chat", "idleMs": 10_000 });
+    let opened = human.ok("session.open", open).await;
+    let short = json!({ "kind": "ai", "label": "Chat", "idleMs": 1 });
+    assert_eq!(human.err("session.open", short).await, "invalid_request");
+    let mut idle = server.client("ai").await;
+    let id = opened["session"]["id"].clone();
+    idle.key = opened["key"].as_str().unwrap().to_owned();
+    idle.session = id.as_str().unwrap().to_owned();
+    let _stream = idle.subscribe().await;
+
+    // An open task keeps it, however long the answer takes.
+    let document = human.open("card.tsx").await;
+    let task = begin(&human, &idle, &[&document]).await;
+    server.clock.advance(20_000);
+    human.ok("state.read", json!({})).await;
+    human.ok("task.rollback", json!({ "task": task })).await;
+    human.ok("state.read", json!({})).await;
+    let closed = events.wait("session.closed").await;
+    assert_eq!(closed, json!({ "session": id, "reason": "expired" }));
+    assert_eq!(idle.err("state.read", json!({})).await, "session_invalid");
+}

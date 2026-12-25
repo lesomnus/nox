@@ -63,7 +63,7 @@ test("quick actions run commands and insert components", async ({
   await studio.saved(
     board(
       alpha +
-        "        <Box padding={12}>\n          <Text>Beta</Text>\n        </Box>\n" +
+        '        <Box padding="md">\n          <Text>Beta</Text>\n        </Box>\n' +
         line("Gamma"),
     ),
   );

@@ -49,6 +49,17 @@ const hex = ({
     .map((part) => Math.round(part).toString(16).padStart(2, "0"))
     .join("");
 
+/** `2px dashed brand` in CSS, where the names of theme colors mean nothing. */
+const spelled = (text: string) =>
+  text.replace(/(^|\s)([\w-]+)(?=\s|$)/g, (all, space: string, word: string) =>
+    isToken(word, "color") ? space + cssOf(word, "color") : all,
+  );
+/** The same the other way around, for people to read. */
+const readable = (css: string) =>
+  tokensOf("color").reduce(
+    (text, token) => text.replaceAll(cssOf(token, "color"), token),
+    css,
+  );
 /** A color the way the screen shows it, which can have another theme than Studio. */
 const inScreen = (value: string) => {
   const css = cssOf(value, "color");
@@ -67,13 +78,22 @@ export function ColorField({ layer, field }: FieldProps) {
   const { explain, reason } = useReason();
   const id = useId();
   const property = name === "border" ? "border" : "background";
-  const allowed = (text: string) =>
-    valid(field, text) && (isThemed(text) || CSS.supports(property, text));
-  const shown = draft ?? String(value ?? "");
+  // A lone color is a border of its own, which the component draws.
+  const written = (text: string) =>
+    themed && property === "border" && /\s/.test(text) ? spelled(text) : text;
+  const allowed = (typed: string) => {
+    const text = written(typed);
+    return (
+      valid(field, text) && (isThemed(text) || CSS.supports(property, text))
+    );
+  };
+  const saved = String(value ?? "");
+  const shown =
+    draft ?? (themed && property === "border" ? readable(saved) : saved);
   const sample = !allowed(shown)
     ? undefined
     : property === "border" && !isThemed(shown)
-      ? resolveCss("border", shown)?.borderTopColor
+      ? resolveCss("border", written(shown))?.borderTopColor
       : themed
         ? inScreen(shown)
         : shown;
@@ -89,10 +109,10 @@ export function ColorField({ layer, field }: FieldProps) {
     const text = draft.trim();
     if (text === "" && (value !== undefined || isMixed(field)))
       return void save(undefined);
-    if (allowed(text)) return void save(text);
+    if (allowed(text)) return void save(written(text));
     if (text)
       explain(
-        `“${text.slice(0, 40)}” is not ${themed ? "a theme color or " : ""}a CSS ${property === "border" ? "border such as 1px solid red" : "color such as #1e90ff"}.`,
+        `“${text.slice(0, 40)}” is not ${themed ? "a theme color or " : ""}a CSS ${property === "border" ? `border such as 1px solid ${themed ? "line" : "red"}` : "color such as #1e90ff"}.`,
       );
     if (leaving || !text) cancel();
   };
@@ -132,7 +152,7 @@ export function ColorField({ layer, field }: FieldProps) {
               start(text);
               explain("");
               if (allowed(text.trim()))
-                previewProps(layer.id, { [name]: text.trim() });
+                previewProps(layer.id, { [name]: written(text.trim()) });
               else clearPreview();
             }}
             onKeyDown={(e) => {

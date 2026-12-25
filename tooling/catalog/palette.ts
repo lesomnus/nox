@@ -18,19 +18,20 @@ const empty =
 
 /**
  * One insertable starting point per component. Snippets import nothing but the
- * component itself. A required callback starts as a no-op for the app to bind.
+ * component itself. A required callback starts as a no-op for the app to bind. A
+ * length that is the same as a token is that token, and a default is left out.
  */
 export const presets = {
   Text: element("", "Text"),
-  Stack: element("gap={8}"),
-  Box: element("padding={12}"),
-  Grid: element("columns={2} gap={8}"),
+  Stack: element('gap="sm"'),
+  Box: element('padding="md"'),
+  Grid: element('columns={2} gap="sm"'),
   GridItem: element(),
   Divider: empty(),
   Spacer: empty(),
   Button: element('type="button"', "Button"),
   Layer: element("height={120}"),
-  LayerItem: element('anchor="top-right" padding={8}'),
+  LayerItem: element('anchor="top-right" padding="sm"'),
   AspectRatio: element('ratio="16 / 9"'),
   Image: empty('alt="" width={96} height={96}'),
   Icon: empty('name="add"'),
@@ -47,7 +48,7 @@ export const presets = {
   ),
   DatePicker: empty('label="Date" placeholder="Choose a date"'),
   Form: element("columns={2}"),
-  FormField: element('label="Label"', '<input aria-label="Label" />'),
+  FormField: element('label="Label"', "<input />"),
   Dialog: element("open={false} onClose={() => {}}"),
   DialogHeader: element(),
   DialogTitle: element("", "Title"),
@@ -104,7 +105,7 @@ export const starters: Partial<Record<Name, string>> = {
 <DialogFooter>
   <Button type="button">Close</Button>
 </DialogFooter>`,
-  Drawer: `<Stack gap={12} padding={16}>
+  Drawer: `<Stack gap="md" padding="lg">
   <Text weight="semibold">Drawer title</Text>
   <Text>Say what this drawer is about.</Text>
 </Stack>`,
@@ -151,7 +152,7 @@ export const layoutPresets: readonly PaletteItem[] = [
     "Column",
     "Stack",
     "Children from top to bottom",
-    element('direction="column" gap="sm"'),
+    element('gap="sm"'),
   ),
   item(
     "wrap",
@@ -183,21 +184,21 @@ export const layoutPresets: readonly PaletteItem[] = [
   ),
   item(
     "sized-box",
-    "SizedBox",
+    "Fixed size",
     "Box",
     "A fixed width and height",
     element("width={96} height={96}"),
   ),
   item(
     "expanded",
-    "Expanded",
+    "Fill",
     "Box",
     "Always takes its share of the free space",
-    element('width="fill" grow={1}'),
+    element('width="fill"'),
   ),
   item(
     "flexible",
-    "Flexible",
+    "Shrink",
     "Box",
     "Hugs its content and shrinks when space runs out",
     element("shrink={1} minWidth={0}"),
@@ -212,11 +213,35 @@ export const layoutPresets: readonly PaletteItem[] = [
     ),
   ),
   item(
+    "title",
+    "Title",
+    "Text",
+    "The name of the page, as its first heading",
+    element('variant="title" as="h1"', "Title"),
+    "Text",
+  ),
+  item(
+    "heading",
+    "Heading",
+    "Text",
+    "The heading of a section",
+    element('variant="heading" as="h2"', "Heading"),
+    "Text",
+  ),
+  item(
     "text-field",
     "Text field",
     "FormField",
     "A labeled native text input",
     presets.FormField,
+    "Controls",
+  ),
+  item(
+    "text-area",
+    "Text area",
+    "FormField",
+    "A labeled native input for several lines",
+    element('label="Label"', "<textarea rows={3} />"),
     "Controls",
   ),
 ];

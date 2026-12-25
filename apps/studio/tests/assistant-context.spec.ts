@@ -167,9 +167,9 @@ test("layers and files are named with @, and a file can be opened to changes", a
   await input.press("Tab");
   await expect(input).toHaveValue("Like @Text in @detail.tsx ");
   const access = button("The agent may change detail.tsx");
-  await expect(access).toHaveText("read only");
+  await expect(access).toHaveAttribute("aria-pressed", "false");
   await access.click();
-  await expect(access).toHaveText("may change");
+  await expect(access).toHaveAttribute("aria-pressed", "true");
 
   await input.fill("Use the same gap everywhere");
   await input.press("Enter");
@@ -231,4 +231,34 @@ test("the last message can be changed, and earlier conversations come back", asy
   await button("Delete “Hello”").click();
   await button("Delete").click();
   await expect(list.getByRole("listitem")).toHaveCount(1);
+});
+
+test.describe("a layer with a name", () => {
+  test.use({
+    source: `import { Stack, Text } from "@lesomnus/nox";
+
+export default function Plans() {
+  return (
+    <Stack>
+      <Text>Starter</Text>
+      <Text>Start free</Text>
+      <Stack data-nox-name="Starter plan">
+        <Text>Free</Text>
+      </Stack>
+    </Stack>
+  );
+}
+`,
+  });
+  test("comes before texts that say the same", async ({ studio, page }) => {
+    await expect(studio.layers()).toHaveCount(5);
+    const { input, options } = parts(page);
+    await page.keyboard.press("Control+j");
+    await input.pressSequentially("Like @Start");
+    await expect(options.getByRole("option").first()).toContainText(
+      "Starter plan",
+    );
+    await input.press("Enter");
+    await expect(input).toHaveValue("Like @Starter plan ");
+  });
 });

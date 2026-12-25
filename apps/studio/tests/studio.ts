@@ -124,6 +124,16 @@ export class Studio {
     this.page.getByRole("spinbutton", { name, exact: true });
   button = (name: string) =>
     this.page.getByRole("button", { name, exact: true });
+  /**
+   * The window has its new size before the page hears of it. Both happened once a frame is drawn,
+   * and nobody sees what a measurement in between would find.
+   */
+  async resize(width: number, height: number) {
+    await this.page.setViewportSize({ width, height });
+    await this.page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(resolve)),
+    );
+  }
   async selectLayer(index: number) {
     await this.layers().nth(index).click();
     await expect(this.layers().nth(index)).toHaveAttribute(
@@ -177,7 +187,10 @@ export const test = base.extend<{
       const url = server.resolvedUrls!.local[0];
       await page.goto(url);
       const studio = new Studio(page, url, file, () => server.close());
-      await expect(studio.layers().first()).toBeVisible({ timeout: 20000 });
+      const empty = page.getByRole("region", { name: "Empty screen" });
+      await expect(studio.layers().or(empty).first()).toBeVisible({
+        timeout: 20000,
+      });
       await studio.loaded();
       page.setDefaultTimeout(10_000);
       await use(studio);

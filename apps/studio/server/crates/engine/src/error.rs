@@ -22,6 +22,8 @@ pub enum EditError {
     InvalidIndex,
     InvalidSnippet,
     NotContainer,
+    /// Nothing tells what the screen shows.
+    NoRoot,
     /// Code decides where the layer appears. With the reason, such as "Inside a condition (line 3)".
     NotChild(String),
     /// Code renders the layer more than once.
@@ -51,6 +53,7 @@ impl EditError {
             Self::InvalidIndex => "invalid_index",
             Self::InvalidSnippet => "invalid_snippet",
             Self::NotContainer => "not_container",
+            Self::NoRoot => "no_root",
             Self::NotChild(_) => "not_child",
             Self::SharedNode(_) => "shared_node",
             Self::OwnDescendant => "own_descendant",
@@ -78,6 +81,9 @@ impl fmt::Display for EditError {
                 "Only Nox components with fixed properties can be pasted."
             }
             Self::NotContainer => "Choose a container.",
+            Self::NoRoot => {
+                "Studio cannot tell what this screen shows. Return an element from its component in the source."
+            }
             Self::InvalidCss(syntax) => syntax.hint(),
             Self::OutOfRange => "Use a number up to 100,000.",
             Self::InvalidPath => "This part of the value does not exist.",

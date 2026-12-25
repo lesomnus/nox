@@ -204,8 +204,13 @@ impl Permissions {
         };
         let has = |kind| self.code.contains(&kind);
         let (allowed, needs) = match &command.action {
-            CodeAction::SetAttribute { .. } | CodeAction::InsertJsx { .. } => {
-                (has(CodeKind::Jsx), "jsx")
+            CodeAction::SetAttribute { .. }
+            | CodeAction::RemoveAttribute { .. }
+            | CodeAction::ConnectEvent { .. }
+            | CodeAction::InsertJsx { .. } => (has(CodeKind::Jsx), "jsx"),
+            // The engine checks each part of it, with its import.
+            CodeAction::ConnectState { .. } => {
+                (has(CodeKind::Jsx) && has(CodeKind::Logic), "jsx and logic")
             }
             CodeAction::AddFunction { .. }
             | CodeAction::AddState { .. }
@@ -410,6 +415,13 @@ impl Tasks {
         self.on(document).any(|t| {
             t.state == State::Submitted && t.drafts.get(document).is_some_and(|d| d.token == token)
         })
+    }
+
+    /// Whether the session works on a task, or waits for the answer to one.
+    pub fn busy(&self, session: &str) -> bool {
+        self.all
+            .values()
+            .any(|t| t.actor.id == session && t.state.active())
     }
 
     fn submitted_to(&self, session: &str) -> Vec<String> {
@@ -1191,6 +1203,22 @@ impl Core {
         leases: Vec<LeaseGrant>,
     ) -> Outcome<Value> {
         let operations: BTreeSet<_> = params.edits.iter().flat_map(Edit::operations).collect();
+        // The request says everything it does, so it asks for just that.
+        let commands = || params.edits.iter().filter_map(Edit::code);
+        let code = if commands().next().is_some() {
+            vec![CodeKind::Jsx, CodeKind::Logic]
+        } else {
+            Vec::new()
+        };
+        let imports: BTreeSet<_> = commands()
+            .filter_map(|action| match action {
+                CodeAction::AddImport { module, .. } | CodeAction::RemoveImport { module, .. } => {
+                    Some(module.clone())
+                }
+                CodeAction::ConnectState { .. } => Some("react".into()),
+                _ => None,
+            })
+            .collect();
         let begun = self.begin(
             caller,
             TaskBegin {
@@ -1198,8 +1226,8 @@ impl Core {
                 actor: None,
                 targets: leases.iter().map(|l| Target::whole(&l.document)).collect(),
                 operations: operations.into_iter().collect(),
-                code: Vec::new(),
-                imports: Vec::new(),
+                code,
+                imports: imports.into_iter().collect(),
                 review: false,
                 leases,
                 settle: Settle::default(),

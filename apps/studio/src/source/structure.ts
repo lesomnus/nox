@@ -3,18 +3,14 @@ import type { ComponentName } from "../../../../tooling/catalog";
 import { lastOf } from "./array";
 import { EditError } from "./error";
 import {
-  afterOnLine,
   isElement,
   isPair,
-  newlineOf,
-  type Change,
   type Edited,
   type Element,
   type Range,
 } from "./layout";
 import { isCondition } from "./placement";
 import { isNameTaken } from "./scope";
-import { columns } from "./text";
 
 // Names under which this file can refer to Nox components.
 export type NoxImports = {
@@ -143,37 +139,6 @@ export function move(
   };
 }
 
-/** Adds names to an import, on lines of their own if one line has no room for them. */
-export function extendImport(
-  source: string,
-  imports: ts.NamedImports,
-  names: readonly string[],
-  width: number,
-): Change {
-  const { elements } = imports;
-  const last = elements.at(-1)!;
-  // Repeat the spacing in front of the last name so that one name per line stays that way.
-  const space = /\s*$/.exec(source.slice(0, last.getStart()))![0];
-  const line = /\r?\n[^\n]*$/.exec(space)?.[0];
-  const separator = line ?? (elements.length > 1 ? space : " ");
-  const text = names.map((name) => "," + separator + name).join("");
-  const added = { start: last.end, end: last.end, text };
-  const start = imports.getStart();
-  const list = source.slice(start + 1, imports.end - 1);
-  if (list.includes("\n") || /\/[*/]/.test(list)) return added;
-  const head = source.slice(source.lastIndexOf("\n", start) + 1, start);
-  const tail = afterOnLine(source, imports.end).replace(/\r$/, "");
-  const old = columns(head + source.slice(start, imports.end) + tail);
-  if (old > width || old + columns(text) <= width) return added;
-  const newline = newlineOf(source);
-  const all = [...elements.map((e) => e.getText()), ...names];
-  return {
-    start,
-    end: imports.end,
-    text: `{${all.map((name) => newline + "  " + name + ",").join("")}${newline}}`,
-  };
-}
-
 /** The name a component has in this file, and the name to import if it has none. */
 export function reference(
   file: ts.SourceFile,
@@ -195,32 +160,4 @@ export function reference(
       `${name} already means something else in this file. Import it from Nox under an alias first.`,
     );
   return { tag: name, missing: name };
-}
-
-/** Adds an import after the last one, or in front of everything but directives. */
-export function newImport(
-  source: string,
-  file: ts.SourceFile,
-  clause: string,
-  module: string,
-): Change {
-  const newline = newlineOf(source);
-  const { statements } = file;
-  const last = lastOf(statements, (s) => ts.isImportDeclaration(s));
-  if (last && ts.isImportDeclaration(last)) {
-    const quote = last.moduleSpecifier.getText()[0];
-    const end = last.getText().endsWith(";") ? ";" : "";
-    const text = `${newline}import ${clause} from ${quote}${module}${quote}${end}`;
-    return { start: last.end, end: last.end, text };
-  }
-  const directive = statements.findIndex(
-    (s) => !ts.isExpressionStatement(s) || !ts.isStringLiteral(s.expression),
-  );
-  const at = directive > 0 ? statements[directive - 1].end : 0;
-  const text = `import ${clause} from "${module}";`;
-  return {
-    start: at,
-    end: at,
-    text: at ? newline + text : text + newline,
-  };
 }
