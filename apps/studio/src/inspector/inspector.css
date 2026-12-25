@@ -539,6 +539,28 @@
 .field-pair .field-reason {
   margin-left: 0;
 }
+.inspector-locked {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--studio-line);
+  color: var(--ui-muted);
+  font-size: 12px;
+  line-height: 17px;
+  /* A quick edit of another session is over before this could be read. */
+  animation: locked-in 160ms 400ms backwards;
+}
+.inspector-locked > .glyph {
+  flex: none;
+  margin-top: 1px;
+}
+@keyframes locked-in {
+  from {
+    display: none;
+    opacity: 0;
+  }
+}
 .inspector-fields {
   min-width: 0;
   margin: 0;

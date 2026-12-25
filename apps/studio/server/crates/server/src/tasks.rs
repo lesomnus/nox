@@ -27,6 +27,9 @@ use crate::protocol::{
 };
 use crate::studio::{Actor, Core, ExecutionPolicy};
 
+mod amend;
+use amend::Amendments;
+
 /// How many finished tasks can still be looked up.
 const CLOSED_LIMIT: usize = 100;
 const BATCH_LIMIT: usize = 200;
@@ -307,6 +310,8 @@ pub struct Task {
     decisions: BTreeMap<String, bool>,
     /// The approver refused to run the code of the current drafts.
     denied: bool,
+    /// What the approver changed by hand since the actor submitted.
+    amended: Amendments,
     /// How it ended, for a task without drafts.
     ended: Option<(Execution, Vec<Value>)>,
 }
@@ -455,6 +460,7 @@ impl Task {
                 view
             }),
             "decisions": self.decisions,
+            "byHand": self.amended.view(),
         });
         if let (Some(view), Value::Object(allowed)) = (view.as_object_mut(), self.allowed.view()) {
             view.extend(allowed);
@@ -514,6 +520,26 @@ impl Task {
     }
 }
 
+/// The code and imports that edits of a person need. They say everything they do, so they may do
+/// just that.
+fn asks(edits: &[Edit]) -> (Vec<CodeKind>, Vec<String>) {
+    let mut code = Vec::new();
+    let mut imports = BTreeSet::new();
+    for action in edits.iter().filter_map(Edit::code) {
+        code = vec![CodeKind::Jsx, CodeKind::Logic];
+        match action {
+            CodeAction::AddImport { module, .. } | CodeAction::RemoveImport { module, .. } => {
+                imports.insert(module.clone());
+            }
+            CodeAction::ConnectState { .. } => {
+                imports.insert("react".to_owned());
+            }
+            _ => {}
+        }
+    }
+    (code, imports.into_iter().collect())
+}
+
 fn invalid(message: &str) -> Failure {
     Failure::new(Code::InvalidRequest, message)
 }
@@ -539,6 +565,7 @@ impl Core {
             "state": task.state,
             "execution": task.execution(),
             "changes": task.changes(),
+            "byHand": task.amended.view(),
             "drafts": drafts,
         });
         self.emit("task.draft", data);
@@ -637,6 +664,7 @@ impl Core {
             expansion: None,
             decisions: BTreeMap::new(),
             denied: false,
+            amended: Amendments::default(),
             ended: None,
         });
         self.announce_task(&id)
@@ -867,6 +895,8 @@ impl Core {
                 }
                 task.step += 1;
                 task.state = State::Editing;
+                let by_hand = task.amended.settle();
+                task.commands.extend(by_hand);
                 if params.from_base {
                     let replaced =
                         |c: &Value| params.edits.iter().any(|e| c["document"] == e.document);
@@ -902,7 +932,7 @@ impl Core {
         Ok(json!({
             "task": task.view(),
             "files": files,
-            "commands": task.commands,
+            "commands": task.commands.iter().chain(task.amended.commands()).collect::<Vec<_>>(),
         }))
     }
 
@@ -1139,7 +1169,11 @@ impl Core {
             task.summary.clone(),
             task.actor.clone(),
             task.approver.clone(),
-            task.commands.clone(),
+            task.commands
+                .iter()
+                .chain(task.amended.commands())
+                .cloned()
+                .collect(),
         );
         let written = self.write(changes, origin)?;
         if let Some(task) = self.tasks.get_mut(id) {
@@ -1203,22 +1237,7 @@ impl Core {
         leases: Vec<LeaseGrant>,
     ) -> Outcome<Value> {
         let operations: BTreeSet<_> = params.edits.iter().flat_map(Edit::operations).collect();
-        // The request says everything it does, so it asks for just that.
-        let commands = || params.edits.iter().filter_map(Edit::code);
-        let code = if commands().next().is_some() {
-            vec![CodeKind::Jsx, CodeKind::Logic]
-        } else {
-            Vec::new()
-        };
-        let imports: BTreeSet<_> = commands()
-            .filter_map(|action| match action {
-                CodeAction::AddImport { module, .. } | CodeAction::RemoveImport { module, .. } => {
-                    Some(module.clone())
-                }
-                CodeAction::ConnectState { .. } => Some("react".into()),
-                _ => None,
-            })
-            .collect();
+        let (code, imports) = asks(&params.edits);
         let begun = self.begin(
             caller,
             TaskBegin {
@@ -1227,7 +1246,7 @@ impl Core {
                 targets: leases.iter().map(|l| Target::whole(&l.document)).collect(),
                 operations: operations.into_iter().collect(),
                 code,
-                imports: imports.into_iter().collect(),
+                imports,
                 review: false,
                 leases,
                 settle: Settle::default(),

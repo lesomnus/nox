@@ -172,7 +172,10 @@ export type Task = Permissions & {
   changes: DocumentChange[];
   expansion: Expansion | null;
   decisions: Record<string, boolean>;
+  /** What the approver changed in the submitted draft, as summaries of steps to undo and redo. */
+  byHand: ByHand;
 };
+export type ByHand = { done: string[]; undone: string[] };
 export type Draft = {
   document: string;
   baseRevision?: string;
@@ -320,6 +323,7 @@ export type Events = {
     state: TaskState;
     execution: Execution;
     changes: DocumentChange[];
+    byHand: ByHand;
     drafts: Draft[];
   };
   "selection.changed": { session: string; selection: Selection | null };
@@ -492,6 +496,22 @@ export type Operations = {
       documents: Revisions;
     };
   };
+  /** The approver changes one file of a submitted draft. */
+  "task.amend": {
+    params: {
+      task: string;
+      summary: string;
+      edits: Edit[];
+      /** Names a drag. Each request of it replaces the one before. */
+      gesture?: string;
+    };
+    result: Edited;
+  };
+  "task.amend.undo": {
+    params: { task: string; gesture?: string };
+    result: { task: Task };
+  };
+  "task.amend.redo": { params: { task: string }; result: { task: Task } };
   "task.commit": {
     params: { task: string; step: number; shown?: boolean };
     result: { task: Task; entry: string | null; documents: Revisions };

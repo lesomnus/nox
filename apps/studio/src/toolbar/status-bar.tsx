@@ -12,6 +12,7 @@ import {
   dismiss,
   holderOf,
   isBusy,
+  isReviewing,
   nameOf,
   setPanel,
   setState,
@@ -35,6 +36,7 @@ export function StatusBar() {
     if (holder?.task?.state === "submitted") return "submitted";
     return holder?.label;
   });
+  const reviewing = useStudio(isReviewing);
   const deleted = useStudio((s) => s.edit.deleted);
   const behind = useStudio((s) => s.model.revision !== s.edit.revision);
   const dragging = useStudio((s) => !!s.drag);
@@ -88,15 +90,17 @@ export function StatusBar() {
                 ? `Using the running app while you hold ${mod}+Alt`
                 : !design
                   ? "Preview: using the running app"
-                  : holder === "submitted"
-                    ? "Shows changes that are not saved yet"
-                    : holder
-                      ? `${holder} is changing ${file}`
-                      : dragging
-                        ? "Release to save, Esc to cancel"
-                        : busy
-                          ? "Saving…"
-                          : `Saved to ${file}`}
+                  : reviewing && dragging
+                    ? "Release to change the draft, Esc to cancel"
+                    : holder === "submitted"
+                      ? "Shows changes that are not saved yet"
+                      : holder
+                        ? `${holder} is changing ${file}`
+                        : dragging
+                          ? "Release to save, Esc to cancel"
+                          : busy
+                            ? "Saving…"
+                            : `Saved to ${file}`}
       </p>
     </footer>
   );

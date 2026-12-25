@@ -11,6 +11,7 @@ import {
 import { dom } from "../canvas/dom";
 import { clearPreview, draw } from "../canvas/preview";
 import { cancelGesture, gestureActive } from "../canvas/gesture";
+import { isAmendable } from "../client/state";
 import type {
   EditResult,
   EditSession,
@@ -226,6 +227,8 @@ export type StudioState = {
     /** Those that are open only while something is dragged into them. */
     lent: readonly string[];
   };
+  /** The draft that the agent of the open conversation works on now, also after it finished one. */
+  agentTask?: string;
   /** Where the app wanted to go. The canvas stays. */
   away?: { url: string; newTab: boolean };
 };
@@ -402,6 +405,8 @@ export type Holder = {
   task?: Task;
   /** This page handed the file over, so it may take it back. */
   mine: boolean;
+  /** The agent is done, and this page can go on with its draft by hand. */
+  open?: boolean;
 };
 const holders = new WeakMap<EditState, Holder | null>();
 function findHolder({ lease, pendingTask: task }: EditState): Holder | null {
@@ -412,6 +417,7 @@ function findHolder({ lease, pendingTask: task }: EditState): Holder | null {
       label: speakerOf(task.by.label),
       task,
       mine: task.approver === client.session,
+      open: isAmendable(task, client.session),
     };
   if (!lease || lease.mine) return null;
   const owner = client.state?.sessions[lease.owner];
@@ -427,16 +433,34 @@ export function holderOf({ edit }: StudioState): Holder | undefined {
   return holder ?? undefined;
 }
 /** Whether this page may not change the open file now. */
-export const isLocked = (s: StudioState) => !!holderOf(s);
+export function isLocked(s: StudioState) {
+  const holder = holderOf(s);
+  return !!holder && !isReviewing(s);
+}
+/** Whether edits go into the finished draft of an agent instead of the file. */
+export function isReviewing(s: StudioState) {
+  const { open, task } = holderOf(s) ?? {};
+  return !!open && task!.id !== s.agentTask;
+}
+/** Who keeps this page from editing, and why. */
+export function lockedBy(s: StudioState): string | undefined {
+  const holder = holderOf(s);
+  if (!holder || isReviewing(s)) return;
+  const { label, task, mine } = holder;
+  if (task?.state === "submitted" && task.id !== s.agentTask)
+    return !mine
+      ? `A draft of ${label} waits for the window that asked for it.`
+      : task.execution === "denied"
+        ? `The canvas does not show the draft of ${label}, because you did not run its code. Run it or discard the draft to edit.`
+        : `${label} wrote new code. Decide whether to run it, then you can edit.`;
+  return mine
+    ? `${label} is working on this file. You can edit when it is done, or stop it.`
+    : `${label} is editing this file. You can edit when that is done.`;
+}
 /** Tells why nothing happened, instead of trying an edit that has to fail. */
 function denied() {
-  const holder = holderOf(state);
-  if (!holder) return false;
-  const who = holder.label;
-  const text =
-    holder.task?.state === "submitted" && holder.mine
-      ? `Save or discard the changes of ${who} first.`
-      : `${who} is editing this file. ${holder.mine ? "Stop it to take over." : "You can edit when it is done."}`;
+  const text = lockedBy(state);
+  if (!text) return false;
   setState({ notice: { tone: "info", text, held: true } });
   return true;
 }
@@ -554,7 +578,7 @@ export function connect(edit: EditSession) {
       staged: staging(next, state.model),
       ...settled(next),
     });
-    if (state.notice?.held && !holderOf(state)) setState({ notice: undefined });
+    if (state.notice?.held && !isLocked(state)) setState({ notice: undefined });
     forgetRefusal(next);
   });
   let epoch = client.state?.epoch;
@@ -950,8 +974,17 @@ export async function undo() {
   await unsent();
   // So is what still waits for its selection.
   await waiting;
-  if (canUndo(state) && !denied())
-    await finish(elsewhere("Undid", session.undo()), here());
+  if (denied()) return;
+  if (canUndo(state)) await finish(elsewhere("Undid", session.undo()), here());
+  else if (isReviewing(state))
+    notify("Nothing of yours to undo. Discard takes back the whole draft.");
+}
+/** Ends when every edit that was asked for is saved, or refused. */
+export async function settleEdits() {
+  settleInput();
+  await unsent();
+  await waiting;
+  await session.settled();
 }
 /** Tells about a step in files that the canvas does not show. */
 function elsewhere(what: string, going: Promise<EditResult>) {
@@ -975,17 +1008,23 @@ export function undoAnyway() {
   const entry = session.client.state?.history.entries.find(
     (e) => e.id === anyway?.entry,
   );
-  if (!anyway || !entry || denied()) return;
+  if (!anyway || !entry || heldByDraft() || denied()) return;
   return finish(session[anyway.op](entry, true), here());
 }
 export const redo = () =>
   (canRedo(state) || state.edit.busy) && !denied()
     ? finish(elsewhere("Redid", session.redo()), here())
     : undefined;
+/** Steps from before a draft can only be taken back once somebody decided about it. */
+function heldByDraft() {
+  if (!isReviewing(state)) return false;
+  notify("Save or discard the draft first.");
+  return true;
+}
 /** Undo or redo one entry of the history with everything it changed. */
 export function travel(entry: HistoryEntry) {
   const shown = entry.documents.some((d) => d.document === session.document);
-  if (shown && denied()) return;
+  if (shown && (heldByDraft() || denied())) return;
   const going = entry.undone ? session.redo(entry) : session.undo(entry);
   return finish(going, here());
 }

@@ -127,7 +127,7 @@ A right click on an element has all of this in a menu.
 
 ![A text while it is edited on the canvas](images/text.png)
 
-Double-click a text on the canvas, or select it there and press `Enter`. Type, then press Enter or click elsewhere to save.
+Double-click a text on the canvas, or select it there or in Layers and press `Enter`. Type, then press Enter or click elsewhere to save.
 
 **Variant** decides how a text looks, and **Element** what it means, such as a heading for screen readers. **Truncate** keeps it on one line and ends it with “…”. **Lines**, under **More**, sets how many lines it may have.
 
@@ -184,7 +184,9 @@ Preview runs the code of the app. If the screen is connected to a real account, 
 
 ![A finished draft with its summary, which waits for Save or Discard](images/assistant.png)
 
-You can type `@` to mention a layer or a file, and paste a picture. While the assistant works, and until you decide about its draft, you cannot edit the file yourself.
+You can type `@` to mention a layer or a file, and paste a picture.
+
+While the assistant works, you cannot edit the file yourself. When its draft is finished, you can go on by hand: your edits go into the draft, and `Ctrl+Z` takes them back one by one. **Save** keeps all of it as one step in History, and **Discard** takes all of it back.
 
 ## Take something back
 
@@ -215,7 +217,7 @@ One window changes a file at a time. While somebody else drags or an assistant w
 | A property cannot be changed           | Code decides it. The field names the line                                                                             |
 | A component cannot be put somewhere    | Studio says why. A Text, for example, holds no other components                                                       |
 | “Your change was not saved”            | Somebody changed the same element. Look at the new version and make the change again                                  |
-| Everything is disabled                 | Look at the toolbar for who is editing. A draft of the assistant may wait for **Save** or **Discard**                 |
+| Everything is disabled                 | Look at the toolbar for who is editing. New code of the assistant may wait for your answer                            |
 | Issues has a number                    | Open it. It lists missing labels, buttons without an action and similar things. Most have a button that fixes them    |
 | Studio is disconnected                 | Check the terminal where it was started. Start it again if it has ended. Saved changes are in the file                |
 | It says that another Studio is running | Only one can run for a project. Use the one that is open, or end it                                                   |
@@ -243,15 +245,20 @@ One window changes a file at a time. While somebody else drags or an assistant w
 | `Ctrl+O`       | Open a file                                            |
 | `Ctrl+Z`       | Undo                                                   |
 | `Ctrl+Shift+Z` | Redo                                                   |
+| `Ctrl+Y`       | Redo                                                   |
+| `?`            | Show this list                                         |
 
 ### View
 
 | Keys                 | Action                     |
 | -------------------- | -------------------------- |
 | `Scroll`             | Pan                        |
+| `Shift+Scroll`       | Pan sideways               |
 | `Space+Drag`         | Pan                        |
 | `Middle button+Drag` | Pan                        |
 | `Ctrl+Scroll`        | Zoom at the pointer        |
+| `Ctrl+=`             | Zoom in                    |
+| `Ctrl+-`             | Zoom out                   |
 | `Ctrl+0`             | Zoom to 100%               |
 | `Shift+1`            | Zoom to fit                |
 | `Shift+2`            | Zoom to selection          |
@@ -268,6 +275,8 @@ One window changes a file at a time. While somebody else drags or an assistant w
 | `Drag on empty canvas` | Select everything in an area                          |
 | `Ctrl+A`               | Select all siblings                                   |
 | `Enter`                | Select the children, or edit text                     |
+| `↑ ↓`                  | Previous or next row in Layers                        |
+| `← →`                  | Close or open a row in Layers                         |
 | `Shift+Enter`          | Select the parent                                     |
 | `Esc`                  | Select the parent                                     |
 | `Tab`                  | Next sibling, and after the last one the next control |
@@ -280,6 +289,7 @@ One window changes a file at a time. While somebody else drags or an assistant w
 | Keys             | Action                                                            |
 | ---------------- | ----------------------------------------------------------------- |
 | `Arrows`         | Reorder among siblings, or offset a LayerItem                     |
+| `Shift+Arrows`   | Offset a LayerItem by 10                                          |
 | `Ctrl+[ ]`       | Move towards the start or the end                                 |
 | `Alt+↑ ↓`        | Reorder in Layers                                                 |
 | `Drag`           | Reorder, or hold still over a container for a second to go inside |
@@ -287,6 +297,7 @@ One window changes a file at a time. While somebody else drags or an assistant w
 | `Alt+Drag`       | Drag a copy of the selection                                      |
 | `Ctrl+Drag`      | Resize or space without snapping                                  |
 | `Shift+Drag`     | Turn dragged spacing into a token                                 |
+| `Shift+Drag`     | Keep the proportions while you resize or draw                     |
 | `Shift+A`        | Wrap in a Stack                                                   |
 | `Ctrl+G`         | Group in a Stack                                                  |
 | `Ctrl+Shift+G`   | Ungroup                                                           |
@@ -296,6 +307,7 @@ One window changes a file at a time. While somebody else drags or an assistant w
 | `F2`             | Rename                                                            |
 | `Ctrl+R`         | Rename                                                            |
 | `Del`            | Delete                                                            |
+| `⌫`              | Delete                                                            |
 | `↑ ↓`            | Change a number by 1                                              |
 | `Shift+↑ ↓`      | Change a number by 10                                             |
 | `Enter / Esc`    | Finish typing on the canvas, which saves the text                 |
