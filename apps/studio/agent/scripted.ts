@@ -222,6 +222,41 @@ const scripts: Script[] = [
   },
 ];
 
+/** What a screenshot looks like to somebody who cannot see. */
+const pictureScript: Script = {
+  request: /screenshot|look at (?:it|the screen|this)/i,
+  async run(use, match) {
+    const width = Number(/at (\d+)/.exec(match.input!)?.[1]) || undefined;
+    const node = /this/i.test(match[0])
+      ? (await use("studio_selection")).selections[0]?.node
+      : undefined;
+    const seen = await use("studio_screenshot", {
+      ...(width && { width }),
+      ...(node && { node }),
+    });
+    if (seen.error) return `I could not look at it. ${seen.error.message}`;
+    return `I see ${seen.width} × ${seen.height} pixels of a frame that is ${seen.frame}px wide.`;
+  },
+};
+/** Makes the first gap of every file of the task larger. */
+const everywhere: Script = {
+  request: /every(?:where| file)|all files/i,
+  async run(use) {
+    const { may_change } = await use("studio_task");
+    const files: string[] = [];
+    for (const { path } of may_change.targets) {
+      const { revision, layers } = await use("studio_read", { path });
+      const stack = layers.find((l: Layer) => l.name === "Stack");
+      if (!stack) continue;
+      const command = { type: "set", id: stack.id, name: "gap", value: 28 };
+      await edit(use, path, revision, [command]);
+      files.push(path.split("/").at(-1)!);
+    }
+    return `The gap is 28px in ${files.join(" and ")} now.`;
+  },
+};
+scripts.unshift(pictureScript, everywhere);
+
 /** Does a few fixed edits through the real MCP tools, without a model or a network. */
 export class Scripted implements Provider {
   name = "scripted" as const;
@@ -238,17 +273,26 @@ export class Scripted implements Provider {
     ]);
     const client = new Client({ name: "nox-studio-scripted", version: "1" });
     let calls = 0;
+    let said = 0;
     const use: Use = async (name, input = {}) => {
       const call = `call-${++calls}`;
       turn.tool(call, name, input);
       const params = { name, arguments: input };
       const result = await client.callTool(params, { signal: turn.signal });
-      const [first] = result.content as { text: string }[];
-      turn.toolDone(call, !!result.isError, first.text);
-      return JSON.parse(first.text);
+      const parts = result.content as {
+        text?: string;
+        data?: string;
+        mimeType?: string;
+      }[];
+      const text = parts.find((p) => p.text !== undefined)!.text!;
+      const { data, mimeType } = parts.find((p) => p.data) ?? {};
+      const picture = data ? { data, type: mimeType! } : undefined;
+      turn.toolDone(call, !!result.isError, text, picture);
+      return JSON.parse(text);
     };
     const say = async (text: string) => {
       for (const word of text.split(/(?<= )/)) {
+        said++;
         turn.text(word);
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
@@ -271,10 +315,17 @@ export class Scripted implements Provider {
         const match = turn.message.match(script.request);
         if (match) return await say(await script.run(use, match, pause));
       }
+      if (turn.images.length)
+        return await say(
+          `I got ${turn.images.map((i) => i.type).join(" and ")}, but I am a script and cannot see.`,
+        );
       await say(
-        "I am a script and know these requests:\n\n- Add a follow button\n- Make this section more compact\n- Stack these fields below 480px\n- Make the gap larger\n- Change the title to …",
+        "I am a script and know these requests:\n\n- Add a follow button\n- Make this section more compact\n- Stack these fields below 480px\n- Make the gap larger\n- Change the title to …\n- Take a screenshot",
       );
     } finally {
+      // About what the words would be for a model.
+      const count = (text: string) => Math.ceil(text.length / 4);
+      turn.usage({ input: count(turn.system + turn.prompt), output: said });
       await client.close();
     }
   }

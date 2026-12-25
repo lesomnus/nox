@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultScope, delegateTask } from "../src/client/review";
 import { Claude, DEFAULT_MODEL } from "./claude";
 import { AgentRunner } from "./runner";
-import { PROFILE, Workspace } from "./testing";
+import { PIXEL, pretendCanvas, PROFILE, Workspace } from "./testing";
 
 type Body = {
   model: string;
@@ -127,14 +127,20 @@ describe("Claude provider", options, () => {
         revision: document.revision,
         commands,
       }),
+      use("studio_screenshot", { width: 320 }),
       { type: "text", text: "The gap is wider now." },
     ]);
+    const asked = pretendCanvas(human);
     const { server, stateDir } = workspace;
     runner = new AgentRunner({ server, stateDir, provider: new Claude() });
     const status = await runner.status();
     expect(status).toMatchObject({ available: true, model: DEFAULT_MODEL });
     const prompt = "Make the gap wider";
-    const { chat, session } = await runner.start(prompt, human.session);
+    const { chat, session } = await runner.start({
+      prompt,
+      approver: human.session,
+      images: [{ data: PIXEL }],
+    });
     const scope = defaultScope({ document: document.id });
     await delegateTask(human, { summary: prompt, actor: session, scope });
     const events = await new Promise<string[]>((resolve) => {
@@ -143,6 +149,9 @@ describe("Claude provider", options, () => {
         if (event.type === "tool" && event.state !== "running")
           seen.push(`${event.state}: ${event.title}`);
         if (event.type === "text") seen.push(event.delta);
+        if (event.type === "tool" && event.image) seen.push("a picture");
+        if (event.type === "usage")
+          seen.push(`${event.input} in, ${event.output} out`);
         if (event.type === "error") seen.push(event.message);
         if (event.type === "done") resolve([...seen, event.outcome]);
       });
@@ -152,20 +161,30 @@ describe("Claude provider", options, () => {
       "done: Read profile.tsx",
       "failed: Bash",
       "done: Edited profile.tsx: 1 change",
+      "done: Looked at the screen at 320 px",
+      "a picture",
       "The gap is wider now.",
+      "6 in, 6 out",
       "review",
     ]);
+    expect(asked).toMatchObject([{ width: 320, node: null }]);
 
     const turns = bodies.filter((b) => b.tools?.length);
-    expect(turns).toHaveLength(5);
+    expect(turns).toHaveLength(6);
     for (const { model, tools } of turns) {
       expect(model).toBe(DEFAULT_MODEL);
       const names = tools!.map((t) => t.name);
       // Claude Code adds this one for itself. It does nothing.
       const own = names.filter((n) => n !== "DeferredToolPlaceholder");
-      expect(own).toHaveLength(11);
+      expect(own).toHaveLength(12);
       expect(own.every((n) => n.startsWith("mcp__nox-studio__"))).toBe(true);
     }
+    // The attached picture is in the first message, and the screenshot in the last.
+    const pictures = turns.map(
+      (b) => JSON.stringify(b).split(PIXEL).length - 1,
+    );
+    expect(pictures[0]).toBe(1);
+    expect(pictures.at(-1)).toBe(2);
     const sent = JSON.stringify(bodies);
     const { agentToken, token } = server.current!;
     expect(sent).toContain("How to edit a Nox screen");

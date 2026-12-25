@@ -154,6 +154,7 @@ describe("MCP adapter", options, () => {
       "studio_validate",
       "studio_request_scope",
       "studio_preview",
+      "studio_screenshot",
       "studio_commit",
       "studio_cancel",
     ]);

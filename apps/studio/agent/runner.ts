@@ -13,9 +13,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
   AgentStatus,
+  Attachment,
   ChatEvent,
   ChatInfo,
   ChatSelection,
+  Mention,
   NewChatEvent,
   Outcome,
 } from "../src/client/chat";
@@ -24,11 +26,14 @@ import { StudioError } from "../src/client/protocol";
 import { isActive, type TaskWithDrafts } from "../src/client/state";
 import { mcpAdapter, type EditServer } from "../vite/edit-server";
 import { Claude } from "./claude";
+import { keepPicture, readPicture, type Picture } from "./pictures";
 import {
   buildPrompt,
   layerNames,
+  standing,
   SYSTEM,
   toolAnswer,
+  toolPlaces,
   toolProblem,
   toolSteps,
   toolTitle,
@@ -49,6 +54,16 @@ type Stored = {
   title: string;
   createdAt: number;
   events: ChatEvent[];
+};
+/** What the person sends. */
+export type Message = {
+  prompt: string;
+  /** The human session that will delegate the task. */
+  approver: string;
+  mentions?: Mention[];
+  images?: Attachment[];
+  replaces?: number;
+  again?: boolean;
 };
 type Session = { client: StudioClient; file: string };
 type Chat = Stored & {
@@ -83,10 +98,10 @@ function configured(): Provider | null {
 const refuse = (code: string, message: string) =>
   new StudioError(code, message);
 
-/** Runs chats: one AI session each, with a model that has the Studio tools and nothing else. */
 const shorten = (title: string) =>
   title.length > 32 ? title.slice(0, 31).trimEnd() + "…" : title;
 
+/** Runs chats: one AI session each, with a model that has the Studio tools and nothing else. */
 export class AgentRunner {
   private provider: Provider | null;
   private chats = new Map<string, Chat>();
@@ -127,18 +142,21 @@ export class AgentRunner {
 
   list(): ChatInfo[] {
     return [...this.chats.values()]
-      .sort((a, b) => b.createdAt - a.createdAt)
-      .map(({ id, title, createdAt, running, session }) => ({
+      .map((chat) => ({ ...chat, updatedAt: updatedAt(chat) }))
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .map(({ id, title, createdAt, updatedAt, running, session }) => ({
         id,
         title,
         createdAt,
+        updatedAt,
         running: !!running,
         session: session?.client.session || null,
       }));
   }
 
-  /** Begins a conversation. `approver` is the human session that will delegate the task. */
-  async start(prompt: string, approver: string) {
+  /** Begins a conversation. */
+  async start(message: Message) {
+    const { prompt, approver } = message;
     const provider = await this.ready(prompt);
     const title = prompt.trim().replace(/\s+/g, " ").slice(0, 80);
     const chat: Chat = {
@@ -151,19 +169,43 @@ export class AgentRunner {
     };
     this.chats.set(chat.id, chat);
     try {
-      return await this.begin(chat, provider, prompt, approver);
+      return await this.begin(chat, provider, message);
     } catch (e) {
       this.chats.delete(chat.id);
+      rmSync(this.pictures(chat.id), { recursive: true, force: true });
       throw e;
     }
   }
 
   /** The next message of the person. */
-  async send(id: string, prompt: string, approver: string) {
+  async send(id: string, message: Message) {
     const chat = this.get(id);
     if (chat.running) throw refuse("chat_busy", "The agent is still working.");
-    return this.begin(chat, await this.ready(prompt), prompt, approver);
+    return this.begin(chat, await this.ready(message.prompt), message);
   }
+
+  /** Forgets a conversation. What it saved stays in the history of the files. */
+  async delete(id: string) {
+    const chat = this.get(id);
+    if (chat.running) throw refuse("chat_busy", "The agent is still working.");
+    const { client } = chat.session ?? {};
+    const open = client?.state?.tasks.some(
+      (t) => isActive(t) && t.actor === client.session,
+    );
+    if (open) throw refuse("chat_busy", "Save or discard its changes first.");
+    this.chats.delete(id);
+    rmSync(join(this.folder, id + ".json"), { force: true });
+    rmSync(this.pictures(id), { recursive: true, force: true });
+    if (chat.session) {
+      rmSync(chat.session.file, { force: true });
+      await chat.session.client.close({ end: true });
+    }
+  }
+
+  picture(id: string, name: string) {
+    return readPicture(this.pictures(this.get(id).id), name);
+  }
+  private pictures = (id: string) => join(this.folder, id);
 
   /** Stops the turn and discards its task. */
   async cancel(id: string) {
@@ -210,30 +252,34 @@ export class AgentRunner {
     return this.provider;
   }
 
-  private async begin(
-    chat: Chat,
-    provider: Provider,
-    message: string,
-    approver: string,
-  ) {
+  private async begin(chat: Chat, provider: Provider, message: Message) {
+    const { prompt: text, approver, mentions, again } = message;
     const abort = new AbortController();
     // Before anything else, so that a second message cannot start a second turn.
     if (chat.running || this.closed)
       throw refuse("chat_busy", "The agent is still working.");
     chat.running = abort;
     let session: Session;
+    let images: string[];
+    let kept = false;
+    const { replaces } = message;
+    const before = [...chat.events];
     try {
+      if (replaces !== undefined && replaces !== before.at(-1)?.turn)
+        throw refuse("invalid_request", "Only the last message can change.");
+      images = this.attach(chat, message.images ?? []);
       session = await this.session(chat, provider);
       const { state } = session.client;
       if (state?.sessions[approver]?.kind !== "human")
         throw refuse("forbidden", "Only a person in Studio can start a chat.");
+      chat.approver = approver;
+      if (replaces !== undefined)
+        kept = await this.takeBack(chat, before, replaces);
     } catch (e) {
       chat.running = undefined;
       throw e;
     }
-    chat.approver = approver;
     const { client } = session;
-    const before = [...chat.events];
     const turn = (before.at(-1)?.turn ?? 0) + 1;
     const selected = client.state!.selections[approver];
     const selection: ChatSelection | null = selected
@@ -244,14 +290,34 @@ export class AgentRunner {
           component: selected.component,
         }
       : null;
-    this.emit(chat, turn, { type: "turn", prompt: message, selection });
+    this.emit(chat, turn, {
+      type: "turn",
+      prompt: text,
+      selection,
+      ...(mentions?.length && { mentions }),
+      ...(images.length && { images }),
+      ...(replaces !== undefined && { replaces }),
+      ...(again && { again }),
+      at: Date.now(),
+    });
     this.save(chat);
     const open = this.task(chat);
-    const prompt = buildPrompt(message, selection, before);
+    const earlier = standing(chat.events).filter((e) => e.turn !== turn);
+    const prompt = buildPrompt(text, selection, earlier, {
+      mentions,
+      images: images.length,
+      again,
+      kept,
+    });
     chat.ended = this.run(chat, session, provider, {
       turn,
-      message,
+      message: text,
       prompt,
+      images: images.flatMap((name) => {
+        const found = readPicture(this.pictures(chat.id), name);
+        if (!found) return [];
+        return { type: found.type, data: found.bytes.toString("base64") };
+      }),
       open,
       signal: abort.signal,
     }).finally(() => {
@@ -260,6 +326,34 @@ export class AgentRunner {
     });
     const result = { chat: chat.id, turn, session: client.session };
     return { ...result, task: open?.id ?? null };
+  }
+
+  /** Stores new pictures, and checks the names of old ones. */
+  private attach(chat: Chat, given: Attachment[]) {
+    const folder = this.pictures(chat.id);
+    return given.map((item) => {
+      if ("data" in item) return keepPicture(folder, item);
+      if (!readPicture(folder, item.name))
+        throw refuse("invalid_request", "This picture is gone.");
+      return item.name;
+    });
+  }
+
+  /**
+   * Discards what the last message did, so that another one can take its place. An earlier
+   * message may have begun the draft. Then it stays, and this returns true.
+   */
+  private async takeBack(chat: Chat, events: ChatEvent[], turn: number) {
+    const task = this.task(chat);
+    if (!task) return false;
+    const earlier = standing(events).some(
+      (e) => e.type === "task" && e.task === task.id && e.turn !== turn,
+    );
+    if (earlier) return true;
+    const { client } = chat.session!;
+    const { seq } = await client.call("task.rollback", { task: task.id });
+    await client.reached(seq);
+    return false;
   }
 
   /** The AI session of the chat, which it keeps for all its turns. */
@@ -306,6 +400,7 @@ export class AgentRunner {
       turn: number;
       message: string;
       prompt: string;
+      images: Picture[];
       open: TaskWithDrafts | undefined;
       signal: AbortSignal;
     },
@@ -333,7 +428,7 @@ export class AgentRunner {
     const said = new Words((delta) => emit({ type: "text", delta }));
     const tools = new Map<
       string,
-      { name: string; title: string; steps?: string[] }
+      { name: string; title: string; steps?: string[]; input: unknown }
     >();
     let names = new Map<string, string>();
     let failure: string | undefined;
@@ -352,6 +447,7 @@ export class AgentRunner {
         await provider.run({
           prompt: turn.prompt,
           message: turn.message,
+          images: turn.images,
           system: SYSTEM,
           mcp: {
             command: await mcpAdapter(this.options.server.program),
@@ -365,12 +461,26 @@ export class AgentRunner {
             const steps = toolSteps(name, input, names);
             const title = toolTitle(name, input);
             const tool = { name, title, ...(steps.length && { steps }) };
-            tools.set(call, tool);
+            tools.set(call, { ...tool, input });
             emit({ type: "tool", call, ...tool, state: "running" });
           },
-          toolDone: (call, failed, result) => {
-            const tool = tools.get(call);
-            if (!tool) return;
+          usage: (usage) => {
+            said.flush();
+            emit({ type: "usage", ...usage });
+          },
+          toolDone: (call, failed, result, picture) => {
+            const given = tools.get(call);
+            if (!given) return;
+            const { input, ...tool } = given;
+            const places = failed
+              ? undefined
+              : toolPlaces(tool.name, input, result);
+            let image: string | undefined;
+            try {
+              if (picture) image = keepPicture(this.pictures(chat.id), picture);
+            } catch {
+              // The agent has seen it. Only the chat goes without.
+            }
             if (!failed) names = layerNames(result) ?? names;
             const detail = failed
               ? toolProblem(result)
@@ -380,7 +490,9 @@ export class AgentRunner {
               call,
               ...tool,
               state: failed ? "failed" : "done",
+              ...(places && { places }),
               ...(detail && { detail }),
+              ...(image && { image }),
             });
           },
         });
@@ -502,9 +614,11 @@ export class AgentRunner {
       } catch {
         // Not one of ours, or broken. It is not worth a failed start.
       }
-    stored.sort((a, b) => b.createdAt - a.createdAt);
-    for (const old of stored.splice(CHAT_LIMIT))
+    stored.sort((a, b) => updatedAt(b) - updatedAt(a));
+    for (const old of stored.splice(CHAT_LIMIT)) {
       rmSync(join(this.folder, old.id + ".json"), { force: true });
+      rmSync(this.pictures(old.id), { recursive: true, force: true });
+    }
     for (const chat of stored) {
       this.chats.set(chat.id, {
         ...chat,
@@ -520,6 +634,9 @@ export class AgentRunner {
     }
   }
 }
+
+const updatedAt = ({ events, createdAt }: Stored) =>
+  [...events].reverse().find((e) => e.type === "turn")?.at ?? createdAt;
 
 /** Says what happened to the agent in words that need no knowledge of MCP. */
 const explain = (message: string) =>
