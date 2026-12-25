@@ -32,7 +32,7 @@ test("a small selected element is dragged and not resized", async ({
     await expect(handles).toHaveCount(8);
     for (const handle of await handles.all()) {
       const own = (await handle.boundingBox())!;
-      expect(Math.min(own.width, own.height)).toBeGreaterThanOrEqual(6);
+      expect(Math.min(own.width, own.height)).toBeGreaterThanOrEqual(3);
     }
     await page.keyboard.press("Control+Minus");
   }

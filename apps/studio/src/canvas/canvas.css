@@ -328,7 +328,6 @@
 }
 
 .handle {
-  --size: 9px;
   position: absolute;
   pointer-events: auto;
   touch-action: none;
@@ -336,31 +335,31 @@
 .handle[data-corner="false"][data-x="0"] {
   left: 0;
   right: 0;
-  height: var(--size);
+  height: var(--size-y);
   cursor: ns-resize;
 }
 .handle[data-corner="false"][data-y="0"] {
   top: 0;
   bottom: 0;
-  width: var(--size);
+  width: var(--size-x);
   cursor: ew-resize;
 }
-/* `--in-x` and `--in-y` tell how far they reach inside. See `reachInside`. */
+/* `--size-x` and `--in-x` tell how thick they are and how far they reach inside. See `handleRoom`. */
 .handle[data-x="-1"] {
-  left: calc(var(--in-x) - var(--size));
+  left: calc(var(--in-x) - var(--size-x));
 }
 .handle[data-x="1"] {
-  right: calc(var(--in-x) - var(--size));
+  right: calc(var(--in-x) - var(--size-x));
 }
 .handle[data-y="-1"] {
-  top: calc(var(--in-y) - var(--size));
+  top: calc(var(--in-y) - var(--size-y));
 }
 .handle[data-y="1"] {
-  bottom: calc(var(--in-y) - var(--size));
+  bottom: calc(var(--in-y) - var(--size-y));
 }
 .handle[data-corner="true"] {
-  width: var(--size);
-  height: var(--size);
+  width: var(--size-x);
+  height: var(--size-y);
   cursor: nwse-resize;
 }
 .handle[data-corner="true"]:is(
