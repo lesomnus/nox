@@ -957,6 +957,8 @@ export function setEach(
       // Choosing what applies anyway leaves nothing in the code, unless it undoes something else.
       const usual =
         state.below === undefined &&
+        // In a rule it overrides what the element has otherwise.
+        !splitName(name).path.length &&
         (field?.kind === "choice" || field?.kind === "boolean") &&
         field.default !== undefined &&
         chosen === field.default;
