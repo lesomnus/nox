@@ -28,7 +28,13 @@ function perform({ operations }: Inspected, command: NodeCommand) {
     case "reparent":
       return operations.reparent(id, command.parent, command.index, scope);
     case "wrap":
-      return operations.wrap(id, command.name, command.to, scope);
+      return operations.wrap(
+        id,
+        command.name,
+        command.to,
+        scope,
+        command.source,
+      );
     case "unwrap":
       return operations.unwrap(id, scope);
     case "retag":

@@ -371,10 +371,13 @@ pub enum Action {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scope: Option<LayerScope>,
     },
-    /// Puts a new container around an element, or around it and its siblings up to `to`.
+    /// Puts a new container around an element, or around it and its siblings up to `to`. `source`
+    /// is that container as JSX, without children, if it should not start like in the palette.
     Wrap {
         id: String,
         name: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        source: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         to: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]

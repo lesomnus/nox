@@ -10906,5 +10906,112 @@
     "expect": {
       "output": "import { Stack, Text, Dialog } from \"@lesomnus/nox\";\n\nexport default function Card() {\n  return (\n    <Stack gap={8}>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n"
     }
+  },
+  {
+    "name": "wrap with the container's own properties",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap=\"lg\" direction=\"row\">\n    <Text>One</Text>\n    <Text>Two</Text>\n    <Text>Three</Text>\n  </Stack>\n);\n",
+    "commands": [
+      {
+        "type": "wrap",
+        "id": "n1",
+        "to": "n2",
+        "name": "Stack",
+        "source": "<Stack direction=\"row\" gap=\"lg\" />"
+      }
+    ],
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap=\"lg\" direction=\"row\">\n    <Stack direction=\"row\" gap=\"lg\">\n      <Text>One</Text>\n      <Text>Two</Text>\n    </Stack>\n    <Text>Three</Text>\n  </Stack>\n);\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": "n2" },
+        { "from": "n2", "to": "n3" },
+        { "from": "n3", "to": "n4" }
+      ]
+    }
+  },
+  {
+    "name": "wrap with a container without properties",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap=\"lg\" direction=\"row\">\n    <Text>One</Text>\n    <Text>Two</Text>\n    <Text>Three</Text>\n  </Stack>\n);\n",
+    "commands": [
+      {
+        "type": "wrap",
+        "id": "n1",
+        "to": "n2",
+        "name": "Stack",
+        "source": "<Stack />"
+      }
+    ],
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap=\"lg\" direction=\"row\">\n    <Stack>\n      <Text>One</Text>\n      <Text>Two</Text>\n    </Stack>\n    <Text>Three</Text>\n  </Stack>\n);\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": "n2" },
+        { "from": "n2", "to": "n3" },
+        { "from": "n3", "to": "n4" }
+      ]
+    }
+  },
+  {
+    "name": "wrap with another container than the named one",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap=\"lg\" direction=\"row\">\n    <Text>One</Text>\n    <Text>Two</Text>\n    <Text>Three</Text>\n  </Stack>\n);\n",
+    "commands": [
+      {
+        "type": "wrap",
+        "id": "n1",
+        "to": "n2",
+        "name": "Stack",
+        "source": "<Box />"
+      }
+    ],
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "wrap with a container that has content",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap=\"lg\" direction=\"row\">\n    <Text>One</Text>\n    <Text>Two</Text>\n    <Text>Three</Text>\n  </Stack>\n);\n",
+    "commands": [
+      {
+        "type": "wrap",
+        "id": "n1",
+        "to": "n2",
+        "name": "Stack",
+        "source": "<Stack><Text>No</Text></Stack>"
+      }
+    ],
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "wrap with code in the container",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap=\"lg\" direction=\"row\">\n    <Text>One</Text>\n    <Text>Two</Text>\n    <Text>Three</Text>\n  </Stack>\n);\n",
+    "commands": [
+      {
+        "type": "wrap",
+        "id": "n1",
+        "to": "n2",
+        "name": "Stack",
+        "source": "<Stack gap={size} />"
+      }
+    ],
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "wrap with a container that has to be imported under another name",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Row gap=\"lg\" direction=\"row\">\n    <Text>One</Text>\n    <Text>Two</Text>\n    <Text>Three</Text>\n  </Row>\n);\n",
+    "commands": [
+      {
+        "type": "wrap",
+        "id": "n1",
+        "name": "Stack",
+        "source": "<Stack gap={3} />"
+      }
+    ],
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Row gap=\"lg\" direction=\"row\">\n    <Row gap={3}>\n      <Text>One</Text>\n    </Row>\n    <Text>Two</Text>\n    <Text>Three</Text>\n  </Row>\n);\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": "n2" },
+        { "from": "n2", "to": "n3" },
+        { "from": "n3", "to": "n4" }
+      ]
+    }
   }
 ]

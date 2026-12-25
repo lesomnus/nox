@@ -766,6 +766,7 @@ export function inspect(
       name: string,
       to: string = id,
       scope?: LayerScope,
+      text?: string,
     ): Edited {
       const last = find(to).node;
       const info = open(id, scope);
@@ -802,7 +803,19 @@ export function inspect(
       )
         throw unavailable();
       const { tags, changes } = named([item.component], node);
-      const snippet = item.snippet(tags[0]);
+      let snippet = item.snippet(tags[0]);
+      if (text !== undefined) {
+        const given = readSnippet(text);
+        if (given.roots.join() !== item.component)
+          throw new EditError(
+            "invalid_snippet",
+            "Only Nox components with fixed properties can be pasted.",
+          );
+        const names = new Map(
+          given.names.map((name) => [name, named([name], node).tags[0]]),
+        );
+        snippet = given.print(names, "", newlineOf(source));
+      }
       // Presets with content of their own have no place for the element.
       if (!snippet.endsWith(" />")) throw unavailable();
       const range = { start: run[0].getStart(ast), end: run.at(-1)!.end };
