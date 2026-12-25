@@ -82,6 +82,30 @@ test("Ctrl+G groups and Ctrl+Shift+G takes the group apart", async ({
   await studio.saved(board());
 });
 
+test("Ctrl+Shift+G right after Ctrl+G takes the new group apart", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(2);
+  await studio
+    .layers()
+    .nth(3)
+    .click({ modifiers: ["Shift"] });
+  // Faster than the canvas shows the group.
+  await page.keyboard.press("Control+g");
+  await page.keyboard.press("Control+Shift+g");
+  const history = page.getByRole("button", { name: "Undo", exact: true });
+  await expect(history).toBeEnabled();
+  const grouped = /<Stack gap=\{8\}>\s*<Stack gap=\{8\}>\s*<Text size="sm">/;
+  await expect.poll(studio.read).toMatch(grouped);
+  await studio.saved(board());
+  // Both were done, and are a step each.
+  await page.keyboard.press("Control+z");
+  await expect.poll(studio.read).toMatch(grouped);
+  await page.keyboard.press("Control+z");
+  await studio.saved(board());
+});
+
 test("Alt+drag copies what is under the pointer, also unselected", async ({
   studio,
   page,

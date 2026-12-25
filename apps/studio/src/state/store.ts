@@ -651,8 +651,62 @@ export type RunOptions = {
   summary?: string;
 };
 
+/** How long the canvas may take to show what an edit selects. It never does if the app throws. */
+const ARRIVAL_MS = 3000;
+/** Ends when the canvas shows what the last edit selects. */
+let arriving: Promise<void> | undefined;
+/** Actions that wait for that, the last one at the end. */
+let waiting: Promise<void> | undefined;
+/** Whether something else will be selected in a moment, also if nothing is now. */
+export const selectionArrives = () => !!(waiting ?? arriving);
+/**
+ * Does something with the selection once the canvas shows what the last edit selects, in the order
+ * of the calls. A key right after Ctrl/Cmd+G is about the new group, not about what is in it now.
+ */
+export function onSelection(action: () => unknown) {
+  if (!selectionArrives()) return void action();
+  const mine = (waiting ?? Promise.resolve())
+    .then(() => arriving)
+    .then(action)
+    .then(
+      () => {},
+      () => {},
+    )
+    .then(() => {
+      if (waiting === mine) waiting = undefined;
+    });
+  waiting = mine;
+}
+/** Ends when the canvas shows this version, or a selection made by hand makes that pointless. */
+async function shownOnCanvas(revision: string, picked: number) {
+  const end = Date.now() + ARRIVAL_MS;
+  const shows = () =>
+    state.model.revision === revision ||
+    session.getState().revision !== revision;
+  while (!shows() && picked === picks && Date.now() < end)
+    await new Promise((resolve) => setTimeout(resolve, 10));
+}
+/** Wait for an edit and keep the selection, which moves to something else with `follow`. */
+function finish(
+  saving: Promise<EditResult>,
+  before: { layers: Layer[]; at: string },
+  follow?: Follow,
+) {
+  const done = settleEdit(saving, before, follow);
+  if (!follow) return done;
+  const picked = picks;
+  const shown = done
+    .then(async (saved) => {
+      if (saved) await shownOnCanvas((await saving).revision, picked);
+    })
+    .then(() => {
+      if (arriving === shown) arriving = undefined;
+    });
+  arriving = shown;
+  return done;
+}
 /** Wait for an edit and keep the selection. The edit server explains a refusal in `state.edit`. */
-async function finish(
+async function settleEdit(
   saving: Promise<EditResult>,
   before: { layers: Layer[]; at: string },
   follow?: Follow,
@@ -702,6 +756,8 @@ export const beforeUndo = (wait: typeof unsent) => void (unsent = wait);
 // Edits that are still being saved can be undone as well. The session waits for them.
 export async function undo() {
   await unsent();
+  // So is what still waits for its selection.
+  await waiting;
   if (canUndo(state) && !denied()) await finish(session.undo(), here());
 }
 /** Do what the edit server refused because somebody else changed the same layers since. */
