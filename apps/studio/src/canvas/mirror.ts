@@ -30,6 +30,7 @@ export class FrameNode {
   }
 }
 
+const none: readonly string[] = [];
 /** The elements of one frame in document order. */
 export class Mirror {
   readonly nodes: readonly FrameNode[];
@@ -39,24 +40,36 @@ export class Mirror {
     readonly snapshot: Snapshot,
   ) {
     const nodes: FrameNode[] = [];
+    const { page, boxes } = snapshot;
+    // After the boxes of the elements come those of the texts in them.
+    let next = page.nodes.length * 4;
+    const boxAt = (at: number): Box => ({
+      x: boxes[at],
+      y: boxes[at + 1],
+      width: boxes[at + 2],
+      height: boxes[at + 3],
+    });
     for (const {
       parent,
       id,
-      box,
       look,
       texts,
       spots,
       empty,
       instance,
-    } of snapshot.nodes) {
+    } of page.nodes) {
+      const at = nodes.length * 4;
+      const places = spots
+        ? Array.from({ length: spots }, () => boxAt((next += 4) - 4))
+        : undefined;
       const node = new FrameNode(
         frame,
         id,
-        box,
-        snapshot.looks[look],
-        texts ?? [],
+        boxAt(at),
+        page.looks[look],
+        texts ?? none,
         !!empty,
-        spots,
+        places,
         instance,
       );
       node.parent = nodes[parent];

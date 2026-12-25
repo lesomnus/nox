@@ -25,6 +25,7 @@ test("a size hugs, fills, is fixed or returns to its default", async ({
   await studio.field("width").fill("wide");
   await expect(studio.field("width")).toHaveAttribute("aria-invalid", "true");
   await studio.field("width").press("Enter");
+  await studio.field("width").press("Escape");
   await expect(studio.field("width")).toHaveValue("50%");
   await studio.button("Reset Width").click({ force: true });
   await studio.saved(profile);

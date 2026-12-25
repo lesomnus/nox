@@ -1,0 +1,99 @@
+import {
+  type Layer,
+  type Model,
+  type WireLayer,
+  type WireModel,
+} from "../../../../tooling/catalog";
+import { readModel } from "../state/html";
+
+const equal = (a: unknown, b: unknown): boolean => {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== "object" || typeof b !== "object" || !a || !b) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every(
+      (key) =>
+        Object.hasOwn(b, key) &&
+        equal(a[key as keyof typeof a], b[key as keyof typeof b]),
+    )
+  );
+};
+
+const LIMIT = 60;
+type Known = { wire: WireModel; model: Model };
+const known = new Map<string, Known>();
+let latest: Known | undefined;
+
+/** A layer with every part that is the same as before taken from there. */
+function share(layer: Layer, before: Layer | undefined): Layer {
+  if (!before || before.name !== layer.name) return layer;
+  const fields = layer.fields.map((field, i) => {
+    const old = before.fields[i];
+    return equal(field, old) ? old : field;
+  });
+  const same =
+    fields.length === before.fields.length &&
+    fields.every((field, i) => field === before.fields[i]);
+  const next = { ...layer, fields: same ? before.fields : fields };
+  return same && equal(next, before) ? before : next;
+}
+/** What `readModel` reads of a layer is the same, so its fields are as well. */
+const alike = (a: WireLayer, b: WireLayer | undefined) =>
+  !!b &&
+  a.name === b.name &&
+  a.locked === b.locked &&
+  a.scope === b.scope &&
+  a.local === b.local &&
+  a.external === b.external &&
+  a.fragment === b.fragment &&
+  a.html === b.html &&
+  equal(a.fields, b.fields);
+
+/**
+ * The model of a version. The edit server and the dev server both send it, and it is made once.
+ * What an edit did not change are the same objects as in the version before, so that whoever shows
+ * a layer or a property can tell that at once.
+ */
+export function modelOf(wire: WireModel, source: string): Model {
+  const key = `${wire.file} ${wire.revision}`;
+  const found = known.get(key);
+  // A version that cannot be shown yet has no layers.
+  if (found?.wire.layers.length === wire.layers.length)
+    return (latest = found).model;
+  const model = make(wire, source, latest);
+  latest = { wire, model };
+  known.delete(key);
+  known.set(key, latest);
+  if (known.size > LIMIT) known.delete(known.keys().next().value!);
+  return model;
+}
+function make(wire: WireModel, source: string, last: Known | undefined): Model {
+  if (last?.wire.file !== wire.file) return readModel(wire, source);
+  // An element that is added or removed shifts the ones after it.
+  const by = wire.layers.length - last.wire.layers.length;
+  const places = wire.layers.map((layer, i) =>
+    alike(layer, last.wire.layers[i])
+      ? i
+      : alike(layer, last.wire.layers[i - by])
+        ? i - by
+        : -1,
+  );
+  const fresh = readModel(
+    { ...wire, layers: wire.layers.filter((_, i) => places[i] < 0) },
+    source,
+  );
+  let made = 0;
+  const layers = wire.layers.map((layer, i): Layer => {
+    const place = places[i];
+    if (place < 0) return share(fresh.layers[made++], last.model.layers[i]);
+    const before = last.model.layers[place];
+    const opening = source.slice(layer.start, layer.openingEnd);
+    const next = { ...layer, opening, fields: before.fields };
+    return equal(next, before) ? before : next;
+  });
+  const same =
+    !by && layers.every((layer, i) => layer === last.model.layers[i]);
+  return { ...fresh, layers: same ? last.model.layers : layers };
+}

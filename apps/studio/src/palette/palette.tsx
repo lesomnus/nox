@@ -16,6 +16,7 @@ import {
   setMode,
   setState,
   useStudio,
+  nameOfLayer,
 } from "../state/store";
 import { homeless } from "../state/nesting";
 import { items, search } from "./components";
@@ -62,7 +63,11 @@ export function Palette() {
         <p className="palette-hint">
           Drag onto the canvas, or click to add to{" "}
           <strong>
-            {target?.name ?? (layers.length ? "a container" : "this screen")}
+            {target
+              ? nameOfLayer(target)
+              : layers.length
+                ? "a container"
+                : "this screen"}
           </strong>
           .
         </p>

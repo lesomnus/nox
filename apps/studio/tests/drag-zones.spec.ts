@@ -101,6 +101,79 @@ test("a card goes into another one after a moment or with Ctrl", async ({
   await studio.saved(inside);
 });
 
+test("passing slowly over a card never puts anything inside", async ({
+  studio,
+  page,
+}) => {
+  await page.evaluate(() => {
+    const labels = new Set<string>();
+    Object.assign(window, { labels });
+    new MutationObserver(() => {
+      const label = document.querySelector(".drop-target")?.textContent;
+      if (label) labels.add(label);
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  const nested = () =>
+    studio
+      .screen()
+      .locator("body")
+      .evaluate(() => !!document.querySelector("#root > * > * > * > *"));
+  expect(await nested()).toBe(false);
+  // Places are the ones from before the drag.
+  const target = await studio.box(studio.node(3));
+  const from = target.y + target.height * 0.5;
+  await hold(studio, 1, 3, 0.4);
+  // Over a second in the middle of cards, and with rests that are too short to mean something.
+  for (let i = 0; i < 24; i++) {
+    await page.mouse.move(target.x + 100 + i * 8, from + (i % 2) * 2);
+    await page.waitForTimeout(i % 8 ? 50 : 350);
+    expect(await nested()).toBe(false);
+  }
+  expect(
+    await page.evaluate(() => [
+      ...(window as never as { labels: string[] }).labels,
+    ]),
+  ).toEqual([]);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await studio.saved(three);
+});
+
+test("holding still fills up a hint, and leaving again is seen at once", async ({
+  studio,
+  page,
+}) => {
+  // Places are the ones from before the drag.
+  const around = await studio.box(studio.node(3));
+  await hold(studio, 1, 3, 0.6);
+  const hint = page.locator(".beside .hold");
+  await expect(hint).toBeVisible();
+  const duration = await hint.evaluate(
+    (node) => parseFloat(getComputedStyle(node).animationDuration) * 1000,
+  );
+  expect(duration).toBeGreaterThanOrEqual(700);
+  await expect(page.locator(".drop-target")).toBeVisible();
+  const card = studio.screen().getByText("One").locator("xpath=..");
+  const inside = card.locator("xpath=../..").locator("xpath=../..");
+  await expect(studio.node(1)).toContainText("TwoOne");
+  await expect(inside).toHaveCount(1);
+  // The draft without it takes a while.
+  await page.route("**/__nox/server/v1/rpc", async (route) => {
+    if (route.request().postDataJSON().op === "task.batch")
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue();
+  });
+  await page.mouse.move(around.x + 100, around.y + 1);
+  await expect(page.locator(".beside .name-tag")).toHaveText("Before Box");
+  // Until then the card takes no space inside the other one.
+  await expect(card).toHaveCSS("position", "absolute", { timeout: 500 });
+  await expect(page.locator(".drop-slot")).toHaveCount(0);
+  await page.unroute("**/__nox/server/v1/rpc");
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await studio.saved(three);
+});
+
 test("the place that is shown is the one it gets, also before the app shows it", async ({
   studio,
   page,

@@ -12,7 +12,7 @@ import {
 } from "../state/store";
 import { insertShown } from "../state/overlays";
 import { load, save } from "../state/persist";
-import { isTextField } from "../frame/keys";
+import { typesText } from "../frame/keys";
 import { artAt, dom } from "./dom";
 import { catchLateKeys } from "../toolbar/shortcuts";
 import { locateInsert, startDraw, startMarquee, startMove } from "./edits";
@@ -28,6 +28,7 @@ import {
   keepView,
   frameCenter,
   frameFits,
+  keepFrame,
   panBy,
   zoomBy,
 } from "./view";
@@ -71,7 +72,7 @@ function useModifiers() {
       const free =
         over.current &&
         getState().mode === "design" &&
-        !isTextField(target) &&
+        !typesText(e) &&
         !target.closest(
           "button,[role=menuitem],[role=option],[role=combobox],dialog",
         );
@@ -192,6 +193,17 @@ export function Canvas() {
     sizes.observe(pane);
     return () => sizes.disconnect();
   }, []);
+  const frames = useStudio((s) => s.frames);
+  const frame = useStudio((s) => s.frame);
+  const last = useRef({ frames, frame });
+  useLayoutEffect(() => {
+    const before = last.current;
+    last.current = { frames, frame };
+    // Another frame, or a drag of the edge, which would run away from the pointer.
+    if (before.frame !== frame || before.frames.length !== frames.length)
+      return;
+    if (before.frames[frame] !== frames[frame] && !gestureActive()) keepFrame();
+  }, [frames, frame]);
   useEffect(() => {
     const node = viewport.current;
     const wheel = (e: WheelEvent) => {

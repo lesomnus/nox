@@ -1,5 +1,5 @@
 import type { Model, WireModel } from "../../../../tooling/catalog";
-import { readModel } from "../state/html";
+import { modelOf } from "./models";
 
 /** What Studio shows beside the canvas while a version of the screen is on it. */
 export type ScreenVersion = { model: Model; source: string };
@@ -12,10 +12,7 @@ let latest = "";
 const known = new Map<string, ScreenVersion>();
 const asked = new Map<string, Promise<ScreenVersion | undefined>>();
 function remember({ model, source }: SentVersion) {
-  const version: ScreenVersion = {
-    model: readModel(model, source),
-    source,
-  };
+  const version: ScreenVersion = { model: modelOf(model, source), source };
   const { revision } = version.model;
   known.delete(revision);
   known.set(revision, version);

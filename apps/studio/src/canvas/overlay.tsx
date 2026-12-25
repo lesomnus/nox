@@ -1,4 +1,4 @@
-import type { CSSProperties, PointerEvent } from "react";
+import { memo, type CSSProperties, type PointerEvent } from "react";
 import type { Layer } from "../../../../tooling/catalog";
 import { useMarks, useMarksShown } from "../state/marks";
 import { colorOf, useOthers } from "../state/others";
@@ -13,6 +13,7 @@ import {
   labelOfItem,
   layerById,
   layersOf,
+  nameOfLayer,
   openInsert,
   select,
   setFrame,
@@ -21,6 +22,7 @@ import {
   type Drag,
   type Guide,
   type Rect,
+  type StudioState,
 } from "../state/store";
 import {
   bottom,
@@ -35,10 +37,12 @@ import {
   rectOf,
   right,
   useGeometry,
+  useMeasured,
 } from "./dom";
 import {
   editable,
   fieldOf,
+  HOLD_MS,
   slotAt,
   startResize,
   startSpacing,
@@ -49,7 +53,7 @@ import type { FrameNode } from "./mirror";
 import { useNear } from "./near";
 import { pickAt } from "./pick";
 import { scopeOf } from "../state/shared";
-import { carriedSlot } from "./preview";
+import { carriedSlot, straying } from "./preview";
 import { childrenOf, pathTo } from "../state/tree";
 import { Rulers } from "./rulers";
 import {
@@ -85,18 +89,30 @@ const edges: { name: string; edge: Edge }[] = [
   { name: "bottom left", edge: { x: -1, y: 1 } },
 ];
 const HANDLE = 9;
-/** Pixels in the middle of a selection that move it, however small it is on the screen. */
-const GRIP = 12;
+/** An element is small if one of its sides is shorter, in its own pixels or on the screen. */
+const SMALL = 32;
 /**
- * How far handles reach into the selection. Those of a small one are outside of it, or a drag of
- * it would resize it.
+ * How far handles reach into the selection. Those of a small one are outside of it at every zoom,
+ * or a drag that starts near its edge would resize it.
  */
-const reachInside = (length: number) =>
-  Math.max(length < 6 ? -3 : 0, Math.min(HANDLE / 2, (length - GRIP) / 2));
+function reachInside({ width, height }: Rect, zoom: number) {
+  const least = Math.min(width, height);
+  const small = Math.min(least, least * zoom) < SMALL;
+  const reach = (length: number) =>
+    !small ? HANDLE / 2 : length * zoom < 6 ? -3 : 0;
+  return { x: reach(width), y: reach(height) };
+}
 
-function Handles({ layer }: { layer: Layer }) {
-  const width = editable(layer, "width");
-  const height = editable(layer, "height");
+const Handles = memo(function Handles({
+  id,
+  width,
+  height,
+}: {
+  id: string;
+  /** Whether these can be changed. */
+  width: boolean;
+  height: boolean;
+}) {
   return edges.map(({ name, edge }) => {
     // A corner is only useful when both dimensions can change.
     if ((edge.x && !width) || (edge.y && !height)) return null;
@@ -113,24 +129,40 @@ function Handles({ layer }: { layer: Layer }) {
         onPointerDown={(e) => {
           if (e.button !== 0) return;
           e.stopPropagation();
-          startResize(e, layer, edge);
+          const layer = layerById(getState(), id);
+          if (layer) startResize(e, layer, edge);
         }}
       />
     );
   });
-}
+});
 
 function Spacing({ layer, node }: { layer: Layer; node: FrameNode }) {
+  const part = useStudio((s) =>
+    s.drag?.kind === "value" ? s.drag.part : undefined,
+  );
+  if (part === "size" || part === "offset") return null;
+  return <Regions layer={layer} node={node} part={part} />;
+}
+/** With more gaps than this, only those next to the pointer exist. */
+const MANY = 40;
+function Regions({
+  layer,
+  node,
+  part,
+}: {
+  layer: Layer;
+  node: FrameNode;
+  part?: string;
+}) {
   const place = useScreenRect();
   const zoom = useStudio((s) => s.view.zoom);
-  const drag = useStudio((s) => s.drag);
-  const part = drag?.kind === "value" ? drag.part : undefined;
   const { padding, gaps } = spacingRegions(node);
+  const many = gaps.length > MANY;
   const near = useNear(
     [...padding, ...gaps].map((r) => r.rect),
     16,
   );
-  if (part === "size" || part === "offset") return null;
   const { width, height } = node.box;
   // There would be nothing left to take hold of the element itself.
   if (Math.min(width, height) * zoom < 20 && !part) return null;
@@ -170,6 +202,7 @@ function Spacing({ layer, node }: { layer: Layer; node: FrameNode }) {
         })}
       {fieldOf(layer, "gap") &&
         gaps.map(({ axis, rect }, index) => {
+          if (many && !part && !near(padding.length + index)) return null;
           const size = axis === "x" ? rect.width : rect.height;
           // Keep a closed gap grabbable without covering small neighbors.
           const grab = Math.max(0, 6 - size * zoom) / 2;
@@ -251,8 +284,11 @@ const guideRect = ({ axis, at, start, end }: Guide): Rect =>
     ? { x: at, y: start, width: 0, height: end - start }
     : { x: start, y: at, width: end - start, height: 0 };
 /** What the dragged thing lines up with, and other places of the same size. */
-function Guides({ guides, equal }: { guides?: Guide[]; equal?: Rect[] }) {
+function Guides() {
   const place = useScreenRect();
+  const drag = useStudio((s) => s.drag);
+  if (drag?.kind !== "value") return null;
+  const { guides, equal } = drag;
   return (
     <>
       {equal?.map((rect, i) => (
@@ -304,7 +340,7 @@ function InsertButtons({ layer }: { layer: Layer }) {
       <button
         type="button"
         className="insert-empty"
-        aria-label={`Add to empty ${layer.name}`}
+        aria-label={`Add to empty ${nameOfLayer(layer)}`}
         style={{ left: left + width / 2, top: top + height / 2 }}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={() => openInsert({ parent: layer.id })}
@@ -318,6 +354,7 @@ function InsertButtons({ layer }: { layer: Layer }) {
   const nodes = children.map((c) => c.node);
   const outer = place(box);
   return lines.map((at, position) => {
+    if (lines.length > MANY && !near(position)) return null;
     const line = place(at);
     const x = axis === "x";
     // Outside the container, where neither handles nor spacing are.
@@ -333,7 +370,7 @@ function InsertButtons({ layer }: { layer: Layer }) {
         className="insert-slot"
         data-near={near(position)}
         data-axis={axis}
-        aria-label={`Insert into ${layer.name} at position ${position + 1}`}
+        aria-label={`Insert into ${nameOfLayer(layer)} at position ${position + 1}`}
         title="Insert here"
         style={
           {
@@ -357,7 +394,13 @@ function InsertButtons({ layer }: { layer: Layer }) {
   });
 }
 
-function FrameChrome({ index, start }: { index: number; start: number }) {
+const FrameChrome = memo(function FrameChrome({
+  index,
+  start,
+}: {
+  index: number;
+  start: number;
+}) {
   const { x: left, y, zoom } = useStudio((s) => s.view);
   const x = left + start * zoom;
   const width = useStudio((s) => s.frames[index]);
@@ -367,7 +410,7 @@ function FrameChrome({ index, start }: { index: number; start: number }) {
   const active = useStudio((s) => s.frame === index);
   const file = useStudio((s) => s.model.file);
   const none = useStudio((s) => !s.selected);
-  const height = dom.links[index]?.height.shown ?? 0;
+  const height = useMeasured(() => dom.links[index]?.height.shown ?? 0);
   const which = several ? ` at ${width}` : "";
   const resize = (next: number) => {
     const width = Math.max(160, Math.min(2560, Math.round(next)));
@@ -453,7 +496,7 @@ function FrameChrome({ index, start }: { index: number; start: number }) {
       />
     </>
   );
-}
+});
 
 /** What the others in this file have selected. */
 function Visitors() {
@@ -550,6 +593,22 @@ function Echoes() {
   );
 }
 
+/** Drags of a value, by what they change. */
+const values = new Map<string | undefined, Drag>();
+/**
+ * What a drag means for the overlays. A size or a gap is drawn where the frame measured it, so
+ * its next value changes nothing here.
+ */
+function steadyDrag({ drag }: StudioState): Drag | undefined {
+  if (drag?.kind !== "value" || drag.part === "offset") return drag;
+  let steady = values.get(drag.part);
+  if (!steady) {
+    steady = { kind: "value", label: "", part: drag.part };
+    values.set(drag.part, steady);
+  }
+  return steady;
+}
+
 export function Overlay({ alt }: { alt: boolean }) {
   useGeometry();
   const place = useScreenRect();
@@ -558,7 +617,7 @@ export function Overlay({ alt }: { alt: boolean }) {
   const selection = useStudio((s) => s.selection);
   const instance = useStudio((s) => s.instance);
   const hovered = useStudio((s) => layerById(s, s.hovered));
-  const drag = useStudio((s) => s.drag);
+  const drag = useStudio(steadyDrag);
   const editing = useStudio((s) => s.editing);
   const locked = useStudio(isLocked);
   const frames = useStudio((s) => s.frames);
@@ -595,7 +654,9 @@ export function Overlay({ alt }: { alt: boolean }) {
   // What the app shows is where the element will be, once it shows the last position.
   const arrived = useStudio(dragShown);
   const slot =
-    moving && (arrived || drag.instant) ? (carriedSlot() ?? box) : undefined;
+    moving && !straying() && (arrived || drag.instant)
+      ? (carriedSlot() ?? box)
+      : undefined;
   const line =
     drag?.kind === "insert" || drag?.kind === "draw"
       ? drag.line
@@ -613,6 +674,7 @@ export function Overlay({ alt }: { alt: boolean }) {
     upright && box && upright.start >= bottom(box) - 1 ? "above" : "below";
   const starts = frameStarts(frames);
   const plain = !alt && !drag && !editing;
+  const reach = box ? reachInside(box, zoom) : { x: 0, y: 0 };
   return (
     <div className="overlay">
       {frames.map((_, index) => (
@@ -675,14 +737,20 @@ export function Overlay({ alt }: { alt: boolean }) {
                   style={
                     {
                       ...place(box),
-                      "--in-x": `${reachInside(box.width * zoom)}px`,
-                      "--in-y": `${reachInside(box.height * zoom)}px`,
+                      "--in-x": `${reach.x}px`,
+                      "--in-y": `${reach.y}px`,
                       // Below the distance to the side, which is next to the middle.
                       "--clear": `${offset ? Math.max(0, 22 - (box.height * zoom) / 2) : 0}px`,
                     } as CSSProperties
                   }
                 >
-                  {!locked && !offset && <Handles layer={selected} />}
+                  {!locked && !offset && (
+                    <Handles
+                      id={selected.id}
+                      width={editable(selected, "width")}
+                      height={editable(selected, "height")}
+                    />
+                  )}
                   {!(alt && over) && (
                     <span
                       className="size-badge"
@@ -705,7 +773,7 @@ export function Overlay({ alt }: { alt: boolean }) {
             over &&
             hovered && (
               <div className="hover" style={place(rectOf(over))}>
-                <span className="name-tag">{hovered.name}</span>
+                <span className="name-tag">{nameOfLayer(hovered)}</span>
               </div>
             )
           )}
@@ -717,13 +785,23 @@ export function Overlay({ alt }: { alt: boolean }) {
             >
               <span className="name-tag">
                 {reason ??
-                  `${drag?.kind === "move" && drag.copy ? "Copy " : ""}${dragged} → ${parent?.name}`}
+                  `${drag?.kind === "move" && drag.copy ? "Copy " : ""}${dragged} → ${parent && nameOfLayer(parent)}`}
               </span>
             </div>
           )}
           {near && beside && (
             <div className="beside" style={place(rectOf(near))}>
-              <span className="name-tag">{beside.text}</span>
+              <span className="name-tag">
+                {beside.text}
+                {beside.since !== undefined && (
+                  <i
+                    // Starts over when the pointer moves on.
+                    key={beside.since}
+                    className="hold"
+                    style={{ animationDuration: `${HOLD_MS}ms` }}
+                  />
+                )}
+              </span>
             </div>
           )}
           {drawing && (
@@ -742,9 +820,7 @@ export function Overlay({ alt }: { alt: boolean }) {
               style={place(line)}
             />
           )}
-          {drag?.kind === "value" && (
-            <Guides guides={drag.guides} equal={drag.equal} />
-          )}
+          <Guides />
           {drag?.kind === "marquee" && (
             <div className="marquee" style={place(drag.rect)} />
           )}

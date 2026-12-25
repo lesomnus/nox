@@ -1,6 +1,6 @@
 import { themeTokens } from "@lesomnus/nox";
-import { instancesIn } from "./instances";
-import type { Box, Look, Measured, Snapshot } from "./protocol";
+import { instancesIn, ROOTS } from "./instances";
+import type { Box, Look, Measured, Page, Snapshot } from "./protocol";
 
 const px = (value: string) => parseFloat(value) || 0;
 export function boxOf(node: Element): Box {
@@ -78,95 +78,232 @@ function lookOf(style: CSSStyleDeclaration, whole: boolean, text: boolean) {
   return look;
 }
 
+/** What does not change when an element only moves. The same object as long as nothing did. */
+type Known = {
+  id?: string;
+  look: Look;
+  texts?: string[];
+  /** The texts are only a part of what the element shows. */
+  spots?: boolean;
+  empty: boolean;
+  instance?: true;
+};
+/** The look is the slow part of a measurement, so it is kept until something may change it. */
+let read = new WeakMap<Element, Known>();
+const looks = new Map<string, Look>();
+/** The same object for the same look. */
+function shared(look: Look) {
+  const key = JSON.stringify(look);
+  const known = looks.get(key);
+  if (known) return known;
+  // The tracks of a grid make new ones all the time.
+  if (looks.size > 2000) looks.clear();
+  looks.set(key, look);
+  return look;
+}
+function readElement(node: Element): Known {
+  const id = node.getAttribute("data-nox-node") ?? undefined;
+  // Children of layers and their parents take part in layouts that Studio changes.
+  let whole = !!id || node.hasAttribute(ROOTS);
+  const texts: string[] = [];
+  for (let child = node.firstChild; child; child = child.nextSibling)
+    if (child instanceof Text) {
+      if (child.data.trim()) texts.push(child.data);
+    } else if (child instanceof Element && child.hasAttribute("data-nox-node"))
+      whole = true;
+  // The text editor covers the element, including its padding.
+  whole ||= texts.length > 0;
+  const style = getComputedStyle(node);
+  return {
+    ...(id && { id }),
+    look: shared(lookOf(style, whole, texts.length > 0 || !!id)),
+    ...(texts.length && { texts }),
+    ...(texts.length && node.childNodes.length > 1 && { spots: true }),
+    empty: !node.firstChild,
+  };
+}
+const alike = (a: Known, b: Known) =>
+  a.look === b.look &&
+  a.id === b.id &&
+  a.empty === b.empty &&
+  a.spots === b.spots &&
+  a.instance === b.instance &&
+  a.texts?.length === b.texts?.length &&
+  !a.texts?.some((text, i) => text !== b.texts![i]);
+
+/** Reads an element again next time. */
+export const forgetLook = (node: Node | null) =>
+  void (node instanceof Element && read.delete(node));
+/** The same for everything, such as after a change of the theme. */
+export const forgetLooks = () => void (read = new WeakMap());
+
+/**
+ * The last measurement: the elements in document order with what is known about each. A component
+ * of the app has an entry before the element it begins with.
+ */
+let elements: Element[] = [];
+let places = new Map<Element, number>();
+let parents: number[] = [];
+let known: Known[] = [];
+let boxes = new Float64Array(0);
+let page: Page = { nodes: [], looks: [] };
+
 /** The elements of the page, including those that dialogs and menus add to the body. */
 function readPage(root: HTMLElement) {
-  const nodes: Measured[] = [];
-  const looks: Look[] = [];
-  const known = new Map<string, number>();
+  const nodes: Element[] = [];
+  const above: number[] = [];
+  const now: Known[] = [];
+  const at: number[] = [];
   let content = 0;
   let covered = false;
+  const add = (node: Element, parent: number, own: Known, box: Box) => {
+    above.push(parent);
+    now.push(own);
+    at.push(box.x, box.y, box.width, box.height);
+    return nodes.push(node) - 1;
+  };
+  const spots: Box[] = [];
   const instances = instancesIn(root);
   /** The measured instances by what they are and where they are. */
-  const drawn = new Map<object, Map<number, Measured>>();
+  const drawn = new Map<object, Map<number, number>>();
   const visit = (node: Element, parent: number, flows: boolean) => {
     if (ignored.has(node.tagName)) return;
-    const id = node.getAttribute("data-nox-node") ?? undefined;
-    const box = boxOf(node);
-    const style = getComputedStyle(node);
-    // Children of layers and their parents take part in layouts that Studio changes.
-    const own = instances.get(node) ?? [];
-    let whole = !!id || own.length > 0;
-    const texts: string[] = [];
-    const spots: Box[] = [];
-    for (const child of node.childNodes)
-      if (child instanceof Text) {
-        if (!child.data.trim()) continue;
-        texts.push(child.data);
-        if (node.childNodes.length > 1) spots.push(spotOf(child));
-      } else if (
-        child instanceof Element &&
-        child.hasAttribute("data-nox-node")
-      )
-        whole = true;
-    // The text editor covers the element, including its padding.
-    whole ||= texts.length > 0;
-    const look = lookOf(style, whole, texts.length > 0 || !!id);
-    const key = JSON.stringify(look);
-    let place = known.get(key);
-    if (place === undefined) {
-      place = looks.push(look) - 1;
-      known.set(key, place);
+    const box = node.getBoundingClientRect();
+    const { width, height } = box;
+    let own = read.get(node);
+    if (own?.look.display.includes("grid")) {
+      // Its tracks depend on its size.
+      const place = (places.get(node) ?? -1) * 4;
+      if (boxes[place + 2] !== width || boxes[place + 3] !== height)
+        own = undefined;
     }
-    const shown = box.width > 0 && box.height > 0;
+    if (!own) read.set(node, (own = readElement(node)));
+    const { look } = own;
+    const shown = width > 0 && height > 0;
     const fixed =
       look.position === "fixed" ||
       (node instanceof HTMLDialogElement && node.open);
-    if (fixed && shown && style.visibility !== "hidden") covered = true;
+    if (fixed && shown && getComputedStyle(node).visibility !== "hidden")
+      covered = true;
     flows &&= !fixed;
-    if (flows && shown) content = Math.max(content, box.y + box.height);
-    for (const { id, key } of own) {
-      const places = drawn.get(key) ?? new Map<number, Measured>();
+    if (flows && shown) content = Math.max(content, box.y + height);
+    for (const { id, key } of instances.get(node) ?? []) {
+      const places = drawn.get(key) ?? new Map<number, number>();
       drawn.set(key, places);
       const before = places.get(parent);
-      if (before) {
-        if (shown) before.box = around(before.box, box);
-        parent = nodes.indexOf(before);
+      if (before !== undefined) {
+        if (shown) {
+          const [x, y, w, h] = at.slice(before * 4, before * 4 + 4);
+          const all = around({ x, y, width: w, height: h }, box);
+          at.splice(before * 4, 4, all.x, all.y, all.width, all.height);
+        }
+        parent = before;
         continue;
       }
-      const instance: Measured = {
-        parent,
-        id,
-        instance: true,
-        box,
-        look: place,
-      };
-      places.set(parent, instance);
-      parent = nodes.push(instance) - 1;
+      const instance = { id, look, empty: false, instance: true } as const;
+      const place = add(node, parent, instance, box);
+      places.set(parent, place);
+      parent = place;
     }
-    const index =
-      nodes.push({
-        parent,
-        ...(id && { id }),
-        box,
-        look: place,
-        ...(texts.length && { texts }),
-        ...(spots.length && { spots }),
-        ...(!node.childNodes.length && { empty: true }),
-      }) - 1;
+    const index = add(node, parent, own, box);
+    if (own.spots)
+      for (const child of node.childNodes)
+        if (child instanceof Text && child.data.trim())
+          spots.push(spotOf(child));
     if (node instanceof SVGElement) return;
-    for (const child of node.children)
+    let child = node.firstElementChild;
+    for (; child; child = child.nextElementSibling)
       visit(child, index, flows && !look.clips);
   };
   // The body itself can be as tall as the viewport, which says nothing about the page.
-  const body = document.body;
-  nodes.push({
-    parent: -1,
-    box: boxOf(body),
-    look: looks.push(lookOf(getComputedStyle(body), true, false)) - 1,
-  });
+  const { body } = document;
+  const look = shared(lookOf(getComputedStyle(body), true, false));
+  add(body, -1, { look, empty: false }, boxOf(body));
   for (const child of body.children) visit(child, 0, true);
+
+  const moved =
+    nodes.length !== elements.length ||
+    nodes.some((node, i) => node !== elements[i]);
+  if (moved) places = new Map(nodes.map((node, i) => [node, i]));
+  elements = nodes;
+  for (const { x, y, width, height } of spots) at.push(x, y, width, height);
+  boxes = Float64Array.from(at);
+  const same =
+    now.length === known.length &&
+    now.every((own, i) => own === known[i] || alike(own, known[i])) &&
+    above.every((parent, i) => parent === parents[i]);
+  known = now;
+  parents = above;
+  if (!same) page = describe();
   const top = boxOf(root).y;
-  return { nodes, looks, covered, content: content - Math.min(0, top) };
+  return { page, boxes, covered, content: content - Math.min(0, top) };
+}
+function describe(): Page {
+  const order = new Map<Look, number>();
+  const nodes = known.map(
+    ({ id, look, texts, spots, empty, instance }, i): Measured => {
+      if (!order.has(look)) order.set(look, order.size);
+      return {
+        parent: parents[i],
+        ...(id && { id }),
+        look: order.get(look)!,
+        ...(texts && { texts }),
+        ...(spots && { spots: texts!.length }),
+        ...(instance && { instance }),
+        ...(empty && { empty }),
+      };
+    },
+  );
+  return { nodes, looks: [...order.keys()] };
+}
+
+/** Whether the last measurement has an element with the size that an observer reports. */
+export function isMeasured({ target, borderBoxSize }: ResizeObserverEntry) {
+  const place = places.get(target);
+  const [size] = borderBoxSize;
+  if (place === undefined || !size) return false;
+  const close = (a: number, b: number) => Math.abs(a - b) < 0.02;
+  return (
+    close(boxes[place * 4 + 2], size.inlineSize) &&
+    close(boxes[place * 4 + 3], size.blockSize)
+  );
+}
+
+let checked = 0;
+/**
+ * Reads elements again whose look may have changed without a sign, such as by a container query,
+ * until `enough` says so. Tells whether there was a change, or `undefined` if some are left.
+ */
+export function checkLooks(enough: () => boolean): boolean | undefined {
+  while (checked < elements.length) {
+    if (enough()) return undefined;
+    const node = elements[checked++];
+    const before = read.get(node);
+    if (!before || !node.isConnected) continue;
+    const now = readElement(node);
+    if (alike(before, now)) continue;
+    read.set(node, now);
+    return true;
+  }
+  checked = 0;
+  return false;
+}
+
+const equal = (a: ArrayLike<number>, b: ArrayLike<number>) => {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+};
+/** Whether two measurements are the same. */
+export function sameSnapshot(a: Snapshot, b: Snapshot) {
+  const { page, boxes, tokens, ...rest } = a;
+  const { page: page2, boxes: boxes2, tokens: tokens2, ...rest2 } = b;
+  return (
+    page === page2 &&
+    tokens === tokens2 &&
+    equal(boxes, boxes2) &&
+    JSON.stringify(rest) === JSON.stringify(rest2)
+  );
 }
 
 let probe: HTMLElement | undefined;

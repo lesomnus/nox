@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Button } from "@lesomnus/nox";
 import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import { Glyph } from "../icons";
-import { useProblems } from "../state/issues";
+import { useIssues, useProblems } from "../state/issues";
 import { panelsIn } from "../panels/registry";
 import { mod } from "../state/actions";
 import { People } from "./people";
@@ -26,6 +26,7 @@ export function StatusBar() {
   const design = useStudio((s) => s.mode === "design");
   const passing = useStudio((s) => s.passing);
   const problems = useProblems();
+  const issues = useIssues().length;
   const connected = useStudio((s) => s.edit.connected);
   const holder = useStudio((s) => {
     const holder = holderOf(s);
@@ -55,7 +56,7 @@ export function StatusBar() {
               onClick={() => setPanel("bottom", { open: !shown, tab: id })}
             >
               {icon}
-              {title}
+              {id === "issues" && issues === 1 ? "Issue" : title}
             </Button>
           );
         })}

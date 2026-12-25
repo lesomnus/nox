@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties } from "react";
+import { memo, useRef, type CSSProperties } from "react";
 import { SegmentedControl, ToggleButton } from "@lesomnus/nox";
 import type { Layer } from "../../../../tooling/catalog";
 import { fieldOf } from "../canvas/edits";
@@ -11,8 +11,30 @@ const ends = ["start", "center", "end"] as const;
 const across = ["left", "center", "right"];
 const down = ["top", "middle", "bottom"];
 
+const own = [
+  "direction",
+  "align",
+  "justify",
+  "gap",
+  "wrap",
+  "rowGap",
+  "columnGap",
+];
+/** Whether what is shown here stayed the same, such as while the width is dragged. */
+const sameLayout = (a: { layer: Layer }, b: { layer: Layer }) =>
+  a.layer.id === b.layer.id &&
+  a.layer.line === b.layer.line &&
+  own.every((name) => fieldOf(a.layer, name) === fieldOf(b.layer, name)) &&
+  // Fields that code decides tell their lines.
+  (a.layer.opening === b.layer.opening ||
+    !own.some((name) => fieldOf(a.layer, name)?.locked));
+
 /** Direction, alignment, gap and wrapping of a Stack in Figma's terms. */
-export function AutoLayout({ layer }: { layer: Layer }) {
+export const AutoLayout = memo(function AutoLayout({
+  layer,
+}: {
+  layer: Layer;
+}) {
   const direction = fieldOf(layer, "direction")!;
   const align = fieldOf(layer, "align")!;
   const justify = fieldOf(layer, "justify")!;
@@ -142,7 +164,7 @@ export function AutoLayout({ layer }: { layer: Layer }) {
       {wrap?.locked && <Field layer={layer} field={wrap} />}
     </>
   );
-}
+}, sameLayout);
 const bars = (x: number, y: number, row: boolean): CSSProperties => ({
   flexDirection: row ? "row" : "column",
   alignItems: ends[row ? y : x],

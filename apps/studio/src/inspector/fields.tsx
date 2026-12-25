@@ -1,4 +1,11 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  memo,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Checkbox,
   Icon,
@@ -30,7 +37,6 @@ import {
   notify,
   setEach,
   setProps,
-  useStudio,
   type PropsDrag,
   type Value,
 } from "../state/store";
@@ -44,6 +50,23 @@ import { isMixed } from "./merge";
 import { labelOf, spokenName } from "./sections";
 
 export type FieldProps = { layer: Layer; field: Property };
+
+type Shown = FieldProps & { prefix?: string; measured?: number | "mixed" };
+/**
+ * Whether a field has to be drawn again. A drag gives its layer a new object for each position,
+ * and the other properties keep theirs.
+ */
+const sameField = (a: Shown, b: Shown) =>
+  a.field === b.field &&
+  a.measured === b.measured &&
+  a.prefix === b.prefix &&
+  a.layer.id === b.layer.id &&
+  a.layer.name === b.layer.name &&
+  // What a new rule begins with depends on the other properties.
+  (a.field.kind !== "breakpoints" || a.layer === b.layer) &&
+  // The lines of a value that code decides.
+  (!a.field.locked ||
+    (a.layer.line === b.layer.line && a.layer.opening === b.layer.opening));
 
 export function Row({
   label,
@@ -167,12 +190,12 @@ export function useReason() {
  * layer since, the edit is rejected instead of overwriting that.
  */
 export function useDraft(layer: Layer, name: string) {
-  const revision = useStudio((s) => s.model.revision);
+  const revisionNow = () => getState().model.revision;
   const [draft, setDraft] = useState<string>();
   // Otherwise undo is for the file, also while a value is being saved.
   const [typing, setTyping] = useState(false);
   /** The layer as it was when somebody started to type. */
-  const base = useRef({ id: layer.id, revision });
+  const base = useRef({ id: layer.id, revision: revisionNow() });
   const edits = useRef(0);
   const saving = useRef(false);
   const drag = useRef<PropsDrag>(undefined);
@@ -185,12 +208,12 @@ export function useDraft(layer: Layer, name: string) {
       setTyping(false);
       edits.current++;
       setDraft(shown);
-      drag.current ??= dragProps(layer.id, `Set ${name}`);
+      drag.current ??= dragProps(layer.id);
       drag.current.update({ [name]: value });
     },
     start(next: string) {
       if (draft === undefined || saving.current)
-        base.current = { id: layer.id, revision };
+        base.current = { id: layer.id, revision: revisionNow() };
       saving.current = false;
       edits.current++;
       setTyping(true);
@@ -212,7 +235,9 @@ export function useDraft(layer: Layer, name: string) {
       const scrubbed = drag.current;
       drag.current = undefined;
       const { id, revision: at } =
-        draft === undefined ? { id: layer.id, revision } : base.current;
+        draft === undefined
+          ? { id: layer.id, revision: revisionNow() }
+          : base.current;
       await (scrubbed?.commit() ?? setProps(id, { [name]: value }, at));
       saving.current = false;
       // Typing may have continued while the file was being written.
@@ -221,10 +246,24 @@ export function useDraft(layer: Layer, name: string) {
   };
 }
 
+/**
+ * Escape first takes back what was typed. Without anything to take back it leaves the field, and
+ * the next one is about the selection.
+ */
+export function leaveField(
+  e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
+  typing: boolean,
+  cancel: () => void,
+) {
+  const input = e.currentTarget;
+  if (!typing) return input.blur();
+  cancel();
+  requestAnimationFrame(() => input.select());
+}
+
 export function TextField({ layer, field }: FieldProps) {
   const { draft, typing, start, cancel, save } = useDraft(layer, field.name);
   const id = useId();
-  const cancelled = useRef(false);
   return (
     <Row label={labelOf(field.name)} htmlFor={id} onReset={reset(layer, field)}>
       <input
@@ -243,15 +282,14 @@ export function TextField({ layer, field }: FieldProps) {
         value={draft ?? String(field.value ?? "")}
         onChange={(e) => start(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            cancelled.current = true;
-            cancel();
-          }
-          if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
+          if (e.key === "Enter") {
+            if (e.nativeEvent.isComposing) return;
+            if (draft !== undefined) void save(draft);
+            e.currentTarget.select();
+          } else if (e.key === "Escape") leaveField(e, typing, cancel);
         }}
         onBlur={() => {
-          if (draft !== undefined && !cancelled.current) void save(draft);
-          cancelled.current = false;
+          if (draft !== undefined) void save(draft);
         }}
       />
     </Row>
@@ -318,18 +356,48 @@ const sizing = [
   { value: "fill", label: "Fill", icon: <Glyph name="fill" size={14} /> },
 ];
 
+/** Stays as it is while a size is dragged. */
+const Sizing = memo(function Sizing({
+  id,
+  name,
+  value,
+}: {
+  id: string;
+  name: string;
+  value: string;
+}) {
+  return (
+    <SegmentedControl
+      label={`${spokenName(name)} sizing`}
+      size="compact"
+      iconOnly
+      value={value}
+      options={sizing}
+      onChange={(next) =>
+        // Every element keeps the size it has now.
+        void setEach(
+          idsOf(id).map((id) => [
+            id,
+            { [name]: next === "fixed" ? sizeNow(id, name) : next },
+          ]),
+        )
+      }
+    />
+  );
+});
+
 /**
  * A number with Figma's shortcuts: arrows step by 1, Shift by 10, and the label
  * scrubs. It also takes the tokens, keywords and CSS that the property allows.
  * A token stays a token until a pixel value is chosen. Clearing it restores the
  * default.
  */
-export function NumberField({
+export const NumberField = memo(function NumberField({
   layer,
   field,
   prefix,
   measured: size,
-}: FieldProps & { prefix?: string; measured?: number | "mixed" }) {
+}: Shown) {
   const measured = size === "mixed" ? undefined : size;
   const { name, value, tokens } = field;
   const least = "min" in field ? field.min : undefined;
@@ -352,7 +420,6 @@ export function NumberField({
   } = useDraft(layer, name);
   const { explain, reason } = useReason();
   const input = useRef<HTMLInputElement>(null);
-  const cancelled = useRef(false);
   const id = useId();
   const pixels = measure(value, tokens);
   const current =
@@ -415,6 +482,17 @@ export function NumberField({
     if (next === undefined) clearPreview();
     else previewProps(layer.id, { [name]: next });
   };
+  /** Save what was typed. A value that is refused goes away together with the focus. */
+  function finish(leaving: boolean) {
+    if (draft === undefined) return;
+    const next = parse(draft);
+    const clear =
+      draft.trim() === "" && (value !== undefined || mixed) && !field.required;
+    const refused = next !== undefined && problem(field, next);
+    if (!refused && (next !== undefined || clear)) return void save(next);
+    if (draft.trim()) explain(refused ? refused.message : objection(draft));
+    if (leaving || !draft.trim()) cancel();
+  }
   function step(direction: 1 | -1, large: boolean) {
     if (token && draft === undefined) {
       const next = names[names.indexOf(String(value)) + direction];
@@ -495,33 +573,16 @@ export function NumberField({
           if (e.key === "ArrowUp" || e.key === "ArrowDown") {
             e.preventDefault();
             step(e.key === "ArrowUp" ? 1 : -1, e.shiftKey);
-          } else if (e.key === "Enter") e.currentTarget.blur();
-          else if (e.key === "Escape") {
-            cancelled.current = true;
-            cancel();
-            e.currentTarget.blur();
+          } else if (e.key === "Enter") {
+            // What is refused stays, to be corrected or taken back with Escape.
+            finish(false);
+            e.currentTarget.select();
+          } else if (e.key === "Escape") {
+            explain("");
+            leaveField(e, typing, cancel);
           }
         }}
-        onBlur={() => {
-          if (cancelled.current || draft === undefined) {
-            cancelled.current = false;
-            return;
-          }
-          const next = parse(draft);
-          const clear =
-            draft.trim() === "" &&
-            (value !== undefined || mixed) &&
-            !field.required;
-          if (next === undefined && !clear) {
-            if (draft.trim()) explain(objection(draft));
-            cancel();
-          } else {
-            const refused = next !== undefined && problem(field, next);
-            if (!refused) return void save(next);
-            explain(refused.message);
-            cancel();
-          }
-        }}
+        onBlur={() => finish(true)}
       />
       {tokens && names.length > 0 ? (
         <ValueMenu
@@ -578,10 +639,9 @@ export function NumberField({
       >
         {control}
         {sized && (
-          <SegmentedControl
-            label={`${spokenName(name)} sizing`}
-            size="compact"
-            iconOnly
+          <Sizing
+            id={layer.id}
+            name={name}
             value={
               mixed
                 ? ""
@@ -590,16 +650,6 @@ export function NumberField({
                   : keyword
                     ? String(value)
                     : "fixed"
-            }
-            options={sizing}
-            onChange={(next) =>
-              // Every element keeps the size it has now.
-              void setEach(
-                idsOf(layer.id).map((id) => [
-                  id,
-                  { [name]: next === "fixed" ? sizeNow(id, name) : next },
-                ]),
-              )
             }
           />
         )}
@@ -621,13 +671,13 @@ export function NumberField({
       {reason}
     </>
   );
-}
+}, sameField);
 const describeToken = (name: string, kind: Property["tokens"]) => {
   const px = toPixels(name, kind);
   return px > 999 ? "" : px;
 };
 
-export function Field(props: FieldProps & { measured?: number | "mixed" }) {
+export const Field = memo(function Field(props: Omit<Shown, "prefix">) {
   const { field } = props;
   if (field.locked) return <LockedField {...props} />;
   if (field.kind === "breakpoints") return <BreakpointsField {...props} />;
@@ -647,7 +697,7 @@ export function Field(props: FieldProps & { measured?: number | "mixed" }) {
     case "space":
       return <NumberField {...props} />;
   }
-}
+}, sameField);
 
 /** Forget a half-typed value when another element is selected. */
 export function usePreviewCleanup() {

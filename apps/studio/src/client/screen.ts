@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import type { Model, WireModel } from "../../../../tooling/catalog";
-import { readModel } from "../state/html";
+import { modelOf } from "./models";
 import { componentOf, type ScreenModule } from "./setup";
 import type { EditState } from "./session";
 
@@ -41,10 +41,7 @@ let expanded: { from: Evaluated; model: Model } | undefined;
 export function evaluatedModel(from = evaluated()): Model | undefined {
   if (!from) return;
   if (expanded?.from !== from)
-    expanded = {
-      from,
-      model: readModel(from.model, from.source),
-    };
+    expanded = { from, model: modelOf(from.model, from.source) };
   return expanded.model;
 }
 

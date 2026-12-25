@@ -11,7 +11,14 @@ import {
 } from "../canvas/preview";
 import { valid } from "../source/value";
 import { setProps, type Value } from "../state/store";
-import { reset, Row, useDraft, useReason, type FieldProps } from "./fields";
+import {
+  leaveField,
+  reset,
+  Row,
+  useDraft,
+  useReason,
+  type FieldProps,
+} from "./fields";
 import { isMixed } from "./merge";
 import { labelOf } from "./sections";
 
@@ -53,6 +60,11 @@ const readable = (css: string) =>
     (text, token) => text.replaceAll(cssOf(token, "color"), token),
     css,
   );
+/** A color the way the screen shows it, which can have another theme than Studio. */
+const inScreen = (value: string) => {
+  const css = cssOf(value, "color");
+  return dom.link?.mirror?.snapshot.tokens[css] || css;
+};
 
 /** A theme color, or any CSS color. Theme colors follow light and dark. */
 export function ColorField({ layer, field }: FieldProps) {
@@ -63,7 +75,6 @@ export function ColorField({ layer, field }: FieldProps) {
     themed && isToken(text, "color");
   const [open, setOpen] = useState(false);
   const { draft, typing, start, scrub, cancel, save } = useDraft(layer, name);
-  const cancelled = useRef(false);
   const { explain, reason } = useReason();
   const id = useId();
   const property = name === "border" ? "border" : "background";
@@ -84,13 +95,26 @@ export function ColorField({ layer, field }: FieldProps) {
     : property === "border" && !isThemed(shown)
       ? resolveCss("border", written(shown))?.borderTopColor
       : themed
-        ? cssOf(shown, "color")
+        ? inScreen(shown)
         : shown;
   const picked = useRef<string>(undefined);
   const commit = () => {
     if (picked.current === undefined) return;
     void save(picked.current);
     picked.current = undefined;
+  };
+  /** Save what was typed. A value that is refused goes away together with the focus. */
+  const finish = (leaving: boolean) => {
+    if (draft === undefined) return;
+    const text = draft.trim();
+    if (text === "" && (value !== undefined || isMixed(field)))
+      return void save(undefined);
+    if (allowed(text)) return void save(written(text));
+    if (text)
+      explain(
+        `“${text.slice(0, 40)}” is not ${themed ? "a theme color or " : ""}a CSS ${property === "border" ? `border such as 1px solid ${themed ? "line" : "red"}` : "color such as #1e90ff"}.`,
+      );
+    if (leaving || !text) cancel();
   };
   return (
     <>
@@ -132,30 +156,15 @@ export function ColorField({ layer, field }: FieldProps) {
               else clearPreview();
             }}
             onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                cancelled.current = true;
-                cancel();
-              }
-              if (e.key === "Enter" || e.key === "Escape")
-                e.currentTarget.blur();
-            }}
-            onBlur={() => {
-              if (cancelled.current || draft === undefined) {
-                cancelled.current = false;
-                return;
-              }
-              const text = draft.trim();
-              if (text === "" && (value !== undefined || isMixed(field)))
-                void save(undefined);
-              else if (allowed(text)) void save(written(text));
-              else {
-                if (text)
-                  explain(
-                    `“${text.slice(0, 40)}” is not ${themed ? "a theme color or " : ""}a CSS ${property === "border" ? `border such as 1px solid ${themed ? "line" : "red"}` : "color such as #1e90ff"}.`,
-                  );
-                cancel();
+              if (e.key === "Enter") {
+                finish(false);
+                e.currentTarget.select();
+              } else if (e.key === "Escape") {
+                explain("");
+                leaveField(e, typing, cancel);
               }
             }}
+            onBlur={() => finish(true)}
           />
         </div>
       </Row>
@@ -179,7 +188,7 @@ export function ColorField({ layer, field }: FieldProps) {
                   onPointerLeave={clearPreview}
                   onClick={() => void setProps(layer.id, { [name]: token })}
                 >
-                  <i style={{ background: cssOf(token, "color") }} />
+                  <i style={{ background: inScreen(token) }} />
                 </button>
               ))}
             </div>

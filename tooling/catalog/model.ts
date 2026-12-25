@@ -230,11 +230,15 @@ export type NodeCommand =
       index?: number;
       scope?: LayerScope;
     }
-  /** Put a new container around an element, or around it and its siblings up to `to`. */
+  /**
+   * Put a new container around an element, or around it and its siblings up to `to`. `source` is
+   * that container as JSX, without children, if it should not start like in the palette.
+   */
   | {
       type: "wrap";
       id: string;
       name: string;
+      source?: string;
       to?: string;
       scope?: LayerScope;
     }

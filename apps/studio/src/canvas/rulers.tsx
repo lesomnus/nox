@@ -1,57 +1,96 @@
 import { memo, useEffect, useState } from "react";
 import { useStudio } from "../state/store";
-import { dom, frameStarts } from "./dom";
+import { dom, frameStarts, useGeometry } from "./dom";
 import { selectionRect } from "./view";
 
 const SIZE = 20;
-/** A ruler has hundreds of lines, and most changes on the canvas do not move them. */
-const alike = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
 /** The smallest round step whose labels do not touch. */
 const stepAt = (zoom: number) =>
   [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(
     (step) => step * zoom >= 48,
   ) ?? 10000;
 
-const Ruler = memo(function Ruler({
-  axis,
-  origin,
-  zoom,
-  length,
-  mark,
-}: {
+type Scale = {
   axis: "x" | "y";
   /** Where zero is, in screen pixels. */
   origin: number;
   zoom: number;
   length: number;
-  mark?: { from: number; to: number };
+};
+function Label({
+  axis,
+  at,
+  value,
+  mark,
+}: {
+  axis: "x" | "y";
+  at: number;
+  value: number;
+  mark?: boolean;
 }) {
+  return axis === "x" ? (
+    <text x={at + 3} y={9} data-mark={mark}>
+      {value}
+    </text>
+  ) : (
+    <text transform={`translate(9 ${at - 3}) rotate(-90)`} data-mark={mark}>
+      {value}
+    </text>
+  );
+}
+
+const majorsIn = ({ origin, zoom, length }: Scale) => {
   const step = stepAt(zoom);
-  const small = step / 5;
+  const first = Math.ceil((SIZE - origin) / zoom / step);
+  const last = Math.floor((length - origin) / zoom / step);
+  return Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => {
+    const value = (first + i) * step;
+    return { value, at: Math.round(origin + value * zoom) + 0.5 };
+  });
+};
+/** Hundreds of lines, which only change with the view. */
+const Ticks = memo(function Ticks({ axis, origin, zoom, length }: Scale) {
+  const small = stepAt(zoom) / 5;
   const first = Math.ceil((SIZE - origin) / zoom / small);
   const last = Math.floor((length - origin) / zoom / small);
-  const ticks = Array.from(
-    { length: Math.max(0, last - first + 1) },
-    (_, i) => first + i,
+  let path = "";
+  for (let n = first; n <= last; n++) {
+    const at = Math.round(origin + n * small * zoom) + 0.5;
+    const from = SIZE - (n % 5 === 0 ? 8 : 4);
+    path += axis === "x" ? `M${at} ${from}V${SIZE}` : `M${from} ${at}H${SIZE}`;
+  }
+  return <path d={path} />;
+});
+/** `hidden` lists the values that something else is written over. */
+const Labels = memo(function Labels({
+  hidden,
+  ...scale
+}: Scale & { hidden: string }) {
+  const without = hidden.split(" ").map(Number);
+  return majorsIn(scale).map(({ value, at }) =>
+    hidden && without.includes(value) ? null : (
+      <Label key={value} axis={scale.axis} at={at} value={Math.round(value)} />
+    ),
   );
+});
+
+function Ruler({
+  mark,
+  ...scale
+}: Scale & { mark?: { from: number; to: number } }) {
+  const { axis, origin, zoom, length } = scale;
   const x = axis === "x";
   const at = (value: number) => origin + value * zoom;
-  const text = (value: number, position: number, strong: boolean) =>
-    x ? (
-      <text x={position + 3} y={9} data-mark={strong || undefined}>
-        {value}
-      </text>
-    ) : (
-      <text
-        transform={`translate(9 ${position - 3}) rotate(-90)`}
-        data-mark={strong || undefined}
-      >
-        {value}
-      </text>
-    );
   // Labels under the marked ends would be unreadable.
-  const near = (position: number) =>
-    mark && [mark.from, mark.to].some((v) => Math.abs(at(v) - position) < 30);
+  const hidden = mark
+    ? majorsIn(scale)
+        .filter((m) =>
+          [mark.from, mark.to].some((v) => Math.abs(at(v) - m.at) < 30),
+        )
+        .map((m) => m.value)
+        .join(" ")
+    : "";
+  const size = mark && (mark.to - mark.from) * zoom;
   return (
     <svg
       className="ruler"
@@ -64,52 +103,33 @@ const Ruler = memo(function Ruler({
         <rect
           className="ruler-mark"
           {...(x
-            ? {
-                x: at(mark.from),
-                width: (mark.to - mark.from) * zoom,
-                height: SIZE,
-              }
-            : {
-                y: at(mark.from),
-                height: (mark.to - mark.from) * zoom,
-                width: SIZE,
-              })}
+            ? { x: at(mark.from), width: size, height: SIZE }
+            : { y: at(mark.from), height: size, width: SIZE })}
         />
       )}
-      {ticks.map((n) => {
-        const value = n * small;
-        const major = n % 5 === 0;
-        const position = Math.round(at(value)) + 0.5;
-        const from = SIZE - (major ? 8 : 4);
-        return (
-          <g key={n}>
-            <path
-              d={
-                x
-                  ? `M${position} ${from}V${SIZE}`
-                  : `M${from} ${position}H${SIZE}`
-              }
-            />
-            {major &&
-              !near(position) &&
-              text(Math.round(value), position, false)}
-          </g>
-        );
-      })}
+      <Ticks {...scale} />
+      <Labels {...scale} hidden={hidden} />
       {mark &&
         // One label is all that fits along a small selection.
-        ((mark.to - mark.from) * zoom < 34
-          ? [mark.from]
-          : [mark.from, mark.to]
-        ).map((value, i) => (
-          <g key={i}>{text(Math.round(value), at(value), true)}</g>
+        (size! < 34 ? [mark.from] : [mark.from, mark.to]).map((value, i) => (
+          <Label
+            key={i}
+            axis={axis}
+            at={at(value)}
+            value={Math.round(value)}
+            mark
+          />
         ))}
     </svg>
   );
-}, alike);
+}
 
 /** Rulers along the top and left edges, measured from the frame that is being edited. */
-export function Rulers() {
+export const Rulers = memo(function Rulers() {
+  useGeometry();
+  useStudio((s) => s.selection);
+  useStudio((s) => s.instance);
+  useStudio((s) => s.model);
   const shown = useStudio((s) => s.rulers && s.mode === "design" && !s.bare);
   const { x, y, zoom } = useStudio((s) => s.view);
   const frames = useStudio((s) => s.frames);
@@ -147,4 +167,4 @@ export function Rulers() {
       <i />
     </div>
   );
-}
+});

@@ -1,8 +1,13 @@
-import type { Layer, Model, WireModel } from "../../../../tooling/catalog";
-import { readModel } from "../state/html";
+import {
+  nameAttribute,
+  type Layer,
+  type Model,
+  type WireModel,
+} from "../../../../tooling/catalog";
 import type { ClientMessage, StudioClient } from "./client";
 import { Links } from "./links";
 import { matchLayers, type Match } from "./match";
+import { modelOf } from "./models";
 import {
   OPERATIONS,
   StudioError,
@@ -31,12 +36,21 @@ export type EditResult = {
   revision: string;
   /** What the nodes of the edited revision are called now. Empty after undo and redo. */
   nodes: NodeRemap[];
+  /** The step that was undone or redone. Its files need not include the open one. */
+  entry?: HistoryEntry;
 };
 export type EditOptions = {
   /** The revision the node IDs come from. Default: `state.revision`. */
   at?: string;
   /** Shown in the history. */
   summary?: string;
+};
+export type GestureOptions = EditOptions & {
+  /**
+   * The page draws properties and moves between siblings itself. The server then hears of them
+   * when the pointer rests, and now and then before that, instead of each time.
+   */
+  drawn?: boolean;
 };
 
 export type EditState = {
@@ -101,6 +115,10 @@ type Pending = {
 };
 type Shown = { revision: string; model: Model; diagnostics: Diagnostic[] };
 
+/** A position of a drag that is drawn already is sent after a pause of this length… */
+const REST_MS = 100;
+/** …or if the last one was sent so long ago, for whoever watches in another window. */
+const WATCHED_MS = 700;
 const LEASE_MS = 60_000;
 const MODEL_LIMIT = 30;
 const interrupted = () =>
@@ -270,7 +288,7 @@ export class EditSession {
     const session = new EditSession(client, document.id, path);
     session.models.set(document.revision, {
       revision: document.revision,
-      model: readModel(document.model, document.source),
+      model: modelOf(document.model, document.source),
       diagnostics: [],
     });
     session.state = session.derive(session.models.get(document.revision)!);
@@ -396,11 +414,13 @@ export class EditSession {
   }
 
   /** Starts a drag or a scrub. The server hears of it with the first `update`. */
-  gesture({ at, summary }: EditOptions = {}): Gesture {
+  gesture({ at, summary, drawn }: GestureOptions = {}): Gesture {
     const base = at ?? this.state.revision;
     const pending: Pending = { base, commands: [] };
     let commands = new Map<string, NodeCommand>();
     let dirty = false;
+    let moved = 0;
+    let sent: number | undefined;
     let ending: "commit" | "cancel" | undefined;
     let wake = () => {};
     let work: Promise<EditResult> | undefined;
@@ -419,6 +439,7 @@ export class EditSession {
         commands.set(key, next);
       });
       dirty = true;
+      moved = performance.now();
       pending.commands = [...commands.values()];
       pending.result = undefined;
       // The screen may have caught up with the position before this one.
@@ -434,6 +455,15 @@ export class EditSession {
       this.notify();
       wake();
     };
+    /** How long to hold back the latest position. */
+    const hold = () => {
+      const draws = pending.commands.every(
+        (c) => isProperty(c) || c.type === "move",
+      );
+      if (!drawn || !draws || ending || sent === undefined) return 0;
+      const due = Math.min(moved + REST_MS, sent + WATCHED_MS);
+      return due - performance.now();
+    };
     const gesture = {
       pending,
       summary,
@@ -445,14 +475,19 @@ export class EditSession {
           const error = failed();
           if (error) throw error;
           if (ending === "cancel") return "cancel" as const;
-          if (dirty) {
+          const wait = dirty ? hold() : Infinity;
+          if (wait <= 0) {
             dirty = false;
+            sent = performance.now();
             return pending.commands;
           }
-          if (ending) return ending;
+          if (!dirty && ending) return ending;
           await new Promise<void>((resolve) => {
-            wake = resolve;
-            this.interrupt = resolve;
+            const timer = dirty ? setTimeout(resolve, wait) : undefined;
+            wake = this.interrupt = () => {
+              clearTimeout(timer);
+              resolve();
+            };
           });
         }
       },
@@ -477,8 +512,8 @@ export class EditSession {
   }
 
   /**
-   * Takes back the latest step of this session, after the edits that are still being saved, or a
-   * certain one with all its files. Without one, nothing. `force` does what was refused because
+   * Takes back the latest step of this session in any file, after the edits that are still being
+   * saved, or a certain one with all its files. Without one, nothing. `force` does what was refused because
    * somebody else changed the same nodes since.
    */
   undo(entry?: HistoryEntry, force = false) {
@@ -691,7 +726,9 @@ export class EditSession {
           // Tells right away if it cannot be done.
           await this.edits(next, base, saved);
           const begun = await client.call("task.begin", {
-            summary: gesture.summary ?? summarize(next),
+            summary:
+              gesture.summary ??
+              summarize(next, this.modelOf(pending.base)?.layers),
             targets: [{ document }],
             operations: OPERATIONS,
             leases,
@@ -822,7 +859,11 @@ export class EditSession {
   private async runWhole(
     commands: readonly AnyCommand[],
     pending: Pending,
-    summary = summarize(commands),
+    // Commands about code always come with a summary.
+    summary = summarize(
+      commands as readonly NodeCommand[],
+      this.modelOf(pending.base)?.layers,
+    ),
   ): Promise<EditResult | undefined> {
     const { client, document } = this;
     for (let tries = 1; ; tries++) {
@@ -871,22 +912,19 @@ export class EditSession {
       const { client, document } = this;
       const before = client.state!.documents[document]?.revision;
       // Asked again here, because the edits before this one in the queue are saved now.
+      entry ??= this.nextStep(op);
       const possible = client.state!.history.entries.some(
-        (e) =>
-          e.undone === (op === "redo") &&
-          (entry
-            ? e.id === entry.id
-            : e.owner === client.session &&
-              e.documents.some((d) => d.document === document)),
+        (e) => e.undone === (op === "redo") && e.id === entry?.id,
       );
-      if (!possible) return { revision: before ?? "", nodes: [] };
+      if (!entry || !possible) return { revision: before ?? "", nodes: [] };
+      const { id, documents } = entry;
       const step = async (documents: string[]) =>
         client.call(`history.${op}`, {
-          ...(entry ? { entry: entry.id } : { document }),
+          entry: id,
           ...(force && { force }),
           leases: await this.acquire(documents),
         });
-      const files = entry?.documents.map((d) => d.document) ?? [document];
+      const files = documents.map((d) => d.document);
       const done = await step(files).catch((e) => {
         // The step also changed other files.
         const { documents } = e instanceof StudioError ? e.details : {};
@@ -898,8 +936,19 @@ export class EditSession {
       if (before) this.leave(before);
       this.left.delete(revision);
       this.sync();
-      return { revision, nodes: [] };
+      return { revision, nodes: [], entry };
     });
+  }
+
+  /**
+   * What undo or redo takes without an entry: the latest step of this session in any file. An older
+   * one in the open file would be a surprise as long as a newer one stays.
+   */
+  nextStep(op: "undo" | "redo") {
+    const { client } = this;
+    const { entries, ...next } = client.state!.history;
+    const id = next[op][client.session!];
+    return entries.find((e) => e.id === id);
   }
 
   private leave(revision: string) {
@@ -1004,7 +1053,7 @@ export class EditSession {
     this.models.delete(revision);
     this.models.set(revision, {
       revision,
-      model: readModel(model, source),
+      model: modelOf(model, source),
       diagnostics,
     });
     if (this.models.size > MODEL_LIMIT)
@@ -1127,11 +1176,6 @@ export class EditSession {
   private derive(shown: Shown): EditState {
     const { client, document } = this;
     const server = client.state!;
-    const entries = server.history.entries.filter(
-      (e) =>
-        e.owner === client.session &&
-        e.documents.some((d) => d.document === document),
-    );
     const lease = server.leases[document];
     const current = working(server, document);
     const latest = this.models.get(current?.revision ?? "");
@@ -1148,8 +1192,8 @@ export class EditSession {
         server.documents[document]?.revision ?? this.state.savedRevision,
       deleted: server.documents[document]?.deleted ?? false,
       broken: syntax.length > 0,
-      canUndo: entries.some((e) => !e.undone),
-      canRedo: entries.some((e) => e.undone),
+      canUndo: !!this.nextStep("undo"),
+      canRedo: !!this.nextStep("redo"),
       lease: lease ? { ...lease, mine: lease.owner === client.session } : null,
       pendingTask: current?.task ?? null,
       busy: this.waiting > 0,
@@ -1181,29 +1225,49 @@ export class EditSession {
   }
 }
 
-function summarize(commands: readonly AnyCommand[]) {
+/** What a person reads in the history. */
+function summarize(
+  commands: readonly NodeCommand[],
+  layers: readonly Layer[] = [],
+) {
   const [first] = commands;
-  if (commands.length > 1) return `Change ${commands.length} things`;
+  const ids = [...new Set(commands.map((c) => c.id))];
+  const layer = layers.find((l) => l.id === first?.id);
+  const name = layer?.fields.find((f) => f.name === nameAttribute)?.value;
+  const it =
+    ids.length > 1
+      ? `${ids.length} layers`
+      : String(name || layer?.name || "a layer").slice(0, 60);
+  const alike = commands.every(
+    (c) =>
+      c.type === first.type &&
+      (!isProperty(c) || !isProperty(first) || c.name === first.name),
+  );
+  if (commands.every(isProperty) && !alike) return `Change ${it}`;
+  // How a copy is put somewhere else.
+  if (commands.every((c) => c.type === "duplicate" || c.type === "reparent"))
+    if (!alike) return `Copy ${it}`;
+  if (!alike) return `Change ${commands.length} things`;
   switch (first?.type) {
     case "set":
-      return `Set ${first.name}`;
+      return `Set ${first.name} on ${it}`;
     case "unset":
-      return `Reset ${first.name}`;
+      return `Reset ${first.name} on ${it}`;
     case "insert":
       return `Insert ${first.name}`;
     case "wrap":
-      return `Wrap in ${first.name}`;
+      return `Wrap ${it} in ${first.name}`;
     case "unwrap":
-      return "Unwrap a container";
+      return `Unwrap ${it}`;
     case "retag":
-      return `Change to ${first.name}`;
+      return `Change ${it} to ${first.name}`;
     case "paste":
       return "Paste";
     case "duplicate":
-      return "Duplicate a layer";
+      return `Duplicate ${it}`;
     case "remove":
-      return "Remove a layer";
+      return `Remove ${it}`;
     default:
-      return "Move a layer";
+      return `Move ${it}`;
   }
 }

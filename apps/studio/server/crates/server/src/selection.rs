@@ -9,6 +9,9 @@ use crate::error::{Code, Failure, Outcome};
 use crate::protocol::{SelectionPublish, SessionKind};
 use crate::studio::{Actor, Core};
 
+/// The attribute with the name that a person gave a layer.
+const NAME: &str = "data-nox-name";
+
 /// By session. A selection belongs to the revision it names, which may be over.
 #[derive(Default)]
 pub struct Selections(BTreeMap<String, Value>);
@@ -101,11 +104,17 @@ impl Core {
         let handle = ranges
             .into_iter()
             .find(|r| r.kind == RangeKind::Element && r.node.as_deref() == Some(node));
-        Ok(vec![
+        let named = layer.fields.iter().find(|f| f.name == NAME);
+        let label = named.and_then(|f| f.value.as_ref()).map(|v| json!(v));
+        let label = label.filter(|v| v.as_str().is_some_and(|s| !s.is_empty()));
+        let mut place = vec![
             ("name", json!(layer.name)),
             ("line", json!(layer.line)),
             ("component", json!(handle.as_ref().map(|h| &h.symbol))),
             ("range", json!(handle.as_ref().map(|h| h.range))),
-        ])
+        ];
+        // What the person calls it.
+        place.extend(label.map(|label| ("label", label)));
+        Ok(place)
     }
 }

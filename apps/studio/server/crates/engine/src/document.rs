@@ -886,9 +886,16 @@ impl<'a> Document<'a> {
             Action::Wrap {
                 id,
                 name,
+                source,
                 to,
                 scope,
-            } => self.wrap(id, name, to.as_ref().unwrap_or(id), *scope),
+            } => self.wrap(
+                id,
+                name,
+                source.as_deref(),
+                to.as_ref().unwrap_or(id),
+                *scope,
+            ),
             Action::Unwrap { id, scope } => self.unwrap(id, *scope),
             Action::Retag { id, name, scope } => self.retag(id, name, *scope),
             Action::Paste {
@@ -1568,6 +1575,7 @@ impl<'a> Document<'a> {
         &self,
         id: &str,
         name: &str,
+        source: Option<&str>,
         to: &str,
         scope: Option<LayerScope>,
     ) -> Result<Edited, EditError> {
@@ -1602,7 +1610,15 @@ impl<'a> Document<'a> {
                     && (around.is_none() || preset.fits(self.holder(around)))
             })
             .ok_or(EditError::UnavailableComponent)?;
-        let (snippet, tag, import) = self.snippet(preset, element.range.start)?;
+        let (mut snippet, tag, import) = self.snippet(preset, element.range.start)?;
+        if let Some(source) = source {
+            let given = Snippet::read(source, self.catalog)?;
+            if given.roots != [preset.component()] {
+                return Err(EditError::InvalidSnippet);
+            }
+            // The import is known already.
+            snippet = self.printed(&given, element.range.start, "", &mut Vec::new())?;
+        }
         // Presets with content of their own have no place for the element.
         let open = (snippet.strip_suffix(" />")).ok_or(EditError::UnavailableComponent)?;
         // The outermost element of an item is the one React looks for a key on.

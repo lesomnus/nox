@@ -17,6 +17,7 @@ import {
 import type { Layer } from "../../../../tooling/catalog";
 import { nameOfGroup } from "../canvas/edits";
 import { shift } from "../state/shift";
+import { dom } from "../canvas/dom";
 import { reveal } from "../canvas/view";
 import { openable } from "../frame/protocol";
 import {
@@ -30,16 +31,15 @@ import {
   layerById,
   layersOf,
   lendOpened,
-  nameField,
   nameLayer,
   nameOfLayer,
   neighborOf,
-  notify,
   removeLayers,
   select,
   selectAll,
   setMode,
   setState,
+  startRename,
   toggleSelected,
   useStudio,
 } from "../state/store";
@@ -107,8 +107,12 @@ export function Layers() {
   const motion = useRef({ y: 0, direction: 0 });
   const list = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
-  const [renaming, setRenaming] = useState<string>();
+  const renaming = useStudio((s) => s.renaming?.id);
 
+  // A row that the search hides could not be renamed.
+  useLayoutEffect(() => {
+    if (renaming) setQuery("");
+  }, [renaming]);
   const filter = query.trim().toLowerCase();
   const rows = useMemo(() => {
     if (filter) {
@@ -373,7 +377,7 @@ export function Layers() {
     if (!isSelected(id)) select(id);
     const ids = outermost(layers, getState().selection);
     const edit = dragEdit(
-      ids.length > 1 ? `Move ${ids.length} layers` : undefined,
+      `Move ${nameOfGroup(layers.filter((l) => ids.includes(l.id)))}`,
     );
     setDrag({ id, ids, layers, revision, edit, shown: "[]" });
   }
@@ -394,14 +398,6 @@ export function Layers() {
       rowOf(selected)?.focus({ preventScroll: true });
     else following.current = false;
   }, [selected, layers]);
-  /** Type a name in the row, if the name is not up to code. */
-  function rename(id: string) {
-    const layer = layerById(getState(), id);
-    if (!design || locked || !layer) return;
-    if (nameField(layer)?.locked)
-      return notify("Code decides this layer's properties, so it has no name.");
-    setRenaming(id);
-  }
   function keys(e: React.KeyboardEvent, layer: Layer, index: number) {
     // Shortcuts such as Duplicate select something else as well.
     following.current = isSelected(layer.id);
@@ -435,7 +431,7 @@ export function Layers() {
       else focus(parentOf(layers, layer.id));
     } else if (e.key === "Enter" || e.key === " ") choose(layer.id);
     else if (e.key === "Escape") select("");
-    else if (e.key === "F2") rename(layer.id);
+    else if (e.key === "F2") startRename(layer.id);
     else if (e.key === "Delete" || e.key === "Backspace") {
       const ids = isSelected(layer.id) ? selection : [layer.id];
       const next = neighborOf(ids);
@@ -474,11 +470,17 @@ export function Layers() {
     grab,
     release: () => endMove(false),
     expose: toggleShown,
-    rename: (id) => rename(id),
+    rename: (id) => startRename(id),
     renamed(id, name) {
-      setRenaming(undefined);
+      const { canvas } = getState().renaming ?? {};
+      setState({ renaming: undefined });
       if (name !== undefined) nameLayer(id, name);
-      requestAnimationFrame(() => rowOf(id)?.focus());
+      requestAnimationFrame(() => {
+        // Whoever clicked somewhere else is there now.
+        if (document.activeElement !== document.body) return;
+        if (canvas) dom.viewport?.focus({ preventScroll: true });
+        else rowOf(id)?.focus();
+      });
     },
   };
   const latest = useRef(now);

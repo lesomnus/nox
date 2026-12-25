@@ -207,6 +207,8 @@ export type Selection = {
   revision: string;
   node: string | null;
   name?: string;
+  /** What the person calls the layer, if it has a name of its own. */
+  label?: string;
   component?: string | null;
   line?: number;
   range?: { start: number; end: number } | null;

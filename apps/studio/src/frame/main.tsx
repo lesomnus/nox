@@ -1,5 +1,6 @@
 // The document inside a frame. It runs the screen and nothing of Studio: the edit server, the
 // session and the files are out of its reach. See `protocol.ts`.
+import { loaded } from "../client/light-react";
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -23,10 +24,29 @@ import { isInline } from "../state/nesting";
 import { followLayer } from "../state/tree";
 import { draw, tryOut, undraw } from "./draw";
 import "./frame.css";
+import { ROOTS } from "./instances";
 import { forwardInput, holdFocus, holdNavigation } from "./input";
-import { forgetTokens, takeSnapshot } from "./measure";
+import {
+  checkLooks,
+  forgetLook,
+  forgetLooks,
+  forgetTokens,
+  isMeasured,
+  sameSnapshot,
+  takeSnapshot,
+} from "./measure";
 import { holdMenus, keepOpen, openedNow } from "./opened";
-import type { Envelope, FrameState, FromFrame, ToFrame } from "./protocol";
+import type {
+  Envelope,
+  FrameState,
+  FromFrame,
+  Page,
+  SentSnapshot,
+  Snapshot,
+  ToFrame,
+} from "./protocol";
+
+loaded();
 
 /** Nothing in these messages is secret. */
 const post = (message: FromFrame) =>
@@ -132,7 +152,16 @@ function outline() {
   if (!outlines.isConnected) document.head.append(outlines);
 }
 
-let last = "";
+let last: Snapshot | undefined;
+let sentPage: Page | undefined;
+/** The elements themselves are sent only if something else than their places changed. */
+function pack(next: Snapshot): SentSnapshot {
+  const { page, ...rest } = next;
+  last = next;
+  if (page === sentPage) return rest;
+  sentPage = page;
+  return next;
+}
 let measuring = false;
 /**
  * Whether something is on its way to another place, such as a dialog that opens. Nothing tells
@@ -151,18 +180,44 @@ const moves = () =>
 const still =
   /^(offset|computedOffset|easing|composite|opacity|visibility|overlay|outline.*|boxShadow|textShadow|fill|stroke|cursor|.*[cC]olor|background.*|backdropFilter|filter|textDecoration.*)$/;
 const displaces = (property: string) => !still.test(property);
-const snapshot = () =>
-  takeSnapshot(container, { revision: screen.model.revision, rendered, slot });
+const snapshot = () => {
+  changes?.();
+  return takeSnapshot(container, {
+    revision: screen.model.revision,
+    rendered,
+    slot,
+  });
+};
+/** Takes over the changes of the page that no observer has told about yet. */
+let changes: (() => void) | undefined;
+
+let checking = 0;
+/**
+ * Looks for changes without a sign in what is left of a few frames, and measures again then. It
+ * waits for the page to rest, because reading every look takes longer than a frame of a drag has.
+ */
+function check() {
+  const mine = ++checking;
+  const go = (deadline: IdleDeadline) => {
+    if (mine !== checking) return;
+    // A little even if there is no time at all.
+    const until = performance.now() + Math.max(3, deadline.timeRemaining() / 2);
+    const changed = checkLooks(() => performance.now() > until);
+    if (changed === undefined) return next();
+    if (changed) touch();
+  };
+  const next = () => requestIdleCallback(go, { timeout: 100 });
+  setTimeout(() => mine === checking && next(), 150);
+}
 function report() {
   measuring = false;
   if (between) return;
   // Not in every frame, because Studio has to draw what it hears.
   if (moves()) setTimeout(touch, 50);
   const next = snapshot();
-  const text = JSON.stringify(next);
-  if (text === last) return;
-  last = text;
-  post({ type: "snapshot", snapshot: next });
+  if (last && sameSnapshot(last, next)) return;
+  post({ type: "snapshot", snapshot: pack(next) });
+  check();
   if (openedNow().length) setTimeout(holdMenus, 300);
 }
 /** Measures in the next frame, or soon if the page is hidden and has no frames. */
@@ -177,24 +232,40 @@ function touch() {
 /** Notices when anything on the page may have moved or changed its size. */
 function watch() {
   const { body } = document;
-  const sizes = new ResizeObserver(touch);
-  const observe = () => {
-    sizes.observe(body);
-    for (const node of body.querySelectorAll("[data-nox-node],[data-nox-root]"))
-      sizes.observe(node);
+  const sizes = new ResizeObserver((entries) => {
+    // Mostly it tells of what was just drawn and measured.
+    if (!entries.every(isMeasured)) touch();
+  });
+  const observe = (root: Element) => {
+    const watched = `[data-nox-node],[${ROOTS}]`;
+    if (root.matches(watched)) sizes.observe(root);
+    for (const node of root.querySelectorAll(watched)) sizes.observe(node);
   };
-  new MutationObserver((records) => {
-    if (records.some((r) => r.type === "childList")) observe();
+  const take = (records: MutationRecord[]) => {
+    for (const { type, target, addedNodes, attributeName } of records) {
+      if (attributeName === ROOTS && target instanceof Element)
+        sizes.observe(target);
+      forgetLook(type === "characterData" ? target.parentNode : target);
+      // A theme or a font further up reaches everything inside.
+      if (target === body) forgetLooks();
+      for (const node of addedNodes) if (node instanceof Element) observe(node);
+    }
+  };
+  const page = new MutationObserver((records) => {
+    take(records);
     touch();
-  }).observe(body, {
+  });
+  page.observe(body, {
     subtree: true,
     childList: true,
     characterData: true,
     attributes: true,
   });
+  changes = () => take(page.takeRecords());
   // Stylesheets come and go, and the theme is an attribute of the root element.
   new MutationObserver(() => {
     forgetTokens();
+    forgetLooks();
     touch();
   }).observe(document.documentElement, {
     attributes: true,
@@ -208,6 +279,7 @@ function watch() {
     );
     if (drawn) return;
     forgetTokens();
+    forgetLooks();
     touch();
   }).observe(document.head, { subtree: true, childList: true });
   const events = ["run", "end", "cancel"].map((e) => "transition" + e);
@@ -216,7 +288,8 @@ function watch() {
   addEventListener("scroll", touch, true);
   addEventListener("resize", touch);
   void document.fonts.ready.then(touch);
-  observe();
+  sizes.observe(body);
+  observe(body);
   touch();
 }
 
@@ -250,11 +323,10 @@ function receive(message: ToFrame) {
       if (!screen) return;
       settleScreen();
       const trials = message.trials.map(tryOut);
-      last = "";
       return post({
         type: "measured",
         key: message.key,
-        snapshot: snapshot(),
+        snapshot: pack(snapshot()),
         trials,
       });
     }

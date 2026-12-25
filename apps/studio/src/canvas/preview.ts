@@ -1,6 +1,6 @@
 import { themeTokens, type ThemeTokenKind } from "@lesomnus/nox";
 import type { NodeCommand } from "../client";
-import { latestVersion } from "../client/version";
+import { knownVersion, latestVersion } from "../client/version";
 import type { Plan } from "../frame/protocol";
 import { cssOf, isToken } from "../frame/styles";
 import {
@@ -12,6 +12,7 @@ import {
   type Rect,
   type Value,
 } from "../state/store";
+import { parentOf } from "../state/tree";
 import { dom, frameStart } from "./dom";
 
 export const tokensOf = (kind?: ThemeTokenKind) =>
@@ -60,8 +61,33 @@ let local: { commands: NodeCommand[]; revision: string } = {
 };
 /** The elements that follow the pointer, and where their top-left corners belong. */
 let carried:
-  | { ids: readonly string[]; revision: string; to: { x: number; y: number }[] }
+  | {
+      ids: readonly string[];
+      revision: string;
+      to: { x: number; y: number }[];
+      home?: Home;
+    }
   | undefined;
+/** The container of the carried elements before the drag, and the one they go to now. */
+type Home = { from?: string; to?: string };
+/**
+ * Whether a version still has the carried elements inside a container that they left again. Until
+ * the next version is there, they must not take up space in it.
+ */
+function strays(revision: string) {
+  const { ids, revision: base, home } = carried!;
+  if (!home?.to || revision === base) return false;
+  const layers = (
+    getSession().modelOf(revision) ?? knownVersion(revision)?.model
+  )?.layers;
+  const parent = layers && parentOf(layers, nameIn(ids[0], base, revision))?.id;
+  return (
+    !!parent &&
+    ![home.from, home.to].some(
+      (id) => id && nameIn(id, base, revision) === parent,
+    )
+  );
+}
 /** Tell every frame what to draw. A frame draws only what belongs to the version it shows. */
 export function draw() {
   const { edit, mode, passing, opened, frame, instance, model } = getState();
@@ -98,6 +124,7 @@ export function draw() {
               ids: carried.ids.map((id) => names(carried!.revision, id)),
               instance,
               to: carried.to.map(({ x, y }) => ({ x: x - start, y })),
+              strays: strays(revision),
             },
           }),
         opened: design
@@ -109,7 +136,10 @@ export function draw() {
   });
 }
 const themeNow = () =>
-  document.documentElement.dataset.uiTheme === "light" ? "light" : "dark";
+  getState().screenTheme ??
+  (document.documentElement.dataset.uiTheme === "light" ? "light" : "dark");
+/** Whether the canvas shows a version that has the carried elements where they no longer go. */
+export const straying = () => !!carried && strays(getState().model.revision);
 /** Where the carried elements will be when they are let go. */
 export function carriedSlot(): Rect | undefined {
   const slot = dom.link?.mirror?.snapshot.slot;
@@ -139,7 +169,8 @@ export function carry(
   ids: readonly string[],
   revision: string,
   to: { x: number; y: number }[],
+  home?: Home,
 ) {
-  carried = { ids, revision, to };
+  carried = { ids, revision, to, home };
   draw();
 }

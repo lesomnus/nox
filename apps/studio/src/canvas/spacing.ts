@@ -155,6 +155,13 @@ export function flowIndex(
       : right(r) < point.x || (r.x <= point.x && r.y + r.height / 2 < point.y),
   ).length;
 }
+const extents = new WeakMap<Rect[], Rect>();
+/** The same for every line of a long list. */
+function extentOf(rects: Rect[]) {
+  let extent = extents.get(rects);
+  if (!extent) extents.set(rects, (extent = union(rects)));
+  return extent;
+}
 /** A line between siblings where a dropped element would land. */
 export function flowLine(
   parent: FrameNode,
@@ -182,6 +189,6 @@ export function flowLine(
       : before
         ? bottom(before) + 2
         : after.y - 2;
-  const extent = union(rects);
+  const extent = extentOf(rects);
   return { x: extent.x, y, width: extent.width, height: 0 };
 }

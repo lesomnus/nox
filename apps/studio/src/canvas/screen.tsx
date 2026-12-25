@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { onVersion } from "../client/version";
 import { screenOrigin } from "../frame/protocol";
 import { useStudio } from "../state/store";
-import { dom, frameStarts, useGeometry } from "./dom";
+import { dom, frameStarts, useMeasured } from "./dom";
 import { adoptActive, leaveScreen, linkEvents } from "./frames";
 import { FrameLink } from "./link";
 import { newHeight } from "./mirror";
@@ -12,7 +12,7 @@ import { draw } from "./preview";
  * The running screen at one width, in a document and an origin of its own. An edit never loads the
  * document again: the frame follows the file by itself. See `src/frame`.
  */
-function Frame({
+const Frame = memo(function Frame({
   index,
   width,
   left,
@@ -21,7 +21,6 @@ function Frame({
   width: number;
   left: number;
 }) {
-  useGeometry();
   const design = useStudio((s) => s.mode === "design");
   const inert = useStudio((s) => s.mode === "design" && !s.passing);
   const active = useStudio((s) => s.frame === index);
@@ -38,8 +37,14 @@ function Frame({
       dom.links[index] = null;
     };
   }, [index]);
-  const link = dom.links[index];
-  const { shown, viewport } = link?.height ?? newHeight;
+  const height = () => dom.links[index]?.height ?? newHeight;
+  const shown = useMeasured(() => height().shown);
+  const viewport = useMeasured(() => height().viewport);
+  // 0: nothing was heard of it yet, 1: it has another height soon, 2: it is as it will stay.
+  const phase = useMeasured(() => {
+    const link = dom.links[index];
+    return link?.settled ? 2 : link?.mirror ? 1 : 0;
+  });
   return (
     <div
       ref={(node) => {
@@ -49,7 +54,7 @@ function Frame({
       data-frame={index}
       data-active={active}
       data-design={design || undefined}
-      data-ready={link?.settled || undefined}
+      data-ready={phase === 2 || undefined}
       style={{ width, left, height: shown }}
     >
       <iframe
@@ -62,7 +67,7 @@ function Frame({
         inert={inert}
         style={{ width, height: viewport }}
       />
-      {silent && !link?.mirror && (
+      {silent && !phase && (
         <p className="frame-silent" role="alert">
           The screen does not load. It needs the address{" "}
           <code>{screenOrigin(location)}</code>, which this browser may not
@@ -71,7 +76,7 @@ function Frame({
       )}
     </div>
   );
-}
+});
 
 /** Every frame with the screen in it. */
 export function Artboard() {
@@ -83,6 +88,7 @@ export function Artboard() {
   const passing = useStudio((s) => s.passing);
   const opened = useStudio((s) => s.opened);
   const starts = frameStarts(frames);
+  const screenTheme = useStudio((s) => s.screenTheme);
   const props = useStudio((s) => s.previewProps);
   useLayoutEffect(draw, [
     edit,
@@ -92,6 +98,7 @@ export function Artboard() {
     mode,
     passing,
     opened,
+    screenTheme,
     props,
   ]);
   useLayoutEffect(adoptActive, [frame]);

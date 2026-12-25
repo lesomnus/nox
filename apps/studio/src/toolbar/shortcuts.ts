@@ -1,4 +1,4 @@
-import { isTextField, reservedKey } from "../frame/keys";
+import { isTextField, reservedKey, typesText } from "../frame/keys";
 import { toggleAssistant } from "../agent/state";
 import { gestureActive } from "../canvas/gesture";
 import { insertText, nudge, shiftSelection } from "../canvas/edits";
@@ -9,11 +9,13 @@ import {
   activeLayer,
   getState,
   isLocked,
+  onSelection,
   duplicateLayers,
   openInsert,
   redo,
   removeLayers,
   select,
+  selectionArrives,
   selectAll,
   setMode,
   setPanel,
@@ -22,6 +24,7 @@ import {
 } from "../state/store";
 import {
   mod,
+  renameSelected,
   selectChildren,
   selectParent,
   unwrapSelection,
@@ -90,7 +93,10 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [["Arrows"], "Reorder among siblings, or offset a LayerItem"],
       [[mod, "[ ]"], "Move towards the start or the end"],
       [["Alt", "↑ ↓"], "Reorder in Layers"],
-      [["Drag"], "Reorder, or hold still over a container to go inside"],
+      [
+        ["Drag"],
+        "Reorder, or hold still over a container for a second to go inside",
+      ],
       [[mod, "Drag"], "Move into a container at once"],
       [["Alt", "Drag"], "Drag a copy of the selection"],
       [[mod, "Drag"], "Resize or space without snapping"],
@@ -101,6 +107,8 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [[mod, "⌫"], "Unwrap a container"],
       [[mod, "C / X / V"], "Copy, cut and paste"],
       [[mod, "D"], "Duplicate"],
+      [["F2"], "Rename"],
+      [[mod, "R"], "Rename"],
       [["Del"], "Delete"],
       [["↑ ↓"], "Change a number by 1"],
       [["Shift", "↑ ↓"], "Change a number by 10"],
@@ -141,26 +149,31 @@ export function handleShortcut(e: KeyboardEvent) {
   // A property field that is not being edited has nothing of its own to undo.
   const idle =
     target.dataset?.idle === "true" && command && (key === "z" || key === "y");
-  if (isTextField(target) && !idle) return;
+  if (typesText(e) && !idle) return;
   if (target.closest?.("[role=menu],[role=listbox],dialog")) return;
   const run = (action: () => unknown) => {
     e.preventDefault();
     void action();
   };
+  /** For what changes the selected layers. The last edit may have selected others just now. */
+  const later = (action: () => unknown) => run(() => onSelection(action));
   if (command) {
     if (key === "z") return run(e.shiftKey ? redo : undo);
     if (key === "y") return run(redo);
     if (key === "0") return run(() => zoomTo(1));
     if (key === "=" || key === "+") return run(() => zoomStep(1));
     if (key === "-") return run(() => zoomStep(-1));
-    if (state.mode !== "design" || !state.selected) return;
+    if (state.mode !== "design") return;
+    if (!state.selected && !selectionArrives()) return;
     const { layers } = state.model;
-    if (key === "d") return run(() => duplicateLayers(state.selection));
+    // The browser would load the page again.
+    if (key === "r" && !e.shiftKey) return later(() => renameSelected());
+    if (key === "d") return later(() => duplicateLayers(getState().selection));
     if (e.code === "BracketLeft") return run(() => shiftSelection(-1));
     if (e.code === "BracketRight") return run(() => shiftSelection(1));
-    if (e.key === "Backspace") return run(unwrapSelection);
+    if (e.key === "Backspace") return later(unwrapSelection);
     if (key === "g")
-      return run(e.shiftKey ? unwrapSelection : () => wrapSelection());
+      return later(e.shiftKey ? unwrapSelection : () => wrapSelection());
     if (key === "a")
       return run(() =>
         selectAll([
@@ -198,10 +211,14 @@ export function handleShortcut(e: KeyboardEvent) {
     const tool = ({ f: "Stack", r: "Box" } as const)[key];
     if (tool) return run(() => setState({ tool, hovered: "" }));
   }
-  if (e.shiftKey && key === "a" && state.selected)
-    return run(() => wrapSelection());
+  if (e.shiftKey && key === "a" && (state.selected || selectionArrives()))
+    return later(() => wrapSelection());
   if (e.shiftKey && key === "r")
     return run(() => setState({ rulers: !state.rulers }));
+
+  // Also on a handle, which has the focus after it was dragged.
+  if (e.key === "F2" && (state.selected || selectionArrives()))
+    return later(renameSelected);
 
   // The remaining keys act on the selection while the canvas has focus.
   const onCanvas =
@@ -209,7 +226,13 @@ export function handleShortcut(e: KeyboardEvent) {
     (dom.viewport?.contains(target) &&
       !target.closest(".overlay button,.frame-edge"));
   const layer = activeLayer(state);
-  if (!onCanvas || !layer) return;
+  if (!onCanvas) return;
+  if (e.key === "Delete" || e.key === "Backspace")
+    return later(() => {
+      const { selection } = getState();
+      if (selection.length) return removeLayers(selection);
+    });
+  if (!layer) return;
   switch (e.key) {
     case "Escape":
       return run(selectParent);
@@ -229,9 +252,6 @@ export function handleShortcut(e: KeyboardEvent) {
       return run(() => nudge(layer, 0, -1, e.shiftKey));
     case "ArrowDown":
       return run(() => nudge(layer, 0, 1, e.shiftKey));
-    case "Delete":
-    case "Backspace":
-      return run(() => removeLayers(state.selection));
   }
 }
 

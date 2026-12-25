@@ -12,6 +12,7 @@ import {
   useStudio,
   type Rect,
   type TextEdit,
+  nameOfLayer,
 } from "../state/store";
 import type { Look } from "../frame/protocol";
 import { nodeOf, rectOf, right } from "./dom";
@@ -65,7 +66,10 @@ export function TextEditor({ edit }: { edit: TextEdit }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const view = useStudio((s) => s.view);
   const holder = useStudio((s) => holderOf(s)?.label);
-  const name = useStudio((s) => layerById(s, edit.id)?.name);
+  const name = useStudio((s) => {
+    const layer = layerById(s, edit.id);
+    return layer && nameOfLayer(layer);
+  });
   const closing = useRef(false);
   const [first] = useState(() => typedIn(edit));
   const place = placeOf(edit) ?? lastPlace;

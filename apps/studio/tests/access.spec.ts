@@ -85,10 +85,14 @@ test.describe("labels", () => {
     await page.getByRole("button", { name: "Code", exact: true }).click();
     const size = page.locator(".frame-size");
     const number = page.locator(".code-number").first();
-    for (let i = 0; i < 2; i++) {
+    for (const theme of ["Light", "Dark"]) {
       expect(await contrast(size)).toBeGreaterThanOrEqual(4.5);
       expect(await contrast(number)).toBeGreaterThanOrEqual(4.5);
-      await page.getByRole("button", { name: /^Use .* theme$/ }).click();
+      await page.getByRole("button", { name: "Theme", exact: true }).click();
+      await page
+        .getByRole("group", { name: "Studio theme" })
+        .getByRole("menuitemcheckbox", { name: theme })
+        .click();
       await page.waitForTimeout(400);
     }
     const zoom = page.locator(".zoom");

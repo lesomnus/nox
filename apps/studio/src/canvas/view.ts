@@ -135,6 +135,27 @@ export function bringBack(width: number) {
   if (free < 32) zoomToFit();
   else setState({ view: { ...view, x: Math.round(free / 2) } });
 }
+/** Room for the handle of a frame and a little more. */
+const EDGE = 24;
+/** The zoom that was given up for a wide frame. It comes back when there is room for it. */
+let givenUp: { zoom: number; now: number } | undefined;
+/** Moves the active frame into view after its width changed, smaller only if it has to be. */
+export function keepFrame() {
+  const width = dom.viewport?.clientWidth;
+  if (!width) return;
+  const { view, frames, frame } = getState();
+  const start = frameStarts(frames)[frame] ?? 0;
+  const wanted = givenUp?.now === view.zoom ? givenUp.zoom : view.zoom;
+  const zoom = clamp((width - 2 * EDGE) / frames[frame], minZoom, wanted);
+  givenUp = zoom < wanted ? { zoom: wanted, now: zoom } : undefined;
+  const own = frames[frame] * zoom;
+  const left = view.x + start * view.zoom;
+  if (left >= 0 && left + own + EDGE <= width && zoom === view.zoom) return;
+  const x = Math.round((width - own) / 2);
+  // What is at the top stays there.
+  const y = view.y * (view.y < 0 ? zoom / view.zoom : 1);
+  setState({ view: { zoom, x: x - start * zoom, y } });
+}
 /** The middle of all frames, in pixels from the corner of the canvas. */
 export function frameCenter() {
   const { view } = getState();

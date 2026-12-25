@@ -1,6 +1,12 @@
 import { insertAtSelection, insertTarget } from "../canvas/edits";
 import { Glyph } from "../icons";
-import { layerById, layersOf, setState, useStudio } from "../state/store";
+import {
+  layerById,
+  layersOf,
+  nameOfLayer,
+  setState,
+  useStudio,
+} from "../state/store";
 import { pathTo } from "../state/tree";
 import { fits, fitsRoot, homeless } from "../state/nesting";
 import { insertShown } from "../state/overlays";
@@ -20,7 +26,7 @@ export function QuickInsert() {
   return (
     <Finder
       open={open}
-      title={target ? `Insert into ${target.name}` : "Insert component"}
+      title={target ? `Insert into ${nameOfLayer(target)}` : "Insert component"}
       label="Find a component"
       list="Components"
       placeholder="Row, text, button…"
@@ -45,7 +51,7 @@ export function QuickInsert() {
             ...(!fits && {
               problem:
                 homeless(layers, name) ??
-                `${target?.name ?? "This place"} cannot hold ${component}.`,
+                `${target ? nameOfLayer(target) : "This place"} cannot hold ${component}.`,
             }),
             run: () =>
               at

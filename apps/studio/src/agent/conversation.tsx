@@ -182,7 +182,7 @@ export function Request({
         {selection?.name && (
           <small title={selection.path}>
             <Glyph name={selection.name} size={12} />
-            {selection.name}
+            {selection.label ?? selection.name}
             {selection.component && ` in ${selection.component}`}
           </small>
         )}

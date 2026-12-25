@@ -67,11 +67,17 @@ export function canBecome(
 ) {
   if (!boxes.some((b) => b === layer.name) || layer.name === name) return false;
   const parent = parentOf(layers, layer.id);
-  const next = layers.map((l) => (l === layer ? { ...l, name } : l));
+  // The way to it is all that counts.
+  const next = pathTo(layers, layer.id).map((l) =>
+    l === layer ? { ...l, name } : l,
+  );
   const self = next.find((l) => l.id === layer.id)!;
   return (
     (!parent || !refusal(layers, parent, name)) &&
-    childrenOf(layers, layer.id).every((c) => !refusal(next, self, c.name))
+    // Many children are often of a few kinds.
+    [...new Set(childrenOf(layers, layer.id).map((c) => c.name))].every(
+      (child) => !refusal(next, self, child),
+    )
   );
 }
 export const fits = (layers: readonly Layer[], parent: Layer, name: string) =>

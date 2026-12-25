@@ -36,19 +36,24 @@ export type Look = {
     color: string;
   };
 };
-/** One element. `parent` and `look` are places in the lists of the snapshot. */
+/** One element. `parent` and `look` are places in the lists of the page. */
 export type Measured = {
   parent: number;
   id?: string;
   /** Stands for a component of the app, around the elements it begins with. */
   instance?: true;
-  box: Box;
   look: number;
   /** The text nodes directly inside it. */
   texts?: string[];
-  /** Where each of the `texts` is, if the element has more than one child. */
-  spots?: Box[];
+  /** How many of the `texts` have a box of their own, because the element has more children. */
+  spots?: number;
   empty?: boolean;
+};
+/** The elements in a document, apart from where they are. A drag rarely changes it. */
+export type Page = {
+  /** Parents come before their children, and later elements paint above earlier ones. */
+  nodes: Measured[];
+  looks: Look[];
 };
 /** Everything Studio knows about the document in a frame at one moment. */
 export type Snapshot = {
@@ -56,9 +61,9 @@ export type Snapshot = {
   revision: string;
   /** The version rendered without an error. */
   rendered: boolean;
-  /** Parents come before their children, and later elements paint above earlier ones. */
-  nodes: Measured[];
-  looks: Look[];
+  page: Page;
+  /** The bounds of each element of the page and then of each of the `spots`: x, y, width, height. */
+  boxes: Float64Array;
   /** The height of the page without what is fixed to the viewport. */
   content: number;
   viewport: number;
@@ -70,6 +75,9 @@ export type Snapshot = {
   /** Values of the theme tokens, by their CSS. */
   tokens: Record<string, string>;
 };
+
+/** What a frame sends. Without a page, that is the one it sent last. */
+export type SentSnapshot = Omit<Snapshot, "page"> & { page?: Page };
 
 /** Components whose content is hidden until something opens them. */
 export const openable: readonly string[] = [
@@ -84,7 +92,13 @@ export type Plan = {
   revision: string;
   commands: NodeCommand[];
   /** Elements that follow the pointer, and where their top-left corners belong. */
-  carried?: { ids: string[]; instance: number; to: { x: number; y: number }[] };
+  carried?: {
+    ids: string[];
+    instance: number;
+    to: { x: number; y: number }[];
+    /** This version has them in a container that they left again, so they take no space there. */
+    strays?: boolean;
+  };
   /** Dialogs, drawers and menus that are open whatever the app says. */
   opened: string[];
 };
@@ -169,11 +183,11 @@ export type FromFrame =
   /** A document of Studio starts to load in the frame. */
   | { type: "document" }
   | { type: "ready" }
-  | { type: "snapshot"; snapshot: Snapshot }
+  | { type: "snapshot"; snapshot: SentSnapshot }
   | {
       type: "measured";
       key: number;
-      snapshot: Snapshot;
+      snapshot: SentSnapshot;
       trials: (Box | null)[];
     }
   /** The picture, with the version it shows, or why there is none. */

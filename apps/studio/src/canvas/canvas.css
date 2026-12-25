@@ -15,7 +15,8 @@
   content: "";
   position: absolute;
   inset: 0;
-  box-shadow: inset 0 0 0 1px var(--studio-accent);
+  z-index: 3;
+  box-shadow: inset 0 0 0 2px var(--studio-accent);
   pointer-events: none;
 }
 .viewport[data-hand] {
@@ -473,6 +474,21 @@
 .beside {
   outline: 1px dashed var(--studio-accent);
 }
+/** Fills up until holding still leads inside the container. */
+.hold {
+  display: block;
+  height: 3px;
+  margin: 1px 0 2px;
+  border-radius: 2px;
+  background: var(--studio-on-accent);
+  transform-origin: 0 0;
+  animation: hold linear both;
+}
+@keyframes hold {
+  from {
+    transform: scaleX(0);
+  }
+}
 .drawn {
   outline: 1.5px solid var(--studio-accent);
   background: color-mix(in srgb, var(--studio-accent) 12%, transparent);
@@ -560,6 +576,10 @@
 }
 .frame-edge:is(:hover, :focus-visible)::after {
   background: var(--studio-accent);
+}
+.frame-edge:focus-visible::after {
+  outline: 2px solid var(--studio-accent);
+  outline-offset: 2px;
 }
 .overlay .text-editor {
   pointer-events: auto;
