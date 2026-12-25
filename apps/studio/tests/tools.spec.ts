@@ -163,6 +163,31 @@ test("the middle button pans while designing", async ({ studio, page }) => {
   await expect(studio.selection()).toHaveCount(0);
 });
 
+test("the middle button does not paste what is selected elsewhere", async ({
+  studio,
+  page,
+}) => {
+  // Linux pastes the text that was selected last, in whatever window.
+  const search = page.getByRole("searchbox", { name: "Search layers" });
+  await search.fill("Hi");
+  await search.press("Shift+Home");
+  await search.press("ArrowRight");
+  await search.press("Escape");
+  await search.fill("");
+  await page.locator(".viewport").focus();
+  const before = studio.read();
+  const { x, y } = await studio.center(studio.node(3));
+  await page.mouse.move(x, y);
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.move(x + 50, y + 30, { steps: 4 });
+  await page.mouse.up({ button: "middle" });
+  // An edit after it would come second.
+  await studio.selectLayer(5);
+  await studio.field("padding").fill("20");
+  await studio.field("padding").press("Enter");
+  await studio.saved(before.replace("{16}", "{20}"));
+});
+
 const space = [
   {
     what: "a row with a token and its alignment",

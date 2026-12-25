@@ -185,3 +185,28 @@ test("Enter and Escape do the same in the text of a layer", async ({
   await expect(content).toBeFocused();
   await expect(studio.layers().nth(3)).toHaveAttribute("aria-selected", "true");
 });
+
+test("Escape does not take the focus back from the next field", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(5);
+  const padding = studio.field("padding");
+  const radius = studio.field("radius");
+  await padding.fill("99");
+  const next = (await radius.elementHandle())!;
+  // Both within one frame of the browser.
+  await padding.evaluate(async (field, next) => {
+    field.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    // React takes a real key in before anything else happens.
+    await Promise.resolve();
+    (next as HTMLElement).focus();
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+  }, next);
+  await expect(padding).toHaveValue("16");
+  await expect(radius).toBeFocused();
+  await page.keyboard.type("7");
+  await expect(radius).toHaveValue("7");
+});

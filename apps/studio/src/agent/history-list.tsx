@@ -1,8 +1,8 @@
 import { Button, ScrollArea } from "@lesomnus/nox";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ChatInfo } from "../client";
 import { Glyph } from "../icons";
-import { openChat, removeChat, useAssistant } from "./state";
+import { openChat, refreshChats, removeChat, useAssistant } from "./state";
 
 const DAY = 86_400_000;
 const units: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -29,6 +29,13 @@ export function ChatList() {
   const current = useAssistant((s) => s.chat?.id);
   const problem = useAssistant((s) => s.problem);
   const [query, setQuery] = useState("");
+  // Only the conversation that is open tells when its agent is done.
+  const working = chats.some((c) => c.running);
+  useEffect(() => {
+    if (!working) return;
+    const timer = setInterval(() => void refreshChats(), 1000);
+    return () => clearInterval(timer);
+  }, [working]);
   const found = chats.filter((c) =>
     c.title.toLowerCase().includes(query.trim().toLowerCase()),
   );

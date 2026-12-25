@@ -217,6 +217,10 @@ export default function Page() {
         .toContain(
           name === "Text area" ? "<textarea rows={3} />" : "<input />",
         );
+      // The file has it before the inspector shows it instead of the Stack.
+      await expect(
+        studio.layers().filter({ hasText: "FormField" }).last(),
+      ).toHaveAttribute("aria-selected", "true");
       await page
         .getByRole("radiogroup", { name: "width sizing" })
         .getByRole("radio", { name: "Fill" })

@@ -111,6 +111,23 @@ function letGo() {
   if (getState().passing && !typingInScreen()) setState({ passing: false });
 }
 
+/**
+ * On Linux the release of the middle button pastes the text that was selected last, in whatever
+ * window. No other paste comes before the next key or press.
+ */
+function withoutPaste() {
+  const over = new AbortController();
+  const options = { capture: true, signal: over.signal };
+  const drop = (e: Event) => {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  window.addEventListener("paste", drop, options);
+  // The press that this belongs to is on its way down already.
+  for (const name of ["keydown", "pointerdown"])
+    window.addEventListener(name, () => over.abort(), options);
+}
+
 /** Scroll a page that does not fit into its frame, until it is at its end. */
 function scrollFrame(at: WheelEvent, by: number) {
   const link = dom.links[dom.arts.indexOf(artAt(at, null))];
@@ -298,6 +315,7 @@ export function Canvas() {
         // The hand works over handles and running controls too.
         e.preventDefault();
         e.stopPropagation();
+        if (e.button === 1) withoutPaste();
         pan(e);
       }}
       onPointerMove={(e) => {

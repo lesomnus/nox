@@ -233,6 +233,39 @@ test("the last message can be changed, and earlier conversations come back", asy
   await expect(list.getByRole("listitem")).toHaveCount(1);
 });
 
+test("the list notices when the agent is done with a conversation", async ({
+  studio,
+  page,
+}) => {
+  const { chat, button } = parts(page);
+  await studio.selectLayer(0);
+  await page.keyboard.press("Control+j");
+  // The agent works until it is told to end.
+  await page.evaluate(() => {
+    let working = true;
+    addEventListener("done", () => (working = false));
+    const { fetch } = window;
+    window.fetch = async (input, init) => {
+      const response = await fetch(input, init);
+      const list = String(input).endsWith("/chats") && !init?.body;
+      if (!list || !working) return response;
+      const { chats } = await response.json();
+      return Response.json({
+        chats: chats.map((c: object) => ({ ...c, running: true })),
+      });
+    };
+  });
+  await ask(page, "Hello");
+  await expect(chat).toContainText("I am a script");
+  await button("Conversations").click();
+  const list = page.getByRole("list", { name: "Conversations" });
+  await expect(list).toContainText("Working");
+  await expect(button("Delete “Hello”")).toBeDisabled();
+  await page.evaluate(() => dispatchEvent(new Event("done")));
+  await expect(button("Delete “Hello”")).toBeEnabled();
+  await expect(list).not.toContainText("Working");
+});
+
 test.describe("a layer with a name", () => {
   test.use({
     source: `import { Stack, Text } from "@lesomnus/nox";
