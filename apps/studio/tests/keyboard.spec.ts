@@ -84,3 +84,66 @@ test("quick actions run commands and insert components", async ({
   await search.fill("open ");
   await expect(page.getByRole("option", { name: /^Open / })).not.toHaveCount(0);
 });
+
+test("Enter in Layers types into a text on the canvas, and selects the children of a container", async ({
+  studio,
+  page,
+}) => {
+  const selected = page.locator('[role="treeitem"][aria-selected="true"]');
+  await studio.selectLayer(1);
+  await page.keyboard.press("Enter");
+  await expect(selected).toHaveCount(3);
+  // The keyboard stays in the tree, so this goes back.
+  await expect(selected.last()).toBeFocused();
+  await page.keyboard.press("Shift+Enter");
+  await expect(selected).toHaveCount(1);
+  await expect(studio.layers().nth(1)).toHaveAttribute("aria-selected", "true");
+
+  await studio.selectLayer(3);
+  await page.keyboard.press("Enter");
+  const editor = page.locator(".text-editor");
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveValue("Beta");
+  await page.keyboard.type("Second");
+  await page.keyboard.press("Enter");
+  await studio.saved(board(alpha + line("Second") + line("Gamma")));
+  await expect(editor).toHaveCount(0);
+});
+
+test("the list of shortcuts has those for itself, redo and zoom, and they work", async ({
+  studio,
+  page,
+}) => {
+  await page.locator(".viewport").focus();
+  await page.keyboard.press("?");
+  const help = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  const keysOf = (action: string) =>
+    help
+      .locator("dl > div")
+      .filter({ has: page.getByText(action, { exact: true }) })
+      .locator("dd");
+  await expect(keysOf("Show this list")).toHaveText("?");
+  await expect(keysOf("Redo")).toHaveText([/ShiftZ$/, /Y$/]);
+  await expect(keysOf("Zoom in")).toHaveText(/=$/);
+  await expect(keysOf("Zoom out")).toHaveText(/-$/);
+  await page.keyboard.press("Escape");
+  await expect(help).toHaveCount(0);
+
+  const zoom = page.getByRole("button", { name: /^Zoom \d+%$/ });
+  await page.keyboard.press("Control+0");
+  await expect(zoom).toHaveText("100%");
+  await page.keyboard.press("Control+=");
+  await expect(zoom).toHaveText("150%");
+  await page.keyboard.press("Control+-");
+  await page.keyboard.press("Control+-");
+  await expect(zoom).toHaveText("75%");
+
+  await studio.selectLayer(3);
+  await page.keyboard.press("Backspace");
+  const without = board(alpha + line("Gamma"));
+  await studio.saved(without);
+  await page.keyboard.press("Control+z");
+  await studio.saved(board());
+  await page.keyboard.press("Control+y");
+  await studio.saved(without);
+});
