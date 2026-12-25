@@ -1,5 +1,5 @@
-import { rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./studio";
 
@@ -142,56 +142,54 @@ test("layers and files are named with @, and a file can be opened to changes", a
   studio,
   page,
 }) => {
-  const other = join(dirname(studio.file), "other.tsx");
-  writeFileSync(
-    other,
-    `import { Stack } from "@lesomnus/nox";\n\nexport default function Other() {\n  return <Stack gap={4} />;\n}\n`,
-  );
-  try {
-    const { input, about, options, dock, chat, button } = parts(page);
-    // Every selected layer is part of the request.
-    await studio.selectLayer(1);
-    await studio
-      .layers()
-      .nth(2)
-      .click({ modifiers: ["ControlOrMeta"] });
-    await page.keyboard.press("Control+j");
-    await expect(about.getByRole("button", { name: /^Remove/ })).toHaveCount(2);
-    await about
-      .getByRole("button", { name: /^Remove/ })
-      .first()
-      .click();
-    await expect(about.getByRole("button", { name: /^Remove/ })).toHaveCount(1);
+  // Only discarded, because this file is not a copy.
+  const other = resolve("apps/studio/fixtures/detail.tsx");
+  const before = readFileSync(other, "utf8");
+  const { input, about, options, dock, chat, button } = parts(page);
+  // Every selected layer is part of the request.
+  await studio.selectLayer(1);
+  await studio
+    .layers()
+    .nth(2)
+    .click({ modifiers: ["ControlOrMeta"] });
+  await page.keyboard.press("Control+j");
+  const remove = about.getByRole("button", { name: /^Remove/ });
+  await expect(remove).toHaveCount(2);
+  await remove.first().click();
+  await expect(remove).toHaveCount(1);
 
-    await input.pressSequentially("Like @Lin");
-    await expect(options.getByRole("option").first()).toContainText("Lin Park");
-    await input.press("Enter");
-    await expect(input).toHaveValue("Like @Text ");
-    await input.pressSequentially("in @other");
-    await expect(options.getByRole("option", { name: /other/ })).toBeVisible();
-    await input.press("Tab");
-    await expect(input).toHaveValue("Like @Text in @other.tsx ");
-    const access = button("The agent may change other.tsx");
-    await expect(access).toHaveText("read only");
-    await access.click();
-    await expect(access).toHaveText("may change");
+  await input.pressSequentially("Like @Lin");
+  await expect(options.getByRole("option").first()).toContainText("Lin Park");
+  await input.press("Enter");
+  await expect(input).toHaveValue("Like @Text ");
+  await input.pressSequentially("in @detail");
+  await expect(options.getByRole("option").first()).toContainText("detail.tsx");
+  await input.press("Tab");
+  await expect(input).toHaveValue("Like @Text in @detail.tsx ");
+  const access = button("The agent may change detail.tsx");
+  await expect(access).toHaveText("read only");
+  await access.click();
+  await expect(access).toHaveText("may change");
 
-    await input.fill("Use the same gap everywhere");
-    await input.press("Enter");
-    await expect(chat).toContainText("The gap is 28px in");
-    await expect(chat).toContainText("other.tsx (may change)");
-    await expect(dock).toContainText("Draft in 2 files");
-    await button("Compare").click();
-    const files = page.getByRole("navigation", { name: "Changed files" });
-    await expect(files.getByRole("button")).toHaveCount(2);
-    await button("Close changes").click();
-    await dock.getByRole("button", { name: "Save" }).click();
-    await expect.poll(studio.read).toContain("gap={28}");
-    const { readFileSync } = await import("node:fs");
-    await expect.poll(() => readFileSync(other, "utf8")).toContain("gap={28}");
-  } finally {
-    rmSync(other, { force: true });
-  }
+  await input.fill("Use the same gap everywhere");
+  await input.press("Enter");
+  await expect(chat).toContainText("The gap is 28px in");
+  await expect(chat).toContainText("detail.tsx (may change)");
+  await expect(dock).toContainText("Draft in 2 files");
+  await button("Compare").click();
+  const files = page.getByRole("navigation", { name: "Changed files" });
+  await expect(files.getByRole("button")).toHaveCount(2);
+  await files.getByRole("button", { name: "detail.tsx" }).click();
+  await expect(
+    page.getByRole("group", { name: /^Changes in .*detail\.tsx$/ }),
+  ).toContainText("gap={28}");
+  await button("Close changes").click();
+  await expect(page.locator("dialog")).toHaveCount(0);
+  await dock.getByRole("button", { name: "Discard" }).click();
+  await expect(dock).toHaveCount(0);
+  await expect(chat).toContainText("Discarded");
+  expect(studio.read()).toBe(source);
+  expect(readFileSync(other, "utf8")).toBe(before);
 });
 
 test("the last message can be changed, and earlier conversations come back", async ({

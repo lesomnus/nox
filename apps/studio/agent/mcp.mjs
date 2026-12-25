@@ -30,7 +30,8 @@ const has = (directory, names) =>
 /** The nearest directory with a configuration of Studio, or where Studio has run. */
 function around(directory) {
   for (let at = directory; ; at = dirname(at)) {
-    if (has(at, [...configs, ".nox-studio"])) return at;
+    // A checkout can lie inside another project, such as a worktree.
+    if (at === home || has(at, [...configs, ".nox-studio"])) return at;
     if (at === dirname(at)) return;
   }
 }
