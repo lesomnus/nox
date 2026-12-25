@@ -30,6 +30,20 @@ function problemWith(name: string, folder: string, files: readonly string[]) {
 }
 
 /** Creates a TSX file from a template and opens it. */
+/** The way the formatter of the app writes it, or as it is. */
+async function formatted(path: string, source: string): Promise<string> {
+  try {
+    const response = await fetch("/__nox/format", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path, source }),
+    });
+    return response.ok ? (await response.json()).source : source;
+  } catch {
+    return source;
+  }
+}
+
 export function NewScreenDialog() {
   const open = useStudio((s) => s.dialog === "new");
   const [name, setName] = useState("");
@@ -70,7 +84,10 @@ export function NewScreenDialog() {
     try {
       await getSession().client.call("document.create", {
         path,
-        source: sourceOf(jsx, componentIn(file), getState().source),
+        source: await formatted(
+          path,
+          sourceOf(jsx, componentIn(file), getState().source),
+        ),
       });
       // The page reloads with the new screen.
       await openScreen(path);

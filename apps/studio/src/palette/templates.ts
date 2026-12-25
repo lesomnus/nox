@@ -40,7 +40,9 @@ export const templates: readonly Template[] = [
     description: "Labeled fields and actions",
     glyph: "Form",
     jsx: `<Stack gap="lg" padding="lg" maxWidth={640}>
-  <Text variant="title" as="h1">New project</Text>
+  <Text variant="title" as="h1">
+    New project
+  </Text>
   <Form>
     <FormField label="Name">
       <input name="name" />
@@ -53,8 +55,12 @@ export const templates: readonly Template[] = [
     </FormField>
   </Form>
   <Stack direction="row" justify="end" gap="sm">
-    <Button type="button" variant="outline">Cancel</Button>
-    <Button type="button" variant="solid">Save</Button>
+    <Button type="button" variant="outline">
+      Cancel
+    </Button>
+    <Button type="button" variant="solid">
+      Save
+    </Button>
   </Stack>
 </Stack>`,
   },
@@ -65,8 +71,12 @@ export const templates: readonly Template[] = [
     glyph: "Table",
     jsx: `<Stack gap="lg" padding="lg">
   <Stack direction="row" align="center" gap="sm">
-    <Text variant="title" as="h1" width="fill">Projects</Text>
-    <Button type="button" variant="solid">Add project</Button>
+    <Text variant="title" as="h1" width="fill">
+      Projects
+    </Text>
+    <Button type="button" variant="solid">
+      Add project
+    </Button>
   </Stack>
   <Table aria-label="Projects">
     <TableHeader>
@@ -88,12 +98,16 @@ ${indented([row("Atlas", "Lin Park", "Active"), row("Beacon", "Noor Aziz", "Acti
     description: "Figures and progress",
     glyph: "Grid",
     jsx: `<Stack gap="lg" padding="lg">
-  <Text variant="title" as="h1">Overview</Text>
+  <Text variant="title" as="h1">
+    Overview
+  </Text>
   <Grid columns={3} gap="md">
 ${indented([metric("Visitors", "12,480", "Up 8% this week"), metric("Orders", "342", "Up 3% this week"), metric("Returns", "9", "Down 2 this week")], 4)}
   </Grid>
   <Stack gap="md" padding="lg" radius="lg" background="surface">
-    <Text variant="heading" as="h2">Goals</Text>
+    <Text variant="heading" as="h2">
+      Goals
+    </Text>
     <Text>Orders this month</Text>
     <Progress aria-label="Orders this month" value={68} />
     <Text>New customers</Text>

@@ -2,6 +2,7 @@ import { globSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { sep } from "node:path";
 import type { StudioClient } from "../src/client/client";
+import { formatted } from "./format";
 import { isOwnPage } from "./proxy";
 
 const SKIPPED = new Set(["node_modules", "dist", "build"]);
@@ -86,13 +87,42 @@ export class Screens {
   }
 }
 
-async function readPath(req: IncomingMessage) {
+/** `POST {path, source}` answers with the source the way the formatter of the app writes it. */
+export async function handleFormat(
+  req: IncomingMessage,
+  res: ServerResponse,
+  root: string,
+) {
+  if (
+    req.method !== "POST" ||
+    req.headers["content-type"] !== "application/json" ||
+    !isOwnPage(req)
+  )
+    return void res.writeHead(403).end();
+  try {
+    const { path, source } = await readBody(req, 100_000);
+    if (typeof path !== "string" || typeof source !== "string")
+      throw new Error("Invalid request");
+    if (!path.endsWith(".tsx") || path.split(/[\\/]/).includes(".."))
+      throw new Error("Invalid request");
+    res
+      .writeHead(200, { "content-type": "application/json" })
+      .end(JSON.stringify({ source: await formatted(root, path, source) }));
+  } catch {
+    res.writeHead(400).end("Invalid request");
+  }
+}
+
+async function readBody(req: IncomingMessage, limit: number) {
   let body = "";
   for await (const part of req) {
     body += part;
-    if (body.length > 4096) throw new Error("Invalid request");
+    if (body.length > limit) throw new Error("Invalid request");
   }
-  const { path } = JSON.parse(body);
+  return JSON.parse(body) as Record<string, unknown>;
+}
+async function readPath(req: IncomingMessage) {
+  const { path } = await readBody(req, 4096);
   if (typeof path !== "string") throw new Error("Invalid request");
   return path;
 }
