@@ -1,4 +1,4 @@
-import type { Box, Look, Snapshot } from "../frame/protocol";
+import type { Box, Look, Moved, Snapshot } from "../frame/protocol";
 
 /**
  * An element of the screen as it was measured last. The screen has another origin, so Studio never
@@ -9,9 +9,12 @@ export class FrameNode {
   children: FrameNode[] = [];
   constructor(
     readonly frame: number,
+    /** Its place among the elements of the page. */
+    readonly index: number,
     readonly id: string | undefined,
-    readonly box: Box,
-    readonly look: Look,
+    /** Changes during a drag, like the look. See `Mirror.follow`. */
+    public box: Box,
+    public look: Look,
     /** The text nodes directly inside it. */
     readonly texts: readonly string[],
     readonly empty: boolean,
@@ -64,6 +67,7 @@ export class Mirror {
         : undefined;
       const node = new FrameNode(
         frame,
+        nodes.length,
         id,
         boxAt(at),
         page.looks[look],
@@ -85,9 +89,40 @@ export class Mirror {
   get revision() {
     return this.snapshot.revision;
   }
+  /**
+   * Takes over where some elements are during a drag. The others stay as they are until the drag
+   * rests, and then a new snapshot has all of them.
+   */
+  follow(watched: readonly number[], { boxes, looks, slot }: Moved) {
+    this.snapshot.slot = slot;
+    if (boxes?.length !== watched.length * 4) return;
+    watched.forEach((index, i) => {
+      const node = this.nodes[index];
+      const [x, y, width, height] = boxes.subarray(i * 4, i * 4 + 4);
+      if (node) node.box = { x, y, width, height };
+    });
+    for (const [index, look] of looks ?? [])
+      if (this.nodes[index]) this.nodes[index].look = look;
+  }
   copies(id: string): readonly FrameNode[] {
     return this.layers.get(id) ?? [];
   }
+}
+
+/** Room for a page that keeps growing during a drag, so that its viewport need not follow. */
+const GROWTH = 600;
+/** How tall a frame should be while something in it is dragged. */
+export function heightDuring(before: Height, content: number): Height {
+  // What such a page needs shows only when nothing moves.
+  if (before.fluid || before.capped) return before;
+  const page = Math.ceil(content - 0.01);
+  const viewport =
+    page > before.viewport ? Math.min(TALLEST, page + GROWTH) : before.viewport;
+  const shown =
+    page <= VIEWPORT && before.shown === VIEWPORT
+      ? before.shown
+      : Math.min(viewport, Math.max(80, page));
+  return { ...before, viewport, shown };
 }
 
 /** The viewport of a frame. Pages that are taller make the frame grow. */

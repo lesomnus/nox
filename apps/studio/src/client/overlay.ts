@@ -36,7 +36,7 @@ const unitless = new Set([
   "lineHeight",
 ]);
 /** A member of a `style` object as React writes it. */
-const inlineStyle = (
+export const inlineStyle = (
   name: string,
   value: string | number | boolean,
 ): Styles => [

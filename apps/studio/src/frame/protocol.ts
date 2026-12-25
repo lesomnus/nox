@@ -57,6 +57,8 @@ export type Page = {
 };
 /** Everything Studio knows about the document in a frame at one moment. */
 export type Snapshot = {
+  /** Tells pages apart. Two snapshots with the same number have the same elements. */
+  serial: number;
   /** The version of the screen that is shown. Empty before any version was loaded. */
   revision: string;
   /** The version rendered without an error. */
@@ -124,8 +126,32 @@ export type Trial = {
   instance: number;
   values: Record<string, number>;
 };
+/**
+ * A position of a drag. The frame draws it on the elements themselves and measures only what
+ * Studio shows, without a version of the screen in between.
+ */
+export type Live = {
+  /** What changed in the plans of the last state. */
+  plans: Omit<Plan, "opened">[];
+  /** The page that the places in `watch` belong to, by its serial number. */
+  serial: number;
+  /** The elements that Studio draws something on, by their places in the page. */
+  watch: number[];
+};
+/** What came of it. */
+export type Moved = {
+  serial: number;
+  /** The bounds of the watched elements, unless the page is another one. */
+  boxes?: Float64Array;
+  /** The looks that the drag changes, by the places in the page. */
+  looks?: [at: number, look: Look][];
+  slot?: Box;
+  content?: number;
+};
 export type ToFrame =
   | { type: "state"; state: FrameState }
+  /** Answered with `moved`, so that no more is sent than the frame can draw. */
+  | { type: "live"; live: Live }
   /** Asks for a snapshot that includes everything sent before. */
   | { type: "measure"; key: number; trials: Trial[] }
   /** Renders the version once more. */
@@ -186,6 +212,7 @@ export type FromFrame =
   | { type: "document" }
   | { type: "ready" }
   | { type: "snapshot"; snapshot: SentSnapshot }
+  | { type: "moved"; moved: Moved }
   | {
       type: "measured";
       key: number;

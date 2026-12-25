@@ -18,6 +18,7 @@ import {
 } from "../state/store";
 import { parentOf } from "../state/tree";
 import { dom, frameStart } from "./dom";
+import { watched } from "./follow";
 
 export const tokensOf = (kind?: ThemeTokenKind) =>
   kind ? Object.keys(themeTokens[kind]) : [];
@@ -163,52 +164,64 @@ function classStyles(
     );
   });
 }
-/** Tell every frame what to draw. A frame draws only what belongs to the version it shows. */
-export function draw() {
-  const state = getState();
-  const { edit, mode, passing, opened, frame, instance, model } = state;
-  const design = mode === "design";
-  const session = getSession();
-  if (appInfo().utilities) followSaved(edit.savedRevision);
-  // A frame can show the next version before Studio hears of it.
-  const revisions = new Set([
+/** The versions to draw something on. A frame can show the next one before Studio hears of it. */
+function revisionsNow() {
+  const { edit, model } = getState();
+  return new Set([
     model.revision,
     edit.revision,
     edit.savedRevision,
     latestVersion(),
     ...dom.links.flatMap((link) => link?.mirror?.revision || []),
   ]);
+}
+function planFor(revision: string, index: number): Omit<Plan, "opened"> {
+  const { model, frame, instance } = getState();
+  const session = getSession();
+  const names = (from: string, id: string) => nameIn(id, from, revision);
+  const start = frameStart(index);
+  const commands = [
+    ...(revision === model.revision
+      ? session.drawnNow()
+      : session.overlayAt(revision, knownVersion(revision)?.model)),
+    ...local.commands.flatMap((c) => {
+      const id = names(local.revision, c.id);
+      return id ? [{ ...c, id }] : [];
+    }),
+  ];
+  return {
+    revision,
+    commands: [...commands, ...classStyles(commands, revision)],
+    ...(carried &&
+      index === frame && {
+        carried: {
+          ids: carried.ids.map((id) => names(carried!.revision, id)),
+          instance,
+          to: carried.to.map(({ x, y }) => ({ x: x - start, y })),
+          strays: strays(revision),
+        },
+      }),
+  };
+}
+/** Tell every frame what to draw. A frame draws only what belongs to the version it shows. */
+export function draw() {
+  const state = getState();
+  const { edit, mode, passing, opened } = state;
+  const design = mode === "design";
+  if (appInfo().utilities) followSaved(edit.savedRevision);
+  const revisions = revisionsNow();
   dom.links.forEach((link, index) => {
     if (!link) return;
-    const start = frameStart(index);
-    const plans = [...revisions].map((revision): Plan => {
-      const names = (from: string, id: string) => nameIn(id, from, revision);
-      const commands = [
-        ...(revision === model.revision
-          ? edit.overlay
-          : session.overlayAt(revision)),
-        ...local.commands.flatMap((c) => {
-          const id = names(local.revision, c.id);
-          return id ? [{ ...c, id }] : [];
-        }),
-      ];
-      return {
-        revision,
-        commands: [...commands, ...classStyles(commands, revision)],
-        ...(carried &&
-          index === frame && {
-            carried: {
-              ids: carried.ids.map((id) => names(carried!.revision, id)),
-              instance,
-              to: carried.to.map(({ x, y }) => ({ x: x - start, y })),
-              strays: strays(revision),
-            },
-          }),
+    const plans = [...revisions].map(
+      (revision): Plan => ({
+        ...planFor(revision, index),
         opened: design
-          ? opened.ids.flatMap((id) => names(opened.revision, id) || [])
+          ? opened.ids.flatMap(
+              (id) => nameIn(id, opened.revision, revision) || [],
+            )
           : [],
-      };
-    });
+      }),
+    );
     const preview = shownPreview(state, index);
     link.show({
       theme: themeNow(),
@@ -219,6 +232,18 @@ export function draw() {
       situation: preview?.name,
     });
   });
+}
+/**
+ * Draws the latest position of a drag on the elements that change, without React in between. A
+ * frame that is slower than the pointer leaves positions out.
+ */
+export function drawLive() {
+  dom.links.forEach((link, index) =>
+    link?.live(() => ({
+      plans: [...revisionsNow()].map((revision) => planFor(revision, index)),
+      watch: watched(index),
+    })),
+  );
 }
 const themeNow = () =>
   getState().screenTheme ??
@@ -249,7 +274,10 @@ export function previewProps(id: string, values: Record<string, Value>) {
   local = { commands, revision: getState().model.revision };
   draw();
 }
-/** Let elements follow the pointer while the others make room. IDs belong to `revision`. */
+/**
+ * Let elements follow the pointer while the others make room. IDs belong to `revision`. The next
+ * `draw` or `drawLive` shows it.
+ */
 export function carry(
   ids: readonly string[],
   revision: string,
@@ -257,5 +285,4 @@ export function carry(
   home?: Home,
 ) {
   carried = { ids, revision, to, home };
-  draw();
 }
