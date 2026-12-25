@@ -1,9 +1,10 @@
 import type { Command } from "../../../../tooling/catalog";
 
 /**
- * Commands the UI is ready to send but the edit engine does not accept yet.
- * Turn a flag on once the server supports the matching shape; the shortcuts,
- * menus and drop positions that depend on it are already in place.
+ * Commands the edit engine does not accept yet. Turn a flag on once the server
+ * supports the matching shape below. `batch`, `insertAt`, `remove` and
+ * `duplicate` are already wired to drags, canvas drops and shortcuts. `wrap`,
+ * `reparent` and `unset` only reserve their shape and still need UI.
  */
 export const engine: Record<
   "batch" | "insertAt" | "remove" | "duplicate" | "wrap" | "reparent" | "unset",

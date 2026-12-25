@@ -44,7 +44,7 @@ The editor is a dev-only Vite app. The server maps JSX source ranges and adds se
 
 Overlays live in a separate layer above the screen. While designing, the screen is `inert` and hit testing uses element bounds, so Studio never adds elements between the screen's own.
 
-`state/engine.ts` lists commands the UI is ready to send but the engine does not accept yet. Set a flag to `true` once the server supports that command.
+`state/engine.ts` lists commands the engine does not accept yet and which of them the UI already uses. Set a flag to `true` once the server supports that command.
 
 ### Add a panel
 
