@@ -263,6 +263,13 @@ export class Scripted implements Provider {
   label = "Scripted agent";
 
   async status(): Promise<Availability> {
+    try {
+      await import("@modelcontextprotocol/client");
+    } catch {
+      const reason =
+        "The scripted agent needs @modelcontextprotocol/client. Add it to the project.";
+      return { model: null, available: false, reason };
+    }
     return { model: null, available: true, reason: null };
   }
 

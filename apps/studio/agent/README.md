@@ -12,7 +12,9 @@ To use an agent you already have, start Studio once, which also builds the adapt
 npm run --silent studio:mcp -- --config
 ```
 
-For Claude Code this does the same: `claude mcp add nox-studio -- node <checkout>/apps/studio/agent/mcp.mjs --label "Claude Code"`. The label is the name that people see in Studio. The adapter finds the server through `agent.json` in the state directory. The configuration contains no token. Set `NOX_STUDIO_STATE_DIR` if Studio runs with another state directory.
+In an app that has Studio as a package, run `npx nox-studio mcp --config` anywhere in it. The entry names the root of the project with `--root`, so the client can start it from any directory. Without `--root` the launcher takes the nearest directory with a `nox-studio.config.*` or a `.nox-studio`, with the `root` and `stateDir` of that configuration, and otherwise this checkout.
+
+For Claude Code this does the same: `claude mcp add nox-studio -- node <checkout>/apps/studio/agent/mcp.mjs --root <project> --label "Claude Code"`. The label is the name that people see in Studio. The adapter finds the server through `agent.json` in the state directory. The configuration contains no token. Set `NOX_STUDIO_STATE_DIR` if Studio runs with another state directory.
 
 The agent then appears in Studio as an AI session, and a person delegates a task to it. Until then it can read and nothing else.
 

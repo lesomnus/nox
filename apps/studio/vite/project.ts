@@ -87,7 +87,9 @@ async function react(root: string, app: UserConfig) {
   const from = createRequire(join(root, "package.json"));
   try {
     const path = from.resolve("@vitejs/plugin-react");
-    return [(await import(pathToFileURL(path).href)).default()];
+    return [
+      (await import(/* @vite-ignore */ pathToFileURL(path).href)).default(),
+    ];
   } catch {
     throw new Error(
       "Nox Studio needs a React plugin. Install @vitejs/plugin-react, or name the Vite configuration that has one as `vite` in nox-studio.config.ts.",
@@ -127,16 +129,32 @@ async function checkNox(root: string) {
     );
 }
 
+/** What a project says about itself, and where it is. */
+async function readProject(from: string, named?: string) {
+  const file = named ? resolve(from, named) : found(from, "nox-studio.config");
+  const config = file ? await load<StudioConfig>(file) : {};
+  const directory = file ? dirname(file) : from;
+  const root = realpathSync(resolve(directory, config.root ?? ""));
+  const stateDir =
+    process.env.NOX_STUDIO_STATE_DIR ||
+    (config.stateDir && resolve(directory, config.stateDir)) ||
+    undefined;
+  return { config, directory, root, stateDir };
+}
+/** Where an agent finds the edit server of a project. `agent/mcp.mjs` asks. */
+export async function projectPlace(from: string) {
+  const { root, stateDir } = await readProject(from);
+  return { root, stateDir };
+}
+
 /** The Vite configuration that opens Studio on the project of somebody else. */
 export async function projectConfig(
   options: ProjectOptions,
 ): Promise<InlineConfig> {
-  const file = options.config
-    ? resolve(options.directory, options.config)
-    : found(options.directory, "nox-studio.config");
-  const config = file ? await load<StudioConfig>(file) : {};
-  const directory = file ? dirname(file) : options.directory;
-  const root = realpathSync(resolve(directory, config.root ?? ""));
+  const { config, directory, root, stateDir } = await readProject(
+    options.directory,
+    options.config,
+  );
   const inside = (path: string) => {
     const from = relative(root, path);
     if (from.startsWith("..") || isAbsolute(from))
@@ -204,9 +222,7 @@ export async function projectConfig(
           screen,
           screens: patterns,
           setup,
-          stateDir:
-            process.env.NOX_STUDIO_STATE_DIR ??
-            (config.stateDir && resolve(directory, config.stateDir)),
+          stateDir,
           executionPolicy: (process.env.NOX_STUDIO_EXECUTION_POLICY ||
             undefined) as ExecutionPolicy | undefined,
         }),
