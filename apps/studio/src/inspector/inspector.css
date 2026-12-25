@@ -84,21 +84,21 @@
 
 .field {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
+  grid-template-columns: 84px minmax(0, 1fr);
   align-items: center;
   min-height: 28px;
   font-size: 11px;
 }
-.field > :first-child {
+.field-label {
   color: var(--ui-muted);
   user-select: none;
 }
-.field > [data-scrub="true"],
+.field-label > [data-scrub="true"],
 .number-prefix {
   cursor: ew-resize;
   touch-action: none;
 }
-.field > [data-scrub="true"]:hover {
+.field-label > [data-scrub="true"]:hover {
   color: inherit;
 }
 .field-control {
@@ -122,7 +122,7 @@
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
-.inspector input:is([type="text"], [type="number"]) {
+.inspector input[type="text"] {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -319,4 +319,148 @@
 /* The input already shows the resolved size of the current token. */
 .number .setting-trigger :has(> small) {
   display: none;
+}
+
+.field-label {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.field-label > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.field-label > button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--ui-muted);
+  cursor: pointer;
+  opacity: 0;
+}
+.field:is(:hover, :focus-within) .field-label > button,
+.field-label > button:focus-visible {
+  opacity: 1;
+}
+.field-label > button:hover {
+  background: var(--ui-hover);
+  color: inherit;
+}
+.inspector .field input[aria-invalid="true"] {
+  color: var(--ui-action-error-color);
+}
+.field-control > .number ~ .segmented-control {
+  flex: none;
+  width: 78px;
+}
+.segmented-control[data-value="auto"] .segment-indicator {
+  opacity: 0;
+}
+.inspector-section h3 .more {
+  padding: 0 4px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--ui-muted);
+  font: 400 11px/16px var(--ui-font-sans);
+  cursor: pointer;
+}
+.inspector-section h3 .more:hover {
+  color: inherit;
+  background: var(--ui-hover);
+}
+
+.swatch {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--studio-line-strong);
+  border-radius: 4px;
+  /* Checks show through translucent colors. */
+  background: repeating-conic-gradient(#9995 0 25%, #fff5 0 50%) 0 0/8px 8px;
+  cursor: pointer;
+}
+.swatch > i {
+  position: absolute;
+  inset: 0;
+}
+.swatch[data-empty="true"] {
+  background: linear-gradient(
+    to top right,
+    transparent 47%,
+    var(--ui-action-error-color) 47% 53%,
+    transparent 53%
+  );
+}
+.swatch[aria-pressed="true"] {
+  outline: 2px solid var(--studio-accent);
+  outline-offset: 1px;
+}
+.color-panel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--ui-shade-32);
+}
+.color-panel > [role="group"] {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+.color-panel [role="group"] > .swatch {
+  width: auto;
+  height: 24px;
+  margin: 0;
+}
+
+.breakpoints {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 8px;
+  border: 1px dashed var(--studio-line-strong);
+  border-radius: 6px;
+  background: none;
+  color: var(--ui-muted);
+  font: 11px/16px var(--ui-font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.breakpoints:hover {
+  background: var(--ui-hover);
+}
+.breakpoints > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+.breakpoints b {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-weight: 500;
+  color: var(--ui-shade-237);
+}
+.breakpoints small {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--ui-muted);
+}
+.breakpoints code {
+  color: var(--ui-shade-237);
 }

@@ -202,14 +202,19 @@ export function Canvas() {
         const { drag } = getState();
         if (drag?.kind !== "insert") return;
         const place = locateInsert(e, drag.name);
-        if (place) {
+        if (place && !place.reason) {
           e.preventDefault();
           e.dataTransfer.dropEffect = "copy";
         }
-        if (place?.parent !== drag.parent || place?.line?.x !== drag.line?.x)
-          setState({
-            drag: { ...drag, parent: place?.parent, line: place?.line },
-          });
+        const next: typeof drag = {
+          kind: "insert",
+          name: drag.name,
+          ...(place?.reason === undefined
+            ? { parent: place?.parent, line: place?.line }
+            : { parent: place.refused, reason: place.reason }),
+        };
+        if (JSON.stringify(next) !== JSON.stringify(drag))
+          setState({ drag: next });
       }}
       onDragLeave={(e) => {
         const { drag } = getState();
@@ -228,7 +233,7 @@ export function Canvas() {
         e.preventDefault();
         const place = locateInsert(e, drag.name);
         setState({ drag: undefined });
-        if (place) void insert(place.parent, drag.name, place.index);
+        if (place?.parent) void insert(place.parent, drag.name, place.index);
       }}
     >
       <div

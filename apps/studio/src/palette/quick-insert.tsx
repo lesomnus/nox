@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Dialog, DialogBody, DialogHeader, DialogTitle } from "@lesomnus/nox";
-import { available } from "../../../../tooling/catalog";
 import { insertAtSelection, insertTarget } from "../canvas/edits";
 import { Glyph } from "../icons";
 import { layersOf, setState, useStudio } from "../state/store";
 import { pathTo } from "../state/tree";
+import { fits } from "../state/nesting";
 import { search } from "./components";
 
 /** Add a component next to the selection without leaving the keyboard. */
@@ -24,7 +24,7 @@ export function QuickInsert() {
   // Offer what fits the selection or one of the containers around it.
   const around = target ? pathTo(layers, target.id) : [];
   const found = search(query).filter(({ name }) =>
-    around.some((l) => l.container && available(l.name).includes(name)),
+    around.some((l) => fits(layers, l, name)),
   );
   const close = () => setState({ dialog: undefined });
   const run = (name?: string) => {
@@ -66,7 +66,7 @@ export function QuickInsert() {
           }}
         />
         <ul id={id} role="listbox" aria-label="Components">
-          {found.map(({ name, hint }, i) => (
+          {found.map(({ name, label, component, description }, i) => (
             <li
               key={name}
               id={`${id}-${name}`}
@@ -76,8 +76,10 @@ export function QuickInsert() {
               onClick={() => run(name)}
             >
               <Glyph name={name} />
-              <span>{name}</span>
-              <small>{hint}</small>
+              <span>{label}</span>
+              <small>
+                {description ?? (label === component ? "" : component)}
+              </small>
             </li>
           ))}
           {!found.length && <li className="panel-empty">No match here.</li>}

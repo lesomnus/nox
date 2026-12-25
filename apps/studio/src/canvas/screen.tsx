@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { Button, Text } from "@lesomnus/nox";
+import { isInline } from "../state/nesting";
 import { useStudio } from "../state/store";
 import { dom, nodeOf, watchGeometry } from "./dom";
 
@@ -81,7 +82,7 @@ export function Artboard() {
   );
   // An empty container has no size, so give it one while designing.
   const empty = layers
-    .filter((l) => l.container)
+    .filter((l) => l.container && !isInline(l))
     .map((l) => `.art[data-design] [data-nox-node="${l.id}"]:empty`)
     .join(",");
   return (

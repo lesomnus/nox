@@ -1,73 +1,81 @@
-import type { Property } from "../../../../tooling/catalog";
+import type { Layer, Property } from "../../../../tooling/catalog";
 
 export const sections = [
   "Content",
   "Layout",
   "Size",
   "Spacing",
+  "Typography",
   "Appearance",
-  "Other",
+  "Behavior",
 ] as const;
 export type SectionName = (typeof sections)[number];
 
-const known: Record<string, SectionName> = {
-  content: "Content",
-  src: "Content",
-  alt: "Content",
-  direction: "Layout",
-  align: "Layout",
-  justify: "Layout",
-  gap: "Layout",
-  wrap: "Layout",
-  columns: "Layout",
-  below: "Layout",
-  span: "Layout",
-  rowSpan: "Layout",
-  anchor: "Layout",
-  x: "Layout",
-  y: "Layout",
-  vertical: "Layout",
-  ratio: "Size",
-};
+const list = (section: SectionName, names: string) =>
+  names.split(" ").map((name): [string, SectionName] => [name, section]);
+const known = new Map([
+  ...list(
+    "Content",
+    "content name src alt label aria-label href placeholder display title",
+  ),
+  ...list(
+    "Layout",
+    "direction align justify gap wrap rowGap columnGap columns rows below span rowSpan column row anchor x y vertical side",
+  ),
+  ...list("Size", "ratio basis alignSelf justifySelf fullWidth fillHeight"),
+  ...list("Spacing", "gutter inset"),
+]);
+const text = "variant as font size weight align wrap lines truncate color";
 /** Group by meaning so properties added to the catalog find a sensible place. */
-export function sectionOf({ name }: Property): SectionName {
-  if (known[name]) return known[name];
-  if (/width|height|size|overflow|grow|shrink|basis/i.test(name)) return "Size";
-  if (/padding|margin|gap/i.test(name)) return "Spacing";
+export function sectionOf(layer: Layer, { name, kind }: Property): SectionName {
+  if (layer.name === "Text" && text.split(" ").includes(name))
+    return "Typography";
+  if (known.has(name)) return known.get(name)!;
+  if (/width|height|size$|overflow|grow|shrink/i.test(name)) return "Size";
+  if (/padding|margin/i.test(name)) return "Spacing";
   if (
-    /background|border|color|radius|variant|fit|disabled|truncate|shadow|opacity/i.test(
-      name,
-    )
+    kind === "color" ||
+    /radius|variant|fit|position|effect|animated|frame/i.test(name)
   )
     return "Appearance";
-  return "Other";
+  if (/label$|text|placeholder/i.test(name)) return "Content";
+  return "Behavior";
 }
 
+const rare = new Set(
+  "minWidth maxWidth minHeight maxHeight grow shrink basis alignSelf justifySelf overflow paddingX paddingY rowGap columnGap rows column row position placeholder as font lines"
+    .split(" ")
+    .concat("effect", "type", "border"),
+);
+/** Properties most elements leave alone. They stay hidden until they are set. */
+export const isRare = (layer: Layer, field: Property) =>
+  field.value === undefined &&
+  !field.locked &&
+  (sectionOf(layer, field) === "Behavior"
+    ? field.name !== "disabled"
+    : rare.has(field.name) &&
+      !(layer.name !== "Image" && field.name === "placeholder"));
+
 const labels: Record<string, string> = {
-  rowSpan: "Row span",
   content: "Text",
   src: "URL",
   alt: "Alt text",
+  href: "Link",
+  "aria-label": "Label",
+  name: "Icon",
+  as: "Element",
   x: "X",
   y: "Y",
+  paddingX: "Horizontal",
+  paddingY: "Vertical",
+  minWidth: "Min width",
+  maxWidth: "Max width",
+  minHeight: "Min height",
+  maxHeight: "Max height",
+  alignSelf: "Align self",
+  justifySelf: "Justify self",
 };
 export const labelOf = (name: string) =>
   labels[name] ??
   name[0].toUpperCase() +
     name.slice(1).replace(/[A-Z]/g, (c) => " " + c.toLowerCase());
-
-// What the components use when a property is omitted.
-const defaults: Record<string, string> = {
-  align: "stretch",
-  direction: "column",
-  justify: "start",
-  variant: "default",
-  anchor: "top-left",
-  fit: "cover",
-};
-export const fallbackOf = (field: Property) =>
-  field.kind === "choice" &&
-  field.name === "variant" &&
-  field.options.includes("body")
-    ? "body"
-    : (defaults[field.name] ?? "");

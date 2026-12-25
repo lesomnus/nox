@@ -49,3 +49,39 @@
 .code [data-kind="attr"] {
   color: var(--code-attr);
 }
+
+.issues {
+  list-style: none;
+  margin: 0;
+  padding: 4px 6px;
+}
+.issues button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font: 12px/18px var(--ui-font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.issues button:hover {
+  background: var(--ui-hover);
+}
+.issues .glyph {
+  flex: none;
+  color: var(--ui-muted);
+}
+.issues span {
+  flex: 1;
+  min-width: 0;
+}
+.issues small {
+  flex: none;
+  color: var(--ui-muted);
+}

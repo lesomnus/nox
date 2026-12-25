@@ -90,3 +90,18 @@ export function followLayer(before: Layers, after: Layers, id: string) {
   const next = before.length === after.length ? after[index] : undefined;
   return next?.name === before[index].name ? next.id : "";
 }
+
+/** The layer an insertion, copy or wrap added. */
+export function newLayer(
+  before: Layers,
+  after: Layers,
+  nodes?: readonly { to: string | null }[],
+) {
+  if (nodes) {
+    const known = new Set(nodes.map((n) => n.to));
+    return after.find((l) => !known.has(l.id))?.id ?? "";
+  }
+  let head = 0;
+  while (head < before.length && same(before[head], after[head])) head++;
+  return after[head]?.id ?? "";
+}

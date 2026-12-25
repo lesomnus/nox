@@ -1,14 +1,16 @@
-import { useMemo } from "react";
-import { Button, ScrollArea } from "@lesomnus/nox";
-import { AddIcon } from "@lesomnus/nox/icons/semantic";
+import { useMemo, useState } from "react";
+import { ActionMenu, Button, ScrollArea } from "@lesomnus/nox";
+import { AddIcon, MoreIcon } from "@lesomnus/nox/icons/semantic";
 import type { Layer } from "../../../../tooling/catalog";
-import { fieldOf, insertTarget } from "../canvas/edits";
+import { insertTarget } from "../canvas/edits";
+import { layerActions } from "../state/actions";
 import { nodeOf, rectOf, useGeometry } from "../canvas/dom";
 import { showCode } from "../code/reveal";
 import { Glyph } from "../icons";
 import { iconOf } from "../layers/layers";
 import {
   activeLayer,
+  isLoose,
   layersOf,
   select,
   setMode,
@@ -18,13 +20,25 @@ import {
 import { pathTo } from "../state/tree";
 import { FrameWidth } from "../toolbar/frame-width";
 import { AutoLayout } from "./auto-layout";
-import { Field, LockedField, NumberField, usePreviewCleanup } from "./fields";
-import { sectionOf, sections } from "./sections";
+import { Field, NumberField, usePreviewCleanup } from "./fields";
+import {
+  isRare,
+  labelOf,
+  sectionOf,
+  sections,
+  type SectionName,
+} from "./sections";
 import "./inspector.css";
 
 export function Inspector() {
   const active = useStudio(activeLayer);
   const design = useStudio((s) => s.mode === "design");
+  // Stays open while the selection moves, to edit the same thing on many layers.
+  const [more, setMore] = useState<readonly SectionName[]>([]);
+  const toggle = (name: SectionName) =>
+    setMore(
+      more.includes(name) ? more.filter((n) => n !== name) : [...more, name],
+    );
   return (
     <ScrollArea scrollbarLabel="Scroll properties" className="inspector">
       {!design ? (
@@ -41,7 +55,12 @@ export function Inspector() {
           </Button>
         </div>
       ) : active ? (
-        <Properties key={active.id} layer={active} />
+        <Properties
+          key={active.id}
+          layer={active}
+          more={more}
+          onMore={toggle}
+        />
       ) : (
         <ScreenProperties />
       )}
@@ -99,7 +118,24 @@ function useLive(layer: Layer) {
   );
 }
 
-function Properties({ layer: saved }: { layer: Layer }) {
+const autoNames = [
+  "direction",
+  "align",
+  "justify",
+  "gap",
+  "wrap",
+  "rowGap",
+  "columnGap",
+];
+function Properties({
+  layer: saved,
+  more,
+  onMore,
+}: {
+  layer: Layer;
+  more: readonly SectionName[];
+  onMore: (name: SectionName) => void;
+}) {
   const layer = useLive(saved);
   usePreviewCleanup();
   useGeometry();
@@ -107,22 +143,13 @@ function Properties({ layer: saved }: { layer: Layer }) {
   const layers = useStudio(layersOf);
   const node = nodeOf(layer.id, instance);
   const box = node && rectOf(node);
-  const groups = useMemo(
-    () =>
-      sections
-        .map((name) => ({
-          name,
-          fields: layer.fields.filter((f) => sectionOf(f) === name),
-        }))
-        .filter(({ fields }) => fields.length),
-    [layer],
-  );
+  const measured: Record<string, number | undefined> = {
+    width: box?.width,
+    height: box?.height,
+  };
   const parents = pathTo(layers, layer.id).slice(0, -1);
-  const auto =
-    !!fieldOf(layer, "direction") &&
-    !!fieldOf(layer, "align") &&
-    !!fieldOf(layer, "justify");
-  const autoNames = ["direction", "align", "justify", "gap", "wrap"];
+  const auto = layer.name === "Stack";
+  const loose = isLoose(saved);
   return (
     <>
       <header className="inspector-title">
@@ -139,6 +166,13 @@ function Properties({ layer: saved }: { layer: Layer }) {
             <AddIcon />
           </Button>
         )}
+        <ActionMenu
+          label="Layer actions"
+          triggerClassName="icon-button"
+          triggerContent={<MoreIcon />}
+          items={layerActions(saved)}
+          status={loose ? undefined : "Code decides where this layer appears."}
+        />
       </header>
       {parents.length > 0 && (
         <nav className="inspector-path" aria-label="Parent layers">
@@ -154,63 +188,76 @@ function Properties({ layer: saved }: { layer: Layer }) {
           ))}
         </nav>
       )}
-      {groups.map(({ name, fields }) => {
-        const pair = fields.filter(
-          (f) => (f.name === "width" || f.name === "height") && !f.locked,
+      {sections.map((name) => {
+        const own = layer.fields.filter(
+          (f) =>
+            sectionOf(layer, f) === name &&
+            (f.kind !== "breakpoints" || f.locked),
         );
-        const offsets = fields.filter(
+        const open = more.includes(name);
+        const hidden = own.filter(
+          (f) =>
+            isRare(layer, f) &&
+            // Shown with the rest of the auto layout controls.
+            !(auto && autoNames.includes(f.name) && !/Gap/.test(f.name)),
+        );
+        const shown = own.filter(
+          (f) => !(auto && autoNames.includes(f.name) && !hidden.includes(f)),
+        );
+        const visible = shown.filter((f) => open || !hidden.includes(f));
+        const autoSection = auto && name === "Layout";
+        if (!own.length) return null;
+        const offsets = visible.filter(
           (f) => (f.name === "x" || f.name === "y") && !f.locked,
         );
-        const rest = fields.filter(
-          (f) =>
-            !pair.includes(f) &&
-            !offsets.includes(f) &&
-            !(auto && autoNames.includes(f.name)),
-        );
+        const label = autoSection ? "Auto layout" : name;
         return (
-          <section
-            key={name}
-            className="inspector-section"
-            aria-label={auto && name === "Layout" ? "Auto layout" : name}
-          >
-            <h3>{auto && name === "Layout" ? "Auto layout" : name}</h3>
-            {auto && name === "Layout" && <AutoLayout layer={layer} />}
-            {rest
-              .filter((f) => f.name === "anchor")
+          <section key={name} className="inspector-section" aria-label={label}>
+            <h3>
+              {label}
+              {hidden.length > 0 && (
+                <button
+                  type="button"
+                  className="more"
+                  data-nox-focus-ring=""
+                  aria-expanded={open}
+                  aria-label={`${open ? "Fewer" : "More"} ${label.toLowerCase()} properties`}
+                  title={hidden.map((f) => labelOf(f.name)).join(", ")}
+                  onClick={() => onMore(name)}
+                >
+                  {open ? "Less" : "More"}
+                </button>
+              )}
+            </h3>
+            {autoSection && <AutoLayout layer={layer} />}
+            {visible
+              .filter((f) => !offsets.includes(f) && f.name !== "below")
+              .map((f) => (
+                <Field
+                  key={f.name}
+                  layer={layer}
+                  field={f}
+                  measured={measured[f.name]}
+                />
+              ))}
+            {offsets.length > 0 && (
+              <div className="field-pair">
+                {offsets.map((f) => (
+                  <NumberField
+                    key={f.name}
+                    layer={layer}
+                    field={f}
+                    prefix={f.name.toUpperCase()}
+                    measured={0}
+                  />
+                ))}
+              </div>
+            )}
+            {visible
+              .filter((f) => f.name === "below")
               .map((f) => (
                 <Field key={f.name} layer={layer} field={f} />
               ))}
-            {[pair, offsets].map(
-              (set) =>
-                set.length > 0 && (
-                  <div className="field-pair" key={set[0].name}>
-                    {set.map((f) => (
-                      <NumberField
-                        key={f.name}
-                        layer={layer}
-                        field={f}
-                        prefix={f.name[0].toUpperCase()}
-                        measured={
-                          f.name === "width"
-                            ? box?.width
-                            : f.name === "height"
-                              ? box?.height
-                              : 0
-                        }
-                      />
-                    ))}
-                  </div>
-                ),
-            )}
-            {rest
-              .filter((f) => f.name !== "anchor")
-              .map((f) =>
-                f.locked ? (
-                  <LockedField key={f.name} layer={layer} field={f} />
-                ) : (
-                  <Field key={f.name} layer={layer} field={f} />
-                ),
-              )}
           </section>
         );
       })}

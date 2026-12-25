@@ -60,7 +60,7 @@ test.describe("elements without editable sizes", () => {
     await studio.selectLayer(0);
     await expect(studio.button("Resize bottom")).toBeVisible();
     await expect(studio.button("Resize right")).toHaveCount(0);
-    await studio.selectLayer(3);
+    await studio.selectLayer(4);
     await expect(studio.page.locator(".handle")).toHaveCount(0);
   });
 });

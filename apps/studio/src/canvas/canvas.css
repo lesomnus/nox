@@ -90,6 +90,13 @@
   outline-width: 2px;
   background: color-mix(in srgb, var(--studio-accent) 10%, transparent);
 }
+.drop-target[data-refused="true"] {
+  outline-color: var(--studio-measure);
+  background: color-mix(in srgb, var(--studio-measure) 10%, transparent);
+}
+.drop-target[data-refused="true"] .name-tag {
+  background: var(--studio-measure-strong);
+}
 .measured {
   outline-color: var(--studio-measure);
 }

@@ -1,67 +1,54 @@
-import { presets } from "../../../../tooling/catalog";
+import { categories, palette } from "../../../../tooling/catalog";
 
 // Names a designer may look for that differ from the component name.
-const details: Record<string, { hint: string; words?: string }> = {
-  Stack: {
-    hint: "Row or column with a gap",
-    words: "row column flex auto layout",
-  },
-  Box: {
-    hint: "Padding, size and radius",
-    words: "container padding frame center",
-  },
-  Grid: { hint: "Equal columns", words: "columns table" },
-  GridItem: { hint: "Span cells of a Grid", words: "cell span" },
-  Layer: { hint: "Overlap elements", words: "absolute overlay positioned" },
-  LayerItem: {
-    hint: "Anchor inside a Layer",
-    words: "badge absolute positioned",
-  },
-  Spacer: { hint: "Push siblings apart in a Stack", words: "fill expanded" },
-  Divider: { hint: "Line between content", words: "separator rule" },
-  AspectRatio: { hint: "Keep a width to height ratio", words: "video 16:9" },
-  Text: { hint: "Paragraph, heading or label", words: "label title paragraph" },
-  Image: { hint: "Picture from a URL", words: "photo picture avatar" },
-  Button: { hint: "Clickable action", words: "action cta" },
+const words: Record<string, string> = {
+  Stack: "flex auto layout",
+  Box: "container frame",
+  Grid: "columns",
+  GridItem: "cell span",
+  Layer: "absolute overlay positioned overlap",
+  LayerItem: "badge absolute positioned",
+  Spacer: "fill push",
+  Divider: "separator rule line",
+  AspectRatio: "video 16:9",
+  Text: "label title paragraph heading",
+  Image: "photo picture avatar",
+  Icon: "symbol glyph",
+  Button: "action cta",
+  LinkButton: "anchor",
+  Switch: "toggle",
+  ValueMenu: "select dropdown",
+  SegmentedControl: "tabs options",
+  DatePicker: "calendar",
+  Skeleton: "loading placeholder",
+  Dialog: "modal",
+  Drawer: "sheet sidebar",
 };
-const groups: Record<string, string[]> = {
-  Layout: [
-    "Stack",
-    "Grid",
-    "GridItem",
-    "Box",
-    "Layer",
-    "LayerItem",
-    "Spacer",
-    "Divider",
-  ],
-  Text: ["Text"],
-  Media: ["Image", "AspectRatio"],
-};
-const groupOf = (name: string) =>
-  Object.keys(groups).find((group) => groups[group].includes(name)) ??
-  "Controls";
-
-export type PaletteItem = { name: string; group: string; hint: string };
-/** Everything the catalog can insert; new presets land under Controls. */
-export const items = Object.keys(presets)
-  .map((name): PaletteItem & { words: string } => ({
-    name,
-    group: groupOf(name),
-    hint: details[name]?.hint ?? "",
-    words: details[name]?.words ?? "",
-  }))
-  .sort((a, b) => {
-    const order = [...Object.keys(groups), "Controls"];
-    const place = (item: PaletteItem) =>
-      order.indexOf(item.group) * 100 +
-      (groups[item.group]?.indexOf(item.name) ?? 0);
-    return place(a) - place(b);
+/** Everything the catalog can insert. Presets keep their id as their name. */
+export const items = [...palette]
+  .sort(
+    (a, b) => categories.indexOf(a.category) - categories.indexOf(b.category),
+  )
+  .map((item) => {
+    const plain = !item.id.startsWith("nox.preset.");
+    return {
+      ...item,
+      /** What an `insert` command calls it. */
+      name: plain ? item.component : item.id,
+      words: plain ? (words[item.component] ?? "") : item.component,
+    };
   });
 export const search = (query: string) => {
-  const words = query.trim().toLowerCase().split(/\s+/);
-  return items.filter((item) => {
-    const text = `${item.name} ${item.group} ${item.words}`.toLowerCase();
-    return words.every((word) => text.includes(word));
+  const parts = query.trim().toLowerCase().split(/\s+/);
+  const matches = items.filter((item) => {
+    const text =
+      `${item.label} ${item.component} ${item.category} ${item.words}`.toLowerCase();
+    return parts.every((part) => text.includes(part));
   });
+  // A name that starts with the text beats one that only mentions it.
+  const rank = (label: string) =>
+    parts[0] && label.toLowerCase().startsWith(parts[0]) ? 0 : 1;
+  return parts[0]
+    ? matches.sort((a, b) => rank(a.label) - rank(b.label))
+    : matches;
 };

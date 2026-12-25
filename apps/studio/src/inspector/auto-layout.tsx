@@ -21,6 +21,10 @@ export function AutoLayout({ layer }: { layer: Layer }) {
   const alignment = String(align.value ?? "stretch");
   const distribution = String(justify.value ?? "start");
   const fixed = !!direction.locked || !!align.locked || !!justify.locked;
+  const gaps = ["rowGap", "columnGap"].flatMap((name) => {
+    const field = fieldOf(layer, name);
+    return field && (field.value !== undefined || field.locked) ? [field] : [];
+  });
   const grid = useRef<HTMLDivElement>(null);
   const spread = distribution.startsWith("space");
 
@@ -66,7 +70,7 @@ export function AutoLayout({ layer }: { layer: Layer }) {
               title="Wrap onto new lines"
               pressed={!!wrap.value}
               onPressedChange={(value) =>
-                void setProps(layer.id, { wrap: value })
+                void setProps(layer.id, { wrap: value || undefined })
               }
             >
               <Glyph name="wrap" />
@@ -128,6 +132,9 @@ export function AutoLayout({ layer }: { layer: Layer }) {
       <Field layer={layer} field={align} />
       <Field layer={layer} field={justify} />
       {gap && <Field layer={layer} field={gap} />}
+      {gaps.map((field) => (
+        <Field key={field.name} layer={layer} field={field} />
+      ))}
       {wrap?.locked && <Field layer={layer} field={wrap} />}
     </>
   );

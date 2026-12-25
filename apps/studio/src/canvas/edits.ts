@@ -1,17 +1,20 @@
-import { available, type Layer } from "../../../../tooling/catalog";
-import { engine } from "../state/engine";
+import type { Layer } from "../../../../tooling/catalog";
+import { fits, homeless, refusal } from "../state/nesting";
 import {
   getState,
   insert,
   isBusy,
+  isLoose,
   layerById,
   move,
   notify,
+  reparent,
   setProps,
   setState,
+  type Rect,
   type Value,
 } from "../state/store";
-import { siblingsOf } from "../state/tree";
+import { indexOf, parentOf, siblingsOf, subtreeEnd } from "../state/tree";
 import { bottom, hitPath, nodeOf, pointIn, rectOf, right } from "./dom";
 import { startGesture } from "./gesture";
 import {
@@ -42,8 +45,10 @@ export const editable = (layer: Layer | undefined, name: string) => {
   const field = fieldOf(layer, name);
   return !!field && !field.locked;
 };
-export const describe = (value: Value) =>
-  isToken(value) ? `${value} · ${toPixels(value)}` : String(value);
+const describe = (value: Value) =>
+  isToken(value, "space")
+    ? `${value} · ${toPixels(value, "space")}`
+    : String(value);
 
 export type Edge = { x: -1 | 0 | 1; y: -1 | 0 | 1 };
 
@@ -121,8 +126,8 @@ export function startSpacing(
     view,
     model: { revision },
   } = getState();
-  const start = toPixels(field.value);
-  const token = isToken(field.value);
+  const start = toPixels(field.value, "space");
+  const token = isToken(field.value, "space");
   const horizontal =
     "gap" in region
       ? region.gap === "x"
@@ -138,7 +143,7 @@ export function startSpacing(
       const delta = (sign * (horizontal ? dx : dy)) / view.zoom;
       const step = event.shiftKey ? 10 : 1;
       const px = Math.max(0, Math.round((start + delta) / step) * step);
-      value = token ? nearestToken(px) : px;
+      value = token ? nearestToken(px, "space") : px;
       previewProps(layer.id, { [name]: value });
       setState({
         drag: {
@@ -163,54 +168,123 @@ const orderable = (layer: Layer) =>
     (l) => l.reorderGroup && l.reorderGroup === layer.reorderGroup,
   );
 
-/** Drag an element to a new place among its siblings, or offset a LayerItem. */
+/** Turn a position among DOM children into one among the JSX elements. */
+function slotAt(parent: Layer, nodes: Element[], position: number) {
+  const { layers } = getState().model;
+  const placeOf = (node: Element | undefined) => {
+    const id = node?.getAttribute("data-nox-node");
+    const layer = id ? layers.find((l) => l.id === id) : undefined;
+    return layer && parentOf(layers, layer.id)?.id === parent.id
+      ? layer.index
+      : undefined;
+  };
+  if (position === nodes.length) return undefined;
+  const next = placeOf(nodes[position]);
+  if (next !== undefined) return next;
+  // The neighbor is a plain element or comes from an expression.
+  for (let i = position - 1; i >= 0; i--) {
+    const before = placeOf(nodes[i]);
+    if (before !== undefined) return before + 1;
+  }
+  return position ? undefined : 0;
+}
+/** Where a point falls inside a container, for a line and an insertion. */
+function locateSlot(
+  press: Press,
+  parent: Layer,
+  node: Element,
+  skip?: Element,
+) {
+  const children = flowChildren(node).filter((c) => c.node !== skip);
+  const rects = children.map((c) => c.rect);
+  const axis = flowAxis(node);
+  const position = flowIndex(rects, axis, pointIn(press));
+  return {
+    index: slotAt(
+      parent,
+      children.map((c) => c.node),
+      position,
+    ),
+    line: rects.length ? flowLine(node, rects, axis, position) : undefined,
+  };
+}
+
+/** The innermost container under the pointer that can take a dragged layer. */
+function dropParent(press: Press, layer: Layer, node: HTMLElement) {
+  const { layers } = getState().model;
+  const from = indexOf(layers, layer.id);
+  const end = subtreeEnd(layers, from);
+  for (const target of hitPath(press, node).reverse()) {
+    const index = indexOf(layers, target.dataset.noxNode!);
+    if (index >= from && index < end) continue;
+    if (layers[index] && fits(layers, layers[index], layer.name))
+      return { parent: layers[index], node: target };
+  }
+}
+
+/** Drag an element to a new place, also in another container, or offset a LayerItem. */
 export function startMove(press: Press, layer: Layer) {
   const { view, model, instance } = getState();
   if (isBusy(getState())) return;
   if (layer.name === "LayerItem") return startOffset(press, layer);
   const node = nodeOf(layer.id, instance);
-  const parent = node?.parentElement;
-  let to: string | undefined;
+  const home = parentOf(model.layers, layer.id);
+  let drop: (() => unknown) | undefined;
   startGesture(press, {
     threshold: 4,
     cursor: "grabbing",
     move: (event, dx, dy) => {
-      const siblings = orderable(layer);
-      if (!parent || !siblings.length) {
+      drop = undefined;
+      if (!node || !isLoose(layer)) {
         setState({ drag: { kind: "move", id: layer.id } });
         return;
       }
-      const others = siblings.filter((l) => l.id !== layer.id);
-      const rects = others.flatMap((l) => {
-        const sibling = nodeOf(l.id, instance);
-        return sibling ? [rectOf(sibling)] : [];
-      });
-      const axis = flowAxis(parent);
-      const index = flowIndex(rects, axis, pointIn(event));
       previewOffset(layer.id, dx / view.zoom, dy / view.zoom);
-      // The sibling now at this index is where the engine puts the element.
-      to = siblings[index]?.id;
+      const target = dropParent(event, layer, node);
+      const siblings = orderable(layer);
+      const parent = node.parentElement;
+      if (parent && siblings.length && (!target || target.parent === home)) {
+        const rects = siblings.flatMap((l) => {
+          const sibling =
+            l.id === layer.id ? undefined : nodeOf(l.id, instance);
+          return sibling ? [rectOf(sibling)] : [];
+        });
+        const axis = flowAxis(parent);
+        const index = flowIndex(rects, axis, pointIn(event));
+        // The sibling now at this index is where the engine puts the element.
+        const to = siblings[index]?.id;
+        if (to) drop = () => move(layer.id, to);
+        setState({
+          drag: {
+            kind: "move",
+            id: layer.id,
+            to,
+            line: flowLine(parent, rects, axis, index),
+          },
+        });
+        return;
+      }
+      if (!target) {
+        setState({ drag: { kind: "move", id: layer.id } });
+        return;
+      }
+      const slot = locateSlot(event, target.parent, target.node, node);
+      drop = () => reparent(layer.id, target.parent.id, slot.index);
       setState({
         drag: {
           kind: "move",
           id: layer.id,
-          to,
-          line: flowLine(parent, rects, axis, index),
+          parent: target.parent.id,
+          line: slot.line,
         },
       });
     },
     end: (moved) => {
       noDrag();
-      if (!moved) return;
-      if (!to) {
-        if (layer.depth)
-          notify(
-            "This layer sits next to code that Studio cannot reorder. Move it in the source.",
-          );
-        return;
-      }
-      if (getState().model !== model) return;
-      void move(layer.id, to);
+      if (!moved || getState().model !== model) return;
+      if (drop) void drop();
+      else if (!isLoose(layer) && layer.depth)
+        notify("Code decides where this layer appears. Move it in the source.");
     },
     cancel: noDrag,
   });
@@ -224,7 +298,7 @@ function startOffset(press: Press, layer: Layer) {
     x: Number(fieldOf(layer, "x")?.value ?? 0),
     y: Number(fieldOf(layer, "y")?.value ?? 0),
   };
-  // Offsets are measured inward from the anchored edges and are not negative.
+  // Offsets are measured inward from the anchored edges. Negative ones hang outside.
   const sx = anchor.endsWith("right") ? -1 : 1;
   const sy = anchor.startsWith("bottom") ? -1 : 1;
   let values = start;
@@ -233,8 +307,8 @@ function startOffset(press: Press, layer: Layer) {
     cursor: "grabbing",
     move: (_, dx, dy) => {
       values = {
-        x: Math.max(0, Math.round(start.x + (sx * dx) / view.zoom)),
-        y: Math.max(0, Math.round(start.y + (sy * dy) / view.zoom)),
+        x: Math.round(start.x + (sx * dx) / view.zoom),
+        y: Math.round(start.y + (sy * dy) / view.zoom),
       };
       previewProps(layer.id, values);
       setState({
@@ -262,7 +336,7 @@ export function nudge(layer: Layer, dx: number, dy: number, large: boolean) {
     const next: Record<string, number> = {};
     const add = (name: "x" | "y", delta: number) => {
       const value = Number(fieldOf(layer, name)?.value ?? 0) + delta * step;
-      if (delta) next[name] = Math.max(0, value);
+      if (delta) next[name] = value;
     };
     add("x", anchor.endsWith("right") ? -dx : dx);
     add("y", anchor.startsWith("bottom") ? -dy : dy);
@@ -280,47 +354,55 @@ export function shiftLayer(layer: Layer, by: number) {
   if (to) void move(layer.id, to.id);
 }
 
-/** Find where a palette item would land under the pointer. */
-export function locateInsert(press: Press, name: string) {
-  const state = getState();
-  const path = hitPath(press);
-  for (const node of path.reverse()) {
-    const layer = layerById(state, node.dataset.noxNode!);
-    if (!layer?.container || !available(layer.name).includes(name)) continue;
-    const children = flowChildren(node).map((c) => c.rect);
-    const axis = flowAxis(node);
-    const index = engine.insertAt
-      ? flowIndex(children, axis, pointIn(press))
-      : children.length;
-    return {
-      parent: layer.id,
-      index,
-      line: children.length ? flowLine(node, children, axis, index) : undefined,
-    };
+/** Find where a palette item would land under the pointer, or why it cannot. */
+export function locateInsert(
+  press: Press,
+  name: string,
+):
+  | { parent: string; index?: number; line?: Rect; reason?: undefined }
+  | { parent?: undefined; refused: string; reason: string }
+  | undefined {
+  const { layers } = getState().model;
+  let refusedBy: { refused: string; reason: string } | undefined;
+  for (const node of hitPath(press).reverse()) {
+    const layer = layers.find((l) => l.id === node.dataset.noxNode);
+    if (!layer) continue;
+    const problem = refusal(layers, layer, name);
+    if (!problem)
+      return { parent: layer.id, ...locateSlot(press, layer, node) };
+    refusedBy ??= { refused: layer.id, reason: problem };
   }
+  return refusedBy;
 }
 /** The selection, or its closest ancestor, that accepts a component. */
-export function insertTarget(name?: string) {
+export function insertTarget(name = "Text") {
   const { model, selected } = getState();
   const { layers } = model;
-  let index = layers.findIndex((l) => l.id === selected);
-  if (index < 0) index = 0;
-  let depth = Infinity;
-  for (let i = index; i >= 0; i--) {
-    const layer = layers[i];
-    if (!layer || layer.depth >= depth) continue;
-    depth = layer.depth;
-    if (layer.container && (!name || available(layer.name).includes(name)))
-      return layer;
-  }
+  let layer = layers.find((l) => l.id === selected) ?? layers[0];
+  while (layer && !fits(layers, layer, name))
+    layer = parentOf(layers, layer.id)!;
+  return layer as Layer | undefined;
 }
 export function insertAtSelection(name: string) {
   const target = insertTarget(name);
-  if (target) void insert(target.id, name);
-  else
+  if (!target) {
+    const { layers, selected } = { ...getState(), ...getState().model };
+    const layer = layers.find((l) => l.id === selected) ?? layers[0];
     notify(
-      name === "LayerItem" || name === "GridItem" || name === "Spacer"
-        ? `${name} only fits inside ${{ LayerItem: "a Layer", GridItem: "a Grid", Spacer: "a Stack" }[name]}.`
-        : "Select a container first, such as a Stack or Box.",
+      homeless(layers, name) ??
+        (layer && refusal(layers, layer, name)) ??
+        "Select a container first, such as a Stack or Box.",
     );
+    return;
+  }
+  // Next to the selection when it is a direct child, at the end otherwise.
+  const { layers } = getState().model;
+  let child = layers.find((l) => l.id === getState().selected);
+  while (child && parentOf(layers, child.id) !== target)
+    child = parentOf(layers, child.id);
+  void insert(
+    target.id,
+    name,
+    child?.index === undefined ? undefined : child.index + 1,
+  );
 }

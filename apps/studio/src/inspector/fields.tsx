@@ -1,19 +1,30 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Checkbox, ValueMenu, spacing } from "@lesomnus/nox";
+import {
+  Checkbox,
+  Icon,
+  SegmentedControl,
+  ValueMenu,
+  type IconProps,
+} from "@lesomnus/nox";
+import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import type { Layer, Property } from "../../../../tooling/catalog";
 import { startGesture } from "../canvas/gesture";
 import {
   clearPreview,
   isToken,
+  measure,
   nearestToken,
   previewProps,
   toPixels,
+  tokensOf,
 } from "../canvas/preview";
 import { showCode } from "../code/reveal";
 import { Glyph } from "../icons";
+import { valid } from "../source/value";
 import { setProps, useStudio, type Value } from "../state/store";
 import { attributeLine } from "../state/source";
-import { fallbackOf, labelOf } from "./sections";
+import { ColorField } from "./color-field";
+import { labelOf } from "./sections";
 
 export type FieldProps = { layer: Layer; field: Property };
 
@@ -21,31 +32,53 @@ export function Row({
   label,
   htmlFor,
   onPointerDown,
+  onReset,
   children,
 }: {
   label: string;
   htmlFor?: string;
   onPointerDown?: (e: React.PointerEvent) => void;
+  /** Offered when the property is set and the component can do without it. */
+  onReset?: (() => void) | false;
   children: ReactNode;
 }) {
   return (
     <div className="field">
-      {htmlFor ? (
-        <label
-          htmlFor={htmlFor}
-          data-scrub={!!onPointerDown}
-          title={onPointerDown && "Drag to change"}
-          onPointerDown={onPointerDown}
-        >
-          {label}
-        </label>
-      ) : (
-        <span>{label}</span>
-      )}
+      <div className="field-label">
+        {htmlFor ? (
+          <label
+            htmlFor={htmlFor}
+            data-scrub={!!onPointerDown}
+            title={onPointerDown && "Drag to change"}
+            onPointerDown={onPointerDown}
+          >
+            {label}
+          </label>
+        ) : (
+          <span>{label}</span>
+        )}
+        {onReset && (
+          <button
+            type="button"
+            data-nox-focus-ring=""
+            aria-label={`Reset ${label}`}
+            title="Remove the property and use the default"
+            onClick={onReset}
+          >
+            <CloseIcon size={10} />
+          </button>
+        )}
+      </div>
       <div className="field-control">{children}</div>
     </div>
   );
 }
+export const reset = (layer: Layer, field: Property) =>
+  field.value !== undefined &&
+  !field.locked &&
+  !field.required &&
+  field.name !== "content" &&
+  (() => void setProps(layer.id, { [field.name]: undefined }));
 
 const reasons: Record<string, string> = {
   "Shared expression": "Repeated in code",
@@ -79,7 +112,7 @@ export function LockedField({ layer, field }: FieldProps) {
  * `base` is the revision the edit started from, so typing over an external
  * change is rejected instead of overwriting it.
  */
-function useDraft(layer: Layer, name: string) {
+export function useDraft(layer: Layer, name: string) {
   const revision = useStudio((s) => s.model.revision);
   const [draft, setDraft] = useState<string>();
   const base = useRef(revision);
@@ -98,7 +131,7 @@ function useDraft(layer: Layer, name: string) {
       setDraft(undefined);
       clearPreview();
     },
-    async save(value: Value) {
+    async save(value: Value | undefined) {
       if (saving.current) return;
       saving.current = true;
       const edit = edits.current;
@@ -115,12 +148,13 @@ export function TextField({ layer, field }: FieldProps) {
   const id = useId();
   const cancelled = useRef(false);
   return (
-    <Row label={labelOf(field.name)} htmlFor={id}>
+    <Row label={labelOf(field.name)} htmlFor={id} onReset={reset(layer, field)}>
       <input
         id={id}
         aria-label={field.name}
         type="text"
         maxLength={512}
+        placeholder={field.default === undefined ? "" : String(field.default)}
         data-idle={draft === undefined}
         value={draft ?? String(field.value ?? "")}
         onChange={(e) => start(e.target.value)}
@@ -142,12 +176,27 @@ export function TextField({ layer, field }: FieldProps) {
 
 export function ChoiceField({ layer, field }: FieldProps) {
   if (field.kind !== "choice") return null;
+  const value = field.value ?? field.default;
+  const own = String(value ?? "");
+  const icons = layer.name === "Icon" && field.name === "name";
+  const options = field.options.includes(own)
+    ? field.options
+    : [...(own ? [own] : []), ...field.options];
   return (
-    <Row label={labelOf(field.name)}>
+    <Row label={labelOf(field.name)} onReset={reset(layer, field)}>
       <ValueMenu
         label={field.name}
-        value={String(field.value ?? fallbackOf(field))}
-        options={field.options.map((value) => ({ value, label: value }))}
+        value={own}
+        display={own ? undefined : "Auto"}
+        muted={field.value === undefined}
+        searchable={icons}
+        options={options.map((value) => ({
+          value,
+          label: value,
+          icon: icons ? (
+            <Icon name={value as IconProps["name"]} size={14} />
+          ) : undefined,
+        }))}
         choose={(value) => setProps(layer.id, { [field.name]: value })}
       />
     </Row>
@@ -157,11 +206,11 @@ export function ChoiceField({ layer, field }: FieldProps) {
 export function BooleanField({ layer, field }: FieldProps) {
   const id = useId();
   return (
-    <Row label={labelOf(field.name)} htmlFor={id}>
+    <Row label={labelOf(field.name)} htmlFor={id} onReset={reset(layer, field)}>
       <Checkbox
         id={id}
         aria-label={field.name}
-        checked={!!field.value}
+        checked={!!(field.value ?? field.default)}
         onChange={(e) =>
           void setProps(layer.id, { [field.name]: e.target.checked })
         }
@@ -170,11 +219,17 @@ export function BooleanField({ layer, field }: FieldProps) {
   );
 }
 
-const tokens = Object.keys(spacing);
+const sizing = [
+  { value: "fixed", label: "Fixed", icon: <Glyph name="fixed" size={14} /> },
+  { value: "hug", label: "Hug", icon: <Glyph name="hug" size={14} /> },
+  { value: "fill", label: "Fill", icon: <Glyph name="fill" size={14} /> },
+];
 
 /**
  * A number with Figma's shortcuts: arrows step by 1, Shift by 10, and the label
- * scrubs. A spacing token stays a token until a pixel value is chosen.
+ * scrubs. It also takes the tokens, keywords and CSS that the property allows.
+ * A token stays a token until a pixel value is chosen. Clearing it restores the
+ * default.
  */
 export function NumberField({
   layer,
@@ -182,57 +237,76 @@ export function NumberField({
   prefix,
   measured,
 }: FieldProps & { prefix?: string; measured?: number }) {
-  const { name, value } = field;
-  const min =
-    field.kind === "text" ? 0 : ((field as { min?: number }).min ?? 0);
-  const integer = field.kind === "number" && field.min !== undefined;
-  const space = field.kind === "space";
-  const token = space && isToken(value);
+  const { name, value, tokens } = field;
+  const least = "min" in field ? field.min : undefined;
+  const min = field.signed ? -Infinity : (least ?? 0);
+  const integer = least !== undefined;
+  const ratio = field.unit === "ratio";
+  const small = ratio && !integer && name !== "wheelSmoothing" ? 0.1 : 1;
+  const names = tokensOf(tokens);
+  const token = isToken(value, tokens);
+  const sized = !!field.keywords;
+  const keyword = sized && field.keywords!.includes(String(value));
   const { draft, start, cancel, save } = useDraft(layer, name);
   const input = useRef<HTMLInputElement>(null);
   const cancelled = useRef(false);
   const id = useId();
-  const current = value === undefined ? "" : String(toPixels(value));
+  const pixels = measure(value, tokens);
+  const current =
+    value === undefined || keyword
+      ? ""
+      : token && pixels !== undefined
+        ? String(pixels)
+        : String(value);
   const shown = draft ?? current;
-  const parse = (text: string) => {
-    const number = Number(text);
-    return text.trim() !== "" &&
-      Number.isFinite(number) &&
-      number >= min &&
-      (!integer || Number.isInteger(number))
-      ? number
-      : undefined;
+  const parse = (text: string): Value | undefined => {
+    const typed = text.trim();
+    const number = Number(typed);
+    const next = typed !== "" && Number.isFinite(number) ? number : typed;
+    return typed !== "" && valid(field, next) ? next : undefined;
   };
+  const fallback = isToken(field.default, tokens)
+    ? toPixels(field.default as string, tokens)
+    : field.default;
+  const origin = () => {
+    const parsed = parse(shown);
+    if (typeof parsed === "number") return parsed;
+    return (
+      pixels ??
+      measured ??
+      (typeof fallback === "number" ? fallback : integer ? 1 : 0)
+    );
+  };
+  const round = (number: number) =>
+    Math.max(min, Math.round(number / small) * small);
+  const tidy = (number: number) => Number(number.toFixed(2));
   const change = (text: string) => {
     start(text);
-    const number = parse(text);
-    if (number === undefined) clearPreview();
-    else previewProps(layer.id, { [name]: number });
+    const next = parse(text);
+    if (next === undefined) clearPreview();
+    else previewProps(layer.id, { [name]: next });
   };
   function step(direction: 1 | -1, large: boolean) {
     if (token && draft === undefined) {
-      const next = tokens[tokens.indexOf(String(value)) + direction];
+      const next = names[names.indexOf(String(value)) + direction];
       if (next) void setProps(layer.id, { [name]: next });
       return;
     }
-    const from = parse(shown) ?? measured ?? min;
     change(
-      String(Math.max(min, Math.round(from) + direction * (large ? 10 : 1))),
+      String(tidy(round(origin() + direction * small * (large ? 10 : 1)))),
     );
   }
   function scrub(e: React.PointerEvent) {
     if (e.button !== 0) return;
-    const from = parse(current) ?? Math.round(measured ?? min);
+    const from = origin();
     let next: Value = from;
     startGesture(e, {
       cursor: "ew-resize",
       move: (event, dx) => {
-        const number = Math.max(
-          min,
-          Math.round(from + dx * (event.shiftKey ? 10 : 1)),
-        );
-        next = token ? nearestToken(number) : number;
-        start(String(toPixels(next)));
+        const by = dx * small * (event.shiftKey ? 10 : 1);
+        const number = tidy(round(from + (integer ? dx / 8 : by)));
+        next = token ? nearestToken(number, tokens!) : number;
+        start(String(token ? toPixels(next, tokens) : next));
         previewProps(layer.id, { [name]: next });
       },
       end: (moved) => {
@@ -242,7 +316,14 @@ export function NumberField({
       cancel,
     });
   }
-  const auto = name === "width" || name === "height";
+  const placeholder = keyword
+    ? String(Math.round(measured ?? 0))
+    : fallback !== undefined
+      ? String(fallback)
+      : measured !== undefined
+        ? String(Math.round(measured))
+        : "Auto";
+  const plain = draft === undefined && !token;
   const control = (
     <div className="number" data-token={token && draft === undefined}>
       {prefix && (
@@ -259,10 +340,18 @@ export function NumberField({
         id={id}
         ref={input}
         aria-label={name}
-        type="number"
-        min={min}
-        step={integer ? 1 : "any"}
-        placeholder={auto ? "Auto" : integer ? "1" : "0"}
+        role="spinbutton"
+        type="text"
+        inputMode="decimal"
+        aria-valuenow={pixels}
+        aria-valuetext={shown || undefined}
+        aria-invalid={
+          (draft !== undefined &&
+            draft.trim() !== "" &&
+            parse(draft) === undefined) ||
+          undefined
+        }
+        placeholder={placeholder}
         value={shown}
         data-idle={draft === undefined}
         onChange={(e) => change(e.target.value)}
@@ -282,50 +371,123 @@ export function NumberField({
             cancelled.current = false;
             return;
           }
-          const number = parse(draft);
-          if (number === undefined) cancel();
-          else void save(number);
+          const next = parse(draft);
+          const clear =
+            draft.trim() === "" && value !== undefined && !field.required;
+          if (next === undefined && !clear) cancel();
+          else void save(next);
         }}
       />
-      {space ? (
+      {tokens && names.length > 0 ? (
         <ValueMenu
           label={name + " unit"}
           variant="compact"
           minMenuWidth={112}
           value={token && draft === undefined ? String(value) : "px"}
+          display={plain && typeof value === "string" ? "css" : undefined}
           options={[
             { value: "px", label: "px" },
-            ...tokens.map((unit) => ({
+            ...names.map((unit) => ({
               value: unit,
               label: unit,
-              trailing: <small>{toPixels(unit)}</small>,
+              trailing: <small>{describeToken(unit, tokens)}</small>,
             })),
           ]}
           choose={(unit) => {
             if (unit !== "px") return setProps(layer.id, { [name]: unit });
-            if (token) return setProps(layer.id, { [name]: toPixels(value) });
+            if (typeof value === "string" && pixels !== undefined)
+              return setProps(layer.id, { [name]: pixels });
           }}
         />
       ) : (
-        <span className="number-unit">
-          {auto && shown === ""
-            ? measured !== undefined && Math.round(measured)
-            : !integer && "px"}
-        </span>
+        !sized && (
+          <span className="number-unit">
+            {field.unit === "px" && typeof parse(shown || "0") === "number"
+              ? "px"
+              : ""}
+          </span>
+        )
       )}
     </div>
   );
-  return prefix ? (
-    control
-  ) : (
-    <Row label={labelOf(name)} htmlFor={id} onPointerDown={scrub}>
+  if (prefix) return control;
+  return (
+    <Row
+      label={labelOf(name)}
+      htmlFor={id}
+      onPointerDown={scrub}
+      onReset={reset(layer, field)}
+    >
       {control}
+      {sized && (
+        <SegmentedControl
+          label={`${name} sizing`}
+          size="compact"
+          iconOnly
+          value={
+            value === undefined ? "auto" : keyword ? String(value) : "fixed"
+          }
+          options={sizing}
+          onChange={(next) =>
+            void setProps(layer.id, {
+              [name]: next === "fixed" ? Math.round(measured ?? 0) : next,
+            })
+          }
+        />
+      )}
     </Row>
   );
 }
+const describeToken = (name: string, kind: Property["tokens"]) => {
+  const px = toPixels(name, kind);
+  return px > 999 ? "" : px;
+};
 
-export function Field(props: FieldProps) {
+/** `below` rules are edited in code. Show what they change and where. */
+function BreakpointsField({ layer, field }: FieldProps) {
+  const rules = [...(field.locked ?? "").matchAll(/\{([^{}]+)\}/g)].map(
+    ([, body]) =>
+      [...body.matchAll(/(\w+)\s*:\s*("[^"]*"|'[^']*'|\[[^\]]*\]|[^,]+)/g)].map(
+        ([, name, value]) => ({
+          name,
+          value: value.trim().replace(/^["']|["']$/g, ""),
+        }),
+      ),
+  );
+  if (!rules.some((rule) => rule.length))
+    return field.locked ? <LockedField layer={layer} field={field} /> : null;
+  const line = attributeLine(layer, field.name);
+  return (
+    <button
+      type="button"
+      className="breakpoints"
+      data-nox-focus-ring=""
+      aria-label={`Responsive rules, line ${line}`}
+      title={`Edit these rules in the source, line ${line}`}
+      onClick={() => showCode(line)}
+    >
+      {rules.map((rule, index) => (
+        <span key={index}>
+          <b>
+            Below {rule.find((part) => part.name === "width")?.value ?? "?"} px
+            <small>line {line}</small>
+          </b>
+          {rule
+            .filter((part) => part.name !== "width")
+            .map(({ name, value }) => (
+              <span key={name}>
+                {labelOf(name)} <code>{value}</code>
+              </span>
+            ))}
+        </span>
+      ))}
+    </button>
+  );
+}
+
+export function Field(props: FieldProps & { measured?: number }) {
   const { field } = props;
+  if (field.kind === "breakpoints") return <BreakpointsField {...props} />;
   if (field.locked) return <LockedField {...props} />;
   switch (field.kind) {
     case "text":
@@ -334,6 +496,8 @@ export function Field(props: FieldProps) {
       return <ChoiceField {...props} />;
     case "boolean":
       return <BooleanField {...props} />;
+    case "color":
+      return <ColorField {...props} />;
     case "number":
     case "space":
       return <NumberField {...props} />;

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   FindBar,
   FindBarControls,
@@ -6,11 +6,11 @@ import {
   FindBarInput,
   ScrollArea,
 } from "@lesomnus/nox";
-import { available } from "../../../../tooling/catalog";
 import { insertAtSelection, insertTarget } from "../canvas/edits";
 import { Glyph } from "../icons";
-import { setMode, setState, useStudio } from "../state/store";
-import { search } from "./components";
+import { notify, setMode, setState, useStudio } from "../state/store";
+import { homeless } from "../state/nesting";
+import { items, search } from "./components";
 import "./palette.css";
 
 /** Components to drag onto the canvas or the layer tree. */
@@ -19,10 +19,12 @@ export function Palette() {
   const target = useStudio(() => insertTarget());
   const layers = useStudio((s) => s.model.layers);
   const found = search(query);
-  const groups = [...new Set(found.map((item) => item.group))];
-  // An item without any valid parent on this screen cannot be dropped yet.
-  const usable = (name: string) =>
-    layers.some((l) => l.container && available(l.name).includes(name));
+  const groups = [...new Set(found.map((item) => item.category))];
+  // Items that nothing on this screen can hold cannot be dropped yet.
+  const blocked = useMemo(
+    () => new Map(items.map(({ name }) => [name, homeless(layers, name)])),
+    [layers],
+  );
   return (
     <div className="palette">
       <FindBar className="panel-search">
@@ -50,40 +52,40 @@ export function Palette() {
             <h3>{group}</h3>
             <div>
               {found
-                .filter((item) => item.group === group)
-                .map(({ name, hint }) => (
-                  <button
-                    key={name}
-                    type="button"
-                    className="palette-item"
-                    data-nox-focus-ring=""
-                    aria-label={`Insert ${name}`}
-                    title={
-                      usable(name)
-                        ? hint
-                        : `${hint}. Add its container to the screen first.`
-                    }
-                    disabled={!usable(name)}
-                    draggable={usable(name)}
-                    onDragStart={(e) => {
-                      e.dataTransfer.effectAllowed = "copy";
-                      e.dataTransfer.setData(
-                        "application/x-nox-component",
-                        name,
-                      );
-                      setMode("design");
-                      setState({ drag: { kind: "insert", name } });
-                    }}
-                    onDragEnd={() => setState({ drag: undefined })}
-                    onClick={() => {
-                      setMode("design");
-                      insertAtSelection(name);
-                    }}
-                  >
-                    <Glyph name={name} size={18} />
-                    <span>{name}</span>
-                  </button>
-                ))}
+                .filter((item) => item.category === group)
+                .map(({ name, label, component, description }) => {
+                  const problem = blocked.get(name);
+                  return (
+                    <button
+                      key={name}
+                      type="button"
+                      className="palette-item"
+                      data-nox-focus-ring=""
+                      aria-label={`Insert ${label}`}
+                      aria-disabled={!!problem}
+                      title={problem ?? description ?? component}
+                      draggable={!problem}
+                      onDragStart={(e) => {
+                        e.dataTransfer.effectAllowed = "copy";
+                        e.dataTransfer.setData(
+                          "application/x-nox-component",
+                          name,
+                        );
+                        setMode("design");
+                        setState({ drag: { kind: "insert", name } });
+                      }}
+                      onDragEnd={() => setState({ drag: undefined })}
+                      onClick={() => {
+                        if (problem) return notify(problem);
+                        setMode("design");
+                        insertAtSelection(name);
+                      }}
+                    >
+                      <Glyph name={name} size={18} />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
             </div>
           </section>
         ))}

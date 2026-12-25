@@ -6,7 +6,7 @@ import {
   FindBarInput,
   ScrollArea,
 } from "@lesomnus/nox";
-import { available, type Layer } from "../../../../tooling/catalog";
+import type { Layer } from "../../../../tooling/catalog";
 import { shiftLayer } from "../canvas/edits";
 import { reveal } from "../canvas/view";
 import { Glyph } from "../icons";
@@ -15,14 +15,17 @@ import {
   hover,
   insert,
   isBusy,
+  isLoose,
   layersOf,
   move,
+  reparent,
   restructure,
   select,
   setMode,
   setState,
   useStudio,
 } from "../state/store";
+import { fits } from "../state/nesting";
 import { childrenOf, parentOf, pathTo, subtreeEnd } from "../state/tree";
 import "./layers.css";
 
@@ -43,6 +46,14 @@ function Badges({ layer }: { layer: Layer }) {
   );
 }
 
+/** A place between or inside rows, for an element that changes its container. */
+type Nest = {
+  parent: string;
+  index?: number;
+  row: string;
+  edge: "inside" | "before" | "after";
+};
+
 export function Layers() {
   const layers = useStudio(layersOf);
   const selected = useStudio((s) => s.selected);
@@ -57,6 +68,7 @@ export function Layers() {
   const [query, setQuery] = useState("");
   const [moving, setMoving] = useState<string>();
   const [over, setOver] = useState<string>();
+  const [nest, setNest] = useState<Nest>();
   const [rowHeight, setRowHeight] = useState(0);
   const motion = useRef({ y: 0, direction: 0 });
   const list = useRef<HTMLDivElement>(null);
@@ -133,27 +145,76 @@ export function Layers() {
   function endMove() {
     setMoving(undefined);
     setOver(undefined);
+    setNest(undefined);
+  }
+  const point = (next: Nest | undefined) =>
+    setNest((before) =>
+      JSON.stringify(before) === JSON.stringify(next) ? before : next,
+    );
+  /** Where a component could go at the pointer, other than among its siblings. */
+  function locateNest(e: React.DragEvent, name: string): Nest | undefined {
+    const row = (e.target as Element).closest<HTMLElement>("[data-layer]");
+    const index = rows.findIndex((l) => l.id === row?.dataset.layer);
+    const layer = rows[index];
+    if (!row || !layer) return;
+    const from = layers.findIndex((l) => l.id === moving);
+    const at = layers.indexOf(layer);
+    if (from >= 0 && at >= from && at < subtreeEnd(layers, from)) return;
+    const box = row.getBoundingClientRect();
+    const place = (e.clientY - box.top) / box.height;
+    const parent = parentOf(layers, layer.id);
+    const holds = fits(layers, layer, name);
+    const inside: Nest = { parent: layer.id, row: layer.id, edge: "inside" };
+    if (holds && place > 0.25 && place < 0.75) return inside;
+    if (canDrop(index)) return;
+    // Below an open container is the start of its children.
+    const open =
+      childrenOf(layers, layer.id).length && !collapsed.has(layer.id);
+    if (holds && place >= 0.75 && open)
+      return { parent: layer.id, index: 0, row: layer.id, edge: "after" };
+    if (parent && isLoose(layer) && fits(layers, parent, name)) {
+      const after = place >= 0.5;
+      return {
+        parent: parent.id,
+        index: layer.index! + (after ? 1 : 0),
+        row: layer.id,
+        edge: after ? "after" : "before",
+      };
+    }
+    if (holds) return inside;
+    // Rows that cannot hold the component stand for their container.
+    const ancestor = pathTo(layers, layer.id)
+      .reverse()
+      .find((l) => fits(layers, l, name));
+    return (
+      ancestor && { parent: ancestor.id, row: ancestor.id, edge: "inside" }
+    );
   }
   function locateInsert(e: React.DragEvent) {
-    const row = (e.target as Element).closest<HTMLElement>("[data-layer]");
-    let layer = layers.find((l) => l.id === row?.dataset.layer);
-    // Rows that cannot hold the component stand for their container.
-    while (
-      layer &&
-      !(layer.container && available(layer.name).includes(inserting!.name))
-    )
-      layer = parentOf(layers, layer.id);
-    if (layer) {
+    const place = locateNest(e, inserting!.name);
+    if (place) {
       e.preventDefault();
       e.dataTransfer.dropEffect = "copy";
     }
-    if (layer?.id !== inserting!.parent)
-      setState({ drag: { ...inserting!, parent: layer?.id, line: undefined } });
-    return layer;
+    point(place);
+    if (place?.parent !== inserting!.parent)
+      setState({
+        drag: { kind: "insert", name: inserting!.name, parent: place?.parent },
+      });
+    return place;
   }
   function locateDrop(e: React.DragEvent<HTMLDivElement>) {
     if (inserting) return void locateInsert(e);
     if (!moving) return;
+    const mover = rows[source];
+    const place = isLoose(mover) ? locateNest(e, mover.name) : undefined;
+    point(place);
+    if (place) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      setOver(undefined);
+      return;
+    }
     // Drag enter and drag over can repeat at the same point as rows animate.
     const pointer = motion.current;
     if (pointer.y !== e.clientY) {
@@ -250,6 +311,7 @@ export function Layers() {
             )
               return;
             setOver(undefined);
+            setNest(undefined);
             if (inserting)
               setState({ drag: { kind: "insert", name: inserting.name } });
           }}
@@ -257,14 +319,23 @@ export function Layers() {
           onDragEnter={locateDrop}
           onDrop={(e) => {
             if (inserting) {
-              const parent = locateInsert(e);
+              const place = locateInsert(e);
               setState({ drag: undefined });
-              if (parent) void insert(parent.id, inserting.name);
+              setNest(undefined);
+              if (place) void insert(place.parent, inserting.name, place.index);
+              return;
+            }
+            if (moving && nest) {
+              e.preventDefault();
+              endMove();
+              select(moving);
+              void reparent(moving, nest.parent, nest.index);
               return;
             }
             if (!moving || destination === undefined) return;
             e.preventDefault();
             endMove();
+            select(moving);
             void move(moving, rows[destination].id);
           }}
         >
@@ -279,13 +350,19 @@ export function Layers() {
                   data-layer={l.id}
                   data-moving={moving === l.id}
                   data-hovered={hovered === l.id}
-                  data-drop-inside={inserting?.parent === l.id}
+                  data-nest={nest?.row === l.id ? nest.edge : undefined}
                   aria-level={l.depth + 1}
                   aria-selected={selected === l.id}
                   aria-expanded={parent ? open : undefined}
                   tabIndex={tabStop === l.id ? 0 : -1}
-                  style={{ paddingLeft: 6 + l.depth * 14 }}
-                  draggable={design && !busy && !filter && !!l.reorderGroup}
+                  style={{ "--depth": l.depth } as React.CSSProperties}
+                  title={`${l.name}${contentOf(l) ? ` “${contentOf(l)}”` : ""}, line ${l.line}`}
+                  draggable={
+                    design &&
+                    !busy &&
+                    !filter &&
+                    (!!l.reorderGroup || isLoose(l))
+                  }
                   onDragStart={(e) => {
                     e.dataTransfer.effectAllowed = "move";
                     e.dataTransfer.setData("application/x-nox-layer", l.id);

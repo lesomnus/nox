@@ -12,6 +12,7 @@
   --studio-measure: var(--ui-action-error-color);
   --studio-measure-strong: color-mix(in srgb, var(--studio-measure) 72%, black);
   --studio-live: var(--ui-aurora-color-1);
+  --studio-warning: color-mix(in srgb, #e5a000 78%, var(--ui-shade-255));
   --studio-panel: var(--ui-shade-24);
   --studio-canvas: var(--ui-shade-36);
   --studio-frame: var(--ui-shade-16);

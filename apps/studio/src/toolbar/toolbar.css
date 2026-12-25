@@ -228,3 +228,19 @@
     display: none;
   }
 }
+
+.issue-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.issue-count[data-found="true"] {
+  color: var(--studio-warning);
+}
+.issue-count b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.studio-top .screen-menu {
+  max-width: 180px;
+}

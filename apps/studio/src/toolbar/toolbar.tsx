@@ -20,6 +20,7 @@ import {
   useStudio,
 } from "../state/store";
 import { FrameWidth } from "./frame-width";
+import { ScreenMenu } from "./screen-menu";
 import { mod } from "./shortcuts";
 import "./toolbar.css";
 
@@ -154,6 +155,7 @@ export function Toolbar() {
         <span>Studio</span>
       </div>
       <span className="divide" />
+      <ScreenMenu />
       <Button
         type="button"
         className="insert"

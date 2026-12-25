@@ -1,15 +1,19 @@
 import { useSyncExternalStore, type ComponentType } from "react";
-import type { Layer, Model } from "../../../../tooling/catalog";
+import {
+  paletteItem,
+  type Command,
+  type Layer,
+  type Model,
+} from "../../../../tooling/catalog";
 import { clearPreview, previewProps } from "../canvas/preview";
 import type { PanelSlot } from "../panels/registry";
-import { engine, type Edit } from "./engine";
 import { load, save } from "./persist";
 import {
   followLayer,
   indexOf,
+  newLayer,
   parentOf,
   stageMove,
-  subtreeEnd,
   type StagedMove,
 } from "./tree";
 
@@ -27,8 +31,16 @@ export type Drag =
       part?: string;
       values: Record<string, Value>;
     }
-  | { kind: "move"; id: string; line?: Rect; to?: string }
-  | { kind: "insert"; name: string; parent?: string; line?: Rect };
+  /** `parent` is set when the element would leave its container. */
+  | { kind: "move"; id: string; line?: Rect; to?: string; parent?: string }
+  /** `reason` tells why the container under the pointer refuses the element. */
+  | {
+      kind: "insert";
+      name: string;
+      parent?: string;
+      line?: Rect;
+      reason?: string;
+    };
 export type PanelState = { size: number; open: boolean; tab: string };
 export type StudioState = {
   Screen: ComponentType;
@@ -138,7 +150,8 @@ function restorePanels(): StudioState["panels"] {
 // so an edit that started on one of these can continue from the last.
 let own: string[] = [];
 const waiting = new Map<string, () => void>();
-let selectNext: ((layers: Layer[]) => string) | undefined;
+// Counts selections made by hand, which win over the one an edit suggests.
+let picks = 0;
 
 /** Show a screen delivered by Vite, on load and after each file change. */
 export function showScreen({ default: Screen, __nox: model }: ScreenModule) {
@@ -169,12 +182,10 @@ export function showScreen({ default: Screen, __nox: model }: ScreenModule) {
   const { staged, selected } = state;
   const external = !state.sending && !own.includes(model.revision);
   const index = staged ? indexOf(staged.next, selected) : -1;
-  const next = selectNext
-    ? selectNext(model.layers)
-    : staged && index >= 0 && model.layers.length === staged.next.length
+  const next =
+    staged && index >= 0 && model.layers.length === staged.next.length
       ? model.layers[index].id
       : followLayer(state.model.layers, model.layers, selected);
-  selectNext = undefined;
   if (external) own = [model.revision];
   setState({
     Screen,
@@ -196,6 +207,7 @@ export function showScreen({ default: Screen, __nox: model }: ScreenModule) {
 export const showSource = (source: string) => setState({ source });
 
 export const select = (selected: string, instance = 0) => {
+  picks++;
   if (selected !== state.selected || instance !== state.instance)
     setState({ selected, instance, editing: undefined });
 };
@@ -212,7 +224,11 @@ export const setPanel = (slot: PanelSlot, patch: Partial<PanelState>) =>
 export const notify = (text: string, tone: "error" | "info" = "info") =>
   setState({ notice: { tone, text } });
 
-async function post(edit: Edit, revision: string): Promise<History> {
+type WithoutRevision<T> = T extends unknown ? Omit<T, "revision"> : never;
+type Edit = WithoutRevision<Command>;
+/** `nodes` maps the layers of the old revision to those of the new one. */
+type Saved = History & { nodes?: { from: string; to: string | null }[] };
+async function post(edit: Edit, revision: string): Promise<Saved> {
   const response = await fetch("/__nox/edit", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -245,54 +261,63 @@ function arrival(revision: string) {
 
 // Edits run one at a time, each based on the revision the previous one wrote.
 let queue: Promise<unknown> = Promise.resolve();
-type Options = {
-  revision?: string;
-  select?: (layers: Layer[]) => string;
-};
+/** What to select afterwards. The selection follows its element otherwise. */
+type Follow = "new" | "parent" | undefined;
 function run(
-  plan: () => Edit[],
-  { revision, select }: Options = {},
+  plan: () => Edit | undefined,
+  { revision, follow }: { revision?: string; follow?: Follow } = {},
 ): Promise<boolean> {
   const task = async () => {
-    const edits = plan();
-    if (!edits.length) {
+    const edit = plan();
+    if (!edit) {
       clearPreview();
       return false;
     }
     const base = revision ?? state.model.revision;
-    let at = own.includes(base) ? own.at(-1)! : base;
-    const started = at;
-    const { notice } = state;
+    const { notice, selected } = state;
+    const { layers } = state.model;
     setState({
       sending: true,
       notice: notice?.tone === "error" ? undefined : notice,
     });
     try {
-      selectNext = select;
-      let history: History | undefined;
-      for (const edit of edits) {
-        await settle();
-        history = await post(edit, at);
-        lastWrite = performance.now();
-        const stable = edit.type === "set" || edit.type === "batch";
-        own = stable ? [...own, history.revision] : [history.revision];
-        at = history.revision;
-        setState({ history });
-        await arrival(at);
-      }
-      trackGroup(edits, started, at);
+      await settle();
+      const started = picks;
+      const { nodes, ...history } = await post(
+        edit,
+        own.includes(base) ? own.at(-1)! : base,
+      );
+      lastWrite = performance.now();
+      const at = history.revision;
+      const stable =
+        edit.type === "set" || edit.type === "unset" || edit.type === "batch";
+      own = stable ? [...own, at] : [at];
+      setState({ history });
+      await arrival(at);
       if (state.model.revision !== at)
         notify(
           "Saved, but the canvas did not refresh. Reload the page to see it.",
           "error",
         );
+      else if (started === picks && (follow || nodes)) {
+        const moved = (id = "") =>
+          nodes
+            ? (nodes.find((n) => n.from === id)?.to ?? "")
+            : followLayer(layers, state.model.layers, id);
+        const next =
+          follow === "new"
+            ? newLayer(layers, state.model.layers, nodes)
+            : follow === "parent"
+              ? moved(parentOf(layers, selected)?.id)
+              : moved(selected);
+        if (next !== state.selected) setState({ selected: next, instance: 0 });
+      }
       return true;
     } catch (e) {
       const text = e instanceof Error ? e.message : "Edit failed";
       setState({ notice: { tone: "error", text }, drag: undefined });
       return false;
     } finally {
-      selectNext = undefined;
       clearPreview();
       setState({ sending: false, staged: undefined, pending: undefined });
     }
@@ -302,35 +327,18 @@ function run(
   return result;
 }
 
-// Without a batch command, a corner drag writes two properties in a row. Undo
-// and redo treat those writes as the single step the designer made.
-let groups: { from: string; to: string; count: number }[] = [];
-function trackGroup(edits: Edit[], from: string, to: string) {
-  if (edits[0].type === "undo" || edits[0].type === "redo") return;
-  groups = groups.filter((g) => g.from !== from);
-  if (edits.length > 1) groups.push({ from, to, count: edits.length });
-}
 export const undo = () =>
-  run(() => {
-    if (!canUndo(state)) return [];
-    const group = [...groups]
-      .reverse()
-      .find((g) => g.to === state.history?.revision);
-    return Array.from({ length: group?.count ?? 1 }, () => ({ type: "undo" }));
-  });
+  run(() => (canUndo(state) ? { type: "undo" } : undefined));
 export const redo = () =>
-  run(() => {
-    if (!canRedo(state)) return [];
-    const group = [...groups]
-      .reverse()
-      .find((g) => g.from === state.history?.revision);
-    return Array.from({ length: group?.count ?? 1 }, () => ({ type: "redo" }));
-  });
+  run(() => (canRedo(state) ? { type: "redo" } : undefined));
 
-/** Write properties of one element as a single undo step. */
+/**
+ * Write properties of one element as a single undo step. An undefined value
+ * returns the property to its default.
+ */
 export function setProps(
   id: string,
-  values: Record<string, Value>,
+  values: Record<string, Value | undefined>,
   revision = state.model.revision,
 ) {
   const layer = layerById(state, id);
@@ -340,18 +348,19 @@ export function setProps(
   });
   // Keep the result on screen while the file is written and reloaded.
   if (changed.length) {
-    const values = Object.fromEntries(changed);
+    const values = Object.fromEntries(
+      changed.filter((v): v is [string, Value] => v[1] !== undefined),
+    );
     previewProps(id, values);
     setState({ pending: { id, values } });
   }
-  const edits = changed.map(
-    ([name, value]) => ({ type: "set", id, name, value }) as const,
+  const commands = changed.map(([name, value]) =>
+    value === undefined
+      ? ({ type: "unset", id, name } as const)
+      : ({ type: "set", id, name, value } as const),
   );
   return run(
-    () =>
-      engine.batch && edits.length > 1
-        ? [{ type: "batch", commands: edits }]
-        : edits,
+    () => (commands.length > 1 ? { type: "batch", commands } : commands[0]),
     { revision },
   );
 }
@@ -360,34 +369,33 @@ export function setProps(
 export function move(id: string, to: string) {
   if (isBusy(state) || id === to) return;
   setState({ staged: stageMove(state.model.layers, id, to) });
-  return run(() => [{ type: "move", id, to }]);
+  return run(() => ({ type: "move", id, to }));
+}
+/** Move a layer into a container. `index` counts its JSX elements. */
+export function reparent(id: string, parent: string, index?: number) {
+  if (isBusy(state)) return;
+  return run(() => ({ type: "reparent", id, parent, index }));
 }
 
-/** Add a preset to a container and select it. */
-export function insert(parent: string, name: string, index?: number) {
-  const { layers } = state.model;
-  const at = indexOf(layers, parent);
-  if (at < 0) return;
-  if (engine.insertAt && index !== undefined)
-    return run(() => [{ type: "insert", id: parent, name, index }]);
-  const end = subtreeEnd(layers, at);
-  return run(() => [{ type: "insert", id: parent, name }], {
-    select: (next) => next[end]?.id ?? "",
-  });
-}
+/** Add a palette item to a container and select it. */
+export const insert = (parent: string, name: string, index?: number) =>
+  run(() => ({ type: "insert", id: parent, name, index }), { follow: "new" });
 
-/** Structure edits that wait for engine support. */
+/** Whether an element can be removed or moved without changing other code. */
+export const isLoose = (layer: Layer | undefined) => layer?.index !== undefined;
+
 export function restructure(type: "remove" | "duplicate", id: string) {
-  if (!engine[type]) {
+  if (!isLoose(layerById(state, id))) {
     notify(
-      type === "remove"
-        ? "Deleting layers is not supported yet. Remove the element in code."
-        : "Duplicating layers is not supported yet.",
+      "Code decides where this layer appears. Change it in the source instead.",
     );
     return;
   }
-  const parent = parentOf(state.model.layers, id)?.id ?? "";
-  return run(() => [{ type, id }], {
-    select: type === "remove" ? () => parent : undefined,
+  return run(() => ({ type, id }), {
+    follow: type === "remove" ? "parent" : "new",
   });
 }
+/** Put a new container around a layer. */
+export const wrapIn = (id: string, name: string) =>
+  run(() => ({ type: "wrap", id, name }), { follow: "new" });
+export const labelOfItem = (name: string) => paletteItem(name)?.label ?? name;

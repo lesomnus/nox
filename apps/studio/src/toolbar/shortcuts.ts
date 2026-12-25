@@ -20,6 +20,7 @@ import {
   setState,
   undo,
 } from "../state/store";
+import { mod, wrapSelection } from "../state/actions";
 import { childrenOf, parentOf, siblingsOf } from "../state/tree";
 
 export function isTextField(target: EventTarget | null) {
@@ -32,8 +33,7 @@ export function isTextField(target: EventTarget | null) {
   );
 }
 
-const mac = /Mac|iP/.test(navigator.platform);
-export const mod = mac ? "⌘" : "Ctrl";
+export { mod };
 /** Shown in the help dialog. Keep next to the handlers below. */
 export const shortcuts: { group: string; keys: [string[], string][] }[] = [
   {
@@ -76,6 +76,10 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
     keys: [
       [["Arrows"], "Reorder among siblings"],
       [["Alt", "↑ ↓"], "Reorder in Layers"],
+      [["Drag"], "Reorder, or move to another container"],
+      [["Shift", "A"], "Wrap in a Stack"],
+      [[mod, "D"], "Duplicate"],
+      [["Del"], "Delete"],
       [["↑ ↓"], "Change a number by 1"],
       [["Shift", "↑ ↓"], "Change a number by 10"],
       [["Esc"], "Cancel a drag or an edit"],
@@ -138,6 +142,8 @@ export function handleShortcut(e: KeyboardEvent) {
     );
   if (state.mode !== "design") return;
   if (key === "/") return run(() => setState({ dialog: "insert" }));
+  if (e.shiftKey && key === "a" && state.selected)
+    return run(() => wrapSelection(state.selected));
 
   // The remaining keys act on the selection while the canvas has focus.
   const onCanvas =

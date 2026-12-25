@@ -1,0 +1,163 @@
+import { useId, useRef, useState } from "react";
+import { ColorPicker } from "@lesomnus/nox";
+import {
+  clearPreview,
+  cssOf,
+  isToken,
+  previewProps,
+  resolveCss,
+  tokensOf,
+} from "../canvas/preview";
+import { valid } from "../source/value";
+import { setProps, type Value } from "../state/store";
+import { reset, Row, useDraft, type FieldProps } from "./fields";
+import { labelOf } from "./sections";
+
+/** Channels of a color as the browser draws it with the current theme. */
+function channels(value: Value | undefined) {
+  if (value === undefined) return undefined;
+  const css = resolveCss("color", cssOf(value, "color"))?.color ?? "";
+  const [r, g, b, a = 1] = (css.match(/[\d.]+/g) ?? []).map(Number);
+  return css.startsWith("rgb") ? { r, g, b, a } : undefined;
+}
+const hex = ({
+  r,
+  g,
+  b,
+  a = 1,
+}: {
+  r: number;
+  g: number;
+  b: number;
+  a?: number;
+}) =>
+  "#" +
+  [r, g, b, ...(a < 1 ? [a * 255] : [])]
+    .map((part) => Math.round(part).toString(16).padStart(2, "0"))
+    .join("");
+
+/** A theme color, or any CSS color. Theme colors follow light and dark. */
+export function ColorField({ layer, field }: FieldProps) {
+  const { name, value } = field;
+  const [open, setOpen] = useState(false);
+  const { draft, start, cancel, save } = useDraft(layer, name);
+  const cancelled = useRef(false);
+  const id = useId();
+  const property = name === "border" ? "border" : "background";
+  const allowed = (text: string) =>
+    valid(field, text) &&
+    (isToken(text, "color") || CSS.supports(property, text));
+  const shown = draft ?? String(value ?? "");
+  const sample = allowed(shown) ? cssOf(shown, "color") : undefined;
+  const picked = useRef<string>(undefined);
+  const commit = () => {
+    if (picked.current === undefined) return;
+    void save(picked.current);
+    picked.current = undefined;
+  };
+  return (
+    <>
+      <Row label={labelOf(name)} htmlFor={id} onReset={reset(layer, field)}>
+        <div
+          className="number color"
+          data-token={isToken(value, "color") && draft === undefined}
+        >
+          <button
+            type="button"
+            className="swatch"
+            data-nox-focus-ring=""
+            aria-label={`Choose ${name}`}
+            aria-expanded={open}
+            data-empty={!sample}
+            onClick={() => setOpen(!open)}
+          >
+            <i
+              style={
+                property === "border" && !isToken(shown, "color")
+                  ? { border: sample }
+                  : { background: sample }
+              }
+            />
+          </button>
+          <input
+            id={id}
+            aria-label={name}
+            type="text"
+            maxLength={256}
+            placeholder="None"
+            data-idle={draft === undefined}
+            aria-invalid={
+              (!!draft?.trim() && !allowed(draft.trim())) || undefined
+            }
+            value={shown}
+            onChange={(e) => {
+              const text = e.target.value;
+              start(text);
+              if (allowed(text.trim()))
+                previewProps(layer.id, { [name]: text.trim() });
+              else clearPreview();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                cancelled.current = true;
+                cancel();
+              }
+              if (e.key === "Enter" || e.key === "Escape")
+                e.currentTarget.blur();
+            }}
+            onBlur={() => {
+              if (cancelled.current || draft === undefined) {
+                cancelled.current = false;
+                return;
+              }
+              const text = draft.trim();
+              if (text === "" && value !== undefined) void save(undefined);
+              else if (allowed(text)) void save(text);
+              else cancel();
+            }}
+          />
+        </div>
+      </Row>
+      {open && (
+        <div className="color-panel">
+          <div role="group" aria-label={`${name} theme colors`}>
+            {tokensOf("color").map((token) => (
+              <button
+                key={token}
+                type="button"
+                className="swatch"
+                data-nox-focus-ring=""
+                aria-label={`${name} ${token}`}
+                aria-pressed={value === token}
+                title={token}
+                onPointerEnter={() => previewProps(layer.id, { [name]: token })}
+                onPointerLeave={clearPreview}
+                onClick={() => void setProps(layer.id, { [name]: token })}
+              >
+                <i style={{ background: cssOf(token, "color") }} />
+              </button>
+            ))}
+          </div>
+          <div
+            onPointerUp={commit}
+            onKeyUp={commit}
+            onBlur={commit}
+            onLostPointerCapture={commit}
+          >
+            <ColorPicker
+              label={`Custom ${name}`}
+              value={channels(shown || undefined)}
+              onChange={(color) => {
+                const color6 = hex(color);
+                picked.current =
+                  property === "border" ? `1px solid ${color6}` : color6;
+                start(picked.current);
+                previewProps(layer.id, { [name]: picked.current });
+              }}
+            />
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,59 @@
+import {
+  components,
+  nestingProblem,
+  paletteItem,
+  type Layer,
+} from "../../../../tooling/catalog";
+import { pathTo } from "./tree";
+
+const props = (layer: Layer) =>
+  Object.fromEntries(
+    layer.fields.flatMap((f) =>
+      f.value === undefined || f.locked ? [] : [[f.name, f.value]],
+    ),
+  );
+/** The component behind a component name or a palette id. */
+export const componentOf = (name: string) =>
+  paletteItem(name)?.component ?? name;
+
+/** A component that holds a line of text rather than a layout. */
+export function isInline({ name }: Layer) {
+  const accepts = components[name].slots.children?.accepts;
+  return (
+    Array.isArray(accepts) &&
+    accepts.includes("text") &&
+    !accepts.includes("Stack")
+  );
+}
+
+/** Why a component cannot go into a layer, or undefined when it can. */
+export function refusal(
+  layers: readonly Layer[],
+  parent: Layer,
+  name: string,
+): string | undefined {
+  const component = componentOf(name);
+  const ancestors = pathTo(layers, parent.id).map((l) => ({
+    name: l.name,
+    props: props(l),
+  }));
+  const problem = nestingProblem(component, ancestors);
+  if (problem) return problem;
+  if (!parent.container)
+    return `Code controls what is inside this ${parent.name}.`;
+  // Possible in code, but a designer adding text means a new line of it.
+  if (isInline(parent) && (component === "Text" || parent.name === "Text"))
+    return `${parent.name} holds a single line of text.`;
+}
+export const fits = (layers: readonly Layer[], parent: Layer, name: string) =>
+  !refusal(layers, parent, name);
+
+/** Why nothing on the screen can hold a component, or undefined. */
+export function homeless(layers: readonly Layer[], name: string) {
+  if (layers.some((l) => fits(layers, l, name))) return undefined;
+  const component = componentOf(name);
+  const parents = components[component as Layer["name"]]?.parents;
+  return parents
+    ? `${component} belongs directly inside ${parents.join(" or ")}. Add that first.`
+    : "This screen has no container for it.";
+}

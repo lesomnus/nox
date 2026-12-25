@@ -1,8 +1,10 @@
 import { CodePanel } from "../code/code-panel";
+import { IssuesPanel } from "../code/issues-panel";
 import { Glyph } from "../icons";
 import { Inspector } from "../inspector/inspector";
 import { Layers } from "../layers/layers";
 import { Palette } from "../palette/palette";
+import { IssueCount } from "../toolbar/issue-count";
 import { registerPanel } from "./registry";
 
 registerPanel({
@@ -33,5 +35,13 @@ registerPanel({
   order: 0,
   icon: <Glyph name="code" size={14} />,
   component: CodePanel,
+});
+registerPanel({
+  id: "issues",
+  title: "Issues",
+  slot: "bottom",
+  order: 10,
+  icon: <IssueCount />,
+  component: IssuesPanel,
 });
 // Register an assistant with slot "aside" and a task history with slot "bottom".

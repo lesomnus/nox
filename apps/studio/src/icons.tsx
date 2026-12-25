@@ -38,6 +38,91 @@ const paths = {
     </>
   ),
   AspectRatio: <path d="M2.5 4h11v8h-11zM5 8V6.5h1.5M11 8v1.5H9.5" />,
+  Container: <path d="M5 3v10M11 3v10M2 8h3M11 8h3M7 8h2" />,
+  Icon: (
+    <path d="m8 2.5 1.6 3.6 3.9.4-2.9 2.6.8 3.9L8 11l-3.4 2 .8-3.9-2.9-2.6 3.9-.4z" />
+  ),
+  LinkButton: (
+    <path d="M7 9a2.5 2.5 0 0 0 3.5 0l2-2A2.5 2.5 0 0 0 9 3.5l-.7.7M9 7a2.5 2.5 0 0 0-3.5 0l-2 2A2.5 2.5 0 0 0 7 12.5l.7-.7" />
+  ),
+  Checkbox: (
+    <>
+      <rect x="3" y="3" width="10" height="10" rx="2" />
+      <path d="m5.5 8 2 2 3-4" />
+    </>
+  ),
+  Radio: (
+    <>
+      <circle cx="8" cy="8" r="5" />
+      <circle cx="8" cy="8" r="1.5" />
+    </>
+  ),
+  Switch: (
+    <>
+      <rect x="2" y="4.5" width="12" height="7" rx="3.5" />
+      <circle cx="10.5" cy="8" r="1.5" />
+    </>
+  ),
+  SegmentedControl: (
+    <>
+      <rect x="2" y="5" width="12" height="6" rx="1.5" />
+      <path d="M8 5v6" />
+    </>
+  ),
+  ValueMenu: (
+    <>
+      <rect x="2" y="4.5" width="12" height="7" rx="1.5" />
+      <path d="m9 7.2 1.3 1.6L11.6 7.2M4.5 8h2.5" />
+    </>
+  ),
+  DatePicker: (
+    <>
+      <rect x="2.5" y="3.5" width="11" height="10" rx="1.5" />
+      <path d="M2.5 6.5h11M5.5 2v2.5M10.5 2v2.5" />
+    </>
+  ),
+  Form: <path d="M3 2.5h10v11H3zM5.5 5.5h5M5.5 8h5M5.5 10.5h3" />,
+  FormField: (
+    <>
+      <path d="M3 4.5h4" />
+      <rect x="3" y="7" width="10" height="5" rx="1" />
+    </>
+  ),
+  Dialog: (
+    <>
+      <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
+      <path d="M2.5 6h11M9 10.5h2" />
+    </>
+  ),
+  Drawer: <path d="M2.5 3h11v10h-11zM9.5 3v10" />,
+  Tabs: <path d="M2.5 6V3.5h4V6h7v6.5h-11V6M9 6V3.5" />,
+  AppShell: <path d="M2.5 3h11v10h-11zM6 3v10M6 6h7.5" />,
+  PageToolbar: <path d="M2.5 3h11v10h-11zM2.5 6.5h11M5 4.8h2M10.5 4.8h0" />,
+  PageSearch: (
+    <>
+      <circle cx="7" cy="7" r="3.5" />
+      <path d="m9.7 9.7 3.3 3.3" />
+    </>
+  ),
+  ListPage: <path d="M2.5 3h11v10h-11zM5 6h6M5 8h6M5 10h6" />,
+  DetailPage: <path d="M2.5 3h11v10h-11zM7 3v10M9 6h2.5M9 8.5h2.5" />,
+  SectionGroup: <path d="M3 2.5h10V7H3zM3 9h10v4.5H3z" />,
+  SectionHeading: <path d="M3 4.5h7M3 8h10M3 11h10" />,
+  Table: <path d="M2.5 3h11v10h-11zM2.5 6.3h11M2.5 9.6h11M6.5 6.3V13" />,
+  TableRow: <path d="M2.5 5.5h11v5h-11zM6.2 5.5v5M9.8 5.5v5" />,
+  TableCell: <path d="M4 5h8v6H4z" />,
+  ScrollArea: <path d="M2.5 3h11v10h-11zM11 5.5v3" />,
+  SplitLayout: <path d="M2.5 3h11v10h-11zM8 3v10M6.5 7v2M9.5 7v2" />,
+  Skeleton: <path d="M3 4.5h10M3 8h10M3 11.5h6" strokeDasharray="1.5 2.2" />,
+  Progress: (
+    <>
+      <rect x="2" y="6" width="12" height="4" rx="2" />
+      <path d="M4 8h4" />
+    </>
+  ),
+  fixed: <path d="M3 4v8M13 4v8M3 8h10" />,
+  hug: <path d="M2 8h4M10 8h4M4.5 6 6.5 8l-2 2M11.5 6l-2 2 2 2" />,
+  fill: <path d="M2.5 8h11M4.5 6l-2 2 2 2M11.5 6l2 2-2 2" />,
   frame: <path d="M5 2.5v11M11 2.5v11M2.5 5h11M2.5 11h11" />,
   chevron: <path d="m6.5 5 3 3-3 3" />,
   lock: (
@@ -71,6 +156,37 @@ const paths = {
   alert: <path d="M8 2.5 14 13H2zM8 6.5V9M8 11h0" />,
 } satisfies Record<string, ReactNode>;
 
+const alike: Record<string, GlyphName> = {
+  Row: "StackRow",
+  "nox.preset.row": "StackRow",
+  "nox.preset.wrap": "wrap",
+  "nox.preset.align": "StackRow",
+  "nox.preset.padding": "padding",
+  "nox.preset.sized-box": "fixed",
+  "nox.preset.expanded": "fill",
+  "nox.preset.flexible": "hug",
+  "nox.preset.center": "LayerItem",
+  "nox.preset.split": "Drawer",
+  DialogHeader: "SectionHeading",
+  DialogTitle: "Text",
+  DialogDescription: "Text",
+  DialogBody: "Section",
+  DialogFooter: "Dialog",
+  SectionLayout: "SectionGroup",
+  SectionScrollArea: "ScrollArea",
+  TableSection: "Table",
+  TableScrollArea: "ScrollArea",
+  TableCaption: "Text",
+  TableHeader: "Section",
+  TableBody: "Table",
+  TableFooter: "Dialog",
+  TableHead: "TableCell",
+  ResourceTable: "Table",
+  ResourceLink: "LinkButton",
+};
+const drawing = (name: string) =>
+  paths[name as GlyphName] ?? paths[alike[name]] ?? paths.Box;
+
 export type GlyphName = keyof typeof paths;
 export function Glyph({
   name,
@@ -92,7 +208,7 @@ export function Glyph({
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      {paths[name as GlyphName] ?? paths.Box}
+      {drawing(name)}
     </svg>
   );
 }

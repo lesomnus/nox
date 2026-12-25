@@ -1,6 +1,8 @@
 import type { PointerEvent } from "react";
 import type { Layer } from "../../../../tooling/catalog";
 import {
+  getState,
+  labelOfItem,
   layerById,
   select,
   setState,
@@ -265,7 +267,14 @@ export function Overlay({ alt }: { alt: boolean }) {
   const box = node && rectOf(node);
   const over =
     hovered && hovered !== selected && !drag ? nodeOf(hovered.id) : undefined;
-  const target = drag?.kind === "insert" ? drag.parent : undefined;
+  const target = drag && drag.kind !== "value" ? drag.parent : undefined;
+  const dragged =
+    drag?.kind === "insert"
+      ? labelOfItem(drag.name)
+      : drag?.kind === "move"
+        ? layerById(getState(), drag.id)?.name
+        : undefined;
+  const reason = drag?.kind === "insert" ? drag.reason : undefined;
   const parent = useStudio((s) => (target ? layerById(s, target) : undefined));
   const container = target ? nodeOf(target) : undefined;
   const moving = drag?.kind === "move";
@@ -317,10 +326,13 @@ export function Overlay({ alt }: { alt: boolean }) {
             )
           )}
           {container && (
-            <div className="drop-target" style={place(rectOf(container))}>
+            <div
+              className="drop-target"
+              data-refused={!!reason}
+              style={place(rectOf(container))}
+            >
               <span className="name-tag">
-                {drag?.kind === "insert" ? drag.name + " → " : ""}
-                {parent?.name}
+                {reason ?? `${dragged} → ${parent?.name}`}
               </span>
             </div>
           )}

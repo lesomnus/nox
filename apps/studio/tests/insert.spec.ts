@@ -1,18 +1,18 @@
 import { expect, profile, test } from "./studio";
 
-const withButton = (at: "inner" | "root") => {
-  const snippet = '<Button type="button">Button</Button>';
-  return at === "inner"
-    ? profile.replace("</Text></Stack>", `</Text>${snippet}</Stack>`)
-    : profile.replace("  </Stack>;", `    ${snippet}\n  </Stack>;`);
-};
+const button = '<Button type="button">Button</Button>';
 
 test("a component dragged onto the canvas lands in the marked container", async ({
   studio,
   page,
 }) => {
   await page.getByRole("tab", { name: "Components" }).click();
-  await expect(studio.button("Insert LayerItem")).toBeDisabled();
+  await expect(studio.button("Insert Layer item")).toBeDisabled();
+  await expect(studio.button("Insert Layer item")).toHaveAttribute(
+    "title",
+    "LayerItem belongs directly inside Layer. Add that first.",
+  );
+  await studio.button("Insert Button").scrollIntoViewIfNeeded();
   const item = await studio.center(studio.button("Insert Button"));
   const target = (await studio.node(1).boundingBox())!;
   await page.mouse.move(item.x, item.y);
@@ -26,7 +26,9 @@ test("a component dragged onto the canvas lands in the marked container", async 
   expect(marked.y).toBeCloseTo(target.y, 0);
   expect(studio.read()).toBe(profile);
   await page.mouse.up();
-  await studio.saved(withButton("inner"));
+  await studio.saved(
+    profile.replace("</Text></Stack>", `</Text>${button}</Stack>`),
+  );
   await expect(page.locator(".drop-target")).toHaveCount(0);
   // The new element is selected.
   await page.getByRole("tab", { name: "Layers" }).click();
@@ -35,10 +37,7 @@ test("a component dragged onto the canvas lands in the marked container", async 
   await studio.saved(profile);
 });
 
-test("quick insert adds to the selected container", async ({
-  studio,
-  page,
-}) => {
+test("quick insert adds next to the selection", async ({ studio, page }) => {
   // Text cannot contain components, so its parent receives the new one.
   await studio.selectLayer(3);
   await page.keyboard.press("/");
@@ -47,9 +46,13 @@ test("quick insert adds to the selected container", async ({
   ).toBeVisible();
   await page.getByRole("combobox", { name: "Find a component" }).fill("action");
   await page.keyboard.press("Enter");
-  await studio.saved(withButton("root"));
+  const added = profile.replace(
+    "<Text>Designer</Text>",
+    '<Text>Designer</Text>\n    <Button type="button">Button</Button>',
+  );
+  await studio.saved(added);
   await expect(studio.layers()).toHaveCount(6);
-  await expect(studio.layers().last()).toHaveAttribute("aria-selected", "true");
+  await expect(studio.layers().nth(4)).toHaveAttribute("aria-selected", "true");
 });
 
 test("an anchored item can be added to a Layer and offset by dragging", async ({
@@ -70,4 +73,46 @@ export default function Card(){return <Layer height={200}><LayerItem anchor="bot
   await studio.saved(layered.replace("x={10} y={10}", "x={25} y={35}"));
   await page.keyboard.press("Control+z");
   await studio.saved(layered);
+  // An item may hang outside its Layer.
+  await page.mouse.move(badge.x, badge.y);
+  await page.mouse.down();
+  await page.mouse.move(badge.x + 14, badge.y, { steps: 5 });
+  await expect(studio.node(1)).toHaveCSS("right", "-4px");
+  await page.mouse.up();
+  await studio.saved(layered.replace("x={10}", "x={-4}"));
+});
+
+test.describe("a screen that is one button", () => {
+  test.use({
+    source: `import { Section, Text } from "@lesomnus/nox";
+export default () => <Section as="button"><Text>Open</Text></Section>;`,
+  });
+  test("refuses controls and names the reason", async ({ studio, page }) => {
+    await page.getByRole("tab", { name: "Components" }).click();
+    await expect(studio.button("Insert Switch")).toBeDisabled();
+    await expect(studio.button("Insert Row")).toBeEnabled();
+    await expect(studio.button("Insert Switch")).toHaveAttribute("title", /./);
+  });
+});
+
+test("a container refuses what does not belong in it", async ({
+  studio,
+  page,
+}) => {
+  studio.write(`import { Dialog, DialogBody, Layer, Stack, Text } from "@lesomnus/nox";
+export default () => <Stack gap={20}><Layer height={80}></Layer><Text>End</Text></Stack>;`);
+  await expect(studio.layers()).toHaveCount(3);
+  await page.getByRole("tab", { name: "Components" }).click();
+  const item = await studio.center(studio.button("Insert Layer item"));
+  const end = await studio.center(studio.node(2));
+  await page.mouse.move(item.x, item.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 6 });
+  await page.mouse.move(end.x + 1, end.y);
+  const tag = page.locator('.drop-target[data-refused="true"] .name-tag');
+  await expect(tag).toContainText("LayerItem");
+  const before = studio.read();
+  await page.mouse.up();
+  await expect(tag).toHaveCount(0);
+  expect(studio.read()).toBe(before);
 });

@@ -109,13 +109,18 @@ const inside = (r: Rect, p: { x: number; y: number }, slack = 0) =>
  * Screen elements under a point, outermost first. The screen is inert while
  * designing, so this tests bounds instead of asking the browser.
  */
-export function hitPath(client: { clientX: number; clientY: number }) {
+export function hitPath(
+  client: { clientX: number; clientY: number },
+  /** An element being dragged, which is always under the pointer. */
+  skip?: Element,
+) {
   const { art } = dom;
   if (!art) return [];
   const point = pointIn(client);
   let hit: HTMLElement | undefined;
   const reach = 3 / space().zoom;
   for (const node of art.querySelectorAll<HTMLElement>("[data-nox-node]")) {
+    if (skip?.contains(node)) continue;
     const r = rectOf(node);
     if (!r.width && !r.height) continue;
     const thin = Math.min(r.width, r.height) < 2 * reach;

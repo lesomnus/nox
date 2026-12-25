@@ -18,7 +18,7 @@
 }
 .palette-group > div {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
   gap: 6px;
 }
 .palette-item {
@@ -26,8 +26,8 @@
   justify-items: center;
   align-content: center;
   gap: 6px;
-  height: 60px;
-  padding: 0 2px;
+  height: 64px;
+  padding: 0 4px;
   border: 0;
   border-radius: 6px;
   background: var(--ui-shade-32);
@@ -35,13 +35,22 @@
   font: 11px/14px var(--ui-font-sans);
   cursor: grab;
 }
+.palette-item > span {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  line-height: 12px;
+}
 .palette-item .glyph {
   color: var(--studio-accent-text);
 }
-.palette-item:not(:disabled):hover {
+.palette-item[aria-disabled="false"]:hover {
   background: var(--ui-button-hover-background);
 }
-.palette-item:disabled {
+.palette-item[aria-disabled="true"] {
   opacity: 0.4;
   cursor: default;
 }
@@ -79,7 +88,14 @@
 .quick [role="option"][aria-selected="true"] {
   background: var(--ui-hover);
 }
+.quick [role="option"] > span {
+  flex: none;
+}
 .quick small {
   margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--ui-muted);
 }

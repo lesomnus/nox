@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { ScrollArea, useTheme } from "@lesomnus/nox";
 import { paletteForTheme } from "@lesomnus/nox/editor";
 import { select, useStudio } from "../state/store";
-import { lineAt, locateLayers } from "../state/source";
+import { lineAt } from "../state/source";
 import { highlightLines } from "./highlight";
 import { onShowCode } from "./reveal";
 import "./code.css";
@@ -16,12 +16,17 @@ export function CodePanel() {
   const viewport = useRef<HTMLDivElement>(null);
   const lines = useMemo(() => highlightLines(source), [source]);
   const ranges = useMemo(
-    () => locateLayers(source, model.layers),
+    () =>
+      model.layers.map(({ id, start, end }) => ({
+        id,
+        first: lineAt(source, start),
+        last: lineAt(source, end),
+      })),
     [source, model],
   );
-  const range = ranges.get(selected);
-  const first = range ? lineAt(source, range.start) : 0;
-  const last = range ? lineAt(source, range.end) : 0;
+  const range = ranges.find((r) => r.id === selected);
+  const first = range?.first ?? 0;
+  const last = range?.last ?? 0;
   const scrollTo = (line: number, force = false) => {
     const pane = viewport.current;
     const row = pane?.querySelector<HTMLElement>(`[data-line="${line}"]`);
@@ -42,13 +47,8 @@ export function CodePanel() {
   }, [first]);
   useEffect(() => onShowCode((line) => scrollTo(line, true)), []);
   /** The innermost element that covers a line. */
-  const layerAt = (line: number) => {
-    let found = "";
-    for (const [id, r] of ranges)
-      if (lineAt(source, r.start) <= line && lineAt(source, r.end) >= line)
-        found = id;
-    return found;
-  };
+  const layerAt = (line: number) =>
+    ranges.filter((r) => r.first <= line && r.last >= line).at(-1)?.id ?? "";
   const palette = paletteForTheme("muted", theme);
   return (
     <ScrollArea
