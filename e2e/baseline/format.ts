@@ -1,19 +1,14 @@
 import type { Item } from "./measure";
 
-export type Story = {
-  items: Item[];
-  /** Some text is in a font of the machine, so the boxes are not compared. */
-  anySize?: boolean;
-};
-export type Stories = Map<string, Story>;
-const anySizeNote = " (system font, sizes are not compared)";
+/** The elements of each story. */
+export type Stories = Map<string, Item[]>;
 
 /** One line per element, and every combination of styles only once at the top. */
 export function write(stories: Stories) {
   const names = new Map<string, string>();
   const body: string[] = [];
-  for (const [id, { items, anySize }] of stories) {
-    body.push("", `# ${id}${anySize ? anySizeNote : ""}`);
+  for (const [id, items] of stories) {
+    body.push("", `# ${id}`);
     for (const { depth, tag, box, style } of items) {
       if (!names.has(style)) names.set(style, `s${names.size}`);
       body.push(
@@ -35,7 +30,7 @@ export function read(text: string): Stories {
   );
   return new Map(
     sections.map((section) => {
-      const [title, ...lines] = section.trimEnd().split("\n");
+      const [id, ...lines] = section.trimEnd().split("\n");
       const items = lines.map((line): Item => {
         const [tag, ...rest] = line.trimStart().split(" ");
         return {
@@ -45,8 +40,7 @@ export function read(text: string): Stories {
           style: styles.get(rest[4])!,
         };
       });
-      const anySize = title.endsWith(anySizeNote);
-      return [title.replace(anySizeNote, ""), { items, anySize }];
+      return [id, items];
     }),
   );
 }
@@ -70,8 +64,8 @@ const declarations = (style: string) =>
 /** What is different, in words that name the story, the element and the property. */
 export function compare(before: Stories, now: Stories) {
   const problems: string[] = [];
-  for (const [id, { items: expected, anySize }] of before) {
-    const actual = now.get(id)?.items;
+  for (const [id, expected] of before) {
+    const actual = now.get(id);
     if (!actual) {
       problems.push(`${id}: the story is gone`);
       continue;
@@ -89,17 +83,13 @@ export function compare(before: Stories, now: Stories) {
     expected.forEach((item, i) => {
       const other = actual[i];
       const name = `${id}: ${item.tag} (element ${i})`;
-      if (
-        !anySize &&
-        item.box.some((n, k) => Math.abs(n - other.box[k]) > tolerance)
-      )
+      if (item.box.some((n, k) => Math.abs(n - other.box[k]) > tolerance))
         problems.push(`${name} was at ${item.box} and is at ${other.box}`);
       if (item.style === other.style) return;
       const [old, now] = [declarations(item.style), declarations(other.style)];
       for (const key of new Set([...old.keys(), ...now.keys()]))
         if (
           old.get(key) !== now.get(key) &&
-          !(anySize && key.startsWith("margin")) &&
           !sameMargin(key, old.get(key), now.get(key))
         )
           problems.push(

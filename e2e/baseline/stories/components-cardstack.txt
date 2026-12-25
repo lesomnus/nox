@@ -395,11 +395,11 @@ div 0 0 1280 720 s0
         textarea 15 615 1250 90 s16
 div 0 720 1280 0 s0
 
-# components-cardstack--primitive-items (system font, sizes are not compared)
+# components-cardstack--primitive-items
 div 0 0 1280 608 s0
   div 0 0 540 608 s1
     div 0 0 540 608 s71
-      button 219.5 571 101 21 s72
+      button 223.5 571 93 21 s72
 div 0 608 1280 0 s0
 div 110 507 320 56 s73
   div 110 491 320 80 s74

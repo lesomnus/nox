@@ -27,7 +27,7 @@ s25 margin-top: 14px; margin-bottom: 14px; color: rgb(237, 237, 237); font-famil
 s26 margin-bottom: 0px; color: rgb(237, 237, 237); font-family: monospace; font-size: 14px; line-height: 19.6px
 s27 padding-top: 6px; padding-right: 6px; padding-bottom: 6px; padding-left: 6px; outline: rgb(16, 16, 16) auto 1px; background-color: rgb(27, 27, 27); color: rgb(237, 237, 237); font-family: monospace; font-size: 14px; line-height: 19.6px
 
-# components-terminalworkbench--portable (system font, sizes are not compared)
+# components-terminalworkbench--portable
 div 0 0 1280 612 s0
   div 0 0 540 612 s1
     div 0 0 540 612 s2

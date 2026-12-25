@@ -9,17 +9,19 @@ import { basename, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import { compare, read, write, type Stories } from "./baseline/format";
 import {
-  hasSystemFont,
   measure,
+  onlySystemFont,
   openStory,
   steady,
+  systemFonts,
   themeValues,
+  withOnlySystemFont,
 } from "./baseline/measure";
 
 /*
  * Existing components look the same as in the commit that `baseline/commit.txt` names. The files
  * next to it have the box and the styles of every element of their stories. They hold no pixels,
- * so another machine gives the same result. `npm run baseline:record` writes them.
+ * and the browser sees no font of the machine, so another machine gives the same result. `npm run baseline:record` writes them.
  */
 const directory = resolve("e2e/baseline/stories");
 const recording = !!process.env.NOX_BASELINE;
@@ -41,6 +43,22 @@ const fileOf = (title: string) =>
 // Lets several workers and both shards of CI take part.
 test.describe.configure({ mode: "parallel" });
 
+test.use({
+  launchOptions: ({ launchOptions }, use) =>
+    use(withOnlySystemFont(launchOptions)),
+});
+
+test("the browser sees no font of the machine", async ({ page }) => {
+  await page.setContent(`
+    <input value="input"><textarea>textarea</textarea><select><option>select</select>
+    <button>button</button><code>code</code><p>plain, 한국어, 漢字, → ✓</p>
+    <p style="font-family: system-ui">system-ui</p>
+    <p style="font-family: sans-serif">sans-serif</p>
+    <p style="font-family: 'DejaVu Sans', 'Liberation Sans'">by name</p>
+  `);
+  expect(await systemFonts(page)).toEqual([onlySystemFont]);
+});
+
 test("every recorded component still has stories", () => {
   test.skip(recording);
   expect(titles, "Run npm run build-storybook first").not.toEqual([]);
@@ -60,8 +78,7 @@ for (const title of titles) {
     for (const id of ids) {
       if (before && !before.has(id)) continue;
       await openStory(page, id);
-      const items = await measure(page);
-      now.set(id, { items, anySize: recording && (await hasSystemFont(page)) });
+      now.set(id, await measure(page));
     }
     if (before) expect(compare(before, now)).toEqual([]);
     else {

@@ -79,6 +79,8 @@ npm run build-storybook
 npm run test:browser -- existing-components
 ```
 
+The browser of this test does not see the fonts of the machine. Form controls, `monospace` and characters that Geist lacks, such as Hangul, are in the font of `e2e/baseline/font` instead. It has a box of the same width for every character, so sizes are the same on every Linux machine. This works through Fontconfig, so run the test and record the baseline on Linux.
+
 A failure names the story, the element and the property. If the change is on purpose, commit it and record the baseline again. Review the diff together with the change:
 
 ```sh

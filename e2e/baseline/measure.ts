@@ -1,4 +1,21 @@
-import type { Page } from "@playwright/test";
+import { resolve } from "node:path";
+import type { LaunchOptions, Page } from "@playwright/test";
+
+/** The font that stands in for all fonts of the machine. `font/generate.py` makes it. */
+export const onlySystemFont = "Nox Baseline";
+
+/**
+ * Hides the fonts of the machine from the browser. Form controls, `monospace` and characters that
+ * the web fonts lack, such as Hangul, would have another size on each machine.
+ */
+export const withOnlySystemFont = (options: LaunchOptions): LaunchOptions => ({
+  ...options,
+  env: {
+    ...process.env,
+    ...options.env,
+    FONTCONFIG_FILE: resolve("e2e/baseline/font/fonts.conf"),
+  },
+});
 
 /** One element: how deep it is, its tag, its box and the styles that are not the usual ones. */
 export type Item = {
@@ -196,36 +213,26 @@ export const measure = (page: Page): Promise<Item[]> =>
     return items;
   }, properties);
 
-/**
- * Whether a character is not in the fonts of Nox, so that this machine chose another one. Its size
- * says nothing about the next machine.
- */
-export async function hasSystemFont(page: Page) {
+/** The fonts, other than web fonts, that the browser has used for the text of the page. */
+export async function systemFonts(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   try {
     await cdp.send("DOM.enable");
     await cdp.send("CSS.enable");
-    await page.evaluate(() => {
-      const texts = document.createTreeWalker(
-        document.body,
-        NodeFilter.SHOW_TEXT,
-      );
-      while (texts.nextNode())
-        if (texts.currentNode.textContent!.trim())
-          texts.currentNode.parentElement!.dataset.hasText = "";
-    });
     const { root } = await cdp.send("DOM.getDocument", { depth: 1 });
     const { nodeIds } = await cdp.send("DOM.querySelectorAll", {
       nodeId: root.nodeId,
-      selector: "[data-has-text]:not(.sb-wrapper *, style, script)",
+      selector: "body, body *",
     });
+    const names = new Set<string>();
     for (const nodeId of nodeIds) {
       const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", {
         nodeId,
       });
-      if (fonts.some((font) => !font.isCustomFont)) return true;
+      for (const { familyName, isCustomFont } of fonts)
+        if (!isCustomFont) names.add(familyName);
     }
-    return false;
+    return [...names];
   } finally {
     await cdp.detach();
   }
