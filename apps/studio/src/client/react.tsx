@@ -9,7 +9,7 @@ import {
 import type { Chat } from "./chat";
 import type { StudioClient } from "./client";
 import { applyOverlay, type StyleOf } from "./overlay";
-import { evaluated, type RunningScreen } from "./screen";
+import { evaluated, type RunningScreen, type ScreenHost } from "./screen";
 import type { EditSession } from "./session";
 
 export const useEditState = (edit: EditSession) =>
@@ -49,7 +49,7 @@ export function useOverlay(
 }
 
 type Props = {
-  edit: EditSession;
+  edit: ScreenHost;
   screen: RunningScreen;
   /** The element around this one, which contains nothing else. */
   root: RefObject<HTMLElement | null>;

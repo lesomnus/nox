@@ -394,6 +394,21 @@ export class EditSession {
     return known?.diagnostics.length ? undefined : known?.model;
   }
 
+  /**
+   * What `state.overlay` will be once the screen shows this revision. Whoever renders the screen
+   * elsewhere can have it in advance.
+   */
+  overlayAt(revision: string) {
+    const place = this.versions.indexOf(revision, this.reachedVersion);
+    return this.draw(
+      this.pending.filter(
+        ({ result, place: own }) =>
+          !result || (result !== revision && place < own!),
+      ),
+      revision,
+    );
+  }
+
   layer(id: string): Layer | undefined {
     return this.state.model.layers.find((l) => l.id === id);
   }
@@ -796,9 +811,8 @@ export class EditSession {
     });
   }
 
-  private overlay(revision: string) {
-    const shown = this.rendered ?? revision;
-    return this.pending.flatMap(({ base, commands }) => {
+  private draw(pending: Pending[], shown: string) {
+    return pending.flatMap(({ base, commands }) => {
       // An unknown revision may contain the edit already, because the screen can be faster than
       // the answer. Moving a node twice would be wrong, while setting a value twice is not.
       const names =
@@ -887,7 +901,7 @@ export class EditSession {
       ],
       conflict: this.conflict,
       error: this.error,
-      overlay: this.overlay(shown.revision),
+      overlay: this.draw(this.pending, this.rendered ?? shown.revision),
     };
   }
 

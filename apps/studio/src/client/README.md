@@ -118,7 +118,7 @@ List `aiTasks(state)`. `task.by.label` is the agent and `task.summary` the reque
 - `commitTask` also allows the code to run, since saved code runs. With `task.execution === "denied"` it fails; offer `approveExecution` or `discardTask`.
 - With `state.policy.execution === "never"`, hide “Run it” and say that the code runs only after saving.
 - **Changes:** `task.changes` has one entry per file. `describeChanges(change)` returns lines such as “Added ProfileCard.toggleFollow”. For a diff, `readTask(client, task.id)` returns `files` with `baseSource` and `source`.
-- **Say what allowing means.** The code runs in this page with everything the page can do. The checks tell what changed, not what it does.
+- **Say what allowing means.** The code runs in the frames with the screen. It cannot reach the edit server, but it can use the network and read the files that Vite serves. The checks tell what changed, not what it does.
 
 ### Agents that run elsewhere
 

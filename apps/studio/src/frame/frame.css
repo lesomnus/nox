@@ -1,0 +1,16 @@
+/* What an empty page looks like. The app's own rules win. */
+:where(html) {
+  /* The frame grows with the page. A scrollbar in between would change its width. */
+  scrollbar-width: none;
+}
+:where(body) {
+  margin: 0;
+  background: var(--ui-shade-16);
+  color: var(--ui-shade-237);
+  font-size: 14px;
+  line-height: 1.45;
+}
+:where(#root) {
+  display: flow-root;
+  min-height: 80px;
+}

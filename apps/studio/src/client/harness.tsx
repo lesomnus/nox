@@ -1,7 +1,8 @@
 // The smallest page that uses the client library. `tests/server-sync.spec.ts` drives it.
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { connectStudio, keepFresh } from "./browser";
+import { connectStudio } from "./browser";
+import { keepFresh } from "./fresh";
 import { ScreenBoundary, useEditState, useOverlay } from "./react";
 import { followScreen, type Follower, type RunningScreen } from "./screen";
 
