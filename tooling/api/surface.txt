@@ -1,0 +1,3658 @@
+# The public API of @lesomnus/nox, written by `npm run api:update`
+
+files: ./styles.css ./catalog.json
+
+## .
+
+component ActionError(ActionErrorProps)
+  default highlightTrigger = true
+  default pending = false
+  default placement = "top-start"
+  default showRetry = false
+type ActionErrorProps
+  anchor?: HTMLElement | null
+  highlightTrigger?: boolean
+  onDismiss?: () => void
+  onRetry?: () => void
+  pending?: boolean
+  placement?: PopoverPosition
+  retryLabel?: string
+  showRetry?: boolean
+  title?: ReactNode
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes without role
+  ...RefAttributes
+component ActionMenu
+  awaitAction?: boolean
+  disabled?: boolean
+  disabledReason?: string
+  footer?: ReactNode
+  gap?: number | ((trigger: HTMLButtonElement) => number)
+  groups?: ActionMenuGroup[]
+  header?: ReactNode
+  items?: ActionMenuItem[]
+  label: string
+  motion?: ActionMenuMotion
+  onOpenChange?: (open: boolean) => void
+  open?: boolean
+  placement?: "above" | "below" | "right"
+  position?: (trigger: DOMRect) => { left: number; top: number; }
+  scrollbarOffset?: number
+  status?: string
+  triggerClassName?: string
+  triggerContent?: ReactNode
+  default awaitAction = false
+  default disabled = false
+  default gap = 4
+  default items = []
+  default motion = true
+  default placement = "below"
+  default triggerClassName = ""
+type ActionMenuGroup
+  items: ActionMenuItem[]
+  label: string
+  layout?: "column" | "row"
+type ActionMenuItem
+  checked?: boolean
+  className?: string
+  danger?: boolean
+  disabled?: boolean
+  icon?: ReactNode
+  label: string
+  run: (trigger: HTMLButtonElement) => unknown
+  shortcut?: string | readonly string[]
+type ActionMenuMotion = boolean | `from-${MenuMotionDirection}` | { from: MenuMotionDirection; effect: "slide" | "reveal"; }
+component ActivityDots(ActivityDotsProps)
+  default dotClassName = ""
+  default seed = 0
+type ActivityDotsProps
+  dotClassName?: string
+  palette?: readonly string[]
+  seed?: number
+  step?: number
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...RefAttributes
+  ...SVGAttributes
+component ActivityHeatmap(ActivityHeatmapProps<T>)
+  default loading = false
+  default placeholder = false
+type ActivityHeatmapDay
+  date: string
+  disabled?: boolean
+  label?: string
+  level: number
+type ActivityHeatmapProps<T extends ActivityHeatmapDay>
+  days: readonly T[]
+  legend?: ReactNode
+  legendLabel?: string
+  loading?: boolean
+  moreLabel?: ReactNode
+  onSelect?: (day: T) => void
+  onWeeksChange?: (weeks: number) => void
+  period?: ReactNode
+  placeholder?: boolean
+  selectedDate?: string
+  title?: ReactNode
+  weekdays?: readonly ReactNode[]
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
+component AnchoredMenu
+  anchor: HTMLElement
+  autoFocus?: boolean
+  children: ReactNode
+  className?: string
+  close: (restoreFocus?: boolean) => void
+  footer?: ReactNode
+  gap?: number | ((anchor: HTMLElement) => number)
+  header?: ReactNode
+  id: string
+  label: string
+  placement?: "vertical" | "right" | "overlay"
+  role?: "menu" | "dialog"
+  default autoFocus = true
+  default placement = "vertical"
+  default role = "menu"
+component AnimatedCompactNumber(AnimatedCompactNumberProps)
+  default animate = true
+type AnimatedCompactNumberProps
+  animate?: boolean
+  animateInitial?: boolean
+  characterDelay?: TextCharacterDelay
+  characterJitter?: number
+  className?: string
+  direction?: TextDirection
+  duration?: number
+  flipCharacters?: string
+  flipEasing?: TextFlipEasing
+  label?: string
+  maxFlipSteps?: number
+  maxSlideSteps?: number
+  motion?: TextMotion
+  muted?: boolean
+  shouldAnimate?: (element: HTMLElement) => boolean
+  spatialDelay?: boolean
+  value: number
+  | { baseUnit?: never; digits?: number; mode: "integer" }
+  | { baseUnit?: string; digits?: never; mode?: "compact" }
+component AnimatedDurationDisplay(AnimatedDurationDisplayProps)
+  default animate = true
+type AnimatedDurationDisplayProps
+  animate?: boolean
+  animateInitial?: boolean
+  characterDelay?: TextCharacterDelay
+  characterJitter?: number
+  direction?: TextDirection
+  duration?: number
+  durationMs?: number
+  flipCharacters?: string
+  flipEasing?: TextFlipEasing
+  label?: string
+  maxFlipSteps?: number
+  maxSlideSteps?: number
+  motion?: TextMotion
+  rounding?: "floor" | "ceil"
+  shouldAnimate?: (element: HTMLElement) => boolean
+  spatialDelay?: boolean
+component AnimatedText(AnimatedTextProps)
+  default animateInitial = false
+  default characterDelay = 0
+  default direction = "auto"
+  default duration = 360
+  default flipEasing = "ease-in-out"
+  default maxFlipSteps = 1
+  default maxSlideSteps = 1
+  default motion = "slide"
+type AnimatedTextProps
+  animateInitial?: boolean
+  characterClassName?: (character: string, index: number, text: string) => string | undefined
+  characterColor?: (character: string, index: number, text: string) => CSSProperties["color"]
+  characterDelay?: TextCharacterDelay
+  comparisonValue?: number
+  direction?: TextDirection
+  duration?: number
+  flipCharacters?: string
+  flipEasing?: TextFlipEasing
+  initialValue?: string
+  maxFlipSteps?: number
+  maxSlideSteps?: number
+  motion?: TextMotion
+  placeholderColor?: CSSProperties["color"]
+  shouldAnimate?: (element: HTMLElement) => boolean
+  value: string | number
+  ...AriaAttributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+component AppShell(AppShellProps)
+type AppShellProps
+  navigation?: ReactNode
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component AspectRatio(AspectRatioProps)
+type AspectRatioProps
+  alignSelf?: SelfAlignment
+  background?: ColorValue
+  basis?: Spacing
+  border?: ColorValue
+  color?: ColorValue
+  grow?: number
+  height?: Size
+  justifySelf?: Exclude<SelfAlignment, "baseline">
+  maxHeight?: CSSProperties["maxHeight"]
+  maxWidth?: CSSProperties["maxWidth"]
+  minHeight?: CSSProperties["minHeight"]
+  minWidth?: CSSProperties["minWidth"]
+  overflow?: CSSProperties["overflow"]
+  padding?: Spacing
+  paddingBottom?: Spacing
+  paddingLeft?: Spacing
+  paddingRight?: Spacing
+  paddingTop?: Spacing
+  paddingX?: Spacing
+  paddingY?: Spacing
+  radius?: RadiusValue
+  ratio: NonNullable<CSSProperties["aspectRatio"]>
+  shrink?: number
+  width?: Size
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type AsyncActionState<Args extends unknown[]>
+  error: Error | undefined
+  pending: boolean
+  reset: () => void
+  run: (...args: Args) => Promise<boolean>
+component AudioWaveform
+  active: boolean
+  className?: string
+  readLevel: () => number
+  variant?: "centered" | "upward"
+  default variant = "centered"
+component AuroraGlow(AuroraGlowProps)
+  default active = true
+  default paused = false
+  default speed = 1
+type AuroraGlowProps
+  active?: boolean
+  palette?: AuroraPalette
+  paused?: boolean
+  seed?: number
+  speed?: number
+  strength?: number
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
+type AuroraPalette = readonly [ string, string, string ]
+const BRAND_COLOR: "#d9ff30"
+component BadgedIcon(BadgedIconProps)
+  default badgeClassName = ""
+  default position = "top-right"
+  default shape = "ellipse"
+type BadgedIconProps
+  badge?: ReactNode
+  badgeClassName?: string
+  badgeStyle?: CSSProperties
+  children: ReactNode
+  gap?: number
+  position?: "top-right" | "top-left" | "bottom-right" | "bottom-left"
+  radius?: number
+  shape?: "ellipse" | "rounded-rectangle"
+  ...AriaAttributes
+  ...DOMAttributes
+  ...HTMLAttributes
+type Below<T>
+  width: number
+type BelowRules<T> = Below<T> | readonly Below<T>[]
+component BorderTrailButton(BorderTrailButtonProps)
+  default active = true
+  default segments = 3
+  default sheen = false
+  default type = "button"
+type BorderTrailButtonProps
+  active?: boolean
+  colors?: readonly string[]
+  duration?: number
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  loading?: boolean
+  minLoadingDuration?: number
+  pressTarget?: string
+  progress?: BorderTrailProgress
+  ref?: Ref<HTMLButtonElement>
+  rowAware?: boolean
+  segmentLength?: number
+  segments?: number | readonly BorderTrailSegment[]
+  sheen?: boolean | BorderTrailSheen
+  variant?: "default" | "solid" | "outline" | "toolbar"
+  ...AriaAttributes
+  ...ButtonHTMLAttributes
+  ...DOMAttributes
+  ...HTMLAttributes
+type BorderTrailProgress
+  maxLength?: number
+  perSegment: number
+  value: number
+type BorderTrailSegment
+  color?: string
+  duration?: number
+  length?: number
+  offset?: number
+type BorderTrailSheen
+  color?: string
+  duration?: number
+  length?: number
+  strength?: number
+component Box(BoxProps)
+type BoxProps
+  alignSelf?: SelfAlignment
+  background?: ColorValue
+  basis?: Spacing
+  border?: ColorValue
+  color?: ColorValue
+  grow?: number
+  height?: Size
+  justifySelf?: Exclude<SelfAlignment, "baseline">
+  maxHeight?: CSSProperties["maxHeight"]
+  maxWidth?: CSSProperties["maxWidth"]
+  minHeight?: CSSProperties["minHeight"]
+  minWidth?: CSSProperties["minWidth"]
+  overflow?: CSSProperties["overflow"]
+  padding?: Spacing
+  paddingBottom?: Spacing
+  paddingLeft?: Spacing
+  paddingRight?: Spacing
+  paddingTop?: Spacing
+  paddingX?: Spacing
+  paddingY?: Spacing
+  radius?: RadiusValue
+  shrink?: number
+  width?: Size
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component Button(ButtonProps)
+  default effect = "sparkle"
+  default loading = false
+  default minLoadingDuration = 150
+  default variant = "default"
+component ButtonAnchor
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  pressTarget?: string
+  rowAware?: boolean
+  variant?: "default" | "solid" | "outline" | "toolbar"
+  ...AnchorHTMLAttributes
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type ButtonAnchorProps
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  pressTarget?: string
+  rowAware?: boolean
+  variant?: "default" | "solid" | "outline" | "toolbar"
+  ...AnchorHTMLAttributes
+  ...AriaAttributes
+  ...DOMAttributes
+  ...HTMLAttributes
+component ButtonContent
+  children: ReactNode
+  pressTarget?: string
+type ButtonEffectOptions
+  centerMotion?: InkSparkleCenterMotion
+  color?: readonly [ number, number, number, number ]
+  duration?: number
+  seed?: number
+  sparkleColor?: readonly [ number, number, number, number ]
+type ButtonProps
+  decoration?: ReactNode
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  loading?: boolean
+  minLoadingDuration?: number
+  pressTarget?: string
+  ref?: Ref<HTMLButtonElement>
+  rowAware?: boolean
+  variant?: "default" | "solid" | "outline" | "toolbar"
+  ...AriaAttributes
+  ...ButtonHTMLAttributes
+  ...DOMAttributes
+  ...HTMLAttributes
+component Calendar(CalendarProps)
+type CalendarActionProps
+  decoration?: ReactNode
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  loading?: boolean
+  minLoadingDuration?: number
+  pressTarget?: string
+  ref?: Ref<HTMLButtonElement>
+  rowAware?: boolean
+  variant?: "default" | "solid" | "outline" | "toolbar"
+  ...AriaAttributes
+  ...ButtonHTMLAttributes
+  ...DOMAttributes
+  ...HTMLAttributes
+component CalendarClear(CalendarActionProps)
+type CalendarDateInfo
+  className?: string
+  description?: string
+  disabled?: boolean
+  label?: string
+  marker?: ReactNode
+  style?: CSSProperties
+component CalendarDetails(CalendarDetailsProps)
+type CalendarDetailsProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
+component CalendarDone(CalendarActionProps)
+component CalendarFooter
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type CalendarFooterProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component CalendarGrid(CalendarGridProps)
+type CalendarGridProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
+component CalendarHeader
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type CalendarHeaderProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component CalendarMonth
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type CalendarMonthProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type CalendarNavigationProps
+  decoration?: ReactNode
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  loading?: boolean
+  minLoadingDuration?: number
+  pressTarget?: string
+  ref?: Ref<HTMLButtonElement>
+  rowAware?: boolean
+  variant?: "default" | "solid" | "outline" | "toolbar"
+  ...AriaAttributes
+  ...ButtonHTMLAttributes
+  ...DOMAttributes
+  ...HTMLAttributes
+component CalendarNextMonth(CalendarNavigationProps)
+component CalendarPreviousMonth(CalendarNavigationProps)
+type CalendarProps
+  clearable?: boolean
+  defaultMonth?: string
+  disabled?: boolean
+  form?: string
+  getDateInfo?: (date: string) => CalendarDateInfo | null | undefined
+  isDateDisabled?: (value: string) => boolean
+  label: string
+  locale?: string
+  max?: string
+  min?: string
+  name?: string
+  onClear?: () => void
+  onDone?: () => void
+  onSelect?: (selection: DatePickerSelection) => void
+  readOnly?: boolean
+  weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+  | { defaultValue?: DatePickerRange | null; getSelectionDates?: DatePickerSelectionResolver; mode: "range"; onChange?: (value: DatePickerRange | null) => unknown; value?: DatePickerRange | null }
+  | { defaultValue?: readonly string[]; getSelectionDates?: DatePickerSelectionResolver; mode: "multiple"; onChange?: (value: string[]) => unknown; value?: readonly string[] }
+  | { defaultValue?: string | null; getSelectionDates?: never; mode?: "single"; onChange?: (value: string | null) => unknown; value?: string | null }
+component CalendarRoot(CalendarRootProps)
+type CalendarRootProps
+  clearable?: boolean
+  defaultMonth?: string
+  disabled?: boolean
+  form?: string
+  getDateInfo?: (date: string) => CalendarDateInfo | null | undefined
+  isDateDisabled?: (value: string) => boolean
+  label: string
+  locale?: string
+  max?: string
+  min?: string
+  name?: string
+  onClear?: () => void
+  onDone?: () => void
+  onSelect?: (selection: DatePickerSelection) => void
+  readOnly?: boolean
+  weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+  | { defaultValue?: DatePickerRange | null; getSelectionDates?: DatePickerSelectionResolver; mode: "range"; onChange?: (value: DatePickerRange | null) => unknown; value?: DatePickerRange | null }
+  | { defaultValue?: readonly string[]; getSelectionDates?: DatePickerSelectionResolver; mode: "multiple"; onChange?: (value: string[]) => unknown; value?: readonly string[] }
+  | { defaultValue?: string | null; getSelectionDates?: never; mode?: "single"; onChange?: (value: string | null) => unknown; value?: string | null }
+component CalendarStatus(CalendarStatusProps)
+type CalendarStatusProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
+component CalendarToday(CalendarActionProps)
+component Card(CardProps)
+  default fill = false
+component CardActions
+  children: ReactNode
+type CardProps
+  bodyPadding?: CSSProperties["padding"]
+  bodyTabIndex?: number
+  close?: () => void
+  closeDisabled?: boolean
+  closeLabel?: string
+  fill?: boolean
+  footer?: ReactNode
+  headerCenter?: ReactNode
+  hideHeading?: boolean
+  ref?: Ref<HTMLElement>
+  revealFrom?: MenuMotionDirection
+  title: string
+  ...AriaAttributes
+  ...DOMAttributes
+  ...HTMLAttributes
+component CardStack(CardStackProps<T>)
+  default classNames = {}
+  default scrollbarLabel = "Card content"
+  default visibleCount = 3
+type CardStackItemState
+  active: boolean
+  depth: number
+  exiting: boolean
+type CardStackProps<T>
+  anchor: HTMLElement | null
+  classNames?: Partial<Record<CardStackSlot, string>>
+  container?: HTMLElement | null
+  exitTarget?: HTMLElement | null
+  getItemProps?: (item: T, state: CardStackItemState) => HTMLAttributes<HTMLDivElement>
+  getKey: (item: T) => string
+  items: readonly T[]
+  occlusionBoundary?: HTMLElement | null
+  open: boolean
+  ref?: Ref<HTMLDivElement>
+  renderItem: (item: T, state: CardStackItemState) => ReactNode
+  scrollbarLabel?: string
+  visibleCount?: number
+  ...AriaAttributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+type CardStackSlot = "card" | "front" | "back" | "exiting" | "scroll" | "viewport"
+component Checkbox(CheckboxProps)
+  default indeterminate = false
+component CheckboxIndicator(CheckboxIndicatorProps)
+  default checked = false
+  default indeterminate = false
+type CheckboxIndicatorProps
+  checked?: boolean
+  className?: string
+  indeterminate?: boolean
+component CheckboxMenu(CheckboxMenuProps)
+type CheckboxMenuOption
+  disabled?: boolean
+  icon?: ReactNode
+  label: string
+  value: string
+type CheckboxMenuProps
+  allLabel: string
+  choose: (value: string[]) => void
+  disabled?: boolean
+  label: string
+  menuClassName?: string
+  options: readonly ChoiceMenuOption[]
+  triggerClassName?: string
+  triggerContent?: ReactNode
+  value: readonly string[]
+type CheckboxProps
+  indeterminate?: boolean
+  ref?: Ref<HTMLInputElement>
+  ...AriaAttributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...InputHTMLAttributes without type
+type ChoiceMenuOption
+  disabled?: boolean
+  icon?: ReactNode
+  label: string
+  value: string
+component ColorPicker(ColorPickerProps)
+component ColorPickerArea(ColorPickerAreaProps)
+type ColorPickerAreaProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
+component ColorPickerHue(ColorPickerHueProps)
+type ColorPickerHueProps
+  orientation?: "horizontal" | "vertical"
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes without defaultValue
+  ...InputHTMLAttributes without form, max, min, name, step, type, value
+  ...RefAttributes
+type ColorPickerLabels
+  alpha: string
+  area: string
+  brightness: string
+  hue: string
+  instructions: string
+  saturation: string
+component ColorPickerOpacity(ColorPickerOpacityProps)
+type ColorPickerOpacityProps
+  orientation?: "horizontal" | "vertical"
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes without defaultValue
+  ...InputHTMLAttributes without form, max, min, name, step, type, value
+  ...RefAttributes
+type ColorPickerProps
+  defaultValue?: RgbColor
+  label: string
+  labels?: Partial<ColorPickerLabels>
+  onChange?: (value: RgbaColor) => void
+  readOnly?: boolean
+  value?: RgbColor
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...FieldsetHTMLAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component ColorPickerRoot(ColorPickerRootProps)
+  default defaultValue = black
+  default disabled = false
+  default readOnly = false
+type ColorPickerRootProps
+  defaultValue?: RgbColor
+  label: string
+  labels?: Partial<ColorPickerLabels>
+  onChange?: (value: RgbaColor) => void
+  readOnly?: boolean
+  value?: RgbColor
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...FieldsetHTMLAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type ColorPickerSliderProps
+  orientation?: "horizontal" | "vertical"
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes without defaultValue
+  ...InputHTMLAttributes without form, max, min, name, step, type, value
+  ...RefAttributes
+type ColorValue = ThemeToken<"color"> | Css
+component CompactNumber(CompactNumberProps)
+type CompactNumberProps
+  animateInitial?: boolean
+  characterDelay?: TextCharacterDelay
+  className?: string
+  direction?: TextDirection
+  duration?: number
+  flipCharacters?: string
+  flipEasing?: TextFlipEasing
+  label?: string
+  maxFlipSteps?: number
+  maxSlideSteps?: number
+  motion?: TextMotion
+  muted?: boolean
+  shouldAnimate?: (element: HTMLElement) => boolean
+  value: number
+  | { baseUnit?: never; digits?: number; mode: "integer" }
+  | { baseUnit?: string; digits?: never; mode?: "compact" }
+component ConfirmButton
+  confirmationLabel: string
+  decoration?: ReactNode
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  loading?: boolean
+  minLoadingDuration?: number
+  onConfirm: NonNullable<ComponentProps<typeof Button>["onClick"]>
+  pressTarget?: string
+  ref?: Ref<HTMLButtonElement>
+  rowAware?: boolean
+  variant?: "default" | "solid" | "outline" | "toolbar"
+  ...AriaAttributes
+  ...ButtonHTMLAttributes
+  ...DOMAttributes without onClick
+  ...HTMLAttributes
+component Container(ContainerProps)
+  default maxWidth = "var(--ui-section-layout-max-width)"
+type ContainerProps
+  alignSelf?: SelfAlignment
+  background?: ColorValue
+  basis?: Spacing
+  border?: ColorValue
+  color?: ColorValue
+  grow?: number
+  gutter?: Spacing
+  height?: Size
+  justifySelf?: Exclude<SelfAlignment, "baseline">
+  maxHeight?: CSSProperties["maxHeight"]
+  maxWidth?: number | string
+  minHeight?: CSSProperties["minHeight"]
+  minWidth?: CSSProperties["minWidth"]
+  overflow?: CSSProperties["overflow"]
+  padding?: Spacing
+  paddingBottom?: Spacing
+  paddingLeft?: Spacing
+  paddingRight?: Spacing
+  paddingTop?: Spacing
+  paddingX?: Spacing
+  paddingY?: Spacing
+  radius?: RadiusValue
+  shrink?: number
+  width?: Size
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component CopyButton(CopyButtonProps)
+  default containerClassName = ""
+  default variant = "toolbar"
+type CopyButtonProps
+  containerClassName?: string
+  decoration?: ReactNode
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  label?: string
+  loading?: boolean
+  minLoadingDuration?: number
+  onCopied?: () => void
+  onCopyError?: (error: unknown) => void
+  ref?: Ref<HTMLButtonElement>
+  rowAware?: boolean
+  value: string
+  variant?: "default" | "solid" | "outline" | "toolbar"
+  ...AriaAttributes
+  ...ButtonHTMLAttributes
+  ...DOMAttributes without children, onClick
+  ...HTMLAttributes
+const DEFAULT_THEME_STORAGE_KEY: "nox.theme"
+component DatePicker(DatePickerProps)
+type DatePickerDateInfo
+  className?: string
+  description?: string
+  disabled?: boolean
+  label?: string
+  marker?: ReactNode
+  style?: CSSProperties
+type DatePickerMode = "single" | "multiple" | "range"
+type DatePickerProps
+  awaitAction?: boolean
+  clearable?: boolean
+  closeOnSelect?: boolean
+  decoration?: ReactNode
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  formatDate?: (value: string) => string
+  getDateInfo?: (date: string) => DatePickerDateInfo | null | undefined
+  isDateDisabled?: (value: string) => boolean
+  label: string
+  loading?: boolean
+  locale?: string
+  max?: string
+  min?: string
+  minLoadingDuration?: number
+  name?: string
+  placeholder?: string
+  pressTarget?: string
+  readOnly?: boolean
+  ref?: Ref<HTMLButtonElement>
+  rowAware?: boolean
+  variant?: "default" | "solid" | "outline" | "toolbar"
+  weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6
+  ...AriaAttributes
+  ...ButtonHTMLAttributes without type
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  | { defaultValue?: DatePickerRange | null; getSelectionDates?: DatePickerSelectionResolver; mode: "range"; onChange?: (value: DatePickerRange | null) => unknown; value?: DatePickerRange | null }
+  | { defaultValue?: readonly string[]; getSelectionDates?: DatePickerSelectionResolver; mode: "multiple"; onChange?: (value: string[]) => unknown; value?: readonly string[] }
+  | { defaultValue?: string | null; getSelectionDates?: never; mode?: "single"; onChange?: (value: string | null) => unknown; value?: string | null }
+type DatePickerRange
+  end: string | null
+  start: string
+type DatePickerSelection
+  | { mode: "multiple"; value: readonly string[] }
+  | { mode: "range"; value: DatePickerRange | null }
+  | { mode: "single"; value: string | null }
+type DatePickerSelectionContext
+  weekStartsOn: 0 | 1 | 2 | 3 | 4 | 5 | 6
+  | { mode: "multiple"; value: readonly string[] }
+  | { mode: "range"; value: DatePickerRange | null }
+  | { mode: "single"; value: string | null }
+type DatePickerSelectionResolver = (date: string, context: DatePickerSelectionContext) => readonly string[] | null
+component DateTime(DateTimeProps)
+  default motion = "none"
+  default showOffset = true
+type DateTimeProps
+  animateInitial?: boolean
+  characterDelay?: TextCharacterDelay
+  direction?: TextDirection
+  duration?: number
+  empty?: ReactNode
+  flipCharacters?: string
+  flipEasing?: TextFlipEasing
+  maxFlipSteps?: number
+  maxSlideSteps?: number
+  motion?: TextMotion
+  shouldAnimate?: (element: HTMLElement) => boolean
+  showOffset?: boolean
+  value?: Date | number | string | null
+  ...AriaAttributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+component DescriptionList(DescriptionListProps)
+  default columns = 2
+  default empty = "—"
+component DescriptionListAnnotation
+  error?: boolean
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+  default error = false
+component DescriptionListDetails
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type DescriptionListDetailsProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type DescriptionListProps
+  columns?: 1 | 2 | 3 | readonly number[]
+  density?: "default" | "compact"
+  empty?: ReactNode
+  rows: readonly DescriptionListRow[]
+  variant?: "default" | "controls"
+  ...AriaAttributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+component DescriptionListRoot(DescriptionListRootProps)
+  default columns = 2
+  default density = "default"
+  default variant = "default"
+type DescriptionListRootProps
+  columns?: 1 | 2 | 3 | readonly number[]
+  density?: "default" | "compact"
+  variant?: "default" | "controls"
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component DescriptionListRow(DescriptionListRowProps)
+type DescriptionListRow
+  description?: string
+  fullWidth?: boolean
+  id?: string
+  label: string
+  labelDetail?: ReactNode
+  value?: ReactNode
+type DescriptionListRowProps
+  fullWidth?: boolean
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component DescriptionListTerm
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type DescriptionListTermProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component DetailPage
+  scrollbarLabel?: string
+  toolbar?: ReactNode
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component Dialog(DialogProps)
+  default anchored = false
+  default dismissible = true
+  default frame = true
+component DialogBody
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component DialogDescription
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component DialogFooter
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component DialogHeader
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type DialogProps
+  anchored?: boolean
+  decoration?: ReactNode
+  dismissible?: boolean
+  frame?: boolean
+  initialFocus?: RefObject<HTMLElement | null>
+  onClose: () => void
+  onClosed?: () => void
+  open: boolean
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...DialogHTMLAttributes
+  ...HTMLAttributes without title
+  ...RefAttributes
+component DialogReveal
+  contentClassName?: string
+  from?: MenuMotionDirection
+  ...AriaAttributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  default from = "right"
+component DialogSurface
+  anchored?: boolean
+  children: ReactNode
+  closing?: boolean
+  motion?: "default" | "from-right"
+  ref?: Ref<HTMLDivElement>
+  default anchored = false
+  default closing = false
+  default motion = "default"
+component DialogTitle
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component DialogTrigger
+  adjacent?: boolean
+  origin?: DialogTriggerOrigin
+  relativeTo?: RefObject<HTMLElement | null>
+  default adjacent = false
+type DialogTriggerOrigin
+  bounds: DOMRect
+  content: HTMLElement
+  element: HTMLElement
+component Divider(DividerProps)
+  default decorative = false
+  default vertical = false
+type DividerProps
+  color?: ColorValue
+  decorative?: boolean
+  vertical?: boolean
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
+component Drawer(DrawerProps)
+  default align = "center"
+  default classNames = {}
+  default dismissible = true
+  default modal = true
+  default presentation = "drawer"
+  default restoreFocus = true
+  default side = "right"
+type DrawerPanel
+  children: ReactNode
+  height?: CSSProperties["height"]
+  id: string
+  width?: CSSProperties["width"]
+type DrawerPresentation = "drawer" | "page-sheet"
+type DrawerProps
+  activePanel?: string
+  align?: "start" | "center" | "end"
+  classNames?: Partial<Record<"frame" | "backdrop", string>>
+  container?: HTMLElement | null
+  dismissible?: boolean
+  height?: CSSProperties["height"]
+  initialFocus?: RefObject<HTMLElement | null>
+  inset?: number | string
+  modal?: boolean
+  onClose: () => void
+  onClosed?: () => void
+  open: boolean
+  panels?: readonly DrawerPanel[]
+  presentation?: DrawerPresentation
+  restoreFocus?: boolean
+  side?: DrawerSide
+  width?: CSSProperties["width"]
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...DialogHTMLAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type DrawerSide = "left" | "right" | "top" | "bottom"
+component DurationDisplay(DurationDisplayProps)
+  default motion = "none"
+  default rounding = "floor"
+type DurationDisplayProps
+  animateInitial?: boolean
+  characterDelay?: TextCharacterDelay
+  direction?: TextDirection
+  duration?: number
+  durationMs?: number
+  flipCharacters?: string
+  flipEasing?: TextFlipEasing
+  label?: string
+  maxFlipSteps?: number
+  maxSlideSteps?: number
+  motion?: TextMotion
+  rounding?: "floor" | "ceil"
+  shouldAnimate?: (element: HTMLElement) => boolean
+component EditableValue
+  display?: (value: string) => ReactNode
+  formatError?: (error: unknown) => string
+  label: string
+  monospace?: boolean
+  save: (value: string) => Promise<void>
+  validate?: (value: string) => string | undefined
+  value: string
+  default monospace = false
+component ElapsedTime(ElapsedTimeProps)
+  default motion = "none"
+type ElapsedTimeProps
+  animateInitial?: boolean
+  characterDelay?: TextCharacterDelay
+  direction?: TextDirection
+  duration?: number
+  durationMs?: number
+  flipCharacters?: string
+  flipEasing?: TextFlipEasing
+  label: string
+  maxFlipSteps?: number
+  maxSlideSteps?: number
+  motion?: TextMotion
+  shouldAnimate?: (element: HTMLElement) => boolean
+  startedAt?: number
+component FieldLabel(FieldLabelProps)
+  default helpPlacement = "top-start"
+type FieldLabelProps
+  description?: string
+  helpPlacement?: PopoverPosition
+  label: string
+component FileChip(FileChipProps)
+  default as = "span"
+  default loading = false
+  default pixelLayout = false
+  default textLayout = false
+  default textPrefix = FILE_CHIP_PREFIX
+type FileChipProps
+  children: ReactNode
+  leading?: ReactNode
+  loading?: boolean
+  pixelLayout?: boolean
+  textLayout?: boolean
+  textPrefix?: string
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+  | { as: "a"; ...AnchorHTMLAttributes }
+  | { as: "button"; ...ButtonHTMLAttributes }
+  | { as?: "span" }
+component FindBar(FindBarProps)
+  default motion = false
+component FindBarAction
+  decoration?: ReactNode
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  loading?: boolean
+  minLoadingDuration?: number
+  pressTarget?: string
+  ref?: Ref<HTMLButtonElement>
+  rowAware?: boolean
+  variant?: "default" | "solid" | "outline" | "toolbar"
+  ...AriaAttributes
+  ...ButtonHTMLAttributes
+  ...DOMAttributes
+  ...HTMLAttributes
+component FindBarClose
+  ...DOMAttributes without children, dangerouslySetInnerHTML, onAbort, onAbortCapture, onAnimationEnd, onAnimationEndCapture, onAnimationIteration, onAnimationIterationCapture, onAnimationStart, onAnimationStartCapture, onAuxClick, onAuxClickCapture, onBeforeInput, onBeforeInputCapture, onBeforeToggle, onBlur, onBlurCapture, onCanPlay, onCanPlayCapture, onCanPlayThrough, onCanPlayThroughCapture, onChange, onChangeCapture, onClickCapture, onCompositionEnd, onCompositionEndCapture, onCompositionStart, onCompositionStartCapture, onCompositionUpdate, onCompositionUpdateCapture, onContextMenu, onContextMenuCapture, onCopy, onCopyCapture, onCut, onCutCapture, onDoubleClick, onDoubleClickCapture, onDrag, onDragCapture, onDragEnd, onDragEndCapture, onDragEnter, onDragEnterCapture, onDragExit, onDragExitCapture, onDragLeave, onDragLeaveCapture, onDragOver, onDragOverCapture, onDragStart, onDragStartCapture, onDrop, onDropCapture, onDurationChange, onDurationChangeCapture, onEmptied, onEmptiedCapture, onEncrypted, onEncryptedCapture, onEnded, onEndedCapture, onError, onErrorCapture, onFocus, onFocusCapture, onGotPointerCapture, onGotPointerCaptureCapture, onInput, onInputCapture, onInvalid, onInvalidCapture, onKeyDown, onKeyDownCapture, onKeyPress, onKeyPressCapture, onKeyUp, onKeyUpCapture, onLoad, onLoadCapture, onLoadStart, onLoadStartCapture, onLoadedData, onLoadedDataCapture, onLoadedMetadata, onLoadedMetadataCapture, onLostPointerCapture, onLostPointerCaptureCapture, onMouseDown, onMouseDownCapture, onMouseEnter, onMouseLeave, onMouseMove, onMouseMoveCapture, onMouseOut, onMouseOutCapture, onMouseOver, onMouseOverCapture, onMouseUp, onMouseUpCapture, onPaste, onPasteCapture, onPause, onPauseCapture, onPlay, onPlayCapture, onPlaying, onPlayingCapture, onPointerCancel, onPointerCancelCapture, onPointerDown, onPointerDownCapture, onPointerEnter, onPointerLeave, onPointerMove, onPointerMoveCapture, onPointerOut, onPointerOutCapture, onPointerOver, onPointerOverCapture, onPointerUp, onPointerUpCapture, onProgress, onProgressCapture, onRateChange, onRateChangeCapture, onReset, onResetCapture, onScroll, onScrollCapture, onScrollEnd, onScrollEndCapture, onSeeked, onSeekedCapture, onSeeking, onSeekingCapture, onSelect, onSelectCapture, onStalled, onStalledCapture, onSubmit, onSubmitCapture, onSuspend, onSuspendCapture, onTimeUpdate, onTimeUpdateCapture, onToggle, onTouchCancel, onTouchCancelCapture, onTouchEnd, onTouchEndCapture, onTouchMove, onTouchMoveCapture, onTouchStart, onTouchStartCapture, onTransitionCancel, onTransitionCancelCapture, onTransitionEnd, onTransitionEndCapture, onTransitionRun, onTransitionRunCapture, onTransitionStart, onTransitionStartCapture, onVolumeChange, onVolumeChangeCapture, onWaiting, onWaitingCapture, onWheel, onWheelCapture
+component FindBarControls
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component FindBarCounter
+  count: number
+  current: number
+component FindBarIcon
+component FindBarInput
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...InputHTMLAttributes
+  ...RefAttributes
+component FindBarMessage
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component FindBarOptions
+  onChange: (id: string, pressed: boolean) => void
+  options: readonly FindOption[]
+type FindBarProps
+  motion?: boolean
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component FindBarResult
+  decoration?: ReactNode
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  loading?: boolean
+  minLoadingDuration?: number
+  pressTarget?: string
+  ref?: Ref<HTMLButtonElement>
+  rowAware?: boolean
+  variant?: "default" | "solid" | "outline" | "toolbar"
+  ...AriaAttributes
+  ...ButtonHTMLAttributes
+  ...DOMAttributes
+  ...HTMLAttributes
+component FindBarResults(ScrollAreaProps)
+  default contentClassName = ""
+type FindOption
+  id: string
+  label: string
+  pressed: boolean
+  symbol: ReactNode
+component FloatingCard
+  bodyTabIndex?: number
+  close?: () => void
+  closeDisabled?: boolean
+  closeLabel?: string
+  footer?: ReactNode
+  headerCenter?: ReactNode
+  hideHeading?: boolean
+  ref?: Ref<HTMLElement>
+  revealFrom?: MenuMotionDirection
+  title: string
+  ...AriaAttributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  default closeDisabled = false
+  default hideHeading = false
+type FontSizeValue = number | ThemeToken<"fontSize"> | Css
+component Form(FormProps)
+  default as = "form"
+  default columns = 2
+component FormField(FormFieldProps)
+  default dirty = false
+  default fullWidth = false
+  default required = false
+type FormFieldProps
+  alignSelf?: SelfAlignment
+  basis?: Spacing
+  dirty?: boolean
+  fullWidth?: boolean
+  grow?: number
+  height?: Size
+  htmlFor?: string
+  justifySelf?: Exclude<SelfAlignment, "baseline">
+  label: string
+  maxHeight?: CSSProperties["maxHeight"]
+  maxWidth?: CSSProperties["maxWidth"]
+  minHeight?: CSSProperties["minHeight"]
+  minWidth?: CSSProperties["minWidth"]
+  required?: boolean
+  shrink?: number
+  width?: Size
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type FormProps
+  columns?: 1 | 2 | 3 | readonly number[]
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+  | { as: "fieldset"; ...FieldsetHTMLAttributes }
+  | { as?: "form"; ...FormHTMLAttributes }
+component Grid(GridProps)
+component GridItem(GridItemProps)
+  default rowSpan = 1
+  default span = 1
+type GridItemProps
+  alignSelf?: SelfAlignment
+  background?: ColorValue
+  basis?: Spacing
+  border?: ColorValue
+  color?: ColorValue
+  column?: number
+  grow?: number
+  height?: Size
+  justifySelf?: Exclude<SelfAlignment, "baseline">
+  maxHeight?: CSSProperties["maxHeight"]
+  maxWidth?: CSSProperties["maxWidth"]
+  minHeight?: CSSProperties["minHeight"]
+  minWidth?: CSSProperties["minWidth"]
+  overflow?: CSSProperties["overflow"]
+  padding?: Spacing
+  paddingBottom?: Spacing
+  paddingLeft?: Spacing
+  paddingRight?: Spacing
+  paddingTop?: Spacing
+  paddingX?: Spacing
+  paddingY?: Spacing
+  radius?: RadiusValue
+  row?: number
+  rowSpan?: number
+  shrink?: number
+  span?: number
+  width?: Size
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type GridLayout
+  align?: "start" | "center" | "end" | "stretch" | "baseline"
+  columnGap?: Spacing
+  columns?: GridTracks
+  gap?: Spacing
+  justify?: "start" | "center" | "end" | "stretch"
+  rowGap?: Spacing
+  rows?: GridTracks
+type GridProps
+  align?: "start" | "center" | "end" | "stretch" | "baseline"
+  alignSelf?: SelfAlignment
+  background?: ColorValue
+  basis?: Spacing
+  below?: BelowRules<GridLayout>
+  border?: ColorValue
+  color?: ColorValue
+  columnGap?: Spacing
+  columns?: GridTracks
+  gap?: Spacing
+  grow?: number
+  height?: Size
+  justify?: "start" | "center" | "end" | "stretch"
+  justifySelf?: Exclude<SelfAlignment, "baseline">
+  maxHeight?: CSSProperties["maxHeight"]
+  maxWidth?: CSSProperties["maxWidth"]
+  minHeight?: CSSProperties["minHeight"]
+  minWidth?: CSSProperties["minWidth"]
+  overflow?: CSSProperties["overflow"]
+  padding?: Spacing
+  paddingBottom?: Spacing
+  paddingLeft?: Spacing
+  paddingRight?: Spacing
+  paddingTop?: Spacing
+  paddingX?: Spacing
+  paddingY?: Spacing
+  radius?: RadiusValue
+  rowGap?: Spacing
+  rows?: GridTracks
+  shrink?: number
+  width?: Size
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type GridTracks = number | string | readonly (number | string)[]
+component Icon(IconProps)
+  default size = "md"
+type IconName = "add" | "arrow-left" | "back" | "ban" | "cancel" | "check" | "close" | "confirm" | "edit" | "ellipsis" | "enable" | "erase" | "filter" | "funnel" | "magnifying-glass" | "more" | "pause" | "pencil" | "play" | "plus" | "revoke" | "search" | "suspend" | "trash" | "x"
+type IconProps
+  color?: ColorValue
+  label?: string
+  name: IconName
+  size?: ThemeToken<"iconSize"> | number | (string & {})
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...RefAttributes
+  ...SVGAttributes
+component IconValueMenu(IconValueMenuProps)
+  default iconClassName = ""
+type IconValueMenuProps
+  alignItemWithTrigger?: boolean
+  awaitAction?: boolean
+  choose: (value: string) => unknown
+  className?: string
+  columns?: number
+  dirty?: boolean
+  disabled?: boolean
+  disabledReason?: string
+  display?: string
+  filterOptions?: boolean
+  footer?: ReactNode
+  groups?: ValueOptionGroup[]
+  header?: ReactNode
+  hideSelected?: boolean
+  icon: ReactNode
+  iconClassName?: string
+  label: string
+  menuClassName?: string
+  minMenuWidth?: number
+  muted?: boolean
+  onQueryChange?: (query: string) => void
+  options?: ValueOption[]
+  renderLabel?: (option: ValueOption) => ReactNode
+  reserveDescriptionSpace?: boolean
+  scrollbarOffset?: number
+  scrollbarSide?: "left" | "right"
+  searchError?: string
+  searchLoading?: boolean
+  searchable?: boolean
+  value: string
+  valueIcon?: ReactNode
+  variant?: "default" | "compact" | "section"
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children, onBlur, onChange, onKeyDown
+  ...HTMLAttributes without prefix
+  ...RefAttributes
+component IdentifierValue(IdentifierValueProps)
+  default copyTrigger = "button"
+  default copyable = true
+  default copying = false
+  default empty = "—"
+  default prefixLength = 7
+type IdentifierValueProps
+  copyLabel?: string
+  copyTrigger?: "button" | "value"
+  copyable?: boolean
+  copying?: boolean
+  empty?: ReactNode
+  onCopy?: () => void | Promise<void>
+  prefixLength?: number
+  value?: string | null
+  ...AriaAttributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+component Image(ImageProps)
+  default fit = "cover"
+  default position = "center"
+type ImageProps
+  alignSelf?: SelfAlignment
+  alt: string
+  basis?: Spacing
+  fit?: CSSProperties["objectFit"]
+  grow?: number
+  height?: Size
+  justifySelf?: Exclude<SelfAlignment, "baseline">
+  maxHeight?: CSSProperties["maxHeight"]
+  maxWidth?: CSSProperties["maxWidth"]
+  minHeight?: CSSProperties["minHeight"]
+  minWidth?: CSSProperties["minWidth"]
+  placeholder?: ColorValue
+  position?: CSSProperties["objectPosition"]
+  radius?: RadiusValue
+  ratio?: CSSProperties["aspectRatio"]
+  shrink?: number
+  width?: Size
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...ImgHTMLAttributes
+  ...RefAttributes
+component ImageViewer(ImageViewerProps)
+component ImageViewerControls
+  children?: ReactNode
+type ImageViewerProps
+  alt: string
+  children: ReactNode
+  load?: (signal: AbortSignal) => Promise<Blob>
+  src?: string
+component ImageViewerViewport
+component InkSparkle
+  centerMotion?: InkSparkleCenterMotion
+  className?: string
+  color?: readonly [ number, number, number, number ]
+  duration?: number
+  loop?: boolean
+  onComplete?: () => void
+  origin?: readonly [ number, number ]
+  pressed?: boolean
+  seed?: number
+  sparkleColor?: readonly [ number, number, number, number ]
+  style?: CSSProperties
+  default centerMotion = "to-center"
+  default color = [1, 1, 1, 0.24]
+  default duration = inkSparkleDuration
+  default loop = false
+  default sparkleColor = [1, 1, 1, 1]
+type InkSparkleCenterMotion = "to-center" | "fixed"
+type InkSparkleProps
+  centerMotion?: InkSparkleCenterMotion
+  className?: string
+  color?: readonly [ number, number, number, number ]
+  duration?: number
+  loop?: boolean
+  onComplete?: () => void
+  origin?: readonly [ number, number ]
+  pressed?: boolean
+  seed?: number
+  sparkleColor?: readonly [ number, number, number, number ]
+  style?: CSSProperties
+const LIQUID_GAUGE_VIEWBOX: "0 0 30 58"
+component Layer(BoxProps)
+type LayerAnchor = "top-left" | "top" | "top-right" | "left" | "center" | "right" | "bottom-left" | "bottom" | "bottom-right"
+component LayerItem(LayerItemProps)
+  default anchor = "top-left"
+  default x = 0
+  default y = 0
+type LayerItemProps
+  alignSelf?: SelfAlignment
+  anchor?: LayerAnchor
+  background?: ColorValue
+  basis?: Spacing
+  border?: ColorValue
+  color?: ColorValue
+  grow?: number
+  height?: Size
+  justifySelf?: Exclude<SelfAlignment, "baseline">
+  maxHeight?: CSSProperties["maxHeight"]
+  maxWidth?: CSSProperties["maxWidth"]
+  minHeight?: CSSProperties["minHeight"]
+  minWidth?: CSSProperties["minWidth"]
+  overflow?: CSSProperties["overflow"]
+  padding?: Spacing
+  paddingBottom?: Spacing
+  paddingLeft?: Spacing
+  paddingRight?: Spacing
+  paddingTop?: Spacing
+  paddingX?: Spacing
+  paddingY?: Spacing
+  radius?: RadiusValue
+  shrink?: number
+  width?: Size
+  x?: number
+  y?: number
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type LayoutItemProps
+  alignSelf?: SelfAlignment
+  basis?: Spacing
+  grow?: number
+  height?: Size
+  justifySelf?: Exclude<SelfAlignment, "baseline">
+  maxHeight?: CSSProperties["maxHeight"]
+  maxWidth?: CSSProperties["maxWidth"]
+  minHeight?: CSSProperties["minHeight"]
+  minWidth?: CSSProperties["minWidth"]
+  shrink?: number
+  width?: Size
+component LinkButton(LinkButtonProps)
+type LinkButtonProps
+  trailing?: ReactNode
+  ...AnchorHTMLAttributes
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+  | { detail?: ReactNode; effect?: "sparkle" | "none"; effectOptions?: ButtonEffectOptions; icon?: ReactNode; inactive?: boolean; leading?: ReactNode; pressTarget?: string; rowAware?: boolean; variant: "table" }
+  | { variant?: "inline" }
+component LiquidGauge(LiquidGaugeProps)
+  default classNames = {}
+type LiquidGaugeProps
+  children?: ReactNode
+  classNames?: { vessel?: string; empty?: string; value?: string; }
+  tint?: string
+  value?: number
+  ...AriaAttributes
+  ...DOMAttributes
+  ...HTMLAttributes
+component ListDetailPages
+  detail: ReactNode
+  list: ReactNode
+  open: boolean
+  scope?: unknown
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children, onChange
+  ...HTMLAttributes
+  ...RefAttributes
+component ListPage(ResourcePageProps)
+const MAX_STIPPLE_METABALLS: 32
+const MONOSPACE_FONT_FALLBACK: "\"Geist Mono Variable\", ui-monospace, SFMono-Regular, Consolas, monospace"
+component MenuDivider
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component MenuFrame(MenuFrameProps)
+type MenuFrameProps
+  bodyProps?: ComponentPropsWithRef<"div">
+  footer?: ReactNode
+  header?: ReactNode
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component MenuGroupLabel
+  icon?: ReactNode
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component MenuIcon
+  icon?: ReactNode
+component MenuItem(MenuItemProps)
+component MenuItemAnchor
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  icon?: ReactNode
+  pressTarget?: string
+  rowAware?: boolean
+  trailing?: ReactNode
+  variant?: "default" | "solid" | "outline" | "toolbar"
+  ...AnchorHTMLAttributes
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type MenuItemAnchorProps
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  icon?: ReactNode
+  pressTarget?: string
+  rowAware?: boolean
+  trailing?: ReactNode
+  variant?: "default" | "solid" | "outline" | "toolbar"
+  ...AnchorHTMLAttributes
+  ...AriaAttributes
+  ...DOMAttributes
+  ...HTMLAttributes
+component MenuItemLabel
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type MenuItemProps
+  decoration?: ReactNode
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  icon?: ReactNode
+  loading?: boolean
+  minLoadingDuration?: number
+  pressTarget?: string
+  ref?: Ref<HTMLButtonElement>
+  rowAware?: boolean
+  trailing?: ReactNode
+  variant?: "default" | "solid" | "outline" | "toolbar"
+  ...AriaAttributes
+  ...ButtonHTMLAttributes
+  ...DOMAttributes
+  ...HTMLAttributes
+type MenuMotionDirection = "left" | "right" | "top" | "bottom" | "top-left" | "top-right" | "bottom-left" | "bottom-right"
+component MenuScrollArea(ScrollAreaProps)
+  default contentClassName = ""
+  default viewportClassName = ""
+component MenuSurface(MenuSurfaceProps)
+type MenuSurfaceProps
+  anchor: HTMLElement | null | undefined
+  fillOnNarrow?: boolean
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component NavigationPanel(NavigationPanelProps)
+component NavigationPanelActions
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type NavigationPanelActionsProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component NavigationPanelBody
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type NavigationPanelBodyProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component NavigationPanelFooter
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type NavigationPanelFooterProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component NavigationPanelHeader
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type NavigationPanelHeaderProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type NavigationPanelProps
+  actions?: ReactNode
+  scrollAreaProps?: Omit<ScrollAreaProps, "children">
+  title: ReactNode
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component NavigationPanelRoot
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type NavigationPanelRootProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component NavigationPanelScrollBody(NavigationPanelScrollBodyProps)
+  default as = ScrollArea
+  default contentClassName = ""
+type NavigationPanelScrollBodyProps
+  as?: typeof ScrollArea
+  children: ReactNode
+  classNames?: Partial<Record<ScrollAreaSlot, string>>
+  contentClassName?: string
+  horizontalScrollbar?: boolean
+  horizontalScrollbarLabel?: string
+  onScroll?: UIEventHandler<HTMLDivElement>
+  scrollbarLabel?: string
+  scrollbarOffset?: number
+  scrollbarSide?: "left" | "right"
+  viewportClassName?: string
+  viewportRef?: RefObject<HTMLDivElement | null>
+  wheelBehavior?: "native" | "instant"
+  wheelSmoothing?: number
+  ...AriaAttributes
+  ...DOMAttributes
+  ...HTMLAttributes
+component NavigationPanelTitle
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type NavigationPanelTitleProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component PageSearch
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...InputHTMLAttributes
+  ...RefAttributes
+component PageSheet(PageSheetProps)
+type PageSheetProps
+  activePanel?: string
+  classNames?: Partial<Record<"frame" | "backdrop", string>>
+  dismissible?: boolean
+  initialFocus?: RefObject<HTMLElement | null>
+  inset?: number | string
+  onClose: () => void
+  onClosed?: () => void
+  open: boolean
+  panels?: readonly DrawerPanel[]
+  restoreFocus?: boolean
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...DialogHTMLAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component PageToolbar
+  actions?: ReactNode
+  center?: ReactNode
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component PanelItem
+  decoration?: ReactNode
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  loading?: boolean
+  minLoadingDuration?: number
+  pressTarget?: string
+  ref?: Ref<HTMLButtonElement>
+  rowAware?: boolean
+  variant?: "default" | "solid" | "outline" | "toolbar"
+  ...AriaAttributes
+  ...ButtonHTMLAttributes
+  ...DOMAttributes
+  ...HTMLAttributes
+component PanelItemAnchor
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  pressTarget?: string
+  rowAware?: boolean
+  variant?: "default" | "solid" | "outline" | "toolbar"
+  ...AnchorHTMLAttributes
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component PathValue(PathValueProps)
+  default copying = false
+type PathValueProps
+  copying?: boolean
+  label?: string
+  onCopy?: () => void | Promise<void>
+  value: string
+component PinInput(PinInputProps)
+  default autoComplete = "one-time-code"
+  default defaultValue = ""
+  default errorShake = true
+  default inputMode = mode === "numeric" ? "numeric" : "text"
+  default length = 6
+  default masked = false
+  default mode = "numeric"
+  default separator = "–"
+type PinInputMode = "numeric" | "alphanumeric"
+type PinInputProps
+  defaultValue?: string
+  errorShake?: boolean | ShakeOptions
+  groups?: readonly number[]
+  label: string
+  length?: number
+  masked?: boolean
+  mode?: PinInputMode
+  onChange?: (value: string) => void
+  onComplete?: (value: string) => void
+  ref?: Ref<HTMLInputElement>
+  separator?: ReactNode
+  value?: string
+  ...AriaAttributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...InputHTMLAttributes without maxLength, minLength, pattern, size, type
+component Popover(PopoverProps)
+  default interactive = false
+  default matchAnchorWidth = false
+  default placement = "top-start"
+type PopoverPlacement = PopoverPosition | "adjacent" | "in-place"
+type PopoverPosition = "top" | "top-start" | "top-end" | "bottom" | "bottom-start" | "bottom-end" | "left" | "left-start" | "left-end" | "right" | "right-start" | "right-end"
+type PopoverProps
+  anchor?: HTMLElement | null
+  children?: ReactNode
+  content: ReactNode
+  interactive?: boolean
+  label?: string
+  matchAnchorWidth?: boolean
+  onOpenChange?: (open: boolean) => void
+  open?: boolean
+  placement?: PopoverPlacement
+component PrefixValueMenu(PrefixValueMenuProps)
+  default prefixClassName = ""
+  default variant = "compact"
+type PrefixValueMenuProps
+  alignItemWithTrigger?: boolean
+  awaitAction?: boolean
+  choose: (value: string) => unknown
+  className?: string
+  columns?: number
+  dirty?: boolean
+  disabled?: boolean
+  disabledReason?: string
+  display?: string
+  filterOptions?: boolean
+  footer?: ReactNode
+  groups?: ValueOptionGroup[]
+  header?: ReactNode
+  hideSelected?: boolean
+  label: string
+  menuClassName?: string
+  minMenuWidth?: number
+  muted?: boolean
+  onQueryChange?: (query: string) => void
+  options?: ValueOption[]
+  prefix: ReactNode
+  prefixClassName?: string
+  renderLabel?: (option: ValueOption) => ReactNode
+  reserveDescriptionSpace?: boolean
+  scrollbarOffset?: number
+  scrollbarSide?: "left" | "right"
+  searchError?: string
+  searchLoading?: boolean
+  searchable?: boolean
+  value: string
+  valueIcon?: ReactNode
+  variant?: "default" | "compact" | "section"
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children, onBlur, onChange, onKeyDown
+  ...HTMLAttributes
+  ...RefAttributes
+component Progress(ProgressProps)
+  default animated = true
+  default max = 100
+  default variant = "default"
+type ProgressProps
+  animated?: boolean
+  max?: number
+  sparkleOptions?: ProgressSparkleOptions
+  value: number
+  variant?: "default" | "bordered"
+  ...AriaAttributes without aria-valuemax, aria-valuemin, aria-valuenow
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes without role
+  ...RefAttributes
+type ProgressSparkleOptions
+  color?: readonly [ number, number, number, number ]
+  duration?: number
+  seed?: number
+  sparkleColor?: readonly [ number, number, number, number ]
+component Radio(RadioProps)
+component RadioIndicator(RadioIndicatorProps)
+  default checked = false
+type RadioIndicatorProps
+  checked?: boolean
+  className?: string
+component RadioMenu(RadioMenuProps)
+type RadioMenuOption
+  disabled?: boolean
+  icon?: ReactNode
+  label: string
+  value: string
+type RadioMenuProps
+  choose: (value: string) => void
+  disabled?: boolean
+  label: string
+  menuClassName?: string
+  options: readonly ChoiceMenuOption[]
+  triggerClassName?: string
+  triggerContent?: ReactNode
+  value: string
+type RadioProps
+  ref?: Ref<HTMLInputElement>
+  ...AriaAttributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...InputHTMLAttributes without type
+type RadiusValue = number | ThemeToken<"radius"> | Css
+type RangeSelectionCheckboxProps
+  data-nox-range-index?: number
+  data-nox-range-selection?: string
+  indeterminate?: boolean
+  ...DOMAttributes without children, dangerouslySetInnerHTML, onAbort, onAbortCapture, onAnimationEnd, onAnimationEndCapture, onAnimationIteration, onAnimationIterationCapture, onAnimationStart, onAnimationStartCapture, onAuxClick, onAuxClickCapture, onBeforeInput, onBeforeInputCapture, onBeforeToggle, onBlur, onBlurCapture, onCanPlay, onCanPlayCapture, onCanPlayThrough, onCanPlayThroughCapture, onChangeCapture, onClickCapture, onCompositionEnd, onCompositionEndCapture, onCompositionStart, onCompositionStartCapture, onCompositionUpdate, onCompositionUpdateCapture, onContextMenu, onContextMenuCapture, onCopy, onCopyCapture, onCut, onCutCapture, onDoubleClick, onDoubleClickCapture, onDrag, onDragCapture, onDragEnd, onDragEndCapture, onDragEnter, onDragEnterCapture, onDragExit, onDragExitCapture, onDragLeave, onDragLeaveCapture, onDragOver, onDragOverCapture, onDragStart, onDragStartCapture, onDrop, onDropCapture, onDurationChange, onDurationChangeCapture, onEmptied, onEmptiedCapture, onEncrypted, onEncryptedCapture, onEnded, onEndedCapture, onError, onErrorCapture, onFocus, onFocusCapture, onGotPointerCapture, onGotPointerCaptureCapture, onInput, onInputCapture, onInvalid, onInvalidCapture, onKeyDown, onKeyDownCapture, onKeyPress, onKeyPressCapture, onKeyUp, onKeyUpCapture, onLoad, onLoadCapture, onLoadStart, onLoadStartCapture, onLoadedData, onLoadedDataCapture, onLoadedMetadata, onLoadedMetadataCapture, onLostPointerCapture, onLostPointerCaptureCapture, onMouseDown, onMouseDownCapture, onMouseEnter, onMouseLeave, onMouseMove, onMouseMoveCapture, onMouseOut, onMouseOutCapture, onMouseOver, onMouseOverCapture, onMouseUp, onMouseUpCapture, onPaste, onPasteCapture, onPause, onPauseCapture, onPlay, onPlayCapture, onPlaying, onPlayingCapture, onPointerCancel, onPointerCancelCapture, onPointerDownCapture, onPointerEnter, onPointerLeave, onPointerMove, onPointerMoveCapture, onPointerOut, onPointerOutCapture, onPointerOver, onPointerOverCapture, onPointerUp, onPointerUpCapture, onProgress, onProgressCapture, onRateChange, onRateChangeCapture, onReset, onResetCapture, onScroll, onScrollCapture, onScrollEnd, onScrollEndCapture, onSeeked, onSeekedCapture, onSeeking, onSeekingCapture, onSelect, onSelectCapture, onStalled, onStalledCapture, onSubmit, onSubmitCapture, onSuspend, onSuspendCapture, onTimeUpdate, onTimeUpdateCapture, onToggle, onTouchCancel, onTouchCancelCapture, onTouchEnd, onTouchEndCapture, onTouchMove, onTouchMoveCapture, onTouchStart, onTouchStartCapture, onTransitionCancel, onTransitionCancelCapture, onTransitionEnd, onTransitionEndCapture, onTransitionRun, onTransitionRunCapture, onTransitionStart, onTransitionStartCapture, onVolumeChange, onVolumeChangeCapture, onWaiting, onWaitingCapture, onWheel, onWheelCapture
+  ...InputHTMLAttributes without accept, alt, autoComplete, capture, form, formAction, formEncType, formMethod, formNoValidate, formTarget, height, list, max, maxLength, min, minLength, multiple, name, pattern, placeholder, readOnly, required, size, src, step, type, value, width
+type RangeSelectionContainerProps
+  data-nox-range-container: string
+  ...DOMAttributes without children, dangerouslySetInnerHTML, onAbort, onAbortCapture, onAnimationEnd, onAnimationEndCapture, onAnimationIteration, onAnimationIterationCapture, onAnimationStart, onAnimationStartCapture, onAuxClick, onAuxClickCapture, onBeforeInput, onBeforeInputCapture, onBeforeToggle, onBlur, onBlurCapture, onCanPlay, onCanPlayCapture, onCanPlayThrough, onCanPlayThroughCapture, onChange, onChangeCapture, onClick, onClickCapture, onCompositionEnd, onCompositionEndCapture, onCompositionStart, onCompositionStartCapture, onCompositionUpdate, onCompositionUpdateCapture, onContextMenu, onContextMenuCapture, onCopy, onCopyCapture, onCut, onCutCapture, onDoubleClick, onDoubleClickCapture, onDrag, onDragCapture, onDragEnd, onDragEndCapture, onDragEnter, onDragEnterCapture, onDragExit, onDragExitCapture, onDragLeave, onDragLeaveCapture, onDragOver, onDragOverCapture, onDragStart, onDragStartCapture, onDrop, onDropCapture, onDurationChange, onDurationChangeCapture, onEmptied, onEmptiedCapture, onEncrypted, onEncryptedCapture, onEnded, onEndedCapture, onError, onErrorCapture, onFocus, onGotPointerCapture, onGotPointerCaptureCapture, onInput, onInputCapture, onInvalid, onInvalidCapture, onKeyDownCapture, onKeyPress, onKeyPressCapture, onKeyUp, onKeyUpCapture, onLoad, onLoadCapture, onLoadStart, onLoadStartCapture, onLoadedData, onLoadedDataCapture, onLoadedMetadata, onLoadedMetadataCapture, onLostPointerCapture, onLostPointerCaptureCapture, onMouseDown, onMouseDownCapture, onMouseEnter, onMouseLeave, onMouseMove, onMouseMoveCapture, onMouseOut, onMouseOutCapture, onMouseOver, onMouseOverCapture, onMouseUp, onMouseUpCapture, onPaste, onPasteCapture, onPause, onPauseCapture, onPlay, onPlayCapture, onPlaying, onPlayingCapture, onPointerCancel, onPointerCancelCapture, onPointerDown, onPointerEnter, onPointerLeave, onPointerMove, onPointerMoveCapture, onPointerOut, onPointerOutCapture, onPointerOver, onPointerOverCapture, onPointerUp, onPointerUpCapture, onProgress, onProgressCapture, onRateChange, onRateChangeCapture, onReset, onResetCapture, onScroll, onScrollCapture, onScrollEnd, onScrollEndCapture, onSeeked, onSeekedCapture, onSeeking, onSeekingCapture, onSelect, onSelectCapture, onStalled, onStalledCapture, onSubmit, onSubmitCapture, onSuspend, onSuspendCapture, onTimeUpdate, onTimeUpdateCapture, onToggle, onTouchCancel, onTouchCancelCapture, onTouchEnd, onTouchEndCapture, onTouchMove, onTouchMoveCapture, onTouchStart, onTouchStartCapture, onTransitionCancel, onTransitionCancelCapture, onTransitionEnd, onTransitionEndCapture, onTransitionRun, onTransitionRunCapture, onTransitionStart, onTransitionStartCapture, onVolumeChange, onVolumeChangeCapture, onWaiting, onWaitingCapture, onWheel, onWheelCapture
+  ...HTMLAttributes without about, accessKey, autoCapitalize, autoCorrect, autoFocus, autoSave, className, color, content, contentEditable, contextMenu, datatype, defaultChecked, defaultValue, dir, draggable, enterKeyHint, exportparts, hidden, id, inert, inlist, inputMode, is, itemID, itemProp, itemRef, itemScope, itemType, lang, nonce, part, popover, popoverTarget, popoverTargetAction, prefix, property, radioGroup, rel, resource, results, rev, role, security, slot, spellCheck, style, suppressContentEditableWarning, suppressHydrationWarning, title, translate, typeof, unselectable, vocab
+type RangeSelectionOptions<Key extends string | number>
+  disabled?: boolean
+  historyLimit?: number
+  isItemDisabled?: (key: Key) => boolean
+  items: readonly Key[]
+  onSelectionChange: (selected: Set<Key>) => void
+  selected: ReadonlySet<Key>
+type RecentChoices
+  recent: readonly string[]
+  remember: remember(value: string): void;
+component RelativeTime(RelativeTimeProps)
+  default compact = false
+  default interval = 30000
+type RelativeTimeFormatOptions
+  compact?: boolean
+type RelativeTimeProps
+  compact?: boolean
+  interval?: number
+  locale?: string
+  now?: number
+  value?: Date | number | string | null
+  ...AriaAttributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+component ResizeHandle
+  axis?: "horizontal" | "vertical"
+  className?: string
+  label?: string
+  max: number
+  min: number
+  onChange: (value: number) => void
+  onReset?: () => void
+  value: number
+  default axis = "horizontal"
+  default label = "Resize panes"
+type ResourceColumn
+  grow?: boolean
+  header: ReactNode
+  key: string
+  width: number
+component ResourceLink(ResourceLinkProps)
+  default direction = "right"
+type ResourceLinkProps
+  detail?: ReactNode
+  direction?: "right" | "up-right"
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  href: string
+  icon?: ReactNode
+  inactive?: boolean
+  leading?: ReactNode
+  pressTarget?: string
+  rowAware?: boolean
+  trailing?: ReactNode
+  ...AnchorHTMLAttributes
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type ResourcePageProps
+  toolbar?: ReactNode
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component ResourceTable(ResourceTableProps)
+type ResourceTableProps
+  children?: ReactNode
+  columns: readonly ResourceColumn[]
+  empty?: ReactNode
+  error?: ReactNode
+  label: string
+  onMore?: () => void
+  onRetry?: () => void
+  pending?: boolean
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component ResourceTableStatus
+  colSpan: number
+  empty?: ReactNode
+  error?: ReactNode
+  onMore?: () => void
+  onRetry?: () => void
+  pending?: boolean
+component RevealPanel(RevealPanelProps)
+type RevealPanelProps
+  content?: ReactNode
+  open: boolean
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type RgbColor
+  a?: number
+  b: number
+  g: number
+  r: number
+type RgbaColor
+  a: number
+  b: number
+  g: number
+  r: number
+const SHAKE_PRESETS: readonly [{ readonly name: "rattle"; readonly points: readonly [readonly [0, 0], readonly [-1, 0.15], readonly [0.85, -0.2], readonly [-0.65, 0.1], readonly [0.4, -0.1], readonly [-0.15, 0.05], readonly [0, 0]]; }, { readonly name: "cross"; readonly points: readonly [readonly [0, 0], readonly [0.7, -0.5], readonly [-0.85, 0.35], readonly [0.6, 0.3], readonly [-0.35, -0.2], readonly [0.1, 0.1], readonly [0, 0]]; }, { readonly name: "flutter"; readonly points: readonly [readonly [0, 0], readonly [-0.4, 0.8], readonly [0.65, -0.6], readonly [-0.5, 0.35], readonly [0.25, -0.3], readonly [-0.1, 0.1], readonly [0, 0]]; }, { readonly name: "zigzag"; readonly points: readonly [readonly [0, 0], readonly [0.9, 0.35], readonly [-0.7, -0.55], readonly [0.5, 0.25], readonly [-0.3, 0.15], readonly [0.15, -0.1], readonly [0, 0]]; }]
+component ScrollArea(ScrollAreaProps)
+  default classNames = {}
+  default contentClassName = ""
+  default horizontalScrollbar = false
+  default horizontalScrollbarLabel = "Scroll horizontally"
+  default scrollbarLabel = "Scroll"
+  default scrollbarSide = "right"
+  default viewportClassName = ""
+  default wheelBehavior = "native"
+  default wheelSmoothing = 70
+type ScrollAreaProps
+  children: ReactNode
+  classNames?: Partial<Record<ScrollAreaSlot, string>>
+  contentClassName?: string
+  horizontalScrollbar?: boolean
+  horizontalScrollbarLabel?: string
+  onScroll?: UIEventHandler<HTMLDivElement>
+  scrollbarLabel?: string
+  scrollbarOffset?: number
+  scrollbarSide?: "left" | "right"
+  viewportClassName?: string
+  viewportRef?: RefObject<HTMLDivElement | null>
+  wheelBehavior?: "native" | "instant"
+  wheelSmoothing?: number
+  ...AriaAttributes
+  ...DOMAttributes
+  ...HTMLAttributes
+type ScrollAreaSlot = "viewport" | "content" | "rail" | "thumb" | "handle" | "horizontalRail" | "horizontalThumb" | "horizontalHandle" | "fade" | "topFade" | "bottomFade"
+component SearchChoice(SearchChoiceProps)
+  default disabled = false
+  default loading = false
+  default required = false
+  default unavailable = false
+component SearchChoiceDialog(SearchChoiceDialogProps<T>)
+type SearchChoiceDialogProps<T extends ValueOption = ValueOption>
+  actions?: ReactNode | ((controls: { submit(): void; canSubmit: boolean; pending: boolean; }) => ReactNode)
+  busy?: boolean
+  className?: string
+  disabled?: boolean
+  history?: RecentChoices
+  historyKey?: string
+  inputRef?: RefObject<HTMLInputElement | null>
+  label: string
+  loading?: boolean
+  onChoose: onChoose(option: T): void | Promise<unknown>;
+  onClose: onClose(): void;
+  onClosed?: onClosed?(): void;
+  onEmptySubmit?: onEmptySubmit?(query: string): void;
+  onError?: onError?(error: unknown, anchor: HTMLElement): void;
+  open: boolean
+  options: readonly T[]
+  placeholder?: string
+  search?: { query: string; onQueryChange(query: string): void; results: readonly T[]; }
+  title?: string
+  unavailable?: string | undefined
+component SearchChoiceList(SearchChoiceListProps<T>)
+type SearchChoiceListProps<T extends ValueOption = ValueOption>
+  actions?: ReactNode | ((controls: { submit(): void; canSubmit: boolean; pending: boolean; }) => ReactNode)
+  busy?: boolean
+  disabled?: boolean
+  history?: RecentChoices
+  historyKey?: string
+  inputRef?: RefObject<HTMLInputElement | null>
+  label: string
+  loading?: boolean
+  onChoose: onChoose(option: T): void | Promise<unknown>;
+  onEmptySubmit?: onEmptySubmit?(query: string): void;
+  onError?: onError?(error: unknown, anchor: HTMLElement): void;
+  options: readonly T[]
+  placeholder?: string
+  search?: { query: string; onQueryChange(query: string): void; results: readonly T[]; }
+  unavailable?: string | undefined
+type SearchChoiceProps
+  disabled?: boolean
+  history?: RecentChoices
+  historyKey?: string
+  label: string
+  loading?: boolean
+  onChange: onChange(value: string): void;
+  onClear?: () => void
+  options: readonly ValueOption[]
+  placeholder: string
+  required?: boolean
+  search?: { results: readonly ValueOption[]; onQueryChange(query: string): void; }
+  unavailable?: boolean
+  value: string
+component Section(SectionProps)
+type SectionButtonProps
+  as: "button"
+  decoration?: ReactNode
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  loading?: boolean
+  minLoadingDuration?: number
+  pressTarget?: string
+  ref?: Ref<HTMLButtonElement>
+  rowAware?: boolean
+  ...AriaAttributes
+  ...ButtonHTMLAttributes
+  ...DOMAttributes
+  ...HTMLAttributes
+component SectionGroup
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type SectionGroupProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component SectionHeading(SectionHeadingProps)
+  default titleAs = "h2"
+type SectionHeadingProps
+  actions?: ReactNode
+  title: ReactNode
+  titleAs?: "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
+  titleId?: string
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
+component SectionLayout(SectionLayoutProps)
+  default align = "center"
+type SectionLayoutProps
+  align?: "start" | "center"
+  maxWidth?: CSSProperties["maxWidth"]
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type SectionProps
+  ...AriaAttributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  | { as: "button"; decoration?: ReactNode; effect?: "sparkle" | "none"; effectOptions?: ButtonEffectOptions; loading?: boolean; minLoadingDuration?: number; pressTarget?: string; ref?: Ref<HTMLButtonElement>; rowAware?: boolean; ...ButtonHTMLAttributes }
+  | { as?: "section"; ...Attributes; ...RefAttributes }
+component SectionScrollArea(ScrollAreaProps)
+type SectionSurfaceProps
+  as?: "section"
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component SegmentedControl(SegmentedControlProps)
+  default iconOnly = false
+  default size = "default"
+type SegmentedControlProps
+  disabled?: boolean
+  iconOnly?: boolean
+  label: string
+  onChange: (value: string) => void
+  options: (ValueOption & { display?: ReactNode; })[]
+  size?: "default" | "compact" | "inline"
+  value: string
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes without role
+  ...RefAttributes
+type SelfAlignment = "start" | "center" | "end" | "stretch" | "baseline"
+component SettingField
+  children: ReactNode
+  controlInset?: CSSProperties["marginInline"]
+  controlPlacement?: "below" | "inline"
+  details?: ReactNode
+  settingId: string
+  summary?: string
+  title: string
+  default controlPlacement = "below"
+component SettingSlider
+  allowCustomValue?: boolean
+  customMax?: number
+  disabled?: boolean
+  inherited: number
+  label: string
+  onChange: (value: number | undefined) => void
+  value?: number
+  default allowCustomValue = false
+type ShakeOptions
+  distance?: number
+  duration?: number
+  maxDelay?: number
+  presets?: readonly ShakePreset[]
+type ShakePoint = readonly [ x: number, y: number ]
+type ShakePreset
+  name: string
+  points: readonly [ ShakePoint, ShakePoint, ...ShakePoint[] ]
+type ShakeTargets = Element | Iterable<Element | null> | null
+type Size = "fill" | "hug" | number | (string & {})
+component Skeleton(SkeletonProps)
+  default animated = true
+  default variant = "text"
+component SkeletonGroup(SkeletonGroupProps)
+  default animated = true
+type SkeletonGroupProps
+  animated?: boolean
+  sparkleOptions?: SkeletonSparkleOptions
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type SkeletonProps
+  animated?: boolean
+  height?: CSSProperties["height"]
+  sparkleOptions?: SkeletonSparkleOptions
+  variant?: "text" | "rect" | "circle"
+  width?: CSSProperties["width"]
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
+type SkeletonSparkleOptions
+  color?: readonly [ number, number, number, number ]
+  duration?: number
+  origin?: readonly [ number, number ]
+  seed?: number
+  sparkleColor?: readonly [ number, number, number, number ]
+component Slider(SliderProps)
+  default orientation = "horizontal"
+component SliderControl(SliderControlProps)
+  default orientation = "horizontal"
+type SliderControlProps
+  orientation?: "horizontal" | "vertical"
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes without defaultValue
+  ...InputHTMLAttributes without form, max, min, name, step, type, value
+  ...RefAttributes
+type SliderProps
+  defaultValue?: number
+  label: string
+  max?: number
+  min?: number
+  onChange?: (value: number) => void
+  orientation?: "horizontal" | "vertical"
+  readOnly?: boolean
+  step?: number | "any"
+  value?: number
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...FieldsetHTMLAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component SliderRoot(SliderRootProps)
+  default disabled = false
+  default max = 100
+  default min = 0
+  default readOnly = false
+  default step = 1
+type SliderRootProps
+  defaultValue?: number
+  label: string
+  max?: number
+  min?: number
+  onChange?: (value: number) => void
+  readOnly?: boolean
+  step?: number | "any"
+  value?: number
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...FieldsetHTMLAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component SliderTick(SliderTickProps)
+type SliderTickProps
+  selectable?: boolean
+  value: number
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component SliderTicks(SliderTicksProps)
+  default highlight = false
+  default marks = false
+  default orientation = "horizontal"
+  default selectable = false
+type SliderTicksProps
+  highlight?: boolean
+  marks?: boolean
+  orientation?: "horizontal" | "vertical"
+  selectable?: boolean
+  selectedValue?: number | null
+  values?: readonly (number | { value: number; label: ReactNode; title?: string; })[]
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component SliderValue
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...OutputHTMLAttributes
+  ...RefAttributes
+type SliderValueProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...OutputHTMLAttributes
+  ...RefAttributes
+component SlidingPage(SlidingPageProps)
+type SlidingPageProps
+  initialFocus?: RefObject<HTMLElement | null>
+  value: string
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component SlidingPages(SlidingPagesProps)
+  default focusOnChange = true
+  default orientation = "horizontal"
+  default resize = "height"
+type SlidingPagesHistory
+  flush?: () => void
+  go: (delta: number) => void
+  location: Location
+  push: (href: string, state: object) => void
+  subscribe: (listener: (event: { location: Location; action?: { type: string; }; }) => void) => () => void
+type SlidingPagesProps
+  children: ReactElement<SlidingPageProps> | ReactElement<SlidingPageProps>[]
+  focusOnChange?: boolean
+  history?: SlidingPagesHistory
+  onValueChange?: (value: string) => void
+  orientation?: "horizontal" | "vertical"
+  resize?: "none" | "height" | "both"
+  value: string
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component Spacer
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
+type Spacing = number | ThemeToken<"space"> | Css
+component SplitLayout(SplitLayoutProps)
+  default junctionLabel = "Resize both axes"
+  default separatorLabel = "Resize panes"
+type SplitLayoutProps
+  junctionLabel?: string
+  node: SplitNode
+  renderPane: (id: string) => ReactNode
+  separatorLabel?: string
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children, onDoubleClick, onLostPointerCapture, onPointerCancel, onPointerMove, onPointerUp
+  ...HTMLAttributes
+  ...RefAttributes
+  | { onChange: (node: SplitNode) => void; onResize?: Resize }
+  | { onChange?: undefined; onResize: Resize }
+type SplitNode
+  id: string
+  | { axis: "horizontal" | "vertical"; first: SplitNode; kind: "split"; ratio: number; second: SplitNode }
+  | { kind: "pane" }
+component Stack(StackProps)
+type StackLayout
+  align?: "start" | "center" | "end" | "stretch" | "baseline"
+  columnGap?: Spacing
+  direction?: "row" | "column"
+  gap?: Spacing
+  justify?: "start" | "center" | "end" | "space-between" | "space-around" | "space-evenly"
+  rowGap?: Spacing
+  wrap?: boolean
+type StackProps
+  align?: "start" | "center" | "end" | "stretch" | "baseline"
+  alignSelf?: SelfAlignment
+  background?: ColorValue
+  basis?: Spacing
+  below?: BelowRules<StackLayout>
+  border?: ColorValue
+  color?: ColorValue
+  columnGap?: Spacing
+  direction?: "row" | "column"
+  gap?: Spacing
+  grow?: number
+  height?: Size
+  justify?: "start" | "center" | "end" | "space-between" | "space-around" | "space-evenly"
+  justifySelf?: Exclude<SelfAlignment, "baseline">
+  maxHeight?: CSSProperties["maxHeight"]
+  maxWidth?: CSSProperties["maxWidth"]
+  minHeight?: CSSProperties["minHeight"]
+  minWidth?: CSSProperties["minWidth"]
+  overflow?: CSSProperties["overflow"]
+  padding?: Spacing
+  paddingBottom?: Spacing
+  paddingLeft?: Spacing
+  paddingRight?: Spacing
+  paddingTop?: Spacing
+  paddingX?: Spacing
+  paddingY?: Spacing
+  radius?: RadiusValue
+  rowGap?: Spacing
+  shrink?: number
+  width?: Size
+  wrap?: boolean
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component StippleBackground(StippleBackgroundProps)
+type StippleBackgroundProps
+  active?: boolean
+  backgroundColor?: StippleColor
+  colorBlend?: StippleColorBlend
+  colorBlendWidth?: number
+  colors?: StippleColors
+  edgeFade?: number
+  edgeFadeSteps?: number
+  grainPx?: number
+  maxFps?: number
+  maxWidth?: number
+  merge?: number
+  motion?: StippleMotion
+  onError?: (error: Error) => void
+  palette?: StipplePalette
+  pattern?: StipplePattern
+  paused?: boolean
+  pointerEffects?: boolean
+  scatterPx?: number
+  seed?: number
+  speed?: number
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type StippleColor = `#${string}`
+type StippleColorBlend = "gradient" | "dither" | "none"
+type StippleColors = readonly [ StippleColor, StippleColor, StippleColor ]
+type StippleMetaball
+  color?: number
+  deformation?: number
+  influence?: number
+  radius: number
+  rotation?: number
+  scale?: readonly [ number, number ]
+  wobble?: number
+  x: number
+  y: number
+type StippleMotion = (t: number, context: StippleMotionContext) => readonly StippleMetaball[]
+type StippleMotionContext
+  active?: boolean
+  aspect: number
+  elapsed?: number
+  height: number
+  pointer?: StipplePointer
+  reducedMotion?: boolean
+  seed: number
+  width: number
+type StipplePalette = readonly StippleColor[]
+type StipplePattern = "bayer8" | "checker" | "diamond" | "hex" | "fractal"
+type StipplePointer
+  inside: boolean
+  path: number
+  sequence: number
+  x: number
+  y: number
+type StipplePointerBurstOptions
+  maxParticles?: number
+type SuggestionAnchor
+  distance?: number
+  edge: "top" | "bottom"
+  x: number
+component SuggestionGrid
+  anchor?: SuggestionAnchor
+  choose: (index: number) => void
+  className?: string
+  id: string
+  items: readonly SuggestionGridItem[]
+  label: string
+  message?: string
+  onColumnsChange?: (columns: number) => void
+  onLayoutChange?: (layout: SuggestionGridLayout) => void
+  selected: number
+type SuggestionGridItem
+  color?: string
+  content?: ReactNode
+  label: string
+  title?: string
+type SuggestionGridLayout
+  columns: number
+  order: number[]
+type SurfaceProps
+  background?: ColorValue
+  border?: ColorValue
+  color?: ColorValue
+  overflow?: CSSProperties["overflow"]
+  padding?: Spacing
+  paddingBottom?: Spacing
+  paddingLeft?: Spacing
+  paddingRight?: Spacing
+  paddingTop?: Spacing
+  paddingX?: Spacing
+  paddingY?: Spacing
+  radius?: RadiusValue
+component Switch(SwitchProps)
+  default disabled = false
+  default pending = false
+  default variant = "default"
+type SwitchProps
+  checked: boolean
+  disabled?: boolean
+  label: string
+  onChange: (checked: boolean) => void
+  pending?: boolean
+  variant?: "default" | "compact"
+  ...AriaAttributes
+  ...Attributes
+  ...ButtonHTMLAttributes without type
+  ...DOMAttributes without children, onClick
+  ...HTMLAttributes without role
+  ...RefAttributes
+type TabItem
+  ariaLabel?: string
+  disabled?: boolean
+  icon?: ReactNode
+  id: string
+  label: ReactNode
+  panelId?: string
+component Table(TableProps)
+  default stickyHeader = true
+component TableBody
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type TableBodyProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component TableCaption
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type TableCaptionProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component TableCell
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+  ...TdHTMLAttributes
+type TableCellProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+  ...TdHTMLAttributes
+component TableColumnFilter(TableColumnFilterProps<T>)
+component TableColumnFilterDialog(TableColumnFilterDialogProps<T>)
+type TableColumnFilterDialogProps<T extends ValueOption = ValueOption>
+  busy?: boolean
+  className?: string
+  disabled?: boolean
+  history?: RecentChoices
+  historyKey?: string
+  inputRef?: RefObject<HTMLInputElement | null>
+  label: string
+  loading?: boolean
+  onChange: onChange(value: string): void | Promise<unknown>;
+  onClose: onClose(): void;
+  onClosed?: onClosed?(): void;
+  onEmptySubmit?: onEmptySubmit?(query: string): void;
+  onError?: onError?(error: unknown, anchor: HTMLElement): void;
+  open: boolean
+  options: readonly T[]
+  placeholder?: string
+  search?: { query: string; onQueryChange(query: string): void; results: readonly T[]; }
+  title?: string
+  unavailable?: string | undefined
+  value: string
+type TableColumnFilterProps<T extends ValueOption = ValueOption>
+  busy?: boolean
+  className?: string
+  disabled?: boolean
+  history?: RecentChoices
+  historyKey?: string
+  inputRef?: RefObject<HTMLInputElement | null>
+  label: string
+  loading?: boolean
+  onChange: onChange(value: string): void | Promise<unknown>;
+  onClosed?: onClosed?(): void;
+  onEmptySubmit?: onEmptySubmit?(query: string): void;
+  onError?: onError?(error: unknown, anchor: HTMLElement): void;
+  options: readonly T[]
+  placeholder?: string
+  search?: { query: string; onQueryChange(query: string): void; results: readonly T[]; }
+  title?: string
+  unavailable?: string | undefined
+  value: string
+component TableFilterButton(TableFilterButtonProps)
+  default active = false
+type TableFilterButtonProps
+  active?: boolean
+  decoration?: ReactNode
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  label: string
+  loading?: boolean
+  minLoadingDuration?: number
+  pressTarget?: string
+  ref?: Ref<HTMLButtonElement>
+  rowAware?: boolean
+  variant?: "default" | "solid" | "outline" | "toolbar"
+  ...AriaAttributes without aria-pressed
+  ...ButtonHTMLAttributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+component TableFooter
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type TableFooterProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component TableHead
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+  ...ThHTMLAttributes
+  default scope = "col"
+type TableHeadProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+  ...ThHTMLAttributes
+component TableHeader
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type TableHeaderProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type TableLinkButtonProps
+  detail?: ReactNode
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  icon?: ReactNode
+  inactive?: boolean
+  leading?: ReactNode
+  pressTarget?: string
+  rowAware?: boolean
+  trailing?: ReactNode
+  variant: "table"
+  ...AnchorHTMLAttributes
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type TableProps
+  stickyHeader?: boolean
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+  ...TableHTMLAttributes
+component TableRow(TableRowProps)
+type TableRowProps
+  selected?: boolean
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component TableScrollArea(TableScrollAreaProps)
+  default classNames = {}
+type TableScrollAreaProps
+  children: ReactNode
+  classNames?: Partial<Record<ScrollAreaSlot, string>>
+  contentClassName?: string
+  horizontalScrollbar?: boolean
+  horizontalScrollbarLabel?: string
+  onScroll?: UIEventHandler<HTMLDivElement>
+  scrollbarLabel?: string
+  scrollbarOffset?: number
+  scrollbarSide?: "left" | "right"
+  viewportClassName?: string
+  viewportRef?: RefObject<HTMLDivElement | null>
+  wheelBehavior?: "native" | "instant"
+  wheelSmoothing?: number
+  ...AriaAttributes
+  ...DOMAttributes
+  ...HTMLAttributes
+component TableSection(TableSectionProps)
+  default fillHeight = false
+type TableSectionProps
+  as?: "section"
+  fillHeight?: boolean
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component Tabs(TabsProps)
+  default orientation = "horizontal"
+type TabsProps
+  effect?: ButtonProps["effect"]
+  items: readonly TabItem[]
+  onValueChange: (value: string) => void
+  orientation?: "horizontal" | "vertical"
+  panelId?: string
+  prefix?: string
+  value: string
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children, onChange
+  ...HTMLAttributes
+  ...RefAttributes
+component TagInput(TagInputProps)
+  default disabled = false
+type TagInputItem
+  kind: "tag" | "text"
+  value: string
+type TagInputProps
+  disabled?: boolean
+  label: string
+  onChange: (value: TagInputItem[]) => void
+  value: readonly TagInputItem[]
+  ...AriaAttributes without aria-activedescendant, aria-atomic, aria-autocomplete, aria-braillelabel, aria-brailleroledescription, aria-busy, aria-checked, aria-colcount, aria-colindex, aria-colindextext, aria-colspan, aria-controls, aria-current, aria-description, aria-details, aria-disabled, aria-dropeffect, aria-errormessage, aria-expanded, aria-flowto, aria-grabbed, aria-haspopup, aria-hidden, aria-invalid, aria-keyshortcuts, aria-label, aria-labelledby, aria-level, aria-live, aria-modal, aria-multiline, aria-multiselectable, aria-orientation, aria-owns, aria-placeholder, aria-posinset, aria-pressed, aria-readonly, aria-relevant, aria-required, aria-roledescription, aria-rowcount, aria-rowindex, aria-rowindextext, aria-rowspan, aria-selected, aria-setsize, aria-sort, aria-valuemax, aria-valuemin, aria-valuenow, aria-valuetext
+  ...HTMLAttributes without about, accessKey, autoCapitalize, autoCorrect, autoFocus, autoSave, color, content, contentEditable, contextMenu, datatype, defaultChecked, defaultValue, dir, draggable, enterKeyHint, exportparts, hidden, inert, inlist, inputMode, is, itemID, itemProp, itemRef, itemScope, itemType, lang, nonce, part, popover, popoverTarget, popoverTargetAction, prefix, property, radioGroup, rel, resource, results, rev, role, security, slot, spellCheck, suppressContentEditableWarning, suppressHydrationWarning, tabIndex, title, translate, typeof, unselectable, vocab
+component Text(TextProps)
+  default as = "span"
+  default variant = "body"
+type TextCharacterDelay = number | ((context: TextCharacterDelayContext) => number)
+type TextCharacterDelayContext
+  changedCount: number
+  changedIndex: number
+  character: string
+  index: number
+  length: number
+  previousCharacter: string
+  previousText: string
+  text: string
+type TextDirection = "auto" | "up" | "down"
+type TextFlipEasing = "ease-in-out" | "linear"
+type TextMotion = "none" | "slide" | "flip"
+type TextMotionOptions
+  animateInitial?: boolean
+  characterDelay?: TextCharacterDelay
+  direction?: TextDirection
+  duration?: number
+  flipCharacters?: string
+  flipEasing?: TextFlipEasing
+  maxFlipSteps?: number
+  maxSlideSteps?: number
+  motion?: TextMotion
+  shouldAnimate?: (element: HTMLElement) => boolean
+type TextProps
+  align?: "start" | "center" | "end"
+  alignSelf?: SelfAlignment
+  as?: "span" | "p" | "div" | "strong" | "em" | "small" | "code" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
+  basis?: Spacing
+  color?: ColorValue
+  font?: ThemeToken<"font">
+  grow?: number
+  height?: Size
+  justifySelf?: Exclude<SelfAlignment, "baseline">
+  lines?: number
+  maxHeight?: CSSProperties["maxHeight"]
+  maxWidth?: CSSProperties["maxWidth"]
+  minHeight?: CSSProperties["minHeight"]
+  minWidth?: CSSProperties["minWidth"]
+  shrink?: number
+  size?: FontSizeValue
+  truncate?: boolean
+  variant?: "body" | "title" | "heading" | "subheading" | "muted" | "caption" | "mono"
+  weight?: "regular" | "medium" | "semibold" | "bold"
+  width?: Size
+  wrap?: "wrap" | "nowrap" | "balance" | "pretty"
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type Theme = "light" | "dark"
+type ThemeContextValue
+  error: Error | null
+  preference: ThemePreference
+  ready: boolean
+  saving: boolean
+  setPreference: setPreference(preference: ThemePreference): Promise<boolean>;
+  theme: Theme
+type ThemePreference = Theme | "system"
+component ThemeProvider(ThemeProviderProps)
+  default defaultPreference = "dark"
+  default storage = localStorageThemeStorage
+type ThemeProviderProps
+  children: ReactNode
+  defaultPreference?: ThemePreference
+  storage?: ThemeStorage
+type ThemeStorage
+  read: read(): unknown | Promise<unknown>;
+  subscribe?: subscribe?(listener: () => void): () => void;
+  write: write(preference: ThemePreference): void | Promise<void>;
+type ThemeToken<K extends ThemeTokenKind> = keyof (typeof themeTokens)[K]
+type ThemeTokenKind = "color" | "font" | "fontSize" | "iconSize" | "radius" | "space"
+component ToggleButton(ToggleButtonProps)
+  default defaultPressed = false
+  default type = "button"
+  default variant = "default"
+type ToggleButtonProps
+  children?: ReactNode | ((state: { pressed: boolean; }) => ReactNode)
+  decoration?: ReactNode
+  defaultPressed?: boolean
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  loading?: boolean
+  minLoadingDuration?: number
+  onPressedChange?: (pressed: boolean) => void
+  pressTarget?: string
+  pressed?: boolean
+  ref?: Ref<HTMLButtonElement>
+  rowAware?: boolean
+  variant?: Exclude<ButtonProps["variant"], "outline">
+  ...AriaAttributes without aria-pressed
+  ...ButtonHTMLAttributes
+  ...DOMAttributes
+  ...HTMLAttributes
+type UIMessage = "Daily activity" | "Activity intensity" | "Less" | "More" | "Search" | "Search options" | "Search results" | "Close search" | "Result {current} of {count}" | "Image preview" | "Drag to move the image when zoomed in." | "Loading image…" | "The image could not be loaded." | "Image zoom" | "Choose date" | "Calendar for {label}" | "Previous month" | "Next month" | "Today" | "Filter by {label}" | "Clear" | "Apply" | "Clear date" | "Done" | "{count} selected" | "Choose a start date" | "Choose an end date" | "This selection is unavailable." | "Search {label}" | "Scroll {label} choices" | "Scroll {label}" | "No matches" | "Recently selected" | "Loading…" | "Could not load choices" | "Clear {label}" | "Cancel" | "Confirm" | "Working…" | "Action failed" | "Dismiss error" | "Action failed. Please try again." | "Retry" | "Edit {label}" | "{label} choices" | "Inherited: {value}" | "Reset to inherited value" | "{label} custom value" | "Terminal {number}" | "Terminal tabs" | "Close {name}" | "New terminal" | "Hide terminal" | "Workspace terminal" | "Resize terminal" | "Resize panes" | "Reconnect" | "Copied" | "Copy" | "Remove tag {tag}" | "About {label}" | "Copy failed" | "Clipboard access failed. Use the terminal context menu to copy."
+component UIProvider
+  children: ReactNode
+  locale?: string
+  translate?: UITranslate
+  default translate = english
+type UITranslate = (message: UIMessage, values?: Record<string, string | number>) => string
+component ValueMenu
+  alignItemWithTrigger?: boolean
+  awaitAction?: boolean
+  choose: (value: string) => unknown
+  columns?: number
+  dirty?: boolean
+  disabled?: boolean
+  disabledReason?: string
+  display?: string
+  filterOptions?: boolean
+  footer?: ReactNode
+  groups?: ValueOptionGroup[]
+  header?: ReactNode
+  hideSelected?: boolean
+  label: string
+  menuClassName?: string
+  minMenuWidth?: number
+  muted?: boolean
+  onQueryChange?: (query: string) => void
+  options?: ValueOption[]
+  renderLabel?: (option: ValueOption) => ReactNode
+  reserveDescriptionSpace?: boolean
+  scrollbarOffset?: number
+  scrollbarSide?: "left" | "right"
+  searchError?: string
+  searchLoading?: boolean
+  searchable?: boolean
+  value: string
+  valueIcon?: ReactNode
+  variant?: "default" | "compact" | "section"
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children, onBlur, onChange, onKeyDown
+  ...HTMLAttributes
+  ...RefAttributes
+  default alignItemWithTrigger = false
+  default awaitAction = false
+  default columns = 1
+  default dirty = false
+  default filterOptions = true
+  default hideSelected = false
+  default menuClassName = ""
+  default minMenuWidth = 140
+  default muted = false
+  default options = []
+  default reserveDescriptionSpace = false
+  default searchable = false
+  default variant = "default"
+type ValueMenuProps
+  alignItemWithTrigger?: boolean
+  awaitAction?: boolean
+  choose: (value: string) => unknown
+  columns?: number
+  dirty?: boolean
+  disabled?: boolean
+  disabledReason?: string
+  display?: string
+  filterOptions?: boolean
+  footer?: ReactNode
+  groups?: ValueOptionGroup[]
+  header?: ReactNode
+  hideSelected?: boolean
+  label: string
+  menuClassName?: string
+  minMenuWidth?: number
+  muted?: boolean
+  onQueryChange?: (query: string) => void
+  options?: ValueOption[]
+  renderLabel?: (option: ValueOption) => ReactNode
+  reserveDescriptionSpace?: boolean
+  scrollbarOffset?: number
+  scrollbarSide?: "left" | "right"
+  searchError?: string
+  searchLoading?: boolean
+  searchable?: boolean
+  value: string
+  valueIcon?: ReactNode
+  variant?: "default" | "compact" | "section"
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children, onBlur, onChange, onKeyDown
+  ...HTMLAttributes
+  ...RefAttributes
+type ValueMotionOptions
+  animateInitial?: boolean
+  characterDelay?: TextCharacterDelay
+  characterJitter?: number
+  direction?: TextDirection
+  duration?: number
+  enabled?: boolean
+  flipCharacters?: string
+  flipEasing?: TextFlipEasing
+  maxFlipSteps?: number
+  maxSlideSteps?: number
+  motion?: TextMotion
+  shouldAnimate?: (element: HTMLElement) => boolean
+  spatialDelay?: boolean
+type ValueOption
+  description?: string
+  disabled?: boolean
+  icon?: ReactNode
+  label: string
+  muted?: boolean
+  searchText?: string
+  separatorBefore?: boolean
+  trailing?: ReactNode
+  value: string
+type ValueOptionGroup
+  icon?: ReactNode
+  items: ValueOption[]
+  label?: string
+const activityDots: readonly [readonly [4, 2], readonly [8, 2], readonly [8, 6], readonly [8, 10], readonly [8, 14], readonly [4, 14], readonly [4, 10], readonly [4, 6]]
+function activityHeatmapCells<T extends { date: string; }>(days: readonly T[]): { date: string; day: T | undefined; future: boolean; recorded: boolean; }[]
+function activityHeatmapWeeks(width: number, size: number, gap: number): number
+function activityPattern(seed: number, palette: readonly string[] = ["#23b04a", "#2596e9", "#b14ccd"]): { seed: number; phase: number; colors: string[]; }
+function captureDialogTrigger(element?: HTMLElement | null): DialogTriggerOrigin | undefined
+function clusterMotion(t: number, context: StippleMotionContext): readonly StippleMetaball[]
+function createLocalStorageThemeStorage(key = DEFAULT_THEME_STORAGE_KEY): ThemeStorage
+function dateWeekSelection(date: string, context: DatePickerSelectionContext): readonly string[] | null
+function dateWindowSelection({ before = 1, after = 1, }: { before?: number; after?: number; } = {}): DatePickerSelectionResolver
+const dialogAppearanceClassName: string
+const dialogClassName: string
+const dialogEntranceClassName: string
+const fileChipClassName: string
+function fileChipText(label: string, prefix = FILE_CHIP_PREFIX): string
+function focusedDialogTrigger(): DialogTriggerOrigin | undefined
+function formatCompactNumber(value: number, mode?: "compact" | "integer"): FormattedNumber
+function formatDurationParts(durationMs: number | undefined, rounding: "floor" | "ceil" = "floor"): string[]
+function formatLocalDateTime(date: Date): string
+function formatOffsetDateTime(date: Date): string
+function formatRelativeDateTime(date: Date, locale: string, now = Date.now(), { compact = false }: RelativeTimeFormatOptions = {}): string
+function liquidEmptyContour(remaining: number | undefined): string
+const localStorageThemeStorage: ThemeStorage
+function menuPixelSize(node: HTMLElement): number
+function monospaceFont(element?: Element): string
+function moveGridSelection(index: number, count: number, columns: number, key: string): number
+function moveRankedGridSelection(rank: number, order: readonly number[], columns: number, key: string): number
+function radialGridOrder(count: number, centers: readonly number[], rowHeight: number, rowGap: number, padding: number, anchor: SuggestionAnchor): number[]
+function resolveThemePreference(value: unknown, fallback: ThemePreference = "dark"): ThemePreference
+function setSplitRatio(node: SplitNode, id: string, ratio: number): SplitNode
+function snapMenuPosition(node: HTMLElement): void
+function space(value?: Spacing): string | number | undefined
+const spacing.xs: 1
+const spacing.sm: 2
+const spacing.md: 3
+const spacing.lg: 4
+const spacing.xl: 6
+function tagInputValues(items: readonly TagInputItem[]): string[]
+const themeTokens.space.xs: "calc(var(--ui-space, 4px) * 1)"
+const themeTokens.space.sm: "calc(var(--ui-space, 4px) * 2)"
+const themeTokens.space.md: "calc(var(--ui-space, 4px) * 3)"
+const themeTokens.space.lg: "calc(var(--ui-space, 4px) * 4)"
+const themeTokens.space.xl: "calc(var(--ui-space, 4px) * 6)"
+const themeTokens.color.text: "var(--ui-shade-237)"
+const themeTokens.color.value: "var(--ui-text-value)"
+const themeTokens.color.muted: "var(--ui-muted)"
+const themeTokens.color.subtle: "var(--ui-shade-136)"
+const themeTokens.color.brand: "var(--ui-brand-color)"
+const themeTokens.color.success: "var(--ui-pin-input-success-color)"
+const themeTokens.color.danger: "var(--ui-action-error-color)"
+const themeTokens.color.canvas: "var(--ui-shade-16)"
+const themeTokens.color.surface: "var(--ui-section-background)"
+const themeTokens.color.raised: "var(--ui-shade-40)"
+const themeTokens.color.field: "var(--ui-form-control-background)"
+const themeTokens.color.selected: "var(--ui-selected)"
+const themeTokens.color.line: "var(--ui-shade-48)"
+const themeTokens.color.line-strong: "var(--ui-shade-72)"
+const themeTokens.radius.xs: "var(--ui-control-inset)"
+const themeTokens.radius.sm: "var(--ui-space)"
+const themeTokens.radius.md: "var(--ui-pin-input-radius)"
+const themeTokens.radius.lg: "var(--ui-section-radius)"
+const themeTokens.radius.xl: "var(--ui-dialog-radius)"
+const themeTokens.radius.full: "9999px"
+const themeTokens.fontSize.xs: "var(--ui-table-font-size)"
+const themeTokens.fontSize.sm: "var(--ui-date-picker-font-size)"
+const themeTokens.fontSize.md: "0.875rem"
+const themeTokens.fontSize.lg: "var(--ui-section-heading-font-size)"
+const themeTokens.fontSize.xl: "1.25rem"
+const themeTokens.fontSize.2xl: "1.5rem"
+const themeTokens.font.sans: "var(--ui-font-sans)"
+const themeTokens.font.mono: "var(--ui-font-mono)"
+const themeTokens.iconSize.sm: "var(--ui-icon-size-small)"
+const themeTokens.iconSize.md: "16px"
+const themeTokens.iconSize.lg: "var(--ui-icon-size)"
+function useAsyncAction<Args extends unknown[]>(action: (...args: Args) => unknown): AsyncActionState<Args>
+function useRangeSelection<Key extends string | number>(options: RangeSelectionOptions<Key>): { getCheckboxProps: (key: Key) => RangeSelectionCheckboxProps; getSelectAllProps: () => RangeSelectionCheckboxProps; getContainerProps: () => RangeSelectionContainerProps; undo: () => boolean; redo: () => boolean; clearHistory: () => void; canUndo: boolean; canRedo: boolean; }
+function useRecentChoices(historyKey?: string): RecentChoices
+function useShake(): { shake: (targets: ShakeTargets, options?: ShakeOptions) => void; cancel: () => void; }
+function useTheme(): ThemeContextValue
+function useUI(): { t: UITranslate; locale?: string | undefined; }
+function useValueMotion({ enabled = true, spatialDelay = true, characterJitter = 90, motion = "slide", animateInitial = true, duration = 600, maxSlideSteps = 4, characterDelay, shouldAnimate, direction, maxFlipSteps, flipEasing, flipCharacters, }: ValueMotionOptions = {}): TextMotionOptions
+function withPointerBurst(motion: StippleMotion, options: StipplePointerBurstOptions = {}): StippleMotion
+function workMotion(t: number, context: StippleMotionContext): readonly StippleMetaball[]
+
+## ./terminal
+
+type DockEdge = "center" | "left" | "right" | "top" | "bottom"
+type TerminalGroup
+  active: string
+  id: string
+  tabs: string[]
+type TerminalLayout
+  groups: TerminalGroup[]
+  tree: SplitNode | null
+type TerminalSessionHandle
+  focus: () => void
+  reconnect: () => void
+type TerminalSessionStatus
+  clipboardNotice: "copied" | "failed" | ""
+  ended: boolean
+  state: string
+type TerminalSurfaceProps
+  active: boolean
+  focused: boolean
+  getHost: (group: string) => HTMLElement | null
+  groupId: string
+  id: string
+  onFocus: (id: string) => void
+  onStatus: (id: string, status: TerminalSessionStatus) => void
+  placement: unknown
+  ref: Ref<TerminalSessionHandle>
+  visible: boolean
+component TerminalWorkbench(TerminalWorkbenchProps)
+  default error = ""
+  default formatStatus = (state) => state
+type TerminalWorkbenchProps
+  className?: string
+  error?: string
+  formatStatus?: (state: string) => string
+  hide: () => void
+  hideShortcut?: string
+  renderSession: (props: TerminalSurfaceProps) => ReactNode
+  visible: boolean
+function addTerminal(layout: TerminalLayout, tab: string, groupId: string, edge: DockEdge = "center", newGroupId = `group-${tab}`): TerminalLayout
+function closeTerminal(layout: TerminalLayout, tab: string): TerminalLayout
+function initialTerminalLayout(): TerminalLayout
+function moveTerminal(layout: TerminalLayout, tab: string, groupId: string, edge: DockEdge, newGroupId: string, index?: number): TerminalLayout
+function paneOrder(tree: SplitNode | null): string[]
+function selectTerminal(layout: TerminalLayout, tab: string): TerminalLayout
+
+## ./editor
+
+type EditorSettings
+  colorPalette: Palette
+  fontFamily: string
+  indentSize: number
+  insertSpaces: boolean
+  showControlCharacters?: boolean
+  tabSize: number
+  wordWrap?: boolean
+type Palette = "cool" | "monochrome" | "muted" | "warm"
+component SourceDiff
+  ariaLabel: string
+  languageId?: string
+  modified: string
+  original: string
+  path: string
+  settings?: Partial<EditorSettings>
+  sideBySide?: boolean
+  theme?: "light" | "dark"
+  default sideBySide = false
+  default theme = "dark"
+component SourceEditor
+  active?: boolean
+  ariaLabel: string
+  languageId?: string
+  onChange?: (value: string) => void
+  onContentHeightChange?: (height: number) => void
+  onDispose?: (view: Monaco.editor.ICodeEditorViewState | null) => void
+  onSave?: (value: string) => void
+  onTabFocusChange?: (enabled: boolean) => void
+  path: string
+  readOnly?: boolean
+  ref?: Ref<SourceEditorHandle>
+  settings?: Partial<EditorSettings>
+  theme?: "light" | "dark"
+  value: string
+  view?: Monaco.editor.ICodeEditorViewState | null
+  default active = true
+  default readOnly = false
+  default theme = "dark"
+type SourceEditorHandle
+  focus: () => void
+type SourceEditorLanguage
+  id: string
+  label: string
+const defaultEditorSettings: EditorSettings
+function getSourceEditorLanguages(): Promise<SourceEditorLanguage[]>
+function paletteForTheme(name: Palette, theme: "light" | "dark" = "dark"): Record<string, string>
+const palettes.muted.label: "Muted"
+const palettes.muted.comment: "#697b6d"
+const palettes.muted.keyword: "#987fa8"
+const palettes.muted.title: "#7797ac"
+const palettes.muted.string: "#839c7b"
+const palettes.muted.number: "#ad8d6b"
+const palettes.muted.attr: "#a18b7c"
+const palettes.monochrome.label: "Monochrome"
+const palettes.monochrome.comment: "#808080"
+const palettes.monochrome.keyword: "#ededed"
+const palettes.monochrome.title: "#ededed"
+const palettes.monochrome.string: "#bdbdbd"
+const palettes.monochrome.number: "#bdbdbd"
+const palettes.monochrome.attr: "#bdbdbd"
+const palettes.cool.label: "Cool"
+const palettes.cool.comment: "#657b85"
+const palettes.cool.keyword: "#7e8faf"
+const palettes.cool.title: "#71a0ab"
+const palettes.cool.string: "#7b9d91"
+const palettes.cool.number: "#9b89b0"
+const palettes.cool.attr: "#899baa"
+const palettes.warm.label: "Warm"
+const palettes.warm.comment: "#80786b"
+const palettes.warm.keyword: "#aa838e"
+const palettes.warm.title: "#a6977b"
+const palettes.warm.string: "#91996f"
+const palettes.warm.number: "#b28e6e"
+const palettes.warm.attr: "#a48b79"
+
+## ./icons
+
+component ArrowLeftIcon(IconProps)
+component BanIcon(IconProps)
+component CheckIcon(IconProps)
+component EllipsisIcon(IconProps)
+component FunnelIcon(IconProps)
+type IconProps
+  size?: number | string
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...RefAttributes
+  ...SVGAttributes
+component MagnifyingGlassIcon(IconProps)
+component PauseIcon(IconProps)
+component PencilIcon(IconProps)
+component PlayIcon(IconProps)
+component PlusIcon(IconProps)
+component TrashIcon(IconProps)
+component XIcon(IconProps)
+
+## ./icons/semantic
+
+component AddIcon(IconProps)
+component BackIcon(IconProps)
+component CancelIcon(IconProps)
+component CloseIcon(IconProps)
+component ConfirmIcon(IconProps)
+component EditIcon(IconProps)
+component EnableIcon(IconProps)
+component EraseIcon(IconProps)
+component FilterIcon(IconProps)
+type IconProps
+  size?: number | string
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...RefAttributes
+  ...SVGAttributes
+component MoreIcon(IconProps)
+component RevokeIcon(IconProps)
+component SearchIcon(IconProps)
+component SuspendIcon(IconProps)
+
+## Types that are used but not exported
+
+type ButtonAppearance
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  pressTarget?: string
+  rowAware?: boolean
+  variant?: "default" | "solid" | "outline" | "toolbar"
+type CommonProps
+  disabled?: boolean
+  label: string
+  menuClassName?: string
+  options: readonly ChoiceMenuOption[]
+  triggerClassName?: string
+  triggerContent?: ReactNode
+type Css = string & {}
+type DatePickerSelectionProps
+  | { defaultValue?: DatePickerRange | null; getSelectionDates?: DatePickerSelectionResolver; mode: "range"; onChange?: (value: DatePickerRange | null) => unknown; value?: DatePickerRange | null }
+  | { defaultValue?: readonly string[]; getSelectionDates?: DatePickerSelectionResolver; mode: "multiple"; onChange?: (value: string[]) => unknown; value?: readonly string[] }
+  | { defaultValue?: string | null; getSelectionDates?: never; mode?: "single"; onChange?: (value: string | null) => unknown; value?: string | null }
+type FormattedNumber
+  digits: string
+  leading: string
+  unit: string
+type LinkProps
+  trailing?: ReactNode
+  ...AnchorHTMLAttributes
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type Location
+  href: string
+  state: unknown
+type Resize = (id: string, ratio: number) => void
+type SharedProps
+  children: ReactNode
+  leading?: ReactNode
+  loading?: boolean
+  pixelLayout?: boolean
+  textLayout?: boolean
+  textPrefix?: string
+type StippleSettings
+  active?: boolean
+  backgroundColor?: StippleColor
+  colorBlend?: StippleColorBlend
+  colorBlendWidth?: number
+  colors?: StippleColors
+  edgeFade?: number
+  edgeFadeSteps?: number
+  grainPx?: number
+  maxFps?: number
+  maxWidth?: number
+  merge?: number
+  motion?: StippleMotion
+  palette?: StipplePalette
+  pattern?: StipplePattern
+  paused?: boolean
+  pointerEffects?: boolean
+  scatterPx?: number
+  seed?: number
+  speed?: number
+type TableStatus
+  empty?: ReactNode
+  error?: ReactNode
+  onMore?: () => void
+  onRetry?: () => void
+  pending?: boolean
+type ThemeSnapshot
+  error: Error | null
+  preference: ThemePreference
+  ready: boolean
+  saving: boolean
+
+## Custom properties of ./styles.css
+
+--ui-action-error-background
+--ui-action-error-blur
+--ui-action-error-border
+--ui-action-error-color
+--ui-action-error-title-size
+--ui-action-error-trigger-border
+--ui-action-error-trigger-border-width
+--ui-action-menu-width
+--ui-aurora-blur
+--ui-aurora-color-1
+--ui-aurora-color-2
+--ui-aurora-color-3
+--ui-aurora-drift-duration
+--ui-aurora-envelope-duration
+--ui-aurora-focus-duration
+--ui-aurora-form-duration
+--ui-aurora-orbit-radius
+--ui-aurora-orbit-rise
+--ui-aurora-strength
+--ui-badged-icon-gap
+--ui-border-trail-breathe-duration
+--ui-border-trail-color-1
+--ui-border-trail-color-2
+--ui-border-trail-color-3
+--ui-border-trail-duration
+--ui-border-trail-fade-duration
+--ui-border-trail-growth-duration
+--ui-border-trail-length
+--ui-border-trail-opacity
+--ui-border-trail-progress-length
+--ui-border-trail-sheen-color
+--ui-border-trail-sheen-duration
+--ui-border-trail-sheen-length
+--ui-border-trail-sheen-strength
+--ui-border-trail-track-color
+--ui-border-trail-width
+--ui-brand-color
+--ui-button-background-duration
+--ui-button-hover-background
+--ui-button-outline-active-background
+--ui-button-outline-border
+--ui-button-outline-hover-background
+--ui-button-outline-hover-border
+--ui-button-solid-active-background
+--ui-button-solid-background
+--ui-button-solid-hover-background
+--ui-card-stack-background
+--ui-card-stack-blur
+--ui-card-stack-border-color
+--ui-card-stack-border-width
+--ui-card-stack-easing
+--ui-card-stack-exit-depth-speed
+--ui-card-stack-font-size
+--ui-card-stack-gap
+--ui-card-stack-layer
+--ui-card-stack-max-height
+--ui-card-stack-motion-duration
+--ui-card-stack-padding
+--ui-card-stack-promotion-delay
+--ui-card-stack-promotion-duration
+--ui-card-stack-radius
+--ui-card-stack-stagger
+--ui-card-stack-step
+--ui-card-stack-width
+--ui-checkbox-size
+--ui-color-input-background
+--ui-color-input-border
+--ui-color-input-dirty-border
+--ui-color-input-error-border
+--ui-color-input-focus-border
+--ui-color-input-hover-background
+--ui-color-input-preview-size
+--ui-color-picker-checker-dark
+--ui-color-picker-checker-light
+--ui-color-picker-handle-size
+--ui-color-picker-plane-height
+--ui-color-picker-width
+--ui-confirm-button-background
+--ui-confirm-button-color
+--ui-control-inline-inset
+--ui-control-inset
+--ui-date-picker-day-size
+--ui-date-picker-font-size
+--ui-date-picker-marker-size
+--ui-date-picker-preview-background
+--ui-date-picker-range-background
+--ui-date-picker-range-trigger-width
+--ui-date-picker-trigger-width
+--ui-date-picker-width
+--ui-dialog-action-min-width
+--ui-dialog-backdrop
+--ui-dialog-background
+--ui-dialog-blur
+--ui-dialog-body-background
+--ui-dialog-enter-duration
+--ui-dialog-enter-easing
+--ui-dialog-enter-offset
+--ui-dialog-exit-duration
+--ui-dialog-header-min-height
+--ui-dialog-input-background
+--ui-dialog-padding
+--ui-dialog-radius
+--ui-dialog-trigger-opacity
+--ui-dropdown-background
+--ui-dropdown-blur
+--ui-file-chip-border
+--ui-file-chip-border-width
+--ui-file-chip-caret-gap
+--ui-file-chip-editor-height
+--ui-file-chip-fade-duration
+--ui-file-chip-hover-border
+--ui-file-chip-hover-duration
+--ui-file-chip-muted
+--ui-file-chip-radius
+--ui-file-chip-shimmer-duration
+--ui-file-chip-text-padding-block
+--ui-font-mono
+--ui-font-sans
+--ui-form-control-background
+--ui-form-control-border
+--ui-form-control-padding-block
+--ui-form-control-padding-inline
+--ui-form-control-radius
+--ui-form-required-color
+--ui-hover
+--ui-icon-size
+--ui-icon-size-small
+--ui-link-button-border
+--ui-link-button-color
+--ui-link-button-height
+--ui-link-button-hover-background
+--ui-link-button-hover-border
+--ui-menu-align-min-rows
+--ui-menu-divider-gap
+--ui-menu-item-gap
+--ui-menu-item-line-height
+--ui-menu-item-padding-block
+--ui-menu-item-padding-inline
+--ui-menu-reveal-duration
+--ui-menu-reveal-easing
+--ui-menu-scroll-max-height
+--ui-menu-selected-background
+--ui-menu-shortcut-character-width
+--ui-menu-viewport-inset
+--ui-muted
+--ui-pin-input-error-color
+--ui-pin-input-gap
+--ui-pin-input-radius
+--ui-pin-input-slot-height
+--ui-pin-input-slot-width
+--ui-pin-input-success-color
+--ui-popover-background
+--ui-resize-handle-size
+--ui-scroll-area-background
+--ui-scroll-area-content-inset
+--ui-scroll-area-fade-depth
+--ui-scroll-area-fade-extension
+--ui-scroll-area-handle-color
+--ui-scroll-area-handle-expansion
+--ui-scroll-area-handle-radius
+--ui-scroll-area-handle-size
+--ui-scroll-area-hit-size
+--ui-scroll-area-near-distance
+--ui-scroll-area-rail-background
+--ui-scroll-area-rail-blur
+--ui-scroll-area-rail-growth
+--ui-scroll-area-rail-max-ratio
+--ui-scroll-area-rail-max-size
+--ui-scroll-area-rail-min-size
+--ui-scroll-area-rail-offset
+--ui-scroll-area-thumb-max-ratio
+--ui-scroll-area-thumb-max-size
+--ui-scroll-area-transition-duration
+--ui-section-background
+--ui-section-content-gap
+--ui-section-group-gap
+--ui-section-heading-action-gap
+--ui-section-heading-font-family
+--ui-section-heading-font-size
+--ui-section-heading-font-weight
+--ui-section-heading-inset
+--ui-section-heading-line-height
+--ui-section-heading-min-height
+--ui-section-inner-radius
+--ui-section-layout-gap
+--ui-section-layout-max-width
+--ui-section-padding
+--ui-section-radius
+--ui-segmented-inline-inset
+--ui-segmented-inline-item-height
+--ui-segmented-inline-item-width
+--ui-selected
+--ui-setting-description-font-size
+--ui-shade-0
+--ui-shade-115
+--ui-shade-119
+--ui-shade-122
+--ui-shade-136
+--ui-shade-140
+--ui-shade-144
+--ui-shade-16
+--ui-shade-160
+--ui-shade-17
+--ui-shade-170
+--ui-shade-181
+--ui-shade-20
+--ui-shade-204
+--ui-shade-22
+--ui-shade-221
+--ui-shade-237
+--ui-shade-24
+--ui-shade-25
+--ui-shade-255
+--ui-shade-27
+--ui-shade-28
+--ui-shade-32
+--ui-shade-34
+--ui-shade-36
+--ui-shade-38
+--ui-shade-40
+--ui-shade-41
+--ui-shade-43
+--ui-shade-44
+--ui-shade-48
+--ui-shade-51
+--ui-shade-54
+--ui-shade-56
+--ui-shade-58
+--ui-shade-60
+--ui-shade-65
+--ui-shade-72
+--ui-skeleton-background
+--ui-skeleton-duration
+--ui-skeleton-highlight
+--ui-skeleton-ink-color
+--ui-skeleton-radius
+--ui-sliding-pages-duration
+--ui-sliding-pages-easing
+--ui-space
+--ui-split-click-tolerance
+--ui-split-double-click-delay
+--ui-split-line-hover-size
+--ui-split-line-size
+--ui-split-snap-distance
+--ui-split-snap-release-distance
+--ui-table-background
+--ui-table-button-background
+--ui-table-button-hover-lift
+--ui-table-button-row-hover-lift
+--ui-table-button-selected-lift
+--ui-table-button-tone-direction
+--ui-table-cell-edge-padding
+--ui-table-cell-padding
+--ui-table-cell-padding-block
+--ui-table-font-size
+--ui-table-header-color
+--ui-table-header-height
+--ui-table-hover-background
+--ui-table-row-border
+--ui-table-row-gap
+--ui-table-row-height
+--ui-table-selected-background
+--ui-table-selected-hover-background
+--ui-terminal-toolbar-height
+--ui-text-flip-background
+--ui-text-flip-divider
+--ui-text-leading
+--ui-text-motion-easing
+--ui-text-separator
+--ui-text-value
+--ui-toggle-button-border
+--ui-toolbar-button-width

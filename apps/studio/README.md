@@ -4,6 +4,8 @@ Studio shows a running React screen on a canvas and writes what you change into 
 
 ![The Studio canvas with a selected Stack, the layer tree and its properties](docs/studio.png)
 
+New here? The [guide](docs/guide.md) shows how to design a screen, with pictures. This page has the details.
+
 Run `npm ci` and `npm run dev:studio` at the repository root. This also builds and starts the edit server, which needs [Rust](https://rustup.rs). The first build takes a few minutes. Open the local URL printed by Vite (normally http://127.0.0.1:6010). The example edits **apps/studio/fixtures/profile.tsx on disk**. Use a clean working tree or a copy of the file when experimenting.
 
 ## Editing

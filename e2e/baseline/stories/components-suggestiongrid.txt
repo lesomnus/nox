@@ -1,0 +1,151 @@
+s0 box-sizing: border-box; margin-top: 225.5px; margin-right: 202px; margin-bottom: 225.5px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s2 background-color: rgb(16, 16, 16); color: rgb(237, 237, 237); font-family: monospace; font-size: 14px; line-height: 19.6px
+s3 box-sizing: content-box
+s4 display: grid; padding-top: 2px; padding-right: 2px; padding-bottom: 2px; padding-left: 2px; color: rgb(237, 237, 237); font-family: monospace; font-size: 14px; line-height: 19.6px; overflow-x: auto; overflow-y: auto; row-gap: 4px; column-gap: 4px
+s5 display: contents; color: rgb(237, 237, 237); font-family: monospace; font-size: 14px; line-height: 19.6px
+s6 display: block; position: relative; cursor: pointer; padding-top: 2px; padding-bottom: 2px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-bottom-left-radius: 6px; background-color: rgb(48, 48, 48); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(155, 185, 223); font-family: monospace; font-size: 14px; line-height: 19.6px; text-align: left
+s7 display: block; position: relative; box-sizing: border-box; z-index: 1; cursor: pointer; color: rgb(155, 185, 223); font-family: monospace; font-size: 14px; line-height: 19.6px; text-align: left; text-overflow: ellipsis; text-wrap: nowrap; overflow-x: hidden; overflow-y: hidden; align-items: center; justify-content: center; row-gap: 4px; column-gap: 4px
+s8 display: block; position: relative; cursor: pointer; padding-top: 2px; padding-bottom: 2px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-bottom-left-radius: 6px; background-color: rgba(0, 0, 0, 0); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(237, 237, 237); font-family: monospace; font-size: 14px; line-height: 19.6px; text-align: left
+s9 display: block; position: relative; box-sizing: border-box; z-index: 1; cursor: pointer; color: rgb(237, 237, 237); font-family: monospace; font-size: 14px; line-height: 19.6px; text-align: left; text-overflow: ellipsis; text-wrap: nowrap; overflow-x: hidden; overflow-y: hidden; align-items: center; justify-content: center; row-gap: 4px; column-gap: 4px
+s10 display: block; position: relative; cursor: pointer; padding-top: 2px; padding-bottom: 2px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-bottom-left-radius: 6px; background-color: rgba(0, 0, 0, 0); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(155, 185, 223); font-family: monospace; font-size: 14px; line-height: 19.6px; text-align: left
+s11 font-family: "Geist Variable", system-ui, sans-serif
+s12 box-sizing: border-box; margin-top: 319.7px; margin-right: 202px; margin-bottom: 319.7px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s13 padding-top: 2px; padding-right: 2px; padding-bottom: 2px; padding-left: 2px; color: rgb(237, 237, 237); font-family: monospace; font-size: 14px; line-height: 19.6px
+s14 color: rgb(237, 237, 237); font-family: monospace; font-size: 14px; line-height: 19.6px
+s15 display: block; color: rgb(237, 237, 237); font-family: monospace; font-size: 14px; line-height: 19.6px; text-overflow: ellipsis; text-wrap: nowrap; overflow-x: hidden; overflow-y: hidden
+
+# components-suggestiongrid--candidates (system font, sizes are not compared)
+div 202 225.5 572 269 s0
+  div 218 241.5 540 237 s1
+    div 218 241.5 600 237 s2
+      input 218 241.5 179 21 s3
+      div 218 262.5 600 216 s4
+        div 0 0 0 0 s5
+          button 220 264.5 146 32 s6
+            span 226 270.7 134 19.6 s7
+          button 370 264.5 146 32 s8
+            span 376 270.7 134 19.6 s9
+          button 520 264.5 146 32 s8
+            span 526 270.7 134 19.6 s9
+          button 670 264.5 146 32 s10
+            span 676 270.7 134 19.6 s7
+        div 0 0 0 0 s5
+          button 220 300.5 146 32 s8
+            span 226 306.7 134 19.6 s9
+          button 370 300.5 146 32 s8
+            span 376 306.7 134 19.6 s9
+          button 520 300.5 146 32 s10
+            span 526 306.7 134 19.6 s7
+          button 670 300.5 146 32 s8
+            span 676 306.7 134 19.6 s9
+        div 0 0 0 0 s5
+          button 220 336.5 146 32 s8
+            span 226 342.7 134 19.6 s9
+          button 370 336.5 146 32 s10
+            span 376 342.7 134 19.6 s7
+          button 520 336.5 146 32 s8
+            span 526 342.7 134 19.6 s9
+          button 670 336.5 146 32 s8
+            span 676 342.7 134 19.6 s9
+        div 0 0 0 0 s5
+          button 220 372.5 146 32 s10
+            span 226 378.7 134 19.6 s7
+          button 370 372.5 146 32 s8
+            span 376 378.7 134 19.6 s9
+          button 520 372.5 146 32 s8
+            span 526 378.7 134 19.6 s9
+          button 670 372.5 146 32 s10
+            span 676 378.7 134 19.6 s7
+        div 0 0 0 0 s5
+          button 220 408.5 146 32 s8
+            span 226 414.7 134 19.6 s9
+          button 370 408.5 146 32 s8
+            span 376 414.7 134 19.6 s9
+          button 520 408.5 146 32 s10
+            span 526 414.7 134 19.6 s7
+          button 670 408.5 146 32 s8
+            span 676 414.7 134 19.6 s9
+        div 0 0 0 0 s5
+          button 220 444.5 146 32 s8
+            span 226 450.7 134 19.6 s9
+          button 370 444.5 146 32 s10
+            span 376 450.7 134 19.6 s7
+          button 520 444.5 146 32 s8
+            span 526 450.7 134 19.6 s9
+          button 670 444.5 146 32 s8
+            span 676 450.7 134 19.6 s9
+div 976 360 0 0 s11
+
+# components-suggestiongrid--empty (system font, sizes are not compared)
+div 202 319.7 572 80.6 s12
+  div 218 335.7 540 48.6 s1
+    div 218 335.7 600 48.6 s2
+      input 218 335.7 179 21 s3
+      div 218 356.7 600 27.6 s4
+        div 220 358.7 596 23.6 s13
+          div 222 360.7 592 19.6 s14
+            span 222 360.7 592 19.6 s15
+div 976 360 0 0 s11
+
+# components-suggestiongrid--radial (system font, sizes are not compared)
+div 202 225.5 572 269 s0
+  div 218 241.5 540 237 s1
+    div 218 241.5 600 237 s2
+      div 218 241.5 600 216 s4
+        div 0 0 0 0 s5
+          button 220 243.5 146 32 s8
+            span 226 249.7 134 19.6 s9
+          button 370 243.5 146 32 s8
+            span 376 249.7 134 19.6 s9
+          button 520 243.5 146 32 s8
+            span 526 249.7 134 19.6 s9
+          button 670 243.5 146 32 s8
+            span 676 249.7 134 19.6 s9
+        div 0 0 0 0 s5
+          button 220 279.5 146 32 s8
+            span 226 285.7 134 19.6 s9
+          button 370 279.5 146 32 s8
+            span 376 285.7 134 19.6 s9
+          button 520 279.5 146 32 s10
+            span 526 285.7 134 19.6 s7
+          button 670 279.5 146 32 s10
+            span 676 285.7 134 19.6 s7
+        div 0 0 0 0 s5
+          button 220 315.5 146 32 s10
+            span 226 321.7 134 19.6 s7
+          button 370 315.5 146 32 s10
+            span 376 321.7 134 19.6 s7
+          button 520 315.5 146 32 s8
+            span 526 321.7 134 19.6 s9
+          button 670 315.5 146 32 s8
+            span 676 321.7 134 19.6 s9
+        div 0 0 0 0 s5
+          button 220 351.5 146 32 s8
+            span 226 357.7 134 19.6 s9
+          button 370 351.5 146 32 s8
+            span 376 357.7 134 19.6 s9
+          button 520 351.5 146 32 s8
+            span 526 357.7 134 19.6 s9
+          button 670 351.5 146 32 s8
+            span 676 357.7 134 19.6 s9
+        div 0 0 0 0 s5
+          button 220 387.5 146 32 s8
+            span 226 393.7 134 19.6 s9
+          button 370 387.5 146 32 s8
+            span 376 393.7 134 19.6 s9
+          button 520 387.5 146 32 s10
+            span 526 393.7 134 19.6 s7
+          button 670 387.5 146 32 s10
+            span 676 393.7 134 19.6 s7
+        div 0 0 0 0 s5
+          button 220 423.5 146 32 s10
+            span 226 429.7 134 19.6 s7
+          button 370 423.5 146 32 s6
+            span 376 429.7 134 19.6 s7
+          button 520 423.5 146 32 s8
+            span 526 429.7 134 19.6 s9
+          button 670 423.5 146 32 s8
+            span 676 429.7 134 19.6 s9
+      input 218 457.5 179 21 s3
+div 976 360 0 0 s11

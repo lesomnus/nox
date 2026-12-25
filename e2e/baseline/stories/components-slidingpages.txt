@@ -1,0 +1,305 @@
+s0 font-family: "Geist Variable", system-ui, sans-serif
+s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s2 display: grid; margin-top: 16px; margin-right: -40px; margin-bottom: 16px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px; justify-items: start; row-gap: 12px; column-gap: 12px
+s3 display: flex; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px; flex-wrap: wrap; align-items: center; row-gap: 4px; column-gap: 4px
+s4 display: block; position: relative; cursor: pointer; padding-top: 6px; padding-right: 10px; padding-bottom: 6px; padding-left: 10px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-bottom-left-radius: 6px; background-color: rgb(48, 48, 48); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(255, 255, 255); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px
+s5 display: flex; position: relative; box-sizing: border-box; z-index: 1; cursor: pointer; color: rgb(255, 255, 255); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px; text-align: center; align-items: center; justify-content: center; row-gap: 4px; column-gap: 4px
+s6 display: block; position: relative; cursor: pointer; padding-top: 6px; padding-right: 10px; padding-bottom: 6px; padding-left: 10px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-bottom-left-radius: 6px; background-color: rgba(0, 0, 0, 0); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px
+s7 display: flex; position: relative; box-sizing: border-box; z-index: 1; cursor: pointer; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px; text-align: center; align-items: center; justify-content: center; row-gap: 4px; column-gap: 4px
+s8 position: relative; box-sizing: border-box; border-top: 1px solid rgb(48, 48, 48); border-right: 1px solid rgb(48, 48, 48); border-bottom: 1px solid rgb(48, 48, 48); border-left: 1px solid rgb(48, 48, 48); border-top-left-radius: 12px; border-top-right-radius: 12px; border-bottom-right-radius: 12px; border-bottom-left-radius: 12px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px; overflow-x: clip; overflow-y: clip
+s9 display: flow-root; position: relative; box-sizing: border-box; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px
+s10 margin-top: 0px; margin-bottom: 12px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 15px; font-weight: 500; line-height: 21px
+s11 margin-top: 0px; margin-bottom: 12px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 20.4px
+s12 display: grid; margin-bottom: 12px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px; row-gap: 4px; column-gap: 4px
+s13 display: block; padding-top: 8px; padding-right: 8px; padding-bottom: 8px; padding-left: 8px; border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: rgb(32, 32, 32); color: rgb(221, 221, 221); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px
+s14 display: flow-root; position: absolute; box-sizing: border-box; visibility: hidden; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px
+s15 visibility: hidden; margin-top: 0px; margin-bottom: 12px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 15px; font-weight: 500; line-height: 21px
+s16 visibility: hidden; margin-top: 0px; margin-bottom: 12px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 20.4px
+s17 display: grid; visibility: hidden; margin-bottom: 12px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px; row-gap: 4px; column-gap: 4px
+s18 display: block; visibility: hidden; padding-top: 8px; padding-right: 8px; padding-bottom: 8px; padding-left: 8px; border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: rgb(32, 32, 32); color: rgb(221, 221, 221); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px
+s19 position: relative; visibility: hidden; cursor: pointer; padding-top: 6px; padding-right: 10px; padding-bottom: 6px; padding-left: 10px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-bottom-left-radius: 6px; background-color: rgba(0, 0, 0, 0); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px
+s20 display: flex; position: relative; box-sizing: border-box; visibility: hidden; z-index: 1; cursor: pointer; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px; text-align: center; align-items: center; justify-content: center; row-gap: 4px; column-gap: 4px
+s21 display: flex; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px; align-items: center; justify-content: space-between; row-gap: 4px; column-gap: 4px
+s22 display: block; position: relative; opacity: 0.4; padding-top: 6px; padding-right: 10px; padding-bottom: 6px; padding-left: 10px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-bottom-left-radius: 6px; background-color: rgba(0, 0, 0, 0); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px
+s23 display: flex; position: relative; box-sizing: border-box; z-index: 1; cursor: default; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px; text-align: center; align-items: center; justify-content: center; row-gap: 4px; column-gap: 4px
+s24 display: block; color: rgb(160, 160, 160); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px
+s25 position: relative; cursor: pointer; padding-top: 6px; padding-right: 10px; padding-bottom: 6px; padding-left: 10px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-bottom-left-radius: 6px; background-color: rgba(0, 0, 0, 0); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s26 display: flex; position: relative; box-sizing: border-box; z-index: 1; cursor: pointer; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; text-align: center; align-items: center; justify-content: center; row-gap: 4px; column-gap: 4px
+s27 display: grid; margin-top: 16px; margin-right: -40px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px; justify-items: start; row-gap: 12px; column-gap: 12px
+s28 display: flex; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px; align-items: center; justify-content: flex-end; row-gap: 4px; column-gap: 4px
+s29 display: flex; visibility: hidden; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px; align-items: center; justify-content: flex-end; row-gap: 4px; column-gap: 4px
+s30 display: block; position: relative; visibility: hidden; cursor: pointer; padding-top: 6px; padding-right: 10px; padding-bottom: 6px; padding-left: 10px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-bottom-left-radius: 6px; background-color: rgba(0, 0, 0, 0); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px
+s31 display: block; color: rgb(160, 160, 160); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; overflow-wrap: anywhere
+
+# components-slidingpages--fixed-viewport
+div 16 32 1248 448 s0
+  div 16 32 540 448 s1
+    section 16 32 580 448 s2
+      nav 16 32 238 32 s3
+        button 16 32 66 32 s4
+          span 26 39.6 46 16.8 s5
+        button 86 32 94 32 s6
+          span 96 39.6 74 16.8 s7
+        button 184 32 70 32 s6
+          span 194 39.6 50 16.8 s7
+      div 16 76 580 360 s8
+        div 17 77 578 358 s9
+          h2 33 93 546 21 s10
+          p 33 126 546 20.4 s11
+          label 33 158.4 546 53.6 s12
+            input 33 179.2 546 32.8 s13
+        div 595 77 578 358 s14
+          h2 611 93 546 21 s15
+          p 611 126 546 40.8 s16
+          label 611 178.8 546 53.6 s17
+            input 611 199.6 546 32.8 s18
+          label 611 244.4 546 87.2 s17
+            textarea 611 265.2 546 66.4 s18
+          button 611 343.6 130 32 s19
+            span 621 351.2 110 16.8 s20
+        div 595 77 578 358 s14
+          h2 611 93 546 21 s15
+          p 611 126 546 20.4 s16
+          p 611 158.4 546 40.8 s16
+      footer 16 448 580 32 s21
+        button 16 448 49 32 s22
+          span 26 455.6 29 16.8 s23
+        output 290 457 35 14 s24
+        button 550 448 46 32 s6
+          span 560 455.6 26 16.8 s7
+div 16 496 1248 0 s0
+
+# components-slidingpages--auto-height
+div 16 32 1248 253 s0
+  div 16 32 540 253 s1
+    section 16 32 580 253 s2
+      nav 16 32 238 32 s3
+        button 16 32 66 32 s4
+          span 26 39.6 46 16.8 s5
+        button 86 32 94 32 s6
+          span 96 39.6 74 16.8 s7
+        button 184 32 70 32 s6
+          span 194 39.6 50 16.8 s7
+      div 16 76 580 165 s8
+        div 17 77 578 163 s9
+          h2 33 93 546 21 s10
+          p 33 126 546 20.4 s11
+          label 33 158.4 546 53.6 s12
+            input 33 179.2 546 32.8 s13
+        div 597 77 578 314.6 s14
+          h2 613 93 546 21 s15
+          p 613 126 546 40.8 s16
+          label 613 178.8 546 53.6 s17
+            input 613 199.6 546 32.8 s18
+          label 613 244.4 546 87.2 s17
+            textarea 613 265.2 546 66.4 s18
+          button 613 343.6 130 32 s19
+            span 623 351.2 110 16.8 s20
+        div 597 77 578 150.2 s14
+          h2 613 93 546 21 s15
+          p 613 126 546 20.4 s16
+          p 613 158.4 546 40.8 s16
+      footer 16 253 580 32 s21
+        button 16 253 49 32 s22
+          span 26 260.6 29 16.8 s23
+        output 290 262 35 14 s24
+        button 550 253 46 32 s6
+          span 560 260.6 26 16.8 s7
+div 16 301 1248 0 s0
+
+# components-slidingpages--in-dialog
+div 16 16 1248 32 s0
+  div 16 16 540 32 s1
+    button 16 16 100 32 s25
+      span 26 22.2 80 19.6 s26
+div 16 48 1248 0 s0
+
+# components-slidingpages--auto-size
+div 16 32 1248 293.8 s0
+  div 16 32 540 293.8 s1
+    section 16 32 580 293.8 s2
+      nav 16 32 238 32 s3
+        button 16 32 66 32 s4
+          span 26 39.6 46 16.8 s5
+        button 86 32 94 32 s6
+          span 96 39.6 74 16.8 s7
+        button 184 32 70 32 s6
+          span 194 39.6 50 16.8 s7
+      div 16 76 302 205.8 s8
+        div 17 77 300 203.8 s9
+          h2 33 93 268 21 s10
+          p 33 126 268 61.2 s11
+          label 33 199.2 268 53.6 s12
+            input 33 220 268 32.8 s13
+        div 477 77 460 314.6 s14
+          h2 493 93 428 21 s15
+          p 493 126 428 40.8 s16
+          label 493 178.8 428 53.6 s17
+            input 493 199.6 428 32.8 s18
+          label 493 244.4 428 87.2 s17
+            textarea 493 265.2 428 66.4 s18
+          button 493 343.6 130 32 s19
+            span 503 351.2 110 16.8 s20
+        div 377 77 360 170.6 s14
+          h2 393 93 328 21 s15
+          p 393 126 328 40.8 s16
+          p 393 178.8 328 40.8 s16
+      footer 16 293.8 580 32 s21
+        button 16 293.8 49 32 s22
+          span 26 301.4 29 16.8 s23
+        output 290 302.8 35 14 s24
+        button 550 293.8 46 32 s6
+          span 560 301.4 26 16.8 s7
+div 16 341.8 1248 0 s0
+
+# components-slidingpages--vertical
+div 16 32 1248 448 s0
+  div 16 32 540 448 s1
+    section 16 32 580 448 s2
+      nav 16 32 238 32 s3
+        button 16 32 66 32 s4
+          span 26 39.6 46 16.8 s5
+        button 86 32 94 32 s6
+          span 96 39.6 74 16.8 s7
+        button 184 32 70 32 s6
+          span 194 39.6 50 16.8 s7
+      div 16 76 580 360 s8
+        div 17 77 578 358 s9
+          h2 33 93 546 21 s10
+          p 33 126 546 20.4 s11
+          label 33 158.4 546 53.6 s12
+            input 33 179.2 546 32.8 s13
+        div 17 435 578 358 s14
+          h2 33 451 546 21 s15
+          p 33 484 546 40.8 s16
+          label 33 536.8 546 53.6 s17
+            input 33 557.6 546 32.8 s18
+          label 33 602.4 546 87.2 s17
+            textarea 33 623.2 546 66.4 s18
+          button 33 701.6 130 32 s19
+            span 43 709.2 110 16.8 s20
+        div 17 435 578 358 s14
+          h2 33 451 546 21 s15
+          p 33 484 546 20.4 s16
+          p 33 516.4 546 40.8 s16
+      footer 16 448 580 32 s21
+        button 16 448 49 32 s22
+          span 26 455.6 29 16.8 s23
+        output 290 457 35 14 s24
+        button 550 448 46 32 s6
+          span 560 455.6 26 16.8 s7
+div 16 496 1248 0 s0
+
+# components-slidingpages--right-to-left
+div 16 32 1248 448 s0
+  div 16 32 540 448 s1
+    section 16 32 580 448 s2
+      nav 16 32 238 32 s3
+        button 16 32 66 32 s4
+          span 26 39.6 46 16.8 s5
+        button 86 32 94 32 s6
+          span 96 39.6 74 16.8 s7
+        button 184 32 70 32 s6
+          span 194 39.6 50 16.8 s7
+      div 16 76 580 360 s8
+        div 17 77 578 358 s9
+          h2 33 93 546 21 s10
+          p 33 126 546 20.4 s11
+          label 33 158.4 546 53.6 s12
+            input 33 179.2 546 32.8 s13
+        div -561 77 578 358 s14
+          h2 -545 93 546 21 s15
+          p -545 126 546 40.8 s16
+          label -545 178.8 546 53.6 s17
+            input -545 199.6 546 32.8 s18
+          label -545 244.4 546 87.2 s17
+            textarea -545 265.2 546 66.4 s18
+          button -129 343.6 130 32 s19
+            span -119 351.2 110 16.8 s20
+        div -561 77 578 358 s14
+          h2 -545 93 546 21 s15
+          p -545 126 546 20.4 s16
+          p -545 158.4 546 40.8 s16
+      footer 16 448 580 32 s21
+        button 16 448 49 32 s22
+          span 26 455.6 29 16.8 s23
+        output 290 457 35 14 s24
+        button 550 448 46 32 s6
+          span 560 455.6 26 16.8 s7
+div 16 496 1248 0 s0
+
+# components-slidingpages--multi-step-form
+div 16 32 1248 282.2 s0
+  div 16 32 540 282.2 s1
+    form 16 32 580 282.2 s27
+      output 16 32 77 14 s24
+      div 16 58 580 230.2 s8
+        div 17 59 578 228.2 s9
+          h2 33 75 546 21 s10
+          label 33 108 546 53.6 s12
+            input 33 128.8 546 32.8 s13
+          label 33 173.6 546 53.6 s12
+            input 33 194.4 546 32.8 s13
+          div 33 239.2 546 32 s28
+            button 533 239.2 46 32 s6
+              span 543 246.8 26 16.8 s7
+        div 597 59 578 294.2 s14
+          h2 613 75 546 21 s15
+          p 613 108 546 20.4 s16
+          label 613 140.4 546 53.6 s17
+            input 613 161.2 546 32.8 s18
+          label 613 206 546 87.2 s17
+            textarea 613 226.8 546 66.4 s18
+          div 613 305.2 546 32 s29
+            button 1060 305.2 49 32 s30
+              span 1070 312.8 29 16.8 s20
+            button 1113 305.2 46 32 s30
+              span 1123 312.8 26 16.8 s20
+        div 597 59 578 149.8 s14
+          h2 613 75 546 21 s15
+          p 613 108 546 40.8 s16
+          div 613 160.8 546 32 s29
+            button 983 160.8 49 32 s30
+              span 993 168.4 29 16.8 s20
+            button 1036 160.8 123 32 s30
+              span 1046 168.4 103 16.8 s20
+      output 16 300.2 91 14 s31
+div 16 330.2 1248 0 s0
+
+# components-slidingpages--strict-lifecycle
+div 16 32 1248 253 s0
+  div 16 32 540 253 s1
+    section 16 32 580 253 s2
+      nav 16 32 238 32 s3
+        button 16 32 66 32 s4
+          span 26 39.6 46 16.8 s5
+        button 86 32 94 32 s6
+          span 96 39.6 74 16.8 s7
+        button 184 32 70 32 s6
+          span 194 39.6 50 16.8 s7
+      div 16 76 580 165 s8
+        div 17 77 578 163 s9
+          h2 33 93 546 21 s10
+          p 33 126 546 20.4 s11
+          label 33 158.4 546 53.6 s12
+            input 33 179.2 546 32.8 s13
+        div 597 77 578 314.6 s14
+          h2 613 93 546 21 s15
+          p 613 126 546 40.8 s16
+          label 613 178.8 546 53.6 s17
+            input 613 199.6 546 32.8 s18
+          label 613 244.4 546 87.2 s17
+            textarea 613 265.2 546 66.4 s18
+          button 613 343.6 130 32 s19
+            span 623 351.2 110 16.8 s20
+        div 597 77 578 150.2 s14
+          h2 613 93 546 21 s15
+          p 613 126 546 20.4 s16
+          p 613 158.4 546 40.8 s16
+      footer 16 253 580 32 s21
+        button 16 253 49 32 s22
+          span 26 260.6 29 16.8 s23
+        output 290 262 35 14 s24
+        button 550 253 46 32 s6
+          span 560 260.6 26 16.8 s7
+div 16 301 1248 0 s0
