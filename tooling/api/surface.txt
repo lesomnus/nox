@@ -1231,11 +1231,22 @@ component FormField(FormFieldProps)
   default fullWidth = false
   default required = false
 type FormFieldProps
+  alignSelf?: SelfAlignment
+  basis?: Spacing
   dirty?: boolean
   fullWidth?: boolean
+  grow?: number
+  height?: Size
   htmlFor?: string
+  justifySelf?: Exclude<SelfAlignment, "baseline">
   label: string
+  maxHeight?: CSSProperties["maxHeight"]
+  maxWidth?: CSSProperties["maxWidth"]
+  minHeight?: CSSProperties["minHeight"]
+  minWidth?: CSSProperties["minWidth"]
   required?: boolean
+  shrink?: number
+  width?: Size
   ...AriaAttributes
   ...Attributes
   ...DOMAttributes

@@ -12,10 +12,13 @@ Changes to `@lesomnus/nox`, the component library. The format follows [Keep a Ch
 - **Padding** — for all sides, an axis, or one side.
 - **Tokens** — `themeTokens`, `spacing` and `space()`, with types such as `Spacing` and `ColorValue`.
 - `Switch`, `SegmentedControl`, `ValueMenu`, `IconValueMenu`, `PrefixValueMenu`, `SplitLayout` and `ResourceTable` pass `ref`, `className` and native attributes on to their element.
+- `FormField` takes the sizing properties of the primitives. `width="fill"` lets fields share a row.
 - The type `SwitchProps`.
 - `@lesomnus/nox/catalog.json` describes the components for editors such as Nox Studio.
 - A list of the public API, `tooling/api/surface.txt`, which a test compares with the code.
 
 ### Changed
 
-Nothing in existing components. Their exports, defaults and styles are the same as before.
+- `FormField` labels an `input`, `textarea` or `select` that is its only child, without `htmlFor`. It renders a `label` instead of a `span` and gives the control an `id` if it has none. A control with `aria-label` or `aria-labelledby` stays as it was.
+
+The exports, defaults and styles of existing components are the same as before.

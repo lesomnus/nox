@@ -10,6 +10,8 @@ The [guide](https://github.com/lesomnus/nox/blob/main/apps/studio/docs/guide.md)
 
 - **Direct editing** — Select, resize, space, align, reorder and type on the running screen, or use the properties. A drag is one step to undo. Only the changed part of the file is rewritten, and new code is laid out as Prettier prints it.
 - **Layout primitives** — Stack, Grid, Box, Text, Layer and others from Nox, with Hug, Fill and Fixed sizes, theme tokens and rules for narrow containers.
+- **New screens** — A file from a blank, form, list or dashboard template, or a first component in a screen that returns nothing.
+- **Behavior without code** — A state for a Switch or a Dialog, and what a Button opens, toggles or leads to. The code is shown before it is written.
 - **Several widths** — The screen at 320, 480 and 960 px side by side, each of which can be edited.
 - **Other elements** — Plain HTML, and the app's own components with the properties that their types name.
 - **Preview** — The screen runs in an origin of its own, away from the editor. Click and type in it as in the app.

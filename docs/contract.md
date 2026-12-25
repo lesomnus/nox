@@ -20,7 +20,7 @@ What an app can rely on when it takes a commit of Nox, and what may still change
 
 ### What changed since the primitives were added
 
-Existing components only gained something. No style sheet outside `src/primitives` changed, and [a browser test](local-development.md#compare-existing-components-with-main) compares the boxes and styles of their stories with `main`.
+Existing components kept their exports and properties. No style sheet outside `src/primitives` changed, and [a browser test](local-development.md#compare-existing-components-with-main) compares the boxes and styles of their stories with `main`.
 
 | Component                                       | New                                                                                           |
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -29,6 +29,9 @@ Existing components only gained something. No style sheet outside `src/primitive
 | `ValueMenu`, `IconValueMenu`, `PrefixValueMenu` | Attributes of the `div` around the button, `ref` and `className`                              |
 | `SplitLayout`                                   | Attributes of a `div`, `ref` and `className`. The pointer events that it handles are left out |
 | `ResourceTable`                                 | Attributes of a `section`, `ref` and `className`                                              |
+| `FormField`                                     | The sizing properties of the primitives, such as `width="fill"`                               |
+
+One thing works differently. `FormField` now labels an `input`, `textarea` or `select` that is its only child: it renders a `label` instead of a `span` and gives the control an `id` if it has none. Before, that took `htmlFor`. Fields with `htmlFor`, and controls with `aria-label` or `aria-labelledby`, are as before.
 
 ### Provisional
 
@@ -45,7 +48,7 @@ These exports are new. Use them, but expect that a name, a property or a default
 
 <!-- provisional -->
 
-Padding per side (`paddingTop` and the others) belongs to the same group, as part of `BoxProps`.
+Padding per side (`paddingTop` and the others) belongs to the same group, as part of `BoxProps`. So do the sizing properties of `FormField`.
 
 ## Rules for components
 
