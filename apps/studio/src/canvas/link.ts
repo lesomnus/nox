@@ -9,6 +9,8 @@ import {
   type Envelope,
   type FrameState,
   type FromFrame,
+  type Page,
+  type SentSnapshot,
   type Snapshot,
   type ToFrame,
   type Trial,
@@ -52,6 +54,8 @@ export class FrameLink {
   private own = false;
   private state: FrameState | undefined;
   private sent = "";
+  /** The elements that the document told about last. */
+  private page: Page | undefined;
   /** The page may have changed since its height was found out. */
   private stale = false;
   private waiting = new Map<number, (trials: (Box | null)[]) => void>();
@@ -164,6 +168,7 @@ export class FrameLink {
         this.own = true;
         this.ready = this.typing = false;
         this.sent = "";
+        this.page = undefined;
         return this.settle();
       case "ready":
         this.ready = true;
@@ -189,7 +194,11 @@ export class FrameLink {
     this.events.heard(this, message);
   };
 
-  private take(snapshot: Snapshot, done = () => {}) {
+  private take(sent: SentSnapshot, done = () => {}) {
+    const page = (this.page = sent.page ?? this.page);
+    // It never told about them, so it is not a frame of Studio that speaks.
+    if (!page || sent.boxes?.length !== page.nodes.length * 4) return done();
+    const snapshot: Snapshot = { ...sent, page };
     const { revision } = snapshot;
     const version = knownVersion(revision);
     if (!this.queue && (version || !revision))

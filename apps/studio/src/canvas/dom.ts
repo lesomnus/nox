@@ -63,6 +63,10 @@ const subscribe = (notify: () => void) => {
 };
 /** Re-render when anything inside the screen may have moved or resized. */
 export const useGeometry = () => useSyncExternalStore(subscribe, () => version);
+/** Re-render only when a certain measurement changes. `read` returns a number or a text. */
+export const useMeasured = <T extends string | number | undefined>(
+  read: () => T,
+) => useSyncExternalStore(subscribe, read);
 
 /** Scale and origin of the canvas as currently painted. */
 function space() {

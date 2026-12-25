@@ -36,6 +36,28 @@ test("a small selected element is dragged and not resized", async ({
     }
     await page.keyboard.press("Control+Minus");
   }
+  // Also when it looks large, and right at its edge.
+  await page.keyboard.press("Control+0");
+  for (const zoom of ["150%", "200%", "300%", "400%"]) {
+    await page.keyboard.press("Control+=");
+    await page.keyboard.press("Shift+2");
+    await page.keyboard.press("Control+0");
+    while ((await page.locator(".zoom").textContent()) !== zoom)
+      await page.keyboard.press("Control+=");
+    const box = await studio.box(studio.node(1));
+    for (const [x, y] of [
+      [box.width / 2, 2],
+      [box.width / 2, box.height - 2],
+      [2, box.height / 2],
+      [box.width - 2, 2],
+    ]) {
+      const hit = await page.evaluate(
+        ([x, y]) => document.elementFromPoint(x, y)?.className,
+        [box.x + x, box.y + y],
+      );
+      expect(hit, zoom).not.toContain("handle");
+    }
+  }
   await page.keyboard.press("Control+0");
   const last = await studio.box(studio.node(3));
   await studio.dragBy(studio.node(1), 0, 60);

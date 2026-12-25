@@ -106,7 +106,7 @@ export type ChatEvent = { id: number; turn: number } & EventData;
 export type NewChatEvent = EventData;
 export type ChatSelection = Pick<
   Selection,
-  "path" | "node" | "name" | "component"
+  "path" | "node" | "name" | "label" | "component"
 >;
 export type ChatInfo = {
   id: string;

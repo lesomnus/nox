@@ -1,3 +1,4 @@
+import { loaded } from "./client/light-react";
 import { createRoot } from "react-dom/client";
 import { ThemeProvider } from "@lesomnus/nox";
 import "@lesomnus/nox/styles.css";
@@ -12,6 +13,7 @@ import { connect, showScreen } from "./state/store";
 import "./studio.css";
 
 // The screen itself runs in frames of another origin. This page only knows its layers and text.
+loaded();
 const root = createRoot(document.getElementById("root")!);
 try {
   const { client, edit } = await connectStudio();

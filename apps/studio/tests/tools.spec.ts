@@ -45,7 +45,7 @@ test("F and R draw a container where the pointer is", async ({
       alpha +
         line("Beta") +
         line("Gamma") +
-        "        <Stack width={120} height={60} gap={8}></Stack>\n",
+        "        <Stack width={120} height={60} gap={8} />\n",
     ),
   );
   await expect(canvas).not.toHaveAttribute("data-tool");
@@ -162,3 +162,59 @@ test("the middle button pans while designing", async ({ studio, page }) => {
   expect(after.y - before.y).toBeCloseTo(30, 0);
   await expect(studio.selection()).toHaveCount(0);
 });
+
+const space = [
+  {
+    what: "a row with a token and its alignment",
+    source: board().replace(
+      "<Stack gap={8}>",
+      '<Stack direction="row" align="center" gap="lg">',
+    ),
+    wrapper: '<Stack direction="row" align="center" gap="lg">',
+  },
+  {
+    what: "a column without a gap",
+    source: board().replace("<Stack gap={8}>", "<Stack>"),
+    wrapper: "<Stack>",
+  },
+  {
+    what: "a row whose free space is between the children",
+    source: board().replace(
+      "<Stack gap={8}>",
+      '<Stack direction="row" justify="space-between" gap={8}>',
+    ),
+    wrapper: /<Stack direction="row" gap=\{[\d.]+\}>/,
+  },
+];
+for (const { what, source, wrapper } of space)
+  test.describe(what, () => {
+    test.use({ source });
+    test("stays where it is when a part of it is grouped", async ({
+      studio,
+      page,
+    }) => {
+      const texts = ["Alpha", "Beta", "Gamma"].map((text) =>
+        studio.screen().getByText(text),
+      );
+      const places = () => Promise.all(texts.map((t) => studio.box(t)));
+      const before = await places();
+      await studio.selectLayer(2);
+      await studio
+        .layers()
+        .nth(3)
+        .click({ modifiers: ["Shift"] });
+      await page.keyboard.press("Control+g");
+      await expect.poll(studio.read).not.toBe(source);
+      const [, , group] = studio.read().match(/<Stack[^>]*>/g)!;
+      if (typeof wrapper === "string") expect(group).toBe(wrapper);
+      else expect(group).toMatch(wrapper);
+      await expect(studio.node(2)).toHaveText("AlphaBeta");
+      const after = await places();
+      after.forEach((box, i) => {
+        expect(box.x).toBeCloseTo(before[i].x, 0);
+        expect(box.y).toBeCloseTo(before[i].y, 0);
+      });
+      await page.keyboard.press("Control+Shift+g");
+      await studio.saved(source);
+    });
+  });

@@ -144,7 +144,7 @@ export function startResize(press: Press, layer: Layer, edge: Edge) {
     snapY = sizeSnapper(node, "y", edge.y, ry);
     latest?.();
   });
-  const drag = dragProps(layer.id, "Resize");
+  const drag = dragProps(layer.id, `Resize ${nameOfLayer(layer)}`);
   startGesture(press, {
     cursor: !vertical
       ? "ew-resize"
@@ -396,21 +396,23 @@ const EDGE = 0.25;
 const EDGE_PX = 8;
 /** Inside a container that was entered, only the outermost pixels lead out of it again. */
 const LEAVE_PX = 4;
-/** How long the pointer rests on a container with content before the element goes inside. */
-export const DWELL_MS = 350;
+/** How long the pointer has to rest on a container with content before the element goes inside. */
+export const HOLD_MS = 800;
+/** A hand that holds still moves by a few pixels. More than this is on its way elsewhere. */
+const STILL_PX = 6;
 
 /**
  * Chooses between inside a container and next to it. Next to it is what somebody reorders for, so
- * the edges mean that, and so does the middle of a container with content until the pointer has
- * been there for a moment or Ctrl/Cmd is held.
+ * the edges mean that, and so does the middle of a container with content until the pointer
+ * holds still there or Ctrl/Cmd is held.
  */
 class Aim {
-  /** Containers whose middle the pointer is in, and since when. */
-  private since = new Map<string, number>();
+  /** Where the pointer rests, and since when. */
+  private rest: { point: Point; since: number } | undefined;
   private entered = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | undefined;
-  /** The container the element goes next to, and whether waiting leads inside. */
-  beside: { target: Target; waits: boolean; after: boolean } | undefined;
+  /** The container the element goes next to. Holding still since then leads inside. */
+  beside: { target: Target; since?: number; after: boolean } | undefined;
 
   constructor(
     /** What is dragged is in these already. */
@@ -419,7 +421,7 @@ class Aim {
     private again: () => void,
   ) {}
 
-  at(targets: readonly Target[], point: Point, now: boolean) {
+  at(targets: readonly Target[], point: Point, atOnce: boolean) {
     const { zoom } = getState().view;
     // Later containers are inside earlier ones or painted above them.
     const under = targets.filter(
@@ -429,6 +431,15 @@ class Aim {
     const middles = new Set<string>();
     let found: Target | undefined;
     this.beside = undefined;
+    const now = performance.now();
+    const { rest } = this;
+    if (
+      !rest ||
+      Math.hypot(rest.point.x - point.x, rest.point.y - point.y) * zoom >
+        STILL_PX
+    )
+      this.rest = { point, since: now };
+    const { since } = this.rest!;
     for (const target of under) {
       if (!top || !isInside(top.node, target.node)) continue;
       const { id } = target.layer;
@@ -445,31 +456,31 @@ class Aim {
           // A small container has a middle as well.
           length * 0.4,
         );
-        const next = { target, waits: false, after: at > start + length / 2 };
+        const next = { target, after: at > start + length / 2 };
         if (at < start + edge || at > start + length - edge) {
           this.beside ??= next;
           break;
         }
         middles.add(id);
-        if (!this.entered.has(id) && target.children.length && !now) {
-          const since = this.since.get(id) ?? performance.now();
-          this.since.set(id, since);
-          if (performance.now() - since < DWELL_MS) {
-            // Go on, because the time counts for the containers inside as well.
-            this.beside ??= { ...next, waits: true };
-            continue;
-          }
+        if (
+          !this.entered.has(id) &&
+          target.children.length &&
+          !atOnce &&
+          now - since < HOLD_MS
+        ) {
+          // Go on, because the time counts for the containers inside as well.
+          this.beside ??= { ...next, since };
+          continue;
         }
         if (!this.beside) this.entered.add(id);
       }
       if (target.takes && !this.beside) found = target;
     }
-    for (const id of this.since.keys())
-      if (!middles.has(id)) this.since.delete(id);
     for (const id of this.entered)
       if (!middles.has(id)) this.entered.delete(id);
     clearTimeout(this.timer);
-    if (this.beside?.waits) this.timer = setTimeout(this.again, DWELL_MS / 4);
+    if (this.beside?.since !== undefined)
+      this.timer = setTimeout(this.again, since + HOLD_MS - now + 1);
     return found;
   }
   stop() {
@@ -484,7 +495,7 @@ const isInside = (node: FrameNode, outer: FrameNode) => {
 
 /** What several layers are called while they are dragged. */
 export const nameOfGroup = (layers: readonly Layer[]) =>
-  layers.length === 1 ? layers[0].name : `${layers.length} layers`;
+  layers.length === 1 ? nameOfLayer(layers[0]) : `${layers.length} layers`;
 
 /** Whether two arrangements can be told apart, for an edit that changes nothing. */
 const stays = (id: string): NodeCommand[] => [{ type: "move", id, to: id }];
@@ -567,14 +578,15 @@ export function startMove(press: Press, layer: Layer) {
       if (!movable)
         return setState({ drag: { kind: "move", name, at: revision } });
       const by = { x: dx / view.zoom, y: dy / view.zoom };
+      const copy = event.altKey;
+      const point = pointIn(event);
+      const { commands, parent, position } = locate(point, copy, isFree(event));
       carry(
         ids,
         revision,
         starts.map((r) => ({ x: r.x + by.x, y: r.y + by.y })),
+        copy ? undefined : { from: home, to: parent ?? home },
       );
-      const copy = event.altKey;
-      const point = pointIn(event);
-      const { commands, parent, position } = locate(point, copy, isFree(event));
       if (JSON.stringify(commands) !== JSON.stringify(shown)) {
         shown = commands;
         // The same gesture goes back to where it started, so it stays one step.
@@ -598,7 +610,8 @@ export function startMove(press: Press, layer: Layer) {
             id: beside.target.layer.id,
             text:
               `${beside.after ? "After" : "Before"} ${nameOfLayer(beside.target.layer)}` +
-              (beside.waits ? " · hold still to go inside" : ""),
+              (beside.since === undefined ? "" : " · hold still to go inside"),
+            since: beside.since,
           },
         },
       });
@@ -667,7 +680,7 @@ export function startDraw(press: Press, name: Tool) {
         ? [size(rect.width), size(rect.height)]
         : [100, 100];
       const own = name === "Stack" ? "gap={8}" : `background="${drawn}"`;
-      const source = `<${name} width={${width}} height={${height}} ${own}></${name}>`;
+      const source = `<${name} width={${width}} height={${height}} ${own} />`;
       const { parent, index } = place;
       void run(
         { type: "paste", id: parent, index, source },
@@ -718,8 +731,8 @@ function startOffset(press: Press, layer: Layer) {
     else line("x", around.y, box.y);
     return guides;
   };
-  const drag = dragProps(layer.id, "Move");
-  const copying = dragEdit("Copy a layer");
+  const drag = dragProps(layer.id, `Move ${nameOfLayer(layer)}`);
+  const copying = dragEdit(`Copy ${nameOfLayer(layer)}`);
   let copied = false;
   startGesture(press, {
     threshold: 4,
