@@ -1,14 +1,9 @@
 import { insertAtSelection, insertTarget } from "../canvas/edits";
 import { Glyph } from "../icons";
-import {
-  insert,
-  layerById,
-  layersOf,
-  setState,
-  useStudio,
-} from "../state/store";
+import { layerById, layersOf, setState, useStudio } from "../state/store";
 import { pathTo } from "../state/tree";
-import { fits } from "../state/nesting";
+import { fits, homeless } from "../state/nesting";
+import { insertShown } from "../state/overlays";
 import { search } from "./components";
 import { Finder } from "./finder";
 
@@ -33,14 +28,27 @@ export function QuickInsert() {
       onClose={() => setState({ dialog: undefined, insertAt: undefined })}
       find={(query) =>
         search(query)
-          .filter(({ name }) => around.some((l) => fits(layers, l, name)))
-          .map(({ name, label, component, description }) => ({
+          .map((item) => ({
+            ...item,
+            fits: around.some((l) => fits(layers, l, item.name)),
+          }))
+          // Somebody who looks for one by name should learn why it cannot be here.
+          .filter((item) => item.fits || query.trim())
+          .sort((a, b) => Number(b.fits) - Number(a.fits))
+          .map(({ name, label, component, description, fits }) => ({
             key: name,
             label,
             icon: <Glyph name={name} />,
             detail: description ?? (label === component ? "" : component),
+            ...(!fits && {
+              problem:
+                homeless(layers, name) ??
+                `${target?.name ?? "This place"} cannot hold ${component}.`,
+            }),
             run: () =>
-              at ? insert(at.parent, name, at.index) : insertAtSelection(name),
+              at
+                ? insertShown(at.parent, name, at.index)
+                : insertAtSelection(name),
           }))
       }
     />

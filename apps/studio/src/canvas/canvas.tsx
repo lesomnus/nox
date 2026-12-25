@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   getState,
   hover,
-  insert,
   isLocked,
   isSelected,
   layerById,
@@ -11,6 +10,7 @@ import {
   toggleSelected,
   useStudio,
 } from "../state/store";
+import { insertShown } from "../state/overlays";
 import { isTextField } from "../frame/keys";
 import { artAt, dom } from "./dom";
 import { locateInsert, startMarquee, startMove } from "./edits";
@@ -341,7 +341,8 @@ export function Canvas() {
         e.preventDefault();
         const place = locateInsert(e, drag.name);
         setState({ drag: undefined });
-        if (place?.parent) void insert(place.parent, drag.name, place.index);
+        if (place?.parent)
+          void insertShown(place.parent, drag.name, place.index);
       }}
     >
       <div
