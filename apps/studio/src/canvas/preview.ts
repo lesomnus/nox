@@ -1,5 +1,7 @@
 import { themeTokens, type ThemeTokenKind } from "@lesomnus/nox";
 import type { NodeCommand } from "../client";
+import { appInfo } from "../state/app";
+import { changedStyles, splitClasses } from "../state/tailwind";
 import { knownVersion, latestVersion } from "../client/version";
 import type { Plan } from "../frame/protocol";
 import { cssOf, isToken } from "../frame/styles";
@@ -89,6 +91,43 @@ function strays(revision: string) {
     )
   );
 }
+/**
+ * Tailwind writes the CSS of a class when a file has it. Until then, the style that a new class
+ * stands for is drawn.
+ */
+function withStyles(command: NodeCommand, revision: string): NodeCommand[] {
+  const theme = appInfo().utilities;
+  if (
+    !theme ||
+    command.type !== "set" ||
+    command.name !== "className" ||
+    typeof command.value !== "string"
+  )
+    return [command];
+  const { model } = getState();
+  const { id } = command;
+  const layer = (
+    model.revision === revision
+      ? model
+      : (getSession().modelOf(revision) ?? knownVersion(revision)?.model)
+  )?.layers.find((l) => l.id === id);
+  if (!layer?.html) return [command];
+  const now = layer.fields.find((f) => f.name === "className")?.value;
+  const styles = changedStyles(
+    splitClasses(String(now ?? "")),
+    splitClasses(command.value),
+    theme,
+  );
+  return [
+    command,
+    ...Object.entries(styles).map(
+      ([name, value]): NodeCommand => ({
+        ...{ type: "set", id, name: "style" },
+        ...{ path: [name], value },
+      }),
+    ),
+  ];
+}
 /** Tell every frame what to draw. A frame draws only what belongs to the version it shows. */
 export function draw() {
   const state = getState();
@@ -118,7 +157,7 @@ export function draw() {
             const id = names(local.revision, c.id);
             return id ? [{ ...c, id }] : [];
           }),
-        ],
+        ].flatMap((c) => withStyles(c, revision)),
         ...(carried &&
           index === frame && {
             carried: {

@@ -693,6 +693,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.classes li[data-fixed] {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--studio-line-strong);
+}
+.classes li[data-fixed] code {
+  padding-right: 6px;
+  color: var(--ui-muted);
+}
 .classes button {
   display: grid;
   place-items: center;

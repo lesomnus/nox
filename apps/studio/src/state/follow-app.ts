@@ -13,9 +13,11 @@ async function adopt() {
   const info = next;
   if (!info) return;
   next = undefined;
-  const { project } = appInfo();
+  const known = ({ project, utilities }: AppInfo) =>
+    JSON.stringify([project, utilities]);
+  const before = known(appInfo());
   setApp(info);
-  if (JSON.stringify(project) === JSON.stringify(info.project)) return;
+  if (before === known(info)) return;
   forgetModels();
   forgetVersions();
   await getSession().reload();

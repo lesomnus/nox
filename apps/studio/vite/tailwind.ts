@@ -1,0 +1,186 @@
+import { existsSync } from "node:fs";
+import { readdir, readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import type { TailwindTheme } from "../src/state/tailwind";
+
+/** The files that decide about the theme. */
+export const isThemeFile = (file: string) =>
+  /\.css$|(^|\/)tailwind\.config\.[cm]?[jt]s$/.test(file);
+
+const pixels = (value: unknown) => {
+  const [, digits, unit] =
+    /^(-?[\d.]+)(px|rem)?$/.exec(String(value).trim()) ?? [];
+  if (digits === undefined || (!unit && Number(digits))) return;
+  return +(Number(digits) * (unit === "rem" ? 16 : 1)).toFixed(4);
+};
+const lengths = (all: Record<string, unknown> | undefined) =>
+  Object.fromEntries(
+    Object.entries(all ?? {}).flatMap(([name, value]) => {
+      // A size of text can come with its line height.
+      const px = pixels(Array.isArray(value) ? value[0] : value);
+      return px === undefined ? [] : [[name, px]];
+    }),
+  );
+const weights = (all: Record<string, unknown> | undefined) =>
+  Object.fromEntries(
+    Object.entries(all ?? {}).flatMap(([name, value]) =>
+      Number(value) ? [[name, Number(value)]] : [],
+    ),
+  );
+
+/** Nested colors as `red-500`. Functions need the CSS that Tailwind writes. */
+function flat(colors: object, prefix = ""): [string, string][] {
+  return Object.entries(colors).flatMap(([key, value]): [string, string][] => {
+    const name =
+      key === "DEFAULT" && prefix ? prefix : prefix ? `${prefix}-${key}` : key;
+    if (typeof value === "string")
+      return value.includes("<alpha-value>")
+        ? [[name, value.replace(/\s*\/\s*<alpha-value>/, "")]]
+        : [[name, value]];
+    return value && typeof value === "object" ? flat(value, name) : [];
+  });
+}
+
+const SKIPPED = /^(node_modules|dist|build|out|coverage|\..+)$/;
+/** The style sheets of a project, but not without an end. */
+async function styleSheets(root: string) {
+  const found: string[] = [];
+  let left = 3000;
+  const visit = async (directory: string, depth: number) => {
+    const entries = await readdir(directory, { withFileTypes: true }).catch(
+      () => [],
+    );
+    for (const entry of entries) {
+      if (--left < 0) return;
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        if (depth && !SKIPPED.test(entry.name)) await visit(path, depth - 1);
+      } else if (entry.name.endsWith(".css")) found.push(path);
+    }
+  };
+  await visit(root, 8);
+  return found.sort();
+}
+
+/** The variables of every `@theme` in a style sheet, in their order. */
+export function themeVariables(css: string): [string, string][] {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const found: [string, string][] = [];
+  for (const match of text.matchAll(/@theme\b[^{;]*\{/g)) {
+    let depth = 1;
+    const start = match.index + match[0].length;
+    let end = start;
+    for (; end < text.length && depth; end++)
+      depth += text[end] === "{" ? 1 : text[end] === "}" ? -1 : 0;
+    // Keyframes are in there as well.
+    const body = text
+      .slice(start, end - 1)
+      .replace(/@[^{]*\{([^{}]|\{[^{}]*\})*\}/g, "");
+    for (const [, name, value] of body.matchAll(/(--[\w*-]+)\s*:\s*([^;]+)/g))
+      found.push([name, value.trim().replace(/\s+/g, " ")]);
+  }
+  return found;
+}
+
+/** Version 4 has its theme in CSS. */
+export function themeFromCss(sheets: readonly string[]): TailwindTheme {
+  const all = new Map<string, string>();
+  for (const [name, value] of sheets.flatMap(themeVariables)) {
+    if (value !== "initial") {
+      all.set(name, value);
+      continue;
+    }
+    const start = name.replace(/\*$/, "");
+    for (const key of [...all.keys()])
+      if (name.endsWith("*") ? key.startsWith(start) : key === name)
+        all.delete(key);
+  }
+  /** A variable can stand for another one. */
+  const resolve = (value: string, depth = 0): string => {
+    const [, name] = /^var\((--[\w-]+)\)$/.exec(value) ?? [];
+    const next = name && all.get(name);
+    return next && depth < 5 ? resolve(next, depth + 1) : value;
+  };
+  const of = (space: string) =>
+    Object.fromEntries(
+      [...all].flatMap(([name, value]) => {
+        const key = name.startsWith(space) ? name.slice(space.length) : "";
+        return key && !key.includes("--") ? [[key, resolve(value)]] : [];
+      }),
+    );
+  const texts = of("--text-");
+  for (const name of Object.keys(texts))
+    if (name.startsWith("shadow-")) delete texts[name];
+  const prefix = sheets
+    .map((css) =>
+      /@import\s+["']tailwindcss["'][^;]*\bprefix\((\w+)\)/.exec(css),
+    )
+    .find(Boolean)?.[1];
+  return {
+    ...(prefix && { prefix: prefix + ":" }),
+    step: pixels(resolve(all.get("--spacing") ?? "")),
+    spacing: lengths(of("--spacing-")),
+    sizes: lengths(of("--container-")),
+    colors: {
+      ...{ inherit: "inherit", current: "currentColor" },
+      ...{ transparent: "transparent", ...of("--color-") },
+    },
+    text: lengths(texts),
+    weights: weights(of("--font-weight-")),
+    radius: lengths({
+      ...(all.has("--radius") && { DEFAULT: all.get("--radius") }),
+      ...of("--radius-"),
+    }),
+  };
+}
+
+/** Before that, a module had it. */
+function themeFromConfig(root: string, from: NodeJS.Require): TailwindTheme {
+  const path = ["js", "cjs", "mjs", "ts"]
+    .map((extension) => join(root, `tailwind.config.${extension}`))
+    .find(existsSync);
+  const plain = <T>(module: { default?: T } & T): T => module.default ?? module;
+  const resolveConfig = plain(from("tailwindcss/resolveConfig"));
+  const loadConfig = plain(from("tailwindcss/loadConfig"));
+  const { theme = {}, prefix } = resolveConfig(
+    path ? plain(loadConfig(path)) : { content: [] },
+  );
+  const spacing = lengths(theme.spacing);
+  const sizes = Object.fromEntries(
+    Object.entries(lengths(theme.maxWidth)).filter(
+      ([name]) => !Object.hasOwn(spacing, name),
+    ),
+  );
+  return {
+    ...(typeof prefix === "string" && prefix && { prefix }),
+    spacing,
+    sizes,
+    sizesForMax: true,
+    colors: Object.fromEntries(flat(theme.colors ?? {})),
+    text: lengths(theme.fontSize),
+    weights: weights(theme.fontWeight),
+    radius: lengths(theme.borderRadius),
+  };
+}
+
+/** What the utilities of an app stand for, or undefined if that cannot be found out. */
+export async function readTheme(
+  root: string,
+): Promise<TailwindTheme | undefined> {
+  try {
+    const from = createRequire(join(root, "package.json"));
+    const own = from.resolve("tailwindcss/package.json");
+    const { version } = JSON.parse(await readFile(own, "utf8"));
+    if (Number.parseInt(version) < 4) return themeFromConfig(root, from);
+    const files = [
+      join(dirname(own), "theme.css"),
+      ...(await styleSheets(root)),
+    ];
+    return themeFromCss(
+      await Promise.all(files.map((file) => readFile(file, "utf8"))),
+    );
+  } catch {
+    // The classes stay chips, and styles are inline as in any other app.
+  }
+}

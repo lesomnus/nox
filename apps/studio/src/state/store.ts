@@ -32,7 +32,7 @@ import {
 } from "./arrange";
 import { ownItem } from "./app";
 import { isRun, keepEdges } from "./runs";
-import { sourceName } from "./html";
+import { isUtility, liftUtilities, sourceName, withUtilities } from "./html";
 import {
   layerBelow,
   partName,
@@ -339,7 +339,8 @@ export function withPending(
         parts: withPart(fields[index].parts, path, value),
       };
   }
-  return { ...layer, fields };
+  const next = { ...layer, fields };
+  return "className" in values ? liftUtilities(next) : next;
 }
 
 type SavedScreen = {
@@ -1005,9 +1006,22 @@ export function propCommands(
   const own = all.filter(
     ([name]) => below !== undefined && Object.hasOwn(known, name),
   );
-  const rest = all
+  const named = all.filter(([name]) => !isUtility(layer, name));
+  const said = all.filter((entry) => !named.includes(entry));
+  const rest = named
     .filter((entry) => !own.includes(entry))
     .map(([name, value]) => command(id, sourceName(layer, name), value));
+  if (layer && said.length)
+    rest.push(
+      command(
+        id,
+        "className",
+        withUtilities(
+          withPending(layer),
+          Object.fromEntries(said) as Record<string, Value | undefined>,
+        ),
+      ),
+    );
   if (!own.length || !field) return rest;
   const { name } = field;
   const rule = rulesOf(layer).find((r) => r.width === below);
@@ -1086,7 +1100,12 @@ export function setEach(
     const changed = Object.entries(values).filter(([name, value]) => {
       const field = partOf(shown, name);
       const given = sourceName(layer, name);
-      const before = given in pending ? pending[given] : field?.value;
+      const before =
+        given in pending
+          ? pending[given]
+          : isUtility(layer, name)
+            ? partOf(layer && withPending(layer), name)?.value
+            : field?.value;
       return field && !field.locked && (before !== value || field.parts);
     });
     return changed.length
@@ -1278,6 +1297,8 @@ export function whyFixed(layer: Layer | undefined) {
   const { by, reason } = layer?.placement ?? {};
   if (layer?.prop !== undefined)
     return `It is the ${layer.prop} of the layer around it, which holds one element. Drag it to another container in Layers first.`;
+  if (by === "drawing")
+    return "This is a part of a drawing. Select the drawing to change its size and colors, and the source to change its shapes.";
   if (by === "root")
     return `This is ${reason![0].toLowerCase()}${reason!.slice(1)}, so it stays where it is.`;
   return `Code decides where this layer appears${reason ? `: ${reason[0].toLowerCase()}${reason.slice(1)}` : ""}. Change it in the source instead.`;

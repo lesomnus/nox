@@ -68,6 +68,21 @@ import { ROW, Space, useVisibleRows } from "./window";
 import "./layers.css";
 
 /** A place between or inside rows, for an element that changes its container. */
+/** The parts of a drawing are many and seldom wanted, so it is closed until somebody opens it. */
+const isDrawing = (layer: Layer) =>
+  !!layer.html && !layer.drawing && layer.name === "svg";
+type Ids = ReadonlySet<string>;
+/** The set has the layers that somebody closed, and the drawings that somebody opened. */
+const isClosed = (ids: Ids, layer: Layer) =>
+  ids.has(layer.id) !== isDrawing(layer);
+const flipped = (ids: Ids, { id }: Layer): Ids =>
+  ids.has(id)
+    ? new Set([...ids].filter((i) => i !== id))
+    : new Set(ids).add(id);
+const withOpen = (ids: Ids, layer: Layer) =>
+  isClosed(ids, layer) ? flipped(ids, layer) : ids;
+const withClosed = (ids: Ids, layer: Layer) =>
+  isClosed(ids, layer) ? ids : flipped(ids, layer);
 type Nest = {
   parent: string;
   index?: number;
@@ -138,7 +153,7 @@ export function Layers() {
     const visible: Layer[] = [];
     for (let i = 0; i < layers.length; ) {
       visible.push(layers[i]);
-      i = collapsed.has(layers[i].id) ? subtreeEnd(layers, i) : i + 1;
+      i = isClosed(collapsed, layers[i]) ? subtreeEnd(layers, i) : i + 1;
     }
     return visible;
   }, [layers, collapsed, filter]);
@@ -146,13 +161,7 @@ export function Layers() {
   // A layer picked on the canvas opens its ancestors and scrolls into view.
   useLayoutEffect(() => {
     const ancestors = pathTo(layersOf(getState()), selected).slice(0, -1);
-    setCollapsed((before) =>
-      ancestors.some((l) => before.has(l.id))
-        ? new Set(
-            [...before].filter((id) => !ancestors.some((l) => l.id === id)),
-          )
-        : before,
-    );
+    setCollapsed((before) => ancestors.reduce(withOpen, before));
   }, [selected]);
   /** Scrolls as far as needed to show a row, which may not exist yet. */
   const bringIntoView = (index: number) => {
@@ -173,10 +182,11 @@ export function Layers() {
 
   const toggle = (id: string, open?: boolean) =>
     setCollapsed((before) => {
-      const next = new Set(before);
-      if (open ?? before.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
+      const layer = layerById(getState(), id);
+      if (!layer) return before;
+      return (open ?? isClosed(before, layer))
+        ? withOpen(before, layer)
+        : withClosed(before, layer);
     });
   const pivot = useRef("");
   const choose = (id: string) => {
@@ -305,7 +315,7 @@ export function Layers() {
     if (canDrop(index)) return;
     // Below an open container is the start of its children.
     const open =
-      childrenOf(layers, layer.id).length && !collapsed.has(layer.id);
+      childrenOf(layers, layer.id).length && !isClosed(collapsed, layer);
     if (holds && place >= 0.75 && open)
       return { parent: layer.id, index: 0, row: layer.id, edge: "after" };
     if (parent && isLoose(layer) && fits(layers, parent, name)) {
@@ -438,7 +448,7 @@ export function Layers() {
       rowOf(next.id)?.focus({ preventScroll: true });
     };
     const children = childrenOf(layers, layer.id);
-    const open = !collapsed.has(layer.id);
+    const open = !isClosed(collapsed, layer);
     if (e.altKey) {
       if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
       const { revision } = getState().model;
@@ -597,7 +607,7 @@ export function Layers() {
                 <Row
                   {...looks(l)}
                   parent={parent}
-                  open={!!filter || !collapsed.has(l.id)}
+                  open={!!filter || !isClosed(collapsed, l)}
                   moving={drag?.ids.includes(l.id) ?? false}
                   hovered={hovered === l.id}
                   // The tree shows the order from before the drag.

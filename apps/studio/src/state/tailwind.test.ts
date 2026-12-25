@@ -1,0 +1,185 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { inspect } from "../source/tsx";
+import { noApp } from "../../vite/app";
+import { setApp } from "./app";
+import { isUtility, readModel, withUtilities } from "./html";
+import {
+  changedStyles,
+  isVariant,
+  readUtilities,
+  splitClasses,
+  writeUtilities,
+  type TailwindTheme,
+} from "./tailwind";
+
+const theme: TailwindTheme = {
+  step: 4,
+  spacing: { gutter: 18 },
+  sizes: { md: 448 },
+  colors: { "red-500": "#ef4444", white: "#fff", current: "currentColor" },
+  text: { sm: 14, base: 16, lg: 18 },
+  weights: { normal: 400, bold: 700 },
+  radius: { DEFAULT: 4, md: 6 },
+};
+const old: TailwindTheme = {
+  ...theme,
+  step: undefined,
+  spacing: { "0": 0, "1": 4, "4": 16, "6": 24, px: 1 },
+  sizesForMax: true,
+};
+const read = (classes: string, of = theme) =>
+  Object.fromEntries(
+    [...readUtilities(splitClasses(classes), of)].map(([prop, { value }]) => [
+      prop,
+      value,
+    ]),
+  );
+const write = (
+  classes: string,
+  values: Parameters<typeof writeUtilities>[1],
+  of = theme,
+) => writeUtilities(splitClasses(classes), values, of).join(" ");
+
+describe("utilities of Tailwind", () => {
+  it.each([
+    ["p-4", { padding: 16 }],
+    ["p-[13px]", { padding: 13 }],
+    ["p-gutter", { padding: 18 }],
+    ["p-0.5", { padding: 2 }],
+    ["pl-2 px-4 p-1", { padding: 4, paddingLeft: 8, paddingRight: 16 }],
+    [
+      "-mt-2 mx-auto",
+      { marginTop: -8, marginLeft: "auto", marginRight: "auto" },
+    ],
+    ["w-full h-1/2 max-w-md", { width: "100%", height: "50%", maxWidth: 448 }],
+    ["w-[calc(100%_-_8px)]", { width: "calc(100% - 8px)" }],
+    ["size-6 w-8", { width: 32, height: 24 }],
+    [
+      "text-red-500 text-lg text-center",
+      {
+        ...{ color: "red-500", fontSize: 18, textAlign: "center" },
+      },
+    ],
+    ["text-[13px] bg-[#abc]", { fontSize: 13, backgroundColor: "#abc" }],
+    ["text-[#123456]", { color: "#123456" }],
+    ["font-bold rounded", { fontWeight: 700, borderRadius: 4 }],
+    ["rounded-md opacity-50", { borderRadius: 6, opacity: 0.5 }],
+    [
+      "flex flex-col items-center justify-between gap-3",
+      {
+        ...{ display: "flex", flexDirection: "column", alignItems: "center" },
+        ...{ justifyContent: "space-between", gap: 12 },
+      },
+    ],
+    // Unknown, or for some cases only.
+    ["md:p-4 hover:bg-white !p-2 p-2! card text-huge -p-4", {}],
+    ["p-[var(--x)] bg-white/50 rounded-t-md", {}],
+  ])("reads %s", (classes, styles) => {
+    expect(read(classes)).toEqual(styles);
+  });
+
+  it.each([
+    ["p-4", { padding: 24 }, "p-6"],
+    ["a p-4 b", { padding: 13 }, "a p-[13px] b"],
+    ["a", { gap: 16 }, "a gap-4"],
+    ["p-4", { padding: 18 }, "p-gutter"],
+    ["p-4", { paddingLeft: 8 }, "p-4 pl-2"],
+    ["px-4", { paddingLeft: 8 }, "px-4 pl-2"],
+    ["px-4 pl-2", { paddingLeft: undefined }, "pr-4"],
+    ["p-4 a", { padding: undefined }, "a"],
+    ["m-1", { margin: -8 }, "-m-2"],
+    ["p-1 md:p-8", { padding: 8 }, "p-2 md:p-8"],
+    ["p-1 p-2", { padding: 12 }, "p-3"],
+    ["", { padding: 54 }, "p-[54px]"],
+    ["", { padding: 6 }, "p-1.5"],
+    ["", { padding: 18.5 }, "p-[18.5px]"],
+    ["w-4", { width: "100%" }, "w-full"],
+    ["w-4", { width: "calc(100% - 8px)" }, "w-[calc(100%_-_8px)]"],
+    ["", { maxWidth: 448 }, "max-w-112"],
+    ["size-6", { width: 32 }, "size-6 w-8"],
+    ["size-6", { width: undefined }, "h-6"],
+    ["text-sm text-red-500", { color: "white" }, "text-sm text-white"],
+    ["text-sm text-red-500", { color: "#ef4444" }, "text-sm text-red-500"],
+    ["text-sm", { fontSize: 18, color: "#123" }, "text-lg text-[#123]"],
+    ["", { fontWeight: "bold" }, "font-bold"],
+    ["", { fontWeight: 550 }, "font-[550]"],
+    ["rounded-md", { borderRadius: 4 }, "rounded"],
+    ["rounded-md", { borderRadius: 5 }, "rounded-[5px]"],
+    ["flex", { display: "none" }, "hidden"],
+    ["", { justifyContent: "flex-end" }, "justify-end"],
+    ["", { opacity: 0.37 }, "opacity-37"],
+  ])("changes %s with %o", (classes, values, next) => {
+    expect(write(classes, values)).toBe(next);
+  });
+
+  it("knows the finite scales and the prefix of version 3", () => {
+    expect(write("p-4", { padding: 24 }, old)).toBe("p-6");
+    expect(write("p-4", { padding: 20 }, old)).toBe("p-[20px]");
+    expect(write("", { width: 448 }, old)).toBe("w-[448px]");
+    expect(write("", { maxWidth: 448 }, old)).toBe("max-w-md");
+    expect(write("", { opacity: 0.37 }, old)).toBe("opacity-[0.37]");
+    const dashed = { ...old, prefix: "tw-" };
+    expect(read("tw-p-4 p-1 -tw-mt-1", dashed)).toEqual({
+      padding: 16,
+      marginTop: -4,
+    });
+    expect(
+      write("tw-p-4 -tw-mt-1", { padding: 4, marginTop: -16 }, dashed),
+    ).toBe("tw-p-1 -tw-mt-4");
+    const colon = { ...theme, prefix: "tw:" };
+    expect(read("tw:p-4 tw:md:p-8", colon)).toEqual({ padding: 16 });
+    expect(isVariant("tw:p-4", "tw:")).toBe(false);
+    expect(isVariant("tw:md:p-4", "tw:")).toBe(true);
+    expect(isVariant("bg-[url(a:b)]")).toBe(false);
+  });
+
+  it("tells what a new class shows before its CSS is there", () => {
+    const styles = (a: string, b: string) =>
+      changedStyles(splitClasses(a), splitClasses(b), theme);
+    expect(styles("p-4 gap-2", "p-6 gap-2 text-red-500")).toEqual({
+      padding: 24,
+      color: "#ef4444",
+    });
+  });
+});
+
+describe("elements with classes", () => {
+  beforeEach(() => {
+    setApp({ ...noApp, tailwind: true, utilities: theme });
+    return () => setApp(noApp);
+  });
+  const layer = (tag: string) => {
+    const source = `export default () => ${tag};\n`;
+    return readModel(inspect(source, "a.tsx").wire, source).layers[0];
+  };
+  const field = (tag: string, name: string) =>
+    layer(tag).fields.find((f) => f.name === name);
+
+  it("show what the classes say in the fields for styles", () => {
+    const tag =
+      '<div className="p-4 gap-x-2 text-red-500" style={{ width: 80 }} />';
+    expect(field(tag, "padding")).toMatchObject({ value: 16, utility: "p-4" });
+    expect(field(tag, "color")).toMatchObject({ value: "red-500" });
+    expect(field(tag, "gap")).toMatchObject({ locked: "gap-x-2" });
+    expect(field(tag, "width")?.utility).toBeUndefined();
+    expect(field(tag, "width")?.value).toBe(80);
+  });
+
+  it("get classes for all that `style` does not say already", () => {
+    const mixed = layer('<div className="p-4" style={{ width: 80 }} />');
+    expect(isUtility(mixed, "padding")).toBe(true);
+    expect(isUtility(mixed, "height")).toBe(true);
+    expect(isUtility(mixed, "width")).toBe(false);
+    expect(isUtility(mixed, "className")).toBe(false);
+    expect(withUtilities(mixed, { height: 40 })).toBe("p-4 h-10");
+    expect(isUtility(layer("<div />"), "padding")).toBe(true);
+    expect(isUtility(layer("<div style={{ width: 80 }} />"), "height")).toBe(
+      false,
+    );
+    expect(isUtility(layer("<div className={x} />"), "padding")).toBe(false);
+    const image = layer('<img className="w-4" />');
+    expect(isUtility(image, "width")).toBe(false);
+    expect(isUtility(image, "style/width")).toBe(true);
+    expect(withUtilities(image, { "style/width": undefined })).toBeUndefined();
+  });
+});

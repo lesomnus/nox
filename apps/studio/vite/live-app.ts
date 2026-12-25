@@ -11,6 +11,7 @@ import {
   type Scanned,
 } from "./components";
 import { formatFiles, isFormatFile, readFormats } from "./format";
+import { isThemeFile, readTheme } from "./tailwind";
 import type { Log } from "./edit-server";
 
 export type AppOptions = {
@@ -69,10 +70,11 @@ export class LiveApp {
 
   static async open(options: AppOptions) {
     const { request, directory, nox, screen } = options;
-    const [kept, tailwind, format] = await Promise.all([
+    const [kept, tailwind, format, utilities] = await Promise.all([
       readFound(directory, request),
       usesTailwind(request.root),
       formatsOf(options, []),
+      readTheme(request.root),
     ]);
     const { root, viteAlias } = request;
     const app = new LiveApp(options, {
@@ -83,6 +85,7 @@ export class LiveApp {
       screenProps: kept?.found.screenProps ?? {},
       catalog: nox?.catalog,
       tailwind,
+      utilities: tailwind ? utilities : undefined,
       format,
       notices: [...(nox?.notices ?? []), ...(kept?.found.notices ?? [])],
       ...(!kept?.fresh && { reading: true }),
@@ -113,6 +116,7 @@ export class LiveApp {
       if (!added && event !== "change") return;
       if (isFormatFile(file) || (added && /\.[jt]sx$/.test(file)))
         void this.reformat();
+      if (this.info.tailwind && isThemeFile(file)) void this.retheme();
       // What Studio serves of itself changes only while somebody works on it.
       if (relative(this.options.request.root, given).startsWith("..")) return;
       if (added ? !/\.[cm]?[jt]sx?$/.test(file) : !this.watched.has(file))
@@ -174,6 +178,14 @@ export class LiveApp {
     const format = await formatsOf(this.options, this.opened);
     if (this.closed) return;
     await this.replace({ ...this.info, format }).catch((e: Error) =>
+      this.log.error(e.message),
+    );
+  }
+
+  private async retheme() {
+    const utilities = await readTheme(this.options.request.root);
+    if (this.closed) return;
+    await this.replace({ ...this.info, utilities }).catch((e: Error) =>
       this.log.error(e.message),
     );
   }

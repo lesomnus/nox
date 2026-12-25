@@ -165,6 +165,10 @@ export type Property = PropField &
   Omit<WireProperty, keyof PropField> & {
     /** The layer that is the value of the property. */
     filled?: string;
+    /** The class that says the value, instead of the property itself. */
+    utility?: string;
+    /** What the names of colors stand for. */
+    palette?: Readonly<Record<string, string>>;
   };
 export type Layer = Omit<WireLayer, "fields"> & {
   /** The opening tag. */

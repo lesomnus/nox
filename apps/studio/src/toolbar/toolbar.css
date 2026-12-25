@@ -441,6 +441,12 @@
   gap: 6px;
   margin-bottom: 10px;
 }
+.states-list button,
+.states-name button {
+  min-height: 28px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
 .states-list [aria-pressed="true"] {
   border-color: var(--studio-accent, var(--ui-focus));
   background: var(--ui-shade-16);
@@ -459,7 +465,7 @@
   border-radius: 6px;
   background: var(--ui-shade-16);
   color: inherit;
-  font: inherit;
+  font: 12px/18px var(--ui-font-sans);
 }
 .preview-state span {
   overflow: hidden;

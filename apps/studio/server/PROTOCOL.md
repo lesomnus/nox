@@ -248,7 +248,7 @@ The last three states are final; later requests fail with `task_closed`, whose `
 
 **Review.** With `review: true` only the approver commits. The AI session ends its work with `task.submit`, and its `note` tells the approver what it did. A submitted task waits: its leases do not expire, and they stay with it if the AI session ends. If the approver's session ends there is nobody to wait for, and the task is cancelled. The approver commits, rolls back, or reclaims the files; the AI session can also go on editing, which takes the task back and restarts the time of its leases. Submitting withdraws an open `expansion`. A task without `review` can be submitted as well.
 
-**Edits.** An edit is a design command of the catalog or a code command, with the document it is for. A batch may mix both. [CODE_API.md](crates/engine/CODE_API.md) lists the code commands.
+**Edits.** An edit is a design command of the catalog or a code command, with the document it is for. A batch may mix both. [CODE_API.md](crates/engine/CODE_API.md) lists the code commands, and `EditCommand` in `tooling/catalog/model.ts` the design commands. `insert`, `paste` and `reparent` take a `slot`, the property that gets the element, in place of an `index`; `reparent` into one that has an element fails with `occupied_slot`. A layer that is the value of a property has it as `prop`, and a part of an `<svg>` has `drawing`.
 
 ```json
 {

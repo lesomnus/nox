@@ -67,16 +67,24 @@ export function ColorField({ layer, field }: FieldProps) {
   const { explain, reason } = useReason();
   const id = useId();
   const property = name === "border" ? "border" : "background";
+  /** A color that a class has a name for. */
+  const paletteOf = (text: string) =>
+    field.palette && Object.hasOwn(field.palette, text)
+      ? field.palette[text]
+      : undefined;
   const allowed = (text: string) =>
-    valid(field, text) && (isThemed(text) || CSS.supports(property, text));
+    valid(field, text) &&
+    (isThemed(text) || !!paletteOf(text) || CSS.supports(property, text));
   const shown = draft ?? String(value ?? "");
   const sample = !allowed(shown)
     ? undefined
-    : property === "border" && !isThemed(shown)
-      ? resolveCss("border", shown)?.borderTopColor
-      : themed
-        ? inScreen(shown)
-        : shown;
+    : paletteOf(shown)
+      ? paletteOf(shown)
+      : property === "border" && !isThemed(shown)
+        ? resolveCss("border", shown)?.borderTopColor
+        : themed
+          ? inScreen(shown)
+          : shown;
   const picked = useRef<string>(undefined);
   const commit = () => {
     if (picked.current === undefined) return;
@@ -117,6 +125,7 @@ export function ColorField({ layer, field }: FieldProps) {
           <input
             id={id}
             aria-label={name}
+            list={field.palette && `${id}-names`}
             type="text"
             maxLength={256}
             placeholder={
@@ -146,6 +155,13 @@ export function ColorField({ layer, field }: FieldProps) {
             }}
             onBlur={() => finish(true)}
           />
+          {field.palette && (
+            <datalist id={`${id}-names`}>
+              {Object.keys(field.palette).map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+          )}
         </div>
       </Row>
       {reason}
@@ -181,7 +197,7 @@ export function ColorField({ layer, field }: FieldProps) {
           >
             <ColorPicker
               label={`Custom ${name}`}
-              value={channels(shown || undefined)}
+              value={channels(paletteOf(shown) ?? (shown || undefined))}
               onChange={(color) => {
                 const color6 = hex(color);
                 picked.current =

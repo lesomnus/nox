@@ -210,7 +210,12 @@ function readPage(root: HTMLElement) {
       for (const child of node.childNodes)
         if (child instanceof Text && child.data.trim())
           spots.push(spotOf(child));
-    if (node instanceof SVGElement) return;
+    // The parts of an icon belong to it, unless the file itself draws them.
+    if (
+      node instanceof SVGElement &&
+      !(node.ownerSVGElement ?? node).querySelector("[data-nox-node]")
+    )
+      return;
     let child = node.firstElementChild;
     for (; child; child = child.nextElementSibling)
       visit(child, index, flows && !look.clips);

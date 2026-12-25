@@ -25,20 +25,22 @@ Prefer design commands. They need no code, show at once, and keep the screen edi
 | --------------------- | --------------------------------------------------------------------------------------------- |
 | `set`                 | `id`, `name`, `value`: a property from the catalog. Text children are the property `content`. |
 | `unset`               | `id`, `name`                                                                                  |
-| `list`                | `id`, `name`, `op`: `insert` with a `value`, or `remove`; `index`                             |
-| `insert`              | `id` of the container, `name` of the component, `index`?                                      |
+| `list`                | `id`, `name`, `op`: `insert` with a `value`, `remove`, or `move` with `to`; `index`           |
+| `insert`              | `id` of the container, `name` of the component, `index`? or `slot`?                           |
 | `move`                | `id`, `to`: takes the place of a sibling                                                      |
-| `reparent`            | `id`, `parent`, `index`?                                                                      |
+| `reparent`            | `id`, `parent`, `index`? or `slot`?                                                           |
 | `wrap`                | `id`, `name` of the container to put around it, `to`?: the last sibling that goes in too      |
 | `unwrap`              | `id` of a container to remove. What is inside stays                                           |
-| `retag`               | `id`, `name` of the container it becomes. Properties that both have stay                      |
-| `paste`               | `id` of the container, `source`: elements as JSX, `index`?                                    |
+| `retag`               | `id`, `name` of the container it becomes, or a related HTML tag, such as `h3` for an `h2`     |
+| `paste`               | `id` of the container, `source`: elements as JSX, `index`? or `slot`?                         |
 | `duplicate`, `remove` | `id`                                                                                          |
 | `renumber`            | `id` of a layer whose HTML `id` is used twice. Gives it another, with what refers to it       |
 
+`slot` is a property that takes an element, such as `icon`. A layer that is the value of one has it as `prop`.
+
 ### Parts of a property
 
-`below`, `columns`, `rows` and the `style` of an HTML element are arrays or objects. If they are written as literals, the layer lists their `parts`, and `path` leads to one:
+`below`, `columns`, `rows`, the `style` of an HTML element and some properties of the app's components are arrays or objects. If they are written as literals, the layer lists their `parts`, and `path` leads to one:
 
 ```json
 [

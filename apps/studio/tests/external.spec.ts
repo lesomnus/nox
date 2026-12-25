@@ -788,11 +788,9 @@ test("new code is written as the formatter of the app would, also after its sett
   writeFileSync(join(app.root, ".prettierrc.json"), JSON.stringify(settings));
   const known = async () =>
     (await (await fetch(new URL("/__nox/app", page.url()))).json()).format;
-  await expect
-    .poll(known)
-    .toMatchObject({
-      default: { jsxSingleQuote: true, trailingComma: "none" },
-    });
+  await expect.poll(known).toMatchObject({
+    default: { jsxSingleQuote: true, trailingComma: "none" },
+  });
   await insert();
   await expect
     .poll(read)

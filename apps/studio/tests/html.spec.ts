@@ -161,10 +161,130 @@ test("classes are chips if the app uses Tailwind", async ({ studio, page }) => {
   await page.getByRole("button", { name: "Remove class title" }).click();
   await studio.saved(source.replace("title big", "big"));
   const add = page.getByRole("textbox", { name: "Add class" });
-  await add.fill("text-lg  md:p-4");
+  await add.fill("md:p-4  text-lg");
   await add.press("Enter");
-  await studio.saved(source.replace("title big", "big text-lg md:p-4"));
+  await studio.saved(source.replace("title big", "big md:p-4 text-lg"));
   await expect(chips.getByRole("listitem")).toHaveCount(3);
   await add.press("Backspace");
-  await studio.saved(source.replace("title big", "big text-lg"));
+  await studio.saved(source.replace("title big", "big md:p-4"));
+  // It counts for wide screens only, which no control says, so only the source changes it.
+  await expect(
+    page.getByRole("button", { name: "Remove class md:p-4" }),
+  ).toHaveCount(0);
+  await add.press("Backspace");
+  await expect(add).toHaveValue("");
+  await studio.saved(source.replace("title big", "big md:p-4"));
+});
+
+const table = `export default function Page() {
+  return (
+    <main style={{ padding: 24, color: "teal" }}>
+      <h2>Prices</h2>
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+        <circle cx={12} cy={12} r={9} />
+        <path d="M8 12h8" />
+      </svg>
+      <table>
+        <tbody>
+          <tr>
+            <td>Ink</td>
+            <td>4</td>
+          </tr>
+          <tr>
+            <td>Paper</td>
+            <td>9</td>
+          </tr>
+        </tbody>
+      </table>
+    </main>
+  );
+}
+`;
+const row = (name: string, price: number) => `          <tr>
+            <td>${name}</td>
+            <td>${price}</td>
+          </tr>
+`;
+
+test.describe("the structure of HTML", () => {
+  test.use({ source: table });
+
+  test("an element changes into a related one", async ({ studio, page }) => {
+    await studio.click(studio.screen().getByRole("heading"));
+    await page.getByRole("button", { name: "Change component" }).click();
+    await expect(
+      page.getByRole("menuitem", { name: "Change to h1" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("menuitem", { name: "Change to section" }),
+    ).toHaveCount(0);
+    await page.getByRole("menuitem", { name: "Change to h3" }).click();
+    await studio.saved(table.replaceAll("h2>", "h3>"));
+    await expect(studio.selection()).toHaveAttribute("data-layer", "h3");
+  });
+
+  test("rows and cells move where a table takes them", async ({
+    studio,
+    page,
+  }) => {
+    const rows = page.getByRole("treeitem");
+    await rows.filter({ hasText: /^tr/ }).first().click();
+    await page.keyboard.press("Control+]");
+    await studio.saved(
+      table.replace(
+        row("Ink", 4) + row("Paper", 9),
+        row("Paper", 9) + row("Ink", 4),
+      ),
+    );
+    await studio.button("Undo").click();
+    await studio.saved(table);
+    const cell = rows.filter({ hasText: "Ink" });
+    await cell.click();
+    await page.keyboard.press("Control+]");
+    await expect
+      .poll(studio.read)
+      .toContain("<td>4</td>\n            <td>Ink</td>");
+    await studio.button("Undo").click();
+    await studio.saved(table);
+
+    // Only a cell can take a component. The row says why it does not.
+    await rows.filter({ hasText: /^tr/ }).first().click();
+    await page.keyboard.press("/");
+    const find = page.getByRole("combobox", { name: "Find a component" });
+    await find.fill("divider");
+    await page.keyboard.press("Enter");
+    await expect.poll(studio.read).not.toBe(table);
+    expect(studio.read()).toMatch(/<\/table>\n\s*<Divider \/>/);
+  });
+
+  test("a drawing has a size and colors, and its parts only a place", async ({
+    studio,
+    page,
+  }) => {
+    const rows = page.getByRole("treeitem");
+    const drawing = rows.filter({ hasText: /^svg/ });
+    await expect(rows.filter({ hasText: "circle" })).toHaveCount(0);
+    await studio.click(studio.screen().locator("svg"));
+    await expect(studio.selection()).toHaveAttribute("data-layer", "svg");
+    await expect(studio.field("width")).toHaveValue("48");
+    await studio.field("width").fill("64");
+    await studio.field("width").press("Enter");
+    let now = table.replace('width="48"', "width={64}");
+    await studio.saved(now);
+    const stroke = page.getByRole("textbox", { name: "stroke", exact: true });
+    await expect(stroke).toHaveValue("currentColor");
+    await stroke.fill("tomato");
+    await stroke.press("Enter");
+    now = now.replace('"currentColor"', '"tomato"');
+    await studio.saved(now);
+    if (process.env.SHOTS)
+      await page.screenshot({ path: `${process.env.SHOTS}/svg.png` });
+
+    await drawing.press("ArrowRight");
+    await rows.filter({ hasText: "circle" }).click();
+    await expect(studio.selection()).toHaveAttribute("data-layer", "circle");
+    await page.keyboard.press("Delete");
+    await expect(page.getByText("This is a part of a drawing.")).toBeVisible();
+    expect(studio.read()).toBe(now);
+  });
 });
