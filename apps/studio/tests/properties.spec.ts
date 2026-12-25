@@ -9,9 +9,7 @@ test("direction, wrap and variant write one property each", async ({
   const row = profile.replace("<Stack width", '<Stack direction="row" width');
   await studio.saved(row);
   await studio.button("Wrap").click();
-  await studio.saved(
-    row.replace('direction="row" width', 'direction="row" wrap width'),
-  );
+  await studio.saved(row.replace("gap={16}", "gap={16} wrap"));
   await expect(studio.node(0)).toHaveCSS("flex-wrap", "wrap");
 });
 
