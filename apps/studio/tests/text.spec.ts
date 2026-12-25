@@ -89,7 +89,9 @@ test("Layers shows and finds text", async ({ studio, page }) => {
   await expect(studio.layers().nth(1)).toContainText("Save changes");
   await expect(studio.layers().nth(2)).toContainText("A longer text that");
   await expect(studio.layers().nth(3)).toContainText("Fish & chips");
-  await expect(studio.layers().nth(4)).toContainText("Hello {name}");
+  // The element in it is a layer of its own, so only its first text tells it.
+  await expect(studio.layers().nth(4)).toContainText("Hello");
+  await expect(studio.layers().nth(5)).toContainText("strongback");
   await page.getByRole("searchbox", { name: "Search layers" }).fill("chips");
   await expect(studio.layers()).toHaveCount(2);
 });
