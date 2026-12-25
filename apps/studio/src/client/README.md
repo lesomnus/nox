@@ -32,6 +32,8 @@ The page imports the screen from `@screen`. While someone edits, that module is 
    </div>
    ```
 
+   To show another file in the same page, open an `EditSession` for it, stop the follower with `pause()`, and give `open(module, reason)` the module of that file once it is imported. `src/frame/main.tsx` does this. `edit.describe` gives the entries of the history better words than the names of the commands.
+
    `useOverlay(edit, art, screen)` draws what the screen does not show yet. It returns a ref; call its `current` as the `leave` of step 2, because a drawn move changes elements that React is about to update. `applyOverlay` does the same outside React.
 
 4. **Edit** with `edit.set`, `unset`, `insert`, `move`, `reparent`, `wrap`, `unwrap`, `retag`, `paste`, `duplicate`, `remove`, or `edit.apply` for several commands in one step.

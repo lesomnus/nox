@@ -224,11 +224,24 @@ test("the last message can be changed, and earlier conversations come back", asy
   await button("Conversations").click();
   const list = page.getByRole("list", { name: "Conversations" });
   await expect(list.getByRole("listitem")).toHaveCount(2);
+  // Two requests can begin with the same words.
+  await list.getByRole("listitem").filter({ hasText: "Hello" }).hover();
+  await button("Rename “Hello”").click();
+  const title = page.getByRole("textbox", { name: "Title of “Hello”" });
+  await expect(title).toBeFocused();
+  await title.fill("Nothing");
+  await title.press("Escape");
+  await expect(list).toContainText("Hello");
+  await list.getByRole("button", { name: /^Hello/ }).press("F2");
+  await title.fill("Greeting");
+  await title.press("Enter");
+  await expect(list).toContainText("Greeting");
+  await expect(list).not.toContainText("Hello");
   await list.getByRole("button", { name: /^Change the title/ }).click();
   await expect(chat).toContainText("The title says “Noa” now.");
   await button("Conversations").click();
-  await list.getByRole("listitem").filter({ hasText: "Hello" }).hover();
-  await button("Delete “Hello”").click();
+  await list.getByRole("listitem").filter({ hasText: "Greeting" }).hover();
+  await button("Delete “Greeting”").click();
   await button("Delete").click();
   await expect(list.getByRole("listitem")).toHaveCount(1);
 });

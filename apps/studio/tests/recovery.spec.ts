@@ -110,9 +110,10 @@ test("a page that still loads shows a shell, and why it cannot load", async ({
   studio,
   page,
 }) => {
+  const script = "**/__nox/page/assets/main-*.js";
   let go = () => {};
   const wait = new Promise<void>((resolve) => (go = resolve));
-  await page.route("**/src/main.tsx*", async (route) => {
+  await page.route(script, async (route) => {
     await wait;
     await route.continue();
   });
@@ -123,8 +124,8 @@ test("a page that still loads shows a shell, and why it cannot load", async ({
   go();
   await studio.loaded();
   await expect(shell).toHaveCount(0);
-  await page.unroute("**/src/main.tsx*");
-  await page.route("**/src/main.tsx*", (route) => route.abort());
+  await page.unroute(script);
+  await page.route(script, (route) => route.abort());
   await page.goto(studio.url);
   await expect(shell).toContainText("Studio could not load");
 });

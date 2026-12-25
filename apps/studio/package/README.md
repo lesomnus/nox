@@ -151,7 +151,7 @@ An agent that you already use can connect instead. `npx nox-studio mcp --config`
 ## Limits
 
 - Studio shows one component of a file: the one in `export`, or else the default export, the one named like the file, or the first one.
-- Objects and arrays can be edited while they are literals. A function is shown as **Handled in code**, with a way to its line.
+- Objects and arrays can be edited while they are literals. A union of objects can too, if a member with a constant in each, such as `kind`, tells them apart. Choosing another one keeps what both need and writes the rest anew. A function is shown as **Handled in code**, with a way to its line.
 - Studio does not read style sheets, apart from the theme of Tailwind. In a project without it, a class list is text.
 - New code follows the Prettier configuration of the project, or `.editorconfig`, except `arrowParens`, `objectWrap` and `quoteProps`. `overrides` and configurations that are not JSON need Prettier installed in the project.
 - What a component of the app renders is unknown, so Studio lets you put one anywhere in a table or a list.

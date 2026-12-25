@@ -54,7 +54,7 @@ If a screen needs data that the app normally gives it, use **Preview props…**,
 
 ![The dialog for a new screen, with a name, a folder and four templates](images/new-screen.png)
 
-1. Choose **New screen…** in the list of screens, or in the dialog of `Ctrl+O`.
+1. Choose **New screen…** in the list of screens, or at the top of the dialog of `Ctrl+O`. The `+` next to **Screens**, above the layers, does the same.
 2. Give it a name, and check the folder.
 3. Start with **Blank**, **Form**, **List** or **Dashboard**, and press **Create screen**.
 

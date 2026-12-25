@@ -1,6 +1,8 @@
 // The smallest page that uses the client library. `tests/server-sync.spec.ts` drives it.
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+// The modules of a built Nox do not bring their styles along.
+import "@lesomnus/nox/styles.css";
 import { connectStudio } from "./browser";
 import { keepFresh } from "./fresh";
 import { ScreenBoundary, useEditState, useOverlay } from "./react";
