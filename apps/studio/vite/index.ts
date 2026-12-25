@@ -98,6 +98,8 @@ export function noxStudio({
     },
     async configureServer(vite) {
       const { server, files, screens } = await start(vite);
+      // Tells a page that it hears about changes from now on. See `keepFresh`.
+      vite.ws.on("nox:connected", (_, page) => page.send("nox:connected"));
       vite.middlewares.use(PREFIX, (req, res) =>
         proxyRequest(req, res, server.current),
       );

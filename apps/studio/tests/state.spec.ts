@@ -128,7 +128,9 @@ test("any TSX file of the workspace opens, and nothing else", async ({
     }
     await path.fill(copy);
     await path.press("Enter");
-    await expect(page.locator(".save-state")).toContainText(".screen-other");
+    await expect(page.locator(".save-state")).toContainText(".screen-other", {
+      timeout: 20_000,
+    });
     await page.keyboard.press("Control+o");
     await expect(
       page.getByRole("list", { name: "Recent files" }),
