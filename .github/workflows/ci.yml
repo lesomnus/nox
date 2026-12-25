@@ -95,6 +95,36 @@ jobs:
           name: studio-results
           path: test-results/
 
+  # The basics in the browsers that the studio job does not cover. A failure is reported here and
+  # does not stop anything.
+  studio-browsers:
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/studio/server
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run build:studio:server
+      - run: npm run test:studio:browsers -- --project ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: studio-${{ matrix.browser }}
+          path: test-results/
+
   # Studio in an app of its own, with this Nox and with the last published one.
   studio-external:
     runs-on: ubuntu-24.04
