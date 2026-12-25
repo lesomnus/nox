@@ -1,6 +1,13 @@
 import type { Layer, NodeCommand } from "../../../../tooling/catalog";
 import { shiftCommands } from "./arrange";
-import { areLoose, beforeUndo, getSession, nameIn, run } from "./store";
+import {
+  areLoose,
+  beforeUndo,
+  getSession,
+  nameIn,
+  rollback,
+  run,
+} from "./store";
 import { indexOf, siblingsOf } from "./tree";
 
 type Shift = { ids: readonly string[]; revision: string; by: number };
@@ -21,6 +28,8 @@ export function shift(ids: readonly string[], revision: string, by: number) {
 }
 async function drain() {
   while (waiting.length) {
+    // Until then the positions are those of a drag that was cancelled.
+    await rollback();
     const next = waiting.shift()!;
     // The newest version, which the canvas may not show yet.
     const { model } = getSession().getState();

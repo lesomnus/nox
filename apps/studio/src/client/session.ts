@@ -646,7 +646,13 @@ export class EditSession {
       for (;;) {
         const next = await gesture.next(lost);
         if (next === "cancel") {
-          if (task) await client.call("task.rollback", { task: task.id });
+          if (task) {
+            const { seq } = await client.call("task.rollback", {
+              task: task.id,
+            });
+            // The next edit starts from the restored source and not from this one.
+            await client.reached(seq);
+          }
           return { revision: base, nodes: [] };
         }
         if (next === "commit") break;

@@ -781,10 +781,21 @@ export function setEach(
 }
 
 let returning: Promise<void> | undefined;
+let restoring: Promise<void> | undefined;
+/** Ends when the source is what it was before a drag that was cancelled. */
+export const rollback = () => restoring;
 /** Ends when the canvas no longer shows a drag that was cancelled, or undefined if it does not. */
 export const cancelling = () => returning;
 function abandon(gesture: { cancel(): Promise<void> }) {
-  const mine = gesture.cancel().then(async () => {
+  // An edit can go on without a rollback that failed. It hears of the reason itself.
+  const back: Promise<void> = gesture
+    .cancel()
+    .catch(() => {})
+    .then(() => {
+      if (restoring === back) restoring = undefined;
+    });
+  restoring = back;
+  const mine = back.then(async () => {
     const shown = () => state.model.revision === state.edit.savedRevision;
     // The screen may never get there, for example if it throws now.
     for (let i = 0; i < 50 && !shown(); i++)
