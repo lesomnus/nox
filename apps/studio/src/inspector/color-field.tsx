@@ -48,7 +48,11 @@ export function ColorField({ layer, field }: FieldProps) {
     valid(field, text) &&
     (isToken(text, "color") || CSS.supports(property, text));
   const shown = draft ?? String(value ?? "");
-  const sample = allowed(shown) ? cssOf(shown, "color") : undefined;
+  const sample = !allowed(shown)
+    ? undefined
+    : property === "border" && !isToken(shown, "color")
+      ? resolveCss("border", shown)?.borderTopColor
+      : cssOf(shown, "color");
   const picked = useRef<string>(undefined);
   const commit = () => {
     if (picked.current === undefined) return;
@@ -71,13 +75,7 @@ export function ColorField({ layer, field }: FieldProps) {
             data-empty={!sample}
             onClick={() => setOpen(!open)}
           >
-            <i
-              style={
-                property === "border" && !isToken(shown, "color")
-                  ? { border: sample }
-                  : { background: sample }
-              }
-            />
+            <i style={{ background: sample }} />
           </button>
           <input
             id={id}
