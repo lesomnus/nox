@@ -226,7 +226,7 @@ A target without `components`, `functions` and `jsx` is the whole file, and a ta
 
 The last three states are final; later requests fail with `task_closed`, whose `details` have the `state` and `reason`. The reason of a cancelled task is the lease reason: `external_change`, `deleted`, `expired`, `released`, `reclaimed` or `session_closed`.
 
-**Review.** With `review: true` only the approver commits. The AI session ends its work with `task.submit`, and its `note` tells the approver what it did. A submitted task waits: its leases do not expire, and they stay with it if the AI session ends. If the approver's session ends there is nobody to wait for, and the task is cancelled. The approver commits, rolls back, or reclaims the files; the AI session can also go on editing, which takes the task back and restarts the time of its leases. A task without `review` can be submitted as well.
+**Review.** With `review: true` only the approver commits. The AI session ends its work with `task.submit`, and its `note` tells the approver what it did. A submitted task waits: its leases do not expire, and they stay with it if the AI session ends. If the approver's session ends there is nobody to wait for, and the task is cancelled. The approver commits, rolls back, or reclaims the files; the AI session can also go on editing, which takes the task back and restarts the time of its leases. Submitting withdraws an open `expansion`. A task without `review` can be submitted as well.
 
 **Edits.** An edit is a design command of the catalog or a code command, with the document it is for. A batch may mix both. [CODE_API.md](crates/engine/CODE_API.md) lists the code commands.
 

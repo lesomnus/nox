@@ -24,14 +24,13 @@ const DROPPED = [
  * Whether a request comes from a page this server delivered. The Host has to be a loopback name,
  * or else a foreign domain that resolves to this machine would count as the same origin.
  */
-export function isOwnPage({ headers }: IncomingMessage) {
-  const { host, origin } = headers;
-  return (
-    !!host &&
-    /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host) &&
-    origin === "http://" + host
-  );
+export function isOwnPage(req: IncomingMessage) {
+  const { host, origin } = req.headers;
+  return isLoopback(req) && origin === "http://" + host;
 }
+
+export const isLoopback = ({ headers: { host } }: IncomingMessage) =>
+  !!host && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
 
 function forward(req: IncomingMessage, { url, token }: Address) {
   const headers: OutgoingHttpHeaders = { ...req.headers };

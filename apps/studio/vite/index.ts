@@ -1,7 +1,10 @@
 import { realpathSync } from "node:fs";
-import { relative, sep } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import type { Plugin, ViteDevServer } from "vite";
+import { AGENT_PREFIX, handleAgent } from "../agent/http";
+import { AgentRunner } from "../agent/runner";
 import { StudioClient } from "../src/client/client";
+import type { ExecutionPolicy } from "../src/client/protocol";
 import { EditSession } from "../src/client/session";
 import { useEditServer } from "./edit-server";
 import { legacyEdit } from "./legacy-edit";
@@ -15,6 +18,8 @@ export type StudioOptions = {
   screen: string;
   /** Where the edit server keeps its journal. Default: `.nox-studio` in the workspace. */
   stateDir?: string;
+  /** When code of an AI session may run before it is committed. Default: `ask`. */
+  executionPolicy?: ExecutionPolicy;
 };
 
 /** Runs the edit server next to Vite and previews its working documents. */
@@ -22,8 +27,10 @@ export function noxStudio({
   workspace,
   screen,
   stateDir,
+  executionPolicy,
 }: StudioOptions): Plugin {
   let files: WorkingFiles | undefined;
+  let runner: AgentRunner | undefined;
   let close = async () => {};
 
   async function start(vite: ViteDevServer) {
@@ -34,7 +41,12 @@ export function noxStudio({
     };
     const root = realpathSync(workspace);
     const path = relative(root, realpathSync(screen)).split(sep).join("/");
-    const { server, release } = await useEditServer({ root, stateDir, log });
+    const { server, release } = await useEditServer({
+      root,
+      stateDir,
+      executionPolicy,
+      log,
+    });
     const client = new StudioClient({
       // The address changes when the server is started again.
       url: () => server.current?.url ?? "http://127.0.0.1:0",
@@ -43,6 +55,7 @@ export function noxStudio({
     });
     close = async () => {
       files?.close();
+      await runner?.close();
       await client.close({ end: true });
       await release();
     };
@@ -51,6 +64,12 @@ export function noxStudio({
       const document = edit.document;
       files = new WorkingFiles(vite, client, root, { document, path });
       await files.update();
+      // Starts nothing before somebody chats.
+      runner = new AgentRunner({
+        server,
+        stateDir: stateDir ? resolve(stateDir) : join(root, ".nox-studio"),
+        log,
+      });
       return { server, edit, files, path };
     } catch (e) {
       await close();
@@ -77,6 +96,10 @@ export function noxStudio({
       );
       vite.httpServer?.on("upgrade", (req, socket, head) =>
         proxyUpgrade(req, socket, head, server.current),
+      );
+      vite.middlewares.use(
+        AGENT_PREFIX,
+        (req, res) => void handleAgent(req, res, runner!),
       );
       vite.middlewares.use("/__nox/screen", (_, res) =>
         res

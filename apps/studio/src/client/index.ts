@@ -7,6 +7,8 @@ export {
   type Status,
 } from "./client";
 export { connectStudio, keepFresh } from "./browser";
+export * from "./chat";
+export * from "./review";
 export { applyOverlay } from "./overlay";
 export * from "./protocol";
 export {

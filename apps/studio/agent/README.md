@@ -36,6 +36,40 @@ The resources `nox://guide`, `nox://catalog`, `nox://docs/component-composition`
 - **A call can be repeated.** The request ID of an edit follows from the task, the draft and the commands, so the same call after a lost answer is not applied twice.
 - **Leases.** The adapter renews them while the agent works. When it ends, the draft is discarded and the files return to the person at once. If it is killed, that happens when the lease expires, after at most a minute. After 10 minutes without a tool call it stops renewing. A submitted task keeps waiting for the person in all of these cases.
 
+## The chat in Studio
+
+`runner.ts` runs one AI session per chat, next to the Vite dev server. The page delegates a task to that session. The runner then gives a model the tools above and nothing else: no shell, no files, no web. When the model is done, the task is submitted and waits for the person.
+
+| Variable                      | Meaning                                                                        |
+| ----------------------------- | ------------------------------------------------------------------------------ |
+| `NOX_STUDIO_AGENT`            | `claude` (default), `scripted` or `off`                                        |
+| `ANTHROPIC_API_KEY`           | Access to Claude. A Bedrock, Vertex or Foundry setup of Claude Code works too. |
+| `NOX_STUDIO_MODEL`            | Default: `claude-opus-5-6`                                                     |
+| `NOX_STUDIO_CLAUDE_LOGIN`     | `1` uses your Claude Code login instead of a key. See below.                   |
+| `NOX_STUDIO_EXECUTION_POLICY` | `ask` (default), `trusted-session` or `never`                                  |
+
+- **Claude** (`claude.ts`) uses the Claude Agent SDK, a development dependency that is loaded with the first chat. User settings, `CLAUDE.md`, memory, plugins and connectors are off, and the turn ends if any other tool shows up.
+- **The scripted agent** (`scripted.ts`) needs no model and no network. It knows “add a follow button”, “make the gap larger” and “change the title to …”, and does them through the same MCP tools. Use it to work on the UI and in tests.
+- **What is sent to the model.** The request, the conversation, the selection, and what the tools return: source, layers and paths relative to the workspace. `claude.test.ts` checks the requests of the real SDK for the home directory, the user name, email addresses and tokens.
+- **A Claude Code login adds your email address.** Claude Code tells the model the address of the logged-in account and has no setting against it. That is why Studio does not use a login unless you set `NOX_STUDIO_CLAUDE_LOGIN=1`. With a key it also hides an existing login from the SDK.
+
+Conversations are kept as JSON in `chats` in the state directory, for the last 50 chats. They never become part of the product.
+
+### Endpoints
+
+The page talks to Vite under `/__nox/agent`. Only pages of this server get an answer, and no answer contains a token. Use `src/client/chat.ts` rather than these.
+
+| Request                    | Body and result                                                                                      |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `GET /status`              | `provider`, `model`, `available`, `reason`, and `external`: `config` and `command` for another agent |
+| `GET /chats`               | `chats`: `id`, `title`, `createdAt`, `running`                                                       |
+| `POST /chats`              | `{ prompt, approver }`, the ID of the page's session. Returns `chat`, `turn`, `session`, `task`.     |
+| `POST /chats/:id/messages` | The same. `task` is the open task the turn goes on with, or null.                                    |
+| `POST /chats/:id/cancel`   | `{}`. Ends the turn and discards its task.                                                           |
+| `GET /chats/:id/events`    | Server-sent events, from the start or after `?after=` or `Last-Event-ID`                             |
+
+If `task` is null, the page has 30 seconds to begin one with `session` as the actor. The events are `turn`, `status`, `task`, `text`, `tool`, `error` and `done`; `ChatEvent` has their types.
+
 ## What this does not control
 
 Scopes, reviews and the permission to run code hold for what goes through the edit server. **An IDE, a shell, or an agent with its own file or shell tools writes files directly and is outside these controls.** The server notices such a save, cancels the task it collides with, and keeps the saved content. It cannot prevent it. If an agent should stay inside its scope, give it the Studio tools and no others.

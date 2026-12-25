@@ -20,29 +20,29 @@ Code you write does not run in the preview until the person allows it. That is n
 
 Prefer design commands. They need no code, show at once, and keep the screen editable by hand.
 
-| Command | Fields |
-| --- | --- |
-| `set` | `id`, `name`, `value`: a property from the catalog. Text children are the property `content`. |
-| `unset` | `id`, `name` |
-| `insert` | `id` of the container, `name` of the component, `index`? |
-| `move` | `id`, `to`: takes the place of a sibling |
-| `reparent` | `id`, `parent`, `index`? |
-| `wrap` | `id`, `name` of the container to put around it |
-| `duplicate`, `remove` | `id` |
+| Command               | Fields                                                                                        |
+| --------------------- | --------------------------------------------------------------------------------------------- |
+| `set`                 | `id`, `name`, `value`: a property from the catalog. Text children are the property `content`. |
+| `unset`               | `id`, `name`                                                                                  |
+| `insert`              | `id` of the container, `name` of the component, `index`?                                      |
+| `move`                | `id`, `to`: takes the place of a sibling                                                      |
+| `reparent`            | `id`, `parent`, `index`?                                                                      |
+| `wrap`                | `id`, `name` of the container to put around it                                                |
+| `duplicate`, `remove` | `id`                                                                                          |
 
 Code commands write TSX. `code` is one complete piece of syntax; indentation is adjusted for you.
 
-| Command | Fields |
-| --- | --- |
-| `set_attribute` | `id`, `name`, `code`: `name={code}` |
-| `insert_jsx` | `id` of the parent, `code`: one element, `index`? |
-| `add_state` | `component`, `name`, `init`?, `valueType`?, `setter`? |
-| `add_function`, `add_const` | `component`, `code`: one declaration, `after`? |
-| `add_import`, `remove_import` | `module`, `name`, `alias`?, `typeOnly`? |
-| `replace_body` | `symbol`, `code`: a block with its braces |
-| `replace_declaration` | `symbol`, `code`: the same name and kind, without `export` |
-| `remove_declaration` | `symbol`: something in a component that nothing uses |
-| `replace_range` | `range`: an ID from `studio_read` with `include: ["ranges"]`, `code` |
+| Command                       | Fields                                                               |
+| ----------------------------- | -------------------------------------------------------------------- |
+| `set_attribute`               | `id`, `name`, `code`: `name={code}`                                  |
+| `insert_jsx`                  | `id` of the parent, `code`: one element, `index`?                    |
+| `add_state`                   | `component`, `name`, `init`?, `valueType`?, `setter`?                |
+| `add_function`, `add_const`   | `component`, `code`: one declaration, `after`?                       |
+| `add_import`, `remove_import` | `module`, `name`, `alias`?, `typeOnly`?                              |
+| `replace_body`                | `symbol`, `code`: a block with its braces                            |
+| `replace_declaration`         | `symbol`, `code`: the same name and kind, without `export`           |
+| `remove_declaration`          | `symbol`: something in a component that nothing uses                 |
+| `replace_range`               | `range`: an ID from `studio_read` with `include: ["ranges"]`, `code` |
 
 Symbols are named like `ProfileCard` and `ProfileCard.toggleFollow`; `include: ["outline"]` lists them. Import first what later commands in the list use. A follow button is one list:
 
@@ -50,9 +50,22 @@ Symbols are named like `ProfileCard` and `ProfileCard.toggleFollow`; `include: [
 [
   { "type": "add_import", "module": "react", "name": "useState" },
   { "type": "add_import", "module": "@lesomnus/nox", "name": "Button" },
-  { "type": "add_state", "component": "ProfileCard", "name": "following", "init": "false" },
-  { "type": "add_function", "component": "ProfileCard", "code": "const toggleFollow = () => {\n  setFollowing((value) => !value);\n};" },
-  { "type": "insert_jsx", "id": "n0", "code": "<Button onClick={toggleFollow}>\n  {following ? \"Following\" : \"Follow\"}\n</Button>" }
+  {
+    "type": "add_state",
+    "component": "ProfileCard",
+    "name": "following",
+    "init": "false"
+  },
+  {
+    "type": "add_function",
+    "component": "ProfileCard",
+    "code": "const toggleFollow = () => {\n  setFollowing((value) => !value);\n};"
+  },
+  {
+    "type": "insert_jsx",
+    "id": "n0",
+    "code": "<Button onClick={toggleFollow}>\n  {following ? \"Following\" : \"Follow\"}\n</Button>"
+  }
 ]
 ```
 

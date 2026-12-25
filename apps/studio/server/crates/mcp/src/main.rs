@@ -24,7 +24,8 @@ Speaks MCP on standard input and output, for an edit server that is already runn
   --label <name>      What people see as the name of this agent (default: AI agent)
 
 NOX_STUDIO_URL and NOX_STUDIO_AGENT_TOKEN name the server instead of the state directory.
-NOX_STUDIO_SESSION, as `<id> <key>`, works in a session that somebody else opened and closes.";
+NOX_STUDIO_SESSION_FILE holds `<id> <key>` of a session that somebody else opens and closes.
+It is a file because other users can see the environment and arguments of some processes.";
 
 struct Options {
     source: Source,
@@ -58,12 +59,13 @@ fn options() -> Result<Option<Options>, String> {
         }
         _ => return Err("set both NOX_STUDIO_URL and NOX_STUDIO_AGENT_TOKEN, or neither".into()),
     };
-    let session = match var("NOX_STUDIO_SESSION") {
+    let session = match var("NOX_STUDIO_SESSION_FILE") {
         None => None,
-        Some(text) => {
+        Some(path) => {
+            let text = std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
             let (id, key) = text
                 .split_once(' ')
-                .ok_or("NOX_STUDIO_SESSION is `<id> <key>`")?;
+                .ok_or("NOX_STUDIO_SESSION_FILE must contain `<id> <key>`")?;
             Some((id.to_owned(), key.to_owned()))
         }
     };

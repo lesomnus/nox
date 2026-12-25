@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { defaultClientConditions, defineConfig } from "vite";
+import type { ExecutionPolicy } from "./src/client/protocol";
 import { noxStudio } from "./vite";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -10,6 +11,9 @@ const screen = resolve(
   workspace,
   process.env.NOX_SCREEN ?? "apps/studio/fixtures/profile.tsx",
 );
+// The edit server refuses anything else.
+const executionPolicy = (value?: string) =>
+  (value || undefined) as ExecutionPolicy | undefined;
 export default defineConfig({
   root,
   server: {
@@ -38,6 +42,7 @@ export default defineConfig({
       workspace,
       screen,
       stateDir: process.env.NOX_STUDIO_STATE_DIR,
+      executionPolicy: executionPolicy(process.env.NOX_STUDIO_EXECUTION_POLICY),
     }),
   ],
 });

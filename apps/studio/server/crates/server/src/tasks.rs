@@ -987,6 +987,10 @@ impl Core {
         if let Some(task) = self.tasks.get_mut(&params.task) {
             task.state = State::Submitted;
             task.note = params.note;
+            // Nobody waits for the answer any more.
+            if let Some(open) = task.expansion.take() {
+                task.decisions.insert(open.id, false);
+            }
         }
         self.announce_task(&params.task)
     }

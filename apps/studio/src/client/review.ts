@@ -50,15 +50,31 @@ export type Delegation = {
   review?: boolean;
 };
 
-/** Hands files to an AI session. Open edits of this session on them are saved first. */
+/**
+ * Hands files to an AI session. Open edits of this session on them are saved first. Fails with
+ * `review_first` if an earlier task on one of them still needs an answer from this person.
+ */
 export async function delegateTask(
   client: StudioClient,
   { summary, actor, scope, review = true }: Delegation,
 ) {
   const documents = [...new Set(scope.targets.map((t) => t.document))];
+  const earlier = client.state?.tasks.find(
+    (t) =>
+      isActive(t) &&
+      t.by.kind === "ai" &&
+      t.approver === client.session &&
+      t.attached.some((d) => documents.includes(d)),
+  );
+  if (earlier)
+    throw new StudioError(
+      "review_first",
+      `Save or discard “${earlier.summary}” first.`,
+      { task: earlier.id },
+    );
   const leases = await acquire(client, documents);
   const begun = await client.call("task.begin", {
-    // The server takes at most 200 characters.
+    // It is one line in the history.
     summary: shorten(summary),
     actor,
     ...scope,

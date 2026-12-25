@@ -77,3 +77,7 @@ Register before the app renders, for example in `panels/builtin.tsx`. `aside` is
 ### Tests
 
 Run `npm run check`, `npm test`, and `npm run test:studio` (Playwright Chromium). They build the edit server first; `NOX_SKIP_STUDIO_SERVER=1 npm test` leaves out the tests that need it. The browser tests edit temporary copies. Set `NOX_CHROMIUM` for a local Chromium executable. Each browser test compares the exact file text.
+
+## AI agents
+
+An AI agent can edit the open screen in the same tasks as the UI: from a chat in Studio, or as an MCP client you already use. It works on a draft inside a scope you choose, its code runs only after you allow it, and one undo takes back a whole request. See [agent/README.md](agent/README.md).
