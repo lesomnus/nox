@@ -3,7 +3,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { StudioClient } from "../src/client/client";
-import type { ExecutionPolicy, SessionKind } from "../src/client/protocol";
+import type {
+  CaptureRequested,
+  ExecutionPolicy,
+  SessionKind,
+} from "../src/client/protocol";
 import { EditServer } from "../vite/edit-server";
 
 export const PROFILE = `import { Stack, Text } from "@lesomnus/nox";
@@ -22,6 +26,27 @@ export function Footer() {
   return <Text>footer</Text>;
 }
 `;
+
+/** A picture of one pixel. */
+export const PIXEL =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+/** Answers questions for pictures like the browser of the person, with `PIXEL`. */
+export function pretendCanvas(client: StudioClient) {
+  const asked: CaptureRequested[] = [];
+  client.listen((message) => {
+    if (message.type !== "event" || message.event !== "capture.requested")
+      return;
+    const { capture, width } = message.data;
+    asked.push(message.data);
+    const size = { width: 1, height: 1, frame: width ?? 480, cut: false };
+    void client.call("capture.resolve", {
+      capture,
+      picture: { data: PIXEL, revision: "shown", ...size },
+    });
+  });
+  return asked;
+}
 
 export class Workspace {
   readonly root = mkdtempSync(join(tmpdir(), "nox-agent-"));

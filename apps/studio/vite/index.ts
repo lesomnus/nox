@@ -7,6 +7,7 @@ import { AgentRunner } from "../agent/runner";
 import { StudioClient } from "../src/client/client";
 import type { ExecutionPolicy } from "../src/client/protocol";
 import { useEditServer } from "./edit-server";
+import { findImporter } from "./links";
 import { separateOrigins } from "./origins";
 import { JSX_SOURCE, WorkingFiles } from "./preview";
 import { isOwnPage, PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
@@ -17,13 +18,19 @@ export type StudioOptions = {
   workspace: string;
   /** The screen to start with. */
   screen: string;
-  /** A directory of screens to offer in addition. */
-  examples?: string;
+  /** Patterns for the screens to offer in addition, from the workspace. */
+  screens?: readonly string[];
+  /** A module that default-exports a `StudioSetup`. */
+  setup?: string;
   /** Where the edit server keeps its journal. Default: `.nox-studio` in the workspace. */
   stateDir?: string;
   /** When code of an AI session may run before it is committed. Default: `ask`. */
   executionPolicy?: ExecutionPolicy;
 };
+
+const noSetup = fileURLToPath(
+  new URL("../src/client/no-setup.ts", import.meta.url),
+);
 
 /** Editing these would change Studio under the hands of whoever does it. */
 const own = ["agent", "server", "src", "tests", "vite"].map((name) =>
@@ -38,7 +45,8 @@ const runtime = fileURLToPath(
 export function noxStudio({
   workspace,
   screen,
-  examples,
+  screens: patterns = [],
+  setup,
   stateDir,
   executionPolicy,
 }: StudioOptions): Plugin[] {
@@ -77,8 +85,7 @@ export function noxStudio({
     };
     try {
       await client.connect();
-      const list = examples && realpathSync(examples);
-      screens = await Screens.open(client, root, path, list);
+      screens = await Screens.open(client, root, path, patterns);
       files = new WorkingFiles(vite, client, root, screens.current);
       await files.update();
       // Starts nothing before somebody chats.
@@ -117,6 +124,7 @@ export function noxStudio({
     resolveId(id) {
       if (id === `${JSX_SOURCE}/jsx-dev-runtime`) return normalizePath(runtime);
       if (id === "@screen") return files?.screenId;
+      if (id === "@studio-setup") return normalizePath(setup ?? noSetup);
     },
     load(id) {
       return files?.load(id);
@@ -154,6 +162,23 @@ export function noxStudio({
             "cache-control": "no-store",
           })
           .end(JSON.stringify(version ?? {}));
+      });
+      // Where something is imported that its module does not export.
+      vite.middlewares.use("/__nox/screen/importer", async (req, res) => {
+        const { searchParams } = new URL(req.url ?? "", "http://localhost");
+        const found = await findImporter(
+          vite,
+          realpathSync(workspace),
+          (id) => files.load(id),
+          searchParams.get("module") ?? "",
+          searchParams.get("name") ?? "",
+        ).catch(() => undefined);
+        res
+          .writeHead(200, {
+            "content-type": "application/json",
+            "cache-control": "no-store",
+          })
+          .end(JSON.stringify(found ?? null));
       });
       vite.middlewares.use("/__nox/screen", (_, res) =>
         res.writeHead(200, { "content-type": "application/json" }).end(

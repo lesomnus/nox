@@ -291,7 +291,15 @@ async fn the_list_has_what_can_be_opened_and_says_why_something_cannot() {
             "function A() {}\nexport { A as default };",
         ),
         ("src/again.tsx", "export {\n  default,\n} from \"./home\";"),
-        ("src/part.tsx", "export function Part() {} // the default"),
+        ("src/list.tsx", "export { type Row, List, useRows };"),
+        (
+            "src/panel.tsx",
+            "export async function load() {}\nexport const Panel = 1;",
+        ),
+        (
+            "src/part.tsx",
+            "export type Part = 1; export function usePart() {} // the default\nexport { type Row };\nconst exported = Part;",
+        ),
         (
             "src/home.stories.tsx",
             "export default { title: \"Home\" };",
@@ -318,14 +326,16 @@ async fn the_list_has_what_can_be_opened_and_says_why_something_cannot() {
     let a = server.client("human").await;
     let list = a.ok("workspace.list", json!({})).await;
     assert_eq!(list["truncated"], false);
-    let none = "It exports no component by default.";
+    let none = "It exports no component.";
     assert_eq!(
         list["files"],
         json!([
             { "path": "src/again.tsx" },
             { "path": "src/home.stories.tsx", "problem": "It describes stories for Storybook, not a screen." },
             { "path": "src/home.tsx" },
+            { "path": "src/list.tsx" },
             { "path": "src/pages/named.tsx" },
+            { "path": "src/panel.tsx" },
             { "path": "src/part.tsx", "problem": none },
             { "path": "src/twin.tsx", "problem": "The file has more than one hard link and cannot be edited safely." },
             { "path": "studio/fixtures/a.tsx" },
@@ -348,6 +358,6 @@ async fn the_list_has_what_can_be_opened_and_says_why_something_cannot() {
     fs::remove_file(server.path("src/again.tsx")).unwrap();
     let list = a.ok("workspace.list", json!({})).await;
     let files = list["files"].as_array().unwrap();
-    assert_eq!(files.len(), 7);
+    assert_eq!(files.len(), 9);
     assert!(files.contains(&json!({ "path": "src/part.tsx" })));
 }

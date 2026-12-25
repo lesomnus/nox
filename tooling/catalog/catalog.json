@@ -3539,6 +3539,7 @@
       "id": "nox.dialog",
       "name": "Dialog",
       "template": "<{tag} open={false} onClose={() => {}} />",
+      "starter": "<DialogHeader>\n  <DialogTitle>Dialog title</DialogTitle>\n</DialogHeader>\n<DialogBody>\n  <Text>Say what this dialog is about.</Text>\n</DialogBody>\n<DialogFooter>\n  <Button type=\"button\">Close</Button>\n</DialogFooter>",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3605,6 +3606,7 @@
       "id": "nox.drawer",
       "name": "Drawer",
       "template": "<{tag} open={false} onClose={() => {}} />",
+      "starter": "<Stack gap={12} padding={16}>\n  <Text weight=\"semibold\">Drawer title</Text>\n  <Text>Say what this drawer is about.</Text>\n</Stack>",
       "parents": [
         "Layer",
         "LayerItem",

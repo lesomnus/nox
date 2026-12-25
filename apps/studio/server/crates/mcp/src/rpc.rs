@@ -13,7 +13,7 @@ use tokio::task::AbortHandle;
 
 use crate::content;
 use crate::studio::{Studio, keep_alive};
-use crate::tools;
+use crate::tools::{self, Part};
 
 const MODERN: &str = "2026-07-28";
 /// Newest first.
@@ -191,14 +191,19 @@ async fn call(studio: &Arc<Studio>, params: &Value) -> Result<Value, RpcError> {
         .await
         .ok_or_else(|| error(-32602, format!("There is no tool {name}.")))?;
     studio.touch();
-    let (texts, is_error) = match outcome {
-        Ok(texts) => (texts, false),
+    let (parts, is_error) = match outcome {
+        Ok(parts) => (parts, false),
         // The model can correct these itself.
-        Err(failure) => (vec![failure.view().to_string()], true),
+        Err(failure) => (vec![Part::Text(failure.view().to_string())], true),
     };
-    let content: Vec<_> = texts
+    let content: Vec<_> = parts
         .into_iter()
-        .map(|text| json!({ "type": "text", "text": text }))
+        .map(|part| match part {
+            Part::Text(text) => json!({ "type": "text", "text": text }),
+            Part::Picture(data) => {
+                json!({ "type": "image", "data": data, "mimeType": "image/png" })
+            }
+        })
         .collect();
     Ok(json!({ "content": content, "isError": is_error }))
 }

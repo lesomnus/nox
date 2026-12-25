@@ -1188,6 +1188,25 @@ impl<'a> Document<'a> {
         None
     }
 
+    /// Copied elements with the names they have at `at`. Adds what has to be imported.
+    fn printed<'s>(
+        &self,
+        snippet: &'s Snippet,
+        at: usize,
+        indent: &str,
+        missing: &mut Vec<&'s str>,
+    ) -> Result<String, EditError> {
+        let mut tags = HashMap::new();
+        for name in snippet.names() {
+            let (tag, is_missing) = self.reference(name, at)?;
+            if is_missing {
+                missing.push(name);
+            }
+            tags.insert(name, tag);
+        }
+        Ok(snippet.print(&tags, indent, newline(&self.source)))
+    }
+
     fn insert(
         &self,
         id: &str,
@@ -1204,8 +1223,22 @@ impl<'a> Document<'a> {
             .filter(|preset| preset.fits(self.holder(Some(self.elements[position]))))
             .ok_or(EditError::UnavailableComponent)?;
         let target = self.placement(element, index)?;
-        let (snippet, _, import) = self.snippet(preset, element.range.start)?;
-        Ok(self.put(element, &target, &snippet, Vec::from_iter(import)))
+        let at = element.range.start;
+        let Some(starter) = &preset.starter else {
+            let (snippet, _, import) = self.snippet(preset, at)?;
+            return Ok(self.put(element, &target, &snippet, Vec::from_iter(import)));
+        };
+        let starter = Snippet::read(starter, self.catalog)?;
+        let (tag, is_missing) = self.reference(preset.component(), at)?;
+        let mut missing = Vec::from_iter(is_missing.then(|| preset.component()));
+        let (outer, newline) = (&target.indent, newline(&self.source));
+        let inner = format!("{outer}  ");
+        let content = self.printed(&starter, at, &inner, &mut missing)?;
+        let code = preset.template.replace("{tag}", &tag);
+        let open = code.strip_suffix(" />").unwrap_or(&code);
+        let code = format!("{open}>{newline}{inner}{content}{newline}{outer}</{tag}>");
+        let import = Vec::from_iter(self.import(&missing));
+        Ok(self.put(element, &target, &code, import))
     }
 
     fn reparent(
@@ -1526,15 +1559,8 @@ impl<'a> Document<'a> {
         }
         let target = self.placement(element, index)?;
         let mut missing = Vec::new();
-        let mut tags = HashMap::new();
-        for name in snippet.names() {
-            let (tag, is_missing) = self.reference(name, element.range.start)?;
-            if is_missing {
-                missing.push(name);
-            }
-            tags.insert(name, tag);
-        }
-        let code = snippet.print(&tags, &target.indent, newline(&self.source));
+        let at = element.range.start;
+        let code = self.printed(&snippet, at, &target.indent, &mut missing)?;
         let import = Vec::from_iter(self.import(&missing));
         Ok(self.put(element, &target, &code, import))
     }

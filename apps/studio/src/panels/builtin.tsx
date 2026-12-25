@@ -1,3 +1,4 @@
+import { AssistantIcon } from "../agent/banner";
 import { ChatPanel } from "../agent/chat-panel";
 import { HistoryPanel } from "../history/history-panel";
 import { CodePanel } from "../code/code-panel";
@@ -59,6 +60,6 @@ registerPanel({
   title: "Assistant",
   slot: "aside",
   order: 0,
-  icon: <Glyph name="agent" size={14} />,
+  icon: <AssistantIcon />,
   component: ChatPanel,
 });

@@ -112,6 +112,8 @@ export type StudioState = {
   /** Only the canvas is shown. */
   bare: boolean;
   panels: Record<PanelSlot, PanelState>;
+  /** The assistant gets its own column next to the properties, where there is room. */
+  split: boolean;
   dialog?: "help" | "insert" | "open" | "actions";
   /** Where the insert dialog adds a component, unless it follows the selection. */
   insertAt?: Place;
@@ -145,6 +147,7 @@ export function setState(patch: Partial<StudioState>) {
     patch.frameWidth ||
     patch.rulers !== undefined ||
     patch.panels ||
+    patch.split !== undefined ||
     patch.selected !== undefined
   )
     persist(before);
@@ -210,6 +213,7 @@ type SavedScreen = {
 };
 function persist(before: StudioState) {
   if (state.panels !== before.panels) save("panels", state.panels);
+  if (state.split !== before.split) save("dock", { split: state.split });
   if (state.rulers !== before.rulers) save("canvas", { rulers: state.rulers });
   const { view, viewReady, frameWidth, frames, frame, selected } = state;
   save("screen:" + state.model.file, {
@@ -232,15 +236,12 @@ function restorePanels(): StudioState["panels"] {
     tab: string,
   ) => ({
     size: number(saved[slot]?.size, size),
-    open:
-      slot === "bottom" || slot === "aside"
-        ? !!(saved[slot]?.open ?? open)
-        : true,
+    open: !!(saved[slot]?.open ?? open),
     tab: String(saved[slot]?.tab ?? tab),
   });
   return {
     left: panel("left", 248, true, "layers"),
-    right: panel("right", 272, true, "design"),
+    right: panel("right", 300, true, "design"),
     bottom: panel("bottom", 220, false, "code"),
     aside: panel("aside", 340, false, "assistant"),
   };
@@ -457,6 +458,7 @@ export function showScreen({ model, source }: ScreenVersion) {
       rulers: load<{ rulers: boolean }>("canvas").rulers ?? true,
       bare: false,
       panels: restorePanels(),
+      split: load<{ split: boolean }>("dock").split === true,
       opened: { ids: [], revision: model.revision },
     };
     return;

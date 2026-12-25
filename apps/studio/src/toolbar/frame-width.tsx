@@ -17,8 +17,8 @@ export function toggleCompare() {
   // After the frames are there.
   requestAnimationFrame(fitWhenLoaded);
 }
-/** Container widths to test a screen at. */
-export function FrameWidth() {
+/** Container widths to test a screen at. `plain` leaves the presets to a menu. */
+export function FrameWidth({ plain = false }: { plain?: boolean }) {
   const width = useStudio((s) => s.frameWidth);
   const several = useStudio((s) => s.frames.length > 1);
   const [draft, setDraft] = useState<string>();
@@ -30,16 +30,18 @@ export function FrameWidth() {
   };
   return (
     <div className="frame-width">
-      <SegmentedControl
-        label="Frame width"
-        size="compact"
-        value={presets.includes(width) ? String(width) : "custom"}
-        options={presets.map((value) => ({
-          value: String(value),
-          label: String(value),
-        }))}
-        onChange={(value) => setState({ frameWidth: Number(value) })}
-      />
+      {!plain && (
+        <SegmentedControl
+          label="Frame width"
+          size="compact"
+          value={presets.includes(width) ? String(width) : "custom"}
+          options={presets.map((value) => ({
+            value: String(value),
+            label: String(value),
+          }))}
+          onChange={(value) => setState({ frameWidth: Number(value) })}
+        />
+      )}
       <label data-custom={!presets.includes(width)}>
         <input
           type="number"
@@ -56,16 +58,18 @@ export function FrameWidth() {
         />
         px
       </label>
-      <Button
-        type="button"
-        className="icon-button"
-        aria-label="Compare widths"
-        aria-pressed={several}
-        title="Show the screen at 320, 480 and 960 side by side"
-        onClick={toggleCompare}
-      >
-        <Glyph name="frames" />
-      </Button>
+      {!plain && (
+        <Button
+          type="button"
+          className="icon-button"
+          aria-label="Compare widths"
+          aria-pressed={several}
+          title="Show the screen at 320, 480 and 960 side by side"
+          onClick={toggleCompare}
+        >
+          <Glyph name="frames" />
+        </Button>
+      )}
     </div>
   );
 }

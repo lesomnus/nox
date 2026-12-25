@@ -82,3 +82,49 @@ test("a refusal goes away with the next save", async ({ studio, page }) => {
   await expect(studio.node(4)).toHaveText("Later");
   await expect(alert).toHaveCount(0);
 });
+
+test.describe("while the development server is away", () => {
+  test.use({ agent: "scripted" });
+
+  test("the canvas, the toolbar and the assistant say so", async ({
+    studio,
+    page,
+  }) => {
+    await studio.button("Assistant").click();
+    const request = page.getByRole("textbox", { name: "Request" });
+    await request.fill("Add a follow button");
+    await studio.stop();
+    const notice = page.locator(".offline-notice");
+    await expect(notice).toContainText("Studio is disconnected");
+    await expect(page.locator(".editor-badge")).toHaveText("Disconnected");
+    await expect(page.locator(".holder-banner")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Assistant" })).toContainText(
+      "Studio is disconnected",
+    );
+    await expect(studio.button("Send")).toBeDisabled();
+    await expect(request).toHaveValue("Add a follow button");
+  });
+});
+
+test("a page that still loads shows a shell, and why it cannot load", async ({
+  studio,
+  page,
+}) => {
+  let go = () => {};
+  const wait = new Promise<void>((resolve) => (go = resolve));
+  await page.route("**/src/main.tsx*", async (route) => {
+    await wait;
+    await route.continue();
+  });
+  await page.goto(studio.url, { waitUntil: "commit" });
+  const shell = page.locator("#boot");
+  await expect(shell).toContainText("Starting Studio…");
+  await expect(shell).toHaveCSS("background-color", "rgb(44, 44, 44)");
+  go();
+  await studio.loaded();
+  await expect(shell).toHaveCount(0);
+  await page.unroute("**/src/main.tsx*");
+  await page.route("**/src/main.tsx*", (route) => route.abort());
+  await page.goto(studio.url);
+  await expect(shell).toContainText("Studio could not load");
+});

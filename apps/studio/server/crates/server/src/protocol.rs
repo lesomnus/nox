@@ -77,6 +77,12 @@ pub enum Request {
     PreviewReport(PreviewReport),
     #[serde(rename = "selection.publish")]
     SelectionPublish(SelectionPublish),
+    #[serde(rename = "capture.request")]
+    CaptureRequest(CaptureRequest),
+    #[serde(rename = "capture.resolve")]
+    CaptureResolve(CaptureResolve),
+    #[serde(rename = "capture.read")]
+    CaptureRead(CaptureRead),
     #[serde(rename = "history.read")]
     HistoryRead(HistoryRead),
     #[serde(rename = "history.undo")]
@@ -86,7 +92,8 @@ pub enum Request {
 }
 
 impl Request {
-    /// Reads are answered afresh; everything else is stored under its request ID.
+    /// Reads are answered afresh; everything else is stored under its request ID. Pictures are too
+    /// large to be stored, and answering twice does no harm.
     pub fn is_read(&self) -> bool {
         matches!(
             self,
@@ -98,6 +105,8 @@ impl Request {
                 | Request::DocumentRanges(_)
                 | Request::TaskRead(_)
                 | Request::HistoryRead(_)
+                | Request::CaptureResolve(_)
+                | Request::CaptureRead(_)
         )
     }
 }
@@ -173,6 +182,47 @@ pub struct Selection {
     pub revision: String,
     /// Omitted: the screen as a whole.
     pub node: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CaptureRequest {
+    pub task: String,
+    pub document: String,
+    /// A node of the working revision. The whole screen if there is none.
+    pub node: Option<String>,
+    /// How wide the frame is. The person's own frame decides if there is none.
+    pub width: Option<u32>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CaptureResolve {
+    pub capture: String,
+    pub picture: Option<Picture>,
+    /// Why there is no picture.
+    pub problem: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Picture {
+    /// A PNG file in base64.
+    pub data: String,
+    pub width: u32,
+    pub height: u32,
+    /// The revision that was on the canvas.
+    pub revision: String,
+    /// The width of the frame.
+    pub frame: u32,
+    /// The screen goes on below the picture.
+    pub cut: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CaptureRead {
+    pub capture: String,
 }
 
 /// Where running a document failed.

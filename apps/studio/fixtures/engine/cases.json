@@ -10874,5 +10874,37 @@
     "source": "import { Stack, Text, Box } from \"@lesomnus/nox\";\n\nexport default ({ items }) => (\n  <Stack>\n    {items.map((item) => { const a = 1; return (\n      <Text key={item.id}>{item.name}</Text>\n    ); })}\n  </Stack>\n);\n",
     "command": { "type": "remove", "id": "n1", "scope": "template" },
     "expect": { "error": true, "code": "not_child" }
+  },
+  {
+    "name": "insert a Dialog with something in it",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Card() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "insert", "id": "n0", "name": "Dialog" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Dialog,\n  DialogHeader,\n  DialogTitle,\n  DialogBody,\n  DialogFooter,\n  Button,\n} from \"@lesomnus/nox\";\n\nexport default function Card() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n      <Dialog open={false} onClose={() => {}}>\n        <DialogHeader>\n          <DialogTitle>Dialog title</DialogTitle>\n        </DialogHeader>\n        <DialogBody>\n          <Text>Say what this dialog is about.</Text>\n        </DialogBody>\n        <DialogFooter>\n          <Button type=\"button\">Close</Button>\n        </DialogFooter>\n      </Dialog>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "insert a Dialog where its parts have other names",
+    "source": "import { Stack, Text, Button as Action } from \"@lesomnus/nox\";\r\n\r\nexport default function Card() {\r\n  return (\r\n    <Stack gap={8}>\r\n      <Text>Hi</Text>\r\n    </Stack>\r\n  );\r\n}\r\n",
+    "command": { "type": "insert", "id": "n0", "name": "Dialog", "index": 0 },
+    "expect": {
+      "output": "import {\r\n  Stack,\r\n  Text,\r\n  Button as Action,\r\n  Dialog,\r\n  DialogHeader,\r\n  DialogTitle,\r\n  DialogBody,\r\n  DialogFooter,\r\n} from \"@lesomnus/nox\";\r\n\r\nexport default function Card() {\r\n  return (\r\n    <Stack gap={8}>\r\n      <Dialog open={false} onClose={() => {}}>\r\n        <DialogHeader>\r\n          <DialogTitle>Dialog title</DialogTitle>\r\n        </DialogHeader>\r\n        <DialogBody>\r\n          <Text>Say what this dialog is about.</Text>\r\n        </DialogBody>\r\n        <DialogFooter>\r\n          <Action type=\"button\">Close</Action>\r\n        </DialogFooter>\r\n      </Dialog>\r\n      <Text>Hi</Text>\r\n    </Stack>\r\n  );\r\n}\r\n"
+    }
+  },
+  {
+    "name": "insert a Drawer with a namespace on one line",
+    "source": "import * as Nox from \"@lesomnus/nox\";\nexport default () => <Nox.Stack></Nox.Stack>;\n",
+    "command": { "type": "insert", "id": "n0", "name": "Drawer" },
+    "expect": {
+      "output": "import * as Nox from \"@lesomnus/nox\";\nexport default () => (\n  <Nox.Stack>\n    <Nox.Drawer open={false} onClose={() => {}}>\n      <Nox.Stack gap={12} padding={16}>\n        <Nox.Text weight=\"semibold\">Drawer title</Nox.Text>\n        <Nox.Text>Say what this drawer is about.</Nox.Text>\n      </Nox.Stack>\n    </Nox.Drawer>\n  </Nox.Stack>\n);\n"
+    }
+  },
+  {
+    "name": "wrap in a Dialog without its starter",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Card() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "wrap", "id": "n1", "name": "Dialog" },
+    "expect": {
+      "output": "import { Stack, Text, Dialog } from \"@lesomnus/nox\";\n\nexport default function Card() {\n  return (\n    <Stack gap={8}>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n"
+    }
   }
 ]

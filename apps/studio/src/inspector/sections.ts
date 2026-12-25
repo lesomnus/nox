@@ -8,6 +8,7 @@ export const sections = [
   "Typography",
   "Appearance",
   "Behavior",
+  "Accessibility",
 ] as const;
 export type SectionName = (typeof sections)[number];
 
@@ -16,7 +17,7 @@ const list = (section: SectionName, names: string) =>
 const known = new Map([
   ...list(
     "Content",
-    "content name src alt label aria-label href placeholder display title",
+    "content name src alt label href placeholder display title",
   ),
   ...list(
     "Layout",
@@ -24,6 +25,8 @@ const known = new Map([
   ),
   ...list("Size", "ratio basis alignSelf justifySelf fullWidth fillHeight"),
   ...list("Spacing", "gutter inset"),
+  // Read out, and never on the screen.
+  ...list("Accessibility", "aria-label scrollbarLabel"),
 ]);
 const text = "variant as font size weight align wrap lines truncate color";
 /** Group by meaning so properties added to the catalog find a sensible place. */
@@ -61,7 +64,7 @@ const labels: Record<string, string> = {
   src: "URL",
   alt: "Alt text",
   href: "Link",
-  "aria-label": "Label",
+  "aria-label": "Accessible label",
   name: "Icon",
   as: "Element",
   x: "X",

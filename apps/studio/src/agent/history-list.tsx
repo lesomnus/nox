@@ -1,0 +1,109 @@
+import { Button, ScrollArea } from "@lesomnus/nox";
+import { useState } from "react";
+import type { ChatInfo } from "../client";
+import { Glyph } from "../icons";
+import { openChat, removeChat, useAssistant } from "./state";
+
+const DAY = 86_400_000;
+const units: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["day", DAY],
+  ["hour", 3_600_000],
+  ["minute", 60_000],
+];
+const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+export function timeOf(at: number, now = Date.now()) {
+  const passed = at - now;
+  if (-passed > 7 * DAY)
+    return new Date(at).toLocaleDateString("en", {
+      month: "short",
+      day: "numeric",
+    });
+  for (const [unit, size] of units)
+    if (-passed >= size) return relative.format(Math.ceil(passed / size), unit);
+  return "just now";
+}
+
+/** Every conversation, with what it was about and when. */
+export function ChatList() {
+  const chats = useAssistant((s) => s.chats);
+  const current = useAssistant((s) => s.chat?.id);
+  const problem = useAssistant((s) => s.problem);
+  const [query, setQuery] = useState("");
+  const found = chats.filter((c) =>
+    c.title.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  return (
+    <div className="chat-list">
+      {chats.length > 6 && (
+        <input
+          type="search"
+          aria-label="Search conversations"
+          placeholder="Search conversations"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      )}
+      {problem && (
+        <p className="card-problem" role="alert">
+          {problem}
+        </p>
+      )}
+      <ScrollArea scrollbarLabel="Scroll conversations">
+        <ul aria-label="Conversations">
+          {found.map((chat) => (
+            <Row key={chat.id} chat={chat} current={chat.id === current} />
+          ))}
+        </ul>
+        {!found.length && (
+          <p className="panel-empty">
+            {chats.length ? "Nothing matches." : "No conversations yet."}
+          </p>
+        )}
+      </ScrollArea>
+    </div>
+  );
+}
+
+function Row({ chat, current }: { chat: ChatInfo; current: boolean }) {
+  const { id, title, updatedAt, running } = chat;
+  const [sure, setSure] = useState(false);
+  return (
+    <li data-current={current || undefined}>
+      <button
+        type="button"
+        data-nox-focus-ring=""
+        aria-current={current || undefined}
+        title={title}
+        onClick={() => openChat(id)}
+      >
+        <span>{title}</span>
+        <small>
+          {running && <span className="running-dot" />}
+          {running ? "Working" : timeOf(updatedAt)}
+        </small>
+      </button>
+      {sure ? (
+        <Button
+          type="button"
+          className="chat-delete"
+          onBlur={() => setSure(false)}
+          onClick={() => removeChat(id)}
+          autoFocus
+        >
+          Delete
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          className="icon-button"
+          aria-label={`Delete “${title}”`}
+          title="Delete this conversation. Saved changes stay."
+          disabled={running}
+          onClick={() => setSure(true)}
+        >
+          <Glyph name="trash" size={14} />
+        </Button>
+      )}
+    </li>
+  );
+}

@@ -84,3 +84,27 @@ export function hunksOf(lines: DiffLine[], context = 2): Hunk[] {
   }
   return hunks;
 }
+
+/** Puts lines next to each other: what was removed on the left, what took its place on the right. */
+export function pairLines(
+  lines: DiffLine[],
+): [DiffLine | undefined, DiffLine | undefined][] {
+  const pairs: [DiffLine | undefined, DiffLine | undefined][] = [];
+  let removed: DiffLine[] = [];
+  let added: DiffLine[] = [];
+  const flush = () => {
+    for (let i = 0; i < Math.max(removed.length, added.length); i++)
+      pairs.push([removed[i], added[i]]);
+    removed = [];
+    added = [];
+  };
+  for (const line of lines)
+    if (line.kind === "removed") removed.push(line);
+    else if (line.kind === "added") added.push(line);
+    else {
+      flush();
+      pairs.push([line, line]);
+    }
+  flush();
+  return pairs;
+}

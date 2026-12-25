@@ -22,7 +22,6 @@ import {
   dragEdit,
   getState,
   hover,
-  insert,
   isLocked,
   isLoose,
   isSelected,
@@ -40,6 +39,7 @@ import {
   toggleSelected,
   useStudio,
 } from "../state/store";
+import { insertShown } from "../state/overlays";
 import { useOthers } from "../state/others";
 import { useMarks } from "../state/marks";
 import type { NodeCommand } from "../../../../tooling/catalog";
@@ -502,7 +502,8 @@ export function Layers() {
               const place = locateInsert(e);
               setState({ drag: undefined });
               setNest(undefined);
-              if (place) void insert(place.parent, inserting.name, place.index);
+              if (place)
+                void insertShown(place.parent, inserting.name, place.index);
               return;
             }
             if (!dropped) return;

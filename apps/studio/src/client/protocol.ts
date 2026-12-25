@@ -255,6 +255,26 @@ export type Snapshot = {
   recovery: Recovery | null;
 };
 
+/** An agent wants to see the screen. The page of `session` answers with `capture.resolve`. */
+export type CaptureRequested = {
+  capture: string;
+  session: string;
+  task: string;
+  document: string;
+  node: string | null;
+  /** The width of the frame, or that of the one on the canvas. */
+  width: number | null;
+};
+/** A PNG file in base64. */
+export type Picture = {
+  data: string;
+  width: number;
+  height: number;
+  revision: string;
+  frame: number;
+  cut: boolean;
+};
+
 export type Events = {
   "session.opened": { session: Session };
   "session.changed": { session: Session };
@@ -277,6 +297,7 @@ export type Events = {
     drafts: Draft[];
   };
   "selection.changed": { session: string; selection: Selection | null };
+  "capture.requested": CaptureRequested;
   "history.changed": { history: History };
   "preview.reported": Report;
   "recovery.finished": { files: Recovery };
@@ -473,6 +494,10 @@ export type Operations = {
       selection: { document: string; revision: string; node?: string } | null;
     };
     result: { selection: Selection | null };
+  };
+  "capture.resolve": {
+    params: { capture: string; picture?: Picture; problem?: string };
+    result: None;
   };
   "history.undo": Travel;
   "history.redo": Travel;

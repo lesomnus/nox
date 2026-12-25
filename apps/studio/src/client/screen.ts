@@ -4,6 +4,7 @@ import {
   type Model,
   type WireModel,
 } from "../../../../tooling/catalog";
+import { componentOf, type ScreenModule } from "./setup";
 import type { EditState } from "./session";
 
 /** One version of the screen, with the layers its `data-nox-node` attributes refer to. */
@@ -47,11 +48,8 @@ export function evaluatedModel(from = evaluated()): Model | undefined {
   return expanded.model;
 }
 
-const Missing = () => {
-  throw new Error("This file has no default export to show.");
-};
 const nothing = () => null;
-export type ScreenModule = { default?: ComponentType };
+export type { ScreenModule };
 
 let arriving: (() => void) | undefined;
 /**
@@ -75,11 +73,20 @@ export function followScreen(
   first: ScreenModule | undefined,
   show: (screen: RunningScreen) => void,
   leave: () => void = () => {},
+  /** Why there is no `first`. */
+  reason?: unknown,
 ): Follower {
   // Vite looks for this exact text.
   const hot = import.meta.hot;
-  const of = (module: ScreenModule | undefined) =>
-    module ? (module.default ?? Missing) : nothing;
+  const of = (module: ScreenModule | undefined): ComponentType => {
+    if (!module) return nothing;
+    const { file } = evaluated()?.model ?? edit.getState().model;
+    const found = componentOf(module, file);
+    if (typeof found !== "string") return found;
+    return () => {
+      throw new Error(found);
+    };
+  };
   let component = of(first);
   // How often the module should have run. Several updates can be on their way at once.
   let runs = evaluated()?.count ?? 0;
@@ -91,10 +98,13 @@ export function followScreen(
       model: evaluatedModel(now) ?? edit.getState().model,
       source: now?.source ?? edit.getState().source,
     });
-  const threw = () =>
-    edit.renderFailed(edit.getState().revision, "The module threw.");
+  const threw = (error: unknown) =>
+    edit.renderFailed(
+      edit.getState().revision,
+      error ?? "The module could not be loaded.",
+    );
   present();
-  if (!first) threw();
+  if (!first) threw(reason);
 
   window.__registerBeforePerformReactRefresh?.(() => {
     const now = evaluated();
@@ -141,8 +151,8 @@ export function followScreen(
     const version = `t=${update.timestamp}${query ? `&${query}` : ""}`;
     try {
       await import(/* @vite-ignore */ `${path}?${version}`);
-    } catch {
-      return threw();
+    } catch (e) {
+      return threw(e);
     }
     const now = evaluated();
     if (!now || now.count <= runs) return;

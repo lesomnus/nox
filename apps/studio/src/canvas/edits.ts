@@ -7,7 +7,6 @@ import {
   dragEdit,
   dragProps,
   getState,
-  insert,
   isLoose,
   layerById,
   move,
@@ -23,6 +22,7 @@ import {
   type Rect,
   type Value,
 } from "../state/store";
+import { insertShown } from "../state/overlays";
 import {
   childrenOf,
   outermost,
@@ -104,15 +104,15 @@ async function edgeRatio(
   sign: number,
 ): Promise<number> {
   const name = axis === "x" ? "width" : "height";
-  const probe = 10;
   const before = node.box;
-  const values = { [name]: Math.round(before[name]) + probe };
+  const size = Math.round(before[name]) + 10;
+  const values = { [name]: size };
   const { instance } = getState();
   const [after] = (await dom.link?.measure([{ id, instance, values }])) ?? [];
   if (!after) return 1;
   const edge = (r: typeof before) =>
     axis === "x" ? (sign > 0 ? right(r) : r.x) : sign > 0 ? bottom(r) : r.y;
-  const ratio = (sign * (edge(after) - edge(before))) / probe;
+  const ratio = (sign * (edge(after) - edge(before))) / (size - before[name]);
   return ratio > 0.2 ? ratio : 1;
 }
 
@@ -738,7 +738,7 @@ export function insertAtSelection(name: string) {
   let child = layers.find((l) => l.id === getState().selected);
   while (child && parentOf(layers, child.id) !== target)
     child = parentOf(layers, child.id);
-  void insert(
+  void insertShown(
     target.id,
     name,
     child?.index === undefined ? undefined : child.index + 1,

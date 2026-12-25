@@ -705,8 +705,19 @@ export function inspect(
       const item = paletteItem(name);
       if (!item || !fits(info, item.component)) throw unavailable();
       const target = place(source, info.node, slotsOf(info.node), index);
-      const { tags, changes } = named([item.component], info.node);
-      return put(info.node, target, item.snippet(tags[0]), changes);
+      const starter = item.starter ? readSnippet(item.starter) : undefined;
+      const names = [item.component, ...(starter?.names ?? [])];
+      const { tags, changes } = named(names, info.node);
+      let code = item.snippet(tags[0]);
+      if (starter) {
+        const newline = newlineOf(source);
+        const inner = target.indent + "  ";
+        const map = new Map(
+          starter.names.map((name, i) => [name, tags[i + 1]]),
+        );
+        code = `${code.replace(/ \/>$/, ">")}${newline}${inner}${starter.print(map, inner, newline)}${newline}${target.indent}</${tags[0]}>`;
+      }
+      return put(info.node, target, code, changes);
     },
     move(id: string, to: string, scope?: LayerScope): Edited {
       const info = find(id);

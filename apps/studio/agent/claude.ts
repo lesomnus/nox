@@ -71,7 +71,7 @@ export class Claude implements Provider {
       await import("@anthropic-ai/claude-agent-sdk");
     } catch {
       const reason =
-        "The Claude Agent SDK is not installed. Run npm install in the Nox checkout.";
+        "The Claude Agent SDK is not installed. Add @anthropic-ai/claude-agent-sdk to the project.";
       return { model, available: false, reason };
     }
     const reason = missingAccess();
@@ -89,7 +89,7 @@ export class Claude implements Provider {
     let complaint = "";
     try {
       const messages = query({
-        prompt: turn.prompt,
+        prompt: turn.images.length ? withImages(turn) : turn.prompt,
         options: {
           model: this.model,
           systemPrompt: turn.system,
@@ -150,11 +150,30 @@ export class Claude implements Provider {
                   : [{ type: "text" as const, text: block.content ?? "" }];
                 const first = parts.find((p) => p.type === "text");
                 const text = first && "text" in first ? first.text : "";
-                turn.toolDone(block.tool_use_id, !!block.is_error, text);
+                const image = parts.find((p) => p.type === "image");
+                const picture =
+                  image?.type === "image" && image.source.type === "base64"
+                    ? { type: image.source.media_type, data: image.source.data }
+                    : undefined;
+                turn.toolDone(
+                  block.tool_use_id,
+                  !!block.is_error,
+                  text,
+                  picture,
+                );
               }
             break;
           }
-          case "result":
+          case "result": {
+            const { usage, total_cost_usd: cost } = message;
+            turn.usage({
+              input:
+                usage.input_tokens +
+                (usage.cache_read_input_tokens ?? 0) +
+                (usage.cache_creation_input_tokens ?? 0),
+              output: usage.output_tokens,
+              ...(cost > 0 && { cost }),
+            });
             if (message.subtype !== "success")
               throw new Error(
                 message.subtype === "error_max_turns"
@@ -162,6 +181,7 @@ export class Claude implements Provider {
                   : message.errors.join("\n") || "Claude could not finish.",
               );
             if (message.is_error) throw new Error(message.result);
+          }
         }
       }
     } catch (e) {
@@ -178,6 +198,28 @@ export class Claude implements Provider {
       rmSync(cwd, { recursive: true, force: true });
     }
   }
+}
+
+/** The request as one message with pictures in front of the text. */
+async function* withImages({ images, prompt }: Turn) {
+  yield {
+    type: "user" as const,
+    parent_tool_use_id: null,
+    message: {
+      role: "user" as const,
+      content: [
+        ...images.map(({ type, data }) => ({
+          type: "image" as const,
+          source: {
+            type: "base64" as const,
+            media_type: type as "image/png",
+            data,
+          },
+        })),
+        { type: "text" as const, text: prompt },
+      ],
+    },
+  };
 }
 
 /** Ends the turn if anything but the Studio tools is there, whatever the reason. */

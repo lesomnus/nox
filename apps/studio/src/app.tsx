@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { ResizeHandle } from "@lesomnus/nox";
 import { AwayNotice } from "./canvas/away-notice";
-import { CanvasRunCard, HolderBanner } from "./agent/banner";
+import { HolderBanner } from "./agent/banner";
 import { Canvas } from "./canvas/canvas";
 import { ContextMenu } from "./canvas/context-menu";
 import { ProblemNotice } from "./canvas/problem-notice";
@@ -9,8 +9,10 @@ import { dom } from "./canvas/dom";
 import { panBy } from "./canvas/view";
 import { QuickActions } from "./palette/quick-actions";
 import { QuickInsert } from "./palette/quick-insert";
+import { CANVAS_MIN, fitPanels, limits, LINE } from "./panels/fit";
 import { panelsIn, type PanelSlot } from "./panels/registry";
-import { Slot } from "./panels/slot";
+import { Dock, Slot } from "./panels/slot";
+import { useWindowWidth } from "./panels/width";
 import { setPanel, useStudio } from "./state/store";
 import { HelpDialog } from "./toolbar/help-dialog";
 import { handleShortcut, listenToClipboard } from "./toolbar/shortcuts";
@@ -19,16 +21,22 @@ import { ErrorNotice, StatusBar } from "./toolbar/status-bar";
 import { OpenDialog } from "./toolbar/open-dialog";
 import { Toolbar } from "./toolbar/toolbar";
 
-const limits: Record<PanelSlot, { min: number; max: number; size: number }> = {
-  left: { min: 200, max: 420, size: 248 },
-  right: { min: 240, max: 440, size: 272 },
-  bottom: { min: 120, max: 560, size: 220 },
-  aside: { min: 280, max: 640, size: 340 },
-};
 /** The handle sits on the inner edge, so right and bottom panels grow backwards. */
-function PanelHandle({ slot, label }: { slot: PanelSlot; label: string }) {
-  const { size } = useStudio((s) => s.panels[slot]);
-  const { min, max, size: initial } = limits[slot];
+function PanelHandle({
+  slot,
+  label,
+  size,
+  room = Infinity,
+}: {
+  slot: PanelSlot;
+  label: string;
+  /** How wide or high the panel is now, which can be less than what was chosen. */
+  size: number;
+  /** What the canvas can still give away. */
+  room?: number;
+}) {
+  const { min, max: most, size: initial } = limits[slot];
+  const max = Math.max(min, Math.min(most, size + room));
   const flip = slot === "left" ? 1 : -1;
   return (
     <ResizeHandle
@@ -49,8 +57,23 @@ export function Studio() {
   const bare = useStudio((s) => s.bare);
   // Neither leaves room for the panels on the sides.
   const preview = mode === "preview" || bare;
+  const split = useStudio((s) => s.split);
+  const width = useWindowWidth();
   const bottom = !bare && panels.bottom.open && panelsIn("bottom").length > 0;
-  const aside = !bare && panels.aside.open && panelsIn("aside").length > 0;
+  const assistant = !bare && panels.aside.open && panelsIn("aside").length > 0;
+  const properties = !preview && panels.right.open;
+  const sides = {
+    left: !preview && panels.left.open ? panels.left.size : undefined,
+    right: properties || assistant ? panels.right.size : undefined,
+  };
+  const wide = fitPanels(width, { ...sides, aside: panels.aside.size });
+  // Otherwise both are tabs of one dock.
+  const apart = split && assistant && properties && wide.aside !== undefined;
+  const fitted = apart ? wide : fitPanels(width, sides);
+  const room = Object.values(fitted).reduce<number>(
+    (rest, size) => (size === undefined ? rest : rest - size - LINE),
+    width - CANVAS_MIN,
+  );
   // Before the first paint, so that no key is lost once Studio can be seen.
   useLayoutEffect(() => {
     window.addEventListener("keydown", handleShortcut);
@@ -68,13 +91,13 @@ export function Studio() {
     if (next && current && (next.x !== current.x || next.y !== current.y))
       panBy(current.x - next.x, current.y - next.y);
     origin.current = next;
-  }, [preview, bare]);
+  }, [preview, bare, panels.left.open]);
   const line = "var(--ui-resize-handle-size)";
   const columns = [
-    ...(preview ? [] : [`${panels.left.size}px`, line]),
-    "minmax(240px, 1fr)",
-    ...(preview ? [] : [line, `${panels.right.size}px`]),
-    ...(aside ? [line, `${panels.aside.size}px`] : []),
+    ...(fitted.left ? [`${fitted.left}px`, line] : []),
+    "minmax(0, 1fr)",
+    ...(fitted.right ? [line, `${fitted.right}px`] : []),
+    ...(apart ? [line, `${fitted.aside}px`] : []),
   ];
   return (
     <div className="studio" data-mode={mode} data-bare={bare || undefined}>
@@ -83,17 +106,22 @@ export function Studio() {
         className="workspace"
         style={{ gridTemplateColumns: columns.join(" ") }}
       >
-        {!preview && (
+        {fitted.left && (
           <>
             <Slot slot="left" label="Layers and components" />
-            <PanelHandle slot="left" label="Resize left panel" />
+            <PanelHandle
+              slot="left"
+              label="Resize left panel"
+              size={fitted.left}
+              room={room}
+            />
           </>
         )}
         <main
           className="center"
           style={{
             gridTemplateRows: bottom
-              ? `minmax(120px, 1fr) ${line} ${panels.bottom.size}px`
+              ? `minmax(120px, 1fr) ${line} min(${panels.bottom.size}px, 55%)`
               : "minmax(0, 1fr)",
           }}
         >
@@ -103,25 +131,46 @@ export function Studio() {
             <ProblemNotice />
             <ErrorNotice />
             <HolderBanner />
-            <CanvasRunCard />
             <LostNotice />
           </div>
           {bottom && (
             <>
-              <PanelHandle slot="bottom" label="Resize bottom panel" />
+              <PanelHandle
+                slot="bottom"
+                label="Resize bottom panel"
+                size={panels.bottom.size}
+              />
               <Slot slot="bottom" label="Bottom panel" />
             </>
           )}
         </main>
-        {!preview && (
+        {fitted.right && (
           <>
-            <PanelHandle slot="right" label="Resize right panel" />
-            <Slot slot="right" label="Properties" />
+            <PanelHandle
+              slot="right"
+              label="Resize right panel"
+              size={fitted.right}
+              room={room}
+            />
+            {apart ? (
+              <Slot slot="right" label="Properties" />
+            ) : (
+              <Dock
+                assistant={assistant}
+                properties={!preview}
+                splits={wide.aside !== undefined}
+              />
+            )}
           </>
         )}
-        {aside && (
+        {apart && (
           <>
-            <PanelHandle slot="aside" label="Resize assistant panel" />
+            <PanelHandle
+              slot="aside"
+              label="Resize assistant panel"
+              size={fitted.aside!}
+              room={room}
+            />
             <Slot slot="aside" label="Assistant" />
           </>
         )}

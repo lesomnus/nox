@@ -185,7 +185,12 @@ export const aiSessions = (state: ServerState) =>
 
 const verbs = { added: "Added", modified: "Changed", removed: "Removed" };
 
-export type ChangeLine = { kind: keyof typeof verbs; text: string };
+export type ChangeLine = {
+  kind: keyof typeof verbs;
+  text: string;
+  /** It is about elements that can be seen. */
+  layout?: boolean;
+};
 /** What changed, in lines such as "Added ProfileCard.toggleFollow". */
 export function changeLines({
   symbolsChanged,
@@ -198,6 +203,7 @@ export function changeLines({
     ...symbolsChanged.map((s) => ({
       kind: s.change,
       text: `${verbs[s.change]} ${symbol(s.name)}`,
+      ...(s.name.endsWith(".jsx") && { layout: true }),
     })),
     ...importsAdded.map((i) => ({
       kind: "added" as const,

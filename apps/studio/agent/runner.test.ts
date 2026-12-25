@@ -7,8 +7,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   agentStatus,
   Chat,
+  deleteChat,
   listChats,
   openTask,
+  pictureUrl,
   startChat,
 } from "../src/client/chat";
 import type { StudioClient } from "../src/client/client";
@@ -22,13 +24,14 @@ import {
   denyScope,
   discardTask,
   publishSelection,
+  readTask,
   taskPhase,
 } from "../src/client/review";
 import { AGENT_PREFIX, handleAgent } from "./http";
 import type { Provider } from "./provider";
 import { AgentRunner } from "./runner";
 import { Scripted } from "./scripted";
-import { PROFILE, Workspace } from "./testing";
+import { PIXEL, pretendCanvas, PROFILE, Workspace } from "./testing";
 
 const options = { skip: !!process.env.NOX_SKIP_STUDIO_SERVER, timeout: 60_000 };
 
@@ -71,7 +74,7 @@ describe("chats", options, () => {
         headers: {
           ...(init.headers as Record<string, string>),
           "sec-fetch-site": "same-origin",
-          ...(init.method === "POST" && { origin }),
+          ...(init.method && { origin }),
         },
       })) as typeof fetch,
   });
@@ -322,8 +325,125 @@ describe("chats", options, () => {
     await start();
     const ai = await workspace.client("ai");
     await until(() => human.state!.sessions[ai.session]);
-    await expect(runner.start("hello", ai.session)).rejects.toMatchObject({
+    await expect(
+      runner.start({ prompt: "hello", approver: ai.session }),
+    ).rejects.toMatchObject({
       code: "forbidden",
     });
+  });
+
+  it("replaces the last message and takes back what it did", async () => {
+    await start();
+    const talk = await chat("Make the gap larger");
+    expect(await ended(talk)).toBe("review");
+    const first = await phase(talk, "review");
+    await talk.send("Change the title to Hello", await scope(), {
+      replaces: 1,
+    });
+    expect(await ended(talk)).toBe("review");
+    const turns = talk.getState().turns;
+    expect(turns.map((t) => t.prompt)).toEqual(["Change the title to Hello"]);
+    const task = await phase(talk, "review");
+    expect(task.id).not.toBe(first.id);
+    const { files } = await readTask(human, task.id);
+    expect(files[0].source).toContain("gap={8}");
+    expect(files[0].source).toContain("Hello");
+
+    // A second message goes on with that draft, so replacing it cannot undo the first one.
+    await talk.send("Make the gap larger", await scope());
+    expect(await ended(talk)).toBe("review");
+    await talk.send("Make this more compact", await scope(), { replaces: 3 });
+    expect(await ended(talk)).toBe("review");
+    expect((await phase(talk, "review")).id).toBe(task.id);
+    await expect(
+      talk.send("hello", await scope(), { replaces: 2 }),
+    ).rejects.toMatchObject({ code: "invalid_request" });
+  });
+
+  it("keeps pictures, and gives out nothing else", async () => {
+    await start();
+    const asked = pretendCanvas(human);
+    const talk = await startChat(
+      human,
+      {
+        prompt: "Take a screenshot at 320",
+        scope: await scope(),
+        images: [{ data: PIXEL }],
+        mentions: [{ kind: "file", path: "profile.tsx", write: true }],
+      },
+      agent(),
+    );
+    chats.push(talk);
+    expect(await ended(talk)).toBe("answered");
+    const turn = last(talk);
+    expect(asked).toMatchObject([{ width: 320 }]);
+    expect(turn.mentions).toEqual([
+      { kind: "file", path: "profile.tsx", write: true },
+    ]);
+    expect(turn.usage!.input).toBeGreaterThan(100);
+    const shot = turn.parts.flatMap((p) =>
+      p.type === "tool" && p.image ? p.image : [],
+    );
+    expect(shot).toHaveLength(1);
+    const get = (name: string) =>
+      agent().fetch(`${origin}${pictureUrl(talk.id, name)}`);
+    for (const name of [turn.images[0], shot[0]]) {
+      const response = await get(name);
+      expect(response.headers.get("content-type")).toBe("image/png");
+      const bytes = Buffer.from(await response.arrayBuffer());
+      expect(bytes.toString("base64")).toBe(PIXEL);
+    }
+    for (const name of ["..%2F..%2Fagent.json", "x.png", "x.svg"])
+      expect((await get(name)).status).toBe(404);
+    const svg = Buffer.from("<svg onload='x'/>").toString("base64");
+    await expect(
+      talk.send("hello", await scope(), { images: [{ data: svg }] }),
+    ).rejects.toMatchObject({ code: "invalid_request" });
+    // Sent again by its name.
+    await talk.send("What is this?", await scope(), {
+      images: [{ name: turn.images[0] }],
+    });
+    expect(await ended(talk)).toBe("answered");
+    expect(last(talk).images).toEqual(turn.images);
+
+    await deleteChat(talk.id, agent());
+    expect(await listChats(agent())).toEqual([]);
+    expect((await get(turn.images[0])).status).toBe(404);
+  });
+
+  it("changes several files of one task", async () => {
+    await start();
+    workspace.write("other.tsx", PROFILE);
+    const own = await scope();
+    const { document } = await human.call("document.open", {
+      path: "other.tsx",
+    });
+    const talk = await startChat(
+      human,
+      {
+        prompt: "Make the gap larger everywhere",
+        scope: { ...own, targets: [...own.targets, { document: document.id }] },
+        mentions: [{ kind: "file", path: "other.tsx", write: true }],
+      },
+      agent(),
+    );
+    chats.push(talk);
+    expect(await ended(talk)).toBe("review");
+    const task = await phase(talk, "review");
+    // An open draft has to be answered before the conversation can go.
+    await expect(deleteChat(talk.id, agent())).rejects.toMatchObject({
+      code: "chat_busy",
+    });
+    const places = last(talk).parts.flatMap((p) =>
+      p.type === "tool" && p.places ? p.places : [],
+    );
+    expect(places.map((p) => p.path).sort()).toEqual([
+      "other.tsx",
+      "profile.tsx",
+    ]);
+    expect(places.flatMap((p) => p.nodes)).toEqual(["n0", "n0"]);
+    await commitTask(human, task);
+    expect(read()).toContain("gap={28}");
+    expect(workspace.read("other.tsx")).toContain("gap={28}");
   });
 });

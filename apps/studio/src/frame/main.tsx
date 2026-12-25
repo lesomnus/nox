@@ -18,6 +18,7 @@ import {
   type RunningScreen,
   type ScreenHost,
 } from "../client/screen";
+import { loadSetup } from "../client/setup";
 import { isInline } from "../state/nesting";
 import { followLayer } from "../state/tree";
 import { draw, tryOut, undraw } from "./draw";
@@ -54,11 +55,29 @@ const host: ScreenHost = {
   renderSucceeded: () => void (rendered = true),
   renderFailed(revision, error) {
     rendered = false;
-    const message = error instanceof Error ? error.message : String(error);
-    post({ type: "failed", revision, message });
+    void reasonFor(error).then((message) =>
+      post({ type: "failed", revision, message }),
+    );
     touch();
   },
 };
+
+/** What Vite could not turn into a module last. */
+let refused: { message: string; loc?: { file?: string; line: number } } | void;
+import.meta.hot?.on("vite:beforeUpdate", () => (refused = undefined));
+import.meta.hot?.on("vite:error", ({ err }) => (refused = err));
+/** The browser says of a module that it could not be fetched, and Vite knows why. */
+async function reasonFor(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  if (!/dynamically imported module|importing a module/i.test(message))
+    return message;
+  if (!refused) await new Promise((resolve) => setTimeout(resolve, 300));
+  if (!refused) return message;
+  const { message: reason, loc } = refused;
+  const file = loc?.file?.split("/").at(-1);
+  const [line] = reason.replace(/\u001b\[\d+m/g, "").split("\n");
+  return file ? `${line} (${file}, line ${loc!.line})` : line;
+}
 
 let slot: ReturnType<typeof draw>;
 const planFor = (revision: string) =>
@@ -205,6 +224,17 @@ function receive(message: ToFrame) {
     }
     case "retry":
       return show({ ...screen });
+    case "capture": {
+      const { key, width, node } = message;
+      const revision = screen?.model.revision ?? "";
+      return void import("./capture")
+        .then(({ capture }) => capture(width, node))
+        .then(
+          (picture) => post({ type: "captured", key, revision, picture }),
+          (e: Error) =>
+            post({ type: "captured", key, revision, problem: e.message }),
+        );
+    }
     case "scroll":
       return scrollBy({ top: message.by, behavior: "instant" });
   }
@@ -256,10 +286,12 @@ holdFocus(() => state);
 holdNavigation(post);
 const started = new Promise<void>((resolve) => (begin = resolve));
 post({ type: "ready" });
+await loadSetup(() => import("@studio-setup"));
 // A screen that throws while it loads must not keep the frame from following the file.
-const first = await import("@screen").catch(() => undefined);
+let reason: unknown;
+const first = await import("@screen").catch((e) => void (reason = e));
 await started;
-const follower = followScreen(host, first, show, leave);
+const follower = followScreen(host, first ?? undefined, show, leave, reason);
 createRoot(container).render(<Frame />);
 watch();
 // Written here, because Vite looks for it in the module that imports the screen.

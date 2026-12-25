@@ -48,6 +48,8 @@ export class Studio {
     readonly page: Page,
     readonly url: string,
     readonly file: string,
+    /** Ends the development server, as a restart does. */
+    readonly stop = async () => {},
   ) {}
   read = () => readFileSync(this.file, "utf8");
   write = (text: string) => writeFileSync(this.file, text);
@@ -174,7 +176,7 @@ export const test = base.extend<{
       await server.listen();
       const url = server.resolvedUrls!.local[0];
       await page.goto(url);
-      const studio = new Studio(page, url, file);
+      const studio = new Studio(page, url, file, () => server.close());
       await expect(studio.layers().first()).toBeVisible({ timeout: 20000 });
       await studio.loaded();
       page.setDefaultTimeout(10_000);

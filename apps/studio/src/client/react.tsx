@@ -6,6 +6,7 @@ import {
   useSyncExternalStore,
   type ComponentType,
   type ReactElement,
+  type ReactNode,
   type RefObject,
 } from "react";
 import type { Chat } from "./chat";
@@ -13,6 +14,7 @@ import type { StudioClient } from "./client";
 import { applyOverlay, type StyleOf } from "./overlay";
 import { evaluated, type RunningScreen, type ScreenHost } from "./screen";
 import type { EditSession } from "./session";
+import { setupOf, wrapper } from "./setup";
 
 export const useEditState = (edit: EditSession) =>
   useSyncExternalStore(edit.subscribe, edit.getState);
@@ -60,6 +62,40 @@ type Props = {
 };
 type State = { screen: RunningScreen; failed: boolean };
 
+/** Tells about an error before the app's own boundaries, such as those of a router, hide it. */
+class Watch extends Component<Watching & { children: ReactNode }> {
+  state = { failed: false };
+  static getDerivedStateFromError = () => ({ failed: true });
+  componentDidCatch(error: unknown) {
+    this.props.onError(error);
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    this.props.onLeave();
+    return null;
+  }
+}
+
+type Watching = {
+  /** The screen is about to go away, but what it drew is still there. */
+  onLeave: () => void;
+  onError: (error: unknown) => void;
+};
+type Prepared = Watching & { screen: RunningScreen };
+/** The screen inside what the app sets up around it. */
+function Prepared({ screen, ...watching }: Prepared) {
+  const { component: Screen, model } = screen;
+  const Wrapper = wrapper();
+  const own = setupOf(model.file);
+  const Render = own?.render;
+  const shown = (
+    <Watch {...watching}>
+      {Render ? <Render Screen={Screen} /> : <Screen {...own?.props} />}
+    </Watch>
+  );
+  return Wrapper ? <Wrapper>{shown}</Wrapper> : shown;
+}
+
 /**
  * Renders the screen. If a version throws, what the last good one looked like stays, and the error
  * is reported. A new `screen` object tries again.
@@ -67,6 +103,8 @@ type State = { screen: RunningScreen; failed: boolean };
 export class ScreenBoundary extends Component<Props, State> {
   state: State = { screen: this.props.screen, failed: false };
   private last: string | undefined;
+  /** The screen that threw inside a boundary of the app. */
+  private broken: RunningScreen | undefined;
   private running: { of: ComponentType; element: ReactElement } | undefined;
 
   static getDerivedStateFromProps({ screen }: Props, state: State) {
@@ -86,6 +124,20 @@ export class ScreenBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: unknown) {
+    this.report(error);
+  }
+
+  private keep = () => {
+    this.last ??= this.props.root.current?.innerHTML ?? "";
+  };
+
+  private fail = (error: unknown) => {
+    this.broken = this.props.screen;
+    this.setState({ failed: true });
+    this.report(error);
+  };
+
+  private report(error: unknown) {
     const { edit, screen } = this.props;
     // React may try a version before `screen` names it.
     const { revision } = evaluated()?.model ?? screen.model;
@@ -93,28 +145,33 @@ export class ScreenBoundary extends Component<Props, State> {
   }
 
   render() {
-    const Screen = this.props.screen.component;
+    const { screen } = this.props;
     if (!this.state.failed) {
       // React has rendered a new version of the same component when `screen` names it. The same
       // element keeps it from doing all of that again.
-      if (this.running?.of !== Screen)
-        this.running = { of: Screen, element: <Screen /> };
+      if (this.running?.of !== screen.component)
+        this.running = {
+          of: screen.component,
+          element: (
+            <Prepared screen={screen} onLeave={this.keep} onError={this.fail} />
+          ),
+        };
       return this.running.element;
     }
     this.running = undefined;
     // React has replaced the old component already, but not yet what it drew.
-    this.last ??= this.props.root.current?.innerHTML ?? "";
+    this.keep();
     return (
       <div
         style={{ display: "contents" }}
-        dangerouslySetInnerHTML={{ __html: this.last }}
+        dangerouslySetInnerHTML={{ __html: this.last! }}
       />
     );
   }
 
   private settled() {
     const { edit, screen, onShow } = this.props;
-    if (this.state.failed) return;
+    if (this.state.failed || this.broken === screen) return;
     this.last = undefined;
     edit.renderSucceeded(screen.model.revision);
     onShow?.(screen);

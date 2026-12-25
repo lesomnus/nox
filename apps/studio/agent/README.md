@@ -12,7 +12,9 @@ To use an agent you already have, start Studio once, which also builds the adapt
 npm run --silent studio:mcp -- --config
 ```
 
-For Claude Code this does the same: `claude mcp add nox-studio -- node <checkout>/apps/studio/agent/mcp.mjs --label "Claude Code"`. The label is the name that people see in Studio. The adapter finds the server through `agent.json` in the state directory. The configuration contains no token. Set `NOX_STUDIO_STATE_DIR` if Studio runs with another state directory.
+In an app that has Studio as a package, run `npx nox-studio mcp --config` anywhere in it. The entry names the root of the project with `--root`, so the client can start it from any directory. Without `--root` the launcher takes the nearest directory with a `nox-studio.config.*` or a `.nox-studio`, with the `root` and `stateDir` of that configuration, and otherwise this checkout.
+
+For Claude Code this does the same: `claude mcp add nox-studio -- node <checkout>/apps/studio/agent/mcp.mjs --root <project> --label "Claude Code"`. The label is the name that people see in Studio. The adapter finds the server through `agent.json` in the state directory. The configuration contains no token. Set `NOX_STUDIO_STATE_DIR` if Studio runs with another state directory.
 
 The agent then appears in Studio as an AI session, and a person delegates a task to it. Until then it can read and nothing else.
 
@@ -27,6 +29,7 @@ The agent then appears in Studio as an AI session, and a person delegates a task
 | `studio_validate`      | Checks the same commands without changing anything                           |
 | `studio_request_scope` | Asks the person for more files, kinds of change or imports, and waits        |
 | `studio_preview`       | Tells whether the draft runs, and its problems                               |
+| `studio_screenshot`    | A picture of the screen or one element in the draft, at a chosen frame width |
 | `studio_commit`        | Ends the task: saves it if the person allowed that, or submits it for review |
 | `studio_cancel`        | Discards the task                                                            |
 
@@ -34,6 +37,7 @@ The resources `nox://guide`, `nox://catalog`, `nox://docs/component-composition`
 
 - **No tool approves anything.** The adapter has the agent token, and the edit server accepts answers about scope and execution from human sessions only.
 - **A call can be repeated.** The request ID of an edit follows from the task, the draft and the commands, so the same call after a lost answer is not applied twice.
+- **Screenshots.** Only the browser of the person can draw the running screen, so `studio_screenshot` asks it and waits. It works while a task is open and Studio shows the file. The result is a PNG image and its size, `frame` width and `revision`. `cut` is true if the page is higher than the 1600 pixels of the picture. New code is in it once the person let it run, which `shows_your_draft` tells. The code of the screen draws the picture, so it is as trustworthy as that code.
 - **Leases.** The adapter renews them while the agent works. When it ends, the draft is discarded and the files return to the person at once. If it is killed, that happens when the lease expires, after at most a minute. After 10 minutes without a tool call it stops renewing. A submitted task keeps waiting for the person in all of these cases.
 
 ## The chat in Studio
@@ -49,26 +53,35 @@ The resources `nox://guide`, `nox://catalog`, `nox://docs/component-composition`
 | `NOX_STUDIO_EXECUTION_POLICY` | `ask` (default), `trusted-session` or `never`                                  |
 
 - **Claude** (`claude.ts`) uses the Claude Agent SDK, a development dependency that is loaded with the first chat. User settings, `CLAUDE.md`, memory, plugins and connectors are off, and the turn ends if any other tool shows up.
-- **The scripted agent** (`scripted.ts`) needs no model and no network. It knows “add a follow button”, “make this section more compact”, “stack these fields below 480px”, “make the gap larger” and “change the title to …”, and does them through the same MCP tools. Use it to work on the UI and in tests.
-- **What is sent to the model.** The request, the conversation, the selection, and what the tools return: source, layers and paths relative to the workspace. `claude.test.ts` checks the requests of the real SDK for the home directory, the user name, email addresses and tokens.
+- **The scripted agent** (`scripted.ts`) needs no model and no network. It knows “add a follow button”, “make this section more compact”, “stack these fields below 480px”, “make the gap larger”, “… in every file”, “change the title to …” and “take a screenshot at 320”, and does them through the same MCP tools. Use it to work on the UI and in tests.
+- **What is sent to the model.** The request with its pictures and what was named with `@`, the conversation, the selection, and what the tools return: source, layers, pictures of the screen and paths relative to the workspace. `claude.test.ts` checks the requests of the real SDK for the home directory, the user name, email addresses and tokens.
 - **A Claude Code login adds your email address.** Claude Code tells the model the address of the logged-in account and has no setting against it. That is why Studio does not use a login unless you set `NOX_STUDIO_CLAUDE_LOGIN=1`. With a key it also hides an existing login from the SDK.
 
-Conversations are kept as JSON in `chats` in the state directory, for the last 50 chats. They never become part of the product.
+Conversations are kept as JSON in `chats` in the state directory, for the last 50 chats, with their pictures beside them. They never become part of the product.
 
 ### Endpoints
 
 The page talks to Vite under `/__nox/agent`. Only pages of this server get an answer, and no answer contains a token. Use `src/client/chat.ts` rather than these.
 
-| Request                    | Body and result                                                                                      |
-| -------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `GET /status`              | `provider`, `model`, `available`, `reason`, and `external`: `config` and `command` for another agent |
-| `GET /chats`               | `chats`: `id`, `title`, `createdAt`, `running`, `session`                                            |
-| `POST /chats`              | `{ prompt, approver }`, the ID of the page's session. Returns `chat`, `turn`, `session`, `task`.     |
-| `POST /chats/:id/messages` | The same. `task` is the open task the turn goes on with, or null.                                    |
-| `POST /chats/:id/cancel`   | `{}`. Ends the turn and discards its task.                                                           |
-| `GET /chats/:id/events`    | Server-sent events, from the start or after `?after=` or `Last-Event-ID`                             |
+| Request                       | Body and result                                                                                      |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `GET /status`                 | `provider`, `model`, `available`, `reason`, and `external`: `config` and `command` for another agent |
+| `GET /chats`                  | `chats`: `id`, `title`, `createdAt`, `updatedAt`, `running`, `session`                               |
+| `POST /chats`                 | `{ prompt, approver }`, the ID of the page's session. Returns `chat`, `turn`, `session`, `task`.     |
+| `POST /chats/:id/messages`    | The same. `task` is the open task the turn goes on with, or null.                                    |
+| `DELETE /chats/:id`           | Deletes a conversation that is not running, with its pictures                                        |
+| `GET /chats/:id/images/:name` | A picture of the conversation                                                                        |
+| `POST /chats/:id/cancel`      | `{}`. Ends the turn and discards its task.                                                           |
+| `GET /chats/:id/events`       | Server-sent events, from the start or after `?after=` or `Last-Event-ID`                             |
 
-If `task` is null, the page has 30 seconds to begin one with `session` as the actor. The events are `turn`, `status`, `task`, `text`, `tool`, `error` and `done`; `ChatEvent` has their types.
+A message can also have
+
+- `mentions`: `{ kind: "layer", path, node, name }` or `{ kind: "file", path, write }`. They tell the model what is meant and grant nothing. What may change is in the task.
+- `images`: up to 4 pictures as `{ data }`, PNG, JPEG, GIF or WebP in base64 of up to 3.7 MB, or as `{ name }` of one that the conversation has.
+- `replaces`: the number of the last turn, which this message takes the place of. Its open task is discarded.
+- `again`: true if an earlier draft was lost because somebody saved the file.
+
+If `task` is null, the page has 30 seconds to begin one with `session` as the actor. The events are `turn`, `status`, `task`, `text`, `tool`, `usage`, `error` and `done`; `ChatEvent` has their types.
 
 ## What this does not control
 

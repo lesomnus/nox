@@ -33,7 +33,7 @@ export const catalogData = () => ({
     })),
   })),
   // Layout presets are inserted by their palette id and components by their name.
-  presets: palette.map(({ id, component, snippet }) => {
+  presets: palette.map(({ id, component, snippet, starter }) => {
     const parents = componentNames.filter((parent) =>
       available(parent).includes(component),
     );
@@ -43,6 +43,7 @@ export const catalogData = () => ({
       name: own ? component : id,
       ...(!own && { component }),
       template: snippet("{tag}"),
+      ...(starter && { starter }),
       // Omitted when every component accepts it.
       ...(parents.length < componentNames.length && { parents }),
       // Components outside the catalog cannot hold it either.
