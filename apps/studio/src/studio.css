@@ -79,3 +79,14 @@
 .studio-failed h1 {
   font-size: 18px;
 }
+
+/*
+ * Dialogs go away at once. A closed one that fades out is still modal, so it would take the clicks
+ * and the keys that are meant for the page.
+ */
+dialog.dialog[data-closing="true"] {
+  --ui-dialog-exit-duration: 0s;
+}
+dialog.dialog[data-closing="true"]::backdrop {
+  animation: none;
+}

@@ -114,7 +114,7 @@ test.describe("the card of an empty screen", () => {
     const good = { inside: true, covers: false };
     await expect(card(page)).toBeVisible();
     await expect.poll(over).toEqual(good);
-    await studio.button("Compare widths").click();
+    await studio.button("Compare widths").first().click();
     await expect(page.locator(".frame-title")).toHaveCount(3);
     await expect.poll(over).toEqual(good);
     // Where nothing fits below the frame, it goes above the name.

@@ -53,8 +53,11 @@ test("edits by hand go into a finished draft, and Save keeps all of it as one st
   await page.keyboard.press("ArrowUp");
   await expect(studio.layers().nth(1)).toContainText("Designer");
   await expect(bar(page)).toContainText("2 edits by you");
+  // The rows get the names of the new version. A click meanwhile follows the row that moves.
+  await expect(studio.layers().nth(1)).toHaveAttribute("data-layer", "n1");
   await studio.selectLayer(2);
   await page.keyboard.press("Enter");
+  await expect(page.locator(".text-editor")).toHaveValue("Lin Park");
   await page.keyboard.type("Kim Lee");
   // The text is still open. It is saved with the draft.
   await expect(page.locator(".text-editor")).toBeVisible();

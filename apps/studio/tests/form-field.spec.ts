@@ -31,7 +31,10 @@ test("a form field stands out from the page in the dark theme", async ({
   studio,
   page,
 }) => {
-  const input = studio.node(3);
+  const input = page
+    .locator('.art[data-active="true"] iframe')
+    .contentFrame()
+    .locator("input");
   await expect(input).toHaveValue("Nox");
   const canvas = await input.evaluate((node) => {
     const probe = node.ownerDocument.createElement("div");

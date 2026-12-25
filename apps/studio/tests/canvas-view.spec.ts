@@ -240,6 +240,7 @@ export default function Names() {
         <Text>Lin</Text>
         <Text>Park</Text>
       </Stack>
+      <Text>There is no room for the size below the names</Text>
     </Stack>
   );
 }
@@ -255,8 +256,8 @@ export default function Names() {
     await studio.layers().nth(1).hover();
     await expect(page.locator(".hover .name-tag")).toHaveText("Stack");
     await expect(badge).toBeHidden();
-    // The other text is out of its way.
-    await studio.layers().nth(0).hover();
+    // The text below is out of its way.
+    await studio.layers().nth(4).hover();
     await expect(badge).toBeVisible();
   });
 });
