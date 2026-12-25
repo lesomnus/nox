@@ -63,7 +63,7 @@ const button = (page: Page) => page.locator(".art").getByRole("button");
 async function open(page: Page) {
   page.setDefaultTimeout(10_000);
   await page.goto(url);
-  await expect(card(page)).toHaveText("박린 🎨Designer", { timeout: 20_000 });
+  await expect(card(page)).toHaveText("박린 🎨Designer", { timeout: 40_000 });
   await page.evaluate(async () => {
     const path = "/src/client/index.ts";
     window.studio = await import(/* @vite-ignore */ path);

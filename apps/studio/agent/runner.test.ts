@@ -131,6 +131,16 @@ describe("chats", options, () => {
     });
     const titles = turn.parts.map((p) => (p.type === "tool" ? p.title : ""));
     expect(titles).toContain("Edited profile.tsx: 5 changes");
+    const steps = turn.parts.flatMap(
+      (p) => (p.type === "tool" && p.steps) || [],
+    );
+    expect(steps).toEqual([
+      "Imported `useState` from react",
+      "Imported `Button` from @lesomnus/nox",
+      "Added state `following` to ProfileCard",
+      "Added `toggleFollow` to ProfileCard",
+      "Added Button to Stack",
+    ]);
     expect(turn.parts.at(-1)).toMatchObject({
       type: "text",
       text: expect.stringContaining("Added a follow button to ProfileCard."),
@@ -193,8 +203,17 @@ describe("chats", options, () => {
       imports: ["@lesomnus/nox", "react"],
     });
     await denyScope(human, asking);
-    expect(await ended(talk)).toBe("answered");
-    expect(openTask(human, talk.getState())).toBeUndefined();
+    // It does what the first scope allows.
+    expect(await ended(talk)).toBe("review");
+    const task = await phase(talk, "review");
+    expect(task.imports).toEqual([]);
+    const shown = await human.call("document.preview", {
+      document: task.attached[0],
+    });
+    expect(shown.source).toContain("<Button type=");
+    expect(shown.source).not.toContain("useState");
+    await discardTask(human, task);
+    expect(read()).toBe(PROFILE);
 
     await talk.send("add a follow button", await scope({ imports: [] }));
     await approveScope(human, await phase(talk, "asks_scope"));

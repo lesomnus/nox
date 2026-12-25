@@ -22,6 +22,7 @@ import {
   getState,
   hover,
   insert,
+  isLocked,
   isLoose,
   isSelected,
   layerById,
@@ -39,6 +40,7 @@ import {
   useStudio,
 } from "../state/store";
 import { useOthers } from "../state/others";
+import { useMarks } from "../state/marks";
 import type { NodeCommand } from "../../../../tooling/catalog";
 import { moveCommands } from "../state/arrange";
 import { fits } from "../state/nesting";
@@ -83,6 +85,8 @@ export function Layers() {
   const selected = useStudio((s) => s.selected);
   const hovered = useStudio((s) => s.hovered);
   const design = useStudio((s) => s.mode === "design");
+  const locked = useStudio(isLocked);
+  const marks = useMarks();
   const staged = useStudio((s) => !!s.staged);
   const inserting = useStudio((s) =>
     s.drag?.kind === "insert" ? s.drag : undefined,
@@ -364,9 +368,8 @@ export function Layers() {
   /** Type a name in the row, if the name is not up to code. */
   function rename(id: string) {
     const layer = layerById(getState(), id);
-    if (!design || !layer) return;
-    const locked = nameField(layer)?.locked;
-    if (locked)
+    if (!design || locked || !layer) return;
+    if (nameField(layer)?.locked)
       return notify("Code decides this layer's properties, so it has no name.");
     setRenaming(id);
   }
@@ -524,9 +527,13 @@ export function Layers() {
                   nest={place}
                   tabStop={tabStop === l.id}
                   draggable={
-                    design && !filter && (!!l.reorderGroup || isLoose(l))
+                    design &&
+                    !locked &&
+                    !filter &&
+                    (!!l.reorderGroup || isLoose(l))
                   }
                   renaming={renaming === l.id}
+                  mark={marks.get(l.id)}
                   others={others.filter((o) => o.layer === l.id)}
                   drop={dropping ? (after ? "after" : "before") : undefined}
                   dropHeight={dropping ? rowHeight : 0}

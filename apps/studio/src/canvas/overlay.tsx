@@ -1,10 +1,12 @@
 import type { CSSProperties, PointerEvent } from "react";
 import type { Layer } from "../../../../tooling/catalog";
+import { useMarks } from "../state/marks";
 import { search } from "../palette/components";
 import { fits, isInline } from "../state/nesting";
 import {
   current,
   getState,
+  isLocked,
   nameOf,
   labelOfItem,
   layerById,
@@ -402,6 +404,22 @@ function FrameChrome({ index, start }: { index: number; start: number }) {
   );
 }
 
+/** What the agent changed so far, to see where it works. */
+function Marks() {
+  const place = useScreenRect();
+  const marks = useMarks();
+  return [...marks].flatMap(([id, mark]) =>
+    nodesOf(id).map((node, index) => (
+      <div
+        key={`${id}-${index}`}
+        className="agent-mark"
+        data-mark={mark}
+        style={place(rectOf(node))}
+      />
+    )),
+  );
+}
+
 /** Where the size fits without covering what is next to the selection. */
 function badgeSide(id: string, box: Rect, zoom: number) {
   const layers = layersOf(getState());
@@ -450,6 +468,7 @@ export function Overlay({ alt }: { alt: boolean }) {
   const hovered = useStudio((s) => layerById(s, s.hovered));
   const drag = useStudio((s) => s.drag);
   const editing = useStudio((s) => s.editing);
+  const locked = useStudio(isLocked);
   const frames = useStudio((s) => s.frames);
   useStudio((s) => s.frame);
   // New screens arrive with new elements.
@@ -490,6 +509,7 @@ export function Overlay({ alt }: { alt: boolean }) {
       ))}
       {design && (
         <>
+          <Marks />
           {frames.length > 1 && <Echoes />}
           {several && box && !moving && (
             <>
@@ -530,7 +550,7 @@ export function Overlay({ alt }: { alt: boolean }) {
                       style={place(rectOf(copy))}
                     />
                   ))}
-                {!alt && drag?.kind !== "insert" && (
+                {!alt && !locked && drag?.kind !== "insert" && (
                   <Spacing layer={selected} node={node} />
                 )}
                 <div
@@ -541,7 +561,7 @@ export function Overlay({ alt }: { alt: boolean }) {
                   )}
                   style={place(box)}
                 >
-                  <Handles layer={selected} />
+                  {!locked && <Handles layer={selected} />}
                   {!(alt && over) && (
                     <span
                       className="size-badge"
@@ -551,7 +571,7 @@ export function Overlay({ alt }: { alt: boolean }) {
                     </span>
                   )}
                 </div>
-                {plain && <InsertButtons layer={selected} />}
+                {plain && !locked && <InsertButtons layer={selected} />}
               </>
             )}
           {over && hovered && alt && box ? (

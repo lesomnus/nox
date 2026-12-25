@@ -30,7 +30,7 @@ function history(events: ChatEvent[]) {
     speaking = false;
     if (event.type === "turn") lines.push("Person: " + event.prompt);
     if (event.type === "tool" && event.state === "done")
-      lines.push(`(${event.title})`);
+      lines.push(`(${[event.title, ...(event.steps ?? [])].join("; ")})`);
     if (event.type === "done") lines.push(`(Turn ended: ${event.outcome})`);
   }
   return lines.join("\n").slice(-HISTORY_LIMIT);
@@ -67,7 +67,8 @@ type Input = {
 /** One line for the chat about a tool call. */
 export function toolTitle(name: string, input: unknown) {
   const given = (input ?? {}) as Input;
-  const path = typeof given.path === "string" ? given.path : "a file";
+  const path =
+    typeof given.path === "string" ? given.path.split("/").at(-1) : "a file";
   const count = Array.isArray(given.commands) ? given.commands.length : 0;
   const steps = count === 1 ? "1 change" : `${count} changes`;
   switch (name) {
@@ -97,6 +98,108 @@ export function toolTitle(name: string, input: unknown) {
       return "Discarded the changes";
     default:
       return name;
+  }
+}
+
+type Command = Record<string, unknown> & { type?: string };
+
+/** The names of the nodes in what a tool returned, by their IDs. */
+export function layerNames(result: string) {
+  try {
+    const { layers } = JSON.parse(result);
+    if (!Array.isArray(layers)) return undefined;
+    return new Map<string, string>(layers.map((l) => [l.id, l.name]));
+  } catch {
+    return undefined;
+  }
+}
+
+/** What an edit does, one line per command, for somebody who does not read code. */
+export function toolSteps(
+  name: string,
+  input: unknown,
+  names: ReadonlyMap<string, string>,
+): string[] {
+  const { commands } = (input ?? {}) as Input;
+  if (name !== "studio_edit" || !Array.isArray(commands)) return [];
+  const node = (id: unknown) => names.get(String(id)) ?? "an element";
+  const symbol = (value: unknown) => `\`${value}\``;
+  const component = (value: unknown) => String(value).split(".").at(-1);
+  const declared = (code: unknown) => {
+    const [, found] =
+      String(code).match(/(?:const|let|function|class)\s+([\w$]+)/) ?? [];
+    return found ? symbol(found) : "code";
+  };
+  const element = (code: unknown) =>
+    String(code).match(/<([A-Za-z][\w.]*)/)?.[1] ?? "an element";
+  const text = (value: unknown) => {
+    const line = String(value).replace(/\s+/g, " ");
+    return line.length > 60 ? line.slice(0, 59) + "…" : line;
+  };
+  const describe = (c: Command): string | string[] => {
+    switch (c.type) {
+      case "set":
+        return c.name === "content"
+          ? `Changed the text of ${node(c.id)} to “${text(c.value)}”`
+          : `Changed ${c.name} on ${node(c.id)} to ${text(c.value)}`;
+      case "unset":
+        return `Reset ${c.name} on ${node(c.id)}`;
+      case "insert":
+        return `Added ${component(c.name)} to ${node(c.id)}`;
+      case "move":
+        return `Moved ${node(c.id)}`;
+      case "reparent":
+        return `Moved ${node(c.id)} into ${node(c.parent)}`;
+      case "wrap":
+        return `Put ${component(c.name)} around ${node(c.id)}${c.to === undefined || c.to === c.id ? "" : " and its siblings"}`;
+      case "unwrap":
+        return `Removed ${node(c.id)} and kept its content`;
+      case "retag":
+        return `Turned ${node(c.id)} into ${component(c.name)}`;
+      case "paste":
+        return `Added ${element(c.source)} to ${node(c.id)}`;
+      case "duplicate":
+        return `Duplicated ${node(c.id)}`;
+      case "remove":
+        return `Removed ${node(c.id)}`;
+      case "batch":
+        return Array.isArray(c.commands) ? c.commands.flatMap(describe) : [];
+      case "add_state":
+        return `Added state ${symbol(c.name)} to ${c.component}`;
+      case "add_function":
+      case "add_const":
+        return `Added ${declared(c.code)} to ${c.component}`;
+      case "remove_declaration":
+        return `Removed ${symbol(c.symbol)}`;
+      case "replace_declaration":
+      case "replace_body":
+        return `Rewrote ${symbol(c.symbol)}`;
+      case "add_import":
+        return `Imported ${symbol(c.name)} from ${c.module}`;
+      case "remove_import":
+        return `Removed the import of ${symbol(c.name)}`;
+      case "set_attribute":
+        return `Set ${c.name} on ${node(c.id)}`;
+      case "insert_jsx":
+        return `Added ${element(c.code)} to ${node(c.id)}`;
+      default:
+        return "Rewrote a part of the code";
+    }
+  };
+  return commands.flatMap(describe);
+}
+
+/** What came of a call, where its title leaves that open. */
+export function toolAnswer(name: string, result: string) {
+  if (name !== "studio_request_scope") return undefined;
+  const answers: Record<string, string> = {
+    approved: "You allowed it",
+    denied: "You refused",
+  };
+  try {
+    return answers[JSON.parse(result).answer];
+  } catch {
+    return undefined;
   }
 }
 

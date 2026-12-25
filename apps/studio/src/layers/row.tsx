@@ -1,6 +1,7 @@
 import { memo, useRef } from "react";
 import type { Layer } from "../../../../tooling/catalog";
 import { Glyph } from "../icons";
+import type { Mark } from "../state/marks";
 import { colorOf, type Other } from "../state/others";
 import { nameField, nameOfLayer } from "../state/store";
 
@@ -61,6 +62,11 @@ export type RowHandlers = {
   renamed(id: string, name?: string): void;
 };
 
+const marked: Record<Mark, string> = {
+  added: "Added by the agent",
+  changed: "Changed by the agent",
+};
+
 type RowProps = Looks & {
   /** Whether there is something inside. */
   parent: boolean;
@@ -72,6 +78,8 @@ type RowProps = Looks & {
   tabStop: boolean;
   draggable: boolean;
   renaming: boolean;
+  /** What the agent did to it. */
+  mark?: Mark;
   others: Other[];
   drop?: "before" | "after";
   dropHeight: number;
@@ -137,6 +145,7 @@ export const Row = memo(
     tabStop,
     draggable,
     renaming,
+    mark,
     others,
     drop,
     dropHeight,
@@ -207,6 +216,14 @@ export const Row = memo(
                 {text}
               </span>
             </>
+          )}
+          {mark && (
+            <span
+              className="layer-mark"
+              role="img"
+              aria-label={marked[mark]}
+              title={marked[mark]}
+            />
           )}
           {code && (
             <span

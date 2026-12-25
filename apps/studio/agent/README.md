@@ -12,7 +12,7 @@ To use an agent you already have, start Studio once, which also builds the adapt
 npm run --silent studio:mcp -- --config
 ```
 
-For Claude Code this does the same: `claude mcp add nox-studio -- node <checkout>/apps/studio/agent/mcp.mjs`. The adapter finds the server through `agent.json` in the state directory. The configuration contains no token. Set `NOX_STUDIO_STATE_DIR` if Studio runs with another state directory.
+For Claude Code this does the same: `claude mcp add nox-studio -- node <checkout>/apps/studio/agent/mcp.mjs --label "Claude Code"`. The label is the name that people see in Studio. The adapter finds the server through `agent.json` in the state directory. The configuration contains no token. Set `NOX_STUDIO_STATE_DIR` if Studio runs with another state directory.
 
 The agent then appears in Studio as an AI session, and a person delegates a task to it. Until then it can read and nothing else.
 
@@ -49,7 +49,7 @@ The resources `nox://guide`, `nox://catalog`, `nox://docs/component-composition`
 | `NOX_STUDIO_EXECUTION_POLICY` | `ask` (default), `trusted-session` or `never`                                  |
 
 - **Claude** (`claude.ts`) uses the Claude Agent SDK, a development dependency that is loaded with the first chat. User settings, `CLAUDE.md`, memory, plugins and connectors are off, and the turn ends if any other tool shows up.
-- **The scripted agent** (`scripted.ts`) needs no model and no network. It knows “add a follow button”, “make the gap larger” and “change the title to …”, and does them through the same MCP tools. Use it to work on the UI and in tests.
+- **The scripted agent** (`scripted.ts`) needs no model and no network. It knows “add a follow button”, “make this section more compact”, “stack these fields below 480px”, “make the gap larger” and “change the title to …”, and does them through the same MCP tools. Use it to work on the UI and in tests.
 - **What is sent to the model.** The request, the conversation, the selection, and what the tools return: source, layers and paths relative to the workspace. `claude.test.ts` checks the requests of the real SDK for the home directory, the user name, email addresses and tokens.
 - **A Claude Code login adds your email address.** Claude Code tells the model the address of the logged-in account and has no setting against it. That is why Studio does not use a login unless you set `NOX_STUDIO_CLAUDE_LOGIN=1`. With a key it also hides an existing login from the SDK.
 
@@ -62,7 +62,7 @@ The page talks to Vite under `/__nox/agent`. Only pages of this server get an an
 | Request                    | Body and result                                                                                      |
 | -------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `GET /status`              | `provider`, `model`, `available`, `reason`, and `external`: `config` and `command` for another agent |
-| `GET /chats`               | `chats`: `id`, `title`, `createdAt`, `running`                                                       |
+| `GET /chats`               | `chats`: `id`, `title`, `createdAt`, `running`, `session`                                            |
 | `POST /chats`              | `{ prompt, approver }`, the ID of the page's session. Returns `chat`, `turn`, `session`, `task`.     |
 | `POST /chats/:id/messages` | The same. `task` is the open task the turn goes on with, or null.                                    |
 | `POST /chats/:id/cancel`   | `{}`. Ends the turn and discards its task.                                                           |

@@ -8,7 +8,7 @@ import { People } from "./people";
 import { shareSelection } from "../state/others";
 import {
   dismiss,
-  getSession,
+  holderOf,
   isBusy,
   nameOf,
   setPanel,
@@ -26,12 +26,11 @@ export function StatusBar() {
   const passing = useStudio((s) => s.passing);
   const problems = useProblems();
   const connected = useStudio((s) => s.edit.connected);
-  const holder = useStudio((s) =>
-    s.edit.lease && !s.edit.lease.mine
-      ? (getSession().client.state?.sessions[s.edit.lease.owner]?.label ??
-        "Someone")
-      : undefined,
-  );
+  const holder = useStudio((s) => {
+    const holder = holderOf(s);
+    if (holder?.task?.state === "submitted") return "submitted";
+    return holder?.label;
+  });
   const deleted = useStudio((s) => s.edit.deleted);
   const dragging = useStudio((s) => !!s.drag);
   const { open, tab } = useStudio((s) => s.panels.bottom);
@@ -78,13 +77,15 @@ export function StatusBar() {
                 ? "Using the running app while you hold Alt"
                 : !design
                   ? "Preview: using the running app"
-                  : holder
-                    ? `${holder} is changing ${file}`
-                    : dragging
-                      ? "Release to save, Esc to cancel"
-                      : busy
-                        ? "Saving…"
-                        : `Saved to ${file}`}
+                  : holder === "submitted"
+                    ? "Shows changes that are not saved yet"
+                    : holder
+                      ? `${holder} is changing ${file}`
+                      : dragging
+                        ? "Release to save, Esc to cancel"
+                        : busy
+                          ? "Saving…"
+                          : `Saved to ${file}`}
       </p>
     </footer>
   );

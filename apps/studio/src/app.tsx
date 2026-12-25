@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { ResizeHandle } from "@lesomnus/nox";
+import { CanvasRunCard, HolderBanner } from "./agent/banner";
 import { Canvas } from "./canvas/canvas";
 import { ContextMenu } from "./canvas/context-menu";
 import { ProblemNotice } from "./canvas/problem-notice";
@@ -22,7 +23,7 @@ const limits: Record<PanelSlot, { min: number; max: number; size: number }> = {
   left: { min: 200, max: 420, size: 248 },
   right: { min: 240, max: 440, size: 272 },
   bottom: { min: 120, max: 560, size: 220 },
-  aside: { min: 260, max: 560, size: 320 },
+  aside: { min: 280, max: 640, size: 340 },
 };
 /** The handle sits on the inner edge, so right and bottom panels grow backwards. */
 function PanelHandle({ slot, label }: { slot: PanelSlot; label: string }) {
@@ -100,6 +101,8 @@ export function Studio({ edit }: { edit: EditSession }) {
             <Canvas edit={edit} />
             <ProblemNotice />
             <ErrorNotice />
+            <HolderBanner />
+            <CanvasRunCard />
             <LostNotice />
           </div>
           {bottom && (

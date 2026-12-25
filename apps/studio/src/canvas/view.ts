@@ -88,6 +88,18 @@ function framesRect(): Rect {
 }
 /** Fit every frame. Never enlarge a small screen beyond its real size. */
 export const zoomToFit = () => show(framesRect(), 1);
+/** Whether the whole width of all frames is in view in a canvas of this width. */
+export function frameFits(width: number) {
+  const { view } = getState();
+  return view.x >= 0 && view.x + framesRect().width * view.zoom <= width;
+}
+/** Centers the frames in a narrower canvas, and makes them smaller only if it has to be. */
+export function bringBack(width: number) {
+  const { view } = getState();
+  const free = width - framesRect().width * view.zoom;
+  if (free < 32) zoomToFit();
+  else setState({ view: { ...view, x: Math.round(free / 2) } });
+}
 /** The middle of all frames, in pixels from the corner of the canvas. */
 export function frameCenter() {
   const { view } = getState();

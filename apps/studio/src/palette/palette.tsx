@@ -8,7 +8,14 @@ import {
 } from "@lesomnus/nox";
 import { insertAtSelection, insertTarget } from "../canvas/edits";
 import { Glyph } from "../icons";
-import { notify, setMode, setState, useStudio } from "../state/store";
+import {
+  holderOf,
+  isLocked,
+  notify,
+  setMode,
+  setState,
+  useStudio,
+} from "../state/store";
 import { homeless } from "../state/nesting";
 import { items, search } from "./components";
 import "./palette.css";
@@ -18,6 +25,8 @@ export function Palette() {
   const [query, setQuery] = useState("");
   const target = useStudio(() => insertTarget());
   const layers = useStudio((s) => s.model.layers);
+  const locked = useStudio(isLocked);
+  const holder = useStudio(holderOf);
   const found = search(query);
   const groups = [...new Set(found.map((item) => item.category))];
   // Items that nothing on this screen can hold cannot be dropped yet.
@@ -54,7 +63,9 @@ export function Palette() {
               {found
                 .filter((item) => item.category === group)
                 .map(({ name, label, component, description }) => {
-                  const problem = blocked.get(name);
+                  const problem = locked
+                    ? `${holder?.label} is editing this file.`
+                    : blocked.get(name);
                   return (
                     <button
                       key={name}

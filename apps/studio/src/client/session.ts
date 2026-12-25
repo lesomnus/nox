@@ -7,6 +7,7 @@ import {
   type Diagnostic,
   type DraftFile,
   type EditCommand,
+  type HistoryEntry,
   type Lease,
   type LeaseGrant,
   type NodeCommand,
@@ -400,16 +401,16 @@ export class EditSession {
   }
 
   /**
-   * Takes back the latest step of this session, after the edits that are still being saved.
-   * Without one, nothing. Pass the entry of a refusal to do it although somebody else changed the
-   * same nodes since.
+   * Takes back the latest step of this session, after the edits that are still being saved, or a
+   * certain one with all its files. Without one, nothing. `force` does what was refused because
+   * somebody else changed the same nodes since.
    */
-  undo(anyway?: string) {
-    return this.travel("undo", anyway);
+  undo(entry?: HistoryEntry, force = false) {
+    return this.travel("undo", entry, force);
   }
 
-  redo(anyway?: string) {
-    return this.travel("redo", anyway);
+  redo(entry?: HistoryEntry, force = false) {
+    return this.travel("redo", entry, force);
   }
 
   /**
@@ -714,7 +715,8 @@ export class EditSession {
 
   private async travel(
     op: "undo" | "redo",
-    anyway?: string,
+    entry: HistoryEntry | undefined,
+    force: boolean,
   ): Promise<EditResult> {
     this.conflict = this.error = null;
     return this.enqueue(async () => {
@@ -723,22 +725,25 @@ export class EditSession {
       // Asked again here, because the edits before this one in the queue are saved now.
       const possible = client.state!.history.entries.some(
         (e) =>
-          e.owner === client.session &&
           e.undone === (op === "redo") &&
-          e.documents.some((d) => d.document === document),
+          (entry
+            ? e.id === entry.id
+            : e.owner === client.session &&
+              e.documents.some((d) => d.document === document)),
       );
       if (!possible) return { revision: before ?? "", nodes: [] };
       const step = async (documents: string[]) =>
         client.call(`history.${op}`, {
-          document,
+          ...(entry ? { entry: entry.id } : { document }),
+          ...(force && { force }),
           leases: await this.acquire(documents),
-          ...(anyway && { entry: anyway, force: true }),
         });
-      const done = await step([document]).catch((e) => {
+      const files = entry?.documents.map((d) => d.document) ?? [document];
+      const done = await step(files).catch((e) => {
         // The step also changed other files.
         const { documents } = e instanceof StudioError ? e.details : {};
         if (e.code !== "lease_required" || !Array.isArray(documents)) throw e;
-        return step([...new Set([document, ...documents])]);
+        return step([...new Set([...files, ...documents])]);
       });
       await client.reached(done.seq);
       const { revision } = client.state!.documents[document];

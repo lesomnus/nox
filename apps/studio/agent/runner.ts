@@ -24,7 +24,15 @@ import { StudioError } from "../src/client/protocol";
 import { isActive, type TaskWithDrafts } from "../src/client/state";
 import { mcpAdapter, type EditServer } from "../vite/edit-server";
 import { Claude } from "./claude";
-import { buildPrompt, SYSTEM, toolProblem, toolTitle } from "./prompt";
+import {
+  buildPrompt,
+  layerNames,
+  SYSTEM,
+  toolAnswer,
+  toolProblem,
+  toolSteps,
+  toolTitle,
+} from "./prompt";
 import type { Provider } from "./provider";
 import { Scripted } from "./scripted";
 
@@ -100,7 +108,7 @@ export class AgentRunner {
     const entry = { command: "node", args: [launcher], env };
     const external = {
       config: JSON.stringify({ mcpServers: { "nox-studio": entry } }, null, 2),
-      command: `claude mcp add nox-studio --env ${quote(`NOX_STUDIO_STATE_DIR=${env.NOX_STUDIO_STATE_DIR}`)} -- node ${quote(launcher)}`,
+      command: `claude mcp add nox-studio --env ${quote(`NOX_STUDIO_STATE_DIR=${env.NOX_STUDIO_STATE_DIR}`)} -- node ${quote(launcher)} --label "Claude Code"`,
     };
     if (!this.provider)
       return {
@@ -120,11 +128,12 @@ export class AgentRunner {
   list(): ChatInfo[] {
     return [...this.chats.values()]
       .sort((a, b) => b.createdAt - a.createdAt)
-      .map(({ id, title, createdAt, running }) => ({
+      .map(({ id, title, createdAt, running, session }) => ({
         id,
         title,
         createdAt,
         running: !!running,
+        session: session?.client.session || null,
       }));
   }
 
@@ -322,7 +331,11 @@ export class AgentRunner {
       if (state === "cancelled" || state === "rolled_back") stop();
     };
     const said = new Words((delta) => emit({ type: "text", delta }));
-    const tools = new Map<string, { name: string; title: string }>();
+    const tools = new Map<
+      string,
+      { name: string; title: string; steps?: string[] }
+    >();
+    let names = new Map<string, string>();
     let failure: string | undefined;
     let unwatch = () => {};
     let renewal: ReturnType<typeof setInterval> | undefined;
@@ -349,32 +362,44 @@ export class AgentRunner {
           text: (delta) => said.add(delta),
           tool: (call, name, input) => {
             said.flush();
+            const steps = toolSteps(name, input, names);
             const title = toolTitle(name, input);
-            tools.set(call, { name, title });
-            emit({ type: "tool", call, name, title, state: "running" });
+            const tool = { name, title, ...(steps.length && { steps }) };
+            tools.set(call, tool);
+            emit({ type: "tool", call, ...tool, state: "running" });
           },
           toolDone: (call, failed, result) => {
             const tool = tools.get(call);
             if (!tool) return;
+            if (!failed) names = layerNames(result) ?? names;
+            const detail = failed
+              ? toolProblem(result)
+              : toolAnswer(tool.name, result);
             emit({
               type: "tool",
               call,
               ...tool,
               state: failed ? "failed" : "done",
-              ...(failed && { detail: toolProblem(result) }),
+              ...(detail && { detail }),
             });
           },
         });
       }
     } catch (e) {
-      if (!abort.signal.aborted) failure = (e as Error).message;
+      if (!abort.signal.aborted) failure = explain((e as Error).message);
     }
     said.flush();
     clearInterval(renewal);
     let outcome: Outcome = "cancelled";
     try {
       if (task)
-        outcome = await this.finish(client, task.id, turn.signal, said.last);
+        // Half of a new request is not a result. One that went on keeps what was there.
+        outcome = await this.finish(
+          client,
+          task.id,
+          turn.signal.aborted || (!!failure && !turn.open),
+          said.last,
+        );
     } catch (e) {
       failure ??= (e as Error).message;
     }
@@ -418,16 +443,16 @@ export class AgentRunner {
   private async finish(
     client: StudioClient,
     id: string,
-    cancelled: AbortSignal,
+    discard: boolean,
     note: string,
   ): Promise<Outcome> {
     const { task } = await client.call("task.read", { task: id });
     if (task.state === "committed") return "saved";
     if (!isActive(task)) return "cancelled";
-    if (cancelled.aborted || !task.changes.length) {
+    if (discard || !task.changes.length) {
       const { seq } = await client.call("task.rollback", { task: id });
       await client.reached(seq);
-      return cancelled.aborted ? "cancelled" : "answered";
+      return discard ? "cancelled" : "answered";
     }
     if (task.state !== "submitted") {
       const { seq } = await client.call("task.submit", {
@@ -495,6 +520,12 @@ export class AgentRunner {
     }
   }
 }
+
+/** Says what happened to the agent in words that need no knowledge of MCP. */
+const explain = (message: string) =>
+  /connection closed|EPIPE|not connected/i.test(message)
+    ? "The agent stopped unexpectedly."
+    : message;
 
 /** Joins the letters of a stream, and remembers the last paragraph as a note. */
 class Words {

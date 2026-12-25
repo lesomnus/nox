@@ -4,6 +4,7 @@ import {
   getState,
   hover,
   insert,
+  isLocked,
   isSelected,
   layerById,
   select,
@@ -18,7 +19,14 @@ import { cancelGesture, gestureActive, startGesture } from "./gesture";
 import { Overlay } from "./overlay";
 import { drillInto, enterFrame, hoverAt, pickAt } from "./pick";
 import { Artboard } from "./screen";
-import { frameCenter, panBy, zoomBy, zoomToFit } from "./view";
+import {
+  bringBack,
+  frameCenter,
+  frameFits,
+  panBy,
+  zoomBy,
+  zoomToFit,
+} from "./view";
 import { isTextField } from "../toolbar/shortcuts";
 import "./canvas.css";
 
@@ -130,6 +138,19 @@ export function Canvas({ edit }: { edit: EditSession }) {
       observer.disconnect();
       window.removeEventListener("resize", resize);
     };
+  }, []);
+  useLayoutEffect(() => {
+    // A panel that opens over the screen would hide what somebody works on.
+    const pane = viewport.current!;
+    let width = pane.clientWidth;
+    const sizes = new ResizeObserver(() => {
+      const before = width;
+      width = pane.clientWidth;
+      if (width < before && frameFits(before) && !frameFits(width))
+        bringBack(width);
+    });
+    sizes.observe(pane);
+    return () => sizes.disconnect();
   }, []);
   useEffect(() => {
     const node = viewport.current;
@@ -245,7 +266,11 @@ export function Canvas({ edit }: { edit: EditSession }) {
         const layer = hit && layerById(getState(), hit.id);
         // Alt goes to the app, except for dragging a copy of what is selected.
         if (e.altKey) {
-          if (layer?.index !== undefined && isSelected(layer.id))
+          if (
+            layer?.index !== undefined &&
+            isSelected(layer.id) &&
+            !isLocked(getState())
+          )
             startMove(e, layer);
           return;
         }
@@ -267,7 +292,7 @@ export function Canvas({ edit }: { edit: EditSession }) {
         if (!isSelected(hit.id)) select(hit.id, hit.instance);
         else if (getState().selection.length === 1)
           select(hit.id, hit.instance);
-        startMove(e, layer);
+        if (!isLocked(getState())) startMove(e, layer);
       }}
       onContextMenu={(e) => {
         if (!design || passing) return;

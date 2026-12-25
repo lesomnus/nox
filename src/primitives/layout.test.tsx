@@ -178,7 +178,7 @@ it("bounds content without counting its gutters", () => {
   );
 });
 
-test("a side of the padding has a property and a class of its own", () => {
+it("a side of the padding has a property and a class of its own", () => {
   const output = html(<Box padding={8} paddingLeft="md" paddingBottom={0} />);
   expect(output).toContain("--nox-padding:8px");
   expect(output).toContain("--nox-padding-left:calc(var(--ui-space, 4px) * 3)");
