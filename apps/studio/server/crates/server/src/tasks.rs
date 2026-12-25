@@ -412,6 +412,13 @@ impl Tasks {
         })
     }
 
+    /// Whether the session works on a task, or waits for the answer to one.
+    pub fn busy(&self, session: &str) -> bool {
+        self.all
+            .values()
+            .any(|t| t.actor.id == session && t.state.active())
+    }
+
     fn submitted_to(&self, session: &str) -> Vec<String> {
         let waiting = |t: &&Task| t.state == State::Submitted && t.approver == session;
         let ids = self.all.values().filter(waiting).map(|t| t.id.clone());

@@ -89,7 +89,7 @@ Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `d
 
 | Operation                | Parameters                                                                                         | Result                                                                                                                     |
 | ------------------------ | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `session.open`           | `kind`: `human`, `ai` or `tool`, `label`                                                           | `session`, `key`, `sessionTtlMs`                                                                                           |
+| `session.open`           | `kind`: `human`, `ai` or `tool`, `label`, `idleMs`?                                                    | `session`, `key`, `sessionTtlMs`                                                                                           |
 | `session.close`          | —                                                                                                  | —                                                                                                                          |
 | `state.read`             | —                                                                                                  | The state of a snapshot                                                                                                    |
 | `workspace.list`         | —                                                                                                  | [`files`](#files-to-open) and `truncated`                                                                                  |
@@ -126,7 +126,7 @@ Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `d
 | `history.redo`           | The same                                                                                           | The same                                                                                                                   |
 | `history.read`           | `entry`                                                                                            | `entry` with `commands` and `files`: `document`, `path`, `before`, `after`, `changes`                                      |
 
-A session stays alive while it has an event stream, and otherwise for 5 minutes after its last request.
+A session stays alive while it has an event stream, and otherwise for 5 minutes after its last request. With `idleMs` (at least 1000), it also ends after that long without a request and without an open task, whether or not it has a stream. The chat uses this, so that a finished conversation is not listed among those who are here.
 
 **Names and colors.** The `label` in the answer is what everybody calls the session. If an open session has the requested label already, a human session gets the next number (`Window 1`, `Window 2`) and an AI session a number in parentheses (`Claude (2)`), because the name of a model can end with a number of its own. `color` is a number from 0 to 7, which no other session has while there are at most eight. A client picks the actual color. An AI session should be called by its agent and what it works on.
 

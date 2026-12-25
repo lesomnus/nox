@@ -337,7 +337,7 @@ export type Candidate = {
 
 export type Operations = {
   "session.open": {
-    params: { kind: SessionKind; label: string };
+    params: { kind: SessionKind; label: string; idleMs?: number };
     result: { session: Session; key: string; sessionTtlMs: number };
   };
   "session.close": { params: None; result: None };

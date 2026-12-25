@@ -126,10 +126,14 @@ pub enum SessionKind {
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct SessionOpen {
     pub kind: SessionKind,
     pub label: String,
+    /// Ends the session after this long without a request or an open task, even while it has an
+    /// event stream.
+    #[serde(default)]
+    pub idle_ms: Option<u64>,
 }
 
 #[derive(Debug, Deserialize)]
