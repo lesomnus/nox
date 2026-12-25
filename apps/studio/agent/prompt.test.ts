@@ -21,6 +21,10 @@ it("tells what an edit does by the names of the elements", () => {
         type: "batch",
         commands: [
           { type: "wrap", id: "n1", name: "Box" },
+          { type: "wrap", id: "n1", name: "Box", to: "n2" },
+          { type: "unwrap", id: "n0" },
+          { type: "retag", id: "n0", name: "Grid" },
+          { type: "paste", id: "n0", source: "<Text>Hi</Text>" },
           { type: "remove", id: "n9" },
         ],
       },
@@ -30,6 +34,10 @@ it("tells what an edit does by the names of the elements", () => {
     "Changed gap on Stack to 8",
     "Changed the text of Text to “Hello there”",
     "Put Box around Text",
+    "Put Box around Text and its siblings",
+    "Removed Stack and kept its content",
+    "Turned Stack into Grid",
+    "Added Text to Stack",
     "Removed an element",
     "Rewrote `Card.save`",
   ]);

@@ -151,7 +151,13 @@ export function toolSteps(
       case "reparent":
         return `Moved ${node(c.id)} into ${node(c.parent)}`;
       case "wrap":
-        return `Put ${component(c.name)} around ${node(c.id)}`;
+        return `Put ${component(c.name)} around ${node(c.id)}${c.to === undefined || c.to === c.id ? "" : " and its siblings"}`;
+      case "unwrap":
+        return `Removed ${node(c.id)} and kept its content`;
+      case "retag":
+        return `Turned ${node(c.id)} into ${component(c.name)}`;
+      case "paste":
+        return `Added ${element(c.source)} to ${node(c.id)}`;
       case "duplicate":
         return `Duplicated ${node(c.id)}`;
       case "remove":

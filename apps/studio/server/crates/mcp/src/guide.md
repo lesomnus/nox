@@ -27,8 +27,13 @@ Prefer design commands. They need no code, show at once, and keep the screen edi
 | `insert`              | `id` of the container, `name` of the component, `index`?                                      |
 | `move`                | `id`, `to`: takes the place of a sibling                                                      |
 | `reparent`            | `id`, `parent`, `index`?                                                                      |
-| `wrap`                | `id`, `name` of the container to put around it                                                |
+| `wrap`                | `id`, `name` of the container to put around it, `to`?: the last sibling that goes in too      |
+| `unwrap`              | `id` of a container to remove. What is inside stays                                           |
+| `retag`               | `id`, `name` of the container it becomes. Properties that both have stay                      |
+| `paste`               | `id` of the container, `source`: elements as JSX, `index`?                                    |
 | `duplicate`, `remove` | `id`                                                                                          |
+
+`paste` adds a whole piece of the design at once. It takes catalog components under their own names with literal properties, and imports them itself. Use `insert_jsx` for anything else.
 
 Code commands write TSX. `code` is one complete piece of syntax; indentation is adjusted for you.
 
