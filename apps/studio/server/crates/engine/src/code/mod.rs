@@ -1,0 +1,452 @@
+//! Edits code, as opposed to catalog properties, inside the scope of a task.
+//!
+//! Every command becomes one change to the text. The result is parsed again and compared with the
+//! original before it is returned, so the checks do not depend on what the command meant to do.
+//! They say nothing about whether the code is safe to run. See `CODE_API.md`.
+
+mod access;
+mod error;
+mod model;
+mod outline;
+mod plan;
+mod snippet;
+mod source;
+mod syntax;
+mod verify;
+
+pub use error::{BatchError, CodeError};
+pub use model::{
+    Allow, ByteRange, ChangeKind, ChangeSummary, CodeAction, CodeCommand, EditCommand, Edited,
+    ImportRef, Outline, RangeHandle, RangeKind, Scope, Symbol, SymbolChange, SymbolKind, Target,
+};
+pub use outline::outline;
+
+use crate::Engine;
+use crate::catalog::Catalog;
+use crate::document::{Document, Tracker, revision};
+use crate::edit::{Change, Edited as Step};
+use crate::error::EditError;
+use crate::model::{Action, Command, NodeRemap};
+use crate::parse::{Range, Tag, parse};
+use crate::scope::Scopes;
+use plan::File;
+use syntax::{Syntax, encloses, read};
+use verify::Version;
+
+/// Enough for the deepest code that fits in a snippet. Only what is used takes up memory.
+const STACK: usize = 256 * 1024 * 1024;
+
+/// Code from an agent can nest deeply enough to exhaust a normal stack, which cannot be caught.
+fn with_stack<T: Send>(work: impl FnOnce() -> Result<T, CodeError> + Send) -> Result<T, CodeError> {
+    std::thread::scope(|scope| {
+        let thread = std::thread::Builder::new().stack_size(STACK);
+        match thread.spawn_scoped(scope, work) {
+            Ok(thread) => thread
+                .join()
+                .unwrap_or_else(|panic| std::panic::resume_unwind(panic)),
+            Err(_) => Err(CodeError::TooComplex),
+        }
+    })
+}
+
+impl Engine {
+    /// See [`edit_batch`].
+    pub fn edit_batch(
+        &self,
+        source: &str,
+        file: &str,
+        scope: &Scope,
+        commands: &[EditCommand],
+    ) -> Result<Edited, BatchError> {
+        let mut index = 0;
+        let result = with_stack(|| {
+            let mut batch = Batch::new(source, scope, &self.catalog)?;
+            for (at, command) in commands.iter().enumerate() {
+                index = at;
+                let given = match command {
+                    EditCommand::Design(command) => &command.revision,
+                    EditCommand::Code(command) => &command.revision,
+                };
+                if given.as_ref().is_some_and(|r| *r != batch.revision) {
+                    return Err(EditError::StaleRevision.into());
+                }
+            }
+            for (at, command) in commands.iter().enumerate() {
+                index = at;
+                batch.run(command)?;
+            }
+            Ok(batch.finish(file))
+        });
+        result.map_err(|error| BatchError { index, error })
+    }
+
+    /// See [`edit_code`].
+    pub fn edit_code(
+        &self,
+        source: &str,
+        file: &str,
+        scope: &Scope,
+        command: &CodeCommand,
+    ) -> Result<Edited, CodeError> {
+        self.edit_batch(source, file, scope, &[command.clone().into()])
+            .map_err(|e| e.error)
+    }
+
+    /// See [`ranges`].
+    pub fn ranges(&self, source: &str, scope: &Scope) -> Result<Vec<RangeHandle>, CodeError> {
+        let syntax = read(source).ok_or(EditError::Syntax)?;
+        let nodes = nodes(source, &self.catalog);
+        Ok(source::issue(source, &syntax, &nodes, scope))
+    }
+
+    /// See [`replace`].
+    pub fn replace(
+        &self,
+        source: &str,
+        file: &str,
+        scope: &Scope,
+        handle: &RangeHandle,
+        text: &str,
+    ) -> Result<Edited, CodeError> {
+        let action = CodeAction::ReplaceRange {
+            range: handle.id.clone(),
+            code: text.into(),
+        };
+        if handle.revision != revision(source) {
+            return Err(CodeError::StaleRange);
+        }
+        // A handle whose other fields were changed is not one that was issued.
+        if !self.ranges(source, scope)?.contains(handle) {
+            return Err(CodeError::UnknownRange);
+        }
+        self.edit_code(source, file, scope, &action.into())
+    }
+}
+
+/// Applies design and code commands in order, or none of them, and checks each against the scope.
+///
+/// Node IDs and range handles refer to the original `source`, as in [`crate::apply_batch`].
+/// Symbols are looked up by name in the result of the commands so far.
+pub fn edit_batch(
+    source: &str,
+    file: &str,
+    scope: &Scope,
+    commands: &[EditCommand],
+) -> Result<Edited, BatchError> {
+    crate::DEFAULT.edit_batch(source, file, scope, commands)
+}
+
+/// Applies one code command.
+pub fn edit_code(
+    source: &str,
+    file: &str,
+    scope: &Scope,
+    command: &CodeCommand,
+) -> Result<Edited, CodeError> {
+    crate::DEFAULT.edit_code(source, file, scope, command)
+}
+
+/// Lists the ranges of this version that the scope lets a task replace.
+pub fn ranges(source: &str, scope: &Scope) -> Result<Vec<RangeHandle>, CodeError> {
+    crate::DEFAULT.ranges(source, scope)
+}
+
+/// Replaces exactly the range of a handle that [`ranges`] issued for the same source and scope.
+pub fn replace(
+    source: &str,
+    file: &str,
+    scope: &Scope,
+    handle: &RangeHandle,
+    text: &str,
+) -> Result<Edited, CodeError> {
+    crate::DEFAULT.replace(source, file, scope, handle, text)
+}
+
+/// The start of every layer in [`crate::inspect`], which does not tell positions.
+fn nodes(source: &str, catalog: &Catalog) -> Vec<(String, usize)> {
+    let parsed = parse(source);
+    let scopes = Scopes::new(&parsed);
+    let imports: Vec<_> = parsed
+        .imports
+        .iter()
+        .filter(|i| i.module == catalog.module)
+        .collect();
+    let elements = parsed.elements.iter().filter(|element| {
+        let at = element.range.start;
+        match &element.tag {
+            Tag::Name(local) => {
+                !scopes.is_declared(local, at)
+                    && imports.iter().flat_map(|i| &i.names).any(|n| {
+                        n.local == *local && !n.is_type && catalog.component(&n.imported).is_some()
+                    })
+            }
+            Tag::Member(object, name) => {
+                !scopes.is_declared(object, at)
+                    && imports.iter().any(|i| i.namespace.as_ref() == Some(object))
+                    && catalog.component(name).is_some()
+            }
+            Tag::Other => false,
+        }
+    });
+    elements
+        .enumerate()
+        .map(|(index, element)| (format!("n{index}"), element.range.start))
+        .collect()
+}
+
+struct Batch<'a> {
+    original: &'a str,
+    original_syntax: Syntax,
+    revision: String,
+    source: String,
+    syntax: Syntax,
+    scope: &'a Scope,
+    catalog: &'a Catalog,
+    tracker: Tracker,
+    /// The changes of each step, to follow the handles of the original source.
+    steps: Vec<Vec<Change>>,
+    bytes: usize,
+}
+
+impl<'a> Batch<'a> {
+    fn new(source: &'a str, scope: &'a Scope, catalog: &'a Catalog) -> Result<Self, CodeError> {
+        let syntax = || read(source).ok_or(EditError::Syntax);
+        let document = Document::new(source, "", catalog);
+        Ok(Self {
+            original: source,
+            original_syntax: syntax()?,
+            revision: document.model.revision.clone(),
+            source: source.into(),
+            syntax: syntax()?,
+            scope,
+            catalog,
+            tracker: Tracker::new(&document.model),
+            steps: Vec::new(),
+            bytes: 0,
+        })
+    }
+
+    fn run(&mut self, command: &EditCommand) -> Result<(), CodeError> {
+        match command {
+            EditCommand::Design(command) => self.design(command),
+            EditCommand::Code(command) => self.code(&command.action),
+        }
+    }
+
+    fn design(&mut self, command: &Command) -> Result<(), CodeError> {
+        let action = self.tracker.translate(&command.action)?;
+        let document = Document::new(&self.source, "", self.catalog);
+        let step = document.perform(&action)?;
+        if step.source == self.source {
+            return Ok(());
+        }
+        let syntax = read(&step.source).ok_or(CodeError::InvalidResult)?;
+        let (before, after) = self.versions(&step.source, &syntax);
+        // The engine wrote this import itself, from the catalog.
+        verify::permissions(before, after, self.scope, Some(&self.catalog.module))?;
+        let after = Document::new(&step.source, "", self.catalog);
+        self.tracker.follow(document.remap(&step, &after));
+        let difference = difference(&self.source, &step.source);
+        self.bytes += match action {
+            // The import and the element are far apart.
+            Action::Insert { .. } => step.source.len().abs_diff(self.source.len()),
+            _ => difference.range.len() + difference.text.len(),
+        };
+        self.steps.push(vec![difference]);
+        self.source = step.source;
+        self.syntax = syntax;
+        Ok(())
+    }
+
+    fn code(&mut self, action: &CodeAction) -> Result<(), CodeError> {
+        let Some(change) = self.plan(action)? else {
+            return Ok(());
+        };
+        let trimmed = difference(change.range.of(&self.source), &change.text);
+        let bytes = trimmed.range.len() + trimmed.text.len();
+        let changes = vec![change];
+        let step = Step::new(&self.source, changes.iter().map(copy).collect());
+        let syntax = read(&step.source).ok_or(CodeError::InvalidResult)?;
+        let (before, after) = self.versions(&step.source, &syntax);
+        verify::boundaries(before, after, &changes)?;
+        verify::permissions(before, after, self.scope, None)?;
+
+        let document = Document::new(&self.source, "", self.catalog);
+        let next = Document::new(&step.source, "", self.catalog);
+        let mut moved = document.remap(&step, &next);
+        // Something else can now be where a replaced node was.
+        for (node, start) in nodes(&self.source, self.catalog) {
+            if changes.iter().any(|c| c.range.contains(start)) {
+                let replaced = moved.iter_mut().filter(|n: &&mut NodeRemap| n.from == node);
+                replaced.for_each(|n| n.to = None);
+            }
+        }
+        self.tracker.follow(moved);
+        self.bytes += bytes;
+        self.steps.push(changes);
+        self.source = step.source;
+        self.syntax = syntax;
+        Ok(())
+    }
+
+    fn versions<'v>(&'v self, source: &'v str, syntax: &'v Syntax) -> (Version<'v>, Version<'v>) {
+        let before = Version {
+            source: &self.source,
+            syntax: &self.syntax,
+        };
+        (before, Version { source, syntax })
+    }
+
+    /// The position of a node of the original source.
+    fn node(&self, id: &str) -> Result<usize, CodeError> {
+        let action = Action::Insert {
+            id: id.into(),
+            name: String::new(),
+        };
+        let Action::Insert { id, .. } = self.tracker.translate(&action)? else {
+            return Err(EditError::UnknownNode.into());
+        };
+        nodes(&self.source, self.catalog)
+            .into_iter()
+            .find(|(node, _)| *node == id)
+            .map(|(_, start)| start)
+            .ok_or(CodeError::Edit(EditError::UnknownNode))
+    }
+
+    fn plan(&self, action: &CodeAction) -> Result<Option<Change>, CodeError> {
+        let file = File {
+            source: &self.source,
+            syntax: &self.syntax,
+        };
+        match action {
+            CodeAction::ReplaceDeclaration { symbol, code } => {
+                file.replace_declaration(symbol, code)
+            }
+            CodeAction::ReplaceBody { symbol, code } => file.replace_body(symbol, code),
+            CodeAction::AddFunction {
+                component,
+                code,
+                after,
+            } => file.add_function(component, code, after.as_deref()),
+            CodeAction::AddState {
+                component,
+                name,
+                setter,
+                value_type,
+                init,
+            } => file.add_state(
+                component,
+                name,
+                setter.as_deref(),
+                value_type.as_deref(),
+                init.as_deref(),
+            ),
+            CodeAction::AddConst {
+                component,
+                code,
+                after,
+            } => file.add_const(component, code, after.as_deref()),
+            CodeAction::RemoveDeclaration { symbol } => file.remove_declaration(symbol),
+            CodeAction::AddImport {
+                module,
+                name,
+                alias,
+                type_only,
+            } => file.add_import(module, name, alias.as_deref(), *type_only),
+            CodeAction::RemoveImport {
+                module,
+                name,
+                alias,
+            } => file.remove_import(module, name, alias.as_deref()),
+            CodeAction::SetAttribute { id, name, code } => {
+                file.set_attribute(self.node(id)?, name, code)
+            }
+            CodeAction::InsertJsx { id, index, code } => {
+                file.insert_jsx(self.node(id)?, *index, code)
+            }
+            CodeAction::ReplaceRange { range, code } => self.replace_range(range, code),
+        }
+    }
+
+    fn replace_range(&self, id: &str, text: &str) -> Result<Option<Change>, CodeError> {
+        if !source::is_current(id, self.original) {
+            return Err(CodeError::StaleRange);
+        }
+        let nodes = nodes(self.original, self.catalog);
+        let handle = source::issue(self.original, &self.original_syntax, &nodes, self.scope)
+            .into_iter()
+            .find(|handle| handle.id == id)
+            .ok_or(CodeError::UnknownRange)?;
+        let mut range = Range {
+            start: handle.range.start,
+            end: handle.range.end,
+        };
+        // A range that an earlier command touched no longer holds what the caller saw.
+        for change in self.steps.iter().flatten() {
+            let (at, by) = (change.range, change.text.len());
+            if at.end <= range.start {
+                range.start = range.start + by - at.len();
+                range.end = range.end + by - at.len();
+            } else if at.start < range.end || encloses(range, at) && at.start != range.end {
+                return Err(CodeError::StaleRange);
+            }
+        }
+        source::replace(
+            &self.source,
+            &self.syntax,
+            handle.kind,
+            &handle.symbol,
+            range,
+            text,
+        )
+    }
+
+    fn finish(self, file: &str) -> Edited {
+        let before = Version {
+            source: self.original,
+            syntax: &self.original_syntax,
+        };
+        let after = Version {
+            source: &self.source,
+            syntax: &self.syntax,
+        };
+        Edited {
+            summary: verify::summary(before, after, file, self.bytes),
+            nodes: self.tracker.finish(),
+            source: self.source,
+        }
+    }
+}
+
+fn copy(change: &Change) -> Change {
+    Change {
+        range: change.range,
+        text: change.text.clone(),
+    }
+}
+
+/// The smallest single change that turns one text into the other.
+fn difference(old: &str, new: &str) -> Change {
+    let common = |a: &mut dyn Iterator<Item = char>, b: &mut dyn Iterator<Item = char>| {
+        a.zip(b)
+            .take_while(|(a, b)| a == b)
+            .map(|(c, _)| c.len_utf8())
+            .sum::<usize>()
+    };
+    let start = common(&mut old.chars(), &mut new.chars());
+    let (rest, other) = (
+        old.get(start..).unwrap_or_default(),
+        new.get(start..).unwrap_or_default(),
+    );
+    let end = common(&mut rest.chars().rev(), &mut other.chars().rev());
+    Change {
+        range: Range {
+            start,
+            end: old.len() - end,
+        },
+        text: other
+            .get(..other.len() - end)
+            .unwrap_or_default()
+            .to_string(),
+    }
+}
