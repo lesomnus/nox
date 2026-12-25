@@ -217,9 +217,22 @@ export default function Page() {
         .toContain(
           name === "Text area" ? "<textarea rows={3} />" : "<input />",
         );
-      await studio.choose("Width mode", "Fill").catch(() => {});
+      await page
+        .getByRole("radiogroup", { name: "width sizing" })
+        .getByRole("radio", { name: "Fill" })
+        .check({ force: true });
+      await expect
+        .poll(() => studio.read().match(/width="fill"/g)?.length)
+        .toBe(name === "Text area" ? 2 : 1);
     }
     expect(studio.read()).not.toContain("aria-label");
-    await expect(studio.screen().getByLabel("Label")).toHaveCount(2);
+    const fields = studio.screen().getByLabel("Label");
+    await expect(fields).toHaveCount(2);
+    const [one, two] = [
+      (await fields.first().boundingBox())!,
+      (await fields.last().boundingBox())!,
+    ];
+    expect(one.y).toBeCloseTo(two.y, 0);
+    expect(one.width).toBeCloseTo(two.width, 0);
   });
 });

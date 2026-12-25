@@ -158,7 +158,8 @@ test.describe("a new screen", () => {
     await page.getByRole("option", { name: "New screen…" }).click();
     await expect(dialog(page)).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(dialog(page)).toBeHidden();
+    // Until it has faded out, it takes the keys.
+    await expect(page.locator("dialog")).toHaveCount(0);
     await page.keyboard.press("Control+Slash");
     const action = page.getByRole("combobox", { name: "Find an action" });
     await action.fill("New screen");

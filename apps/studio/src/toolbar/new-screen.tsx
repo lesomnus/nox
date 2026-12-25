@@ -159,7 +159,7 @@ export function NewScreenDialog() {
           <Button type="button" variant="outline" onClick={close}>
             Cancel
           </Button>
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" variant="solid" disabled={busy}>
             Create screen
           </Button>
         </DialogFooter>

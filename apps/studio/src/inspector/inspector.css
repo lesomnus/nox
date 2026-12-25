@@ -331,10 +331,9 @@
   padding-right: 6px;
 }
 .field-label > :first-child {
-  white-space: nowrap;
   overflow: hidden;
+  line-height: 13px;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .field-label > button {
   flex: none;
@@ -556,7 +555,7 @@
 .field:has(textarea) {
   align-items: start;
 }
-.field:has(textarea) .field-label {
+.field:has(textarea) .field-label > :first-child {
   line-height: 28px;
 }
 .content-runs {

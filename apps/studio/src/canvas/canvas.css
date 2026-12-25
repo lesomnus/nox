@@ -110,6 +110,13 @@
   gap: 8px;
   width: 100%;
 }
+.empty-screen [role="group"] button,
+.empty-screen-more {
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
 .empty-screen [role="group"] button {
   display: grid;
   gap: 6px;
@@ -121,8 +128,14 @@
 .empty-screen [role="group"] button:hover {
   background: var(--ui-shade-40);
 }
-.empty-screen-more {
+.empty-screen .empty-screen-more {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 5px;
   color: var(--ui-muted);
+}
+.empty-screen-more:hover {
+  background: var(--ui-shade-40);
 }
 .problem-notice,
 .away-notice {

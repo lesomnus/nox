@@ -68,7 +68,14 @@ function optionsFor(query: string, files: string[]): Option[] {
     );
   // Both kinds are there, however many layers there are.
   const some = screens.slice(0, Math.max(3, SHOWN - found.length));
-  return [...found.slice(0, SHOWN - some.length), ...some];
+  const shown = found.slice(0, SHOWN - some.length);
+  // The very name of a file is worth more than what a text says.
+  const at = shown.filter((o) => o.rank < 3).length;
+  const exact = (o: Option) =>
+    [o.name, o.name.replace(/\.\w+$/, "")].includes(query);
+  const first = some.filter(exact);
+  const rest = some.filter((o) => !exact(o));
+  return [...shown.slice(0, at), ...first, ...shown.slice(at), ...rest];
 }
 
 export type MentionList = {

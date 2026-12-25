@@ -94,7 +94,10 @@ test("a border takes the colors of the theme, and a number that is too large say
   page,
 }) => {
   await studio.selectLayer(5);
-  await page.getByRole("button", { name: /^More/ }).first().click();
+  await page
+    .locator(".inspector-section", { hasText: "Appearance" })
+    .getByRole("button", { name: "More" })
+    .click();
   const border = page.getByRole("textbox", { name: "border" });
   await border.fill("2px dashed brand");
   await border.press("Enter");
@@ -105,7 +108,7 @@ test("a border takes the colors of the theme, and a number that is too large say
     ),
   );
   await expect(border).toHaveValue("2px dashed brand");
-  await expect(studio.node(6)).toHaveCSS("border-top-style", "dashed");
+  await expect(studio.node(5)).toHaveCSS("border-top-style", "dashed");
   await border.fill("2px dashed nothing");
   await border.press("Enter");
   await expect(page.getByRole("alert")).toContainText("1px solid line");
