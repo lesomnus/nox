@@ -4,7 +4,7 @@ Version `nox-studio.v1`. The server is the only writer of the product's TSX file
 
 ## Running
 
-`npm run dev:studio:server` at the repository root serves the checkout on `http://127.0.0.1:6011`. The first line on standard output is JSON:
+`npm run dev:studio` starts the server together with Studio. `npm run dev:studio:server` at the repository root runs it alone on `http://127.0.0.1:6011`. The first line on standard output is JSON:
 
 ```json
 {
@@ -312,13 +312,14 @@ Only one server can run per workspace. A second one exits with an error, because
 
 ## Connecting Studio through Vite
 
-The Vite dev server is the intended parent process, so that one command starts and stops both.
+`npm run dev:studio` starts Vite, and `apps/studio/vite` starts the server as its child.
 
-1. Vite starts the server with `--port 0 --exit-with-stdin`, keeps its standard input open, and reads the ready line.
-2. Vite proxies `/__nox/server/*` to `url` and adds `Authorization: Bearer <token>`. It sets `Host` to the target (`changeOrigin: true`) and enables WebSocket proxying. The browser never sees the run token. It uses `X-Nox-Session` and the `session.<key>` subprotocol only.
-3. If Vite does not run on port 6010, it passes its own origins with `--allow-origin`. Vite must check the `Origin` of proxied requests, or leave the header in place so that the server does.
-4. Studio opens a `human` session, subscribes, and opens the screen's document. It keeps the session key in `sessionStorage` so that a reload continues the same session.
+1. The plugin builds the server with cargo, starts it with `--port 0 --exit-with-stdin`, keeps its standard input open, and reads the ready line.
+2. It forwards `/__nox/server/*` to the server and adds `Authorization: Bearer <token>`. The browser never sees the run token. It uses `X-Nox-Session` and the `session.<key>` subprotocol only.
+3. It accepts these requests only from its own pages: `Host` must be a loopback name, and `Origin` must match it. It does not pass `Origin` on, so the port of Vite does not matter to the server.
+4. It opens a session of its own, follows the [working content](#working-content) and serves it in place of the files. A version that cannot be transformed never reaches a browser. The last good one stays, and the reason is sent with `preview.report`.
+5. Studio connects with `src/client`. It keeps the session key in `sessionStorage` so that a reload continues the same session.
 
-When Vite exits for any reason, the server's standard input closes and the server stops. For a server started by hand, use its ready line instead.
+When Vite exits for any reason, the server's standard input closes and the server stops. If the server crashes, Vite reports it and starts it again once; clients open new sessions by themselves. For a server started by hand, use its ready line instead.
 
 The server is a development tool. The npm package does not include `apps/`, and neither Nox nor a product bundle refers to it.
