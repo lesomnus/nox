@@ -75,7 +75,7 @@ test("Ctrl+G groups and Ctrl+Shift+G takes the group apart", async ({
   await expect
     .poll(studio.read)
     .toMatch(
-      /<Stack gap=\{8\}>\s*<Stack gap="sm">\s*<Text size="sm">Alpha<\/Text>\s*<Text>Beta<\/Text>\s*<\/Stack>\s*<Text>Gamma/,
+      /<Stack gap=\{8\}>\s*<Stack gap=\{8\}>\s*<Text size="sm">Alpha<\/Text>\s*<Text>Beta<\/Text>\s*<\/Stack>\s*<Text>Gamma/,
     );
   await expect(studio.layers().nth(2)).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Control+Shift+g");

@@ -91,7 +91,7 @@ test("duplicate, wrap and delete are one step each", async ({
   await page.keyboard.press("Shift+A");
   const wrapped = source.replace(
     "        <Text>Beta</Text>\n",
-    '        <Stack gap="sm">\n          <Text>Beta</Text>\n        </Stack>\n',
+    "        <Stack gap={8}>\n          <Text>Beta</Text>\n        </Stack>\n",
   );
   await studio.saved(wrapped);
   await expect(studio.layers()).toHaveCount(7);

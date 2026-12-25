@@ -162,7 +162,7 @@ test("delete, duplicate and wrap work on the group as one step", async ({
   // Not adjacent, so the wrapped layers are gathered at the first one.
   await pick(studio, 2, 4);
   await page.keyboard.press("Shift+A");
-  const wrapped = `        <Stack gap="sm">
+  const wrapped = `        <Stack gap={8}>
           <Text size="sm">Alpha</Text>
           <Text>Gamma</Text>
         </Stack>

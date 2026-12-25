@@ -58,9 +58,7 @@ for (const [name, source] of [
       await page.mouse.up();
       await expect
         .poll(studio.read)
-        .toMatch(
-          /return <Stack width=\{\d+\} height=\{\d+\} gap="sm"><\/Stack>/,
-        );
+        .toMatch(/return <Stack width=\{\d+\} height=\{\d+\} gap="sm" \/>/);
       await undone(studio, source);
 
       await page.evaluate(() => {
