@@ -1,0 +1,111 @@
+//! Reads and edits Nox components in TSX.
+//!
+//! The TSX file is the only source of truth, so an edit changes nothing but the characters it has to.
+//! `apps/studio/src/source` implements the same behavior in TypeScript. Both satisfy
+//! `apps/studio/fixtures/engine/cases.json`.
+
+mod catalog;
+mod document;
+mod edit;
+mod error;
+mod model;
+mod parse;
+mod print;
+mod scope;
+
+use std::sync::LazyLock;
+
+pub use catalog::{Catalog, CatalogError, Component, Field, Preset};
+pub use document::revision;
+pub use error::EditError;
+pub use model::{Action, Command, Layer, Model, NodeRemap, Property, Value};
+
+use document::{Document, Tracker};
+
+static DEFAULT: LazyLock<Engine> = LazyLock::new(|| Engine::new(Catalog::default()));
+
+/// The engine with a catalog chosen at runtime. The functions of this crate use the bundled one.
+#[derive(Debug, Clone)]
+pub struct Engine {
+    catalog: Catalog,
+}
+
+impl Engine {
+    pub fn new(catalog: Catalog) -> Self {
+        Self { catalog }
+    }
+
+    /// See [`inspect`].
+    pub fn inspect(&self, source: &str, file: &str) -> Model {
+        Document::new(source, file, &self.catalog).model
+    }
+
+    /// See [`preview`].
+    pub fn preview(&self, source: &str, file: &str) -> String {
+        Document::new(source, file, &self.catalog).preview()
+    }
+
+    /// See [`apply`].
+    pub fn apply(&self, source: &str, command: &Command) -> Result<String, EditError> {
+        self.apply_batch(source, std::slice::from_ref(command))
+            .map(|(source, _)| source)
+    }
+
+    /// See [`apply_batch`].
+    pub fn apply_batch(
+        &self,
+        source: &str,
+        commands: &[Command],
+    ) -> Result<(String, Vec<NodeRemap>), EditError> {
+        let mut code = source.to_string();
+        let model = {
+            let document = Document::new(source, "", &self.catalog);
+            let expected = &document.model.revision;
+            if commands
+                .iter()
+                .any(|c| c.revision.as_ref().is_some_and(|r| r != expected))
+            {
+                return Err(EditError::StaleRevision);
+            }
+            document.check_syntax()?;
+            document.model
+        };
+        let mut tracker = Tracker::new(&model);
+        for command in commands {
+            let before = Document::new(&code, "", &self.catalog);
+            let edited = before.perform(&tracker.translate(&command.action)?)?;
+            let after = Document::new(&edited.source, "", &self.catalog);
+            tracker.follow(before.remap(&edited, &after));
+            code = edited.source;
+        }
+        Ok((code, tracker.finish()))
+    }
+}
+
+/// Lists the Nox components of a file. A file with a syntax error has no layers.
+pub fn inspect(source: &str, file: &str) -> Model {
+    DEFAULT.inspect(source, file)
+}
+
+/// The source with a `data-nox-node` attribute on every component and the model as `__nox`.
+/// Only for the development server. Never write it to disk.
+pub fn preview(source: &str, file: &str) -> String {
+    DEFAULT.preview(source, file)
+}
+
+/// Applies one `set`, `insert` or `move` command.
+pub fn apply(source: &str, command: &Command) -> Result<String, EditError> {
+    DEFAULT.apply(source, command)
+}
+
+/// Applies commands in order, or none of them.
+///
+/// Every command refers to IDs of the original `source`, even after an earlier one moved the node.
+/// The result lists each original ID with its new one. IDs in the new source that are not listed
+/// belong to inserted nodes.
+pub fn apply_batch(
+    source: &str,
+    commands: &[Command],
+) -> Result<(String, Vec<NodeRemap>), EditError> {
+    DEFAULT.apply_batch(source, commands)
+}

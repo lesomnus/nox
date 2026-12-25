@@ -19,4 +19,6 @@ The editor is a dev-only Vite app. The server maps JSX source ranges and adds se
 
 `fixtures/engine/cases.json` holds the expected result of every kind of edit and is shared with the Rust engine. After an intended change in behavior, run `UPDATE_ENGINE_CASES=1 npx vitest run corpus` and review the diff.
 
+`server/crates/engine` is the same engine in Rust, parsed with Oxc. It reads `tooling/catalog/catalog.json`. After changing the catalog, run `node tooling/catalog/export.ts`. A test fails while the file is out of date. Run `cargo test` in `server` to compare the engine with the recorded cases.
+
 Run `npm run check`, `npm test`, and `npm run test:studio` (Playwright Chromium). The browser test edits a temporary copy. Set `NOX_CHROMIUM` for a local Chromium executable.
