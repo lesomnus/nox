@@ -1,0 +1,360 @@
+//! Open TSX documents and their synchronization with the disk.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+
+use crate::engine_api::guarded;
+use crate::error::{Code, Failure, Outcome};
+use crate::history::FileChange;
+use crate::journal::{Entry, Record, Recovered, Recovery};
+use crate::studio::{Core, secret};
+use crate::workspace::{Location, revision};
+
+/// The largest source a document may have, in bytes.
+pub const SOURCE_LIMIT: usize = 2 * 1024 * 1024;
+
+pub struct Document {
+    pub id: String,
+    pub path: PathBuf,
+    pub relative: String,
+    /// The last content seen on disk.
+    pub source: String,
+    pub revision: String,
+    pub presence: Presence,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Presence {
+    Present,
+    /// Not there at this time. Some programs save by removing and recreating the file, so it
+    /// only counts as deleted after a grace period.
+    Missing {
+        since: u64,
+    },
+    Deleted,
+}
+
+impl Document {
+    pub fn view(&self) -> Value {
+        json!({
+            "id": self.id,
+            "path": self.relative,
+            "revision": self.revision,
+            "source": self.source,
+            "deleted": self.presence == Presence::Deleted,
+        })
+    }
+}
+
+pub type Documents = BTreeMap<String, Document>;
+
+/// The ID is derived from the canonical path, so aliases collapse into one document and the ID
+/// survives a restart.
+fn document_id(relative: &str) -> String {
+    let digest = hex::encode(Sha256::digest(relative.as_bytes()));
+    format!("d-{}", &digest[..16])
+}
+
+pub struct Change {
+    pub document: String,
+    pub base_revision: String,
+    pub after: String,
+}
+
+impl Core {
+    fn load(&self, location: &Location) -> Outcome<String> {
+        let interrupted = |r: &Record| r.files.iter().any(|f| f.path == location.relative);
+        if self.interrupted.as_ref().is_some_and(interrupted) {
+            return Err(Failure::new(
+                Code::RecoveryPending,
+                "An interrupted write to this file has not been undone yet.",
+            ));
+        }
+        let bytes = self.disk.read(&location.path).map_err(|e| {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                Failure::new(Code::DocumentMissing, "The file does not exist.")
+            } else {
+                Failure::io("read the file", &e)
+            }
+        })?;
+        check_size(bytes.len())?;
+        String::from_utf8(bytes)
+            .map_err(|_| Failure::new(Code::UnsupportedFile, "The file is not valid UTF-8."))
+    }
+
+    pub(crate) fn document(&self, id: &str) -> Outcome<&Document> {
+        self.documents.get(id).ok_or_else(|| {
+            Failure::new(
+                Code::DocumentNotFound,
+                "Open the document before using its ID.",
+            )
+        })
+    }
+
+    pub(crate) fn open_document(&mut self, raw: &str) -> Outcome<Value> {
+        let location = self.workspace.resolve(raw)?;
+        let id = document_id(&location.relative);
+        if self.documents.contains_key(&id) {
+            self.sync(&id)?;
+        } else {
+            let source = self.load(&location)?;
+            let document = Document {
+                id: id.clone(),
+                revision: revision(&source),
+                path: location.path,
+                relative: location.relative,
+                source,
+                presence: Presence::Present,
+            };
+            let directory = document.path.parent().map(PathBuf::from);
+            self.emit("document.opened", json!({ "document": document.view() }));
+            self.documents.insert(id.clone(), document);
+            if let Some(directory) = directory {
+                self.watcher.watch(directory);
+            }
+        }
+        self.read_document(&id)
+    }
+
+    /// The latest content together with the engine's model of it.
+    pub(crate) fn read_document(&mut self, id: &str) -> Outcome<Value> {
+        self.sync(id)?;
+        let document = self.document(id)?;
+        let mut view = document.view();
+        view["model"] = self.model(&document.source, &document.relative)?;
+        Ok(json!({ "document": view }))
+    }
+
+    pub(crate) fn model(&self, source: &str, file: &str) -> Outcome<Value> {
+        let model = guarded(|| self.engine.inspect(source, file))?;
+        serde_json::to_value(model)
+            .map_err(|_| Failure::new(Code::EngineFailed, "The engine returned an invalid model."))
+    }
+
+    /// Compares the document with the disk and adopts whatever was saved outside the server.
+    ///
+    /// Only content decides what counts as an external change. The server's own saves and
+    /// touched files read back as the known revision, whoever caused the notification.
+    pub(crate) fn sync(&mut self, id: &str) -> Outcome<()> {
+        let document = self.document(id)?;
+        let location = Location {
+            path: document.path.clone(),
+            relative: document.relative.clone(),
+        };
+        let presence = document.presence;
+        let loaded = self
+            .workspace
+            .verify(&location.path)
+            .and_then(|()| self.load(&location));
+        let source = match loaded {
+            Ok(source) => source,
+            Err(failure) => {
+                if failure.code == Code::DocumentMissing {
+                    self.missing(id);
+                }
+                return Err(failure);
+            }
+        };
+        let restored = presence == Presence::Deleted;
+        if let Some(document) = self.documents.get_mut(id) {
+            document.presence = Presence::Present;
+            if restored || source != document.source {
+                self.adopt(id, source, json!({ "kind": "external" }));
+                self.fence(id);
+                self.forget_history(id);
+            }
+        }
+        Ok(())
+    }
+
+    fn missing(&mut self, id: &str) {
+        let now = self.clock.now();
+        let grace = self.settings.missing_grace;
+        let Some(document) = self.documents.get_mut(id) else {
+            return;
+        };
+        match document.presence {
+            Presence::Present => document.presence = Presence::Missing { since: now },
+            Presence::Missing { since } if now.saturating_sub(since) >= grace => {
+                document.presence = Presence::Deleted;
+                self.emit("document.deleted", json!({ "document": id }));
+                self.drop_lease(id, "deleted");
+                self.forget_history(id);
+            }
+            Presence::Missing { .. } | Presence::Deleted => {}
+        }
+    }
+
+    /// Reads documents again after a notification from the file system.
+    pub(crate) fn refresh(&mut self) {
+        for id in self.documents.keys().cloned().collect::<Vec<_>>() {
+            // A document that cannot be read now fails again when it is used.
+            let _ = self.sync(&id);
+        }
+    }
+
+    pub(crate) fn settle_missing(&mut self) {
+        let waiting = |d: &&Document| matches!(d.presence, Presence::Missing { .. });
+        let ids: Vec<_> = self
+            .documents
+            .values()
+            .filter(waiting)
+            .map(|d| d.id.clone())
+            .collect();
+        for id in ids {
+            let _ = self.sync(&id);
+        }
+    }
+
+    /// Records new content and announces it.
+    pub(crate) fn adopt(&mut self, id: &str, source: String, origin: Value) {
+        let Some(document) = self.documents.get_mut(id) else {
+            return;
+        };
+        let previous = std::mem::replace(&mut document.revision, revision(&source));
+        document.source = source;
+        let data = json!({
+            "document": document.view(),
+            "previousRevision": previous,
+            "origin": origin,
+        });
+        self.emit("document.changed", data);
+    }
+
+    /// Replaces all files or none. Returns the files that changed.
+    pub(crate) fn write(
+        &mut self,
+        changes: Vec<Change>,
+        origin: Value,
+    ) -> Outcome<Vec<FileChange>> {
+        for change in &changes {
+            check_size(change.after.len())?;
+            self.sync(&change.document)?;
+        }
+        let mut files = Vec::new();
+        for change in changes {
+            self.expect(&change.document, &change.base_revision)?;
+            let document = self.document(&change.document)?;
+            if document.source != change.after {
+                files.push(FileChange {
+                    document: change.document,
+                    path: document.relative.clone(),
+                    before: document.source.clone(),
+                    after: change.after,
+                });
+            }
+        }
+        if files.is_empty() {
+            return Ok(files);
+        }
+        if self.interrupted.is_some() {
+            // There is one journal, and it is still needed.
+            return Err(Failure::new(
+                Code::RecoveryPending,
+                "An earlier interrupted write has to be undone first.",
+            ));
+        }
+        let mut entries = Vec::new();
+        for file in &files {
+            entries.push(Entry {
+                path: file.path.clone(),
+                staged: staged_name()?,
+                before: file.before.clone(),
+                after_revision: revision(&file.after),
+            });
+        }
+        let record = Record::new(entries);
+        let result = self
+            .journal
+            .begin(&record)
+            .map_err(|e| Failure::io("write the journal", &e))
+            .and_then(|()| self.replace(&files, &record));
+        if let Err(failure) = result {
+            let undone = self.journal.recover(&*self.disk, &self.workspace, &record);
+            // A step can report an error after it took effect.
+            let done = |r: &Recovery| r.iter().all(|(_, state)| *state == Recovered::Completed);
+            if !undone.as_ref().is_ok_and(done) {
+                if undone.is_err() {
+                    self.interrupted = Some(record);
+                }
+                for file in &files {
+                    // Announces an external save that got in the way.
+                    let _ = self.sync(&file.document);
+                }
+                return Err(failure);
+            }
+        } else if self.journal.finish().is_err() {
+            self.interrupted = Some(record);
+        }
+        for file in &files {
+            self.adopt(&file.document, file.after.clone(), origin.clone());
+        }
+        Ok(files)
+    }
+
+    fn replace(&self, files: &[FileChange], record: &Record) -> Outcome<()> {
+        let root = self.workspace.root();
+        for (file, entry) in files.iter().zip(&record.files) {
+            let path = root.join(&file.path);
+            self.disk
+                .stage(
+                    &path,
+                    &path.with_file_name(&entry.staged),
+                    file.after.as_bytes(),
+                )
+                .map_err(|e| Failure::io("prepare the file", &e))?;
+        }
+        for (file, entry) in files.iter().zip(&record.files) {
+            let path = root.join(&file.path);
+            // The last moment to notice an external save.
+            let current = self
+                .disk
+                .read(&path)
+                .map_err(|e| Failure::io("read the file", &e))?;
+            if current != file.before.as_bytes() {
+                return Err(conflict(
+                    &file.document,
+                    &revision(&String::from_utf8_lossy(&current)),
+                ));
+            }
+            self.disk
+                .publish(&path.with_file_name(&entry.staged), &path)
+                .map_err(|e| Failure::io("replace the file", &e))?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn expect(&self, id: &str, base: &str) -> Outcome<()> {
+        let current = &self.document(id)?.revision;
+        if current != base {
+            return Err(conflict(id, current));
+        }
+        Ok(())
+    }
+}
+
+fn conflict(document: &str, revision: &str) -> Failure {
+    Failure::new(
+        Code::RevisionConflict,
+        "The source changed. Review the latest version before editing.",
+    )
+    .with(json!({ "document": document, "revision": revision }))
+}
+
+fn staged_name() -> Outcome<String> {
+    let unique = secret().map_err(|e| Failure::io("name a temporary file", &e))?;
+    Ok(format!(".nox-{unique}.tmp"))
+}
+
+pub(crate) fn check_size(length: usize) -> Outcome<()> {
+    if length > SOURCE_LIMIT {
+        return Err(Failure::new(
+            Code::PayloadTooLarge,
+            "The source is larger than 2 MiB.",
+        ));
+    }
+    Ok(())
+}

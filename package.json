@@ -68,6 +68,7 @@
     "build:types": "tsc -p tsconfig.build.json && node scripts/finalize-build.mjs",
     "dev": "node scripts/watch.mjs",
     "dev:studio": "vite --config apps/studio/vite.config.ts",
+    "dev:studio:server": "cargo run --manifest-path apps/studio/server/Cargo.toml -p nox-studio-server -- --root . --port 6011",
     "test:studio": "playwright test --config apps/studio/playwright.config.ts",
     "check": "tsc --noEmit",
     "test": "vitest run",

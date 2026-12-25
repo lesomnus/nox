@@ -1,0 +1,515 @@
+//! The server core: one lock around all state, entered once per request.
+//!
+//! Requests, disk notifications and timers all take the same lock. That is what orders events,
+//! serializes writes, and makes a lease check and the write it guards one step.
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use serde_json::{Value, json};
+use tokio::sync::broadcast;
+
+use crate::clock::Clock;
+use crate::disk::Disk;
+use crate::documents::{Change, Documents};
+use crate::engine_api::Engine;
+use crate::error::{Code, Failure, Outcome};
+use crate::history::{self, Direction, History};
+use crate::journal::{Journal, Record, Recovery};
+use crate::leases::Leases;
+use crate::protocol::{
+    DocumentSave, Envelope, LeaseGrant, Reply, Request, SessionKind, SessionOpen, TaskBatch,
+};
+use crate::sessions::{Replay, Replays, Sessions};
+use crate::tasks::Tasks;
+use crate::watch::Watcher;
+use crate::workspace::{STATE_DIR, Workspace};
+
+#[derive(Debug, Clone)]
+pub struct Settings {
+    pub root: PathBuf,
+    /// Where the journal is kept. It must not be shared with another workspace.
+    pub state_dir: PathBuf,
+    /// How long a session without an event stream may stay silent.
+    pub session_ttl: u64,
+    /// The lease duration unless a request names one.
+    pub lease_ttl: u64,
+    /// How long a file may be gone before it counts as deleted.
+    pub missing_grace: u64,
+    /// How often to compare open documents with the disk in case the file system lost a
+    /// notification.
+    pub poll_every: u64,
+    /// How many undo entries to keep, and how many bytes of snapshots.
+    pub history_entries: usize,
+    pub history_bytes: usize,
+}
+
+impl Settings {
+    pub fn new(root: impl Into<PathBuf>) -> Self {
+        let root = root.into();
+        Self {
+            state_dir: root.join(STATE_DIR),
+            root,
+            session_ttl: 5 * 60_000,
+            lease_ttl: 60_000,
+            missing_grace: 300,
+            poll_every: 2_000,
+            history_entries: 80,
+            history_bytes: 64 * 1024 * 1024,
+        }
+    }
+}
+
+/// Which run token authenticated the caller. The agent token cannot act as a human.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Principal {
+    User,
+    Agent,
+}
+
+/// The caller of the request being handled.
+#[derive(Debug, Clone)]
+pub(crate) struct Actor {
+    pub id: String,
+    pub kind: SessionKind,
+}
+
+pub struct Studio {
+    core: Mutex<Core>,
+}
+
+pub(crate) struct Core {
+    pub settings: Settings,
+    pub epoch: String,
+    pub seq: u64,
+    pub events: broadcast::Sender<Arc<str>>,
+    pub clock: Arc<dyn Clock>,
+    pub disk: Arc<dyn Disk>,
+    pub engine: Arc<dyn Engine>,
+    pub workspace: Workspace,
+    pub sessions: Sessions,
+    pub replays: Replays,
+    pub documents: Documents,
+    pub leases: Leases,
+    pub tasks: Tasks,
+    pub history: History,
+    pub journal: Journal,
+    /// A write that was interrupted and could not be undone yet.
+    pub interrupted: Option<Record>,
+    pub recovery: Option<Recovery>,
+    pub watcher: Watcher,
+    polled: u64,
+}
+
+/// 128 random bits, hex encoded.
+pub fn secret() -> std::io::Result<String> {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes).map_err(std::io::Error::other)?;
+    Ok(hex::encode(bytes))
+}
+
+impl Studio {
+    pub fn new(
+        settings: Settings,
+        engine: Arc<dyn Engine>,
+        disk: Arc<dyn Disk>,
+        clock: Arc<dyn Clock>,
+    ) -> std::io::Result<Arc<Self>> {
+        let workspace = Workspace::new(&settings.root)?;
+        let journal = Journal::open(&settings.state_dir)?;
+        let interrupted = journal.load()?;
+        let (watcher, watching) = Watcher::new();
+        let studio = Arc::new(Self {
+            core: Mutex::new(Core {
+                epoch: secret()?,
+                seq: 0,
+                events: broadcast::channel(1024).0,
+                clock,
+                disk,
+                engine,
+                workspace,
+                sessions: Sessions::default(),
+                replays: Replays::default(),
+                documents: Documents::new(),
+                leases: Leases::default(),
+                tasks: Tasks::default(),
+                history: History::default(),
+                journal,
+                interrupted,
+                recovery: None,
+                watcher,
+                polled: 0,
+                settings,
+            }),
+        });
+        studio.lock().recover();
+        watching.start(Arc::downgrade(&studio))?;
+        Ok(studio)
+    }
+
+    pub(crate) fn lock(&self) -> MutexGuard<'_, Core> {
+        self.core.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Expires whatever is due. The server calls this periodically; every request also does.
+    pub fn tick(&self) {
+        let mut core = self.lock();
+        core.expire();
+        let now = core.clock.now();
+        if now.saturating_sub(core.polled) >= core.settings.poll_every {
+            core.polled = now;
+            core.refresh();
+        }
+    }
+
+    /// Compares every open document with the disk now.
+    pub fn refresh(&self) {
+        self.lock().refresh();
+    }
+
+    /// Handles one request body. Blocking: it may read and write files.
+    pub fn handle(&self, principal: Principal, key: Option<&str>, body: &[u8]) -> Reply {
+        self.lock().handle(principal, key, body)
+    }
+
+    pub fn check(&self, principal: Principal, key: &str) -> Outcome<()> {
+        self.lock().authenticate(principal, Some(key)).map(|_| ())
+    }
+
+    /// Registers an event stream and returns the snapshot it starts from. Both happen under the
+    /// lock, so no event falls between them.
+    pub fn subscribe(
+        &self,
+        principal: Principal,
+        key: &str,
+    ) -> Outcome<(String, Arc<str>, broadcast::Receiver<Arc<str>>)> {
+        let mut core = self.lock();
+        core.expire();
+        let actor = core.authenticate(principal, Some(key))?;
+        core.connection(&actor.id, 1);
+        Ok((actor.id, core.snapshot(), core.events.subscribe()))
+    }
+
+    /// A fresh starting point for a stream that fell behind.
+    pub fn resubscribe(&self) -> (Arc<str>, broadcast::Receiver<Arc<str>>) {
+        let core = self.lock();
+        (core.snapshot(), core.events.subscribe())
+    }
+
+    pub fn disconnect(&self, session: &str) {
+        self.lock().connection(session, -1);
+    }
+}
+
+fn recovery_view(recovery: &Recovery) -> Vec<Value> {
+    recovery
+        .iter()
+        .map(|(path, result)| json!({ "path": path, "result": result }))
+        .collect()
+}
+
+fn session_invalid() -> Failure {
+    Failure::new(
+        Code::SessionInvalid,
+        "The session is unknown or has expired. Open a new one.",
+    )
+}
+
+impl Core {
+    pub(crate) fn emit(&mut self, event: &str, data: Value) {
+        self.seq += 1;
+        let message = json!({
+            "type": "event",
+            "epoch": self.epoch,
+            "seq": self.seq,
+            "event": event,
+            "data": data,
+        });
+        // An error only means that nobody is subscribed.
+        let _ = self.events.send(message.to_string().into());
+    }
+
+    fn state(&self) -> Value {
+        json!({
+            "sessions": self.sessions.iter().map(|s| s.view()).collect::<Vec<_>>(),
+            "documents": self.documents.values().map(|d| d.view()).collect::<Vec<_>>(),
+            "leases": self.leases.iter().map(|l| self.lease_view(l)).collect::<Vec<_>>(),
+            "tasks": self.tasks.views(),
+            "history": self.history.view(),
+            "recovery": self.recovery.as_ref().map(recovery_view),
+        })
+    }
+
+    fn snapshot(&self) -> Arc<str> {
+        json!({
+            "type": "snapshot",
+            "epoch": self.epoch,
+            "seq": self.seq,
+            "state": self.state(),
+        })
+        .to_string()
+        .into()
+    }
+
+    fn connection(&mut self, id: &str, change: i32) {
+        let now = self.clock.now();
+        let Some(session) = self.sessions.get_mut(id) else {
+            return;
+        };
+        session.connections = session.connections.saturating_add_signed(change);
+        session.last_seen = now;
+        let view = session.view();
+        self.emit("session.changed", json!({ "session": view }));
+    }
+
+    /// Finishes an interrupted write, if there is one. Until that works, its files are closed
+    /// to every request.
+    pub(crate) fn recover(&mut self) {
+        let Some(record) = &self.interrupted else {
+            return;
+        };
+        match self.journal.recover(&*self.disk, &self.workspace, record) {
+            Ok(recovery) => {
+                self.interrupted = None;
+                let view = recovery_view(&recovery);
+                self.recovery = Some(recovery);
+                self.emit("recovery.finished", json!({ "files": view }));
+            }
+            Err(error) => {
+                eprintln!("nox-studio-server: could not recover an interrupted write: {error}")
+            }
+        }
+    }
+
+    pub(crate) fn expire(&mut self) {
+        self.recover();
+        let now = self.clock.now();
+        for id in self.sessions.lapsed(now, self.settings.session_ttl) {
+            self.end_session(&id, "expired");
+        }
+        self.expire_leases();
+        self.settle_missing();
+    }
+
+    fn end_session(&mut self, id: &str, reason: &str) {
+        if self.sessions.remove(id).is_some() {
+            self.emit("session.closed", json!({ "session": id, "reason": reason }));
+            self.release_session(id);
+        }
+    }
+
+    fn authenticate(&mut self, principal: Principal, key: Option<&str>) -> Outcome<Actor> {
+        let now = self.clock.now();
+        let session = key
+            .and_then(|k| self.sessions.by_key(k))
+            .ok_or_else(session_invalid)?;
+        if principal == Principal::Agent && session.kind != SessionKind::Ai {
+            return Err(session_invalid());
+        }
+        session.last_seen = now;
+        Ok(Actor {
+            id: session.id.clone(),
+            kind: session.kind,
+        })
+    }
+
+    fn reply(&self, id: Option<String>, outcome: Outcome<Value>) -> Reply {
+        let (result, error) = match outcome {
+            Ok(value) => (Some(value), None),
+            Err(failure) => (None, Some(failure)),
+        };
+        Reply {
+            ok: error.is_none(),
+            request_id: id,
+            epoch: self.epoch.clone(),
+            seq: self.seq,
+            result,
+            error,
+        }
+    }
+
+    fn handle(&mut self, principal: Principal, key: Option<&str>, body: &[u8]) -> Reply {
+        self.expire();
+        let invalid = |message: String| Failure::new(Code::InvalidRequest, message);
+        let value = match serde_json::from_slice::<Value>(body) {
+            Ok(value) => value,
+            Err(e) => return self.reply(None, Err(invalid(format!("Invalid JSON: {e}")))),
+        };
+        // Object keys are sorted, so this is the same for any formatting of the same request.
+        let canonical = value.to_string();
+        let given = value["requestId"].as_str().map(str::to_owned);
+        let envelope = match serde_json::from_value::<Envelope>(value) {
+            Ok(envelope) => envelope,
+            Err(e) => return self.reply(given, Err(invalid(format!("Invalid request: {e}")))),
+        };
+        let id = envelope.request_id;
+        if id.is_empty() || id.len() > 128 {
+            return self.reply(
+                None,
+                Err(invalid("requestId must have 1 to 128 bytes.".into())),
+            );
+        }
+        let request = envelope.request;
+
+        if let Request::SessionOpen(params) = request {
+            let caller = match principal {
+                Principal::User => "user",
+                Principal::Agent => "agent",
+            };
+            return self.once(caller, id, canonical, |core| {
+                core.open_session(principal, params)
+            });
+        }
+        // A stored answer is still valid after its session ended.
+        if !request.is_read()
+            && let Some(key) = key
+            && let Some(reply) = self.replayed(key, &id, &canonical)
+        {
+            return reply;
+        }
+        let actor = match self.authenticate(principal, key) {
+            Ok(actor) => actor,
+            Err(failure) => return self.reply(Some(id), Err(failure)),
+        };
+        if request.is_read() {
+            let outcome = self.dispatch(&actor, request);
+            return self.reply(Some(id), outcome);
+        }
+        self.once(key.unwrap_or_default(), id, canonical, |core| {
+            core.dispatch(&actor, request)
+        })
+    }
+
+    fn replayed(&self, caller: &str, id: &str, canonical: &str) -> Option<Reply> {
+        match self.replays.find(caller, id, canonical) {
+            Replay::New => None,
+            Replay::Same(reply) => Some(reply),
+            Replay::Reused => Some(self.reply(
+                Some(id.to_owned()),
+                Err(Failure::new(
+                    Code::RequestIdReused,
+                    "This requestId was already used for a different request.",
+                )),
+            )),
+        }
+    }
+
+    /// Applies a request unless it was already answered, and stores its answer.
+    fn once(
+        &mut self,
+        caller: &str,
+        id: String,
+        canonical: String,
+        run: impl FnOnce(&mut Self) -> Outcome<Value>,
+    ) -> Reply {
+        if let Some(reply) = self.replayed(caller, &id, &canonical) {
+            return reply;
+        }
+        let outcome = run(self);
+        let reply = self.reply(Some(id.clone()), outcome);
+        self.replays.store(caller, id, canonical, reply.clone());
+        reply
+    }
+
+    fn open_session(&mut self, principal: Principal, params: SessionOpen) -> Outcome<Value> {
+        if principal == Principal::Agent && params.kind != SessionKind::Ai {
+            return Err(Failure::new(
+                Code::Forbidden,
+                "The agent token can only open AI sessions.",
+            ));
+        }
+        if params.label.len() > 200 {
+            return Err(Failure::new(
+                Code::InvalidRequest,
+                "The label is longer than 200 bytes.",
+            ));
+        }
+        let key = secret().map_err(|e| Failure::io("create a session key", &e))?;
+        let now = self.clock.now();
+        let session = self
+            .sessions
+            .open(key.clone(), params.kind, params.label, now);
+        let view = session.view();
+        self.emit("session.opened", json!({ "session": view.clone() }));
+        Ok(json!({
+            "session": view,
+            "key": key,
+            "sessionTtlMs": self.settings.session_ttl,
+        }))
+    }
+
+    fn dispatch(&mut self, actor: &Actor, request: Request) -> Outcome<Value> {
+        match request {
+            Request::SessionOpen(_) => Err(Failure::new(Code::Internal, "Unreachable request.")),
+            Request::SessionClose(_) => {
+                self.end_session(&actor.id, "closed");
+                Ok(json!({}))
+            }
+            Request::StateRead(_) => Ok(self.state()),
+            Request::DocumentOpen(p) => self.open_document(&p.path),
+            Request::DocumentRead(p) => self.read_document(&p.document),
+            Request::DocumentSave(p) => self.save(actor, p),
+            Request::LeaseAcquire(p) => self.acquire(actor, p),
+            Request::LeaseRenew(p) => self.renew(actor, p),
+            Request::LeaseRelease(p) => self.release(actor, p),
+            Request::LeaseDelegate(p) => self.delegate(actor, p),
+            Request::LeaseReclaim(p) => self.reclaim(actor, p),
+            Request::TaskBegin(p) => self.begin(actor, p),
+            Request::TaskApply(p) => self.batch(
+                actor,
+                TaskBatch {
+                    task: p.task,
+                    edits: vec![p.edit],
+                },
+            ),
+            Request::TaskBatch(p) => self.batch(actor, p),
+            Request::TaskPreview(p) => self.preview(actor, p),
+            Request::TaskCommit(p) => self.commit(actor, p),
+            Request::TaskRollback(p) => self.rollback(actor, p),
+            Request::TaskExpand(p) => self.expand(actor, p),
+            Request::TaskResolve(p) => self.resolve(actor, p),
+            Request::TaskAttach(p) => self.attach(actor, p),
+            Request::HistoryRead(p) => self.read_history(&p),
+            Request::HistoryUndo(p) => self.travel(actor, p, Direction::Undo),
+            Request::HistoryRedo(p) => self.travel(actor, p, Direction::Redo),
+        }
+    }
+
+    fn save(&mut self, actor: &Actor, params: DocumentSave) -> Outcome<Value> {
+        if actor.kind != SessionKind::Human {
+            return Err(Failure::new(
+                Code::Forbidden,
+                "AI sessions edit through a task.",
+            ));
+        }
+        self.sync(&params.document)?;
+        let grant = LeaseGrant {
+            document: params.document.clone(),
+            token: params.token,
+        };
+        self.leases.check(&actor.id, &grant)?;
+        self.expect_idle(&params.document)?;
+        let written = self.write(
+            vec![Change {
+                document: params.document.clone(),
+                base_revision: params.base_revision,
+                after: params.source,
+            }],
+            json!({ "kind": "save", "session": actor.id }),
+        )?;
+        let entry = self.remember(history::Entry::new(
+            "Save".into(),
+            None,
+            actor.id.clone(),
+            Vec::new(),
+            written,
+        ));
+        let revision = &self.document(&params.document)?.revision;
+        Ok(json!({
+            "document": params.document,
+            "revision": revision,
+            "changed": entry.is_some(),
+            "entry": entry,
+        }))
+    }
+}

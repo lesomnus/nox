@@ -71,6 +71,23 @@ jobs:
           name: browser-results-${{ matrix.shard }}
           path: test-results/
 
+  studio-server:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/studio/server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/studio/server
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build

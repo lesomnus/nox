@@ -9,3 +9,4 @@ coverage/
 core.*
 .env.local
 apps/studio/.screen-*/
+apps/studio/server/target/
