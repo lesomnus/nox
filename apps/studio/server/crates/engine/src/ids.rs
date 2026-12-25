@@ -68,49 +68,85 @@ pub fn ids_in(source: &str, elements: &[Element]) -> Vec<Use> {
     uses
 }
 
+fn is_within(range: Range, it: &Use) -> bool {
+    range.start <= it.range.start && it.range.end <= range.end
+}
+
+fn defined(uses: &[Use]) -> HashSet<String> {
+    (uses.iter().filter(|u| u.defines))
+        .map(|u| u.text.clone())
+        .collect()
+}
+
+/// A name next to an ID that nothing has yet: `name-2` continues with `name-3`.
+fn next_name(text: &str, taken: &mut HashSet<String>) -> String {
+    let base = text.trim_end_matches(|c: char| c.is_ascii_digit());
+    let base = match base.strip_suffix('-') {
+        Some(base) if !base.is_empty() && !text.ends_with('-') => base,
+        _ => text,
+    };
+    let mut number = 2;
+    while taken.contains(&format!("{base}-{number}")) {
+        number += 1;
+    }
+    let name = format!("{base}-{number}");
+    taken.insert(name.clone());
+    name
+}
+
+fn renamed(it: &Use, names: &HashMap<&str, String>) -> Option<Change> {
+    let ids = (it.text.split(' ')).map(|id| names.get(id).map_or(id, String::as_str));
+    let text = ids.collect::<Vec<_>>().join(" ");
+    (it.text != text).then_some(Change {
+        range: it.range,
+        text,
+    })
+}
+
 /// Gives the IDs that a copy of the range defines new names, wherever the copy uses them.
 pub fn rename_ids(uses: &[Use], range: Range) -> Vec<Change> {
-    let mut taken: HashSet<String> = (uses.iter())
-        .filter(|u| u.defines)
-        .map(|u| u.text.clone())
-        .collect();
-    let inside = || {
-        let holds = |u: &&Use| range.start <= u.range.start && u.range.end <= range.end;
-        uses.iter().filter(holds)
-    };
+    let mut taken = defined(uses);
+    let inside = || uses.iter().filter(|u| is_within(range, u));
     let mut names: HashMap<&str, String> = HashMap::new();
     for Use { text, .. } in inside().filter(|u| u.defines && !u.text.is_empty()) {
-        if names.contains_key(text.as_str()) {
+        if !names.contains_key(text.as_str()) {
+            names.insert(text, next_name(text, &mut taken));
+        }
+    }
+    inside().filter_map(|u| renamed(u, &names)).collect()
+}
+
+/// Gives the IDs of an element that something before it has already new names. `around` is the
+/// element and those around it, from the inside out. References follow in the widest of them where
+/// no other element has the ID.
+pub fn renumber_ids(uses: &[Use], around: &[Range]) -> Vec<Change> {
+    let Some(own) = around.first() else {
+        return Vec::new();
+    };
+    let mut taken = defined(uses);
+    let mut changes = Vec::new();
+    for (index, it) in uses.iter().enumerate() {
+        let same = |i: usize| uses[i].defines && uses[i].text == it.text;
+        if !it.defines || it.text.is_empty() || !is_within(*own, it) || !(0..index).any(same) {
             continue;
         }
-        // `name-2` continues with `name-3`.
-        let base = text.trim_end_matches(|c: char| c.is_ascii_digit());
-        let base = match base.strip_suffix('-') {
-            Some(base) if !base.is_empty() && !text.ends_with('-') => base,
-            _ => text,
+        let alone = |range: &&Range| {
+            !(0..uses.len()).any(|i| i != index && same(i) && is_within(**range, &uses[i]))
         };
-        let mut number = 2;
-        while taken.contains(&format!("{base}-{number}")) {
-            number += 1;
+        let widest = around.iter().rfind(alone);
+        let names = HashMap::from([(it.text.as_str(), next_name(&it.text, &mut taken))]);
+        let follows = |i: usize| {
+            i == index || (!uses[i].defines && widest.is_some_and(|r| is_within(*r, &uses[i])))
+        };
+        for i in (0..uses.len()).filter(|i| follows(*i)) {
+            if let Some(change) = renamed(&uses[i], &names)
+                && !changes.iter().any(|c: &Change| c.range == change.range)
+            {
+                changes.push(change);
+            }
         }
-        let name = format!("{base}-{number}");
-        taken.insert(name.clone());
-        names.insert(text, name);
     }
-    let renamed = inside().map(|u| {
-        let ids = u
-            .text
-            .split(' ')
-            .map(|id| names.get(id).map_or(id, String::as_str));
-        (u, ids.collect::<Vec<_>>().join(" "))
-    });
-    renamed
-        .filter(|(u, text)| u.text != *text)
-        .map(|(u, text)| Change {
-            range: u.range,
-            text,
-        })
-        .collect()
+    changes
 }
 
 /// IDs that more than one element has at the same time.

@@ -28,7 +28,7 @@ fn edits_with_a_catalog_supplied_at_runtime() {
         scope: None,
     };
     let (output, _) = engine
-        .apply_batch(source, &[set.into(), insert.into()])
+        .apply_batch(source, "", &[set.into(), insert.into()])
         .expect("both edits apply");
     assert_eq!(
         output,

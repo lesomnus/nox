@@ -26,6 +26,7 @@
       "nox-source": "./src/theme/tokens.css",
       "default": "./dist/style.css"
     },
+    "./catalog.json": "./dist/catalog.json",
     "./terminal": {
       "nox-source": {
         "types": "./src/terminal/index.ts",

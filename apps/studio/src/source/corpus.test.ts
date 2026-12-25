@@ -2,7 +2,12 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { format } from "prettier";
 import { afterAll, describe, expect, it } from "vitest";
 import type { WireModel } from "../../../../tooling/catalog";
-import { applyBatch, applyCommand, type SourceCommand } from "./commands";
+import {
+  applyBatch,
+  applyCommand,
+  type SourceCommand,
+  type SourceOptions,
+} from "./commands";
 import { EditError } from "./error";
 import { inspect } from "./tsx";
 
@@ -10,6 +15,8 @@ import { inspect } from "./tsx";
 type Case = {
   name: string;
   source: string;
+  /** The settings of the app, besides the file. */
+  options?: SourceOptions;
   command?: SourceCommand;
   commands?: SourceCommand[];
   expect?: unknown;
@@ -36,19 +43,21 @@ const summary = ({ layers, problems, empty }: WireModel) => ({
 });
 
 function run(c: Case) {
-  const { command, commands, source } = c;
+  const { command, commands, source, options } = c;
   if (command)
     return {
-      expect: outcome(() => ({ output: applyCommand(source, command) })),
+      expect: outcome(() => ({
+        output: applyCommand(source, command, options),
+      })),
     };
   if (commands)
     return {
       expect: outcome(() => {
-        const { source: output, nodes } = applyBatch(source, commands);
+        const { source: output, nodes } = applyBatch(source, commands, options);
         return { output, nodes };
       }),
     };
-  const file = inspect(source);
+  const file = inspect(source, options?.file, options);
   return "expectModel" in c
     ? { expectModel: summary(file.wire) }
     : { expectPreview: file.preview() };

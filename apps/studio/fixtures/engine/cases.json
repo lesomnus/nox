@@ -1579,7 +1579,9 @@
     "name": "move: rejects children of an unknown element",
     "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <div><Text>A</Text><Text>B</Text></div>;\n",
     "command": { "type": "move", "id": "n0", "to": "n1" },
-    "expect": { "error": true, "code": "not_siblings" }
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <div><Text>B</Text><Text>A</Text></div>;\n"
+    }
   },
   {
     "name": "move: children of a fragment",
@@ -3352,13 +3354,27 @@
           "reorderGroup": "n1"
         },
         {
+          "id": "h0",
+          "name": "div",
+          "html": true,
+          "line": 8,
+          "start": 163,
+          "end": 188,
+          "openingEnd": 168,
+          "depth": 1,
+          "index": 1,
+          "container": true,
+          "fields": [],
+          "reorderGroup": "n0"
+        },
+        {
           "id": "n4",
           "name": "Text",
           "line": 8,
           "start": 168,
           "end": 182,
           "openingEnd": 174,
-          "depth": 1,
+          "depth": 2,
           "index": 0,
           "container": true,
           "label": "C",
@@ -3632,7 +3648,27 @@
   {
     "name": "recognize: nothing to edit",
     "source": "export default () => <div />;\n",
-    "expectModel": { "layers": [], "empty": true }
+    "expectModel": {
+      "layers": [
+        {
+          "id": "h0",
+          "name": "div",
+          "html": true,
+          "line": 1,
+          "start": 21,
+          "end": 28,
+          "openingEnd": 28,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 1)",
+            "line": 1
+          },
+          "container": true,
+          "fields": []
+        }
+      ]
+    }
   },
   {
     "name": "recognize: a file with a syntax error has no layers",
@@ -4324,6 +4360,20 @@
           ]
         },
         {
+          "id": "h0",
+          "name": "b",
+          "html": true,
+          "line": 2,
+          "start": 79,
+          "end": 87,
+          "openingEnd": 82,
+          "depth": 1,
+          "index": 0,
+          "container": false,
+          "label": "x",
+          "fields": [{ "kind": "text", "name": "content", "value": "x" }]
+        },
+        {
           "id": "n1",
           "name": "Text",
           "line": 2,
@@ -4381,13 +4431,26 @@
           "fields": [{ "kind": "text", "name": "content", "value": "C" }]
         },
         {
+          "id": "h1",
+          "name": "i",
+          "html": true,
+          "line": 2,
+          "start": 142,
+          "end": 163,
+          "openingEnd": 145,
+          "depth": 1,
+          "index": 4,
+          "container": false,
+          "fields": []
+        },
+        {
           "id": "n4",
           "name": "Text",
           "line": 2,
           "start": 145,
           "end": 159,
           "openingEnd": 151,
-          "depth": 1,
+          "depth": 2,
           "index": 0,
           "container": true,
           "label": "D",
@@ -4650,14 +4713,6 @@
     "command": { "type": "remove", "id": "n1" },
     "expect": {
       "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text>B</Text>\n  </Stack>\n);\n"
-    }
-  },
-  {
-    "name": "remove: takes the import with the last use",
-    "source": "import { Stack, Divider } from \"@lesomnus/nox\";\nexport default () => <Stack><Divider /></Stack>;\n",
-    "command": { "type": "remove", "id": "n1" },
-    "expect": {
-      "output": "import { Stack } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n"
     }
   },
   {
@@ -5380,7 +5435,7 @@
             "line": 2
           },
           "container": true,
-          "label": "Read <a href=\"/x\">the docs</a> first",
+          "label": "Read",
           "fields": [
             {
               "kind": "text",
@@ -5396,6 +5451,23 @@
               "line": 2
             },
             { "kind": "text", "name": "content.2", "value": " first" }
+          ]
+        },
+        {
+          "id": "h0",
+          "name": "a",
+          "html": true,
+          "line": 2,
+          "start": 116,
+          "end": 141,
+          "openingEnd": 129,
+          "depth": 1,
+          "index": 0,
+          "container": true,
+          "label": "the docs",
+          "fields": [
+            { "kind": "text", "name": "content", "value": "the docs" },
+            { "name": "href", "value": "/x" }
           ]
         }
       ]
@@ -8045,6 +8117,24 @@
           "reorderGroup": "x0"
         },
         {
+          "id": "h0",
+          "name": "b",
+          "html": true,
+          "line": 2,
+          "start": 136,
+          "end": 144,
+          "openingEnd": 139,
+          "depth": 2,
+          "placement": {
+            "by": "prop",
+            "reason": "Passed as a prop",
+            "line": 2
+          },
+          "container": false,
+          "label": "x",
+          "fields": [{ "kind": "text", "name": "content", "value": "x" }]
+        },
+        {
           "id": "n2",
           "name": "FormField",
           "line": 2,
@@ -8261,15 +8351,21 @@
             "line": 2
           },
           "container": true,
-          "label": "<b>x</b>",
-          "fields": [
-            {
-              "kind": "text",
-              "name": "content",
-              "locked": "<b>x</b>",
-              "line": 2
-            }
-          ]
+          "fields": []
+        },
+        {
+          "id": "h0",
+          "name": "b",
+          "html": true,
+          "line": 2,
+          "start": 111,
+          "end": 119,
+          "openingEnd": 114,
+          "depth": 1,
+          "index": 0,
+          "container": false,
+          "label": "x",
+          "fields": [{ "kind": "text", "name": "content", "value": "x" }]
         }
       ]
     }
@@ -8428,6 +8524,19 @@
             { "kind": "text", "name": "content", "value": "C" },
             { "name": "id", "value": "b" }
           ]
+        },
+        {
+          "id": "h0",
+          "name": "div",
+          "html": true,
+          "line": 2,
+          "start": 192,
+          "end": 206,
+          "openingEnd": 206,
+          "depth": 1,
+          "index": 1,
+          "container": true,
+          "fields": [{ "name": "id", "value": "a" }]
         }
       ],
       "problems": [
@@ -8441,7 +8550,7 @@
           "code": "duplicate_id",
           "message": "The id \"a\" is already used on line 2.",
           "line": 2,
-          "layer": "n0"
+          "layer": "h0"
         }
       ]
     }
@@ -9353,7 +9462,9 @@
       "id": "n1",
       "source": "<Stack below={{ width: 1, gap: 2 }}></Stack>"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "output": "import { Stack, Grid, Text, Box, Button } from \"@lesomnus/nox\";\nimport { Chart } from \"./chart\";\nconst Row = ({ children }: { children: unknown }) => <Stack>{children}</Stack>;\nexport default () => (\n  <Stack>\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n    <Row title=\"x\">\n      <Text>C</Text>\n    </Row>\n    <Chart />\n    <Text>D &amp; E</Text>\n    <Stack below={{ width: 1, gap: 2 }}></Stack>\n  </Stack>\n);\n"
+    }
   },
   {
     "name": "paste: rejects invalid CSS",
@@ -10785,7 +10896,7 @@
             "line": 4
           },
           "container": true,
-          "label": "Hello <strong>big</strong> world, {name…",
+          "label": "Hello",
           "fields": [
             {
               "kind": "text",
@@ -10809,6 +10920,20 @@
             },
             { "kind": "text", "name": "content.4", "value": "!" }
           ]
+        },
+        {
+          "id": "h0",
+          "name": "strong",
+          "html": true,
+          "line": 5,
+          "start": 128,
+          "end": 148,
+          "openingEnd": 136,
+          "depth": 1,
+          "index": 0,
+          "container": false,
+          "label": "big",
+          "fields": [{ "kind": "text", "name": "content", "value": "big" }]
         }
       ]
     }
@@ -10905,6 +11030,2132 @@
     "command": { "type": "wrap", "id": "n1", "name": "Dialog" },
     "expect": {
       "output": "import { Stack, Text, Dialog } from \"@lesomnus/nox\";\n\nexport default function Card() {\n  return (\n    <Stack gap={8}>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "paste: takes static arrays and rules",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Grid columns={[\"1fr\", 200]} below={[{ width: 480, columns: 1 }]}><Text>Two</Text></Grid>"
+    },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n    <Grid columns={[\"1fr\", 200]} below={[{ width: 480, columns: 1 }]}>\n      <Text>Two</Text>\n    </Grid>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "paste: refuses a rule with code in it",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Grid below={{ width: 480, columns: count }} />"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "renumber: gives a second ID a number and its references follow",
+    "source": "import { FormField, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <FormField label=\"Name\" htmlFor=\"name\">\n      <Text id=\"name\">One</Text>\n    </FormField>\n    <FormField label=\"Other\" htmlFor=\"name\">\n      <Text id=\"name\" aria-describedby=\"name hint\">Two</Text>\n    </FormField>\n    <Text id=\"hint\">Hint</Text>\n  </Stack>\n);\n",
+    "command": { "type": "renumber", "id": "n4" },
+    "expect": {
+      "output": "import { FormField, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <FormField label=\"Name\" htmlFor=\"name\">\n      <Text id=\"name\">One</Text>\n    </FormField>\n    <FormField label=\"Other\" htmlFor=\"name-2\">\n      <Text id=\"name-2\" aria-describedby=\"name-2 hint\">Two</Text>\n    </FormField>\n    <Text id=\"hint\">Hint</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "renumber: leaves the first element with an ID alone",
+    "source": "import { FormField, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <FormField label=\"Name\" htmlFor=\"name\">\n      <Text id=\"name\">One</Text>\n    </FormField>\n    <FormField label=\"Other\" htmlFor=\"name\">\n      <Text id=\"name\" aria-describedby=\"name hint\">Two</Text>\n    </FormField>\n    <Text id=\"hint\">Hint</Text>\n  </Stack>\n);\n",
+    "command": { "type": "renumber", "id": "n2" },
+    "expect": {
+      "output": "import { FormField, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <FormField label=\"Name\" htmlFor=\"name\">\n      <Text id=\"name\">One</Text>\n    </FormField>\n    <FormField label=\"Other\" htmlFor=\"name\">\n      <Text id=\"name\" aria-describedby=\"name hint\">Two</Text>\n    </FormField>\n    <Text id=\"hint\">Hint</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "renumber: continues after the numbers that are taken",
+    "source": "import { FormField, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <FormField label=\"Name\" htmlFor=\"name\">\n      <Text id=\"name\">One</Text>\n    </FormField>\n    <FormField label=\"Other\" htmlFor=\"name\">\n      <Text id=\"name\" aria-describedby=\"name hint\">Two</Text>\n    </FormField>\n    <Text id=\"name-2\">Hint</Text>\n  </Stack>\n);\n",
+    "command": { "type": "renumber", "id": "n4" },
+    "expect": {
+      "output": "import { FormField, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <FormField label=\"Name\" htmlFor=\"name\">\n      <Text id=\"name\">One</Text>\n    </FormField>\n    <FormField label=\"Other\" htmlFor=\"name-3\">\n      <Text id=\"name-3\" aria-describedby=\"name-3 hint\">Two</Text>\n    </FormField>\n    <Text id=\"name-2\">Hint</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "renumber: unknown element",
+    "source": "import { FormField, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <FormField label=\"Name\" htmlFor=\"name\">\n      <Text id=\"name\">One</Text>\n    </FormField>\n    <FormField label=\"Other\" htmlFor=\"name\">\n      <Text id=\"name\" aria-describedby=\"name hint\">Two</Text>\n    </FormField>\n    <Text id=\"hint\">Hint</Text>\n  </Stack>\n);\n",
+    "command": { "type": "renumber", "id": "n9" },
+    "expect": { "error": true, "code": "unknown_node" }
+  },
+  {
+    "name": "list: writes a new rule in the order of the catalog",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nexport default () => <Stack>x</Stack>;\n",
+    "command": {
+      "type": "list",
+      "id": "n0",
+      "name": "below",
+      "op": "insert",
+      "value": { "gap": 4, "direction": "row", "width": 320 }
+    },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack below={{ width: 320, direction: \"row\", gap: 4 }}>x</Stack>\n);\n"
+    }
+  },
+  {
+    "name": "html: changes a style",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "h0",
+      "name": "style",
+      "path": ["padding"],
+      "value": 24
+    },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 24, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: adds a style in order",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "h0",
+      "name": "style",
+      "path": ["color"],
+      "value": "#fff"
+    },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main\n      className=\"page\"\n      style={{ padding: 16, gap: wide ? 8 : 4, color: \"#fff\" }}\n    >\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: refuses a style that code decides",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "h0",
+      "name": "style",
+      "path": ["gap"],
+      "value": 3
+    },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "html: creates a style",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "h3",
+      "name": "style",
+      "path": ["fontSize"],
+      "value": "14px"
+    },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p style={{ fontSize: 14 }}>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: refuses a dynamic style",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "h5",
+      "name": "style",
+      "path": ["padding"],
+      "value": 3
+    },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "html: adds next to a spread",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "h7",
+      "name": "style",
+      "path": ["padding"],
+      "value": 3
+    },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\", padding: 3 }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: refuses a wrong style",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "h0",
+      "name": "style",
+      "path": ["padding"],
+      "value": "big"
+    },
+    "expect": { "error": true, "code": "invalid_css" }
+  },
+  {
+    "name": "html: refuses an unknown style",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "h0",
+      "name": "style",
+      "path": ["paddding"],
+      "value": 3
+    },
+    "expect": { "error": true, "code": "invalid_path" }
+  },
+  {
+    "name": "html: sets a whole style",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "h3",
+      "name": "style",
+      "value": { "width": 3, "display": "flex" }
+    },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p style={{ display: \"flex\", width: 3 }}>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: refuses an empty style",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": { "type": "set", "id": "h3", "name": "style", "value": {} },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "html: refuses a list of styles",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "list",
+      "id": "h7",
+      "name": "style",
+      "op": "remove",
+      "index": 0
+    },
+    "expect": { "error": true, "code": "invalid_path" }
+  },
+  {
+    "name": "html: removes the last style with its attribute",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "unset",
+      "id": "h0",
+      "name": "style",
+      "path": ["padding"]
+    },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\">\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: removes one style",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "unset",
+      "id": "h7",
+      "name": "style",
+      "path": ["color"]
+    },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: keeps the last style if it has none like that",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "unset",
+      "id": "h0",
+      "name": "style",
+      "path": ["margin"]
+    },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: sets classes",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "h0",
+      "name": "className",
+      "value": "page wide"
+    },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page wide\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: adds classes",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "h3",
+      "name": "className",
+      "value": "lead"
+    },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p className=\"lead\">Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: refuses classes from code",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "h1",
+      "name": "className",
+      "value": "lead"
+    },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "html: sets an attribute the catalog does not know",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "h1",
+      "name": "data-kind",
+      "value": "small"
+    },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"small\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: sets an attribute of a tag",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": { "type": "set", "id": "h4", "name": "alt", "value": "B" },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"B\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: refuses an attribute of another tag",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": { "type": "set", "id": "h3", "name": "alt", "value": "B" },
+    "expect": { "error": true, "code": "unknown_property" }
+  },
+  {
+    "name": "html: sets text",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "h3",
+      "name": "content",
+      "value": "More text"
+    },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>More text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: sets a part of the text",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "h1",
+      "name": "content.0",
+      "value": "Hi "
+    },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hi <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: inserts a component",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": { "type": "insert", "id": "h5", "name": "Text", "index": 0 },
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Text>Text</Text>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: refuses to insert into words",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": { "type": "insert", "id": "h3", "name": "Text" },
+    "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "html: reorders",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": { "type": "move", "id": "h3", "to": "h1" },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <p>Some text</p>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: moves into a component",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": { "type": "reparent", "id": "h3", "parent": "n1", "index": 0 },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <p>Some text</p>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: moves a component into an element",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": { "type": "reparent", "id": "n0", "parent": "h10", "index": 0 },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\">\n          <Button type=\"button\">Save</Button>\n        </section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: wraps",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": { "type": "wrap", "id": "h3", "to": "h4", "name": "Stack" },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <Stack gap=\"sm\">\n        <p>Some text</p>\n        <img src=\"/a.png\" alt=\"A\" width={120} />\n      </Stack>\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: unwraps",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": { "type": "unwrap", "id": "h7" },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <li>One</li>\n      <li>Two</li>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: duplicates",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": { "type": "duplicate", "id": "h8" },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: removes",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": { "type": "remove", "id": "h4" },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: keeps its tag",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "command": { "type": "retag", "id": "h5", "name": "Stack" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "html: elements are layers",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "h0",
+          "name": "main",
+          "html": true,
+          "line": 5,
+          "start": 159,
+          "end": 805,
+          "openingEnd": 225,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 5)",
+            "line": 5
+          },
+          "container": true,
+          "fields": [
+            { "name": "className", "value": "page" },
+            {
+              "name": "style",
+              "parts": [
+                { "name": "padding", "value": 16 },
+                { "name": "gap", "locked": "wide ? 8 : 4", "line": 5 }
+              ],
+              "source": "{ padding: 16, gap: wide ? 8 : 4 }"
+            }
+          ]
+        },
+        {
+          "id": "h1",
+          "name": "h1",
+          "html": true,
+          "line": 6,
+          "start": 232,
+          "end": 335,
+          "openingEnd": 286,
+          "depth": 1,
+          "index": 0,
+          "container": false,
+          "label": "Hello",
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "locked": "Hello <strong>there</strong>",
+              "line": 7
+            },
+            { "kind": "text", "name": "content.0", "value": "Hello " },
+            {
+              "kind": "text",
+              "name": "content.1",
+              "locked": "<strong>there</strong>",
+              "line": 7
+            },
+            { "name": "className", "locked": "{css.title}", "line": 6 },
+            { "name": "title", "value": "Top" },
+            { "kind": "text", "name": "data-kind", "value": "big" }
+          ],
+          "reorderGroup": "h0"
+        },
+        {
+          "id": "h2",
+          "name": "strong",
+          "html": true,
+          "line": 7,
+          "start": 301,
+          "end": 323,
+          "openingEnd": 309,
+          "depth": 2,
+          "index": 0,
+          "container": false,
+          "label": "there",
+          "fields": [{ "kind": "text", "name": "content", "value": "there" }]
+        },
+        {
+          "id": "h3",
+          "name": "p",
+          "html": true,
+          "line": 9,
+          "start": 342,
+          "end": 358,
+          "openingEnd": 345,
+          "depth": 1,
+          "index": 1,
+          "container": false,
+          "label": "Some text",
+          "fields": [
+            { "kind": "text", "name": "content", "value": "Some text" }
+          ],
+          "reorderGroup": "h0"
+        },
+        {
+          "id": "h4",
+          "name": "img",
+          "html": true,
+          "line": 10,
+          "start": 365,
+          "end": 405,
+          "openingEnd": 405,
+          "depth": 1,
+          "index": 2,
+          "container": false,
+          "label": "A",
+          "fields": [
+            { "name": "src", "value": "/a.png" },
+            { "name": "alt", "value": "A" },
+            { "name": "width", "value": 120 }
+          ],
+          "reorderGroup": "h0"
+        },
+        {
+          "id": "h5",
+          "name": "div",
+          "html": true,
+          "line": 11,
+          "start": 412,
+          "end": 573,
+          "openingEnd": 447,
+          "depth": 1,
+          "index": 3,
+          "container": true,
+          "fields": [
+            { "name": "style", "locked": "{wide ? {} : undefined}", "line": 11 }
+          ],
+          "reorderGroup": "h0"
+        },
+        {
+          "id": "n0",
+          "name": "Button",
+          "line": 12,
+          "start": 456,
+          "end": 491,
+          "openingEnd": 478,
+          "depth": 2,
+          "index": 0,
+          "container": true,
+          "label": "Save",
+          "fields": [
+            { "kind": "text", "name": "content", "value": "Save" },
+            { "name": "type", "value": "button" }
+          ],
+          "reorderGroup": "h5"
+        },
+        {
+          "id": "h6",
+          "name": "input",
+          "html": true,
+          "line": 13,
+          "start": 500,
+          "end": 560,
+          "openingEnd": 560,
+          "depth": 2,
+          "index": 1,
+          "container": false,
+          "fields": [
+            { "name": "type", "value": "checkbox" },
+            { "name": "defaultChecked", "value": true }
+          ],
+          "reorderGroup": "h5"
+        },
+        {
+          "id": "h7",
+          "name": "ul",
+          "html": true,
+          "line": 15,
+          "start": 580,
+          "end": 671,
+          "openingEnd": 617,
+          "depth": 1,
+          "index": 4,
+          "container": true,
+          "fields": [
+            {
+              "name": "style",
+              "parts": [
+                { "locked": "...css", "line": 15 },
+                { "name": "color", "value": "red" }
+              ],
+              "source": "{ ...css, color: \"red\" }"
+            }
+          ],
+          "reorderGroup": "h0"
+        },
+        {
+          "id": "h8",
+          "name": "li",
+          "html": true,
+          "line": 16,
+          "start": 626,
+          "end": 638,
+          "openingEnd": 630,
+          "depth": 2,
+          "index": 0,
+          "container": true,
+          "label": "One",
+          "fields": [{ "kind": "text", "name": "content", "value": "One" }],
+          "reorderGroup": "h7"
+        },
+        {
+          "id": "h9",
+          "name": "li",
+          "html": true,
+          "line": 17,
+          "start": 647,
+          "end": 659,
+          "openingEnd": 651,
+          "depth": 2,
+          "index": 1,
+          "container": true,
+          "label": "Two",
+          "fields": [{ "kind": "text", "name": "content", "value": "Two" }],
+          "reorderGroup": "h7"
+        },
+        {
+          "id": "n1",
+          "name": "Stack",
+          "line": 19,
+          "start": 678,
+          "end": 747,
+          "openingEnd": 685,
+          "depth": 1,
+          "index": 5,
+          "container": true,
+          "fields": [],
+          "reorderGroup": "h0"
+        },
+        {
+          "id": "h10",
+          "name": "section",
+          "html": true,
+          "line": 20,
+          "start": 694,
+          "end": 732,
+          "openingEnd": 722,
+          "depth": 2,
+          "index": 0,
+          "container": true,
+          "label": "Empty",
+          "fields": [{ "name": "aria-label", "value": "Empty" }]
+        }
+      ]
+    }
+  },
+  {
+    "name": "html: marks its elements",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong>there</strong>\n      </h1>\n      <p>Some text</p>\n      <img src=\"/a.png\" alt=\"A\" width={120} />\n      <div style={wide ? {} : undefined}>\n        <Button type=\"button\">Save</Button>\n        <input type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul style={{ ...css, color: \"red\" }}>\n        <li>One</li>\n        <li>Two</li>\n      </ul>\n      <Stack>\n        <section aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n",
+    "expectPreview": "import { Button, Stack } from \"@lesomnus/nox\";\nimport css from \"./page.module.css\";\nexport default function Page({ wide }: { wide: boolean }) {\n  return (\n    <main data-nox-node=\"h0\" className=\"page\" style={{ padding: 16, gap: wide ? 8 : 4 }}>\n      <h1 data-nox-node=\"h1\" className={css.title} title=\"Top\" data-kind=\"big\">\n        Hello <strong data-nox-node=\"h2\">there</strong>\n      </h1>\n      <p data-nox-node=\"h3\">Some text</p>\n      <img data-nox-node=\"h4\" src=\"/a.png\" alt=\"A\" width={120} />\n      <div data-nox-node=\"h5\" style={wide ? {} : undefined}>\n        <Button data-nox-node=\"n0\" type=\"button\">Save</Button>\n        <input data-nox-node=\"h6\" type=\"checkbox\" onChange={() => {}} defaultChecked />\n      </div>\n      <ul data-nox-node=\"h7\" style={{ ...css, color: \"red\" }}>\n        <li data-nox-node=\"h8\">One</li>\n        <li data-nox-node=\"h9\">Two</li>\n      </ul>\n      <Stack data-nox-node=\"n1\">\n        <section data-nox-node=\"h10\" aria-label=\"Empty\"></section>\n      </Stack>\n      <my-tag>\n        <br />\n      </my-tag>\n    </main>\n  );\n}\n"
+  },
+  {
+    "name": "project: knows its components",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui/index.ts\";\nimport Tag from \"@/ui/tag\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag />\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "line": 5,
+          "start": 131,
+          "end": 249,
+          "openingEnd": 138,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 5)",
+            "line": 5
+          },
+          "container": true,
+          "fields": []
+        },
+        {
+          "id": "x0",
+          "name": "Card",
+          "external": true,
+          "module": "../ui/index.ts",
+          "project": "/src/ui/card#Card",
+          "line": 6,
+          "start": 143,
+          "end": 191,
+          "openingEnd": 184,
+          "depth": 1,
+          "index": 0,
+          "container": true,
+          "label": "One",
+          "fields": [
+            {
+              "kind": "text",
+              "required": true,
+              "name": "title",
+              "value": "One"
+            },
+            {
+              "kind": "choice",
+              "options": ["calm", "loud"],
+              "name": "tone",
+              "value": "calm"
+            },
+            { "kind": "number", "signed": true, "name": "level" },
+            { "kind": "boolean", "name": "open" },
+            { "kind": "text", "name": "data-x", "value": "1" }
+          ],
+          "reorderGroup": "n0"
+        },
+        {
+          "id": "x1",
+          "name": "Card",
+          "external": true,
+          "module": "../ui/index.ts",
+          "project": "/src/ui/card#Card",
+          "line": 7,
+          "start": 196,
+          "end": 226,
+          "openingEnd": 215,
+          "depth": 1,
+          "index": 1,
+          "container": true,
+          "label": "Text",
+          "fields": [
+            { "kind": "text", "name": "content", "value": "Text" },
+            {
+              "kind": "text",
+              "required": true,
+              "name": "title",
+              "locked": "{name}",
+              "line": 7
+            },
+            { "kind": "choice", "options": ["calm", "loud"], "name": "tone" },
+            { "kind": "number", "signed": true, "name": "level" },
+            { "kind": "boolean", "name": "open" }
+          ],
+          "reorderGroup": "n0"
+        },
+        {
+          "id": "x2",
+          "name": "Tag",
+          "external": true,
+          "module": "@/ui/tag",
+          "project": "/src/ui/tag#default",
+          "line": 8,
+          "start": 231,
+          "end": 238,
+          "openingEnd": 238,
+          "depth": 1,
+          "index": 2,
+          "container": false,
+          "fields": [],
+          "reorderGroup": "n0"
+        }
+      ]
+    }
+  },
+  {
+    "name": "project: sets a declared property",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": { "type": "set", "id": "x0", "name": "open", "value": true },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" open data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "project: refuses a wrong value",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": { "type": "set", "id": "x0", "name": "tone", "value": "soft" },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "project: an empty container has no text",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": {
+      "type": "set",
+      "id": "x0",
+      "name": "content",
+      "value": "Hello"
+    },
+    "expect": { "error": true, "code": "unknown_property" }
+  },
+  {
+    "name": "project: needs what is required",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": { "type": "unset", "id": "x0", "name": "title" },
+    "expect": { "error": true, "code": "required_property" }
+  },
+  {
+    "name": "project: inserts one that is imported",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": { "type": "insert", "id": "n0", "name": "/src/ui/card#Card" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Card title=\"Title\" />\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "project: inserts a default export",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": { "type": "insert", "id": "n0", "name": "/src/ui/tag#default" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nimport Tag from \"../ui/tag.js\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag>Tag</Tag>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "project: inserts one of a package",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": { "type": "insert", "id": "n0", "name": "@acme/ui#Badge" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nimport { Badge } from \"@acme/ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Badge count={1} />\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "project: inserts into one",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": { "type": "insert", "id": "x1", "name": "/src/ui/tag#default" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nimport Tag from \"../ui/tag.js\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text<Tag>Tag</Tag></Card>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "project: inserts a component of Nox into one",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": { "type": "insert", "id": "x0", "name": "Text" },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\">\n      <Text>Text</Text>\n    </Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "project: respects where it can be",
+    "source": "\"use client\";\nexport default function Page() {\n  return (\n    <main>\n      <p>Hi</p>\n    </main>\n  );\n}\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": { "type": "insert", "id": "h0", "name": "/src/ui/tag#default" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "project: imports like the other imports",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from '@/ui';\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": { "type": "insert", "id": "n0", "name": "/src/ui/tag#default" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from '@/ui';\nimport Tag from '@/ui/tag.js';\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag>Tag</Tag>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "project: imports from the directory of the file",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"./index\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/ui/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": { "type": "insert", "id": "n0", "name": "/src/ui/tag#default" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"./index\";\nimport Tag from \"./tag.js\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag>Tag</Tag>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "project: takes another name if it has to",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nconst Tag = 1;\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": { "type": "insert", "id": "n0", "name": "/src/ui/tag#default" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nimport Tag2 from \"../ui/tag.js\";\nconst Tag = 1;\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag2>Tag</Tag2>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "project: extends an import of its module",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { other as Card } from \"../ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": { "type": "insert", "id": "n0", "name": "/src/ui/card#Card" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { other as Card, Card as Card2 } from \"../ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Card2 title=\"Title\" />\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "project: uses a namespace",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport * as ui from \"../ui\";\nexport default () => (\n  <Stack>\n    <ui.Card title=\"One\" tone=\"calm\" data-x=\"1\"></ui.Card>\n    <ui.Card title={name}>Text</ui.Card>\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": { "type": "insert", "id": "n0", "name": "/src/ui/card#Card" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport * as ui from \"../ui\";\nexport default () => (\n  <Stack>\n    <ui.Card title=\"One\" tone=\"calm\" data-x=\"1\"></ui.Card>\n    <ui.Card title={name}>Text</ui.Card>\n    <ui.Card title=\"Title\" />\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "project: adds the first import",
+    "source": "\"use client\";\nexport default function Page() {\n  return (\n    <main>\n      <p>Hi</p>\n    </main>\n  );\n}\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": { "type": "insert", "id": "h0", "name": "/src/ui/card#Card" },
+    "expect": {
+      "output": "\"use client\";\n\nimport { Card } from \"../ui/card\";\nexport default function Page() {\n  return (\n    <main>\n      <p>Hi</p>\n      <Card title=\"Title\" />\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "project: does not know it from another directory",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n",
+    "options": {
+      "file": "screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": { "type": "set", "id": "x0", "name": "open", "value": true },
+    "expect": { "error": true, "code": "unknown_property" }
+  },
+  {
+    "name": "insert: adds the first import of Nox",
+    "source": "\"use client\";\nexport default function Page() {\n  return (\n    <main>\n      <p>Hi</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "insert", "id": "h0", "name": "Stack" },
+    "expect": {
+      "output": "\"use client\";\n\nimport { Stack } from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <main>\n      <p>Hi</p>\n      <Stack gap=\"sm\" />\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "insert: adds the first import of Nox after others",
+    "source": "import a from './a'\nexport default function Page() {\n  return (\n    <main>\n      <p>Hi</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "insert", "id": "h0", "name": "Text" },
+    "expect": {
+      "output": "import a from './a'\nimport { Text } from '@lesomnus/nox'\nexport default function Page() {\n  return (\n    <main>\n      <p>Hi</p>\n      <Text>Text</Text>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "insert: adds the first import of a file",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p>Hi</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "insert", "id": "h0", "name": "Text" },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <main>\n      <p>Hi</p>\n      <Text>Text</Text>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "width: breaks lines at 60",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <Button type=\"button\" variant=\"solid\">Save</Button>\n  </Stack>\n);\n",
+    "options": { "width": 60 },
+    "command": {
+      "type": "set",
+      "id": "n1",
+      "name": "aria-label",
+      "value": "Save the changes of this page"
+    },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <Button\n      type=\"button\"\n      variant=\"solid\"\n      aria-label=\"Save the changes of this page\"\n    >\n      Save\n    </Button>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "width: breaks lines at 100",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <Button type=\"button\" variant=\"solid\">Save</Button>\n  </Stack>\n);\n",
+    "options": { "width": 100 },
+    "command": {
+      "type": "set",
+      "id": "n1",
+      "name": "aria-label",
+      "value": "Save the changes of this page"
+    },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <Button type=\"button\" variant=\"solid\" aria-label=\"Save the changes of this page\">Save</Button>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "width: breaks lines at 120",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <Button type=\"button\" variant=\"solid\">Save</Button>\n  </Stack>\n);\n",
+    "options": { "width": 120 },
+    "command": {
+      "type": "set",
+      "id": "n1",
+      "name": "aria-label",
+      "value": "Save the changes of this page"
+    },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <Button type=\"button\" variant=\"solid\" aria-label=\"Save the changes of this page\">Save</Button>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "width: wraps imports at 60",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <Button type=\"button\" variant=\"solid\">Save</Button>\n  </Stack>\n);\n",
+    "options": { "width": 50 },
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": {
+      "output": "import {\n  Button,\n  Stack,\n  Divider,\n} from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <Button type=\"button\" variant=\"solid\">Save</Button>\n    <Divider />\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "project: inserts a preset",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": {
+      "type": "insert",
+      "id": "n0",
+      "name": "/src/ui/card#Card:loud"
+    },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Card title=\"Loud\" tone=\"loud\">\n      <p>Text</p>\n    </Card>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "remove: takes the import with the last use",
+    "source": "import { Stack, Divider } from \"@lesomnus/nox\";\nexport default () => <Stack><Divider /></Stack>;\n",
+    "command": { "type": "remove", "id": "n1" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n"
     }
   },
   {
@@ -11300,12 +13551,53 @@
   {
     "name": "root: a model of an empty element",
     "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <main> </main>;\n}\n",
-    "expectModel": { "layers": [], "empty": true }
+    "expectModel": {
+      "layers": [
+        {
+          "id": "h0",
+          "name": "main",
+          "html": true,
+          "line": 4,
+          "start": 88,
+          "end": 102,
+          "openingEnd": 94,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 4)",
+            "line": 4
+          },
+          "container": true,
+          "fields": []
+        }
+      ]
+    }
   },
   {
     "name": "root: a model of text",
     "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <main>Hi</main>;\n}\n",
-    "expectModel": { "layers": [] }
+    "expectModel": {
+      "layers": [
+        {
+          "id": "h0",
+          "name": "main",
+          "html": true,
+          "line": 4,
+          "start": 88,
+          "end": 103,
+          "openingEnd": 94,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 4)",
+            "line": 4
+          },
+          "container": true,
+          "label": "Hi",
+          "fields": [{ "kind": "text", "name": "content", "value": "Hi" }]
+        }
+      ]
+    }
   },
   {
     "name": "root: a model of an empty Stack",

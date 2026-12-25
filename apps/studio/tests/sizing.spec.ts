@@ -84,15 +84,14 @@ test.describe("responsive rules", () => {
       'gap={16} below={{ width: 360, direction: "row", gap: "sm" }}',
     ),
   });
-  test("are summarized and link to the source", async ({ studio, page }) => {
+  test("have fields for everything they change", async ({ studio, page }) => {
     await studio.selectLayer(0);
-    const rules = studio.button("Responsive rules, line 6");
-    await expect(rules).toContainText("Below 360 px");
-    await expect(rules).toContainText("Direction row");
-    await rules.click();
+    await expect(studio.field("rule 1 width")).toHaveValue("360");
     await expect(
-      page.getByRole("region", { name: "Bottom panel" }),
-    ).toBeVisible();
+      page.getByRole("combobox", { name: "rule 1 direction", exact: true }),
+    ).toHaveText("row");
+    const gap = page.getByRole("combobox", { name: /^rule 1 gap/ });
+    await expect(gap).toContainText("sm");
   });
 });
 

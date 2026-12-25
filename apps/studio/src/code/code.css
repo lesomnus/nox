@@ -64,7 +64,7 @@
   flex-wrap: wrap;
   align-items: center;
 }
-.issues li > button:not(.issue-fix) {
+.issues li > button:first-child {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -80,7 +80,7 @@
   text-align: left;
   cursor: pointer;
 }
-.issues li > button:not(.issue-fix):hover {
+.issues li > button:first-child:hover {
   background: var(--ui-hover);
 }
 .issues .glyph {
@@ -145,4 +145,8 @@
   min-height: 24px;
   padding: 2px 10px;
   font-size: 11px;
+}
+.issues [data-notice] {
+  padding: 4px 8px;
+  font: 12px/18px var(--ui-font-sans);
 }

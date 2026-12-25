@@ -16,10 +16,13 @@ import {
 } from "./clipboard";
 import { boxes, canBecome, componentOf, fits, refusal } from "./nesting";
 import {
+  consented,
   duplicateLayers,
   getState,
   isLocked,
   isLoose,
+  isRemovable,
+  potentialLayers,
   layerById,
   removeLayers,
   retagLayers,
@@ -39,10 +42,15 @@ const chosen = (state: StudioState = getState()) =>
   outermost(state.model.layers, state.selection).flatMap(
     (id) => layerById(state, id) ?? [],
   );
+/** The same as they are after somebody agrees to change shared layers. The actions ask for it. */
+const possible = () => {
+  const ids = chosen().map((l) => l.id);
+  return potentialLayers().filter((l) => ids.includes(l.id));
+};
 
 /** Whether a new container can take the place of some layers and hold them. */
 export function canWrap(targets: readonly Layer[], name: string) {
-  const { layers } = getState().model;
+  const layers = potentialLayers();
   if (!targets.length) return false;
   const parent = parentOf(layers, targets[0].id);
   if (
@@ -68,7 +76,7 @@ export function canWrap(targets: readonly Layer[], name: string) {
 }
 /** Without a name, a Stack in the direction the layers have now. */
 export function wrapSelection(given?: string) {
-  const targets = chosen();
+  const targets = possible();
   const around = targets.length > 1 && nodeOf(targets[0].id)?.parent;
   const row = around && flowAxis(around) === "x";
   const name = given ?? (row ? "nox.preset.row" : "Stack");
@@ -80,7 +88,7 @@ export function wrapSelection(given?: string) {
 }
 /** Whether the children of a container can take its place. */
 export function canUnwrap(layer: Layer) {
-  const { layers } = getState().model;
+  const layers = potentialLayers();
   const parent = parentOf(layers, layer.id);
   const children = childrenOf(layers, layer.id);
   if (!layer.container || !children.length) return false;
@@ -90,7 +98,7 @@ export function canUnwrap(layer: Layer) {
     : children.length === 1;
 }
 export function unwrapSelection() {
-  const [layer, ...more] = chosen();
+  const [layer, ...more] = possible();
   if (layer && !more.length && canUnwrap(layer)) return unwrapLayer(layer.id);
 }
 /** Show a dialog, drawer or menu open while designing, and bring it into view. */
@@ -116,12 +124,13 @@ export function selectParent() {
 /** What can be done to the selection, for menus and the quick actions. */
 export function selectionActions(): ActionMenuGroup[] {
   const state = getState();
-  const { layers } = state.model;
-  const targets = chosen(state);
+  const layers = potentialLayers();
+  const targets = possible();
   // Somebody else has the file, so only what changes nothing is left.
   const locked = isLocked(state);
   const ids = targets.map((l) => l.id);
   const loose = !locked && targets.length > 0 && targets.every(isLoose);
+  const removable = !locked && targets.length > 0 && targets.every(isRemovable);
   const [layer] = targets;
   const single = targets.length === 1;
   const movable = (by: 1 | -1) =>
@@ -158,7 +167,7 @@ export function selectionActions(): ActionMenuGroup[] {
         {
           label: "Cut",
           shortcut: [mod, "X"],
-          disabled: !loose,
+          disabled: !removable,
           run: () => void writeClipboard(cutSelection()),
         },
         {
@@ -176,7 +185,7 @@ export function selectionActions(): ActionMenuGroup[] {
         {
           label: "Delete",
           shortcut: ["Del"],
-          disabled: !loose,
+          disabled: !removable,
           danger: true,
           run: () => void removeLayers(ids),
         },
@@ -205,13 +214,13 @@ export function selectionActions(): ActionMenuGroup[] {
           label: "Move up",
           shortcut: [mod, "["],
           disabled: !movable(-1),
-          run: () => shiftSelection(-1),
+          run: () => void consented(ids, true, () => shiftSelection(-1)),
         },
         {
           label: "Move down",
           shortcut: [mod, "]"],
           disabled: !movable(1),
-          run: () => shiftSelection(1),
+          run: () => void consented(ids, true, () => shiftSelection(1)),
         },
         {
           label: "Select parent",

@@ -109,7 +109,7 @@ Every command may have a `revision`, which has to be the one of the source befor
 | `add_import`          | `module`, `name`, `alias`?, `typeOnly`?               | Extends an import of the module or adds one after the last. `name` can be `default` or `*`, which need an `alias`. Does nothing if the name is there. |
 | `remove_import`       | `module`, `name`, `alias`?                            | Removes a name that nothing uses, and the declaration with its last name. That also ends the side effects of loading the module.                      |
 | `set_attribute`       | `id`, `name`, `code`                                  | Sets an attribute to an expression: `onClick={code}`.                                                                                                 |
-| `remove_attribute`    | `id`, `name`, `within`?                               | Removes an attribute, if the element has it. `within` is the tag of the only such element inside, which loses it instead.                             |
+| `remove_attribute`    | `id`, `name`                                          | Removes an attribute, if the element has it.                                                                                                          |
 | `connect_state`       | `id`, `name`, `init`, `value`, `event`, `sets`?       | Adds a state to the component around an element, and binds the attributes `value` and `event` to it. See below.                                       |
 | `connect_event`       | `id`, `event`, `state`?, `to`?, `href`?               | Makes an event change a state, or go to an address. Without `state` and `href` it does nothing any more. See below.                                   |
 | `insert_jsx`          | `id`, `index`?, `code`                                | Adds one element to the children of a node. `index` counts the children that are not blank text. The end is the default.                              |
@@ -226,6 +226,8 @@ The summary compares the source before the batch with the one after it, so it ho
 - `bytesChanged` sums the bytes removed and inserted by each command.
 
 Import attributes (`with { … }`) need the permission for the module, but show up only in `bytesChanged`.
+
+IDs in `nodes` are those of all layers: `n…` of Nox, `h…` of HTML and `x…` of other components.
 
 ## Error codes
 

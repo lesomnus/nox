@@ -250,7 +250,8 @@ export default function Plans() {
 }
 `,
   });
-  test("comes before texts that say the same", async ({ page }) => {
+  test("comes before texts that say the same", async ({ studio, page }) => {
+    await expect(studio.layers()).toHaveCount(5);
     const { input, options } = parts(page);
     await page.keyboard.press("Control+j");
     await input.pressSequentially("Like @Start");

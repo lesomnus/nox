@@ -57,6 +57,10 @@ const readable = (css: string) =>
 /** A theme color, or any CSS color. Theme colors follow light and dark. */
 export function ColorField({ layer, field }: FieldProps) {
   const { name, value } = field;
+  // An element of HTML does not know the colors of the theme.
+  const themed = "tokens" in field && !!field.tokens;
+  const isThemed = (text: Value | undefined) =>
+    themed && isToken(text, "color");
   const [open, setOpen] = useState(false);
   const { draft, typing, start, scrub, cancel, save } = useDraft(layer, name);
   const cancelled = useRef(false);
@@ -65,24 +69,23 @@ export function ColorField({ layer, field }: FieldProps) {
   const property = name === "border" ? "border" : "background";
   // A lone color is a border of its own, which the component draws.
   const written = (text: string) =>
-    property === "border" && /\s/.test(text) ? spelled(text) : text;
+    themed && property === "border" && /\s/.test(text) ? spelled(text) : text;
   const allowed = (typed: string) => {
     const text = written(typed);
     return (
-      valid(field, text) &&
-      (isToken(text, "color") || CSS.supports(property, text))
+      valid(field, text) && (isThemed(text) || CSS.supports(property, text))
     );
   };
+  const saved = String(value ?? "");
   const shown =
-    draft ??
-    (property === "border"
-      ? readable(String(value ?? ""))
-      : String(value ?? ""));
+    draft ?? (themed && property === "border" ? readable(saved) : saved);
   const sample = !allowed(shown)
     ? undefined
-    : property === "border" && !isToken(shown, "color")
+    : property === "border" && !isThemed(shown)
       ? resolveCss("border", written(shown))?.borderTopColor
-      : cssOf(shown, "color");
+      : themed
+        ? cssOf(shown, "color")
+        : shown;
   const picked = useRef<string>(undefined);
   const commit = () => {
     if (picked.current === undefined) return;
@@ -94,7 +97,7 @@ export function ColorField({ layer, field }: FieldProps) {
       <Row label={labelOf(name)} htmlFor={id} onReset={reset(layer, field)}>
         <div
           className="number color"
-          data-token={isToken(value, "color") && draft === undefined}
+          data-token={isThemed(value) && draft === undefined}
         >
           <button
             type="button"
@@ -148,7 +151,7 @@ export function ColorField({ layer, field }: FieldProps) {
               else {
                 if (text)
                   explain(
-                    `“${text.slice(0, 40)}” is not a theme color or a CSS ${property === "border" ? "border such as 1px solid line" : "color such as #1e90ff"}.`,
+                    `“${text.slice(0, 40)}” is not ${themed ? "a theme color or " : ""}a CSS ${property === "border" ? `border such as 1px solid ${themed ? "line" : "red"}` : "color such as #1e90ff"}.`,
                   );
                 cancel();
               }
@@ -159,24 +162,28 @@ export function ColorField({ layer, field }: FieldProps) {
       {reason}
       {open && (
         <div className="color-panel">
-          <div role="group" aria-label={`${name} theme colors`}>
-            {tokensOf("color").map((token) => (
-              <button
-                key={token}
-                type="button"
-                className="swatch"
-                data-nox-focus-ring=""
-                aria-label={`${name} ${token}`}
-                aria-pressed={value === token}
-                title={token}
-                onPointerEnter={() => previewProps(layer.id, { [name]: token })}
-                onPointerLeave={clearPreview}
-                onClick={() => void setProps(layer.id, { [name]: token })}
-              >
-                <i style={{ background: cssOf(token, "color") }} />
-              </button>
-            ))}
-          </div>
+          {themed && (
+            <div role="group" aria-label={`${name} theme colors`}>
+              {tokensOf("color").map((token) => (
+                <button
+                  key={token}
+                  type="button"
+                  className="swatch"
+                  data-nox-focus-ring=""
+                  aria-label={`${name} ${token}`}
+                  aria-pressed={value === token}
+                  title={token}
+                  onPointerEnter={() =>
+                    previewProps(layer.id, { [name]: token })
+                  }
+                  onPointerLeave={clearPreview}
+                  onClick={() => void setProps(layer.id, { [name]: token })}
+                >
+                  <i style={{ background: cssOf(token, "color") }} />
+                </button>
+              ))}
+            </div>
+          )}
           <div
             onPointerUp={commit}
             onKeyUp={commit}

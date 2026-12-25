@@ -94,6 +94,7 @@ test("a border takes the colors of the theme, and a number that is too large say
   page,
 }) => {
   await studio.selectLayer(5);
+  await page.getByRole("button", { name: /^More/ }).first().click();
   const border = page.getByRole("textbox", { name: "border" });
   await border.fill("2px dashed brand");
   await border.press("Enter");

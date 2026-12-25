@@ -729,23 +729,8 @@ impl<'a> File<'a> {
         })
     }
 
-    pub fn remove_attribute(&self, node: usize, name: &str, within: Option<&str>) -> Plan {
-        let mut element = self.element(node)?;
-        if let Some(tag) = within {
-            let outer = element.range;
-            let mut inside = self.syntax.elements.iter().filter(|e| {
-                let rest = &self.source[e.range.start + 1..e.name_end];
-                rest.trim() == tag && e.range != outer && encloses(outer, e.range)
-            });
-            element = match (inside.next(), inside.next()) {
-                (Some(only), None) => only,
-                _ => {
-                    return Err(CodeError::UnsupportedTarget(
-                        "There has to be exactly one such element inside.",
-                    ));
-                }
-            };
-        }
+    pub fn remove_attribute(&self, node: usize, name: &str) -> Plan {
+        let element = self.element(node)?;
         let mut start = element.name_end;
         for (key, range, _) in &element.attributes {
             if key.as_deref() == Some(name) {

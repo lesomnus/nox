@@ -44,8 +44,14 @@ export type Field = Details &
 
 /** Fields for controls the first inspector does not have. */
 export type RichField = Details &
-  (
-    | { kind: "color"; tokens: "color"; min?: undefined }
+  /** An element of HTML does not know the tokens. */
+  (| { kind: "color"; tokens?: "color"; min?: undefined }
+    | {
+        /** An object of CSS properties. */
+        kind: "style";
+        fields: Readonly<Record<string, Field | RichField>>;
+        min?: undefined;
+      }
     | {
         /** One rule or an array of `{ width, ...overrides }`. */
         kind: "breakpoints";

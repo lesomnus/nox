@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { expand, type Layer, type Model } from "../../../../tooling/catalog";
+import type { Layer, Model } from "../../../../tooling/catalog";
+import { readModel } from "./html";
 import { load, save } from "./persist";
 import { getSession, holderOf, useStudio } from "./store";
 import { subtreeEnd } from "./tree";
@@ -82,7 +83,7 @@ async function fetchBase() {
   const { client, document } = getSession();
   const read = await client.call("document.read", { document });
   const { revision, model, source } = read.document;
-  bases.set(revision, expand(model, source));
+  bases.set(revision, readModel(model, source));
 }
 
 /** What the open task of an AI session changed on the canvas so far. */

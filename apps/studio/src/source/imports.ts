@@ -64,11 +64,11 @@ function topOf(source: string) {
   }
 }
 
-/** An import of its own, for a file without one that could take the names. */
+/** An import of its own, for a file without one that could take the names. A text is the default. */
 export function createImport(
   ast: ts.SourceFile,
   module: string,
-  names: readonly string[],
+  names: readonly string[] | string,
   width: number,
 ): Change {
   const source = ast.text;
@@ -91,9 +91,9 @@ export function createImport(
     : /;[ \t]*\r?(\n|$)/.test(source);
   const line = (list: string) =>
     `import ${list} from ${quote}${module}${quote}${ends ? ";" : ""}`;
-  const short = line(joined(names));
+  const short = line(typeof names === "string" ? names : joined(names));
   const code =
-    columns(short) > width && names.length > 1
+    typeof names !== "string" && columns(short) > width && names.length > 1
       ? line(spread(source, names))
       : short;
   if (!above) {

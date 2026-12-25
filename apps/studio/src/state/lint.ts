@@ -2,10 +2,12 @@ import {
   infoOf,
   lintScreen,
   type Layer,
+  type NodeCommand,
   type ScreenNode,
 } from "../../../../tooling/catalog";
 import type { AnyCommand } from "../client";
-import { childrenOf } from "./tree";
+import { catalogName, isForeign } from "./nesting";
+import { childrenOf, subtreeEnd } from "./tree";
 import { addState, idleHandlers, needsState } from "./wiring";
 
 /** An edit that solves an issue. `lines` is code to look at before. */
@@ -76,7 +78,9 @@ function screenTree(source: string, layers: readonly Layer[]) {
       props[name] = field?.value ?? text ?? true;
     }
     const inner = layer.start + layer.opening.length;
-    const all = childrenOf(layers, layer.id);
+    const all = childrenOf(layers, layer.id).flatMap((l) =>
+      l.fragment ? childrenOf(layers, l.id) : [l],
+    );
     const children = all.filter((l) => l.start >= inner).map(build);
     const slots: Record<string, ScreenNode[]> = {};
     for (const child of all.filter((l) => l.start < inner)) {
@@ -94,13 +98,14 @@ function screenTree(source: string, layers: readonly Layer[]) {
     rest += source.slice(from, layer.end).replace(/<\/[^<]*$/, "");
     rest = rest.replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, "").trim();
     if (rest) {
-      const accepts = infoOf(layer.name)?.slots.children?.accepts;
+      const accepts = infoOf(catalogName(layer))?.slots.children?.accepts;
       if (accepts === "any" || accepts?.includes("text") || !/[{<]/.test(rest))
         children.push({ name: "text" });
       // An expression cannot be checked, but it does count as content.
       else props.children = rest;
     }
-    const node: ScreenNode = { name: layer.name, props, children, slots };
+    const name = catalogName(layer);
+    const node: ScreenNode = { name, props, children, slots };
     owner.set(node, layer);
     return node;
   }
@@ -160,57 +165,39 @@ function deadControls(source: string, layers: readonly Layer[]): Issue[] {
   });
 }
 
+const inputs = ["input", "textarea", "select"];
 /** Inputs that a screen reader calls something else than the label next to them. */
-function misnamedInputs(source: string, layers: readonly Layer[]): Issue[] {
+function misnamedInputs(layers: readonly Layer[]): Issue[] {
   return layers.flatMap((layer): Issue[] => {
-    const label = layer.fields.find((f) => f.name === "label");
-    if (layer.name !== "FormField" || typeof label?.value !== "string")
-      return [];
-    const inner = source.slice(layer.start + layer.opening.length, layer.end);
-    const found = [...inner.matchAll(/<(input|textarea|select)\b/g)];
+    const label = valueOf(layer, "label");
+    if (layer.name !== "FormField" || typeof label !== "string") return [];
+    const inside = layers.slice(
+      layers.indexOf(layer) + 1,
+      subtreeEnd(layers, layers.indexOf(layer)),
+    );
+    const found = inside.filter((l) => l.html && inputs.includes(l.name));
     if (found.length !== 1) return [];
-    const [{ 1: tag, index }] = found;
-    const spoken = attributesOf(inner.slice(index, openingEnd(inner, index)));
-    const text = spoken.find((a) => a.name === "aria-label")?.text;
-    const name = /^\{?\s*(["'])(.*)\1\s*\}?$/.exec(text ?? "")?.[2];
-    if (name === undefined || name === label.value) return [];
+    const [{ id, line }] = found;
+    const name = valueOf(found[0], "aria-label");
+    if (typeof name !== "string" || name === label) return [];
     return [
       {
-        layer: layer.id,
-        line: layer.line,
-        message: `The field “${label.value}” is announced as “${name}”.`,
+        layer: id,
+        line,
+        message: `The field “${label}” is announced as “${name}”.`,
         fix: {
           label: "Use the label",
-          summary: `Name the input after “${label.value}”`,
-          commands: [
-            {
-              type: "remove_attribute",
-              id: layer.id,
-              name: "aria-label",
-              within: tag,
-            },
-          ],
+          summary: `Name the input after “${label}”`,
+          commands: [{ type: "remove_attribute", id, name: "aria-label" }],
         },
       },
     ];
   });
 }
-/** Where the tag that starts at `start` ends. */
-function openingEnd(text: string, start: number) {
-  for (let i = start; i < text.length; i++) {
-    if (text[i] === "{") i = closing(text, i) - 1;
-    else if (text[i] === '"' || text[i] === "'") {
-      const end = text.indexOf(text[i], i + 1);
-      if (end < 0) break;
-      i = end;
-    } else if (text[i] === ">") return i + 1;
-  }
-  return text.length;
-}
 
-const pages = ["AppShell", "ListPage", "DetailPage", "PageToolbar"];
 const valueOf = (layer: Layer, name: string) =>
   layer.fields.find((f) => f.name === name)?.value;
+const pages = ["AppShell", "ListPage", "DetailPage", "PageToolbar"];
 /**
  * Pages without a first heading. Only a screen that looks like a page counts, with a title or a
  * layout for pages. A card can leave the heading to the page around it.
@@ -288,13 +275,16 @@ export function lintSource(source: string, layers: readonly Layer[]): Issue[] {
     lintScreen(root).flatMap(({ path, message }): Issue[] => {
       const node = find(root, path);
       const layer = node && owner.get(node);
-      return layer ? [{ layer: layer.id, line: layer.line, message }] : [];
+      // Nobody knows where a component of the app may be.
+      return layer && !isForeign(layer)
+        ? [{ layer: layer.id, line: layer.line, message }]
+        : [];
     }),
   );
   return [
     ...problems,
     ...deadControls(source, layers),
-    ...misnamedInputs(source, layers),
+    ...misnamedInputs(layers),
     ...missingHeading(source, layers),
     ...unusedImports(source),
   ];

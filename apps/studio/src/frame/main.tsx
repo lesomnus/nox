@@ -18,7 +18,7 @@ import {
   type RunningScreen,
   type ScreenHost,
 } from "../client/screen";
-import { loadSetup } from "../client/setup";
+import { giveProps, loadSetup } from "../client/setup";
 import { isInline } from "../state/nesting";
 import { followLayer } from "../state/tree";
 import { draw, tryOut, undraw } from "./draw";
@@ -33,6 +33,7 @@ const post = (message: FromFrame) =>
   parent.postMessage({ nox: message } satisfies Envelope<FromFrame>, "*");
 
 let state: FrameState | undefined;
+let given: FrameState["props"];
 let screen: RunningScreen;
 let rendered = false;
 /** React shows a version that `screen` does not name yet, so nothing measured now has a name. */
@@ -97,7 +98,18 @@ outlines.dataset.noxOverlay = "";
 /** An empty container without a size of its own cannot be seen, so give it one while designing. */
 function outline() {
   const containers = state?.design
-    ? screen.model.layers.filter((l) => l.container && !isInline(l))
+    ? screen.model.layers.filter(
+        // A style sheet decides about the size of an element with a class.
+        (l) =>
+          l.container &&
+          !isInline(l) &&
+          !(
+            l.html &&
+            l.fields.some(
+              (f) => f.name === "className" && (f.value || f.locked),
+            )
+          ),
+      )
     : [];
   const lacks = (layer: Layer, name: "width" | "height") => {
     const field = layer.fields.find((f) => f.name === name);
@@ -168,7 +180,7 @@ function watch() {
   const sizes = new ResizeObserver(touch);
   const observe = () => {
     sizes.observe(body);
-    for (const node of body.querySelectorAll("[data-nox-node]"))
+    for (const node of body.querySelectorAll("[data-nox-node],[data-nox-root]"))
       sizes.observe(node);
   };
   new MutationObserver((records) => {
@@ -224,9 +236,13 @@ function receive(message: ToFrame) {
     case "state": {
       const before = state;
       ({ state } = message);
+      const changed =
+        JSON.stringify(before?.props) !== JSON.stringify(state.props);
+      if (changed) giveProps((given = state.props));
       begin();
       if (!screen) return;
       if (before?.theme !== state.theme) for (const notify of heard) notify();
+      if (changed) return show({ ...screen });
       redraw();
       return report();
     }
@@ -296,7 +312,7 @@ function Frame() {
   }, [now]);
   return (
     <ThemeProvider storage={theme}>
-      <ScreenBoundary edit={host} root={root} screen={now} />
+      <ScreenBoundary edit={host} root={root} screen={now} props={given} />
     </ThemeProvider>
   );
 }

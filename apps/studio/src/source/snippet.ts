@@ -9,7 +9,7 @@ import {
 import { literalOf } from "./attribute";
 import { EditError } from "./error";
 import { applyChanges, isElement, type Change } from "./layout";
-import { scalar } from "./literal";
+import { hasLock, isStructured, partsOf, scalar } from "./literal";
 import { illFormed, valid } from "./value";
 
 /** Bounds that keep a pasted snippet from exhausting the stack of a parser. */
@@ -108,6 +108,10 @@ export function readSnippet(given: string): Snippet {
     start: node.getStart(ast) - prefix.length,
     end: node.end - prefix.length,
   });
+  const valueIn = ({ initializer }: ts.JsxAttribute) =>
+    initializer && ts.isJsxExpression(initializer)
+      ? initializer.expression
+      : initializer;
   function attributesOf(
     node: ts.JsxElement | ts.JsxSelfClosingElement,
     takes: (name: string, attr: ts.JsxAttribute) => boolean,
@@ -119,10 +123,7 @@ export function readSnippet(given: string): Snippet {
       const key = attr.name.getText(ast);
       if (seen.has(key) || !takes(key, attr)) throw invalid();
       seen.add(key);
-      const value =
-        attr.initializer && ts.isJsxExpression(attr.initializer)
-          ? attr.initializer.expression
-          : attr.initializer;
+      const value = valueIn(attr);
       if (value && ts.isStringLiteral(value)) verbatim.push(at(value));
     }
   }
@@ -154,7 +155,11 @@ export function readSnippet(given: string): Snippet {
     const { props } = components[name];
     attributesOf(node, (key, attr) => {
       const spec = Object.hasOwn(props, key) ? props[key] : undefined;
-      return !!spec && valid(spec, literalOf(attr));
+      if (!spec) return false;
+      const value = valueIn(attr);
+      return isStructured(spec, value)
+        ? !partsOf(spec, value).some(hasLock)
+        : valid(spec, literalOf(attr));
     });
     if (!ts.isJsxElement(node)) return name;
     for (const child of node.children) {

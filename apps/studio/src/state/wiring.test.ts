@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { expand } from "../../../../tooling/catalog";
 import { inspect } from "../source/tsx";
+import { readModel } from "./html";
 import { lintSource } from "./lint";
 import {
   addState,
@@ -19,7 +19,7 @@ const { sources } = JSON.parse(
   readFileSync("apps/studio/fixtures/engine/code/cases.json", "utf8"),
 ) as { sources: Record<string, string> };
 const read = (source: string) => {
-  const { layers } = expand(inspect(source).wire, source);
+  const { layers } = readModel(inspect(source).wire, source);
   const named = (name: string, nth = 0) =>
     layers.filter((l) => l.name === name)[nth];
   return { source, layers, named };
@@ -161,9 +161,8 @@ describe("issues with a fix", () => {
         "The field “Email” is announced as “Label”.",
         {
           type: "remove_attribute",
-          id: "n0",
+          id: "h0",
           name: "aria-label",
-          within: "input",
         },
       ],
     ]);

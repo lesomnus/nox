@@ -1,5 +1,6 @@
 import ts from "typescript";
 import type { ComponentName } from "../../../../tooling/catalog";
+import { lastOf } from "./array";
 import { EditError } from "./error";
 import {
   isElement,

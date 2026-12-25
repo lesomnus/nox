@@ -147,8 +147,14 @@ fn top_of(source: &str) -> usize {
     at
 }
 
+/// What a new import brings.
+pub enum Clause<'a> {
+    Default(&'a str),
+    Names(&'a [&'a str]),
+}
+
 /// An import of its own, for a file without one that could take the names.
-pub fn create(source: &str, head: &Head, module: &str, names: &[&str], width: usize) -> Change {
+pub fn create(source: &str, head: &Head, module: &str, clause: Clause, width: usize) -> Change {
     let newline = newline(source);
     let last = head.import;
     let like = match (last, head.directive) {
@@ -168,11 +174,16 @@ pub fn create(source: &str, head: &Head, module: &str, names: &[&str], width: us
     };
     let end = if ends { ";" } else { "" };
     let line = |list: String| format!("import {list} from {quote}{module}{quote}{end}");
-    let short = line(joined(names));
-    let code = if columns(&short) > width && names.len() > 1 {
-        line(spread(source, names))
-    } else {
-        short
+    let code = match clause {
+        Clause::Default(name) => line(name.into()),
+        Clause::Names(names) => {
+            let short = line(joined(names));
+            if columns(&short) > width && names.len() > 1 {
+                line(spread(source, names))
+            } else {
+                short
+            }
+        }
     };
     let Some(above) = last.map(|(range, _)| range).or(head.directive) else {
         return Change::insert(top_of(source), format!("{code}{newline}{newline}"));

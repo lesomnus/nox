@@ -4,7 +4,7 @@ import { inspect } from "../source/tsx";
 import { applyCommand } from "../source/commands";
 import { lintSource } from "../state/lint";
 import { rootsOf } from "../state/snippet";
-import { expand } from "../../../../tooling/catalog";
+import { readModel } from "../state/html";
 import { componentIn, sourceOf, templates } from "./templates";
 
 describe.each(templates)("the $id template", ({ id, jsx }) => {
@@ -12,7 +12,7 @@ describe.each(templates)("the $id template", ({ id, jsx }) => {
     const source = sourceOf(jsx, "Start");
     const { wire } = inspect(source);
     expect(wire.layers.length).toBeGreaterThan(0);
-    const { layers } = expand(wire, source);
+    const { layers } = readModel(wire, source);
     expect(layers.filter((l) => l.local || l.external)).toEqual([]);
     const issues = lintSource(source, layers);
     if (id !== "blank") expect(issues).toEqual([]);

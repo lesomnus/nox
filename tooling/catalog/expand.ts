@@ -1,4 +1,5 @@
 import type { PropField } from "./fields";
+import { htmlInfo } from "./html";
 import { infoOf } from "./index";
 import type {
   Layer,
@@ -32,7 +33,7 @@ export function expand(
     return full;
   };
   const layers = model.layers.map((layer): Layer => {
-    const props = infoOf(layer.name)?.props;
+    const props = (layer.html ? htmlInfo : infoOf)(layer.name)?.props;
     const known = layer.local || layer.external || layer.fragment ? {} : props;
     const present = new Map(layer.fields.map((f) => [f.name, f]));
     return {

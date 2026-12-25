@@ -95,6 +95,50 @@ jobs:
           name: studio-results
           path: test-results/
 
+  # Studio in an app of its own, with this Nox and with the last published one.
+  studio-external:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        nox: [checkout, published]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      # Nox is not on npm yet. Until it is, the second entry ends here.
+      - id: nox
+        run: |
+          version=
+          if [ "${{ matrix.nox }}" = published ]; then
+            version=$(npm view @lesomnus/nox version 2>/dev/null || true)
+            if [ -z "$version" ]; then
+              echo "::notice::No published @lesomnus/nox to test with."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@stable
+        if: ${{ !steps.nox.outputs.skip }}
+      - uses: Swatinem/rust-cache@v2
+        if: ${{ !steps.nox.outputs.skip }}
+        with:
+          workspaces: apps/studio/server
+      - if: ${{ !steps.nox.outputs.skip }}
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run test:studio -- external
+        env:
+          NOX_VERSION: ${{ steps.nox.outputs.version }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: studio-external-${{ matrix.nox }}
+          path: test-results/
+
   studio-server:
     runs-on: ubuntu-24.04
     defaults:

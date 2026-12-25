@@ -1,4 +1,4 @@
-import { applyOverlay } from "../client/overlay";
+import { applyOverlay, selectorOf } from "../client/overlay";
 import { evaluatedModel } from "../client/screen";
 import { boxOf } from "./measure";
 import type { Box, Plan, Trial } from "./protocol";
@@ -10,9 +10,7 @@ const apply = (commands: Plan["commands"]) =>
     stylesOf(node, layers(), id, name, value),
   );
 const find = (id: string, instance: number) => {
-  const nodes = document.querySelectorAll<HTMLElement>(
-    `[data-nox-node="${CSS.escape(id)}"]`,
-  );
+  const nodes = document.querySelectorAll<HTMLElement>(selectorOf(id));
   return nodes[instance] ?? nodes[0];
 };
 
@@ -41,7 +39,7 @@ export function draw(plan: Plan | undefined): Box | undefined {
     const at = boxOf(node);
     slots.push(at);
     const { x, y } = carried.to[i];
-    return `[data-nox-node="${CSS.escape(id)}"]{translate:${x - at.x}px ${y - at.y}px!important;opacity:.6!important}`;
+    return `${selectorOf(id)}{translate:${x - at.x}px ${y - at.y}px!important;opacity:.6!important}`;
   });
   lift.textContent = rules.join("");
   document.head.append(lift);

@@ -38,8 +38,6 @@ export type CodeCommand =
       type: "remove_attribute";
       id: string;
       name: string;
-      /** The tag of the only such element inside, to change that instead. */
-      within?: string;
     }
   | {
       type: "connect_state";
@@ -93,8 +91,8 @@ export type Lease = LeaseGrant & {
   delegatedFrom: string | null;
   expiresInMs: number;
 };
-/** What a task may do. A `batch` needs the operations of its commands, and `list` needs `set`. */
-export type Operation = Exclude<NodeCommand["type"], "list">;
+/** What a task may do. A `batch` needs the operations of its commands. `list` and `renumber` need `set`. */
+export type Operation = Exclude<NodeCommand["type"], "list" | "renumber">;
 /** Design commands a task may allow, by their `type`. */
 export const OPERATIONS: Operation[] = [
   "set",

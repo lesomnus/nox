@@ -1,4 +1,5 @@
 {
+  "version": "1.1.0",
   "module": "@lesomnus/nox",
   "spacing": { "xs": 1, "sm": 2, "md": 3, "lg": 4, "xl": 6 },
   "tokens": {
@@ -2545,6 +2546,380 @@
       ]
     }
   ],
+  "html": {
+    "common": [
+      { "name": "className", "kind": "text" },
+      { "name": "id", "kind": "text" },
+      { "name": "title", "kind": "text" },
+      { "name": "aria-label", "kind": "text" },
+      { "name": "hidden", "kind": "boolean", "default": false },
+      { "name": "data-nox-name", "kind": "text" },
+      {
+        "name": "style",
+        "kind": "style",
+        "fields": {
+          "display": {
+            "kind": "choice",
+            "options": [
+              "block",
+              "flex",
+              "grid",
+              "inline",
+              "inline-block",
+              "inline-flex",
+              "none"
+            ]
+          },
+          "flexDirection": {
+            "kind": "choice",
+            "options": ["row", "column", "row-reverse", "column-reverse"]
+          },
+          "flexWrap": { "kind": "choice", "options": ["nowrap", "wrap"] },
+          "alignItems": {
+            "kind": "choice",
+            "options": [
+              "stretch",
+              "start",
+              "center",
+              "end",
+              "flex-start",
+              "flex-end",
+              "baseline"
+            ]
+          },
+          "justifyContent": {
+            "kind": "choice",
+            "options": [
+              "start",
+              "center",
+              "end",
+              "flex-start",
+              "flex-end",
+              "space-between",
+              "space-around",
+              "space-evenly"
+            ]
+          },
+          "gridTemplateColumns": { "kind": "text" },
+          "gap": { "kind": "number", "unit": "px", "css": true, "values": 2 },
+          "width": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "keywords": ["auto", "fit-content", "max-content", "min-content"]
+          },
+          "height": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "keywords": ["auto", "fit-content", "max-content", "min-content"]
+          },
+          "minWidth": { "kind": "number", "unit": "px", "css": true },
+          "maxWidth": { "kind": "number", "unit": "px", "css": true },
+          "minHeight": { "kind": "number", "unit": "px", "css": true },
+          "maxHeight": { "kind": "number", "unit": "px", "css": true },
+          "flexGrow": { "kind": "number", "unit": "ratio" },
+          "flexShrink": { "kind": "number", "unit": "ratio" },
+          "padding": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "values": 4
+          },
+          "paddingTop": { "kind": "number", "unit": "px", "css": true },
+          "paddingRight": { "kind": "number", "unit": "px", "css": true },
+          "paddingBottom": { "kind": "number", "unit": "px", "css": true },
+          "paddingLeft": { "kind": "number", "unit": "px", "css": true },
+          "margin": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "signed": true,
+            "keywords": ["auto"],
+            "values": 4
+          },
+          "marginTop": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "signed": true,
+            "keywords": ["auto"]
+          },
+          "marginRight": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "signed": true,
+            "keywords": ["auto"]
+          },
+          "marginBottom": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "signed": true,
+            "keywords": ["auto"]
+          },
+          "marginLeft": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "signed": true,
+            "keywords": ["auto"]
+          },
+          "position": {
+            "kind": "choice",
+            "options": ["static", "relative", "absolute", "fixed", "sticky"]
+          },
+          "top": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "signed": true
+          },
+          "right": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "signed": true
+          },
+          "bottom": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "signed": true
+          },
+          "left": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "signed": true
+          },
+          "zIndex": { "kind": "number", "unit": "ratio", "signed": true },
+          "overflow": {
+            "kind": "choice",
+            "options": ["visible", "hidden", "clip", "auto", "scroll"]
+          },
+          "color": { "kind": "color", "css": true },
+          "background": {
+            "kind": "color",
+            "css": true,
+            "syntax": "background"
+          },
+          "backgroundColor": { "kind": "color", "css": true },
+          "border": { "kind": "color", "css": true, "syntax": "border" },
+          "borderRadius": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "values": 4
+          },
+          "boxShadow": { "kind": "text" },
+          "opacity": { "kind": "number", "unit": "ratio" },
+          "fontSize": { "kind": "number", "unit": "px", "css": true },
+          "fontWeight": {
+            "kind": "number",
+            "unit": "ratio",
+            "keywords": ["normal", "bold"]
+          },
+          "lineHeight": { "kind": "number", "unit": "ratio", "css": true },
+          "letterSpacing": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "signed": true
+          },
+          "textAlign": {
+            "kind": "choice",
+            "options": ["start", "center", "end", "left", "right", "justify"]
+          }
+        }
+      }
+    ],
+    "tags": [
+      { "name": "div", "container": true, "text": true, "fields": [] },
+      { "name": "section", "container": true, "text": true, "fields": [] },
+      { "name": "main", "container": true, "text": true, "fields": [] },
+      { "name": "article", "container": true, "text": true, "fields": [] },
+      { "name": "aside", "container": true, "text": true, "fields": [] },
+      { "name": "header", "container": true, "text": true, "fields": [] },
+      { "name": "footer", "container": true, "text": true, "fields": [] },
+      { "name": "nav", "container": true, "text": true, "fields": [] },
+      { "name": "figure", "container": true, "text": true, "fields": [] },
+      { "name": "figcaption", "container": true, "text": true, "fields": [] },
+      { "name": "address", "container": true, "text": true, "fields": [] },
+      { "name": "blockquote", "container": true, "text": true, "fields": [] },
+      { "name": "ul", "container": true, "text": true, "fields": [] },
+      { "name": "ol", "container": true, "text": true, "fields": [] },
+      { "name": "li", "container": true, "text": true, "fields": [] },
+      { "name": "dl", "container": true, "text": true, "fields": [] },
+      { "name": "dt", "container": true, "text": true, "fields": [] },
+      { "name": "dd", "container": true, "text": true, "fields": [] },
+      { "name": "fieldset", "container": true, "text": true, "fields": [] },
+      { "name": "details", "container": true, "text": true, "fields": [] },
+      { "name": "p", "container": false, "text": true, "fields": [] },
+      { "name": "h1", "container": false, "text": true, "fields": [] },
+      { "name": "h2", "container": false, "text": true, "fields": [] },
+      { "name": "h3", "container": false, "text": true, "fields": [] },
+      { "name": "h4", "container": false, "text": true, "fields": [] },
+      { "name": "h5", "container": false, "text": true, "fields": [] },
+      { "name": "h6", "container": false, "text": true, "fields": [] },
+      { "name": "span", "container": false, "text": true, "fields": [] },
+      { "name": "strong", "container": false, "text": true, "fields": [] },
+      { "name": "b", "container": false, "text": true, "fields": [] },
+      { "name": "em", "container": false, "text": true, "fields": [] },
+      { "name": "i", "container": false, "text": true, "fields": [] },
+      { "name": "u", "container": false, "text": true, "fields": [] },
+      { "name": "s", "container": false, "text": true, "fields": [] },
+      { "name": "small", "container": false, "text": true, "fields": [] },
+      { "name": "mark", "container": false, "text": true, "fields": [] },
+      { "name": "code", "container": false, "text": true, "fields": [] },
+      { "name": "pre", "container": false, "text": true, "fields": [] },
+      { "name": "legend", "container": false, "text": true, "fields": [] },
+      { "name": "summary", "container": false, "text": true, "fields": [] },
+      { "name": "caption", "container": false, "text": true, "fields": [] },
+      {
+        "name": "form",
+        "container": true,
+        "text": true,
+        "fields": [
+          { "name": "action", "kind": "text" },
+          { "name": "name", "kind": "text" }
+        ]
+      },
+      {
+        "name": "a",
+        "container": true,
+        "text": true,
+        "fields": [
+          { "name": "href", "kind": "text" },
+          {
+            "name": "target",
+            "kind": "choice",
+            "options": ["_self", "_blank"]
+          },
+          { "name": "rel", "kind": "text" }
+        ]
+      },
+      {
+        "name": "button",
+        "container": true,
+        "text": true,
+        "fields": [
+          {
+            "name": "type",
+            "kind": "choice",
+            "options": ["button", "submit", "reset"]
+          },
+          { "name": "name", "kind": "text" },
+          { "name": "value", "kind": "text" },
+          { "name": "disabled", "kind": "boolean", "default": false }
+        ]
+      },
+      {
+        "name": "label",
+        "container": true,
+        "text": true,
+        "fields": [{ "name": "htmlFor", "kind": "text" }]
+      },
+      {
+        "name": "img",
+        "container": false,
+        "text": false,
+        "fields": [
+          { "name": "src", "kind": "text" },
+          { "name": "alt", "kind": "text" },
+          { "name": "width", "kind": "number", "unit": "px" },
+          { "name": "height", "kind": "number", "unit": "px" },
+          { "name": "loading", "kind": "choice", "options": ["eager", "lazy"] }
+        ]
+      },
+      {
+        "name": "input",
+        "container": false,
+        "text": false,
+        "fields": [
+          {
+            "name": "type",
+            "kind": "choice",
+            "options": [
+              "text",
+              "email",
+              "password",
+              "number",
+              "search",
+              "tel",
+              "url",
+              "date",
+              "time",
+              "checkbox",
+              "radio",
+              "range",
+              "color",
+              "file",
+              "hidden",
+              "submit"
+            ]
+          },
+          { "name": "name", "kind": "text" },
+          { "name": "value", "kind": "text" },
+          { "name": "defaultValue", "kind": "text" },
+          { "name": "placeholder", "kind": "text" },
+          { "name": "disabled", "kind": "boolean", "default": false },
+          { "name": "required", "kind": "boolean", "default": false },
+          { "name": "readOnly", "kind": "boolean", "default": false },
+          { "name": "defaultChecked", "kind": "boolean", "default": false }
+        ]
+      },
+      {
+        "name": "textarea",
+        "container": false,
+        "text": false,
+        "fields": [
+          { "name": "name", "kind": "text" },
+          { "name": "value", "kind": "text" },
+          { "name": "defaultValue", "kind": "text" },
+          { "name": "placeholder", "kind": "text" },
+          { "name": "disabled", "kind": "boolean", "default": false },
+          { "name": "required", "kind": "boolean", "default": false },
+          { "name": "readOnly", "kind": "boolean", "default": false },
+          { "name": "rows", "kind": "number", "unit": "count", "min": 1 }
+        ]
+      },
+      {
+        "name": "select",
+        "container": false,
+        "text": false,
+        "fields": [
+          { "name": "name", "kind": "text" },
+          { "name": "disabled", "kind": "boolean", "default": false }
+        ]
+      },
+      { "name": "hr", "container": false, "text": false, "fields": [] },
+      { "name": "table", "container": false, "text": false, "fields": [] },
+      { "name": "thead", "container": false, "text": false, "fields": [] },
+      { "name": "tbody", "container": false, "text": false, "fields": [] },
+      { "name": "tfoot", "container": false, "text": false, "fields": [] },
+      { "name": "tr", "container": false, "text": false, "fields": [] },
+      {
+        "name": "th",
+        "container": true,
+        "text": true,
+        "fields": [
+          { "name": "colSpan", "kind": "number", "unit": "count", "min": 1 },
+          { "name": "rowSpan", "kind": "number", "unit": "count", "min": 1 }
+        ]
+      },
+      {
+        "name": "td",
+        "container": true,
+        "text": true,
+        "fields": [
+          { "name": "colSpan", "kind": "number", "unit": "count", "min": 1 },
+          { "name": "rowSpan", "kind": "number", "unit": "count", "min": 1 }
+        ]
+      }
+    ]
+  },
   "presets": [
     {
       "id": "nox.preset.row",

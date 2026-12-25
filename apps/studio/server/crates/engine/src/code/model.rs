@@ -209,13 +209,7 @@ pub enum CodeAction {
         code: String,
     },
     /// Does nothing if the element does not have it.
-    RemoveAttribute {
-        id: String,
-        name: String,
-        /// The tag of the only such element inside, to change that instead.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        within: Option<String>,
-    },
+    RemoveAttribute { id: String, name: String },
     /// Adds a state to the component around an element, which shows and changes a value with it.
     ConnectState {
         id: String,
@@ -271,6 +265,7 @@ impl<'de> Deserialize<'de> for EditCommand {
                 "set"
                     | "unset"
                     | "list"
+                    | "renumber"
                     | "insert"
                     | "move"
                     | "reparent"

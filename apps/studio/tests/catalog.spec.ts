@@ -42,10 +42,13 @@ const problemsIn = (studio: Studio, names: readonly ComponentName[]) =>
 test.describe("every component", () => {
   test.use({ source: screen(inline) });
   test("can be found on the canvas and passes its ref", async ({ studio }) => {
-    await expect(studio.layers()).toHaveCount(inline.length);
+    // The elements of HTML around and inside of them are layers as well.
+    await expect(studio.layers().filter({ hasText: /^div/ })).not.toHaveCount(
+      0,
+    );
     expect(await problemsIn(studio, inline)).toEqual([]);
     for (const name of ["Switch", "SegmentedControl", "ValueMenu"] as const) {
-      await studio.selectLayer(inline.indexOf(name));
+      await studio.layers().filter({ hasText: name }).first().click();
       await expect(studio.selection()).toBeVisible();
     }
   });

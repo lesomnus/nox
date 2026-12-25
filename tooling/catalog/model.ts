@@ -41,7 +41,7 @@ export type WireProperty = {
   line?: number;
   /** The property can be set anyway by a command with this scope. */
   unlock?: LayerScope;
-  /** What a static `below`, `columns` or `rows` literal consists of. */
+  /** What a static `below`, `columns`, `rows` or `style` literal consists of. */
   parts?: Part[];
   /** The source of the literal with `parts`. */
   source?: string;
@@ -74,7 +74,7 @@ export type Placement = {
 export type WireLayer = {
   /**
    * Valid for one revision only. `n` and a number for components of the
-   * catalog, `x` and a number for the others.
+   * catalog, `h` for an element of HTML and `x` for the others.
    */
   id: string;
   /** The catalog name, or the tag for a layer that is not in the catalog. */
@@ -126,6 +126,10 @@ export type WireLayer = {
   /** An instance of a component from `module`, which the catalog does not know. */
   external?: boolean;
   module?: string;
+  /** The `id` of the component if it is one of the app that an editor offers. */
+  project?: string;
+  /** An element of HTML. Its `name` is the tag. */
+  html?: boolean;
   /** Has no element of its own on the screen. */
   fragment?: boolean;
   /** Properties that are present in the source. All of them if the catalog does not know the component. */
@@ -250,7 +254,12 @@ export type NodeCommand =
       scope?: LayerScope;
     }
   | { type: "duplicate"; id: string; scope?: LayerScope }
-  | { type: "remove"; id: string; scope?: LayerScope };
+  | { type: "remove"; id: string; scope?: LayerScope }
+  /**
+   * Give the static IDs of an element that another one has already a new number. References next
+   * to it follow. Solves a `duplicate_id`.
+   */
+  | { type: "renumber"; id: string };
 export type EditCommand =
   | NodeCommand
   /** All of the commands or none. Their IDs refer to the source before the batch. */

@@ -13,8 +13,7 @@
     "controls": "import { Button, Dialog, Stack, Switch, Text } from \"@lesomnus/nox\";\n\nexport default function Settings() {\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Digest\" checked={false} onChange={() => {}} />\n      <Button type=\"button\">Details</Button>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
     "connected": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nexport function Page({ save }: { save: () => void }) {\n  const [on, setOn] = useState(false);\n  const [open, setOpen] = useState(false);\n  return (\n    <Stack>\n      <Switch label=\"On\" checked={on} onChange={setOn} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Button onClick={save}>Save</Button>\n      <Button\n        type=\"button\"\n        onClick={() => {}}\n      >\n        Idle\n      </Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n    </Stack>\n  );\n}\n",
     "shapes": "import { Stack, Switch } from \"@lesomnus/nox\";\n\nexport const Arrow = () => <Switch label=\"A\" checked={false} onChange={() => {}} />;\n\nexport function List({ all }: { all: string[] }) {\n  return (\n    <Stack>\n      {all.map((name) => (\n        <Switch key={name} label={name} checked={false} onChange={() => {}} />\n      ))}\n    </Stack>\n  );\n}\n\nconst row = <Switch label=\"B\" checked={false} onChange={() => {}} />;\n\nexport class Old {\n  render() {\n    return <Switch label=\"C\" checked={false} onChange={() => {}} />;\n  }\n}\n",
-    "tabs": "import * as React from 'react'\nimport { Switch } from '@lesomnus/nox'\n\nexport function A() {\n\tconst id = React.useId()\n\treturn <Switch label='A' checked={false} onChange={(_) => {}} />\n}\n",
-    "field": "import { FormField } from \"@lesomnus/nox\";\nexport const A = () => <FormField label=\"Name\"><input aria-label=\"Label\" name=\"a\" /></FormField>;\nexport const B = () => <FormField label=\"Name\"><b><input /></b><input /></FormField>;\n"
+    "tabs": "import * as React from 'react'\nimport { Switch } from '@lesomnus/nox'\n\nexport function A() {\n\tconst id = React.useId()\n\treturn <Switch label='A' checked={false} onChange={(_) => {}} />\n}\n"
   },
   "scopes": {
     "file": {
@@ -4891,64 +4890,6 @@
           "jsxNodesChanged": 1,
           "bytesChanged": 15
         }
-      }
-    },
-    {
-      "name": "connect: attribute: of an element inside",
-      "source": "field",
-      "scope": "file",
-      "commands": [
-        {
-          "type": "remove_attribute",
-          "id": "n0",
-          "name": "aria-label",
-          "within": "input"
-        }
-      ],
-      "expect": {
-        "output": "import { FormField } from \"@lesomnus/nox\";\nexport const A = () => <FormField label=\"Name\"><input name=\"a\" /></FormField>;\nexport const B = () => <FormField label=\"Name\"><b><input /></b><input /></FormField>;\n",
-        "summary": {
-          "symbolsChanged": [
-            {
-              "name": "A.jsx",
-              "change": "modified"
-            }
-          ],
-          "jsxNodesChanged": 1,
-          "bytesChanged": 19
-        }
-      }
-    },
-    {
-      "name": "connect: attribute: refuses several elements inside",
-      "source": "field",
-      "scope": "file",
-      "commands": [
-        {
-          "type": "remove_attribute",
-          "id": "n1",
-          "name": "aria-label",
-          "within": "input"
-        }
-      ],
-      "expect": {
-        "error": "unsupported_target"
-      }
-    },
-    {
-      "name": "connect: attribute: refuses an element that is not inside",
-      "source": "field",
-      "scope": "file",
-      "commands": [
-        {
-          "type": "remove_attribute",
-          "id": "n0",
-          "name": "aria-label",
-          "within": "textarea"
-        }
-      ],
-      "expect": {
-        "error": "unsupported_target"
       }
     }
   ]

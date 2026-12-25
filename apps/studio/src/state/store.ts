@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 import {
+  type Scalar,
+  type Value as CatalogValue,
   nameAttribute,
   paletteItem,
   type EditCommand,
@@ -28,9 +30,29 @@ import {
   wrapCommands,
   type Place,
 } from "./arrange";
+import { ownItem } from "./app";
+import { isRun, keepEdges } from "./runs";
+import { sourceName } from "./html";
+import {
+  layerBelow,
+  partName,
+  partOf,
+  responsiveFields,
+  rulesOf,
+  splitName,
+  withPart,
+} from "./parts";
 import { speakerOf } from "./speaker";
 import { load, save } from "./persist";
 import { textTaken } from "./guard";
+import {
+  allow,
+  missingConsent,
+  openModel,
+  potentialModel,
+  withScope,
+  type Consent,
+} from "./shared";
 import {
   childrenOf,
   followLayer,
@@ -47,7 +69,9 @@ import {
 export type Mode = "design" | "preview";
 export type View = { x: number; y: number; zoom: number };
 export type Rect = { x: number; y: number; width: number; height: number };
-export type Value = string | number | boolean;
+export type Value = Scalar;
+/** What a property can be set to. */
+type AnyValue = CatalogValue | undefined;
 /** A line that something being dragged lines up with, or a distance worth telling. */
 export type Guide = {
   /** The direction in which positions are compared. The line of an `x` guide is vertical. */
@@ -148,13 +172,17 @@ export type StudioState = {
   frames: readonly number[];
   /** Which frame is being edited. */
   frame: number;
+  /** Edits of responsive properties go to the rule for elements below this width. */
+  below?: number;
   rulers: boolean;
   /** Only the canvas is shown. */
   bare: boolean;
   panels: Record<PanelSlot, PanelState>;
   /** The assistant gets its own column next to the properties, where there is room. */
   split: boolean;
-  dialog?: "help" | "insert" | "open" | "new" | "actions";
+  dialog?: "help" | "insert" | "open" | "new" | "actions" | "shared" | "props";
+  /** What somebody has to agree to, because an edit of this layer changes more than one element. */
+  asking?: { layer: string; consent: readonly Consent[]; place: boolean };
   /** Where the insert dialog adds a component, unless it follows the selection. */
   insertAt?: Place;
   /** The menu for the selection, at this point of the page. */
@@ -168,6 +196,8 @@ export type StudioState = {
   drag?: Drag;
   /** A sibling move that the canvas does not show yet. */
   staged?: StagedMove;
+  /** What the canvas passes to each screen, by path. Typed in Studio, and in no file of the app. */
+  previewProps: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   notice?: { tone: "error" | "info"; text: string };
   /** Dialogs, drawers and menus that are shown open while designing. The source says nothing of it. */
   opened: {
@@ -232,8 +262,12 @@ export function pendingValues(overlay: readonly NodeCommand[], id: string) {
   const values: Record<string, Value | undefined> = {};
   for (const command of overlay)
     if (command.id !== id) continue;
-    else if ("path" in command && command.path) continue;
-    else if (command.type === "set" && typeof command.value !== "object")
+    else if ("path" in command && command.path) {
+      const name = partName(command.name, ...command.path);
+      if (command.type === "unset") values[name] = undefined;
+      else if (command.type === "set" && typeof command.value !== "object")
+        values[name] = command.value;
+    } else if (command.type === "set" && typeof command.value !== "object")
       values[command.name] = command.value;
     else if (command.type === "unset") values[command.name] = undefined;
   return values;
@@ -246,8 +280,23 @@ export function withPending(
   const values = pendingValues(overlay, layer.id);
   if (!Object.keys(values).length) return layer;
   const fields = layer.fields.map((f) =>
-    f.name in values ? ({ ...f, value: values[f.name] } as typeof f) : f,
+    sourceName(layer, f.name) in values
+      ? ({
+          ...f,
+          value: values[sourceName(layer, f.name)],
+          parts: undefined,
+        } as typeof f)
+      : f,
   );
+  for (const [given, value] of Object.entries(values)) {
+    const { name, path } = splitName(given);
+    const index = path.length ? fields.findIndex((f) => f.name === name) : -1;
+    if (index >= 0)
+      fields[index] = {
+        ...fields[index],
+        parts: withPart(fields[index].parts, path, value),
+      };
+  }
   return { ...layer, fields };
 }
 
@@ -356,6 +405,58 @@ const selecting = (selection: readonly string[]) => ({
   selection,
   selected: selection.at(-1) ?? "",
 });
+
+/** The model without what the consent to edit shared layers makes possible. */
+let plain: Model;
+/** What a version allows now. */
+const modelAt = (revision: string) => {
+  const model = session.modelOf(revision);
+  return model && openModel(model);
+};
+/** The layers as they would be if every shared one could be edited, to say what is possible. */
+export const potentialLayers = () => potentialModel(plain).layers;
+let answer: ((yes: boolean) => void) | undefined;
+/** Answers `consentTo`. */
+export function settleConsent(yes: boolean) {
+  const { asking } = state;
+  if (yes && asking) allow(asking.consent);
+  setState({
+    dialog: undefined,
+    asking: undefined,
+    model: openModel(plain),
+    staged: staging(state.edit, openModel(plain)),
+  });
+  answer?.(yes);
+  answer = undefined;
+}
+/**
+ * Asks once in a session before an edit changes every row of a list or every use of a component.
+ * `place` is for moving, copying or deleting. Undefined if there is nothing to ask.
+ */
+export function consentTo(ids: readonly string[], place = false) {
+  const missing = ids.flatMap((id) => {
+    const layer = layerById(state, id);
+    const consent = missingConsent(layer, place);
+    return layer && consent.length ? [{ layer: layer.id, consent, place }] : [];
+  });
+  if (!missing.length) return;
+  answer?.(false);
+  const consent = [...new Set(missing.flatMap((m) => m.consent))];
+  setState({ dialog: "shared", asking: { ...missing[0], consent } });
+  return new Promise<boolean>((resolve) => (answer = resolve));
+}
+/** Does something to layers, after asking if they are shared. */
+export async function consented(
+  ids: readonly string[],
+  place: boolean,
+  act: () => unknown,
+): Promise<boolean> {
+  if (denied()) return false;
+  // Without a question the edit starts at once, so that keys pressed in a row stay in order.
+  const asked = consentTo(ids, place);
+  if (asked && !(await asked)) return false;
+  return (await act()) !== false;
+}
 
 const staging = (
   { overlay }: EditState,
@@ -487,7 +588,9 @@ function settled({ busy }: EditState) {
 }
 
 /** Show a version of the screen that is about to be, or already is, on the canvas. */
-export function showScreen({ model, source }: ScreenVersion) {
+export function showScreen({ model: shown, source }: ScreenVersion) {
+  plain = shown;
+  const model = openModel(shown);
   const edit = session.getState();
   if (!state) {
     const saved = load<SavedScreen>("screen:" + model.file);
@@ -509,6 +612,7 @@ export function showScreen({ model, source }: ScreenVersion) {
       instance: 0,
       hovered: "",
       pick: 0,
+      previewProps: {},
       mode: "design",
       passing: false,
       view: restored ? saved.view! : { x: 0, y: 0, zoom: 1 },
@@ -582,6 +686,7 @@ export function selectAll(ids: readonly string[], instance = 0) {
       instance,
       pick: state.pick + 1,
       editing: keptText(),
+      below: undefined,
     });
 }
 /** Add a layer to the selection or take it out. It replaces layers around and inside it. */
@@ -600,7 +705,12 @@ export const isSelected = (id: string) => state.selection.includes(id);
 /** Work in another frame. The same element stays selected. */
 export function setFrame(frame: number) {
   if (frame !== state.frame && state.frames[frame])
-    setState({ frame, frames: state.frames, frameWidth: state.frames[frame] });
+    setState({
+      below: undefined,
+      frame,
+      frames: state.frames,
+      frameWidth: state.frames[frame],
+    });
 }
 /** Show the screen at several widths. The frame closest to the current width stays active. */
 export function setFrames(frames: readonly number[], frame?: number) {
@@ -613,7 +723,7 @@ export function setFrames(frames: readonly number[], frame?: number) {
     0,
   );
   const next = frame ?? nearest;
-  setState({ frames, frame: next, frameWidth: frames[next] });
+  setState({ below: undefined, frames, frame: next, frameWidth: frames[next] });
 }
 export const hover = (hovered: string) => {
   if (hovered !== state.hovered) setState({ hovered });
@@ -664,7 +774,7 @@ async function finish(
   try {
     const { revision, nodes } = await saving;
     if (started !== picks || !follow) return true;
-    const after = session.modelOf(revision);
+    const after = modelAt(revision);
     if (follow !== "new") anchor = { ids: follow, revision: before.at };
     else if (after)
       anchor = {
@@ -688,13 +798,12 @@ export function run(
   options: RunOptions = {},
 ) {
   const { at = state.model.revision, follow, summary } = options;
-  const { layers } = session.modelOf(at) ?? state.model;
+  const { layers } = modelAt(at) ?? state.model;
   if (denied()) return Promise.resolve(false);
-  return finish(
-    session.apply(command, { at, summary }),
-    { layers, at },
-    follow,
-  );
+  const scoped = Array.isArray(command)
+    ? command.map((c) => withScope(c, layers))
+    : withScope(command, layers);
+  return finish(session.apply(scoped, { at, summary }), { layers, at }, follow);
 }
 
 /** Write code that Studio made up from a choice in the interface. */
@@ -742,10 +851,75 @@ export const dismiss = () => {
   setState({ notice: undefined });
 };
 
-const command = (id: string, name: string, value: Value | undefined) =>
-  value === undefined
-    ? ({ type: "unset", id, name } as const)
-    : ({ type: "set", id, name, value } as const);
+function command(id: string, given: string, value: AnyValue): NodeCommand {
+  const { name, path } = splitName(given);
+  const at = path.length ? { path } : {};
+  return value === undefined
+    ? { type: "unset", id, name, ...at }
+    : { type: "set", id, name, value, ...at };
+}
+/**
+ * The commands that set properties of a layer. While editing for narrow elements, responsive ones
+ * go to the rule for them, which is made or removed as needed.
+ */
+export function propCommands(
+  id: string,
+  values: Record<string, AnyValue>,
+  layer = layerById(state, id),
+): NodeCommand[] {
+  const { below } = state;
+  const field = layer?.fields.find((f) => f.kind === "breakpoints");
+  const known = field && !field.locked ? responsiveFields(field) : {};
+  const all = Object.entries(values);
+  const own = all.filter(
+    ([name]) => below !== undefined && Object.hasOwn(known, name),
+  );
+  const rest = all
+    .filter((entry) => !own.includes(entry))
+    .map(([name, value]) => command(id, sourceName(layer, name), value));
+  if (!own.length || !field) return rest;
+  const { name } = field;
+  const rule = rulesOf(layer).find((r) => r.width === below);
+  const wanted = own.filter(([, value]) => value !== undefined);
+  if (!rule)
+    return wanted.length
+      ? [
+          ...rest,
+          {
+            type: "list",
+            id,
+            name,
+            op: "insert",
+            value: {
+              width: below!,
+              ...Object.fromEntries(wanted),
+            } as CatalogValue,
+          },
+        ]
+      : rest;
+  const left = (rule.part.parts ?? []).filter(
+    (p) =>
+      p.name !== "width" &&
+      !own.some(([n, value]) => n === p.name && value === undefined),
+  );
+  // A rule that changes nothing goes away.
+  if (!left.length && !wanted.length)
+    return [
+      ...rest,
+      { type: "list", id, name, op: "remove", index: rule.index },
+    ];
+  return [
+    ...rest,
+    ...own.flatMap(([prop, value]) =>
+      value === undefined && !rule.part.parts?.some((p) => p.name === prop)
+        ? []
+        : [command(id, partName(name, rule.index, prop), value)],
+    ),
+  ];
+}
+/** A layer as the inspector edits it now, which can be the one of a rule. */
+export const layerNow = (layer: Layer, below = state.below) =>
+  below === undefined ? layer : layerBelow(layer, below);
 
 /**
  * Properties of several layers are edited through one layer that stands for all of them. Its ID
@@ -760,7 +934,7 @@ export const idsOf = (id: string) => id.split(",");
  */
 export const setProps = (
   id: string,
-  values: Record<string, Value | undefined>,
+  values: Record<string, AnyValue>,
   at = state.model.revision,
 ) =>
   setEach(
@@ -769,29 +943,33 @@ export const setProps = (
   );
 /** Write different values to several elements as a single undo step. */
 export function setEach(
-  entries: readonly (readonly [
-    id: string,
-    values: Record<string, Value | undefined>,
-  ])[],
+  entries: readonly (readonly [id: string, values: Record<string, AnyValue>])[],
   at = state.model.revision,
 ) {
-  const { layers } = session.modelOf(at) ?? state.model;
+  const { layers } = modelAt(at) ?? state.model;
   const commands = entries.flatMap(([id, values]) => {
     const layer = layers.find((l) => l.id === id);
     const pending =
       at === state.model.revision ? pendingValues(state.edit.overlay, id) : {};
-    return Object.entries(values).flatMap(([name, given]) => {
-      const field = layer?.fields.find((f) => f.name === name);
-      // Choosing what applies anyway leaves nothing in the code.
+    const shown = layer && layerNow(layer);
+    const changed = Object.entries(values).flatMap(([name, chosen]) => {
+      const field = partOf(shown, name);
+      // Choosing what applies anyway leaves nothing in the code, unless it undoes something else.
       const usual =
+        state.below === undefined &&
         (field?.kind === "choice" || field?.kind === "boolean") &&
-        given === field.default;
-      const value = usual ? undefined : given;
-      const before = name in pending ? pending[name] : field?.value;
-      return field && !field.locked && before !== value
-        ? [command(id, name, value)]
+        field.default !== undefined &&
+        chosen === field.default;
+      const value = usual ? undefined : chosen;
+      const given = sourceName(layer, name);
+      const before = given in pending ? pending[given] : field?.value;
+      return field && !field.locked && (before !== value || field.parts)
+        ? [[name, value] as const]
         : [];
     });
+    return changed.length
+      ? propCommands(id, Object.fromEntries(changed), layer)
+      : [];
   });
   clearPreview();
   return commands.length ? run(commands, { at }) : Promise.resolve(true);
@@ -836,13 +1014,7 @@ export function dragProps(id: string, summary?: string): PropsDrag {
   return {
     ...drag,
     update: (values) =>
-      drag.update(
-        idsOf(id).flatMap((id) =>
-          Object.entries(values).map(([name, value]) =>
-            command(id, name, value),
-          ),
-        ),
-      ),
+      drag.update(idsOf(id).flatMap((id) => propCommands(id, values))),
   };
 }
 
@@ -865,7 +1037,7 @@ export function dragEdit(summary?: string) {
   return {
     update(commands: NodeCommand[]) {
       gesture ??= session.gesture({ at: before.at, summary });
-      gesture.update(commands);
+      gesture.update(commands.map((c) => withScope(c, before.layers)));
     },
     commit: () =>
       gesture ? finish(gesture.commit(), before) : Promise.resolve(true),
@@ -955,14 +1127,28 @@ export function insert(parent: string, name: string, index?: number) {
 
 /** Whether an element can be removed or moved without changing other code. */
 export const isLoose = (layer: Layer | undefined) => layer?.index !== undefined;
+/** Whether it can be deleted, which also works for one of the two branches of a condition. */
+export const isRemovable = (layer: Layer | undefined) =>
+  isLoose(layer) || !!layer?.removable;
 
-/** Whether these layers can be removed, moved and copied. Tells why not. */
-export function areLoose(ids: readonly string[]) {
-  if (ids.length && ids.every((id) => isLoose(layerById(state, id))))
-    return true;
-  notify(
-    "Code decides where this layer appears. Change it in the source instead.",
-  );
+/** Why a layer cannot be moved, copied or deleted. */
+export function whyFixed(layer: Layer | undefined) {
+  const { by, reason } = layer?.placement ?? {};
+  if (by === "root")
+    return `This is ${reason![0].toLowerCase()}${reason!.slice(1)}, so it stays where it is.`;
+  return `Code decides where this layer appears${reason ? `: ${reason[0].toLowerCase()}${reason.slice(1)}` : ""}. Change it in the source instead.`;
+}
+/**
+ * Whether these layers can be moved and copied, or something else that `can` tells. If not, it
+ * tells why, or asks when a consent is all that is missing.
+ */
+export function areLoose(ids: readonly string[], can = isLoose) {
+  const fixed = ids.find((id) => !can(layerById(state, id)));
+  if (ids.length && fixed === undefined) return true;
+  const open = potentialLayers();
+  if (ids.length && ids.every((id) => can(open.find((l) => l.id === id))))
+    void consentTo(ids, true);
+  else notify(whyFixed(layerById(state, fixed ?? "")));
   return false;
 }
 /** Give a layer a name. Without one it is called like its component. */
@@ -986,28 +1172,32 @@ const isDoomed = (id: string) =>
  * Remove layers and select nothing, or `next`. The selection changes at once, so that pressing
  * Delete again does not reach the same layer, and never the container around it.
  */
-export async function removeLayers(
+export const removeLayers = (
   given: readonly string[],
   next: readonly string[] = [],
-) {
-  const { layers, revision } = state.model;
-  const ids = outermost(layers, given).filter((id) => !isDoomed(id));
-  if (!ids.length || denied() || !areLoose(ids)) return false;
-  const mine = { ids, revision };
-  doomed.push(mine);
-  selectAll(next);
-  const chosen = picks;
-  const removed = await run(
-    ids.map((id) => ({ type: "remove", id })),
-    { at: revision, summary: summaryOf("Remove", ids) },
+) =>
+  onOutermost(
+    given.filter((id) => !isDoomed(id)),
+    true,
+    async (ids) => {
+      const { revision } = state.model;
+      if (!ids.length || denied() || !areLoose(ids, isRemovable)) return false;
+      const mine = { ids, revision };
+      doomed.push(mine);
+      selectAll(next);
+      const chosen = picks;
+      const removed = await run(
+        ids.map((id) => ({ type: "remove", id })),
+        { at: revision, summary: summaryOf("Remove", ids) },
+      );
+      doomed = doomed.filter((d) => d !== mine);
+      if (!removed && chosen === picks)
+        selectAll(
+          ids.flatMap((id) => nameIn(id, revision, state.model.revision) || []),
+        );
+      return removed;
+    },
   );
-  doomed = doomed.filter((d) => d !== mine);
-  if (!removed && chosen === picks)
-    selectAll(
-      ids.flatMap((id) => nameIn(id, revision, state.model.revision) || []),
-    );
-  return removed;
-}
 /** The sibling to go on with after layers are removed: the next one, or else the one before. */
 export function neighborOf(given: readonly string[]) {
   const { layers } = state.model;
@@ -1032,7 +1222,10 @@ const textIn = (model: Model, id: string, name: string) => {
   const field = model.layers[indexOf(model.layers, id)]?.fields.find(
     (f) => f.name === name,
   );
-  return field && !field.locked ? String(field.value ?? "") : undefined;
+  if (!field || field.locked) return undefined;
+  const text = String(field.value ?? "");
+  // The spaces that separate it from what is next to it stay as they are.
+  return isRun(name) ? text.trim() : text;
 };
 /** Type into a text of a layer on the canvas. */
 export function startText(id: string, field: string, draft?: string) {
@@ -1072,7 +1265,9 @@ export async function saveText(edit: TextEdit, text: string) {
   setState({ editing: undefined });
   const { id, field } = edit;
   if (text === (edit.now ?? edit.value)) return;
-  if (await setProps(id, { [field]: text }, revision)) return;
+  const raw = layerById(state, id)?.fields.find((f) => f.name === field)?.value;
+  const next = isRun(field) ? keepEdges(String(raw ?? ""), text) : text;
+  if (await setProps(id, { [field]: next }, revision)) return;
   const there = nameIn(id, revision, state.model.revision);
   const now = there ? textIn(state.model, there, field) : undefined;
   const lost =
@@ -1084,46 +1279,72 @@ export async function saveText(edit: TextEdit, text: string) {
     editing: { ...edit, key: ++editors, id: there, draft: text, lost, now },
   });
 }
+/** What an action on layers starts with: the outermost ones, and the consent to change them. */
+function onOutermost(
+  given: readonly string[],
+  place: boolean,
+  act: (ids: string[], layers: Layer[]) => unknown,
+) {
+  const ids = outermost(state.model.layers, given);
+  const open = potentialLayers();
+  const fixed = ids.find((id) => {
+    const layer = open[indexOf(open, id)];
+    return place && !isLoose(layer) && !isRemovable(layer);
+  });
+  // Nobody has to agree to something that does not work anyway.
+  if (fixed !== undefined)
+    return void notify(whyFixed(layerById(state, fixed)));
+  return consented(ids, place, () => act(ids, state.model.layers));
+}
 /** Copy layers next to themselves and select the copies. */
-export function duplicateLayers(given: readonly string[]) {
-  const { layers } = state.model;
-  const ids = outermost(layers, given);
-  if (!areLoose(ids)) return;
-  const places = ids.map((id) => layerById(state, id)!.index!);
-  const parent = parentOf(layers, ids[0])?.id;
-  if (ids.length > 1 && parent && areSiblings(layers, ids))
-    return copyInto(ids, { parent, index: Math.max(...places) + 1 });
-  return run(
-    ids.map((id) => ({ type: "duplicate", id })),
-    { follow: "new", summary: summaryOf("Duplicate", ids) },
-  );
-}
+export const duplicateLayers = (given: readonly string[]) =>
+  onOutermost(given, true, (ids, layers) => {
+    if (!areLoose(ids)) return;
+    const places = ids.map((id) => layerById(state, id)!.index!);
+    const parent = parentOf(layers, ids[0])?.id;
+    if (ids.length > 1 && parent && areSiblings(layers, ids))
+      return copyInto(ids, { parent, index: Math.max(...places) + 1 });
+    return run(
+      ids.map((id) => ({ type: "duplicate", id })),
+      { follow: "new", summary: summaryOf("Duplicate", ids) },
+    );
+  });
 /** Put a new container around layers of one parent. */
-export function wrapLayers(ids: readonly string[], name: string) {
-  const commands = wrapCommands(state.model.layers, ids, name);
-  if (commands)
-    return run(commands, {
-      follow: "new",
-      summary: `Wrap in ${labelOfItem(name)}`,
-    });
-}
+export const wrapLayers = (given: readonly string[], name: string) =>
+  onOutermost(given, false, (ids, layers) => {
+    const commands = wrapCommands(layers, ids, name);
+    if (commands)
+      return run(commands, {
+        follow: "new",
+        summary: `Wrap in ${labelOfItem(name)}`,
+      });
+  });
 /** Remove a container and leave its children in its place. */
-export function unwrapLayer(id: string) {
-  return run(
-    { type: "unwrap", id },
-    {
-      follow: childrenOf(state.model.layers, id).map((l) => l.id),
-      summary: `Unwrap ${layerById(state, id)?.name ?? "a layer"}`,
-    },
+export const unwrapLayer = (id: string) =>
+  onOutermost([id], false, (_, layers) =>
+    run(
+      { type: "unwrap", id },
+      {
+        follow: childrenOf(layers, id).map((l) => l.id),
+        summary: `Unwrap ${layerById(state, id)?.name ?? "a layer"}`,
+      },
+    ),
   );
-}
 /** Turn containers into another kind. Properties that both have stay. */
-export const retagLayers = (ids: readonly string[], name: string) =>
-  run(
-    ids.map((id) => ({ type: "retag", id, name })),
-    { summary: `Change to ${name}` },
+export const retagLayers = (given: readonly string[], name: string) =>
+  onOutermost(given, false, (ids) =>
+    run(
+      ids.map((id) => ({ type: "retag", id, name })),
+      { summary: `Change to ${name}` },
+    ),
   );
-export const labelOfItem = (name: string) => paletteItem(name)?.label ?? name;
+export const labelOfItem = (name: string) => {
+  const own = ownItem(name);
+  const preset = own?.presets?.findIndex((p) => p.id === name) ?? -1;
+  return (
+    own?.presetLabels[preset] ?? own?.label ?? paletteItem(name)?.label ?? name
+  );
+};
 type Recent = { files: string[] };
 export const recentFiles = () => load<Recent>("recent").files ?? [];
 /** Open another TSX file of the workspace. The dev server reloads every Studio page then. */

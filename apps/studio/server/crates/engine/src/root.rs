@@ -81,11 +81,11 @@ pub fn root(program: &Program) -> Option<Root> {
     let shown = match screen(program)? {
         Body::Value(value) => value,
         Body::Block(body) => {
-            let returns = body.statements.iter().filter_map(|s| match s {
+            let mut returns = body.statements.iter().filter_map(|s| match s {
                 Statement::ReturnStatement(it) => Some(it.argument.as_ref()),
                 _ => None,
             });
-            returns.last()??
+            returns.next_back()??
         }
     };
     let node = bare(shown);

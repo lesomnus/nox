@@ -77,7 +77,6 @@ pub fn steps(file: &File, node: usize, action: &CodeAction) -> Result<Vec<CodeAc
                     return Ok(vec![CodeAction::RemoveAttribute {
                         id: id.clone(),
                         name: event.clone(),
-                        within: None,
                     }]);
                 }
                 (None, None, Some(href)) => return Ok(vec![set(id, event, visit(href)?)]),

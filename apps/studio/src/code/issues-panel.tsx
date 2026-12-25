@@ -3,6 +3,7 @@ import { Button, ScrollArea } from "@lesomnus/nox";
 import { reveal } from "../canvas/view";
 import { Glyph } from "../icons";
 import { iconOf } from "../layers/row";
+import { appInfo } from "../state/app";
 import { useIssues, useProblems } from "../state/issues";
 import {
   isLocked,
@@ -23,10 +24,18 @@ export function IssuesPanel() {
   const locked = useStudio(isLocked);
   /** The issue whose fix is being looked at. */
   const [review, setReview] = useState<string>();
+  const { notices } = appInfo();
   return (
     <ScrollArea scrollbarLabel="Scroll issues">
-      {issues.length + problems.length ? (
+      {issues.length + problems.length + notices.length ? (
         <ul className="issues">
+          {notices.map((notice) => (
+            <li key={notice} data-notice="">
+              <Glyph name="alert" size={14} />
+              <span>{notice}</span>
+              <small>project</small>
+            </li>
+          ))}
           {problems.map(({ message, line }, index) => (
             <li key={"problem" + index} data-problem="">
               <button
@@ -92,8 +101,8 @@ export function IssuesPanel() {
         </ul>
       ) : (
         <p className="panel-empty">
-          No issues. Labels, alternative text, handlers, nesting and imports are
-          checked after every change.
+          No issues. Labels, IDs, alternative text, handlers, nesting and
+          imports are checked after every change.
         </p>
       )}
     </ScrollArea>

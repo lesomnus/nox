@@ -1,9 +1,28 @@
 import { themeTokens } from "@lesomnus/nox";
+import { instancesIn } from "./instances";
 import type { Box, Look, Measured, Snapshot } from "./protocol";
 
 const px = (value: string) => parseFloat(value) || 0;
 export function boxOf(node: Element): Box {
   const { x, y, width, height } = node.getBoundingClientRect();
+  return { x, y, width, height };
+}
+
+/** The area of two boxes. One without a size does not count. */
+function around(a: Box, b: Box): Box {
+  if (!a.width && !a.height) return b;
+  const [x, y] = [Math.min(a.x, b.x), Math.min(a.y, b.y)];
+  return {
+    x,
+    y,
+    width: Math.max(a.x + a.width, b.x + b.width) - x,
+    height: Math.max(a.y + a.height, b.y + b.height) - y,
+  };
+}
+function spotOf(text: Text): Box {
+  const range = document.createRange();
+  range.selectNodeContents(text);
+  const { x, y, width, height } = range.getBoundingClientRect();
   return { x, y, width, height };
 }
 
@@ -66,17 +85,24 @@ function readPage(root: HTMLElement) {
   const known = new Map<string, number>();
   let content = 0;
   let covered = false;
+  const instances = instancesIn(root);
+  /** The measured instances by what they are and where they are. */
+  const drawn = new Map<object, Map<number, Measured>>();
   const visit = (node: Element, parent: number, flows: boolean) => {
     if (ignored.has(node.tagName)) return;
     const id = node.getAttribute("data-nox-node") ?? undefined;
     const box = boxOf(node);
     const style = getComputedStyle(node);
     // Children of layers and their parents take part in layouts that Studio changes.
-    let whole = !!id;
+    const own = instances.get(node) ?? [];
+    let whole = !!id || own.length > 0;
     const texts: string[] = [];
+    const spots: Box[] = [];
     for (const child of node.childNodes)
       if (child instanceof Text) {
-        if (child.data.trim()) texts.push(child.data);
+        if (!child.data.trim()) continue;
+        texts.push(child.data);
+        if (node.childNodes.length > 1) spots.push(spotOf(child));
       } else if (
         child instanceof Element &&
         child.hasAttribute("data-nox-node")
@@ -98,6 +124,25 @@ function readPage(root: HTMLElement) {
     if (fixed && shown && style.visibility !== "hidden") covered = true;
     flows &&= !fixed;
     if (flows && shown) content = Math.max(content, box.y + box.height);
+    for (const { id, key } of own) {
+      const places = drawn.get(key) ?? new Map<number, Measured>();
+      drawn.set(key, places);
+      const before = places.get(parent);
+      if (before) {
+        if (shown) before.box = around(before.box, box);
+        parent = nodes.indexOf(before);
+        continue;
+      }
+      const instance: Measured = {
+        parent,
+        id,
+        instance: true,
+        box,
+        look: place,
+      };
+      places.set(parent, instance);
+      parent = nodes.push(instance) - 1;
+    }
     const index =
       nodes.push({
         parent,
@@ -105,6 +150,7 @@ function readPage(root: HTMLElement) {
         box,
         look: place,
         ...(texts.length && { texts }),
+        ...(spots.length && { spots }),
         ...(!node.childNodes.length && { empty: true }),
       }) - 1;
     if (node instanceof SVGElement) return;

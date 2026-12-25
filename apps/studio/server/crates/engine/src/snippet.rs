@@ -3,10 +3,11 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::catalog::{Catalog, Component};
+use crate::document::Lines;
 use crate::edit::{Change, Edited};
 use crate::error::EditError;
-use crate::literal::scalar;
-use crate::model::Value;
+use crate::literal::{Structure, is_structured, scalar};
+use crate::model::{Part, Value};
 use crate::parse::{Attribute, Child, Element, Initializer, Literal, Parsed, Range, Tag, parse};
 use crate::print::{is_blank, is_space};
 use crate::text::attribute_of;
@@ -231,13 +232,33 @@ fn literal(source: &str, value: Option<&(Range, Initializer)>) -> Option<Value> 
 /// The properties of an element and the text in it.
 fn check(element: &Element, own: &Component, source: &str, catalog: &Catalog) -> Option<()> {
     let mut seen = HashSet::new();
+    let lines = Lines::new(source);
     for attribute in &element.attributes {
         let Attribute::Named { name, value, .. } = attribute else {
             return None;
         };
         let field = own.fields.iter().find(|f| f.name == *name)?;
+        if !seen.insert(name) {
+            return None;
+        }
+        if let Some((_, Initializer::Expression(range, literal))) = value
+            && is_structured(&field.spec, literal)
+        {
+            let structure = Structure {
+                source,
+                catalog,
+                lines: &lines,
+                spec: &field.spec,
+                range: *range,
+                literal,
+            };
+            if structure.parts().iter().any(Part::has_lock) {
+                return None;
+            }
+            continue;
+        }
         let value = literal(source, value.as_ref())?;
-        if !seen.insert(name) || !field.spec.accepts(&value, catalog) {
+        if !field.spec.accepts(&value, catalog) {
             return None;
         }
     }

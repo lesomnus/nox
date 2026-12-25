@@ -1,7 +1,7 @@
 //! Runs the cases recorded from the TypeScript engine.
 
 use nox_studio_engine::{
-    Command, EditError, Model, NodeRemap, apply, apply_batch, inspect, preview,
+    Catalog, Command, EditError, Engine, Model, NodeRemap, Project, apply, apply_batch, inspect,
 };
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -14,11 +14,35 @@ const FILE: &str = "screen.tsx";
 struct Case {
     name: String,
     source: String,
+    #[serde(default)]
+    options: Options,
     command: Option<Command>,
     commands: Option<Vec<Command>>,
     expect: Option<Json>,
     expect_model: Option<Json>,
     expect_preview: Option<String>,
+}
+
+/// What the engine knows about the app.
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Options {
+    file: Option<String>,
+    width: Option<usize>,
+    #[serde(default)]
+    project: Project,
+}
+
+impl Options {
+    fn file(&self) -> &str {
+        self.file.as_deref().unwrap_or(FILE)
+    }
+
+    fn engine(&self) -> Engine {
+        let mut catalog = Catalog::default();
+        catalog.project = self.project.clone();
+        Engine::new(catalog).with_width(self.width.unwrap_or(80))
+    }
 }
 
 fn cases() -> Vec<Case> {
@@ -43,13 +67,16 @@ fn matches_the_typescript_engine() {
     let mut failures = Vec::new();
     for case in &cases {
         let source = &case.source;
+        let (engine, file) = (case.options.engine(), case.options.file());
         let (actual, expected) = match case {
             Case {
                 command: Some(command),
                 expect: Some(expected),
                 ..
             } => {
-                let actual = apply(source, command).map(|output| json!({ "output": output }));
+                let actual = engine
+                    .apply(source, file, command)
+                    .map(|output| json!({ "output": output }));
                 (actual.unwrap_or_else(error), expected.clone())
             }
             Case {
@@ -57,18 +84,22 @@ fn matches_the_typescript_engine() {
                 expect: Some(expected),
                 ..
             } => {
-                let actual = apply_batch(source, commands)
+                let actual = engine
+                    .apply_batch(source, file, commands)
                     .map(|(output, nodes)| json!({ "output": output, "nodes": nodes }));
                 (actual.unwrap_or_else(error), expected.clone())
             }
             Case {
                 expect_model: Some(expected),
                 ..
-            } => (summary(&inspect(source, FILE)), expected.clone()),
+            } => (summary(&engine.inspect(source, file)), expected.clone()),
             Case {
                 expect_preview: Some(expected),
                 ..
-            } => (preview(source, FILE).into(), expected.as_str().into()),
+            } => (
+                engine.preview(source, file).into(),
+                expected.as_str().into(),
+            ),
             _ => panic!("{} has no expectation", case.name),
         };
         if actual != expected {
