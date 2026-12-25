@@ -9,6 +9,8 @@ import {
   type Envelope,
   type FrameState,
   type FromFrame,
+  type Live,
+  type Moved,
   type Page,
   type SentSnapshot,
   type Snapshot,
@@ -16,7 +18,13 @@ import {
   type Trial,
 } from "../frame/protocol";
 import { gestureActive } from "./gesture";
-import { heightFor, Mirror, newHeight, type Height } from "./mirror";
+import {
+  heightDuring,
+  heightFor,
+  Mirror,
+  newHeight,
+  type Height,
+} from "./mirror";
 
 export type Heard = Exclude<
   FromFrame,
@@ -25,6 +33,7 @@ export type Heard = Exclude<
       | "document"
       | "ready"
       | "snapshot"
+      | "moved"
       | "measured"
       | "captured"
       | "failed";
@@ -33,6 +42,8 @@ export type Heard = Exclude<
 export type LinkEvents = {
   /** New measurements, with the version they belong to. */
   measured(link: FrameLink, version: ScreenVersion | undefined): void;
+  /** A drag moved elements that something is drawn on. */
+  moved(link: FrameLink): void;
   failed(link: FrameLink, revision: string, message: string): void;
   heard(link: FrameLink, message: Heard): void;
   /** The frame got another height. */
@@ -40,6 +51,8 @@ export type LinkEvents = {
 };
 /** An answer that takes longer does not come. The last measurements have to do. */
 const PATIENCE_MS = 1000;
+/** A position of a drag that a frame does not answer does not keep back the next one for longer. */
+const FOLLOW_MS = 500;
 const CAPTURE_MS = 15_000;
 type CapturedMessage = Extract<FromFrame, { type: "captured" }>;
 
@@ -58,6 +71,9 @@ export class FrameLink {
   private own = false;
   private state: FrameState | undefined;
   private sent = "";
+  /** The position of a drag that the frame draws now, and the one that follows it. */
+  private flying: { watch: readonly number[]; timer: number } | undefined;
+  private next: (() => Omit<Live, "serial">) | undefined;
   /** The elements that the document told about last. */
   private page: Page | undefined;
   /** The page may have changed since its height was found out. */
@@ -92,6 +108,8 @@ export class FrameLink {
 
   /** Forgets the screen, because the frame shows another one from now on. */
   reset() {
+    clearTimeout(this.flying?.timer);
+    this.next = this.flying = undefined;
     this.mirror = undefined;
     this.height = newHeight;
     this.typing = false;
@@ -100,8 +118,48 @@ export class FrameLink {
     this.events.resized();
   }
 
+  /**
+   * Draws a position of a drag. If the frame still draws the last one, only the latest position
+   * follows when it is done.
+   */
+  live(next: () => Omit<Live, "serial">) {
+    if (!this.ready || !this.mirror) return;
+    this.next = next;
+    if (!this.flying) this.fly();
+  }
+  private fly() {
+    const { next, mirror } = this;
+    this.next = this.flying = undefined;
+    if (!next || !mirror) return;
+    const { plans, watch } = next();
+    const { serial } = mirror.snapshot;
+    const timer = window.setTimeout(() => {
+      this.events.moved(this);
+      this.fly();
+    }, FOLLOW_MS);
+    this.flying = { watch, timer };
+    // The next state has to be sent, whatever was sent before.
+    this.sent = "";
+    this.post({ type: "live", live: { plans, watch, serial } });
+  }
+  private landed(moved: Moved) {
+    const { flying, mirror } = this;
+    if (!flying) return;
+    clearTimeout(flying.timer);
+    if (mirror && moved.serial === mirror.snapshot.serial) {
+      mirror.follow(flying.watch, moved);
+      const { height } = this;
+      if (moved.content !== undefined && mirror.snapshot.rendered)
+        this.height = heightDuring(height, moved.content);
+      if (this.height.viewport !== height.viewport) this.events.resized();
+    }
+    this.events.moved(this);
+    this.fly();
+  }
+
   show(state: FrameState) {
     this.state = state;
+    this.next = undefined;
     if (!this.ready) return;
     const text = JSON.stringify(state);
     if (text === this.sent) return;
@@ -181,6 +239,8 @@ export class FrameLink {
       case "document":
         this.own = true;
         this.ready = this.typing = false;
+        clearTimeout(this.flying?.timer);
+        this.flying = this.next = undefined;
         this.sent = "";
         this.page = undefined;
         return this.settle();
@@ -190,6 +250,8 @@ export class FrameLink {
         return;
       case "snapshot":
         return this.take(message.snapshot);
+      case "moved":
+        return this.landed(message.moved);
       case "measured": {
         const { key, snapshot, trials } = message;
         return this.take(snapshot, () => this.waiting.get(key)?.(trials));

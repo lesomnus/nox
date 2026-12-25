@@ -340,6 +340,45 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
     await edit.gesture().cancel();
   });
 
+  it.each<[string, EditCommand, EditCommand]>([
+    [
+      "a value",
+      { type: "set", id: "n0", name: "gap", value: 30 },
+      { type: "set", id: "n0", name: "gap", value: 8 },
+    ],
+    [
+      "a place",
+      { type: "move", id: "n1", to: "n3" },
+      { type: "move", id: "n3", to: "n1" },
+    ],
+  ])(
+    "draws %s from before a cancelled drag on a draft that comes late",
+    async (_, command, back) => {
+      const edit = await open();
+      const { revision } = edit.getState();
+      edit.renderSucceeded(revision);
+      const gesture = edit.gesture();
+      gesture.update(command);
+      await until(() => edit.getState().revision !== revision);
+      const draft = edit.getState().revision;
+      const cancelled = gesture.cancel();
+      expect(edit.overlayAt(draft)).toEqual([back]);
+      await cancelled;
+      expect(edit.getState().overlay).toEqual([]);
+      edit.renderSucceeded(draft);
+      expect(edit.getState().overlay).toEqual([back]);
+      edit.renderSucceeded(revision);
+      expect(edit.getState().overlay).toEqual([]);
+      // The same on purpose is no draft of the cancelled drag.
+      const again = edit.gesture();
+      again.update(command);
+      await again.commit();
+      expect(edit.getState().revision).toBe(draft);
+      edit.renderSucceeded(draft);
+      expect(edit.getState().overlay).toEqual([]);
+    },
+  );
+
   it("does not apply an edit twice when the preview beats the answer", async () => {
     const slow = delaying("task.run");
     const edit = await open({ fetch: slow.fetch });

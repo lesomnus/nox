@@ -25,6 +25,7 @@ import { giveProps, loadSetup, type ScreenModule } from "../client/setup";
 import { isInline } from "../state/nesting";
 import { followLayer } from "../state/tree";
 import { draw, tryOut, undraw } from "./draw";
+import { canDraw, clearLive, drawLive, isLive } from "./live";
 import "./frame.css";
 import { ROOTS } from "./instances";
 import { forwardInput, holdFocus, holdNavigation } from "./input";
@@ -34,7 +35,10 @@ import {
   forgetLooks,
   forgetTokens,
   isMeasured,
+  looksOf,
+  measureSome,
   sameSnapshot,
+  serialNow,
   takeSnapshot,
 } from "./measure";
 import { holdMenus, keepOpen, openedNow } from "./opened";
@@ -44,6 +48,7 @@ import {
   type Envelope,
   type FrameState,
   type FromFrame,
+  type Live,
   type Page,
   type SentSnapshot,
   type Snapshot,
@@ -121,8 +126,73 @@ function redraw() {
   const { revision } = screen.model;
   const plan = planFor(revision);
   if (plan) keepOpen(plan.opened);
+  clearLive();
   slot = draw(plan);
   outline();
+}
+
+/** When the last position of a drag was drawn on the elements themselves. */
+let moved = 0;
+/** Something else than the drag may have changed the page since. */
+let disturbed = false;
+let resting = false;
+/** A drag rests for this long before the whole page is measured. Slow ones rest for longer. */
+const REST_MS = 100;
+const SLOW_MS = 400;
+let pause = REST_MS;
+function rest() {
+  if (resting) return;
+  resting = true;
+  const wait = () => {
+    const left = moved + pause - performance.now();
+    if (left > 0) return void setTimeout(wait, left);
+    resting = false;
+    if (isLive()) report();
+  };
+  wait();
+}
+/** Draws a position of a drag, and tells where the elements are that Studio draws something on. */
+function follow({ plans, serial, watch }: Live) {
+  if (loading || !state) return post({ type: "moved", moved: { serial: -1 } });
+  state = {
+    ...state,
+    plans: state.plans.map((plan) => {
+      const next = plans.find((p) => p.revision === plan.revision);
+      return next ? { ...next, opened: plan.opened } : plan;
+    }),
+  };
+  const plan = !between && planFor(screen.model.revision);
+  const known = serial === serialNow();
+  if (!plan || !canDraw(plan)) {
+    redraw();
+    report();
+    return post({ type: "moved", moved: { serial: -1 } });
+  }
+  // Styles of the last state, which these replace.
+  undraw();
+  slot = drawLive(plan, disturbed);
+  disturbed = false;
+  const now = performance.now();
+  if (now - moved < SLOW_MS)
+    pause = Math.max(
+      REST_MS,
+      (3 * pause + Math.min(3 * (now - moved), SLOW_MS)) / 4,
+    );
+  moved = now;
+  // Studio no longer has the last snapshot, so the next one is news in any case.
+  last = undefined;
+  const ids = new Set(plan.commands.map((c) => c.id));
+  post({
+    type: "moved",
+    moved: {
+      serial,
+      slot,
+      ...(known && { ...measureSome(watch), looks: looksOf(ids, watch) }),
+    },
+  });
+  // These changes are the ones just made.
+  changes?.();
+  rest();
 }
 
 const outlines = document.createElement("style");
@@ -211,7 +281,7 @@ let checking = 0;
 function check() {
   const mine = ++checking;
   const go = (deadline: IdleDeadline) => {
-    if (mine !== checking) return;
+    if (mine !== checking || isLive()) return;
     // A little even if there is no time at all.
     const until = performance.now() + Math.max(3, deadline.timeRemaining() / 2);
     const changed = checkLooks(() => performance.now() > until);
@@ -238,6 +308,10 @@ function report() {
 }
 /** Measures in the next frame, or soon if the page is hidden and has no frames. */
 function touch() {
+  if (isLive()) {
+    disturbed = true;
+    return rest();
+  }
   if (measuring) return;
   measuring = true;
   const once = () => measuring && report();
@@ -337,9 +411,13 @@ function receive(message: ToFrame) {
       redraw();
       return report();
     }
+    case "live":
+      return follow(message.live);
     case "measure": {
       if (loading) return;
       settleScreen();
+      // Other values are tried on top of a style sheet.
+      if (isLive()) redraw();
       const trials = message.trials.map(tryOut);
       return post({
         type: "measured",
@@ -380,6 +458,7 @@ function show(next: RunningScreen) {
 }
 /** Right before React renders the next version. */
 function leave() {
+  clearLive();
   undraw();
   between = true;
   rendered = false;
@@ -466,6 +545,7 @@ async function open(path: string) {
   if (latest !== own) return;
   if (follower) {
     // Nothing of the one before may stay, also if the new one does not get as far as rendering.
+    clearLive();
     undraw();
     keepOpen([]);
     blank = true;
