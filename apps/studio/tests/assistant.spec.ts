@@ -288,6 +288,23 @@ test("a second person can look around but not edit during an edit", async ({
     "aria-selected",
     "true",
   );
+  // Looking includes selecting several layers and copying them, and nothing that writes.
+  await other
+    .getByRole("treeitem")
+    .nth(3)
+    .click({ modifiers: ["Shift"] });
+  await expect(other.getByRole("treeitem", { selected: true })).toHaveCount(2);
+  await other.getByRole("button", { name: "Layer actions" }).click();
+  const item = (name: string) =>
+    other.getByRole("menuitem", { name, exact: false });
+  await expect(item("Copy as TSX")).toBeEnabled();
+  for (const name of ["Cut", "Paste", "Duplicate", "Delete", "Wrap in Stack"])
+    await expect(item(name)).toBeDisabled();
+  await other.keyboard.press("Escape");
+  await other.keyboard.press("Shift+A");
+  await other.keyboard.press("Delete");
+  await other.keyboard.press("/");
+  await expect(other.getByRole("dialog")).toHaveCount(0);
   await expect(other.getByRole("treeitem")).toHaveCount(4);
   await openHistory(other);
   await expect(other.getByRole("region", { name: "Files" })).toContainText(
