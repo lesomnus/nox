@@ -1,0 +1,249 @@
+# Code and Source API
+
+The engine edits TSX in three ways. All of them share one scope, one batch and one result.
+
+| API    | Commands                             | Use                                                                    |
+| ------ | ------------------------------------ | ---------------------------------------------------------------------- |
+| Design | `set`, `insert`, `move`              | Catalog properties and presets. See `Command` in `src/model.rs`.       |
+| Code   | The commands below                   | Functions, state, imports, and JSX with expressions, found in the AST  |
+| Source | `replace_range`, a Code command also | Replaces the exact bytes of a range that the engine issued to the task |
+
+**These checks do not make code safe to run.** They prove where an edit is, not what it does. A handler inside the scope can still call `fetch`, delete data, build code from a string, or reassign a variable that another component reads. Permission to edit and permission to execute are separate. The server decides whether changed code may run, for example in a preview, and must not treat an accepted edit as trusted code. Nothing in this crate executes, builds or resolves code.
+
+## Functions
+
+```rust
+outline(source, file) -> Outline
+edit_batch(source, file, &scope, &[EditCommand]) -> Result<Edited, BatchError>
+edit_code(source, file, &scope, &CodeCommand) -> Result<Edited, CodeError>
+ranges(source, &scope) -> Result<Vec<RangeHandle>, CodeError>
+replace(source, file, &scope, &handle, text) -> Result<Edited, CodeError>
+```
+
+`Engine` has the same methods, except `outline`, for a catalog chosen at runtime. `file` is only copied into the result. All functions are pure and none of them touches a disk.
+
+`edit_batch` applies all commands or none. `BatchError` has the `index` of the command that failed. `EditCommand` is a design `Command` or a `CodeCommand`; the `type` tells them apart, so one JSON list can mix them.
+
+`CodeCommand` is an enum of its own rather than more variants of `Action`. Design commands never contain code, and code that accepts a `Command` today should not start to accept expressions unnoticed.
+
+## Outline
+
+```json
+{
+  "file": "profile.tsx",
+  "revision": "…",
+  "symbols": [
+    {
+      "name": "import:react",
+      "kind": "import",
+      "range": { "start": 0, "end": 33 },
+      "imports": [
+        { "module": "react", "name": "useState", "local": "useState" }
+      ]
+    },
+    {
+      "name": "ProfileCard",
+      "kind": "component",
+      "range": { "start": 35, "end": 310 },
+      "children": [
+        {
+          "name": "ProfileCard.following",
+          "kind": "state",
+          "range": { "start": 73, "end": 123 },
+          "bindings": ["following", "setFollowing"]
+        }
+      ]
+    }
+  ]
+}
+```
+
+- **Kinds** are `component`, `function`, `class`, `constant`, `variable`, `type`, `import`, `export` and `statement`. Inside a function there are also `state` (`useState`, `useReducer`), `hook`, `handler` (a function, also in `useCallback`) and `jsx` (a returned expression with JSX).
+- **Names** of parts start with the name of their owner: `ProfileCard.toggleFollow`, `ProfileCard.jsx`, `ProfileCard.useEffect`. Names that would be equal get `#1`, `#2` and so on, and the plain name then fails with `ambiguous_symbol`. Any name a declaration binds finds it, so `ProfileCard.setFollowing` is the same symbol as `ProfileCard.following`. A default export without a name is `default`.
+- **Functions** inside `memo`, `forwardRef`, `observer`, `useCallback`, `useEffectEvent` and `with…` calls count as the function of the declaration.
+- **Ranges** are byte offsets into UTF-8. JavaScript strings count UTF-16 units, so convert them or slice a `Buffer`.
+- A file with a syntax error has no symbols.
+
+## Scope
+
+```json
+{
+  "targets": [{ "component": "ProfileCard" }],
+  "allow": { "jsx": true, "logic": true },
+  "imports": ["react", "@lesomnus/nox"]
+}
+```
+
+A missing field allows nothing. Unknown fields are errors.
+
+| Target                                       | Allows changes in                                                             |
+| -------------------------------------------- | ----------------------------------------------------------------------------- |
+| `"file"`                                     | Every top-level declaration                                                   |
+| `{ "component": "ProfileCard" }`             | This top-level declaration and everything inside it                           |
+| `{ "function": "save" }`                     | This top-level function                                                       |
+| `{ "function": "ProfileCard.toggleFollow" }` | This handler. It must exist; adding one takes the component as a target.      |
+| `{ "jsx": "ProfileCard" }`                   | JSX of this component. The code around it has to stay the same byte for byte. |
+
+A target says where, `allow` says what:
+
+- `jsx` covers elements, attributes, children and **every expression inside JSX**, including an inline `onClick={() => …}`.
+- `logic` covers the rest of a declaration. A handler that returns JSX needs both.
+- `imports` lists modules by exact specifier; `"*"` stands for all. It is independent of targets. It also covers `import()`, `require()`, `import.meta.glob()`, re-exports and `import("…").Type`, wherever they appear. A module chosen by an expression, and `require` in any form but a call with a literal, needs `"*"`.
+
+A design `insert` may import its component from the catalog's module without `imports`, since the engine writes that import itself. All design commands need `allow.jsx`.
+
+## Commands
+
+Every command may have a `revision`, which has to be the one of the source before the batch. Node IDs come from `inspect` and refer to that source as well, even after an earlier command moved the node. Symbols are looked up by name after the commands so far, so a later command can use what an earlier one added.
+
+`code` is parsed alone first and has to be exactly one node of the expected kind. White space around it is dropped. Code written from column 0 gets the indentation and line breaks of its new place, except in template literals; code whose lines already have the indentation stays as it is. Everything else in the file stays the same byte for byte.
+
+| `type`                | Fields                                                | Effect                                                                                                                                                |
+| --------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `replace_declaration` | `symbol`, `code`                                      | Replaces a declaration with one that has the same names and nature: function, class, type or value. `export` stays and is not part of `code`.         |
+| `replace_body`        | `symbol`, `code`                                      | Replaces the body of a function. `code` is a block with its braces. It may be an expression if the function is an arrow function that has one now.    |
+| `add_function`        | `component`, `code`, `after`?                         | Adds a function declaration, or a `const` with a function.                                                                                            |
+| `add_state`           | `component`, `name`, `setter`?, `valueType`?, `init`? | Adds `const [name, setter] = useState<valueType>(init)` after the other states and after what `init` uses. `useState` must be imported, by any name.  |
+| `add_const`           | `component`, `code`, `after`?                         | Adds one `const` that is not a function.                                                                                                              |
+| `remove_declaration`  | `symbol`                                              | Removes a state, constant or handler that nothing else in the component uses.                                                                         |
+| `add_import`          | `module`, `name`, `alias`?, `typeOnly`?               | Extends an import of the module or adds one after the last. `name` can be `default` or `*`, which need an `alias`. Does nothing if the name is there. |
+| `remove_import`       | `module`, `name`, `alias`?                            | Removes a name that nothing uses, and the declaration with its last name. That also ends the side effects of loading the module.                      |
+| `set_attribute`       | `id`, `name`, `code`                                  | Sets an attribute to an expression: `onClick={code}`.                                                                                                 |
+| `insert_jsx`          | `id`, `index`?, `code`                                | Adds one element to the children of a node. `index` counts the children that are not blank text. The end is the default.                              |
+| `replace_range`       | `range`, `code`                                       | The Source API, described below.                                                                                                                      |
+
+`add_function` and `add_const` go before the last `return`, or before the first one if they call a hook. `after` names a part of the component without its owner, such as `"label"`. A hook after a possible return is refused.
+
+A follow button as one batch:
+
+```json
+[
+  { "type": "add_import", "module": "react", "name": "useState" },
+  { "type": "add_import", "module": "@lesomnus/nox", "name": "Button" },
+  {
+    "type": "add_state",
+    "component": "ProfileCard",
+    "name": "following",
+    "init": "false"
+  },
+  {
+    "type": "add_function",
+    "component": "ProfileCard",
+    "code": "const toggleFollow = () => {\n  setFollowing((value) => !value);\n};"
+  },
+  {
+    "type": "insert_jsx",
+    "id": "n0",
+    "code": "<Button onClick={toggleFollow}>\n  {following ? \"Following\" : \"Follow\"}\n</Button>"
+  }
+]
+```
+
+There is no command that adds or removes a top-level declaration, removes an attribute or an element, or edits a class method. Replace the surrounding symbol or range instead.
+
+## Source API
+
+`ranges` lists what the scope lets a task replace:
+
+```json
+{
+  "id": "0f3a….91c2…",
+  "revision": "…",
+  "kind": "body",
+  "symbol": "ProfileCard.toggleFollow",
+  "range": { "start": 210, "end": 254 }
+}
+```
+
+| `kind`        | Range                                                       | Replacement                                                     |
+| ------------- | ----------------------------------------------------------- | --------------------------------------------------------------- |
+| `declaration` | A top-level declaration without `export`                    | The same as `replace_declaration`                               |
+| `statement`   | A declaration or hook call inside a component               | The same as `replace_declaration`                               |
+| `body`        | A function body                                             | The same as `replace_body`                                      |
+| `jsx`         | A returned expression with JSX, without parentheses         | One element or fragment. An expression if it was not one alone. |
+| `element`     | One Nox element, named by `node`; `symbol` is its component | One element                                                     |
+| `import`      | An import declaration                                       | One import declaration                                          |
+
+The text replaces the range literally, without new indentation. `{ "type": "replace_range", "range": "<id>", "code": "…" }` does the same in a batch.
+
+An ID depends on the revision, the range, its kind and its symbol. The engine keeps no list of them. It issues the ranges of the source again for the scope of the edit and accepts an ID only if it is among them. An ID is therefore not a secret or a permission, and one from a wider scope is worthless in a narrow one. In a batch, handles refer to the source before the batch. They follow earlier commands elsewhere in the file and become stale once a command changes the range itself.
+
+## Checks after every command
+
+Every command makes one change to the text. The engine then parses the whole result and compares it with the version before, without regard to what the command was meant to do:
+
+1. The result has no syntax error (`invalid_result`).
+2. The bytes outside the change are the same. So is every syntax node, comment and JSX text outside of it, and nodes around the change grew by exactly its size (`boundary_escape`). This catches code that is valid alone but joins its surroundings, for example without a semicolon.
+3. The top-level declarations are the same, in the same order, with the same names and exports (`boundary_escape`).
+4. Every changed declaration is in the scope (`out_of_scope`), and so is the kind of change (`operation_denied`).
+5. Every changed import is allowed (`import_denied`). A new import does not take over a name that code outside of the scope uses (`name_conflict`), and a removed one is not used any more (`still_referenced`).
+6. No block declares a name twice (`name_conflict`).
+7. The code does not nest so deeply that reading it could exhaust the stack (`too_complex`). `code` is limited to 64 KiB.
+
+Design commands skip check 2, because the engine writes their text itself.
+
+The engine checks neither types nor whether a name exists. Those need the project, so run `tsc` for them.
+
+## Result
+
+```json
+{
+  "source": "…",
+  "nodes": [{ "from": "n0", "to": "n0" }],
+  "summary": {
+    "file": "profile.tsx",
+    "symbolsChanged": [
+      { "name": "ProfileCard.following", "change": "added" },
+      { "name": "ProfileCard.jsx", "change": "modified" }
+    ],
+    "importsAdded": [
+      { "module": "react", "name": "useState", "local": "useState" }
+    ],
+    "importsRemoved": [],
+    "jsxNodesChanged": 1,
+    "bytesChanged": 233
+  }
+}
+```
+
+The summary compares the source before the batch with the one after it, so it holds whatever the commands claimed.
+
+- `symbolsChanged` has the smallest symbols that differ, with `added`, `removed` or `modified`. A component is listed itself only if it changed outside of its parts.
+- `importsAdded` and `importsRemoved` have an entry per name, with `typeOnly` if it is a type. Other ways of loading a module have their own `name`: `import()`, `require()`, `import.meta.glob()`, `(re-export)` or `(side effect)`. `module` is empty if it is not a literal.
+- `jsxNodesChanged` counts elements that were added, removed or changed themselves. Elements that only moved count as one.
+- `bytesChanged` sums the bytes removed and inserted by each command.
+
+Import attributes (`with { … }`) need the permission for the module, but show up only in `bytesChanged`.
+
+## Error codes
+
+| Code                 | Meaning                                                                      |
+| -------------------- | ---------------------------------------------------------------------------- |
+| `syntax`             | The source has a syntax error already                                        |
+| `stale_revision`     | The `revision` of a command is not the one of the source                     |
+| `unknown_node`       | No node has this ID                                                          |
+| `stale_node`         | An earlier command of the batch replaced this node                           |
+| `not_container`      | The element has no closing tag to insert before                              |
+| `invalid_snippet`    | `code` is not exactly one node of the expected kind                          |
+| `invalid_result`     | The file would have a syntax error                                           |
+| `boundary_escape`    | The edit would change how the code around it is read                         |
+| `out_of_scope`       | No target of the scope covers the change                                     |
+| `operation_denied`   | The scope does not allow JSX or logic to change                              |
+| `import_denied`      | The scope does not allow this module                                         |
+| `unknown_symbol`     | No symbol has this name                                                      |
+| `ambiguous_symbol`   | More than one symbol or attribute has this name                              |
+| `unsupported_target` | The symbol cannot be edited this way; the message says why                   |
+| `still_referenced`   | The name to remove is still used                                             |
+| `name_conflict`      | The name means something else already                                        |
+| `invalid_name`       | Not a valid identifier, attribute name or module specifier                   |
+| `invalid_index`      | There are fewer children                                                     |
+| `missing_import`     | `useState` is not imported                                                   |
+| `stale_range`        | The handle is from another revision, or an earlier command changed the range |
+| `unknown_range`      | The handle is from this revision, but not issued for this scope              |
+| `too_complex`        | `code` is too long or nested too deeply                                      |
+
+Design commands in a batch keep the codes of `EditError`.
+
+## Tests
+
+`apps/studio/fixtures/engine/code/cases.json` has the cases with their exact output and summary, including attempts to escape a scope. `tests/code.rs` runs them and also checks random replacements and random hostile code.
