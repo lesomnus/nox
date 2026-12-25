@@ -822,7 +822,8 @@
   min-width: 0;
 }
 .structure-value > .field {
-  grid-template-columns: max-content minmax(0, 1fr);
+  /* The numbers are not equally wide. */
+  grid-template-columns: minmax(42px, max-content) minmax(0, 1fr);
 }
 .structure-value .field-label > * {
   /* A number with its word never gets long, and says nothing without either. */
