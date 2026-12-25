@@ -9,6 +9,7 @@ description = "Local edit server for Nox Studio"
 axum = { version = "0.8.9", features = ["ws"] }
 getrandom = "0.4.4"
 hex = "0.4.3"
+ignore = "0.4.35"
 notify = "9.0.1"
 nox-studio-engine = { path = "../engine" }
 # The same release as the engine crate.

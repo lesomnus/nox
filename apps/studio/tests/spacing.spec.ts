@@ -48,3 +48,55 @@ test.describe("tokens", () => {
     await studio.saved(source.replace('"sm"', '"lg"'));
   });
 });
+
+test("padding is set for all sides, per axis or per side", async ({
+  studio,
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const sides = page.getByRole("radiogroup", { name: "Padding sides" });
+  const mode = (name: string) => sides.getByRole("radio", { name });
+  const set = async (name: string, value: string) => {
+    await studio.field(name).fill(value);
+    await studio.field(name).press("Enter");
+  };
+  const padding = (attributes: string) =>
+    profile.replace("padding={24}", attributes);
+  await studio.selectLayer(0);
+  await expect(mode("All sides")).toBeChecked();
+  await expect(studio.field("padding")).toHaveValue("24");
+
+  // Showing more fields changes nothing, and empty ones tell what applies.
+  await mode("Each side").check({ force: true });
+  await expect(studio.field("padding")).toHaveCount(0);
+  await expect(studio.field("paddingLeft")).toHaveAttribute(
+    "placeholder",
+    "24",
+  );
+  expect(studio.read()).toBe(profile);
+  await set("paddingLeft", "40");
+  await studio.saved(
+    profile.replace(
+      'background="#232427"',
+      'background="#232427" paddingLeft={40}',
+    ),
+  );
+  await expect(studio.node(0)).toHaveCSS("padding", "24px 24px 24px 40px");
+
+  // The region on the canvas changes the property that decides about its side.
+  await studio.dragBy(studio.button("Padding left"), 8, 0);
+  await page.mouse.up();
+  await expect(studio.node(0)).toHaveCSS("padding", "24px 24px 24px 48px");
+  await expect.poll(studio.read).toContain("padding={24}");
+  await expect.poll(studio.read).toContain("paddingLeft={48}");
+
+  // Fewer fields write what they show, as one step.
+  await mode("Horizontal and vertical").check({ force: true });
+  await expect.poll(studio.read).toContain("paddingX={48} paddingY={24}");
+  await expect(studio.node(0)).toHaveCSS("padding", "24px 48px");
+  await mode("All sides").check({ force: true });
+  await studio.saved(padding("padding={48}"));
+  await page.keyboard.press("Control+z");
+  await expect(mode("Horizontal and vertical")).toBeChecked();
+  await expect(studio.node(0)).toHaveCSS("padding", "24px 48px");
+});

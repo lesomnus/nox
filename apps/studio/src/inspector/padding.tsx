@@ -11,7 +11,7 @@ import {
   type PaddingMode,
   type Side,
 } from "../state/padding";
-import { getState, idsOf, notify, setEach } from "../state/store";
+import { getState, idsOf, notify, setEach, withPending } from "../state/store";
 import { Field, NumberField } from "./fields";
 
 export const hasSides = (layer: Layer) =>
@@ -61,7 +61,7 @@ export function Padding({ layer, node }: { layer: Layer; node?: HTMLElement }) {
     const { model } = getState();
     const entries = idsOf(layer.id).flatMap((id) => {
       const own = model.layers.find((l) => l.id === id);
-      const values = own && simplify(own, next);
+      const values = own && simplify(withPending(own), next);
       return values ? [[id, values] as const] : [];
     });
     if (entries.length) void setEach(entries);

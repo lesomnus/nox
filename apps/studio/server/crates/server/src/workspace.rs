@@ -1,10 +1,16 @@
 //! Path resolution: one real file has exactly one canonical path, inside the workspace root.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::io;
 use std::path::{Component, Path, PathBuf};
+use std::time::SystemTime;
 
+use ignore::WalkBuilder;
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 
+use crate::documents::check_size;
 use crate::error::{Code, Failure, Outcome};
 
 /// Same as `revision()` in `apps/studio/src/source/tsx.ts`.
@@ -15,8 +21,32 @@ pub fn revision(source: &str) -> String {
 pub const STATE_DIR: &str = ".nox-studio";
 const PRIVATE_DIRS: [&str; 3] = [".git", "node_modules", STATE_DIR];
 
+/// Build output, for projects without a `.gitignore` that says so.
+const OUTPUT_DIRS: [&str; 5] = ["dist", "coverage", "storybook-static", "target", "out"];
+/// Nobody looks through a longer list, and a request should not take long.
+const LIST_LIMIT: usize = 5_000;
+
 pub struct Workspace {
     root: PathBuf,
+    /// Sources of Studio itself, relative to the root with `/` separators.
+    own: Vec<String>,
+    /// What was found out about files that have not changed since.
+    known: RefCell<HashMap<String, Known>>,
+}
+
+struct Known {
+    modified: Option<SystemTime>,
+    size: u64,
+    problem: Option<String>,
+}
+
+/// A TSX file that somebody may want to open.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Candidate {
+    pub path: String,
+    /// Why Studio cannot show it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,8 +63,34 @@ fn outside() -> Failure {
     )
 }
 
+/// With `/` separators, if it is valid Unicode.
+fn relative(path: &Path) -> Option<String> {
+    let parts: Option<Vec<_>> = path.iter().map(|part| part.to_str()).collect();
+    Some(parts?.join("/"))
+}
+
+/// Whether the text of a file rules out that it is a screen. A quick look, not a parser: it
+/// rather offers a file too many.
+fn unsuitable(path: &str, source: &str) -> Option<&'static str> {
+    if path.ends_with(".stories.tsx") {
+        return Some("It describes stories for Storybook, not a screen.");
+    }
+    let words = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let default = source.match_indices("default").any(|(at, _)| {
+        let before = &source[..at];
+        let line = words(&before[before.rfind([';', '\n']).map_or(0, |i| i + 1)..]);
+        line.ends_with("export") || line.ends_with(" as") || line.starts_with("export {")
+    });
+    // The names of an export can be on lines of their own.
+    let listed = source.lines().any(|line| {
+        let line = line.trim().trim_end_matches(',');
+        line == "default" || line.ends_with(" as default")
+    });
+    (!default && !listed).then_some("It exports no component by default.")
+}
+
 impl Workspace {
-    pub fn new(root: &Path) -> io::Result<Self> {
+    pub fn new(root: &Path, own: &[PathBuf]) -> io::Result<Self> {
         let root = root.canonicalize()?;
         if !root.is_dir() {
             return Err(io::Error::new(
@@ -42,7 +98,19 @@ impl Workspace {
                 "the workspace root is not a directory",
             ));
         }
-        Ok(Self { root })
+        let own = own
+            .iter()
+            // One that does not exist or lies elsewhere has nothing to protect.
+            .filter_map(|directory| {
+                let path = root.join(directory).canonicalize().ok()?;
+                relative(path.strip_prefix(&root).ok()?)
+            })
+            .collect();
+        Ok(Self {
+            root,
+            own,
+            known: RefCell::default(),
+        })
     }
 
     pub fn root(&self) -> &Path {
@@ -95,12 +163,102 @@ impl Workspace {
                 "Only TSX files can be opened.",
             ));
         }
-        let location = Location {
-            relative: parts.join("/"),
-            path,
-        };
+        let relative = parts.join("/");
+        if let Some(own) = self.owner(&relative) {
+            return Err(Failure::new(
+                Code::UnsupportedFile,
+                format!("Files in {own} are part of Nox Studio itself."),
+            ));
+        }
+        let location = Location { relative, path };
         self.verify(&location.path)?;
         Ok(location)
+    }
+
+    /// The directory of Studio's own sources that a file is in.
+    fn owner(&self, relative: &str) -> Option<&str> {
+        self.own
+            .iter()
+            .find(|own| {
+                relative
+                    .strip_prefix(own.as_str())
+                    .is_some_and(|rest| rest.starts_with('/'))
+            })
+            .map(String::as_str)
+    }
+
+    /// The TSX files to choose from, and whether there are more. Hidden and ignored files,
+    /// dependencies, build output, links and Studio's own sources are left out.
+    pub fn list(&self) -> (Vec<Candidate>, bool) {
+        let root = self.root.clone();
+        let own = self.own.clone();
+        let walk = WalkBuilder::new(&self.root)
+            // Ignore files above the root are about another project.
+            .parents(false)
+            .git_global(false)
+            .require_git(false)
+            .sort_by_file_name(|a, b| a.cmp(b))
+            .filter_entry(move |entry| {
+                let name = entry.file_name().to_str().unwrap_or_default();
+                let directory = entry.file_type().is_some_and(|t| t.is_dir());
+                entry.depth() == 0
+                    || !directory
+                    || !(PRIVATE_DIRS.contains(&name)
+                        || OUTPUT_DIRS.contains(&name)
+                        || entry
+                            .path()
+                            .strip_prefix(&root)
+                            .ok()
+                            .and_then(relative)
+                            .is_some_and(|path| own.contains(&path)))
+            })
+            .build();
+        let mut found = walk.flatten().filter_map(|entry| {
+            let path = entry.path();
+            let tsx = path.extension().is_some_and(|e| e == "tsx");
+            // A link is another name of a file that is listed itself, or leads outside.
+            let file = entry.file_type().is_some_and(|t| t.is_file());
+            let relative = relative(path.strip_prefix(&self.root).ok()?)?;
+            (tsx && file).then(|| Candidate {
+                problem: self.problem(path, &relative),
+                path: relative,
+            })
+        });
+        let files: Vec<_> = found.by_ref().take(LIST_LIMIT).collect();
+        let truncated = found.next().is_some();
+        (files, truncated)
+    }
+
+    /// Why a file cannot be shown as a screen, as far as that can be told without running it.
+    fn problem(&self, path: &Path, relative: &str) -> Option<String> {
+        if let Err(failure) = self.verify(path) {
+            return Some(failure.message);
+        }
+        let metadata = path.metadata().ok()?;
+        let (modified, size) = (metadata.modified().ok(), metadata.len());
+        if let Some(known) = self.known.borrow().get(relative)
+            && known.modified.is_some()
+            && known.modified == modified
+            && known.size == size
+        {
+            return known.problem.clone();
+        }
+        let problem = if let Err(failure) = check_size(size as usize) {
+            Some(failure.message)
+        } else {
+            match std::fs::read(path).map(String::from_utf8) {
+                Err(_) => Some("The file cannot be read.".into()),
+                Ok(Err(_)) => Some("The file is not valid UTF-8.".into()),
+                Ok(Ok(source)) => unsuitable(relative, &source).map(str::to_owned),
+            }
+        };
+        let known = Known {
+            modified,
+            size,
+            problem: problem.clone(),
+        };
+        self.known.borrow_mut().insert(relative.to_owned(), known);
+        problem
     }
 
     /// Checks that an opened path still leads to that very file and to no other name.

@@ -30,6 +30,8 @@ use crate::workspace::{STATE_DIR, Workspace};
 #[derive(Debug, Clone)]
 pub struct Settings {
     pub root: PathBuf,
+    /// Directories below the root with the sources of Studio itself, which cannot be opened.
+    pub own: Vec<PathBuf>,
     /// Where the journal is kept. It must not be shared with another workspace.
     pub state_dir: PathBuf,
     /// How long a session without an event stream may stay silent.
@@ -69,6 +71,7 @@ impl Settings {
         Self {
             state_dir: root.join(STATE_DIR),
             root,
+            own: Vec::new(),
             session_ttl: 5 * 60_000,
             away_grace: 1_200,
             lease_ttl: 60_000,
@@ -140,7 +143,7 @@ impl Studio {
         disk: Arc<dyn Disk>,
         clock: Arc<dyn Clock>,
     ) -> std::io::Result<Arc<Self>> {
-        let workspace = Workspace::new(&settings.root)?;
+        let workspace = Workspace::new(&settings.root, &settings.own)?;
         let journal = Journal::open(&settings.state_dir)?;
         let interrupted = journal.load()?;
         let (watcher, watching) = Watcher::new();
@@ -485,6 +488,10 @@ impl Core {
                 Ok(json!({}))
             }
             Request::StateRead(_) => Ok(self.state()),
+            Request::WorkspaceList(_) => {
+                let (files, truncated) = self.workspace.list();
+                Ok(json!({ "files": files, "truncated": truncated }))
+            }
             Request::DocumentOpen(p) => self.open_document(&p.path),
             Request::DocumentRead(p) => self.read_document(&p.document),
             Request::DocumentPreview(p) => self.preview_document(&p),

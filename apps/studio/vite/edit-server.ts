@@ -99,6 +99,8 @@ export async function mcpAdapter(server: Promise<string> | string) {
 
 export type EditServerOptions = {
   root: string;
+  /** Directories with sources of Studio itself, which it does not open. */
+  own?: string[];
   /** Default: `.nox-studio` in the root. */
   stateDir?: string;
   /** When code of an AI session may run before it is committed. Default: `ask`. */
@@ -170,9 +172,10 @@ export class EditServer {
   }
 
   private spawn() {
-    const { root, stateDir, executionPolicy, log } = this.options;
+    const { root, own = [], stateDir, executionPolicy, log } = this.options;
     // Vite checks where a request comes from and does not forward the Origin.
     const args = ["--root", root, "--port", "0", "--exit-with-stdin"];
+    for (const directory of own) args.push("--own", directory);
     if (stateDir) args.push("--state-dir", stateDir);
     if (executionPolicy) args.push("--execution-policy", executionPolicy);
     const child = spawn(this.program, args, {

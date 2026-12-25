@@ -13,6 +13,7 @@ import {
   move,
   notify,
   pendingValues,
+  withPending,
   run,
   select,
   selectAll,
@@ -194,7 +195,8 @@ export function startSpacing(
   region: { gap: Axis } | { padding: Side },
   click: () => void,
 ) {
-  const name = "gap" in region ? "gap" : paddingOf(layer, region.padding);
+  const name =
+    "gap" in region ? "gap" : paddingOf(withPending(layer), region.padding);
   const part = "gap" in region ? "gap" : region.padding;
   const field = fieldOf(layer, name);
   if (!field || field.locked) return click();

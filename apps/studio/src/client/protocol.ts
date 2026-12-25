@@ -307,6 +307,13 @@ type Travel = {
 };
 type None = Record<string, never>;
 
+/** A TSX file of the workspace. */
+export type Candidate = {
+  path: string;
+  /** Why it cannot be shown as a screen. */
+  problem?: string;
+};
+
 export type Operations = {
   "session.open": {
     params: { kind: SessionKind; label: string };
@@ -314,6 +321,10 @@ export type Operations = {
   };
   "session.close": { params: None; result: None };
   "state.read": { params: None; result: Snapshot };
+  "workspace.list": {
+    params: None;
+    result: { files: Candidate[]; truncated: boolean };
+  };
   "document.open": {
     params: { path: string };
     result: { document: ServerDocument & { model: Model } };

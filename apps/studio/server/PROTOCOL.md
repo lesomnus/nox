@@ -15,7 +15,7 @@ Version `nox-studio.v1`. The server is the only writer of the product's TSX file
 }
 ```
 
-`--port 0` picks a free port. `--allow-origin` and `--allow-host` extend the allowlists. `--state-dir` moves the directory for the write journal. `--execution-policy` is `ask` (default), `trusted-session` or `never`; see [Running code](#running-code). `--exit-with-stdin` stops the server when its parent goes away. `NOX_STUDIO_TOKEN` and `NOX_STUDIO_AGENT_TOKEN` fix the run tokens; without them every run creates new ones.
+`--port 0` picks a free port. `--allow-origin` and `--allow-host` extend the allowlists. `--own <dir>`, which can be repeated, names a directory with sources of Studio itself; `document.open` refuses its files. `--state-dir` moves the directory for the write journal. `--execution-policy` is `ask` (default), `trusted-session` or `never`; see [Running code](#running-code). `--exit-with-stdin` stops the server when its parent goes away. `NOX_STUDIO_TOKEN` and `NOX_STUDIO_AGENT_TOKEN` fix the run tokens; without them every run creates new ones.
 
 ## Transport
 
@@ -92,6 +92,7 @@ Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `d
 | `session.open`           | `kind`: `human`, `ai` or `tool`, `label`                                                           | `session`, `key`, `sessionTtlMs`                                                                                           |
 | `session.close`          | —                                                                                                  | —                                                                                                                          |
 | `state.read`             | —                                                                                                  | The state of a snapshot                                                                                                    |
+| `workspace.list`         | —                                                                                                  | [`files`](#files-to-open) and `truncated`                                                                                  |
 | `document.open`          | `path`                                                                                             | `document`: `id`, `path`, `revision`, `source`, `deleted` and the engine's `model`                                         |
 | `document.read`          | `document`                                                                                         | The same, after checking the disk                                                                                          |
 | `document.preview`       | `document`, `revision`?                                                                            | The [working content](#working-content) as the development server should run it                                            |
@@ -110,7 +111,8 @@ Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `d
 | `task.preview`           | `task`                                                                                             | `task`, all `files` with `path`, `baseRevision`, `baseSource`, `revision`, `source`, `model` and `summary`, and `commands` |
 | `task.submit`            | `task`, `step`, `note`?                                                                            | `task`, which now waits for its approver                                                                                   |
 | `task.execution.resolve` | `task`, `step`, `approve`                                                                          | `task`. The approver lets the code of this step run, or refuses.                                                           |
-| `task.commit`            | `task`, `step`                                                                                     | `task`, `entry` (history entry ID, or null if nothing changed), `documents` with their revisions                           |
+| `task.run`               | `summary`, `edits` (1 to 200)                                                                      | `task`, `files` as from `task.batch`, `entry` and `documents` as from `task.commit`. Human sessions only.                  |
+| `task.commit`            | `task`, `step`, `shown`?                                                                           | `task`, `entry` (history entry ID, or null if nothing changed), `documents` with their revisions                           |
 | `task.rollback`          | `task`                                                                                             | `task`                                                                                                                     |
 | `task.expand`            | `task`, `targets`?, `operations`?, `code`?, `imports`?, `reason`                                   | `task` with the open `expansion`                                                                                           |
 | `task.resolve`           | `task`, `expansion`, `approve`, `leases`?                                                          | `task`                                                                                                                     |
@@ -157,6 +159,12 @@ The first message on a stream is a snapshot. Every later message is an event.
 | `preview.reported`  | `document`, `revision`, `session`, `stage`, `diagnostics`. Empty `diagnostics` withdraw an earlier report.                                                                              |
 | `history.changed`   | `history`: `entries`, `undo`, `redo`                                                                                                                                                    |
 | `recovery.finished` | `files`: `path`, `result`. An interrupted write was put right.                                                                                                                          |
+
+## Files to open
+
+`workspace.list` finds the TSX files below the root, sorted by path. Each has a `path` and, if it cannot be shown as a screen, a `problem` that says why: it exports nothing by default, it holds Storybook stories, it is too large, unreadable, or has several hard links. The check only looks at the text, so a file without a problem can still fail to run.
+
+The list leaves out hidden files, what a `.gitignore` or `.ignore` below the root names, `node_modules`, the output directories `dist`, `out`, `target`, `coverage` and `storybook-static`, symbolic links, and the `--own` directories. It ends after 5000 files with `truncated: true`. `document.open` does not depend on the list. It opens any other TSX file inside the root by its path, and refuses `.git`, `node_modules`, the state directory and the `--own` directories.
 
 ## Leases
 
@@ -213,6 +221,8 @@ A task records what was asked, who works on it, and what it may change. It is al
 
 A target without `components`, `functions` and `jsx` is the whole file, and a task shows `components: null` for it. The server refuses a command whose type is not allowed. The engine then compares the file before and after each command, so a `replace_body` that also changes the JSX needs the permission for JSX. Importing a Nox component that a design command inserts needs no permission of its own. Design commands do not lend their permission to code: without `code: ["jsx"]`, send them in a batch of their own.
 
+**In one request.** `task.run` is `lease.acquire`, `task.begin`, `task.batch` with `fromBase`, `task.commit` and `lease.release` in one step, for a change that nobody has to see first. Either all of it happens or nothing does. A lease that the session held before stays.
+
 **Settle.** Delegating a document first ends the caller's own open tasks on it. `settle: "commit"`, the default, saves them without a separate preview. `"rollback"` discards them. If the commit fails, nothing is delegated.
 
 **States.**
@@ -257,7 +267,7 @@ The other types are listed in `tooling/catalog/index.ts`. A `batch` holds `comma
 
 **Refusals.** `out_of_scope`, `operation_denied` and `import_denied` mean that the task may not do this. `edit_rejected` means that the edit is wrong, with the engine's reason in `details.reason`. The design reasons are `syntax`, `unknown_node`, `stale_node`, `unknown_property`, `locked_property`, `required_property`, `invalid_value`, `invalid_index`, `invalid_snippet`, `not_container`, `not_child`, `shared_node`, `own_descendant`, `different_scope`, `unavailable_component`, `name_conflict`, `missing_import` and `not_siblings`. Code has reasons such as `invalid_snippet`, `stale_range` or `unknown_symbol`. CODE_API.md explains them all.
 
-**Commit.** The commit names the `step` that was previewed, so nothing is saved that was not shown. Any session may call `task.preview` to look at a draft; only the actor's call changes the state. When a task of an AI session ends for any reason, its leases return as described above.
+**Commit.** The commit names the `step` that was previewed, so nothing is saved that was not shown. A human session can leave out `task.preview` in its own task: `shown: true` says that the answer to its last batch showed the step. Any session may call `task.preview` to look at a draft; only the actor's call changes the state. When a task of an AI session ends for any reason, its leases return as described above.
 
 **Retrying.** A rejected edit or a failed write (`io_error`) leaves the task as it was. Send a new request to try again. After `task_closed`, read the documents and begin a new task. The server never merges a draft into newer content and never puts an older snapshot back over an external save.
 

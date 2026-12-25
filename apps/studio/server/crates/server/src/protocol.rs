@@ -23,6 +23,8 @@ pub enum Request {
     SessionClose(Empty),
     #[serde(rename = "state.read")]
     StateRead(Empty),
+    #[serde(rename = "workspace.list")]
+    WorkspaceList(Empty),
     #[serde(rename = "document.open")]
     DocumentOpen(DocumentOpen),
     #[serde(rename = "document.read")]
@@ -89,6 +91,7 @@ impl Request {
         matches!(
             self,
             Request::StateRead(_)
+                | Request::WorkspaceList(_)
                 | Request::DocumentRead(_)
                 | Request::DocumentPreview(_)
                 | Request::DocumentOutline(_)

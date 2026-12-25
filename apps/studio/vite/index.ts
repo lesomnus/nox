@@ -1,5 +1,6 @@
 import { realpathSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { Plugin, ViteDevServer } from "vite";
 import { AGENT_PREFIX, handleAgent } from "../agent/http";
 import { AgentRunner } from "../agent/runner";
@@ -22,6 +23,11 @@ export type StudioOptions = {
   /** When code of an AI session may run before it is committed. Default: `ask`. */
   executionPolicy?: ExecutionPolicy;
 };
+
+/** Editing these would change Studio under the hands of whoever does it. */
+const own = ["agent", "server", "src", "tests", "vite"].map((name) =>
+  fileURLToPath(new URL("../" + name, import.meta.url)),
+);
 
 /** Runs the edit server next to Vite and previews its working documents. */
 export function noxStudio({
@@ -46,6 +52,7 @@ export function noxStudio({
     const path = relative(root, realpathSync(screen)).split(sep).join("/");
     const { server, release } = await useEditServer({
       root,
+      own,
       stateDir,
       executionPolicy,
       log,

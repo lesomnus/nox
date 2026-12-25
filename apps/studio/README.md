@@ -15,8 +15,10 @@ Press `?` for every shortcut, or Ctrl/Cmd+/ to find any command, component or sc
 - **Several layers** — The inspector shows the properties they share, with **Mixed** where they differ. A change, a drag, Delete, Duplicate or Shift+A applies to all of them as one step.
 - **Change** — Drag the selection's handles, the hatched gap and padding regions, or a property label. Arrow keys change a number by 1, or 10 with Shift. A token stays a token until you choose `px` or type a number, and a field also takes a token name, a CSS value such as `50%` or simple math such as `24*2`. Studio says why it does not take a value. The running app follows a drag, but nothing is written until you release or press Enter, and Esc cancels. Clear a field, or use the `×` next to its label, to remove the property.
 - **Snap** — A size snaps to the parent and to its siblings, and an offset to the edges and the middle of its Layer. Red lines show what it meets. Gaps and padding snap to the spacing tokens and to spacing elsewhere on the screen, which is marked while it is equal. A drag writes pixels, and holding Shift writes the token next to the pointer. A token stays a token. Ctrl/Cmd turns snapping off.
+- **Padding** — One value for all sides, one per axis, or one per side. The buttons next to **Sides** switch. Going back to fewer values keeps those of the left and the top. The primitives have no margin: the `gap` of the container puts space between elements.
 - **Size** — Each axis is Fixed, Hug or Fill. Colors come from the theme or the picker. Less common properties are under **More**. Responsive `below` rules are summarized and link to their line.
 - **Arrange** — Drag an element on the canvas or in Layers to reorder it or to move it into another container. In Layers, the middle of a row means inside and its edges mean next to it. Drag from Components, or press `/`, to insert next to the selection. The app shows the new layout before you release. The dots beside a selected container insert between its children, and an empty container offers **Add**. Shift+A wraps the selection in a Stack, Ctrl/Cmd+Backspace unwraps it, Ctrl/Cmd+D duplicates it and Delete removes it. **Change component** turns a Stack, Grid or Box into another and keeps the properties both have. A right click offers all of this. A container that cannot hold a component says why.
+- **Name** — Double-click a row in Layers or press F2 to name a layer. Layers, its search and the inspector use the name. It is written as `data-nox-name`, which the app ignores. An empty name removes it.
 - **Copy** — Ctrl/Cmd+C, X and V copy layers as TSX, so they can go to another screen or into an editor. Alt+drag places a copy. A copy on the same screen keeps its code. From elsewhere, only Nox components with fixed values are pasted, and other text becomes a Text.
 - **Check** — Issues in the status bar counts missing labels and alternative text, unconnected handlers, nesting problems and unused imports. Deleting the last use of a component leaves its import, which appears here.
 - **Use the app** — Hold Alt over the canvas to click and type in the app without leaving Design. Press P or Ctrl/Cmd+E for Preview, which hides the editor, and V to return. The app keeps its state while you edit, as with React Fast Refresh. It starts over if the file exports something besides components, or if the hooks of a component change.
@@ -32,15 +34,15 @@ Zoom, frame widths, panel sizes and the selection are kept in this browser's loc
 
 ## Another screen
 
-The menu next to the Studio name switches between the screens in `fixtures/`. **Open file…** in it, or Ctrl/Cmd+O, opens any TSX file of this checkout by its path from the repository root, and lists recent files. Every open Studio page switches to it. Zoom and selection are kept per file. `NOX_SCREEN=apps/studio/copy.tsx npm run dev:studio` starts with that file.
+The menu next to the Studio name switches between the screens in `fixtures/`. **Open file…** in it, or Ctrl/Cmd+O, searches the TSX files of this checkout. Type parts of the name or the path, choose with the arrow keys and press Enter. Recent files come first. Files that cannot be shown say why, such as one that exports no component by default. Studio's own sources, dependencies and ignored files are left out. A file that is only ignored still opens by its whole path. Every open Studio page switches to it. Zoom and selection are kept per file. `NOX_SCREEN=apps/studio/copy.tsx npm run dev:studio` starts with that file.
 
-The edit server refuses paths outside the checkout and files that are not TSX. Open only files you trust. Use a local development machine and keep the server on loopback. A screen runs as application code in the same page as Studio.
+The edit server refuses paths outside the checkout, files that are not TSX and Studio's own sources. Open only files you trust. Use a local development machine and keep the server on loopback. A screen runs as application code in the same page as Studio.
 
 The screen must default-export a component runnable without props. Import editable components from `@lesomnus/nox` by name or as a namespace. The editor recognizes aliases. Keep any required providers in the screen. The inspector edits static literals and explicitly supported properties. Dynamic values, spread props and JSX inside function calls are read-only; the inspector shows the expression and its line. A component declared in the same file is read-only when it is rendered from more than one place or inside a function call, since one edit would change every instance. Nested components defined in other files are opaque. An element that code places, such as one inside a condition or a list, cannot be moved, duplicated or deleted. The editor does not track arbitrary render branches, component instances or external stylesheets. Use simple screens with one rendered instance per source element.
 
 ## Development
 
-The editor is a dev-only Vite app. `server` holds the edit server, the only writer of the files. It maps JSX source ranges and validates a revision and a typed command before it changes the corresponding range. [PROTOCOL.md](server/PROTOCOL.md) specifies it. No editing metadata is written to the component.
+The editor is a dev-only Vite app. `server` holds the edit server, the only writer of the files. It maps JSX source ranges and validates a revision and a typed command before it changes the corresponding range. [PROTOCOL.md](server/PROTOCOL.md) specifies it. No editing metadata is written to the component, apart from names you give to layers.
 
 `vite` holds the Vite plugin. It starts the server and stops it with Vite, forwards the browser's requests to it, and serves the draft of an open task instead of the file, so that others see it before it is saved. `src/client` is the browser's side; its [README](src/client/README.md) explains how a page uses it.
 
@@ -62,7 +64,9 @@ The editor is a dev-only Vite app. `server` holds the edit server, the only writ
 
 Overlays live in a separate layer above the screen. While designing, the screen is `inert` and hit testing uses element bounds, so Studio never adds elements between the screen's own.
 
-Every edit is one command from `tooling/catalog`. The response tells where each layer went, so the selection can follow it. Several commands made together are one step, which is written completely or not at all. A drag sends its positions to a draft that every page previews, and saves once.
+Every edit is one command from `tooling/catalog`. The response tells where each layer went, so the selection can follow it. Several commands made together are one step, which is written completely or not at all. A drag sends its positions to a draft that every page previews, and saves once. A change without a drag is a single `task.run` request.
+
+Large screens stay fast as long as unchanged things stay the same objects: the client keeps the parts of its state that a message did not change, Layers draws only the rows in view, and the Vite plugin transforms each version once. The edit server is built with optimizations for the same reason.
 
 ### The edit engine
 
@@ -88,6 +92,8 @@ Register before the app renders, for example in `panels/builtin.tsx`. `aside` is
 ### Tests
 
 Run `npm run check`, `npm test`, and `npm run test:studio` (Playwright Chromium). Each browser test edits a temporary copy on its own port and compares the exact file text. Set `NOX_CHROMIUM` for a local Chromium executable.
+
+`large.spec.ts` measures an edit of a screen with 501 layers and prints how long it takes to reach the disk and the canvas. Its limits are generous, so a failure is a real regression or a very busy machine.
 
 The tests build the edit server first; `NOX_SKIP_STUDIO_SERVER=1 npm test` leaves out the tests that need it.
 

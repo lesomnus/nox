@@ -178,6 +178,18 @@ export function pendingValues(overlay: readonly NodeCommand[], id: string) {
     else if (command.type === "unset") values[command.name] = undefined;
   return values;
 }
+/** A layer with the values that are still being saved. */
+export function withPending(
+  layer: Layer,
+  overlay: readonly NodeCommand[] = state.edit.overlay,
+): Layer {
+  const values = pendingValues(overlay, layer.id);
+  if (!Object.keys(values).length) return layer;
+  const fields = layer.fields.map((f) =>
+    f.name in values ? ({ ...f, value: values[f.name] } as typeof f) : f,
+  );
+  return { ...layer, fields };
+}
 
 type SavedScreen = {
   view: View;

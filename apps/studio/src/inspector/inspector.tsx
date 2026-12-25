@@ -16,11 +16,11 @@ import {
   nameOf,
   nameOfLayer,
   openInsert,
-  pendingValues,
   retagLayers,
   select,
   setMode,
   useStudio,
+  withPending,
 } from "../state/store";
 import { boxes, canBecome } from "../state/nesting";
 import { isMixed, mergeLayers } from "./merge";
@@ -113,19 +113,7 @@ function ScreenProperties() {
 function useLive(chosen: readonly Layer[]) {
   const overlay = useStudio((s) => s.edit.overlay);
   return useMemo(
-    () =>
-      mergeLayers(
-        chosen.map((layer) => {
-          const values = pendingValues(overlay, layer.id);
-          if (!Object.keys(values).length) return layer;
-          return {
-            ...layer,
-            fields: layer.fields.map((f) =>
-              f.name in values ? { ...f, value: values[f.name] } : f,
-            ),
-          };
-        }),
-      ),
+    () => mergeLayers(chosen.map((layer) => withPending(layer, overlay))),
     [chosen, overlay],
   );
 }
