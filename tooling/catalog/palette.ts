@@ -1,0 +1,198 @@
+import type { Category } from "./component";
+import type { components } from "./components";
+import type { primitives } from "./primitives";
+
+type Name = keyof typeof primitives | keyof typeof components;
+type Snippet = (tag: string) => string;
+
+const element =
+  (attributes = "", content = ""): Snippet =>
+  (tag) =>
+    `<${tag}${attributes && ` ${attributes}`}>${content}</${tag}>`;
+const empty =
+  (attributes = ""): Snippet =>
+  (tag) =>
+    `<${tag}${attributes && ` ${attributes}`} />`;
+
+/**
+ * One insertable starting point per component. Snippets import nothing but the
+ * component itself. A required callback starts as a no-op for the app to bind.
+ */
+export const presets = {
+  Text: element("", "Text"),
+  Stack: element("gap={8}"),
+  Box: element("padding={12}"),
+  Grid: element("columns={2} gap={8}"),
+  GridItem: element(),
+  Divider: empty(),
+  Spacer: empty(),
+  Button: element('type="button"', "Button"),
+  Layer: element("height={120}"),
+  LayerItem: element('anchor="top-right" padding={8}'),
+  AspectRatio: element('ratio="16 / 9"'),
+  Image: empty('alt="" width={96} height={96}'),
+  Icon: empty('name="add"'),
+  Container: element("maxWidth={720}"),
+  LinkButton: element('href="#"', "Link"),
+  Checkbox: empty('aria-label="Option"'),
+  Radio: empty('aria-label="Option"'),
+  Switch: empty('label="Setting" checked={false} onChange={() => {}}'),
+  SegmentedControl: empty(
+    'label="View" value="one" options={[{ value: "one", label: "One" }, { value: "two", label: "Two" }]} onChange={() => {}}',
+  ),
+  ValueMenu: empty(
+    'label="Option" value="one" options={[{ value: "one", label: "One" }, { value: "two", label: "Two" }]} choose={() => {}}',
+  ),
+  DatePicker: empty('label="Date" placeholder="Choose a date"'),
+  Form: element("columns={2}"),
+  FormField: element('label="Label"', '<input aria-label="Label" />'),
+  Dialog: element("open={false} onClose={() => {}}"),
+  DialogHeader: element(),
+  DialogTitle: element("", "Title"),
+  DialogDescription: element("", "Description"),
+  DialogBody: element(),
+  DialogFooter: element(),
+  Drawer: element("open={false} onClose={() => {}}"),
+  Tabs: empty(
+    'aria-label="Views" value="one" items={[{ id: "one", label: "One" }, { id: "two", label: "Two" }]} onValueChange={() => {}}',
+  ),
+  AppShell: element(),
+  PageToolbar: element("", "Title"),
+  PageSearch: empty('aria-label="Search"'),
+  ListPage: element(),
+  DetailPage: element(),
+  SectionLayout: element(),
+  SectionGroup: element(),
+  Section: element('aria-label="Section"'),
+  SectionHeading: empty('title="Section"'),
+  SectionScrollArea: element('scrollbarLabel="Scroll section"', "Content"),
+  TableSection: element('aria-label="Records"'),
+  TableScrollArea: element('scrollbarLabel="Scroll records"', "{null}"),
+  Table: element('aria-label="Records"'),
+  TableCaption: element("", "Records"),
+  TableHeader: element(),
+  TableBody: element(),
+  TableFooter: element(),
+  TableRow: element(),
+  TableHead: element("", "Name"),
+  TableCell: element("", "Value"),
+  ResourceTable: element(
+    'label="Records" columns={[{ key: "name", header: "Name", width: 200, grow: true }]}',
+  ),
+  ResourceLink: element('href="#"', "Record"),
+  ScrollArea: element('scrollbarLabel="Scroll content"', "Content"),
+  SplitLayout: empty(
+    'node={{ kind: "pane", id: "main" }} renderPane={(id) => id} onResize={() => {}}',
+  ),
+  Skeleton: empty('width="60%"'),
+  Progress: empty('aria-label="Progress" value={40}'),
+} satisfies Record<Name, Snippet>;
+
+export type PaletteItem = {
+  id: string;
+  label: string;
+  /** Export to import and insert. */
+  component: Name;
+  category: Category;
+  description?: string;
+  snippet: Snippet;
+};
+const item = (
+  id: string,
+  label: string,
+  component: Name,
+  description: string,
+  snippet: Snippet,
+  category: Category = "Layout",
+): PaletteItem => ({
+  id: `nox.preset.${id}`,
+  label,
+  component,
+  category,
+  description,
+  snippet,
+});
+
+/** Familiar names for arrangements that need no component of their own. */
+export const layoutPresets: readonly PaletteItem[] = [
+  item(
+    "row",
+    "Row",
+    "Stack",
+    "Children side by side",
+    element('direction="row" align="center" gap="sm"'),
+  ),
+  item(
+    "column",
+    "Column",
+    "Stack",
+    "Children from top to bottom",
+    element('direction="column" gap="sm"'),
+  ),
+  item(
+    "wrap",
+    "Wrap",
+    "Stack",
+    "A row that continues on new lines, with separate gaps",
+    element('direction="row" wrap rowGap="sm" columnGap="xs"'),
+  ),
+  item(
+    "center",
+    "Center",
+    "Stack",
+    "Content in the middle of an area",
+    element('align="center" justify="center" height={160}'),
+  ),
+  item(
+    "align",
+    "Align",
+    "Stack",
+    "Content at one edge of an area",
+    element('direction="row" align="start" justify="end"'),
+  ),
+  item(
+    "padding",
+    "Padding",
+    "Box",
+    "Space around content",
+    element('padding="md"'),
+  ),
+  item(
+    "sized-box",
+    "SizedBox",
+    "Box",
+    "A fixed width and height",
+    element("width={96} height={96}"),
+  ),
+  item(
+    "expanded",
+    "Expanded",
+    "Box",
+    "Always takes its share of the free space",
+    element('width="fill" grow={1}'),
+  ),
+  item(
+    "flexible",
+    "Flexible",
+    "Box",
+    "Hugs its content and shrinks when space runs out",
+    element("shrink={1} minWidth={0}"),
+  ),
+  item(
+    "split",
+    "Split 1:2",
+    "Grid",
+    "Two columns that become one below 480px",
+    element(
+      'columns={["1fr", "2fr"]} gap="md" below={{ width: 480, columns: 1 }}',
+    ),
+  ),
+  item(
+    "text-field",
+    "Text field",
+    "FormField",
+    "A labeled native text input",
+    presets.FormField,
+    "Controls",
+  ),
+];

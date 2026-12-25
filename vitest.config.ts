@@ -11,6 +11,7 @@ export default defineConfig({
       "src/**/*.test.ts",
       "src/**/*.test.tsx",
       "apps/studio/src/**/*.test.ts",
+      "tooling/**/*.test.ts",
     ],
   },
 });

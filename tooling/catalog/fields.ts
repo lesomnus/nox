@@ -1,0 +1,77 @@
+import { themeTokens, type ThemeTokenKind } from "../../src/primitives/tokens";
+
+/** Facts about a prop beyond how to edit it. */
+type Details = {
+  /** Value in effect when the prop is omitted. Absent when nothing is applied. */
+  default?: string | number | boolean;
+  /** `px` lengths, unitless `ratio` factors and integer `count` values. */
+  unit?: "px" | "ratio" | "count";
+  /** Token names accepted besides the kind's own values. */
+  tokens?: ThemeTokenKind;
+  /** Special string values, such as `fill` and `hug` for a size. */
+  keywords?: readonly string[];
+  /** Any CSS value for this property is also accepted as a string. */
+  css?: boolean;
+  /** Also accepts a CSS track list or an array of pixels and CSS tracks. */
+  tracks?: boolean;
+  /** Negative numbers are meaningful. */
+  signed?: boolean;
+  /** Can be overridden in the component's `below` rules. */
+  responsive?: boolean;
+  required?: boolean;
+};
+
+export type Field = Details &
+  (
+    | { kind: "text" }
+    | { kind: "number" | "space"; min?: number }
+    | { kind: "choice"; options: readonly string[] }
+    | { kind: "boolean" }
+  );
+
+/** Fields for controls the first inspector does not have. */
+export type RichField = Details &
+  (
+    | { kind: "color"; tokens: "color"; min?: undefined }
+    | {
+        /** One rule or an array of `{ width, ...overrides }`. */
+        kind: "breakpoints";
+        fields: Readonly<Record<string, Field>>;
+        min?: undefined;
+      }
+  );
+export type PropField = Field | RichField;
+
+/** Props of every member of a union, not only the shared ones. */
+export type KeysOf<T> = T extends unknown ? keyof T : never;
+export type Fields<T> = { [K in KeysOf<T> & string]?: PropField };
+
+export const tokenNames = (kind: ThemeTokenKind) =>
+  Object.keys(themeTokens[kind]);
+
+export const text = { kind: "text" } as const;
+export const flag = { kind: "boolean", default: false } as const;
+export const on = { kind: "boolean", default: true } as const;
+export const pixels = { kind: "number", unit: "px" } as const;
+export const length = { ...pixels, css: true } as const;
+export const ratio = { kind: "number", unit: "ratio" } as const;
+export const count = { kind: "number", unit: "count", min: 1 } as const;
+export const space = {
+  kind: "space",
+  unit: "px",
+  tokens: "space",
+  css: true,
+} as const;
+export const color = { kind: "color", tokens: "color", css: true } as const;
+export const size = { ...length, keywords: ["fill", "hug"] } as const;
+export const radius = { ...length, tokens: "radius" } as const;
+export const choice = (...options: string[]) =>
+  ({ kind: "choice", options }) as const;
+export const responsive = <T extends PropField>(field: T) => ({
+  ...field,
+  responsive: true as const,
+});
+export const required = <T extends PropField>(field: T) => ({
+  ...field,
+  required: true as const,
+});
