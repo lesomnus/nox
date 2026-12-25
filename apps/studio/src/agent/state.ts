@@ -226,6 +226,9 @@ export function toggleAssistant() {
   const input = document.getElementById(composer);
   if (aside.open && (!input || input === document.activeElement))
     return setPanel("aside", { open: false });
+  showAssistant();
+}
+export function showAssistant() {
   setPanel("aside", { open: true });
   requestAnimationFrame(() => document.getElementById(composer)?.focus());
 }

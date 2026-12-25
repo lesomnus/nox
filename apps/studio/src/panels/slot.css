@@ -34,3 +34,12 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
+.slot-actions {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+.slot-actions .icon-button {
+  color: var(--ui-muted);
+}

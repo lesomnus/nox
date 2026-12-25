@@ -124,6 +124,13 @@ const paths = {
   hug: <path d="M2 8h4M10 8h4M4.5 6 6.5 8l-2 2M11.5 6l-2 2 2 2" />,
   fill: <path d="M2.5 8h11M4.5 6l-2 2 2 2M11.5 6l2 2-2 2" />,
   frame: <path d="M5 2.5v11M11 2.5v11M2.5 5h11M2.5 11h11" />,
+  split: <path d="M2.5 3.5h11v9h-11zM8 3.5v9" />,
+  tabs: <path d="M2.5 6h11v6.5h-11zM2.5 6V3.5H7L8 6" />,
+  panelLeft: <path d="M2.5 3.5h11v9h-11zM6 3.5v9M10.5 6.5 9 8l1.5 1.5" />,
+  panelRight: <path d="M2.5 3.5h11v9h-11zM10 3.5v9M5.5 6.5 7 8 5.5 9.5" />,
+  offline: (
+    <path d="M2 6.5a9 9 0 0 1 4-2.2M10 4.3a9 9 0 0 1 4 2.2M4.5 9a5 5 0 0 1 3-1.4M11.5 9 11 8.6M8 12h0M3 3l10 10" />
+  ),
   frames: <path d="M2 4h3v8H2zM6.5 4h2.5v8H6.5zM10.5 4H14v8h-3.5z" />,
   chevron: <path d="m6.5 5 3 3-3 3" />,
   lock: (
@@ -172,15 +179,13 @@ const paths = {
     <path d="M1.8 8S4 4 8 4s6.2 4 6.2 4-2.2 4-6.2 4-6.2-4-6.2-4zM3 13 13 3" />
   ),
   agent: (
-    <path d="M7 3c.6 3 1.7 4.100 4.700 4.700-3 .6-4.100 1.700-4.700 4.700-.6-3-1.700-4.100-4.700-4.700C5.300 7.100 6.400 6 7 3zM12.500 2v3M14 3.500h-3M12.500 11.500v2.500M13.700 12.700h-2.500" />
+    <path d="M7 3c.6 3 1.7 4.1 4.7 4.7-3 .6-4.1 1.7-4.7 4.7-.6-3-1.7-4.1-4.7-4.7C5.3 7.1 6.4 6 7 3zM12.5 2v3M14 3.5h-3M12.5 11.5v2.5M13.7 12.7h-2.5" />
   ),
-  check: <path d="m3.5 8.500 3 3 6-7" />,
-  add: <path d="M8 3.500v9M3.500 8h9" />,
-  stop: <rect x="4" y="4" width="8" height="8" rx="1.500" />,
+  check: <path d="m3.5 8.5 3 3 6-7" />,
+  add: <path d="M8 3.5v9M3.5 8h9" />,
+  stop: <rect x="4" y="4" width="8" height="8" rx="1.5" />,
   send: <path d="M8 13V3M4 7l4-4 4 4" />,
-  history: (
-    <path d="M3 8a5 5 0 1 0 1.600-3.700M3 3v2.500h2.500M8 5.500V8l2 1.500" />
-  ),
+  history: <path d="M3 8a5 5 0 1 0 1.6-3.7M3 3v2.5h2.5M8 5.5V8l2 1.5" />,
   alert: <path d="M8 2.5 14 13H2zM8 6.5V9M8 11h0" />,
 } satisfies Record<string, ReactNode>;
 
