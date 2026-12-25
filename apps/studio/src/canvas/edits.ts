@@ -223,8 +223,8 @@ function resize(press: Press, layer: Layer, edge: Edge) {
     },
     cancel: () => {
       latest = undefined;
-      noDrag();
       drag.cancel();
+      noDrag();
     },
   });
 }
@@ -320,8 +320,8 @@ function space(press: Press, layer: Layer, region: Region, click: () => void) {
       else click();
     },
     cancel: () => {
-      noDrag();
       drag.cancel();
+      noDrag();
     },
   });
 }
@@ -667,8 +667,8 @@ function move(press: Press, layer: Layer) {
     },
     cancel: () => {
       aim.stop();
-      noDrag();
       drag.cancel();
+      noDrag();
     },
   });
 }
@@ -812,8 +812,8 @@ function startOffset(press: Press, layer: Layer) {
       void (copied ? copying : drag).commit();
     },
     cancel: () => {
-      noDrag();
       drag.cancel();
+      noDrag();
       copying.cancel();
     },
   });

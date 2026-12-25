@@ -110,7 +110,7 @@ function planFor(revision: string, index: number): Omit<Plan, "opened"> {
     commands: [
       ...(revision === model.revision
         ? session.drawnNow()
-        : session.overlayAt(revision)),
+        : session.overlayAt(revision, knownVersion(revision)?.model)),
       ...local.commands.flatMap((c) => {
         const id = names(local.revision, c.id);
         return id ? [{ ...c, id }] : [];
