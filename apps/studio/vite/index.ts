@@ -18,13 +18,19 @@ export type StudioOptions = {
   workspace: string;
   /** The screen to start with. */
   screen: string;
-  /** A directory of screens to offer in addition. */
-  examples?: string;
+  /** Patterns for the screens to offer in addition, from the workspace. */
+  screens?: readonly string[];
+  /** A module that default-exports a `StudioSetup`. */
+  setup?: string;
   /** Where the edit server keeps its journal. Default: `.nox-studio` in the workspace. */
   stateDir?: string;
   /** When code of an AI session may run before it is committed. Default: `ask`. */
   executionPolicy?: ExecutionPolicy;
 };
+
+const noSetup = fileURLToPath(
+  new URL("../src/client/no-setup.ts", import.meta.url),
+);
 
 /** Editing these would change Studio under the hands of whoever does it. */
 const own = ["agent", "server", "src", "tests", "vite"].map((name) =>
@@ -39,7 +45,8 @@ const runtime = fileURLToPath(
 export function noxStudio({
   workspace,
   screen,
-  examples,
+  screens: patterns = [],
+  setup,
   stateDir,
   executionPolicy,
 }: StudioOptions): Plugin[] {
@@ -78,8 +85,7 @@ export function noxStudio({
     };
     try {
       await client.connect();
-      const list = examples && realpathSync(examples);
-      screens = await Screens.open(client, root, path, list);
+      screens = await Screens.open(client, root, path, patterns);
       files = new WorkingFiles(vite, client, root, screens.current);
       await files.update();
       // Starts nothing before somebody chats.
@@ -118,6 +124,7 @@ export function noxStudio({
     resolveId(id) {
       if (id === `${JSX_SOURCE}/jsx-dev-runtime`) return normalizePath(runtime);
       if (id === "@screen") return files?.screenId;
+      if (id === "@studio-setup") return normalizePath(setup ?? noSetup);
     },
     load(id) {
       return files?.load(id);

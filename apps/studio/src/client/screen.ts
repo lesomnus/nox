@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { Model } from "../../../../tooling/catalog";
+import { componentOf, type ScreenModule } from "./setup";
 import type { EditState } from "./session";
 
 /** One version of the screen, with the layers its `data-nox-node` attributes refer to. */
@@ -34,11 +35,8 @@ declare global {
 /** What the module that ran last contains. It may not be on the screen yet. */
 export const evaluated = () => globalThis.__noxScreen;
 
-const Missing = () => {
-  throw new Error("This file has no default export to show.");
-};
 const nothing = () => null;
-export type ScreenModule = { default?: ComponentType };
+export type { ScreenModule };
 
 let arriving: (() => void) | undefined;
 /**
@@ -63,12 +61,19 @@ export function followScreen(
   show: (screen: RunningScreen) => void,
   leave: () => void = () => {},
   /** Why there is no `first`. */
-  problem?: unknown,
+  reason?: unknown,
 ): Follower {
   // Vite looks for this exact text.
   const hot = import.meta.hot;
-  const of = (module: ScreenModule | undefined) =>
-    module ? (module.default ?? Missing) : nothing;
+  const of = (module: ScreenModule | undefined): ComponentType => {
+    if (!module) return nothing;
+    const { file } = evaluated()?.model ?? edit.getState().model;
+    const found = componentOf(module, file);
+    if (typeof found !== "string") return found;
+    return () => {
+      throw new Error(found);
+    };
+  };
   let component = of(first);
   // How often the module should have run. Several updates can be on their way at once.
   let runs = evaluated()?.count ?? 0;
@@ -86,7 +91,7 @@ export function followScreen(
       error ?? "The module could not be loaded.",
     );
   present();
-  if (!first) threw(problem);
+  if (!first) threw(reason);
 
   window.__registerBeforePerformReactRefresh?.(() => {
     const now = evaluated();

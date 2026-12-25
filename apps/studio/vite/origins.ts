@@ -56,7 +56,8 @@ export async function separateOrigins(
       return void res.writeHead(404).end();
     return next();
   }
-  const studio = ["127.0.0.1", "localhost", "[::1]"]
+  // Browsers ignore IPv6 addresses here, and complain about them.
+  const studio = ["127.0.0.1", "localhost"]
     .map((host) => `http://${host}${port(req)}`)
     .join(" ");
   res.setHeader("content-security-policy", `frame-ancestors ${studio}`);

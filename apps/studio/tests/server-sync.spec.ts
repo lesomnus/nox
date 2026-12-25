@@ -283,7 +283,7 @@ test("a broken screen keeps the last good one and explains itself", async ({
     [
       "evaluation",
       original + `throw new Error("not today");\n`,
-      "render: The module threw.",
+      "render: not today",
     ],
   ];
   for (const [name, source, message] of broken) {
