@@ -213,6 +213,8 @@ export function noxStudio({
           JSON.stringify({
             path: screens.current.path,
             revision: files.revision,
+            run: screens.run,
+            initial: screens.untouched,
           }),
         ),
       );

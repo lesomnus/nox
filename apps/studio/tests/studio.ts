@@ -51,6 +51,17 @@ export class Studio {
     /** Ends the development server, as a restart does. */
     readonly stop = async () => {},
   ) {}
+  /** The same Studio in a window of somebody else, with its own session. */
+  async another() {
+    const context = await this.page.context().browser()!.newContext();
+    const page = await context.newPage();
+    page.setDefaultTimeout(10_000);
+    await page.goto(this.url);
+    const other = new Studio(page, this.url, this.file);
+    await expect(other.layers().first()).toBeVisible({ timeout: 20_000 });
+    await other.loaded();
+    return other;
+  }
   read = () => readFileSync(this.file, "utf8");
   write = (text: string) => writeFileSync(this.file, text);
   /** Wait until the file has exactly this content, Studio is idle and the canvas shows it. */
@@ -158,15 +169,21 @@ export class Studio {
   }
 }
 
+/** What the browser logs although nothing is wrong. */
+const usual: readonly RegExp[] = [];
+
 export const test = base.extend<{
   source: string;
   agent: "off" | "scripted";
+  /** Errors in the console that a test expects. Any other one fails it. */
+  logs: readonly RegExp[];
   studio: Studio;
 }>({
   source: [profile, { option: true }],
   // Never the account of whoever runs the tests.
   agent: ["off", { option: true }],
-  studio: async ({ page, source, agent }, use) => {
+  logs: [[], { option: true }],
+  studio: async ({ page, source, agent, logs }, use) => {
     const root = resolve("apps/studio");
     const dir = mkdtempSync(resolve(root, ".screen-"));
     const file = resolve(dir, "profile.tsx");
@@ -182,6 +199,12 @@ export const test = base.extend<{
     });
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    const known = [...usual, ...logs];
+    page.on("console", (message) => {
+      if (message.type() !== "error") return;
+      const text = `${message.text()} (${message.location().url})`;
+      if (!known.some((pattern) => pattern.test(text))) errors.push(text);
+    });
     try {
       await server.listen();
       const url = server.resolvedUrls!.local[0];

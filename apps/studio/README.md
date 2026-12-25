@@ -45,7 +45,7 @@ One session edits a file at a time. A window has the file during a drag, until a
 
 **Panels** — Drag the edge of a side panel to resize it, or hide it with the button in its corner. Properties and Assistant are tabs. The button above them shows them side by side where the window has room. The canvas always keeps at least 320 px, and a narrow window has the rest of the toolbar in a menu.
 
-Zoom, frame widths, panel sizes and the selection are kept in this browser's localStorage. They are never written to the product.
+Zoom, frame widths, panel sizes and the selection are kept in this browser's localStorage. They are never written to the product. A window that is open while you restart Studio goes back to the screen it had.
 
 ## The assistant
 

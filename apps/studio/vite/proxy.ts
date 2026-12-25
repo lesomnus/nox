@@ -61,7 +61,11 @@ export function proxyRequest(
     url,
     { method: req.method, path: req.url, headers },
     (answer) => {
-      res.writeHead(answer.statusCode ?? 502, answer.headers);
+      // The browser logs any other status as an error of the page. A refusal is a normal answer
+      // here, such as to an edit of a version that is over, and the body tells which one.
+      const refused = answer.statusCode === 409 || answer.statusCode === 422;
+      const status = refused ? 200 : (answer.statusCode ?? 502);
+      res.writeHead(status, answer.headers);
       answer.pipe(res);
     },
   );
