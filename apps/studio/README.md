@@ -121,6 +121,8 @@ Studio is served from `http://127.0.0.1:6010`. The screen is in iframes from `ht
 | `src/frame/`                      | The document in the frame: runs the screen, draws drafts, measures, forwards input   |
 | `src/canvas/link.ts`, `frames.ts` | Studio's end: one `FrameLink` per frame                                              |
 | `src/canvas/mirror.ts`            | The elements of a frame as they were measured last, for hit testing, overlays, drags |
+| `src/canvas/follow.ts`            | What is drawn over the screen follows a drag here, without React                     |
+| `src/frame/live.ts`               | Draws the positions of a drag on the elements themselves                             |
 
 - **What the screen's code can reach.** It has no session key and no token, and its origin answers no request to the edit server, the agent or the screen list. It can read the source files that Vite serves, and it can use the network. The iframe is sandboxed, so it cannot replace Studio's page or open windows. Studio takes the layers and the text of a version from Vite, never from the frame, and ignores input that a frame reports at a time when the person is not using the app.
 - **What the screen's code cannot start.** Vite has endpoints with effects, such as `/__open-in-editor`. Only a page of Studio gets an answer from them, not the screen and not another site.
@@ -153,7 +155,9 @@ Studio is served from `http://127.0.0.1:6010`. The screen is in iframes from `ht
 
 Overlays live in a separate layer above the frames. While designing, a frame is `inert` and hit testing uses element bounds, so Studio never adds elements between the screen's own.
 
-Every edit is one command from `tooling/catalog`. The response tells where each layer went, so the selection can follow it. Several commands made together are one step, which is written completely or not at all. A drag sends its positions to a draft that every page previews, and saves once. A change without a drag is a single `task.run` request.
+While the pointer moves, a drag involves neither React nor the server. Studio sends the position to the frame, one at a time and always the latest. `frame/live.ts` writes the styles on the elements that change, or moves them among their siblings, and the frame answers with the boxes of only those elements that something is drawn on. `canvas/follow.ts` then puts the selection, the guides and the rulers in their places. After a rest of about 100 ms the whole page is measured, and after 150 ms the session sends the draft, which shows the exact result in the running app. Before React renders in the frame, the elements get back exactly what they had. Moves into another container are the exception: they go to the server at once. `tests/speed.spec.ts` measures all of this, and `tests/live-drags.spec.ts` compares what a drag shows with what it saves.
+
+Every edit is one command from `tooling/catalog`. The response tells where each layer went, so the selection can follow it. Several commands made together are one step, which is written completely or not at all. A drag saves once, and when the pointer rests it sends its position to a draft that every page previews. A change without a drag is a single `task.run` request.
 
 Large screens stay fast as long as unchanged things stay the same objects: the client keeps the parts of its state that a message did not change, Layers draws only the rows in view, and the Vite plugin transforms each version once. The edit server is built with optimizations for the same reason.
 

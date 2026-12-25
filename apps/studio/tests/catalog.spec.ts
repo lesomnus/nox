@@ -40,7 +40,11 @@ const problemsIn = (studio: Studio, names: readonly ComponentName[]) =>
   studio.screen().locator("body").evaluate(problems, names);
 
 test.describe("every component", () => {
-  test.use({ source: screen(inline) });
+  test.use({
+    source: screen(inline),
+    // The parts of a table are here without one.
+    logs: [/In HTML, .* cannot be a child of/, /cannot contain a nested/],
+  });
   test("can be found on the canvas and passes its ref", async ({ studio }) => {
     // The elements of HTML around and inside of them are layers as well.
     await expect(studio.layers().filter({ hasText: /^div/ })).not.toHaveCount(

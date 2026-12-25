@@ -147,6 +147,12 @@ let parents: number[] = [];
 let known: Known[] = [];
 let boxes = new Float64Array(0);
 let page: Page = { nodes: [], looks: [] };
+let serial = 0;
+/** The elements of components that begin with more than one. */
+let groups = new Map<number, Element[]>();
+/** The layers that are inside no other, and the height of the page. */
+let tops: number[] = [];
+let height = 0;
 
 /** The elements of the page, including those that dialogs and menus add to the body. */
 function readPage(root: HTMLElement) {
@@ -163,6 +169,7 @@ function readPage(root: HTMLElement) {
     return nodes.push(node) - 1;
   };
   const spots: Box[] = [];
+  const several = new Map<number, Element[]>();
   const instances = instancesIn(root);
   /** The measured instances by what they are and where they are. */
   const drawn = new Map<object, Map<number, number>>();
@@ -192,6 +199,8 @@ function readPage(root: HTMLElement) {
       drawn.set(key, places);
       const before = places.get(parent);
       if (before !== undefined) {
+        const all = several.get(before) ?? [nodes[before]];
+        several.set(before, [...all, node]);
         if (shown) {
           const [x, y, w, h] = at.slice(before * 4, before * 4 + 4);
           const all = around({ x, y, width: w, height: h }, box);
@@ -231,6 +240,7 @@ function readPage(root: HTMLElement) {
     nodes.some((node, i) => node !== elements[i]);
   if (moved) places = new Map(nodes.map((node, i) => [node, i]));
   elements = nodes;
+  groups = several;
   for (const { x, y, width, height } of spots) at.push(x, y, width, height);
   boxes = Float64Array.from(at);
   const same =
@@ -240,8 +250,47 @@ function readPage(root: HTMLElement) {
   known = now;
   parents = above;
   if (!same) page = describe();
+  if (!same || moved) {
+    serial++;
+    const inLayer: boolean[] = [];
+    tops = [];
+    known.forEach(({ id }, i) => {
+      inLayer[i] = !!inLayer[parents[i]] || !!id;
+      if (id && !inLayer[parents[i]]) tops.push(i);
+    });
+  }
   const top = boxOf(root).y;
-  return { page, boxes, covered, content: content - Math.min(0, top) };
+  height = content - Math.min(0, top);
+  return { page, serial, boxes, covered, content: height };
+}
+const bottomOf = (y: number, height: number) => (height ? y + height : 0);
+/** Measures some elements of the page as it was read last, and guesses its height from them. */
+export function measureSome(at: readonly number[]) {
+  const found = new Float64Array(at.length * 4);
+  const placeOf = (i: number) =>
+    (groups.get(i) ?? [elements[i]]).map(boxOf).reduce(around);
+  at.forEach((i, n) => {
+    if (!elements[i]) return;
+    const { x, y, width, height } = placeOf(i);
+    found.set([x, y, width, height], n * 4);
+  });
+  let [before, now] = [0, 0];
+  for (const i of tops) {
+    if (known[i].look.position === "fixed") continue;
+    const box = placeOf(i);
+    before = Math.max(before, bottomOf(boxes[i * 4 + 1], boxes[i * 4 + 3]));
+    now = Math.max(now, bottomOf(box.y, box.height));
+  }
+  return { boxes: found, content: height + now - before };
+}
+export const serialNow = () => serial;
+/** How a layer among these places looks now. */
+export function looksOf(ids: ReadonlySet<string>, at: readonly number[]) {
+  return at.flatMap((i): [number, Look][] =>
+    known[i]?.id && ids.has(known[i].id)
+      ? [[i, readElement(elements[i]).look]]
+      : [],
+  );
 }
 function describe(): Page {
   const order = new Map<Look, number>();

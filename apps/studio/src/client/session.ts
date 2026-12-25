@@ -48,7 +48,7 @@ export type EditOptions = {
 export type GestureOptions = EditOptions & {
   /**
    * The page draws properties and moves between siblings itself. The server then hears of them
-   * when the pointer rests, and now and then before that, instead of each time.
+   * when the pointer rests or lets go, instead of each time.
    */
   drawn?: boolean;
 };
@@ -98,7 +98,18 @@ export type Gesture = {
    * `unset` replaces an earlier one of the same property, and any other command replaces those of
    * earlier calls. Values that arrive faster than the server answers are skipped.
    */
-  update(command: EditCommand | EditCommand[]): void;
+  update(
+    command: EditCommand | EditCommand[],
+    options?: {
+      /**
+       * Whoever follows `state` hears of this position only when the pointer rests. Until then
+       * `drawnNow` and `overlayAt` have it.
+       */
+      quiet?: boolean;
+    },
+  ): void;
+  /** The pointer moves and the position stays the same, so it does not rest. */
+  touch(): void;
   /** Saves the last position. */
   commit(): Promise<EditResult>;
   /** Restores the content from before the gesture. */
@@ -116,12 +127,35 @@ type Pending = {
   /** Where `result` is in `versions`. */
   place?: number;
 };
+type Drafts = {
+  revisions: Set<string>;
+  /** The position in the last one, which the server may not have answered yet. */
+  asked?: readonly AnyCommand[];
+};
+/** A drag that was cancelled, as long as the screen may still get one of its drafts. */
+type Cancelled = {
+  base: string;
+  /** What leads back from its drafts. */
+  commands: NodeCommand[];
+  drafts: Drafts;
+  /** When the server had restored the source. */
+  over?: number;
+};
 type Shown = { revision: string; model: Model; diagnostics: Diagnostic[] };
 
-/** A position of a drag that is drawn already is sent after a pause of this length… */
-const REST_MS = 100;
-/** …or if the last one was sent so long ago, for whoever watches in another window. */
-const WATCHED_MS = 700;
+/**
+ * A position of a drag that is drawn already is sent after a pause of this length. The screen then
+ * renders it exactly, which takes too long to do while the pointer moves.
+ */
+const REST_MS = 150;
+/** A page that is slow gets its positions late, which is no rest. */
+const SLOW_MS = 400;
+/** The least time to wait for another position. */
+const CHECK_MS = 50;
+/** After this long it is a rest on any machine. */
+const SURE_MS = 1000;
+/** The screen gets every draft of a cancelled drag within this time. */
+const LATE_MS = 3000;
 /** How long an edit waits for the quick one of somebody else, and how often it asks. */
 const HELD_MS = 1000;
 const HELD_PAUSE_MS = 60;
@@ -155,6 +189,11 @@ const isProperty = (
   command: NodeCommand,
 ): command is Extract<NodeCommand, { type: "set" | "unset" }> =>
   command.type === "set" || command.type === "unset";
+/** What only the server can show, as a text to compare. */
+const beyondDrawing = (commands: NodeCommand[]) =>
+  JSON.stringify(
+    commands.filter((c) => (isProperty(c) ? c.path : c.type !== "move")),
+  );
 
 /** The nodes with the same parent, in order. Layers are listed depth first. */
 function siblings(layers: Layer[], id: string) {
@@ -277,6 +316,7 @@ export class EditSession {
   private answers = 0;
   private patience: ReturnType<typeof setTimeout> | undefined;
   private pending: Pending[] = [];
+  private cancelled: Cancelled[] = [];
   /** The revision on the screen, if whoever renders it tells. */
   private rendered: string | undefined;
   /**
@@ -434,12 +474,33 @@ export class EditSession {
     let commands = new Map<string, NodeCommand>();
     let dirty = false;
     let moved = 0;
-    let sent: number | undefined;
+    /** The pointer rested for long enough, and nothing kept the page from hearing of it. */
+    let calm = false;
+    /** How long that is. */
+    let rest = REST_MS;
+    /** What the last position that the server got had beyond what the page draws. */
+    let sent = "[]";
+    let told = true;
+    const drafts: Drafts = { revisions: new Set() };
     let ending: "commit" | "cancel" | undefined;
     let wake = () => {};
     let work: Promise<EditResult> | undefined;
 
-    const update: Gesture["update"] = (command) => {
+    const tell = () => {
+      if (told) return;
+      told = true;
+      this.notify();
+    };
+    const touch = () => {
+      const now = performance.now();
+      if (now - moved < SLOW_MS) {
+        const usual = Math.min(3 * (now - moved), SLOW_MS);
+        rest = Math.max(REST_MS, (3 * rest + usual) / 4);
+      }
+      moved = now;
+      calm = false;
+    };
+    const update: Gesture["update"] = (command, { quiet = false } = {}) => {
       if (ending) return;
       const given = flatten(command);
       if (!given.every(isProperty))
@@ -453,7 +514,7 @@ export class EditSession {
         commands.set(key, next);
       });
       dirty = true;
-      moved = performance.now();
+      touch();
       pending.commands = [...commands.values()];
       pending.result = undefined;
       // The screen may have caught up with the position before this one.
@@ -466,21 +527,23 @@ export class EditSession {
           ending ??= "cancel";
         });
       }
-      this.notify();
+      told = false;
+      if (!quiet || beyondDrawing(pending.commands) !== sent) tell();
       wake();
     };
     /** How long to hold back the latest position. */
     const hold = () => {
-      const draws = pending.commands.every(
-        (c) => isProperty(c) || c.type === "move",
-      );
-      if (!drawn || !draws || ending || sent === undefined) return 0;
-      const due = Math.min(moved + REST_MS, sent + WATCHED_MS);
-      return due - performance.now();
+      if (!drawn || ending || beyondDrawing(pending.commands) !== sent)
+        return 0;
+      const rested = performance.now() - moved;
+      if (calm || rested > SURE_MS) return 0;
+      return Math.max(CHECK_MS, rest - rested);
     };
     const gesture = {
       pending,
       summary,
+      drawn,
+      drafts,
       /** Whether these commands are the last ones. */
       ends: () => ending === "commit" && !dirty,
       /** The commands to send, or how the gesture ended. */
@@ -492,12 +555,21 @@ export class EditSession {
           const wait = dirty ? hold() : Infinity;
           if (wait <= 0) {
             dirty = false;
-            sent = performance.now();
+            sent = beyondDrawing(pending.commands);
+            tell();
             return pending.commands;
           }
           if (!dirty && ending) return ending;
           await new Promise<void>((resolve) => {
-            const timer = dirty ? setTimeout(resolve, wait) : undefined;
+            const due = performance.now() + wait;
+            const timer = dirty
+              ? setTimeout(() => {
+                  // If the page was busy, the next position may be waiting behind this.
+                  const now = performance.now();
+                  calm = now - due < CHECK_MS / 2 && now - moved >= wait;
+                  resolve();
+                }, wait)
+              : undefined;
             wake = this.interrupt = () => {
               clearTimeout(timer);
               resolve();
@@ -508,10 +580,12 @@ export class EditSession {
     };
     const end = (how: "commit" | "cancel") => {
       ending ??= how;
+      if (how === "commit") tell();
       wake();
     };
     return {
       update,
+      touch,
       shown: () => !dirty && !this.pending.includes(pending),
       commit: async () => {
         end("commit");
@@ -519,8 +593,15 @@ export class EditSession {
       },
       cancel: async () => {
         end("cancel");
+        const back: Cancelled | undefined = work && {
+          base,
+          commands: this.undoing(pending),
+          drafts,
+        };
+        if (back) this.cancelled.push(back);
         this.drop(pending);
         await work?.catch(() => {});
+        if (back) back.over = performance.now();
       },
     };
   }
@@ -574,17 +655,24 @@ export class EditSession {
 
   /**
    * What `state.overlay` will be once the screen shows this revision. Whoever renders the screen
-   * elsewhere can have it in advance.
+   * elsewhere can have it in advance. With its `model`, a move of a drag that was just cancelled
+   * can be taken back before the server has told about that version.
    */
-  overlayAt(revision: string) {
+  overlayAt(revision: string, model?: Model) {
     const place = this.versions.indexOf(revision, this.reachedVersion);
-    return this.draw(
-      this.pending.filter(
-        ({ result, place: own }) =>
-          !result || (result !== revision && place < own!),
-      ),
-      revision,
+    const ahead = this.pending.filter(
+      ({ result, place: own }) =>
+        !result || (result !== revision && place < own!),
     );
+    return [...this.drawBack(revision, model), ...this.draw(ahead, revision)];
+  }
+
+  /** `state.overlay` with the positions of a drag that `state` does not have yet. */
+  drawnNow(shown = this.rendered ?? this.state.revision) {
+    return [
+      ...this.drawBack(shown, this.state?.model),
+      ...this.draw(this.pending, shown),
+    ];
   }
 
   layer(id: string): Layer | undefined {
@@ -701,6 +789,8 @@ export class EditSession {
   private async perform(gesture: {
     pending: Pending;
     summary?: string;
+    drawn?: boolean;
+    drafts?: Drafts;
     ends(): boolean;
     next(
       failed: () => StudioError | undefined,
@@ -727,6 +817,8 @@ export class EditSession {
     let step = 0;
     let base = pending.base;
     try {
+      // Nobody else may change the file from now on, also if the pointer never rests.
+      if (gesture.drawn) await this.acquire();
       for (;;) {
         const next = await gesture.next(lost);
         if (next === "cancel") {
@@ -764,11 +856,14 @@ export class EditSession {
         }
         const edits = await this.edits(next, pending.base, base);
         const before = this.versions.length;
+        if (gesture.drafts) gesture.drafts.asked = next;
         const applied = await this.awaiting(
           client.call("task.batch", { task: task.id, edits, fromBase: true }),
         );
         file = applied.files[0];
         step = applied.task.step;
+        this.meant(file.revision);
+        gesture.drafts?.revisions.add(file.revision);
         this.leave(file.revision);
         await this.take(applied, base, pending, next, before);
       }
@@ -904,6 +999,7 @@ export class EditSession {
         const done = await this.awaiting(
           client.call("task.run", { summary, edits }),
         );
+        this.meant(done.files[0].revision);
         await this.take(done, base, pending, commands, before);
         const [{ revision, nodes }] = done.files;
         this.left.delete(revision);
@@ -1194,7 +1290,10 @@ export class EditSession {
     });
   }
 
-  private draw(pending: Pending[], shown: string) {
+  private draw(
+    pending: Pick<Pending, "base" | "commands">[],
+    shown: string,
+  ): NodeCommand[] {
     return pending.flatMap(({ base, commands }) => {
       // An unknown revision may contain the edit already, because the screen can be faster than
       // the answer. Moving a node twice would be wrong, while setting a value twice is not.
@@ -1209,6 +1308,60 @@ export class EditSession {
             : this.moveOn(commands, base, shown, names),
         )
         .filter((c) => c !== null);
+    });
+  }
+
+  /** What a cancelled drag had can come back on purpose. */
+  private meant(revision: string) {
+    for (const { drafts } of this.cancelled) drafts.revisions.delete(revision);
+  }
+
+  /** What puts back everything that a drag changed, as far as it can be drawn. */
+  private undoing({ base, commands }: Pending): NodeCommand[] {
+    const layers = this.modelOf(base)?.layers ?? [];
+    return (commands as NodeCommand[]).flatMap((c): NodeCommand[] => {
+      if (c.type === "move") return [{ ...c, to: c.id }];
+      if (c.type !== "set" || c.path) return [];
+      const field = layers
+        .find((l) => l.id === c.id)
+        ?.fields.find((f) => f.name === c.name);
+      return field?.value === undefined || field.locked
+        ? []
+        : [{ ...c, value: field.value }];
+    });
+  }
+
+  /**
+   * The screen can still get a draft after the drag was cancelled. It shows what was there before
+   * until the restored source arrives.
+   */
+  private drawBack(shown: string, model: Model | undefined) {
+    const server = this.client.state;
+    const now = performance.now();
+    this.cancelled = this.cancelled.filter(
+      ({ over }) => over === undefined || now - over < LATE_MS,
+    );
+    return this.cancelled.flatMap((drag) => {
+      const { base, drafts, commands, over } = drag;
+      if (shown === base) return [];
+      if (drafts.revisions.has(shown)) {
+        const restored = over !== undefined && server;
+        if (restored && working(server, this.document)?.revision === shown)
+          return [];
+        return this.draw([drag], shown);
+      }
+      // A draft can be faster than the answer that tells its name.
+      if (over !== undefined || this.models.has(shown)) return [];
+      const [move] = drafts.asked ?? [];
+      if (move?.type !== "move") return commands.filter(isProperty);
+      // It has the node where it was dragged to, among the same siblings.
+      const before = this.modelOf(base)?.layers;
+      if (!model || !before || commands.length > 1) return [];
+      const all = siblings(before, move.id);
+      const now = siblings(model.layers, all[0]);
+      const id = now[all.indexOf(move.to)];
+      const to = now[all.indexOf(move.id)];
+      return id && to && id !== to ? [{ type: "move" as const, id, to }] : [];
     });
   }
 
@@ -1285,7 +1438,7 @@ export class EditSession {
       ],
       conflict: this.conflict,
       error: this.error,
-      overlay: this.draw(this.pending, this.rendered ?? shown.revision),
+      overlay: this.drawnNow(this.rendered ?? shown.revision),
     };
   }
 

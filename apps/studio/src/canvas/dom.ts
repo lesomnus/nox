@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { getState, type Rect } from "../state/store";
 import { parentOf } from "../state/tree";
+import { moved } from "./follow";
 import type { FrameLink } from "./link";
 import type { FrameNode } from "./mirror";
 
@@ -67,6 +68,7 @@ const listeners = new Set<() => void>();
 export function touchGeometry() {
   version++;
   for (const notify of listeners) notify();
+  moved();
 }
 const subscribe = (notify: () => void) => {
   listeners.add(notify);

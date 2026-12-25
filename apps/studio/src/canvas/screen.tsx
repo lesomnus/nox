@@ -4,6 +4,7 @@ import { screenOrigin } from "../frame/protocol";
 import { useStudio } from "../state/store";
 import { dom, frameStarts, useMeasured } from "./dom";
 import { adoptActive, leaveScreen, linkEvents } from "./frames";
+import { useFollow } from "./follow";
 import { FrameLink } from "./link";
 import { newHeight } from "./mirror";
 import { draw } from "./preview";
@@ -41,6 +42,12 @@ const Frame = memo(function Frame({
   const height = () => dom.links[index]?.height ?? newHeight;
   const shown = useMeasured(() => height().shown);
   const viewport = useMeasured(() => height().viewport);
+  // A page grows and shrinks with a drag in it.
+  useFollow(() => {
+    const { style } = dom.arts[index]!;
+    const now = `${height().shown}px`;
+    if (style.height !== now) style.height = now;
+  });
   // 0: nothing was heard of it yet, 1: it has another height soon, 2: it is as it will stay.
   const phase = useMeasured(() => {
     const link = dom.links[index];

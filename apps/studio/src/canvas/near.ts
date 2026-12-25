@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Rect } from "../state/store";
 import { dom, pointIn } from "./dom";
+import { gestureActive } from "./gesture";
 
 type Point = { x: number; y: number };
 /** How far a point is from an area. Nothing inside it. */
@@ -34,7 +35,7 @@ export function useNear(rects: readonly Rect[], reach: number, most = 2) {
     };
     const move = (e: PointerEvent) => {
       last = e;
-      find();
+      if (!gestureActive()) find();
     };
     window.addEventListener("pointermove", move, true);
     return () => window.removeEventListener("pointermove", move, true);

@@ -24,6 +24,7 @@ import {
   setEach,
   setState,
   startText,
+  type Drag,
   type Tool,
   type Guide,
   type Rect,
@@ -53,11 +54,13 @@ import {
   rectOf,
   right,
 } from "./dom";
+import { clearHint, setHint } from "./follow";
 import { startGesture } from "./gesture";
 import type { FrameNode } from "./mirror";
 import {
   carry,
   clearPreview,
+  draw,
   putDown,
   isToken,
   nearestToken,
@@ -82,8 +85,16 @@ type Press = { clientX: number; clientY: number };
 const noDrag = () => {
   clearPreview();
   putDown();
+  // From now on a style sheet shows the last position, until the app itself does.
+  draw();
+  clearHint();
   setState({ drag: undefined });
 };
+/** Says what kind of drag goes on. Everything that changes with the pointer is in the hint. */
+function dragging(next: Drag) {
+  if (JSON.stringify(getState().drag) !== JSON.stringify(next))
+    setState({ drag: next });
+}
 export const fieldOf = (layer: Layer | undefined, name: string) =>
   layer?.fields.find((f) => f.name === name);
 export const editable = (layer: Layer | undefined, name: string) => {
@@ -203,8 +214,9 @@ function resize(press: Press, layer: Layer, edge: Edge) {
       const values: Record<string, number> = {};
       if (horizontal) values.width = Math.max(1, Math.round(width));
       if (vertical) values.height = Math.max(1, Math.round(height));
+      dragging({ kind: "value", part: "size" });
+      setHint({ label: "", guides });
       drag.update(values);
-      setState({ drag: { kind: "value", label: "", part: "size", guides } });
     },
     end: () => {
       void known.then(() => {
@@ -214,8 +226,8 @@ function resize(press: Press, layer: Layer, edge: Edge) {
     },
     cancel: () => {
       latest = undefined;
-      noDrag();
       drag.cancel();
+      noDrag();
     },
   });
 }
@@ -296,20 +308,17 @@ function space(press: Press, layer: Layer, region: Region, click: () => void) {
       const value = named ? nearestToken(px, "space") : px;
       const shown = named ? toPixels(value, "space") : px;
       const near = tokens.find((t) => t.px === px);
-      drag.update({ [name]: value });
-      setState({
-        drag: {
-          kind: "value",
-          label:
-            near && !named && !free && !layer.html
-              ? `${px} · Shift for ${near.name}`
-              : near && theme
-                ? `${px} · ${utilityFor(name, px, theme)}`
-                : describe(value),
-          part,
-          equal: elsewhere.find((s) => s.px === shown)?.rects,
-        },
+      dragging({ kind: "value", part });
+      setHint({
+        label:
+          near && !named && !free && !layer.html
+            ? `${px} · Shift for ${near.name}`
+            : near && theme
+              ? `${px} · ${utilityFor(name, px, theme)}`
+              : describe(value),
+        equal: elsewhere.find((s) => s.px === shown)?.rects,
       });
+      drag.update({ [name]: value });
     },
     end: (moved) => {
       noDrag();
@@ -317,8 +326,8 @@ function space(press: Press, layer: Layer, region: Region, click: () => void) {
       else click();
     },
     cancel: () => {
-      noDrag();
       drag.cancel();
+      noDrag();
     },
   });
 }
@@ -570,7 +579,7 @@ function move(press: Press, layer: Layer) {
   const inside = (id: string) =>
     pathTo(layers, id).some((l) => ids.includes(l.id));
   let targets: Target[] | undefined;
-  const drag = dragEdit();
+  const drag = dragEdit(undefined, true);
   let shown: NodeCommand[] = [];
   let latest = () => {};
   const aim = new Aim(
@@ -615,8 +624,7 @@ function move(press: Press, layer: Layer) {
     move: function move(event, dx, dy) {
       latest = () => move(event, dx, dy);
       const name = nameOfGroup(dragged);
-      if (!movable)
-        return setState({ drag: { kind: "move", name, at: revision } });
+      if (!movable) return dragging({ kind: "move", name, at: revision });
       const by = { x: dx / view.zoom, y: dy / view.zoom };
       const copy = event.altKey;
       const point = pointIn(event);
@@ -631,28 +639,26 @@ function move(press: Press, layer: Layer) {
         shown = commands;
         // The same gesture goes back to where it started, so it stays one step.
         drag.update(commands.length ? commands : stays(layer.id));
-      }
+      } else drag.touch();
       const { beside } = aim;
-      setState({
-        drag: {
-          kind: "move",
-          name,
-          copy,
-          at: revision,
-          parent: parent === home && !copy ? undefined : parent,
-          // Until the app shows the new arrangement, a line does.
-          place:
-            parent && position !== undefined
-              ? { parent, position, skip: copy ? [] : ids }
-              : undefined,
-          instant: commands.every((c) => c.type === "move"),
-          beside: beside && {
-            id: beside.target.layer.id,
-            text:
-              `${beside.after ? "After" : "Before"} ${nameOfLayer(beside.target.layer)}` +
-              (beside.since === undefined ? "" : " · hold still to go inside"),
-            since: beside.since,
-          },
+      dragging({
+        kind: "move",
+        name,
+        copy,
+        at: revision,
+        parent: parent === home && !copy ? undefined : parent,
+        // Until the app shows the new arrangement, a line does.
+        place:
+          parent && position !== undefined
+            ? { parent, position, skip: copy ? [] : ids }
+            : undefined,
+        instant: commands.every((c) => c.type === "move"),
+        beside: beside && {
+          id: beside.target.layer.id,
+          text:
+            `${beside.after ? "After" : "Before"} ${nameOfLayer(beside.target.layer)}` +
+            (beside.since === undefined ? "" : " · hold still to go inside"),
+          since: beside.since,
         },
       });
     },
@@ -667,8 +673,8 @@ function move(press: Press, layer: Layer) {
     },
     cancel: () => {
       aim.stop();
-      noDrag();
       drag.cancel();
+      noDrag();
     },
   });
 }
@@ -772,7 +778,7 @@ function startOffset(press: Press, layer: Layer) {
     return guides;
   };
   const drag = dragProps(layer.id, `Move ${nameOfLayer(layer)}`);
-  const copying = dragEdit(`Copy ${nameOfLayer(layer)}`);
+  const copying = dragEdit(`Copy ${nameOfLayer(layer)}`, true);
   let copied = false;
   startGesture(press, {
     threshold: 4,
@@ -795,6 +801,8 @@ function startOffset(press: Press, layer: Layer) {
         x: Math.round(start.x + sx * by.x),
         y: Math.round(start.y + sy * by.y),
       };
+      dragging({ kind: "value", part: "offset" });
+      setHint({ label: `X ${values.x}, Y ${values.y}`, guides });
       // Decided once, because the two would be separate steps.
       copied ||= event.altKey && isLoose(layer) && !drag.started();
       if (copied)
@@ -804,16 +812,14 @@ function startOffset(press: Press, layer: Layer) {
           { type: "set", id: layer.id, name: "y", value: values.y },
         ]);
       else drag.update(values);
-      const label = `X ${values.x}, Y ${values.y}`;
-      setState({ drag: { kind: "value", label, part: "offset", guides } });
     },
     end: () => {
       noDrag();
       void (copied ? copying : drag).commit();
     },
     cancel: () => {
-      noDrag();
       drag.cancel();
+      noDrag();
       copying.cancel();
     },
   });

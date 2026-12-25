@@ -17,6 +17,7 @@ import { awaitsText } from "../state/guard";
 import { artAt, dom } from "./dom";
 import { catchLateKeys } from "../toolbar/shortcuts";
 import { locateInsert, startDraw, startMarquee, startMove } from "./edits";
+import { hintNow, say, useFollow } from "./follow";
 import { cancelGesture, gestureActive, startGesture } from "./gesture";
 import { leaveScreen, typingInScreen } from "./frames";
 import { EmptyScreen } from "./empty-screen";
@@ -469,23 +470,30 @@ export function Canvas() {
 
 /** The value being dragged, next to the pointer. */
 function PointerBadge() {
-  const label = useStudio((s) =>
-    // The position of an element is written next to it.
-    s.drag?.kind === "value" && s.drag.part !== "offset" ? s.drag.label : "",
+  // The position of an element is written next to it.
+  const shown = useStudio(
+    (s) => s.drag?.kind === "value" && s.drag.part !== "offset",
   );
   const badge = useRef<HTMLDivElement>(null);
+  const last = useRef({ x: 0, y: 0 });
+  const place = () => {
+    const node = badge.current;
+    if (!node) return;
+    const label = shown ? hintNow().label : "";
+    say(node, label);
+    if (node.hidden === !!label) node.hidden = !label;
+    const { x, y } = last.current;
+    if (label) node.style.transform = `translate(${x + 14}px, ${y + 14}px)`;
+  };
+  useFollow(place);
   useEffect(() => {
+    // Before the drag hears of it. The badge moves when the frame has drawn the position.
     const follow = (e: PointerEvent) => {
-      const box = dom.viewport?.getBoundingClientRect();
-      if (box && badge.current)
-        badge.current.style.transform = `translate(${e.clientX - box.x + 14}px, ${e.clientY - box.y + 14}px)`;
+      const box = gestureActive() && dom.viewport?.getBoundingClientRect();
+      if (box) last.current = { x: e.clientX - box.x, y: e.clientY - box.y };
     };
     window.addEventListener("pointermove", follow, true);
     return () => window.removeEventListener("pointermove", follow, true);
   }, []);
-  return (
-    <div ref={badge} className="pointer-badge" hidden={!label} role="status">
-      {label}
-    </div>
-  );
+  return <div ref={badge} className="pointer-badge" hidden role="status" />;
 }
