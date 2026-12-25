@@ -1,0 +1,379 @@
+//! The server core: one lock around all state, entered once per request.
+//!
+//! Requests, disk notifications and timers all take the same lock. That is what orders events,
+//! serializes writes, and makes a lease check and the write it guards one step.
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use serde_json::{Value, json};
+use tokio::sync::broadcast;
+
+use crate::clock::Clock;
+use crate::disk::Disk;
+use crate::documents::{Change, Documents};
+use crate::engine_api::Engine;
+use crate::error::{Code, Failure, Outcome};
+use crate::protocol::{DocumentSave, Envelope, Reply, Request, SessionKind, SessionOpen};
+use crate::sessions::{Replay, Replays, Sessions};
+use crate::workspace::Workspace;
+
+#[derive(Debug, Clone)]
+pub struct Settings {
+    pub root: PathBuf,
+    /// How long a session without an event stream may stay silent.
+    pub session_ttl: u64,
+}
+
+impl Settings {
+    pub fn new(root: impl Into<PathBuf>) -> Self {
+        Self {
+            root: root.into(),
+            session_ttl: 5 * 60_000,
+        }
+    }
+}
+
+/// Which run token authenticated the caller. The agent token cannot act as a human.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Principal {
+    User,
+    Agent,
+}
+
+/// The caller of the request being handled.
+#[derive(Debug, Clone)]
+pub(crate) struct Actor {
+    pub id: String,
+    pub kind: SessionKind,
+}
+
+pub struct Studio {
+    core: Mutex<Core>,
+}
+
+pub(crate) struct Core {
+    pub settings: Settings,
+    pub epoch: String,
+    pub seq: u64,
+    pub events: broadcast::Sender<Arc<str>>,
+    pub clock: Arc<dyn Clock>,
+    pub disk: Arc<dyn Disk>,
+    pub engine: Arc<dyn Engine>,
+    pub workspace: Workspace,
+    pub sessions: Sessions,
+    pub replays: Replays,
+    pub documents: Documents,
+}
+
+/// 128 random bits, hex encoded.
+pub fn secret() -> std::io::Result<String> {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes).map_err(std::io::Error::other)?;
+    Ok(hex::encode(bytes))
+}
+
+impl Studio {
+    pub fn new(
+        settings: Settings,
+        engine: Arc<dyn Engine>,
+        disk: Arc<dyn Disk>,
+        clock: Arc<dyn Clock>,
+    ) -> std::io::Result<Self> {
+        let workspace = Workspace::new(&settings.root)?;
+        Ok(Self {
+            core: Mutex::new(Core {
+                epoch: secret()?,
+                seq: 0,
+                events: broadcast::channel(1024).0,
+                clock,
+                disk,
+                engine,
+                workspace,
+                sessions: Sessions::default(),
+                replays: Replays::default(),
+                documents: Documents::new(),
+                settings,
+            }),
+        })
+    }
+
+    pub(crate) fn lock(&self) -> MutexGuard<'_, Core> {
+        self.core.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Expires whatever is due. The server calls this periodically; every request also does.
+    pub fn tick(&self) {
+        self.lock().expire();
+    }
+
+    /// Handles one request body. Blocking: it may read and write files.
+    pub fn handle(&self, principal: Principal, key: Option<&str>, body: &[u8]) -> Reply {
+        self.lock().handle(principal, key, body)
+    }
+
+    pub fn check(&self, principal: Principal, key: &str) -> Outcome<()> {
+        self.lock().authenticate(principal, Some(key)).map(|_| ())
+    }
+
+    /// Registers an event stream and returns the snapshot it starts from. Both happen under the
+    /// lock, so no event falls between them.
+    pub fn subscribe(
+        &self,
+        principal: Principal,
+        key: &str,
+    ) -> Outcome<(String, Arc<str>, broadcast::Receiver<Arc<str>>)> {
+        let mut core = self.lock();
+        core.expire();
+        let actor = core.authenticate(principal, Some(key))?;
+        core.connection(&actor.id, 1);
+        Ok((actor.id, core.snapshot(), core.events.subscribe()))
+    }
+
+    /// A fresh starting point for a stream that fell behind.
+    pub fn resubscribe(&self) -> (Arc<str>, broadcast::Receiver<Arc<str>>) {
+        let core = self.lock();
+        (core.snapshot(), core.events.subscribe())
+    }
+
+    pub fn disconnect(&self, session: &str) {
+        self.lock().connection(session, -1);
+    }
+}
+
+fn session_invalid() -> Failure {
+    Failure::new(
+        Code::SessionInvalid,
+        "The session is unknown or has expired. Open a new one.",
+    )
+}
+
+impl Core {
+    pub(crate) fn emit(&mut self, event: &str, data: Value) {
+        self.seq += 1;
+        let message = json!({
+            "type": "event",
+            "epoch": self.epoch,
+            "seq": self.seq,
+            "event": event,
+            "data": data,
+        });
+        // An error only means that nobody is subscribed.
+        let _ = self.events.send(message.to_string().into());
+    }
+
+    fn state(&self) -> Value {
+        json!({
+            "sessions": self.sessions.iter().map(|s| s.view()).collect::<Vec<_>>(),
+            "documents": self.documents.values().map(|d| d.view()).collect::<Vec<_>>(),
+        })
+    }
+
+    fn snapshot(&self) -> Arc<str> {
+        json!({
+            "type": "snapshot",
+            "epoch": self.epoch,
+            "seq": self.seq,
+            "state": self.state(),
+        })
+        .to_string()
+        .into()
+    }
+
+    fn connection(&mut self, id: &str, change: i32) {
+        let now = self.clock.now();
+        let Some(session) = self.sessions.get_mut(id) else {
+            return;
+        };
+        session.connections = session.connections.saturating_add_signed(change);
+        session.last_seen = now;
+        let view = session.view();
+        self.emit("session.changed", json!({ "session": view }));
+    }
+
+    pub(crate) fn expire(&mut self) {
+        let now = self.clock.now();
+        for id in self.sessions.lapsed(now, self.settings.session_ttl) {
+            self.end_session(&id, "expired");
+        }
+    }
+
+    fn end_session(&mut self, id: &str, reason: &str) {
+        if self.sessions.remove(id).is_some() {
+            self.emit("session.closed", json!({ "session": id, "reason": reason }));
+        }
+    }
+
+    fn authenticate(&mut self, principal: Principal, key: Option<&str>) -> Outcome<Actor> {
+        let now = self.clock.now();
+        let session = key
+            .and_then(|k| self.sessions.by_key(k))
+            .ok_or_else(session_invalid)?;
+        if principal == Principal::Agent && session.kind != SessionKind::Ai {
+            return Err(session_invalid());
+        }
+        session.last_seen = now;
+        Ok(Actor {
+            id: session.id.clone(),
+            kind: session.kind,
+        })
+    }
+
+    fn reply(&self, id: Option<String>, outcome: Outcome<Value>) -> Reply {
+        let (result, error) = match outcome {
+            Ok(value) => (Some(value), None),
+            Err(failure) => (None, Some(failure)),
+        };
+        Reply {
+            ok: error.is_none(),
+            request_id: id,
+            epoch: self.epoch.clone(),
+            seq: self.seq,
+            result,
+            error,
+        }
+    }
+
+    fn handle(&mut self, principal: Principal, key: Option<&str>, body: &[u8]) -> Reply {
+        self.expire();
+        let invalid = |message: String| Failure::new(Code::InvalidRequest, message);
+        let value = match serde_json::from_slice::<Value>(body) {
+            Ok(value) => value,
+            Err(e) => return self.reply(None, Err(invalid(format!("Invalid JSON: {e}")))),
+        };
+        // Object keys are sorted, so this is the same for any formatting of the same request.
+        let canonical = value.to_string();
+        let given = value["requestId"].as_str().map(str::to_owned);
+        let envelope = match serde_json::from_value::<Envelope>(value) {
+            Ok(envelope) => envelope,
+            Err(e) => return self.reply(given, Err(invalid(format!("Invalid request: {e}")))),
+        };
+        let id = envelope.request_id;
+        if id.is_empty() || id.len() > 128 {
+            return self.reply(
+                None,
+                Err(invalid("requestId must have 1 to 128 bytes.".into())),
+            );
+        }
+        let request = envelope.request;
+
+        if let Request::SessionOpen(params) = request {
+            let caller = match principal {
+                Principal::User => "user",
+                Principal::Agent => "agent",
+            };
+            return self.once(caller, id, canonical, |core| {
+                core.open_session(principal, params)
+            });
+        }
+        // A stored answer is still valid after its session ended.
+        if !request.is_read()
+            && let Some(key) = key
+            && let Some(reply) = self.replayed(key, &id, &canonical)
+        {
+            return reply;
+        }
+        let actor = match self.authenticate(principal, key) {
+            Ok(actor) => actor,
+            Err(failure) => return self.reply(Some(id), Err(failure)),
+        };
+        if request.is_read() {
+            let outcome = self.dispatch(&actor, request);
+            return self.reply(Some(id), outcome);
+        }
+        self.once(key.unwrap_or_default(), id, canonical, |core| {
+            core.dispatch(&actor, request)
+        })
+    }
+
+    fn replayed(&self, caller: &str, id: &str, canonical: &str) -> Option<Reply> {
+        match self.replays.find(caller, id, canonical) {
+            Replay::New => None,
+            Replay::Same(reply) => Some(reply),
+            Replay::Reused => Some(self.reply(
+                Some(id.to_owned()),
+                Err(Failure::new(
+                    Code::RequestIdReused,
+                    "This requestId was already used for a different request.",
+                )),
+            )),
+        }
+    }
+
+    /// Applies a request unless it was already answered, and stores its answer.
+    fn once(
+        &mut self,
+        caller: &str,
+        id: String,
+        canonical: String,
+        run: impl FnOnce(&mut Self) -> Outcome<Value>,
+    ) -> Reply {
+        if let Some(reply) = self.replayed(caller, &id, &canonical) {
+            return reply;
+        }
+        let outcome = run(self);
+        let reply = self.reply(Some(id.clone()), outcome);
+        self.replays.store(caller, id, canonical, reply.clone());
+        reply
+    }
+
+    fn open_session(&mut self, principal: Principal, params: SessionOpen) -> Outcome<Value> {
+        if principal == Principal::Agent && params.kind != SessionKind::Ai {
+            return Err(Failure::new(
+                Code::Forbidden,
+                "The agent token can only open AI sessions.",
+            ));
+        }
+        if params.label.len() > 200 {
+            return Err(Failure::new(
+                Code::InvalidRequest,
+                "The label is longer than 200 bytes.",
+            ));
+        }
+        let key = secret().map_err(|e| Failure::io("create a session key", &e))?;
+        let now = self.clock.now();
+        let session = self
+            .sessions
+            .open(key.clone(), params.kind, params.label, now);
+        let view = session.view();
+        self.emit("session.opened", json!({ "session": view.clone() }));
+        Ok(json!({
+            "session": view,
+            "key": key,
+            "sessionTtlMs": self.settings.session_ttl,
+        }))
+    }
+
+    fn dispatch(&mut self, actor: &Actor, request: Request) -> Outcome<Value> {
+        match request {
+            Request::SessionOpen(_) => Err(Failure::new(Code::Internal, "Unreachable request.")),
+            Request::SessionClose(_) => {
+                self.end_session(&actor.id, "closed");
+                Ok(json!({}))
+            }
+            Request::StateRead(_) => Ok(self.state()),
+            Request::DocumentOpen(p) => self.open_document(&p.path),
+            Request::DocumentRead(p) => self.read_document(&p.document),
+            Request::DocumentSave(p) => self.save(actor, p),
+        }
+    }
+
+    fn save(&mut self, actor: &Actor, params: DocumentSave) -> Outcome<Value> {
+        if actor.kind != SessionKind::Human {
+            return Err(Failure::new(
+                Code::Forbidden,
+                "AI sessions edit through a task.",
+            ));
+        }
+        self.write(
+            vec![Change {
+                document: params.document.clone(),
+                base_revision: params.base_revision,
+                after: params.source,
+            }],
+            json!({ "kind": "save", "session": actor.id }),
+        )?;
+        let revision = &self.document(&params.document)?.revision;
+        Ok(json!({ "document": params.document, "revision": revision }))
+    }
+}

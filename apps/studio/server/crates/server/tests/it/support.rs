@@ -1,0 +1,373 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+use futures_util::StreamExt;
+use nox_studio_server::clock::Clock;
+use nox_studio_server::disk::{Disk, RealDisk};
+use nox_studio_server::engine_api::{DesignCommand, EditError, Engine, Model, Scalar};
+use nox_studio_server::http::{Access, serve};
+use nox_studio_server::studio::{Settings, Studio};
+use nox_studio_server::workspace::revision;
+use serde_json::{Value, json};
+use tempfile::TempDir;
+use tokio::net::{TcpListener, TcpStream};
+use tokio::task::JoinHandle;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
+
+pub const TOKEN: &str = "user-token-for-tests";
+pub const AGENT_TOKEN: &str = "agent-token-for-tests";
+pub const ORIGIN: &str = "http://127.0.0.1:6010";
+
+#[derive(Default)]
+pub struct FakeClock(AtomicU64);
+
+impl FakeClock {
+    pub fn advance(&self, ms: u64) {
+        self.0.fetch_add(ms, Ordering::SeqCst);
+    }
+}
+
+impl Clock for FakeClock {
+    fn now(&self) -> u64 {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+/// Edits plain text. A node id is a piece of text that occurs exactly once.
+pub struct TextEngine;
+
+fn locate(source: &str, id: &str) -> Result<usize, EditError> {
+    let mut found = source.match_indices(id);
+    match (found.next(), found.next()) {
+        (Some((at, _)), None) => Ok(at),
+        _ => Err(EditError::new(format!("{id:?} is not a unique node."))),
+    }
+}
+
+impl Engine for TextEngine {
+    fn inspect(&self, source: &str, file: &str) -> Model {
+        Model {
+            revision: revision(source),
+            layers: Vec::new(),
+            file: file.to_owned(),
+        }
+    }
+
+    fn apply(&self, source: &str, command: &DesignCommand) -> Result<String, EditError> {
+        match command {
+            DesignCommand::Set { id, value, .. } => {
+                let at = locate(source, id)?;
+                let value = match value {
+                    Scalar::Text(text) if text == "panic" => panic!("engine bug"),
+                    Scalar::Text(text) => text.clone(),
+                    Scalar::Number(number) => number.to_string(),
+                    Scalar::Bool(flag) => flag.to_string(),
+                };
+                Ok(source[..at].to_owned() + &value + &source[at + id.len()..])
+            }
+            DesignCommand::Insert { id, name } => {
+                let end = locate(source, id)? + id.len();
+                Ok(source[..end].to_owned() + name + &source[end..])
+            }
+            DesignCommand::Move { id, to } => {
+                let (a, b) = (locate(source, id)?, locate(source, to)?);
+                if a + id.len() > b {
+                    return Err(EditError::new("Only forward moves are supported."));
+                }
+                Ok(source[..a].to_owned()
+                    + to
+                    + &source[a + id.len()..b]
+                    + id
+                    + &source[b + to.len()..])
+            }
+        }
+    }
+
+    fn components(&self, source: &str, command: &DesignCommand) -> Result<Vec<String>, EditError> {
+        let (DesignCommand::Set { id, .. }
+        | DesignCommand::Insert { id, .. }
+        | DesignCommand::Move { id, .. }) = command;
+        let before = &source[..locate(source, id)?];
+        let start = before
+            .rfind("function ")
+            .ok_or_else(|| EditError::new("The node is outside every component."))?;
+        let name = before[start + "function ".len()..]
+            .split('(')
+            .next()
+            .unwrap_or_default();
+        Ok(vec![name.to_owned()])
+    }
+}
+
+pub struct Server {
+    pub dir: TempDir,
+    pub clock: Arc<FakeClock>,
+    pub studio: Arc<Studio>,
+    pub address: String,
+    task: JoinHandle<()>,
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+pub fn workspace(files: &[(&str, &str)]) -> TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    for (path, source) in files {
+        let path = dir.path().join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, source).unwrap();
+    }
+    dir
+}
+
+impl Server {
+    pub async fn start(files: &[(&str, &str)]) -> Self {
+        Self::with(workspace(files), Arc::new(RealDisk), |_| {}).await
+    }
+
+    pub async fn with(
+        dir: TempDir,
+        disk: Arc<dyn Disk>,
+        configure: impl FnOnce(&mut Settings),
+    ) -> Self {
+        let clock = Arc::new(FakeClock::default());
+        let mut settings = Settings::new(dir.path());
+        configure(&mut settings);
+        let studio =
+            Arc::new(Studio::new(settings, Arc::new(TextEngine), disk, clock.clone()).unwrap());
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        let access = Access {
+            token: TOKEN.into(),
+            agent_token: AGENT_TOKEN.into(),
+            origins: vec![ORIGIN.into()],
+            hosts: vec![address.clone()],
+        };
+        let served = studio.clone();
+        let task = tokio::spawn(async move {
+            serve(listener, served, access, std::future::pending())
+                .await
+                .unwrap();
+        });
+        Self {
+            dir,
+            clock,
+            studio,
+            address,
+            task,
+        }
+    }
+
+    pub fn path(&self, relative: &str) -> PathBuf {
+        self.dir.path().join(relative)
+    }
+
+    pub fn text(&self, relative: &str) -> String {
+        fs::read_to_string(self.path(relative)).unwrap()
+    }
+
+    pub async fn client(&self, kind: &str) -> Client {
+        let token = if kind == "ai" { AGENT_TOKEN } else { TOKEN };
+        let mut client = Client {
+            http: reqwest::Client::new(),
+            address: self.address.clone(),
+            token: token.into(),
+            key: String::new(),
+            session: String::new(),
+        };
+        let opened = client
+            .ok("session.open", json!({ "kind": kind, "label": "test" }))
+            .await;
+        client.key = opened["key"].as_str().unwrap().into();
+        client.session = opened["session"]["id"].as_str().unwrap().into();
+        client
+    }
+}
+
+#[derive(Clone)]
+pub struct Client {
+    pub http: reqwest::Client,
+    pub address: String,
+    pub token: String,
+    pub key: String,
+    pub session: String,
+}
+
+impl Client {
+    pub async fn send(&self, id: &str, op: &str, params: Value) -> (u16, Value) {
+        let response = self
+            .http
+            .post(format!("http://{}/v1/rpc", self.address))
+            .bearer_auth(&self.token)
+            .header("x-nox-session", &self.key)
+            .json(&json!({ "requestId": id, "op": op, "params": params }))
+            .send()
+            .await
+            .unwrap();
+        (response.status().as_u16(), response.json().await.unwrap())
+    }
+
+    pub async fn call(&self, op: &str, params: Value) -> Value {
+        // Unique in the process: IDs of session.open are shared by all clients of a run token.
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let id = NEXT.fetch_add(1, Ordering::SeqCst);
+        self.send(&format!("auto-{id}"), op, params).await.1
+    }
+
+    #[track_caller]
+    pub fn ok(&self, op: &str, params: Value) -> impl Future<Output = Value> {
+        let caller = std::panic::Location::caller();
+        let op = op.to_owned();
+        let client = self.clone();
+        async move {
+            let reply = client.call(&op, params).await;
+            assert_eq!(reply["ok"], true, "{op} at {caller}: {reply}");
+            reply["result"].clone()
+        }
+    }
+
+    /// The error code of a request that must fail.
+    #[track_caller]
+    pub fn err(&self, op: &str, params: Value) -> impl Future<Output = String> {
+        let caller = std::panic::Location::caller();
+        let op = op.to_owned();
+        let client = self.clone();
+        async move {
+            let reply = client.call(&op, params).await;
+            assert_eq!(reply["ok"], false, "{op} at {caller}: {reply}");
+            reply["error"]["code"].as_str().unwrap().to_owned()
+        }
+    }
+
+    pub async fn open(&self, path: &str) -> Document {
+        let result = self.ok("document.open", json!({ "path": path })).await;
+        Document::from(&result["document"])
+    }
+
+    pub async fn read(&self, document: &str) -> Document {
+        let result = self
+            .ok("document.read", json!({ "document": document }))
+            .await;
+        Document::from(&result["document"])
+    }
+
+    pub fn save_params(&self, document: &Document, source: &str) -> Value {
+        json!({
+            "document": document.id,
+            "baseRevision": document.revision,
+            "source": source,
+        })
+    }
+
+    pub async fn save(&self, document: &Document, source: &str) -> Value {
+        let params = self.save_params(document, source);
+        self.ok("document.save", params).await
+    }
+
+    pub async fn subscribe(&self) -> Events {
+        let mut request = format!("ws://{}/v1/events", self.address)
+            .into_client_request()
+            .unwrap();
+        // Exactly what a browser can send.
+        let offer = format!("nox-studio.v1, token.{}, session.{}", self.token, self.key);
+        request
+            .headers_mut()
+            .insert("sec-websocket-protocol", offer.parse().unwrap());
+        request
+            .headers_mut()
+            .insert("origin", ORIGIN.parse().unwrap());
+        let (socket, response) = connect_async(request).await.unwrap();
+        assert_eq!(
+            response.headers()["sec-websocket-protocol"],
+            "nox-studio.v1"
+        );
+        let mut events = Events {
+            socket,
+            snapshot: Value::Null,
+            seq: 0,
+        };
+        events.snapshot = events.message().await;
+        assert_eq!(events.snapshot["type"], "snapshot");
+        events.seq = events.snapshot["seq"].as_u64().unwrap();
+        events
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Document {
+    pub id: String,
+    pub revision: String,
+    pub source: String,
+}
+
+impl From<&Value> for Document {
+    fn from(value: &Value) -> Self {
+        let text = |name: &str| value[name].as_str().unwrap().to_owned();
+        Self {
+            id: text("id"),
+            revision: text("revision"),
+            source: text("source"),
+        }
+    }
+}
+
+pub struct Events {
+    socket: WebSocketStream<MaybeTlsStream<TcpStream>>,
+    pub snapshot: Value,
+    seq: u64,
+}
+
+impl Events {
+    async fn message(&mut self) -> Value {
+        loop {
+            let message = tokio::time::timeout(Duration::from_secs(10), self.socket.next())
+                .await
+                .expect("no message arrived")
+                .expect("the stream ended")
+                .unwrap();
+            if message.is_text() {
+                return serde_json::from_str(message.to_text().unwrap()).unwrap();
+            }
+        }
+    }
+
+    /// The next event. Its sequence number must directly follow the previous one.
+    pub async fn event(&mut self) -> Value {
+        let event = self.message().await;
+        assert_eq!(event["type"], "event");
+        self.seq += 1;
+        assert_eq!(event["seq"], self.seq, "{event}");
+        event
+    }
+
+    pub async fn until_snapshot(&mut self) -> Value {
+        loop {
+            let message = self.message().await;
+            if message["type"] == "snapshot" {
+                self.seq = message["seq"].as_u64().unwrap();
+                return message;
+            }
+        }
+    }
+
+    /// Skips to the next event with this name and returns its data.
+    pub async fn wait(&mut self, name: &str) -> Value {
+        loop {
+            let event = self.event().await;
+            if event["event"] == name {
+                return event["data"].clone();
+            }
+        }
+    }
+}
+
+pub fn write(path: &Path, source: &str) {
+    fs::write(path, source).unwrap();
+}
