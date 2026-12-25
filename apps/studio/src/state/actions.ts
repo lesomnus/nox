@@ -1,6 +1,8 @@
 import type { ActionMenuGroup, ActionMenuItem } from "@lesomnus/nox";
 import type { Layer } from "../../../../tooling/catalog";
 import { shiftSelection } from "../canvas/edits";
+import { nodeOf } from "../canvas/dom";
+import { flowAxis } from "../canvas/spacing";
 import { reveal, revealWhenShown } from "../canvas/view";
 import { openable } from "../frame/protocol";
 import { showCode } from "../code/reveal";
@@ -72,8 +74,12 @@ export function canWrap(targets: readonly Layer[], name: string) {
     targets.every((l) => !refusal([box], box, l.name))
   );
 }
-export function wrapSelection(name = "Stack") {
+/** Without a name, a Stack in the direction the layers have now. */
+export function wrapSelection(given?: string) {
   const targets = possible();
+  const around = targets.length > 1 && nodeOf(targets[0].id)?.parent;
+  const row = around && flowAxis(around) === "x";
+  const name = given ?? (row ? "nox.preset.row" : "Stack");
   if (canWrap(targets, name))
     return wrapLayers(
       targets.map((l) => l.id),

@@ -9,6 +9,7 @@ import { fetchVersion } from "./client/version";
 import { watchHistory } from "./history/lost";
 import "./panels/builtin";
 import { loadApp } from "./state/app";
+import { loadPreviewProps } from "./state/preview-props";
 import { connect, showScreen } from "./state/store";
 import "./studio.css";
 
@@ -19,6 +20,7 @@ try {
   const { client, edit } = await connectStudio();
   connect(edit);
   showScreen((await fetchVersion()) ?? edit.getState());
+  await loadPreviewProps();
   root.render(
     <ThemeProvider>
       <Studio />

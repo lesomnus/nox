@@ -1,13 +1,14 @@
 import { isTextField, reservedKey } from "../frame/keys";
 import { toggleAssistant } from "../agent/state";
 import { gestureActive } from "../canvas/gesture";
-import { nudge, shiftSelection } from "../canvas/edits";
+import { insertText, nudge, shiftSelection } from "../canvas/edits";
 import { dom, inScreen } from "../canvas/dom";
 import { editText } from "../canvas/pick";
 import { zoomStep, zoomTo, zoomToFit, zoomToSelection } from "../canvas/view";
 import {
   activeLayer,
   getState,
+  isLocked,
   duplicateLayers,
   openInsert,
   redo,
@@ -27,6 +28,7 @@ import {
   wrapSelection,
 } from "../state/actions";
 import { copySelection, cutSelection, paste } from "../state/clipboard";
+import { meantForText } from "../state/guard";
 import { siblingsOf } from "../state/tree";
 
 export { mod };
@@ -35,9 +37,12 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
   {
     group: "Tools",
     keys: [
-      [["V"], "Design"],
+      [["V"], "Design, unless the app has the keyboard"],
       [["P"], "Preview the running screen"],
-      [[mod, "E"], "Switch between Design and Preview"],
+      [[mod, "E"], "Switch between Design and Preview, also inside the app"],
+      [["T"], "Insert a text and type"],
+      [["F"], "Draw a Stack"],
+      [["R"], "Draw a Box"],
       [["/"], "Insert a component"],
       [[mod, "/"], "Find any command, component or screen"],
       [["C"], "Show or hide code"],
@@ -53,9 +58,10 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
     keys: [
       [["Scroll"], "Pan"],
       [["Space", "Drag"], "Pan"],
+      [["Middle button", "Drag"], "Pan"],
       [[mod, "Scroll"], "Zoom at the pointer"],
       [[mod, "0"], "Zoom to 100%"],
-      [["Shift", "1"], "Fit all frames"],
+      [["Shift", "1"], "Zoom to fit"],
       [["Shift", "2"], "Zoom to selection"],
       [["Shift", "R"], "Show or hide rulers"],
       [[mod, "\\"], "Show or hide the interface"],
@@ -75,7 +81,7 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [["Tab"], "Next sibling, and after the last one the next control"],
       [["Shift", "Tab"], "Previous sibling"],
       [["Alt", "Hover"], "Measure distances"],
-      [["Alt", "Click"], "Use the app without leaving Design"],
+      [[mod, "Alt", "Click"], "Use the app without leaving Design"],
     ],
   },
   {
@@ -84,18 +90,22 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [["Arrows"], "Reorder among siblings, or offset a LayerItem"],
       [[mod, "[ ]"], "Move towards the start or the end"],
       [["Alt", "↑ ↓"], "Reorder in Layers"],
-      [["Drag"], "Reorder, or move to another container"],
+      [["Drag"], "Reorder, or hold still over a container to go inside"],
+      [[mod, "Drag"], "Move into a container at once"],
       [["Alt", "Drag"], "Drag a copy of the selection"],
       [[mod, "Drag"], "Resize or space without snapping"],
       [["Shift", "Drag"], "Turn dragged spacing into a token"],
       [["Shift", "A"], "Wrap in a Stack"],
+      [[mod, "G"], "Group in a Stack"],
+      [[mod, "Shift", "G"], "Ungroup"],
       [[mod, "⌫"], "Unwrap a container"],
       [[mod, "C / X / V"], "Copy, cut and paste"],
       [[mod, "D"], "Duplicate"],
       [["Del"], "Delete"],
       [["↑ ↓"], "Change a number by 1"],
       [["Shift", "↑ ↓"], "Change a number by 10"],
-      [["Esc"], "Cancel a drag or an edit"],
+      [["Enter / Esc"], "Finish typing on the canvas, which saves the text"],
+      [["Esc"], "Cancel a drag, or what was typed in a field"],
     ],
   },
 ];
@@ -149,6 +159,8 @@ export function handleShortcut(e: KeyboardEvent) {
     if (e.code === "BracketLeft") return run(() => shiftSelection(-1));
     if (e.code === "BracketRight") return run(() => shiftSelection(1));
     if (e.key === "Backspace") return run(unwrapSelection);
+    if (key === "g")
+      return run(e.shiftKey ? unwrapSelection : () => wrapSelection());
     if (key === "a")
       return run(() =>
         selectAll([
@@ -164,7 +176,11 @@ export function handleShortcut(e: KeyboardEvent) {
   if (e.shiftKey && e.code === "Digit2") return run(zoomToSelection);
   if (e.altKey) return;
   if (key === "?") return run(() => setState({ dialog: "help" }));
-  if (key === "v") return run(() => setMode("design"));
+  if (key === "v")
+    return run(() => {
+      setMode("design");
+      setState({ tool: undefined });
+    });
   if (key === "p") return run(() => setMode("preview"));
   const docked = { c: "code", h: "history" }[key];
   if (docked) {
@@ -175,6 +191,13 @@ export function handleShortcut(e: KeyboardEvent) {
   }
   if (state.mode !== "design") return;
   if (key === "/") return run(() => openInsert());
+  if (state.tool && e.key === "Escape")
+    return run(() => setState({ tool: undefined }));
+  if (!e.shiftKey && !isLocked(state)) {
+    if (key === "t") return run(insertText);
+    const tool = ({ f: "Stack", r: "Box" } as const)[key];
+    if (tool) return run(() => setState({ tool, hovered: "" }));
+  }
   if (e.shiftKey && key === "a" && state.selected)
     return run(() => wrapSelection());
   if (e.shiftKey && key === "r")
@@ -210,6 +233,17 @@ export function handleShortcut(e: KeyboardEvent) {
     case "Backspace":
       return run(() => removeLayers(state.selection));
   }
+}
+
+/** Catches keys that were meant for a text editor before anything else hears them. */
+export function catchLateKeys() {
+  const key = (e: KeyboardEvent) => {
+    if (isTextField(e.target) || !meantForText(e)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  document.addEventListener("keydown", key, true);
+  return () => document.removeEventListener("keydown", key, true);
 }
 
 /** Whether a clipboard shortcut is about layers rather than about text somewhere on the page. */

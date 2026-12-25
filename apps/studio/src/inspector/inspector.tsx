@@ -10,7 +10,6 @@ import { Glyph } from "../icons";
 import { iconOf } from "../layers/row";
 import {
   activeLayer,
-  groupId,
   isLocked,
   isRemovable,
   layerNow,
@@ -21,6 +20,7 @@ import {
   retagLayers,
   select,
   setMode,
+  setState,
   useStudio,
   whyFixed,
   withPending,
@@ -48,6 +48,7 @@ import "./inspector.css";
 
 export function Inspector() {
   const active = useStudio(activeLayer);
+  const pick = useStudio((s) => s.pick);
   const selection = useStudio((s) => s.selection);
   const layers = useStudio(layersOf);
   const chosen = useMemo(
@@ -78,7 +79,8 @@ export function Inspector() {
         </div>
       ) : active ? (
         <Properties
-          key={groupId(chosen.map((l) => l.id))}
+          // The same layers can get other IDs while something is typed.
+          key={`${pick} ${chosen.map((l) => l.name)}`}
           chosen={chosen}
           more={more}
           onMore={toggle}
@@ -92,12 +94,15 @@ export function Inspector() {
 
 function ScreenProperties() {
   const { file, layers } = useStudio((s) => s.model);
+  const given = useStudio((s) => s.previewProps[s.model.file]);
   return (
     <>
       <header className="inspector-title">
         <Glyph name="frame" />
         <h2 title={file}>{nameOf(file)}</h2>
-        <small>{layers.length} layers</small>
+        <small>
+          {layers.length} {layers.length === 1 ? "layer" : "layers"}
+        </small>
       </header>
       <section className="inspector-section" aria-label="Frame">
         <h3>Frame width</h3>
@@ -105,6 +110,17 @@ function ScreenProperties() {
         <p className="inspector-hint">
           Change the width, or drag the frame's right edge, to test how the
           screen responds. The file stays the same.
+        </p>
+      </section>
+      <section className="inspector-section" aria-label="Preview props">
+        <h3>Preview props</h3>
+        <Button type="button" onClick={() => setState({ dialog: "props" })}>
+          {given ? "Edit preview props…" : "Add preview props…"}
+        </Button>
+        <p className="inspector-hint">
+          {given
+            ? `The canvas passes ${Object.keys(given).join(", ")} to this screen.`
+            : "Values for a screen that gets its data as properties. They never get into the file."}
         </p>
       </section>
       <section className="inspector-section" aria-label="Getting started">
@@ -183,9 +199,17 @@ function Properties({
   const layers = useStudio(layersOf);
   const node = several ? undefined : nodeOf(layer.id, instance);
   const box = node && rectOf(node);
-  const measured: Record<string, number | undefined> = {
-    width: box?.width,
-    height: box?.height,
+  /** The size of all of them, if it is the same. */
+  const common = (axis: "width" | "height") => {
+    const sizes = chosen.map((l) => {
+      const node = nodeOf(l.id);
+      return node && Math.round(rectOf(node)[axis]);
+    });
+    return sizes.every((size) => size === sizes[0]) ? sizes[0] : "mixed";
+  };
+  const measured: Record<string, number | "mixed" | undefined> = {
+    width: several ? common("width") : box?.width,
+    height: several ? common("height") : box?.height,
   };
   const parents = several ? [] : pathTo(layers, layer.id).slice(0, -1);
   const auto = names.size === 1 && layer.name === "Stack";

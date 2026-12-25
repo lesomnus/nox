@@ -173,8 +173,13 @@ async fn run(options: Options) -> Result<(), String> {
     hosts.push(format!("127.0.0.1:{}", address.port()));
     hosts.push(format!("localhost:{}", address.port()));
     // Lets MCP adapters find this run. It never holds the token of the user.
-    let contact = Contact::publish(&state_dir, &format!("http://{address}"), &token_agent)
-        .map_err(|e| format!("could not write {}: {e}", state_dir.display()))?;
+    let contact = Contact::publish(
+        &state_dir,
+        &format!("http://{address}"),
+        &token_agent,
+        options.catalog.as_deref(),
+    )
+    .map_err(|e| format!("could not write {}: {e}", state_dir.display()))?;
     println!(
         "{}",
         serde_json::json!({

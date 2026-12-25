@@ -186,6 +186,18 @@ test.describe("overlays of the app", () => {
     await expect(dialog).toHaveCSS("opacity", "1");
     within(await studio.box(dialog), (await art.boundingBox())!);
 
+    // The text is visible before it is at its place, and two boxes are read one after another.
+    await expect
+      .poll(() =>
+        text.evaluate(
+          ({ ownerDocument }) =>
+            ownerDocument
+              .getAnimations()
+              .filter((a) => a.playState === "running").length,
+        ),
+      )
+      .toBe(0);
+
     await studio.click(text, { modifiers: ["ControlOrMeta"] });
     await expect(studio.selection()).toHaveAttribute("data-layer", "Text");
     const marked = (await studio.selection().boundingBox())!;
@@ -486,4 +498,32 @@ test("an edit does not load the frame again", async ({ studio, page }) => {
   await expect(page.locator(".save-state")).toContainText("Saved to");
   await expect(studio.node(0)).toHaveCSS("gap", "20px");
   expect(await frame.evaluate(() => "stayed" in window)).toBe(true);
+});
+
+test.describe("an element on its way to another place", () => {
+  test.use({
+    source: `import { Stack, Text } from "@lesomnus/nox";
+const css = "@keyframes slide { from { translate: 0 } to { translate: 0 400px } }";
+export default () => <Stack padding={20} height={500}>
+  <style>{css}</style>
+  <Text style={{ animation: "slide 20s linear both" }}>Moving</Text>
+</Stack>;
+`,
+  });
+  test("has its outline with it all the time", async ({ studio }) => {
+    await studio.selectLayer(1);
+    const text = studio.screen().getByText("Moving");
+    const places: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const before = await studio.box(text);
+      const marked = (await studio.selection().boundingBox())!;
+      const after = await studio.box(text);
+      places.push(marked.y);
+      // It moves 20 px per second, so this allows for less than a fifth of a second.
+      expect(marked.y).toBeGreaterThan(before.y - 4);
+      expect(marked.y).toBeLessThan(after.y + 1);
+      await studio.page.waitForTimeout(600);
+    }
+    expect(places[4]! - places[0]!).toBeGreaterThan(30);
+  });
 });

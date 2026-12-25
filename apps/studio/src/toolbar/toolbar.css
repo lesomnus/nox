@@ -402,3 +402,34 @@
   height: 16px;
   font-size: 10px;
 }
+.props-dialog ul {
+  max-height: 120px;
+  margin: 0 0 8px;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  color: var(--ui-muted);
+}
+.props-dialog code {
+  font: 11px/18px var(--ui-font-mono);
+}
+.props-dialog textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 160px;
+  padding: 8px;
+  border: 1px solid var(--ui-shade-120);
+  border-radius: 6px;
+  background: var(--ui-shade-108);
+  color: inherit;
+  font: 12px/18px var(--ui-font-mono);
+  resize: vertical;
+}
+.props-dialog [role="alert"] {
+  margin: 8px 0 0;
+  color: var(--ui-action-error-color);
+}
+.problem-actions {
+  display: flex;
+  gap: 8px;
+}

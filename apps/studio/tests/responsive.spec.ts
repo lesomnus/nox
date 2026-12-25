@@ -98,7 +98,7 @@ test("an edit in a narrow frame can be for narrow layers only", async ({
   await page.getByRole("radio", { name: "Column", exact: true }).click();
   let now = source.replace(
     '<Stack direction="row" gap={16}>',
-    '<Stack\n      direction="row"\n      gap={16}\n      below={{ width: 320, direction: "column" }}\n    >',
+    '<Stack direction="row" gap={16} below={{ width: 320, direction: "column" }}>',
   );
   await studio.saved(now);
   const direction = (frame: number) =>
@@ -109,7 +109,11 @@ test("an edit in a narrow frame can be for narrow layers only", async ({
   await expect.poll(() => direction(1)).toBe("row");
   await studio.field("gap").fill("4");
   await studio.field("gap").press("Enter");
-  now = now.replace('direction: "column" }', 'direction: "column", gap: 4 }');
+  // Now the line has no room for it.
+  now = now.replace(
+    '<Stack direction="row" gap={16} below={{ width: 320, direction: "column" }}>',
+    '<Stack\n      direction="row"\n      gap={16}\n      below={{ width: 320, direction: "column", gap: 4 }}\n    >',
+  );
   await studio.saved(now);
   // A property that no rule can have is for every width.
   await applies.getByRole("radio", { name: "All widths" }).click();

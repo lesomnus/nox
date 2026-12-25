@@ -6,7 +6,7 @@ import {
   layerById,
   select,
   setFrame,
-  setState,
+  startText,
   type Rect,
 } from "../state/store";
 import { parentOf, pathTo } from "../state/tree";
@@ -139,6 +139,6 @@ export function rectOfText(node: FrameNode, text: string): Rect {
 /** Type into a layer. The property defaults to the first text it has. */
 export function editText(id: string, name = textFields(id)[0]?.name) {
   if (isLocked(getState())) return false;
-  if (name) setState({ editing: id, editingField: name });
+  if (name) startText(id, name);
   return !!name;
 }

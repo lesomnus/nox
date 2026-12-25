@@ -13,6 +13,7 @@ import {
   type ToFrame,
   type Trial,
 } from "../frame/protocol";
+import { gestureActive } from "./gesture";
 import { heightFor, Mirror, newHeight, type Height } from "./mirror";
 
 export type Heard = Exclude<
@@ -51,6 +52,8 @@ export class FrameLink {
   private own = false;
   private state: FrameState | undefined;
   private sent = "";
+  /** The page may have changed since its height was found out. */
+  private stale = false;
   private waiting = new Map<number, (trials: (Box | null)[]) => void>();
   private captures = new Map<number, (message: CapturedMessage) => void>();
   private keys = 0;
@@ -74,7 +77,9 @@ export class FrameLink {
 
   /** Whether the frame shows the screen at its final height. */
   get settled() {
-    return this.mirror?.snapshot.viewport === this.height.viewport;
+    const { snapshot } = this.mirror ?? {};
+    // The first document has nothing in it.
+    return !!snapshot?.revision && snapshot.viewport === this.height.viewport;
   }
 
   show(state: FrameState) {
@@ -84,6 +89,9 @@ export class FrameLink {
     if (text === this.sent) return;
     this.sent = text;
     this.post({ type: "state", state });
+    this.stale = true;
+    // The page alone does not tell when less would do.
+    if (this.height.fluid && !gestureActive()) void this.measure();
   }
 
   post(message: ToFrame) {
@@ -202,8 +210,16 @@ export class FrameLink {
   ) {
     // The frame made it up, or the version is too old to matter.
     if (snapshot.revision && !version) return done();
+    if (snapshot.revision !== this.mirror?.revision) this.stale = true;
     this.mirror = new Mirror(this.index, snapshot);
-    const height = heightFor(this.height, snapshot, performance.now());
+    // A frame that tries another height during a drag would flicker.
+    const again =
+      this.stale &&
+      !gestureActive() &&
+      snapshot.viewport === this.height.viewport;
+    if (again) this.stale = false;
+    const now = performance.now();
+    const height = heightFor(this.height, snapshot, now, again);
     const changed =
       height.viewport !== this.height.viewport ||
       height.shown !== this.height.shown;

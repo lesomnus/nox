@@ -51,7 +51,7 @@ test.describe("sizes and offsets", () => {
     // The middle is at 120, 45. The drag stops a little before it.
     await studio.dragBy(studio.node(4), 108, 33);
     await expect(page.locator(".guide")).toHaveCount(4);
-    await expect(page.locator(".pointer-badge")).toHaveText("X 120, Y 45");
+    await expect(page.locator(".size-badge")).toHaveText("X 120, Y 45");
     await page.mouse.up();
     await studio.saved(source.replace("x={10} y={10}", "x={120} y={45}"));
   });

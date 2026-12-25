@@ -1,5 +1,5 @@
 import type { ScreenVersion } from "../client/version";
-import { reservedKey } from "../frame/keys";
+import { modifiers, reservedKey } from "../frame/keys";
 import type { Input } from "../frame/protocol";
 import { getSession, getState, setState, showScreen } from "../state/store";
 import { dom, touchGeometry } from "./dom";
@@ -46,7 +46,7 @@ function repeat({ iframe }: FrameLink, input: Input) {
   const { mode, passing } = getState();
   if ("key" in input) {
     const known =
-      input.key === "Alt" ||
+      modifiers.includes(input.key) ||
       (input.key === "Escape" ? gestureActive() : reservedKey(input));
     if (!known) return;
     iframe.dispatchEvent(

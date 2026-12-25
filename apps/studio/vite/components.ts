@@ -111,7 +111,13 @@ type Request = {
   configured?: Readonly<Record<string, ComponentSetup>>;
   viteAlias?: unknown;
 };
-type Found = { project: AppProject; notices: string[] };
+/** What a screen takes, as its types say. */
+export type ScreenProp = { name: string; type: string; optional: boolean };
+type Found = {
+  project: AppProject;
+  screenProps: Record<string, ScreenProp[]>;
+  notices: string[];
+};
 
 function typescript(root: string): typeof TS | undefined {
   // The compiler of the app, or the one that Studio is developed with.
@@ -152,6 +158,7 @@ async function scan(request: Request): Promise<Found & { files: string[] }> {
   const notices: string[] = [];
   const nothing = (reason: string) => ({
     project: { components: [], aliases: aliasesOf(root, viteAlias) },
+    screenProps: {},
     notices: [reason],
     files: [],
   });
@@ -510,7 +517,41 @@ async function scan(request: Request): Promise<Found & { files: string[] }> {
       }
     }
   }
-  return { project: { components, aliases }, notices, files };
+  const screenProps: Record<string, ScreenProp[]> = {};
+  for (const path of screens) {
+    const file = program.getSourceFile(slashes(join(root, path)));
+    const module = file && checker.getSymbolAtLocation(file);
+    if (!module) continue;
+    const plainName = (name: string) => name.replace(/\W/g, "").toLowerCase();
+    const own = plainName(
+      path
+        .split("/")
+        .at(-1)!
+        .replace(/\.tsx$/, ""),
+    );
+    // The same choice as `componentOf` in `src/client/setup.ts`.
+    const exported = checker
+      .getExportsOfModule(module)
+      .filter(({ name }) => name === "default" || /^[A-Z]/.test(name));
+    const chosen =
+      exported.find(({ name }) => name === "default") ??
+      exported.find(({ name }) => plainName(name) === own) ??
+      exported[0];
+    const props =
+      chosen && propsOf(checker.getTypeOfSymbolAtLocation(chosen, file));
+    const list = (props ? checker.getPropertiesOfType(props) : [])
+      .filter((p) => !ambient(p))
+      .slice(0, 40)
+      .map((p) => ({
+        name: p.name,
+        type: checker
+          .typeToString(checker.getTypeOfSymbol(p), file)
+          .slice(0, 200),
+        optional: !!(p.flags & ts.SymbolFlags.Optional),
+      }));
+    if (list.length) screenProps[path] = list;
+  }
+  return { project: { components, aliases }, screenProps, notices, files };
 }
 
 const stamp = (file: string) => {

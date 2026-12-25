@@ -95,13 +95,14 @@ pub fn prompt(params: &Value) -> Option<Value> {
     }))
 }
 
-/// Names of all components, or the full entries of some.
-pub fn catalog(names: &[&str]) -> Result<Value, String> {
-    let mut catalog: Value = serde_json::from_str(CATALOG).map_err(|e| e.to_string())?;
-    let components = catalog["components"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default();
+/// Names of all components, or the full entries of some. `own` is the catalog of the workspace.
+pub fn catalog(names: &[&str], own: Option<&str>) -> Result<Value, String> {
+    let mut catalog: Value =
+        serde_json::from_str(own.unwrap_or(CATALOG)).map_err(|e| e.to_string())?;
+    let list = |value: &Value| value.as_array().cloned().unwrap_or_default();
+    let mut components = list(&catalog["components"]);
+    let of_app = list(&catalog["project"]["components"]);
+    components.extend(of_app.iter().cloned());
     if names.is_empty() {
         let brief = |c: &Value| {
             let fields = c["fields"].as_array().cloned().unwrap_or_default();
@@ -116,11 +117,14 @@ pub fn catalog(names: &[&str]) -> Result<Value, String> {
             "tokens": catalog["tokens"].take(),
             "components": components.iter().map(brief).collect::<Vec<_>>(),
             "presets": presets,
+            "project": of_app.iter().map(|c| json!({ "id": c["id"], "name": c["name"] })).collect::<Vec<_>>(),
         }));
     }
     let mut found = Vec::new();
     for name in names {
-        let component = components.iter().find(|c| c["name"] == *name);
+        let component = components
+            .iter()
+            .find(|c| c["name"] == *name || c["id"] == *name);
         found.push(
             component
                 .ok_or_else(|| format!("The catalog has no {name}."))?

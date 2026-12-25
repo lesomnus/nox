@@ -11,9 +11,11 @@ import {
   useStudio,
 } from "../state/store";
 import { insertShown } from "../state/overlays";
+import { load, save } from "../state/persist";
 import { isTextField } from "../frame/keys";
 import { artAt, dom } from "./dom";
-import { locateInsert, startMarquee, startMove } from "./edits";
+import { catchLateKeys } from "../toolbar/shortcuts";
+import { locateInsert, startDraw, startMarquee, startMove } from "./edits";
 import { cancelGesture, gestureActive, startGesture } from "./gesture";
 import { leaveScreen, typingInScreen } from "./frames";
 import { Overlay } from "./overlay";
@@ -22,6 +24,7 @@ import { Artboard } from "./screen";
 import {
   bringBack,
   fitWhenLoaded,
+  keepView,
   frameCenter,
   frameFits,
   panBy,
@@ -29,23 +32,37 @@ import {
 } from "./view";
 import "./canvas.css";
 
-/** Track Alt for distances and for using the app, and Space for the hand tool. */
+/**
+ * Track Alt for distances, Ctrl/Cmd+Alt for using the app, and Space for the hand tool. Alt alone
+ * never reaches the app, as in Figma.
+ */
 function useModifiers() {
   const [held, setHeld] = useState({ alt: false, space: false });
   const over = useRef(false);
-  const altDown = useRef(false);
+  const using = useRef(false);
   useEffect(() => {
+    const down = new Set<string>();
     const change = (e: KeyboardEvent) => {
-      const down = e.type === "keydown";
-      if (e.key === "Alt") {
-        altDown.current = down;
-        if (over.current) e.preventDefault();
-        setHeld((h) => ({ ...h, alt: down }));
+      const pressed = e.type === "keydown";
+      if (["Alt", "Control", "Meta"].includes(e.key)) {
+        if (pressed) down.add(e.key);
+        else down.delete(e.key);
+        const alt = down.has("Alt");
+        const before = using.current;
+        using.current = alt && (down.has("Control") || down.has("Meta"));
+        // Without this, Alt opens the menu of some browsers.
+        if (e.key === "Alt" && over.current) e.preventDefault();
+        setHeld((h) => ({ ...h, alt: alt && !using.current }));
         const { mode } = getState();
         // A click just before the release may still be on its way to the frame.
-        if (!down)
-          void dom.link?.measure().then(() => altDown.current || letGo());
-        else if (over.current && mode === "design" && !gestureActive())
+        if (before && !using.current)
+          void dom.link?.measure().then(() => using.current || letGo());
+        else if (
+          using.current &&
+          over.current &&
+          mode === "design" &&
+          !gestureActive()
+        )
           setState({ passing: true });
       }
       if (e.code !== "Space") return;
@@ -57,20 +74,21 @@ function useModifiers() {
         !target.closest(
           "button,[role=menuitem],[role=option],[role=combobox],dialog",
         );
-      if (down && free) e.preventDefault();
-      if (!down || free) setHeld((h) => ({ ...h, space: down }));
+      if (pressed && free) e.preventDefault();
+      if (!pressed || free) setHeld((h) => ({ ...h, space: pressed }));
     };
     const reset = () => {
       // The focus went into a frame, which is a window of its own.
       if (document.hasFocus()) return;
-      altDown.current = false;
+      down.clear();
+      using.current = false;
       setHeld({ alt: false, space: false });
       letGo();
     };
     // The browser tells where the focus is after the event.
     const later = () => setTimeout(reset);
-    // Text that got the focus from an Alt+click keeps it, until something else does.
-    const left = () => requestAnimationFrame(() => !altDown.current && letGo());
+    // Text that got the focus from such a click keeps it, until something else does.
+    const left = () => requestAnimationFrame(() => using.current || letGo());
     window.addEventListener("focusout", left);
     window.addEventListener("keydown", change);
     window.addEventListener("keyup", change);
@@ -104,11 +122,33 @@ export function Canvas() {
   const view = useStudio((s) => s.view);
   const passing = useStudio((s) => s.passing);
   const viewport = useRef<HTMLDivElement>(null);
+  const tool = useStudio((s) => s.tool);
+  useLayoutEffect(catchLateKeys, []);
+  /** The focus came with Tab. After a click or any other key everybody knows where it is. */
+  const [tabbed, setTabbed] = useState(false);
+  const lastKey = useRef("");
+  useEffect(() => {
+    const key = (e: Event) => {
+      keepView();
+      lastKey.current = e instanceof KeyboardEvent ? e.key : "";
+      if (lastKey.current !== "Tab") setTabbed(false);
+    };
+    window.addEventListener("keydown", key, true);
+    window.addEventListener("pointerdown", key, true);
+    return () => {
+      window.removeEventListener("keydown", key, true);
+      window.removeEventListener("pointerdown", key, true);
+    };
+  }, []);
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const { alt, space, over } = useModifiers();
 
   useLayoutEffect(() => {
-    if (!getState().viewReady) fitWhenLoaded();
+    // The view of last time can be from a larger window. What was cut off then stays so.
+    const now = dom.viewport?.clientWidth ?? 0;
+    const { width: last = Infinity } = load<{ width: number }>("pane");
+    const cut = now < last && frameFits(last) && !frameFits(now);
+    if (!getState().viewReady || cut) fitWhenLoaded();
     // A window that changes its size keeps a centered frame in the center.
     const sizeNow = () => ({
       width: dom.viewport?.clientWidth ?? 0,
@@ -125,8 +165,10 @@ export function Canvas() {
           ? (next[length] - size[length]) / 2
           : 0;
       const [dx, dy] = [move("x", "width"), move("y", "height")];
+      const fitted = frameFits(size.width);
       size = next;
       if (dx || dy) panBy(dx, dy);
+      if (fitted && !frameFits(next.width)) bringBack(next.width);
     };
     window.addEventListener("resize", resize);
     return () => {
@@ -138,9 +180,11 @@ export function Canvas() {
     // A panel that opens over the screen would hide what somebody works on.
     const pane = viewport.current!;
     let width = pane.clientWidth;
+    save("pane", { width });
     const sizes = new ResizeObserver(() => {
       const before = width;
       width = pane.clientWidth;
+      save("pane", { width });
       if (width < before && frameFits(before) && !frameFits(width))
         bringBack(width);
     });
@@ -208,6 +252,12 @@ export function Canvas() {
       data-mode={design ? "design" : "preview"}
       data-hand={space || undefined}
       data-passing={passing || undefined}
+      data-tool={tool}
+      data-tabbed={tabbed || undefined}
+      onFocus={(e) =>
+        setTabbed(e.target === e.currentTarget && lastKey.current === "Tab")
+      }
+      onBlur={() => setTabbed(false)}
       tabIndex={0}
       onPointerEnter={() => {
         over.current = true;
@@ -225,7 +275,7 @@ export function Canvas() {
             return;
           }
         }
-        // Text that got the focus from an Alt+click keeps it until a click without Alt.
+        // Text that got the focus from a click into the app keeps it until a click without Alt.
         if (passing && !e.altKey) {
           leaveScreen();
           setState({ passing: false });
@@ -238,11 +288,11 @@ export function Canvas() {
       }}
       onPointerMove={(e) => {
         if (touches.current.size === 2) return pinch(e);
-        if (!design || gestureActive() || space) return;
+        if (!design || gestureActive() || space || tool) return;
         // Handles and gap regions explain themselves.
         if (
           (e.target as Element).closest(
-            ".handle,.frame-edge,.frame-title,.insert-slot,.insert-empty",
+            ".handle,.frame-edge,.frame-title,.insert-slot,.insert-empty,.text-lost",
           )
         )
           return hover("");
@@ -251,20 +301,12 @@ export function Canvas() {
       onPointerUp={release}
       onPointerCancel={release}
       onPointerDown={(e) => {
-        if (!design || e.button !== 0) return;
+        if (!design || passing || e.button !== 0) return;
         enterFrame(e);
+        if (tool)
+          return startDraw({ clientX: e.clientX, clientY: e.clientY }, tool);
         const hit = pickAt(e, e.ctrlKey || e.metaKey);
         const layer = hit && layerById(getState(), hit.id);
-        // Alt goes to the app, except for dragging a copy of what is selected.
-        if (e.altKey) {
-          if (
-            layer?.index !== undefined &&
-            isSelected(layer.id) &&
-            !isLocked(getState())
-          )
-            startMove(e, layer);
-          return;
-        }
         const point = { clientX: e.clientX, clientY: e.clientY };
         if (!hit || !layer) {
           startMarquee(point, e.shiftKey, () => e.shiftKey || select(""));
@@ -301,8 +343,11 @@ export function Canvas() {
       onDoubleClick={(e) => {
         if (
           design &&
-          !e.altKey &&
-          !(e.target as Element).closest(".handle,.insert-slot,.insert-empty")
+          !passing &&
+          !tool &&
+          !(e.target as Element).closest(
+            ".handle,.insert-slot,.insert-empty,.text-lost",
+          )
         )
           drillInto(e);
       }}
@@ -365,7 +410,8 @@ export function Canvas() {
 /** The value being dragged, next to the pointer. */
 function PointerBadge() {
   const label = useStudio((s) =>
-    s.drag?.kind === "value" ? s.drag.label : "",
+    // The position of an element is written next to it.
+    s.drag?.kind === "value" && s.drag.part !== "offset" ? s.drag.label : "",
   );
   const badge = useRef<HTMLDivElement>(null);
   useEffect(() => {

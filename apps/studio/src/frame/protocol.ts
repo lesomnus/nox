@@ -98,6 +98,8 @@ export type FrameState = {
    * before Studio hears of it, and then it must not draw anything twice.
    */
   plans: Plan[];
+  /** Values for the properties of the screen, besides those of the setup. */
+  props?: Readonly<Record<string, unknown>>;
 };
 
 /** A property to try out, to see how far the element grows. */

@@ -238,7 +238,10 @@ test.describe("the gallery", () => {
   test.use({ source });
   test("moves a badge and spaces a split and wrapping tags", async ({
     studio,
+    page,
   }) => {
+    // The whole gallery is in view when it opens, which can make a pixel smaller.
+    await page.keyboard.press("Control+0");
     await pick(studio, '<LayerItem\n            anchor="top-right"');
     await studio.field("x").fill("16");
     await studio.field("x").press("Enter");

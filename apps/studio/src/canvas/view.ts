@@ -82,10 +82,18 @@ function framesRect(): Rect {
 /** Fit every frame. Never enlarge a small screen beyond its real size. */
 export const zoomToFit = () => show(framesRect(), 1);
 let fitting = false;
+/** Images and fonts change the height of a page for a moment after it was measured first. */
+const SETTLE_MS = 2000;
+let opened = 0;
+/** The person does something, so the view must not move by itself any more. */
+export function keepView() {
+  if (opened) fitting = false;
+}
 /** Fit every frame once each has loaded and has its height. */
 export function fitWhenLoaded() {
   zoomToFit();
   fitting = true;
+  opened = 0;
   framesMeasured();
 }
 /** Call it when a frame was measured. */
@@ -93,8 +101,27 @@ export function framesMeasured() {
   revealAwaited();
   const loaded = getState().frames.every((_, i) => dom.links[i]?.settled);
   if (!fitting || !loaded) return;
-  fitting = false;
-  zoomToFit();
+  if (opened && performance.now() - opened > SETTLE_MS) return keepView();
+  open();
+  // A version that throws has no size yet.
+  if (
+    getState().frames.every((_, i) => dom.links[i]?.mirror?.snapshot.rendered)
+  )
+    opened ||= performance.now();
+}
+/** A page that would be too small to work on starts at its top instead. */
+const LEGIBLE = 0.5;
+const MARGIN = 64;
+function open() {
+  const rect = framesRect();
+  const { clientWidth: width = 0, clientHeight: height = 0 } =
+    dom.viewport ?? {};
+  const wide = Math.min(1, (width - 2 * MARGIN) / Math.max(1, rect.width));
+  const high = (height - 2 * MARGIN) / Math.max(1, rect.height);
+  if (high >= Math.min(LEGIBLE, wide)) return zoomToFit();
+  const zoom = clamp(wide, minZoom, 1);
+  const x = Math.round(width / 2 - (rect.x + rect.width / 2) * zoom);
+  setState({ view: { zoom, x, y: MARGIN }, viewReady: true });
 }
 /** Whether the whole width of all frames is in view in a canvas of this width. */
 export function frameFits(width: number) {

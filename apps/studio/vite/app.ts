@@ -6,13 +6,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { catalogVersion, componentNames } from "../../../tooling/catalog";
 import type { ComponentSetup } from "../package/index.mjs";
 import type { CatalogData } from "../../../tooling/catalog/adopt";
-import { findComponents, type AppProject } from "./components";
+import { findComponents, type AppProject, type ScreenProp } from "./components";
 
 /** What Studio knows about the app besides its files. The page gets all of it. */
 export type AppInfo = {
   project: AppProject;
   /** What the Nox of the app offers, if it is not what this Studio was made with. */
   catalog?: CatalogData;
+  /** What the screens take, by path. */
+  screenProps?: Record<string, ScreenProp[]>;
   tailwind: boolean;
   /** The columns of a line in the settings of Prettier. */
   printWidth?: number;
@@ -145,6 +147,7 @@ export async function readApp(options: {
       cache,
     ).catch((e: Error) => ({
       ...noApp,
+      screenProps: {},
       notices: [
         `Studio could not read the types of the app's components: ${e.message}`,
       ],
@@ -154,6 +157,7 @@ export async function readApp(options: {
   ]);
   return {
     project: found.project,
+    screenProps: found.screenProps,
     catalog: nox?.catalog,
     tailwind,
     printWidth,

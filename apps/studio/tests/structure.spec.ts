@@ -81,9 +81,11 @@ test("duplicate, wrap and delete are one step each", async ({
   );
   await studio.saved(copied);
   await expect(studio.layers().nth(4)).toHaveAttribute("aria-selected", "true");
+  await expect(studio.layers().nth(4)).toBeFocused();
   await page.keyboard.press("Delete");
   await studio.saved(source);
-  await expect(studio.layers().nth(1)).toHaveAttribute("aria-selected", "true");
+  // Never the container, which another Delete would remove.
+  await expect(studio.layers().nth(3)).toHaveAttribute("aria-selected", "true");
 
   await studio.selectLayer(3);
   await page.keyboard.press("Shift+A");

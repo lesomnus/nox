@@ -66,9 +66,9 @@ test("inline styles use the controls of the inspector", async ({
   );
   const color = page.getByRole("textbox", { name: "color", exact: true });
   await expect(color).toHaveValue("#333333");
-  await color.fill("rebeccapurple");
+  await color.fill("navy");
   await color.press("Enter");
-  now = now.replace("#333333", "rebeccapurple");
+  now = now.replace("#333333", "navy");
   await studio.saved(now);
   // The theme has no part in this element.
   await page.getByRole("button", { name: "Choose color", exact: true }).click();

@@ -151,7 +151,7 @@ const test = base.extend<{ studio: Studio }, { app: App }>({
 });
 
 /** The first layer with this name, or with this text beside it. */
-const layer = (studio: Studio, hasText: string) =>
+const layer = (studio: Studio, hasText: string | RegExp) =>
   studio.layers().filter({ hasText }).first();
 async function open(studio: Studio, name: string) {
   await studio.page.getByRole("combobox", { name: "Screen" }).click();
@@ -196,17 +196,15 @@ test("edits touch only their own characters, and undo restores the file", async 
   await layer(studio, "Save").click();
   await page.getByRole("textbox", { name: "Content" }).fill("Save changes");
   await page.keyboard.press("Enter");
-  await expect
-    .poll(app.diff)
-    .toEqual([
-      "-\t\t\t<Stack gap={16} padding={8}   width={360}>",
-      "+\t\t\t<Stack gap={20} padding={8}   width={360}>",
-      '-\t\t\t\t\t<Button type="button" loading={saving} onClick={() => void save()}>Save</Button>',
-      // On one line it would be 98 columns wide, and the project has none of its own settings.
-      '+\t\t\t\t\t<Button type="button" loading={saving} onClick={() => void save()}>',
-      "+\t\t\t\t\t\tSave changes",
-      "+\t\t\t\t\t</Button>",
-    ]);
+  await expect.poll(app.diff).toEqual([
+    "-\t\t\t<Stack gap={16} padding={8}   width={360}>",
+    "+\t\t\t<Stack gap={20} padding={8}   width={360}>",
+    '-\t\t\t\t\t<Button type="button" loading={saving} onClick={() => void save()}>Save</Button>',
+    // On one line it would be 98 columns wide, and the project has none of its own settings.
+    '+\t\t\t\t\t<Button type="button" loading={saving} onClick={() => void save()}>',
+    "+\t\t\t\t\t\tSave changes",
+    "+\t\t\t\t\t</Button>",
+  ]);
   await studio.button("Undo").click();
   await expect.poll(() => app.diff().length).toBe(2);
   await studio.button("Undo").click();
@@ -227,7 +225,7 @@ test("the editing flow keeps data, session and event code", async ({
     await expect.poll(studio.read).toBe(before);
     await expect(studio.layers()).toHaveCount(count);
   };
-  await layer(studio, "Account").click();
+  await layer(studio, /^Text\s*Account/).click();
   await page.keyboard.press("Control+d");
   await expect.poll(app.diff).toHaveLength(1);
   await undo();
@@ -375,6 +373,97 @@ test("the assistant edits the app and looks at its screen", async ({
     ]);
   await chat.getByRole("button", { name: "Undo this change" }).click();
   await expect.poll(app.diff).toEqual([]);
+});
+
+test("the app's own components have an inspector and a place in the palette", async ({
+  app,
+  studio,
+}) => {
+  const { page } = studio;
+  await open(studio, "welcome");
+  await expect(studio.screen().getByText("Next steps")).toBeVisible();
+  await studio.click(studio.screen().getByText("Next steps"));
+  await expect(studio.selection()).toHaveAttribute("data-layer", "Card");
+  const title = page.getByRole("textbox", { name: "title", exact: true });
+  await title.fill("What is next");
+  await title.press("Enter");
+  await expect
+    .poll(app.diff)
+    .toEqual([
+      '-\t\t\t<Card title="Next steps">',
+      '+\t\t\t<Card title="What is next">',
+    ]);
+  // The choices are those of its type.
+  await studio.choose("tone", "loud");
+  await expect
+    .poll(app.diff)
+    .toContain('+\t\t\t<Card title="What is next" tone="loud">');
+  await expect(studio.screen().locator(".card-loud")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Components" }).click();
+  await expect(
+    page.getByRole("region", { name: "Cards" }).getByRole("button"),
+  ).toHaveText(["Card", "Loud card"]);
+  await studio.selectLayer(0);
+  await page.getByRole("tab", { name: "Components" }).click();
+  await page.getByRole("button", { name: "Insert Plan badge" }).click();
+  await expect
+    .poll(app.diff)
+    .toEqual([
+      "+import PlanBadge from '#app/components/plan-badge.js'",
+      '-\t\t\t<Card title="Next steps">',
+      '+\t\t\t<Card title="What is next" tone="loud">',
+      '+\t\t\t<PlanBadge plan="Team" />',
+    ]);
+  await expect(studio.screen().locator(".badge")).toHaveText("Team · 1 seat");
+  // It is selected. The configuration hides one of its properties.
+  await expect(studio.field("seats")).toBeVisible();
+  await expect(
+    page.getByRole("complementary", { name: "Properties" }),
+  ).not.toContainText("Trial");
+  await studio.field("seats").fill("3");
+  await studio.field("seats").press("Enter");
+  await expect
+    .poll(app.diff)
+    .toContain('+\t\t\t<PlanBadge plan="Team" seats={3} />');
+  await expect(studio.screen().locator(".badge")).toHaveText("Team · 3 seats");
+});
+
+test("a screen that needs properties gets them from Studio, and not from its file", async ({
+  app,
+  studio,
+}) => {
+  const { page } = studio;
+  await open(studio, "invoice");
+  const notice = page
+    .getByRole("alert")
+    .filter({ hasText: "could not render" });
+  await expect(notice).toBeVisible();
+  await notice.getByRole("button", { name: "Preview props…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Preview props" });
+  await expect(dialog).toContainText(
+    "invoice: { number: string; lines: Line[]; }",
+  );
+  const json = dialog.getByRole("textbox", { name: "Props as JSON" });
+  await expect(json).toHaveValue('{\n  "invoice": null\n}');
+  await json.fill("{ invoice }");
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await json.fill(
+    '{ "invoice": { "number": "R-7", "lines": [{ "name": "Paper", "price": 4 }, { "name": "Ink", "price": 9 }] } }',
+  );
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await expect(dialog).not.toBeVisible();
+  const screen = studio.screen();
+  await expect(screen.getByText("Invoice R-7")).toBeVisible();
+  await expect(screen.getByText("Total: 13")).toBeVisible();
+  await expect(notice).not.toBeVisible();
+  // They are there again after a reload, and only on this machine.
+  await page.reload();
+  await expect(screen.getByText("Invoice R-7")).toBeVisible({
+    timeout: 60_000,
+  });
+  expect(app.git("status", "--porcelain")).toBe("");
 });
 
 test("another agent finds the Studio of the app from any of its directories", async ({

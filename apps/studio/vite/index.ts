@@ -11,6 +11,7 @@ import { useEditServer } from "./edit-server";
 import { findImporter } from "./links";
 import { separateOrigins } from "./origins";
 import { JSX_SOURCE, WorkingFiles } from "./preview";
+import { PreviewProps } from "./preview-props";
 import { isOwnPage, PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
 import { Screens } from "./screens";
 
@@ -192,6 +193,13 @@ export function noxStudio({
           })
           .end(JSON.stringify(found ?? null));
       });
+      const props = new PreviewProps(
+        resolve(stateDir ?? join(workspace, ".nox-studio")),
+      );
+      vite.middlewares.use(
+        "/__nox/preview-props",
+        (req, res) => void props.handle(req, res),
+      );
       vite.middlewares.use("/__nox/app", (_, res) =>
         res
           .writeHead(200, { "content-type": "application/json" })

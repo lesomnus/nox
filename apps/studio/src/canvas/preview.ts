@@ -66,6 +66,7 @@ let carried:
 export function draw() {
   const { edit, mode, passing, opened, frame, instance, model } = getState();
   const design = mode === "design";
+  const props = getState().previewProps[model.file];
   const session = getSession();
   // A frame can show the next version before Studio hears of it.
   const revisions = new Set([
@@ -104,7 +105,7 @@ export function draw() {
           : [],
       };
     });
-    link.show({ theme: themeNow(), design, passing, plans });
+    link.show({ theme: themeNow(), design, passing, plans, props });
   });
 }
 const themeNow = () =>

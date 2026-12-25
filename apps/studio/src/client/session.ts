@@ -2,6 +2,7 @@ import type { Layer, Model, WireModel } from "../../../../tooling/catalog";
 import { readModel } from "../state/html";
 import type { ClientMessage, StudioClient } from "./client";
 import { Links } from "./links";
+import { matchLayers, type Match } from "./match";
 import {
   OPERATIONS,
   StudioError,
@@ -84,6 +85,8 @@ export type Gesture = {
   commit(): Promise<EditResult>;
   /** Restores the content from before the gesture. */
   cancel(): Promise<void>;
+  /** Whether the screen shows the last position. */
+  shown(): boolean;
 };
 
 type Pending = {
@@ -155,6 +158,42 @@ const translated = (
 };
 
 /**
+ * Whether what a command needs is still there after somebody else changed the file. Whoever made
+ * it saw the earlier version, so its own node must not have changed, and an index only means
+ * something among the same children.
+ */
+function applies(command: NodeCommand, at: (id: string) => Match | null) {
+  const node = at(command.id);
+  if (!node) return false;
+  switch (command.type) {
+    case "set":
+    case "unset":
+    case "unwrap":
+    case "retag":
+      return node.same;
+    case "insert":
+    case "paste":
+      return command.index === undefined ? node.same : node.placed;
+    case "reparent": {
+      const parent = at(command.parent);
+      return (
+        node.whole &&
+        !!parent &&
+        (command.index === undefined ? parent.same : parent.placed)
+      );
+    }
+    case "move":
+      return node.whole && !!at(command.to)?.same;
+    case "wrap":
+      return (
+        node.whole && (command.to === undefined || !!at(command.to)?.whole)
+      );
+    default:
+      return node.whole;
+  }
+}
+
+/**
  * The next state with everything that did not change taken from the one before, so that whoever
  * shows a part of it only looks at real changes. The same object if nothing did.
  */
@@ -184,6 +223,8 @@ export class EditSession {
   private queue: Promise<unknown> = Promise.resolve();
   private waiting = 0;
   private links = new Links();
+  /** The last saved version without syntax errors, to see what somebody else changed in it. */
+  private lastSaved: { revision: string; model: Model } | undefined;
   /** Revisions this client went back from: positions of a drag, and edits it has undone. */
   private left = new Set<string>();
   private models = new Map<string, Shown>();
@@ -221,6 +262,7 @@ export class EditSession {
       diagnostics: [],
     });
     session.state = session.derive(session.models.get(document.revision)!);
+    session.followSaved();
     await session.abandon();
     session.sync();
     return session;
@@ -315,7 +357,8 @@ export class EditSession {
 
   /**
    * Saves one or more commands as one step in the history. Edits run one after another. If an
-   * earlier edit of this client renumbered the nodes, the IDs are translated.
+   * earlier edit of this client renumbered the nodes, the IDs are translated. If somebody else
+   * changed the file since, the edit still applies as long as its own nodes are what they were.
    */
   async apply(command: EditCommand | EditCommand[], options?: EditOptions) {
     const gesture = this.gesture(options);
@@ -391,6 +434,7 @@ export class EditSession {
     };
     return {
       update,
+      shown: () => !dirty && !this.pending.includes(pending),
       commit: async () => {
         end("commit");
         return (await work) ?? { revision: base, nodes: [] };
@@ -427,6 +471,11 @@ export class EditSession {
   /** Whether edits of this client lead from one revision to the other, in either direction. */
   connects(from: string, to = this.state.revision) {
     return this.links.between(from, to) !== undefined;
+  }
+
+  /** Like `resolve`, but also through changes that somebody else made. */
+  trace(id: string, from: string, to = this.state.revision) {
+    return this.links.trace(from, to, true)?.(id) ?? null;
   }
 
   /** The layers of a recent revision without syntax errors. */
@@ -593,26 +642,25 @@ export class EditSession {
       for (;;) {
         const next = await gesture.next(lost);
         if (next === "cancel") {
-          if (task) await client.call("task.rollback", { task: task.id });
+          if (task) {
+            const { seq } = await client.call("task.rollback", {
+              task: task.id,
+            });
+            // The next edit starts from the restored source and not from this one.
+            await client.reached(seq);
+          }
           return { revision: base, nodes: [] };
         }
         if (next === "commit") break;
         if (!task && gesture.ends()) {
-          const done = await this.runOnce(next, pending, gesture.summary);
+          const done = await this.runWhole(next, pending, gesture.summary);
           if (done) return done;
         }
         if (!task) {
           const leases = await this.acquire();
           const saved = client.state!.documents[document].revision;
-          if (!this.way(base, saved)) {
-            const shown = this.models.get(saved);
-            throw shown?.diagnostics.length
-              ? new StudioError(
-                  "edit_rejected",
-                  "Fix the syntax errors in this file before editing.",
-                )
-              : conflict();
-          }
+          // Tells right away if it cannot be done.
+          await this.edits(next, base, saved);
           const begun = await client.call("task.begin", {
             summary: gesture.summary ?? summarize(next),
             targets: [{ document }],
@@ -624,7 +672,7 @@ export class EditSession {
           epoch = client.state?.epoch;
           base = saved;
         }
-        const edits = this.edits(next, pending.base, base);
+        const edits = await this.edits(next, pending.base, base);
         const before = this.versions.length;
         const applied = await this.awaiting(
           client.call("task.batch", { task: task.id, edits, fromBase: true }),
@@ -663,17 +711,53 @@ export class EditSession {
   }
 
   /** The commands of an edit made for one version, for the saved content. */
-  private edits(commands: NodeCommand[], from: string, base: string) {
-    const names = this.way(from, base)!;
-    return commands.map((command) => {
+  private async edits(commands: NodeCommand[], from: string, base: string) {
+    const own = this.way(from, base);
+    const others = own ? undefined : await this.outside(from, base);
+    const names = (id: string) => (own ? own(id) : (others?.(id)?.to ?? null));
+    return commands.flatMap((command) => {
+      if (others && !applies(command, others)) throw conflict();
       const edit = translated(command, names);
-      if (!edit)
-        throw new StudioError(
-          "edit_rejected",
-          "This component no longer exists.",
-        );
-      return { document: this.document, revision: base, ...edit };
+      if (edit) return [{ document: this.document, revision: base, ...edit }];
+      // An earlier edit of this client removed it already.
+      if (command.type === "remove") return [];
+      throw new StudioError(
+        "edit_rejected",
+        "This component no longer exists.",
+      );
     });
+  }
+
+  /** The way to the saved content through what somebody else changed. */
+  private async outside(from: string, base: string) {
+    if (!this.models.has(base)) {
+      const { client, document } = this;
+      this.remember(await client.call("document.preview", { document }));
+    }
+    if (this.models.get(base)?.diagnostics.length)
+      throw new StudioError(
+        "edit_rejected",
+        "Fix the syntax errors in this file before editing.",
+      );
+    this.followSaved();
+    const way = this.links.trace(from, base, this.left.has(from));
+    if (!way) throw conflict();
+    return way;
+  }
+
+  /** Compares each saved version with the one before, if this client did not make it. */
+  private followSaved() {
+    const revision = this.client.state?.documents[this.document]?.revision;
+    const model = revision && this.modelOf(revision);
+    if (!model || this.lastSaved?.revision === revision) return;
+    const before = this.lastSaved;
+    this.lastSaved = { revision, model };
+    if (before && !this.way(before.revision, revision))
+      this.links.jump(
+        before.revision,
+        revision,
+        matchLayers(before.model.layers, model.layers),
+      );
   }
 
   /** Takes over the answer to an edit. */
@@ -699,26 +783,39 @@ export class EditSession {
   }
 
   /**
-   * Saves an edit that is complete with a single request. Undefined if this client does not know
-   * the saved content, which needs a closer look.
+   * Saves an edit that is complete with a single request. If the file changed before it arrived,
+   * the edit is made for the new content and sent again.
    */
-  private async runOnce(
+  private async runWhole(
     commands: NodeCommand[],
     pending: Pending,
     summary = summarize(commands),
   ): Promise<EditResult | undefined> {
     const { client, document } = this;
-    const base = client.state?.documents[document]?.revision;
-    if (!base || !this.way(pending.base, base)) return undefined;
-    const edits = this.edits(commands, pending.base, base);
-    const before = this.versions.length;
-    const done = await this.awaiting(
-      client.call("task.run", { summary, edits }),
-    );
-    await this.take(done, base, pending, commands, before);
-    const [{ revision, nodes }] = done.files;
-    this.left.delete(revision);
-    return { revision, nodes };
+    for (let tries = 1; ; tries++) {
+      const base = client.state?.documents[document]?.revision;
+      if (!base) return undefined;
+      const before = this.versions.length;
+      try {
+        const edits = await this.edits(commands, pending.base, base);
+        if (!edits.length) {
+          this.drop(pending);
+          return { revision: base, nodes: [] };
+        }
+        const done = await this.awaiting(
+          client.call("task.run", { summary, edits }),
+        );
+        await this.take(done, base, pending, commands, before);
+        const [{ revision, nodes }] = done.files;
+        this.left.delete(revision);
+        return { revision, nodes };
+      } catch (e) {
+        if ((e as StudioError).code !== "revision_conflict" || tries > 3)
+          throw e;
+        await this.refresh();
+        if (client.state?.documents[document]?.revision === base) throw e;
+      }
+    }
   }
 
   /** The answer has the model of the new version, so nobody has to fetch it meanwhile. */
@@ -886,6 +983,7 @@ export class EditSession {
     const current = working(this.client.state!, this.document);
     if (current && !this.models.has(current.revision)) void this.fetch();
     if (current) this.arrive(current.revision);
+    this.followSaved();
     this.prune();
     this.notify();
   }

@@ -24,6 +24,7 @@ pub enum Source {
     Fixed {
         url: String,
         token: String,
+        catalog: Option<PathBuf>,
     },
 }
 
@@ -122,7 +123,7 @@ impl Studio {
             )
         };
         match &self.source {
-            Source::Fixed { url, token } => Ok((url.clone(), token.clone())),
+            Source::Fixed { url, token, .. } => Ok((url.clone(), token.clone())),
             Source::File(path) => {
                 let text = fs::read_to_string(path).map_err(|_| missing())?;
                 let file: Value = serde_json::from_str(&text).map_err(|_| missing())?;
@@ -133,6 +134,18 @@ impl Studio {
                 ))
             }
         }
+    }
+
+    /// The catalog of the workspace as JSON, if it is not the one that this program was built with.
+    pub fn catalog(&self) -> Option<String> {
+        let path = match &self.source {
+            Source::Fixed { catalog, .. } => catalog.clone()?,
+            Source::File(path) => {
+                let file: Value = serde_json::from_str(&fs::read_to_string(path).ok()?).ok()?;
+                file["catalog"].as_str()?.into()
+            }
+        };
+        fs::read_to_string(path).ok()
     }
 
     /// The current session, or a new one.

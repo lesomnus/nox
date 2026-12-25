@@ -71,6 +71,8 @@ const rare = new Set(
 );
 /** Properties most elements leave alone. They stay hidden until they are set. */
 export const isRare = (layer: Layer, field: Property) =>
+  // Nobody knows which ones of the app matter.
+  !layer.project &&
   field.value === undefined &&
   !field.parts &&
   !field.locked &&

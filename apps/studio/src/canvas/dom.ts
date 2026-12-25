@@ -27,7 +27,7 @@ export const framesShown = () =>
 export const inScreen = (node: unknown) =>
   node instanceof Element && framesShown().some((art) => art.contains(node));
 
-const FRAME_GAP = 80;
+export const FRAME_GAP = 80;
 /** Where each frame starts on the canvas. */
 export function frameStarts(frames: readonly number[]) {
   let x = 0;

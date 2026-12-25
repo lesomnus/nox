@@ -1,4 +1,4 @@
-import { isTextField, reservedKey } from "./keys";
+import { isTextField, modifiers as held, reservedKey } from "./keys";
 import { SCREEN_HOST, type FrameState, type FromFrame } from "./protocol";
 
 type Navigation = EventTarget;
@@ -69,7 +69,7 @@ export function forwardInput(
 
   on("pointerdown", (e) => {
     const { design = true, passing = false } = state() ?? {};
-    // Without Alt a press in Design is about the layers, also when a text field has the focus.
+    // Without Ctrl/Cmd+Alt a press in Design is about the layers, also when a text field has the focus.
     withheld = e.button === 1 || (design && !(passing && e.altKey));
     pressed = design || e.button === 1;
     if (withheld) keep(e);
@@ -116,12 +116,13 @@ export function forwardInput(
   const key = (e: KeyboardEvent) => {
     const down = e.type === "keydown";
     const reserved = reservedKey(e);
+    const modifier = held.includes(e.key);
     if (e.key === "Alt" ? state()?.design : reserved) keep(e);
     // Escape ends a drag that started over the app.
     else if (e.key === "Escape" && pressed) keep(e);
-    else return;
+    else if (!modifier || !state()?.design) return;
     // What is held down when the app gets the focus is released there.
-    if (!down && e.key !== "Alt") return;
+    if (!down && !modifier) return;
     post({
       type: "input",
       input: {
@@ -183,7 +184,11 @@ export function holdNavigation(post: (message: FromFrame) => void) {
     if (!href || href.startsWith("javascript:")) return;
     const url = new URL(href, document.baseURI);
     const away = !!target && target !== "_self";
-    const newTab = target === "_blank" || e.ctrlKey || e.metaKey || e.shiftKey;
+    // With Alt, the other key is held to reach the app.
+    const newTab =
+      target === "_blank" ||
+      (!e.altKey && (e.ctrlKey || e.metaKey)) ||
+      e.shiftKey;
     const here = url.href.split("#")[0] === location.href.split("#")[0];
     // Alt lets clicks through while designing. The browser would download the link.
     if (e.altKey && here && url.hash) {

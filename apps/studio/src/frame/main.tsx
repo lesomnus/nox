@@ -18,7 +18,7 @@ import {
   type RunningScreen,
   type ScreenHost,
 } from "../client/screen";
-import { loadSetup } from "../client/setup";
+import { giveProps, loadSetup } from "../client/setup";
 import { isInline } from "../state/nesting";
 import { followLayer } from "../state/tree";
 import { draw, tryOut, undraw } from "./draw";
@@ -33,6 +33,7 @@ const post = (message: FromFrame) =>
   parent.postMessage({ nox: message } satisfies Envelope<FromFrame>, "*");
 
 let state: FrameState | undefined;
+let given: FrameState["props"];
 let screen: RunningScreen;
 let rendered = false;
 /** React shows a version that `screen` does not name yet, so nothing measured now has a name. */
@@ -133,11 +134,30 @@ function outline() {
 
 let last = "";
 let measuring = false;
+/**
+ * Whether something is on its way to another place, such as a dialog that opens. Nothing tells
+ * where it is meanwhile, so it is measured again and again. What never ends, such as a spinner,
+ * does not count.
+ */
+const moves = () =>
+  document.getAnimations().some(({ playState, effect }) => {
+    if (playState !== "running") return false;
+    if (effect?.getComputedTiming().endTime === Infinity) return false;
+    return (
+      !(effect instanceof KeyframeEffect) ||
+      effect.getKeyframes().some((k) => Object.keys(k).some(displaces))
+    );
+  });
+const still =
+  /^(offset|computedOffset|easing|composite|opacity|visibility|overlay|outline.*|boxShadow|textShadow|fill|stroke|cursor|.*[cC]olor|background.*|backdropFilter|filter|textDecoration.*)$/;
+const displaces = (property: string) => !still.test(property);
 const snapshot = () =>
   takeSnapshot(container, { revision: screen.model.revision, rendered, slot });
 function report() {
   measuring = false;
   if (between) return;
+  // Not in every frame, because Studio has to draw what it hears.
+  if (moves()) setTimeout(touch, 50);
   const next = snapshot();
   const text = JSON.stringify(next);
   if (text === last) return;
@@ -190,8 +210,9 @@ function watch() {
     forgetTokens();
     touch();
   }).observe(document.head, { subtree: true, childList: true });
-  for (const name of ["load", "transitionend", "animationend"])
-    document.addEventListener(name, touch, true);
+  const events = ["run", "end", "cancel"].map((e) => "transition" + e);
+  events.push("animationstart", "animationend", "animationcancel", "load");
+  for (const name of events) document.addEventListener(name, touch, true);
   addEventListener("scroll", touch, true);
   addEventListener("resize", touch);
   void document.fonts.ready.then(touch);
@@ -215,9 +236,13 @@ function receive(message: ToFrame) {
     case "state": {
       const before = state;
       ({ state } = message);
+      const changed =
+        JSON.stringify(before?.props) !== JSON.stringify(state.props);
+      if (changed) giveProps((given = state.props));
       begin();
       if (!screen) return;
       if (before?.theme !== state.theme) for (const notify of heard) notify();
+      if (changed) return show({ ...screen });
       redraw();
       return report();
     }
@@ -287,7 +312,7 @@ function Frame() {
   }, [now]);
   return (
     <ThemeProvider storage={theme}>
-      <ScreenBoundary edit={host} root={root} screen={now} />
+      <ScreenBoundary edit={host} root={root} screen={now} props={given} />
     </ThemeProvider>
   );
 }

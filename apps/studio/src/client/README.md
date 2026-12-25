@@ -61,7 +61,8 @@ The page imports the screen from `@screen`. While someone edits, that module is 
 - `lease` tells who may edit, with `mine`. An edit takes the lease and gives it back. `edit.lock()` keeps it until `unlock()`. If somebody else has it, edits fail with `lease_held`.
 - `pendingTask` is the open task on the document, for example of an AI session.
 - `diagnostics` have a `stage`: `syntax`, `transform` (Vite) or `render` (a browser).
-- `conflict` is set when the source changed under an edit, which was dropped. The state already has the new content. There is nothing to merge.
+- An edit names the `revision` it started from. If somebody changed the source since, the client finds the same layer in the new version and makes the edit there, as long as the layer itself is unchanged.
+- `conflict` is set when the layer changed under an edit, which was dropped. The state already has the new content.
 - `connected` is false while the server is away. The client reconnects and starts from a new snapshot.
 
 ## Everything else

@@ -1,0 +1,231 @@
+import { readFileSync } from "node:fs";
+import { board, line } from "./board";
+import { expect, test } from "./studio";
+
+test.describe("a tall screen", () => {
+  test.use({
+    source: `import { Stack, Text } from "@lesomnus/nox";
+export default () => <Stack><Text>Top</Text><div style={{ height: 4000 }} /><Text>End</Text></Stack>;
+`,
+  });
+  test("opens at its top, and the shortcuts fit it and the selection", async ({
+    studio,
+    page,
+  }) => {
+    const canvas = (await page.locator(".viewport").boundingBox())!;
+    const art = page.locator(".art");
+    const top = async () => (await art.boundingBox())!.y - canvas.y;
+    await expect.poll(top).toBeCloseTo(64, 0);
+    expect((await art.boundingBox())!.width).toBeGreaterThan(400);
+    await page.keyboard.press("Shift+Digit1");
+    const whole = (await art.boundingBox())!;
+    expect(whole.y + whole.height).toBeLessThan(canvas.y + canvas.height);
+    // The label is not cut in the middle of a number.
+    const size = page.locator(".frame-size");
+    await expect(size).toHaveText(/^480 × 4\d{3}$/);
+    expect(
+      await size.evaluate((node) => {
+        const label = node.closest(".frame-label")!;
+        return label.scrollWidth - label.clientWidth;
+      }),
+    ).toBeLessThanOrEqual(0);
+    await studio.selectLayer(2);
+    await page.keyboard.press("Shift+Digit2");
+    const text = await studio.box(studio.node(2));
+    expect(text.y).toBeGreaterThan(canvas.y);
+    expect(text.y + text.height).toBeLessThan(canvas.y + canvas.height);
+  });
+});
+
+test.describe("the gallery", () => {
+  test.use({
+    source: readFileSync("apps/studio/fixtures/gallery.tsx", "utf8"),
+  });
+  test("is in view as a whole when it opens", async ({ studio, page }) => {
+    await expect(studio.layers().first()).toBeVisible();
+    const inView = async () => {
+      const canvas = (await page.locator(".viewport").boundingBox())!;
+      const art = (await page.locator(".art").boundingBox())!;
+      return (
+        art.y >= canvas.y + 20 &&
+        art.y + art.height <= canvas.y + canvas.height &&
+        art.height > 100
+      );
+    };
+    await expect.poll(inView).toBe(true);
+  });
+});
+
+test.describe("a long list", () => {
+  const many = Array.from({ length: 30 }, (_, i) => line(`Row ${i}`)).join("");
+  test.use({ source: board(many) });
+  test("shows places to insert only next to the pointer", async ({
+    studio,
+    page,
+  }) => {
+    const shown = () =>
+      page
+        .locator(".insert-slot span, .spacing")
+        .evaluateAll(
+          (nodes) =>
+            nodes.filter((n) => getComputedStyle(n).opacity !== "0").length,
+        );
+    await studio.selectLayer(1);
+    await expect(page.locator(".insert-slot")).toHaveCount(31);
+    expect(await shown()).toBe(0);
+    const row = await studio.box(studio.node(6));
+    await page.mouse.move(row.x + 5, row.y + 2);
+    await expect.poll(shown).toBeGreaterThan(0);
+    expect(await shown()).toBeLessThanOrEqual(4);
+  });
+});
+
+test.describe("the canvas", () => {
+  test.use({ source: board() });
+  test("has an outline only when Tab leads to it", async ({ studio, page }) => {
+    const outline = () =>
+      page
+        .locator(".viewport")
+        .evaluate((node) => getComputedStyle(node, "::after").boxShadow);
+    await studio.click(studio.node(1));
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    await page.locator(".viewport").focus();
+    await page.keyboard.press("Escape");
+    expect(await outline()).toBe("none");
+    await page.locator(".viewport").evaluate((node) => {
+      const before = document.createElement("button");
+      node.before(before);
+      before.focus();
+    });
+    await page.keyboard.press("Tab");
+    await expect(page.locator(".viewport")).toBeFocused();
+    expect(await outline()).not.toBe("none");
+  });
+
+  test("Preview ends with Ctrl+E while the app has the keyboard", async ({
+    studio,
+    page,
+  }) => {
+    await page.keyboard.press("p");
+    await studio.screen().getByText("Alpha").click();
+    await expect(page.getByRole("radio", { name: "Preview" })).toBeChecked();
+    await page.keyboard.press("Control+e");
+    await expect(page.getByRole("radio", { name: "Design" })).toBeChecked();
+    // The help says which one works where.
+    await page.keyboard.press("?");
+    await expect(page.getByRole("dialog")).toContainText("also inside the app");
+  });
+});
+
+const layer = `import { Layer, LayerItem, Stack } from "@lesomnus/nox";
+export default () => <Stack padding={40}>
+  <Layer width={300} height={200}>
+    <LayerItem anchor="top-left" x={60} y={60}><div style={{ width: 24, height: 16, background: "red" }} /></LayerItem>
+  </Layer>
+</Stack>;
+`;
+test.describe("dragging in a Layer", () => {
+  test.use({ source: layer });
+  test("labels do not cover each other", async ({ studio, page }) => {
+    await page.keyboard.press("Control+0");
+    await studio.selectLayer(2);
+    await studio.dragBy(studio.node(2), 11, 7);
+    const badge = page.locator(".size-badge");
+    await expect(badge).toHaveText("X 71, Y 67");
+    await expect(page.locator(".pointer-badge")).toBeHidden();
+    const labels = await page
+      .locator(".size-badge, .distance span")
+      .evaluateAll((nodes) =>
+        nodes.map((n) => {
+          const { left, right, top, bottom } = n.getBoundingClientRect();
+          return { left, right, top, bottom };
+        }),
+      );
+    expect(labels).toHaveLength(3);
+    labels.forEach((a, i) =>
+      labels.slice(i + 1).forEach((b) => {
+        const apart =
+          a.right <= b.left ||
+          b.right <= a.left ||
+          a.bottom <= b.top ||
+          b.bottom <= a.top;
+        expect(apart).toBe(true);
+      }),
+    );
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+  });
+});
+
+test.describe("sizes of several layers", () => {
+  test.use({
+    source: `import { Stack, Text } from "@lesomnus/nox";
+export default () => <Stack align="start"><Text>A</Text><Text>Another one</Text></Stack>;
+`,
+  });
+  test("are Mixed when they differ", async ({ studio, page }) => {
+    await studio.selectLayer(1);
+    await studio
+      .layers()
+      .nth(2)
+      .click({ modifiers: ["Shift"] });
+    await expect(studio.field("width")).toHaveAttribute("placeholder", "Mixed");
+    await expect(studio.field("height")).toHaveAttribute(
+      "placeholder",
+      /^\d+$/,
+    );
+  });
+});
+
+test.describe("a single layer", () => {
+  test.use({
+    source: `import { Stack } from "@lesomnus/nox";
+export default () => <Stack padding={20} />;
+`,
+  });
+  test("is counted as one", async ({ studio, page }) => {
+    await expect(studio.layers()).toHaveCount(1);
+    await expect(page.locator(".inspector-title small")).toHaveText("1 layer");
+  });
+});
+
+test.describe("a small window", () => {
+  test.use({ viewport: { width: 1024, height: 720 } });
+  test("has the whole frame in view, also when a large one was left before", async ({
+    studio,
+    page,
+  }) => {
+    /** How much of the frame is outside of the canvas, on the side where it is more. */
+    const hidden = async () => {
+      const canvas = (await page.locator(".viewport").boundingBox())!;
+      const art = (await page.locator(".art").boundingBox())!;
+      return Math.max(
+        canvas.x - art.x,
+        art.x + art.width - canvas.x - canvas.width,
+      );
+    };
+    await expect(studio.selection()).toHaveCount(0);
+    await expect.poll(hidden).toBeLessThan(0);
+    await page.waitForTimeout(2500);
+    expect(await hidden()).toBeLessThan(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.keyboard.press("Control+0");
+    await expect.poll(hidden).toBeLessThan(0);
+    // The view is saved a moment later.
+    await page.waitForTimeout(500);
+    const { url } = studio;
+    await page.goto("about:blank");
+    await page.setViewportSize({ width: 1024, height: 720 });
+    await page.goto(url);
+    await expect(studio.layers().first()).toBeVisible({ timeout: 20000 });
+    await expect(page.locator(".art[data-ready]")).toBeVisible();
+    await expect.poll(hidden).toBeLessThan(0);
+    // So does a window that gets smaller.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.keyboard.press("Control+0");
+    await expect.poll(hidden).toBeLessThan(0);
+    await page.setViewportSize({ width: 1024, height: 720 });
+    await expect.poll(hidden).toBeLessThan(0);
+  });
+});

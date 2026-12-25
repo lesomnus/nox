@@ -89,11 +89,11 @@ export function wrapCommands(
   return [...gather, { type: "wrap", id: ids[0], name, to: ids.at(-1)! }];
 }
 
-/** Moves siblings one place towards the start or the end of their parent. */
+/** Moves siblings some places towards the start or the end of their parent, as far as it goes. */
 export function shiftCommands(
   layers: Layers,
   given: readonly string[],
-  by: 1 | -1,
+  by: number,
 ) {
   const own = placesIn(layers, outermost(layers, given));
   if (!own) return [];
@@ -104,6 +104,7 @@ export function shiftCommands(
   );
   const last = own.places.at(-1)!;
   if (by < 0 ? !own.places[0] : last >= end) return [];
-  const index = by < 0 ? own.places[0] - 1 : last + 2;
+  const index =
+    by < 0 ? Math.max(0, own.places[0] + by) : Math.min(end, last + by) + 1;
   return moveCommands(layers, given, { parent: own.parent, index });
 }

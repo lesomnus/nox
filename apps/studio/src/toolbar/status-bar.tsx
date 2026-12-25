@@ -4,6 +4,7 @@ import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import { Glyph } from "../icons";
 import { useProblems } from "../state/issues";
 import { panelsIn } from "../panels/registry";
+import { mod } from "../state/actions";
 import { People } from "./people";
 import { shareSelection } from "../state/others";
 import {
@@ -77,7 +78,7 @@ export function StatusBar() {
             : problems.length
               ? `${file} has ${problems.length === 1 ? "a problem" : `${problems.length} problems`}`
               : passing
-                ? "Using the running app while you hold Alt"
+                ? `Using the running app while you hold ${mod}+Alt`
                 : !design
                   ? "Preview: using the running app"
                   : holder === "submitted"
