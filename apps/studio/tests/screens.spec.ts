@@ -63,7 +63,7 @@ createRoot(document.getElementById("root")!).render(<div data-frame=""><Screen /
       await frame.evaluate((node, width) => {
         (node as HTMLElement).style.width = `${width}px`;
       }, width);
-      result.push(await still(() => frame.evaluate(measure)));
+      result.push(await still(page, () => frame.evaluate(measure)));
     }
     return result;
   } finally {
@@ -71,18 +71,28 @@ createRoot(document.getElementById("root")!).render(<div data-frame=""><Screen /
   }
 }
 
-/** Measures until nothing moves any more, such as after a font has loaded. */
-async function still(take: () => Promise<string[]>) {
-  let last = await take();
+/**
+ * Measures until nothing moves any more, such as after a font has loaded. Components follow a new
+ * width only when the browser draws, and a fast machine can measure twice before that.
+ */
+async function still(page: Page, take: () => Promise<string[]>) {
+  const later = async () => {
+    await page.waitForTimeout(200);
+    await page.evaluate(
+      () =>
+        new Promise((drawn) =>
+          requestAnimationFrame(() => requestAnimationFrame(drawn)),
+        ),
+    );
+    return take();
+  };
+  let last = await later();
   await expect
-    .poll(
-      async () => {
-        const before = last;
-        last = await take();
-        return last.join() === before.join();
-      },
-      { intervals: [200] },
-    )
+    .poll(async () => {
+      const before = last;
+      last = await later();
+      return last.join() === before.join();
+    })
     .toBe(true);
   return last;
 }

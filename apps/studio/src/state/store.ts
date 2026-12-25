@@ -8,7 +8,8 @@ import {
   type Layer,
   type Model,
 } from "../../../../tooling/catalog";
-import { clearPreview } from "../canvas/preview";
+import { dom } from "../canvas/dom";
+import { clearPreview, draw } from "../canvas/preview";
 import { cancelGesture, gestureActive } from "../canvas/gesture";
 import type {
   EditResult,
@@ -997,6 +998,9 @@ function abandon(gesture: { cancel(): Promise<void> }) {
     // The screen may never get there, for example if it throws now.
     for (let i = 0; i < 50 && !shown(); i++)
       await new Promise((resolve) => setTimeout(resolve, 20));
+    // The frame may still draw the drag, and then its measurements are those of the drag.
+    draw();
+    await dom.link?.measure();
     if (returning === mine) returning = undefined;
   });
   returning = mine;
