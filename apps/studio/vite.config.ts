@@ -23,9 +23,18 @@ export default defineConfig({
   resolve: {
     conditions: ["nox-source", ...defaultClientConditions],
     dedupe: ["react", "react-dom"],
-    alias: { "@screen": screen },
+    alias: { "@screen": screen, "@screen-source": screen + "?raw" },
   },
-  optimizeDeps: { exclude: ["@lesomnus/nox"] },
+  optimizeDeps: {
+    exclude: ["@lesomnus/nox"],
+    // Imported by Nox sources, which the startup scan does not visit.
+    include: [
+      "react",
+      "react-dom",
+      "react-dom/client",
+      "react/jsx-dev-runtime",
+    ],
+  },
   plugins: [
     {
       name: "nox-screen",

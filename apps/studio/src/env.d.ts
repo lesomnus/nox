@@ -3,3 +3,7 @@ declare module "@screen" {
   const Screen: import("react").ComponentType;
   export default Screen;
 }
+declare module "@screen-source" {
+  const source: string;
+  export default source;
+}

@@ -1,0 +1,98 @@
+import type { ReactNode } from "react";
+
+// Drawn on the same 16 px grid and stroke as @lesomnus/nox/icons.
+const paths = {
+  Stack: <path d="M3 3.5h10v3.5H3zM3 9h10v3.5H3z" />,
+  StackRow: <path d="M3.5 3v10H7V3zM9 3v10h3.5V3z" />,
+  Box: <rect x="3" y="3" width="10" height="10" rx="1.5" />,
+  Section: <path d="M3 3h10v10H3zM3 6.5h10" />,
+  Grid: <path d="M3 3h10v10H3zM8 3v10M3 8h10" />,
+  GridItem: (
+    <>
+      <path d="M3 3h10v10H3zM8 3v10M3 8h10" opacity=".35" />
+      <path d="M3 3h5v5H3z" />
+    </>
+  ),
+  Text: <path d="M3.5 5V3.5h9V5M8 3.5v9M6.5 12.5h3" />,
+  Button: (
+    <>
+      <rect x="2" y="4.5" width="12" height="7" rx="2.5" />
+      <path d="M5.5 8h5" />
+    </>
+  ),
+  Divider: <path d="M2.5 8h11M5 4h6M5 12h6" />,
+  Spacer: (
+    <path d="M2.5 4v8M13.5 4v8M5 8h6M6.5 6.5 5 8l1.5 1.5M9.5 6.5 11 8 9.5 9.5" />
+  ),
+  Layer: <path d="m8 2.5 5.5 3L8 8.5l-5.5-3zM2.5 8.5l5.5 3 5.5-3" />,
+  LayerItem: (
+    <>
+      <path d="M3 3h10v10H3z" opacity=".35" />
+      <path d="M8.5 3H13v4.5H8.5z" />
+    </>
+  ),
+  Image: (
+    <>
+      <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
+      <path d="m3 11 3-3 2.5 2.5L10.5 8.5 13 11M10.5 6h0" />
+    </>
+  ),
+  AspectRatio: <path d="M2.5 4h11v8h-11zM5 8V6.5h1.5M11 8v1.5H9.5" />,
+  frame: <path d="M5 2.5v11M11 2.5v11M2.5 5h11M2.5 11h11" />,
+  chevron: <path d="m6.5 5 3 3-3 3" />,
+  lock: (
+    <>
+      <rect x="4" y="7.5" width="8" height="5.5" rx="1" />
+      <path d="M5.5 7.5V5.5a2.5 2.5 0 0 1 5 0v2" />
+    </>
+  ),
+  repeat: (
+    <path d="M4 9V6.5h7.5M9.5 4.5l2 2-2 2M12 7v2.5H4.5M6.5 11.5l-2-2 2-2" />
+  ),
+  undo: <path d="M6 3.5 3 6.5l3 3M3.5 6.5H10a3 3 0 0 1 0 6H7.5" />,
+  redo: <path d="m10 3.5 3 3-3 3M12.5 6.5H6a3 3 0 0 0 0 6h2.5" />,
+  cursor: <path d="m3.5 3 9 4-4 1.5L7 12.5z" />,
+  play: <path d="M5 3.5v9L12.5 8z" />,
+  code: <path d="M5.5 4.5 2.5 8l3 3.5M10.5 4.5l3 3.5-3 3.5" />,
+  sun: (
+    <>
+      <circle cx="8" cy="8" r="2.5" />
+      <path d="M8 2v1.5M8 12.5V14M2 8h1.5M12.5 8H14M3.8 3.8l1 1M11.2 11.2l1 1M12.2 3.8l-1 1M4.8 11.2l-1 1" />
+    </>
+  ),
+  moon: <path d="M13 9.5A5.5 5.5 0 0 1 6.5 3 5.5 5.5 0 1 0 13 9.5z" />,
+  help: (
+    <path d="M6 6a2 2 0 1 1 2.7 1.9c-.5.2-.7.6-.7 1.1v.5M8 12h0M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12z" />
+  ),
+  wrap: <path d="M3 4.5h10M3 8h7.5a2 2 0 0 1 0 4H8M9.5 10.5 8 12l1.5 1.5" />,
+  gap: <path d="M3 3v10M13 3v10M6.5 8h3" />,
+  padding: <path d="M2.5 2.5h11v11h-11zM5.5 5.5h5v5h-5z" />,
+  radius: <path d="M3 13V8a5 5 0 0 1 5-5h5" />,
+  alert: <path d="M8 2.5 14 13H2zM8 6.5V9M8 11h0" />,
+} satisfies Record<string, ReactNode>;
+
+export type GlyphName = keyof typeof paths;
+export function Glyph({
+  name,
+  size = 16,
+}: {
+  name: GlyphName | (string & {});
+  size?: number;
+}) {
+  return (
+    <svg
+      className="glyph"
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.25}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {paths[name as GlyphName] ?? paths.Box}
+    </svg>
+  );
+}

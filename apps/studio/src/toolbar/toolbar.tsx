@@ -1,0 +1,183 @@
+import {
+  ActionMenu,
+  Button,
+  PageToolbar,
+  SegmentedControl,
+  useTheme,
+} from "@lesomnus/nox";
+import { AddIcon } from "@lesomnus/nox/icons/semantic";
+import { zoomStep, zoomTo, zoomToFit, zoomToSelection } from "../canvas/view";
+import { Glyph } from "../icons";
+import { panelsIn } from "../panels/registry";
+import {
+  canRedo,
+  canUndo,
+  redo,
+  setMode,
+  setPanel,
+  setState,
+  undo,
+  useStudio,
+} from "../state/store";
+import { FrameWidth } from "./frame-width";
+import { mod } from "./shortcuts";
+import "./toolbar.css";
+
+function IconButton({
+  icon,
+  label,
+  shortcut,
+  ...props
+}: {
+  icon: string;
+  label: string;
+  shortcut?: string;
+} & React.ComponentProps<typeof Button>) {
+  return (
+    <Button
+      type="button"
+      className="icon-button"
+      aria-label={label}
+      title={shortcut ? `${label} (${shortcut})` : label}
+      {...props}
+    >
+      <Glyph name={icon} />
+    </Button>
+  );
+}
+
+function ZoomMenu() {
+  const zoom = useStudio((s) => s.view.zoom);
+  const selected = useStudio((s) => !!s.selected);
+  return (
+    <ActionMenu
+      label="Zoom"
+      triggerClassName="zoom"
+      triggerContent={<>{Math.round(zoom * 100)}%</>}
+      items={[
+        { label: "Zoom in", shortcut: [mod, "+"], run: () => zoomStep(1) },
+        { label: "Zoom out", shortcut: [mod, "-"], run: () => zoomStep(-1) },
+        { label: "Zoom to 100%", shortcut: [mod, "0"], run: () => zoomTo(1) },
+        { label: "Zoom to fit", shortcut: ["⇧", "1"], run: zoomToFit },
+        {
+          label: "Zoom to selection",
+          shortcut: ["⇧", "2"],
+          disabled: !selected,
+          run: zoomToSelection,
+        },
+      ]}
+    />
+  );
+}
+
+export function Toolbar() {
+  const mode = useStudio((s) => s.mode);
+  const undoable = useStudio(canUndo);
+  const redoable = useStudio(canRedo);
+  const aside = useStudio((s) => s.panels.aside.open);
+  const { theme, setPreference } = useTheme();
+  const assistants = panelsIn("aside");
+  const design = mode === "design";
+  return (
+    <PageToolbar
+      className="studio-top"
+      role="toolbar"
+      aria-label="Studio"
+      center={
+        <div className="studio-mode">
+          <SegmentedControl
+            label="Editor mode"
+            size="compact"
+            value={mode}
+            options={[
+              {
+                value: "design",
+                label: "Design",
+                display: (
+                  <>
+                    <Glyph name="cursor" size={14} /> Design
+                  </>
+                ),
+              },
+              {
+                value: "preview",
+                label: "Preview",
+                display: (
+                  <>
+                    <Glyph name="play" size={14} /> Preview
+                  </>
+                ),
+              },
+            ]}
+            onChange={(value) =>
+              setMode(value === "preview" ? "preview" : "design")
+            }
+          />
+        </div>
+      }
+      actions={
+        <>
+          <FrameWidth />
+          <span className="divide" />
+          <ZoomMenu />
+          <span className="divide" />
+          <IconButton
+            icon={theme === "dark" ? "sun" : "moon"}
+            label={theme === "dark" ? "Use light theme" : "Use dark theme"}
+            onClick={() =>
+              void setPreference(theme === "dark" ? "light" : "dark")
+            }
+          />
+          <IconButton
+            icon="help"
+            label="Keyboard shortcuts"
+            shortcut="?"
+            onClick={() => setState({ dialog: "help" })}
+          />
+          {assistants.length > 0 && (
+            <Button
+              type="button"
+              variant="solid"
+              className="aside-toggle"
+              aria-pressed={aside}
+              onClick={() => setPanel("aside", { open: !aside })}
+            >
+              {assistants[0].icon}
+              {assistants[0].title}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div className="studio-brand">
+        <b aria-hidden="true">N</b>
+        <span>Studio</span>
+      </div>
+      <span className="divide" />
+      <Button
+        type="button"
+        className="insert"
+        disabled={!design}
+        title="Insert component (/)"
+        onClick={() => setState({ dialog: "insert" })}
+      >
+        <AddIcon />
+        Insert
+      </Button>
+      <IconButton
+        icon="undo"
+        label="Undo"
+        shortcut={`${mod}+Z`}
+        disabled={!undoable}
+        onClick={() => void undo()}
+      />
+      <IconButton
+        icon="redo"
+        label="Redo"
+        shortcut={`${mod}+Shift+Z`}
+        disabled={!redoable}
+        onClick={() => void redo()}
+      />
+    </PageToolbar>
+  );
+}
