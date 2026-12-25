@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { ResizeHandle } from "@lesomnus/nox";
 import { Canvas } from "./canvas/canvas";
 import { ContextMenu } from "./canvas/context-menu";
@@ -50,7 +50,8 @@ export function Studio({ edit }: { edit: EditSession }) {
   const preview = mode === "preview" || bare;
   const bottom = !bare && panels.bottom.open && panelsIn("bottom").length > 0;
   const aside = !bare && panels.aside.open && panelsIn("aside").length > 0;
-  useEffect(() => {
+  // Before the first paint, so that no key is lost once Studio can be seen.
+  useLayoutEffect(() => {
     window.addEventListener("keydown", handleShortcut);
     const forget = listenToClipboard();
     return () => {
