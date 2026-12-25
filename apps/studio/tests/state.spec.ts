@@ -92,6 +92,52 @@ test.describe("a form", () => {
     await expect(page.locator(".save-state")).toContainText("Saved to");
     await expect(input).toHaveValue("Someone else");
   });
+
+  test("gets a Ctrl+Alt click that comes before the word of Studio about it", async ({
+    studio,
+    page,
+  }) => {
+    // The browser can handle a click before a message that was sent earlier.
+    await page.addInitScript(() => {
+      if (parent === window) return;
+      let late: MessageEvent[] | undefined;
+      addEventListener("message", (e) => {
+        if (!late || !e.isTrusted) return;
+        e.stopImmediatePropagation();
+        late.push(e);
+      });
+      addEventListener("hold", () => (late = []));
+      addEventListener("release", () => {
+        const held = late ?? [];
+        late = undefined;
+        for (const { data, origin } of held)
+          dispatchEvent(
+            new MessageEvent("message", { data, origin, source: parent }),
+          );
+      });
+    });
+    await page.reload();
+    await expect(studio.layers().first()).toBeVisible({ timeout: 20000 });
+    await studio.loaded();
+    const input = studio.screen().locator("#detail-name");
+    await input.scrollIntoViewIfNeeded();
+    const { x, y } = await studio.center(input);
+    await page.mouse.move(x, y);
+    const frame = studio.screen().locator("body");
+    await frame.evaluate(() => dispatchEvent(new Event("hold")));
+    await page.keyboard.down("Control");
+    await page.keyboard.down("Alt");
+    await expect(page.locator(".viewport")).toHaveAttribute("data-passing");
+    await page.mouse.click(x, y);
+    await expect(input).toBeFocused();
+    await frame.evaluate(() => dispatchEvent(new Event("release")));
+    await page.keyboard.up("Alt");
+    await page.keyboard.up("Control");
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("Someone else");
+    await expect(input).toHaveValue("Someone else");
+    expect(studio.read()).toBe(detail);
+  });
 });
 
 test("a syntax error is listed with its line and keeps the screen", async ({
