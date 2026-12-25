@@ -25,8 +25,13 @@ export function HistoryPanel() {
   const state = useServer();
   const lost = useLost();
   if (!state) return null;
-  const { entries, undo, redo } = state.history;
-  const me = getSession().client.session ?? "";
+  const { entries } = state.history;
+  // Those that the keyboard takes next, and the next ones in other files.
+  const session = getSession();
+  const next = (["undo", "redo"] as const).flatMap((op) => [
+    session.nextStep(op)?.id,
+    session.stepElsewhere(op)?.id,
+  ]);
   const tasks = state.tasks.filter(isActive);
   const documents = Object.values(state.documents).filter((d) => !d.deleted);
   const all = [
@@ -50,7 +55,7 @@ export function HistoryPanel() {
                 key={`${entry.id}-${entry.at}`}
                 entry={entry}
                 gone={gone}
-                next={!gone && (entry.id === undo[me] || entry.id === redo[me])}
+                next={!gone && next.includes(entry.id)}
               />
             ))}
           </ul>

@@ -188,7 +188,7 @@ You can type `@` to mention a layer or a file, and paste a picture. While the as
 
 ## Take something back
 
-`Ctrl+Z` takes back your last change, and `Ctrl+Shift+Z` repeats it. One drag is one step, and so is a whole request to the assistant.
+`Ctrl+Z` takes back your last change in the open file, and `Ctrl+Shift+Z` repeats it. One drag is one step, and so is a whole request to the assistant. If your last change was in another file, Studio offers to open that file and undo it there. A change cannot be undone after another program saved the file, and Studio says so.
 
 `H` opens **History** with everything that was saved while Studio is running. Click an entry to see what it changed. Its **Undo** takes back that entry.
 

@@ -43,6 +43,7 @@ import {
   splitName,
   withPart,
 } from "./parts";
+import { lostSteps } from "../history/lost";
 import { speakerOf } from "./speaker";
 import { load, save } from "./persist";
 import { textTaken } from "./guard";
@@ -226,6 +227,11 @@ export type StudioState = {
     /** Those that are open only while something is dragged into them. */
     lent: readonly string[];
   };
+  /**
+   * Why undo or redo stopped. The next step is in another file, and somebody has to agree to that,
+   * or it is `gone` because a file was saved outside Studio.
+   */
+  stuck?: { op: "undo" | "redo"; entry: HistoryEntry; gone: boolean };
   /** Where the app wanted to go. The canvas stays. */
   away?: { url: string; newTab: boolean };
 };
@@ -295,8 +301,11 @@ export const nameOfLayer = (layer: Layer) =>
 export const activeLayer = (s: StudioState) => layerById(s, s.selected);
 export const isBusy = (s: StudioState) =>
   s.edit.busy || s.edit.overlay.length > 0;
-export const canUndo = (s: StudioState) => s.edit.canUndo || s.edit.busy;
-export const canRedo = (s: StudioState) => s.edit.canRedo;
+/** Whether undo does something, which can also be to offer a step in another file. */
+export const canUndo = ({ edit }: StudioState) =>
+  edit.canUndo || edit.busy || edit.elsewhere.undo;
+export const canRedo = ({ edit }: StudioState) =>
+  edit.canRedo || edit.elsewhere.redo;
 /** The path of the screen in the workspace without its directories. */
 export const nameOf = (file: string) => file.split("/").at(-1)!;
 
@@ -549,7 +558,17 @@ export function connect(edit: EditSession) {
       else notify("The file changed during the drag, so it was cancelled.");
     }
     const next = edit.getState();
+    const { stuck } = state;
+    // Something else is next by now.
+    const over =
+      stuck &&
+      (next.savedRevision !== state.edit.savedRevision ||
+        (!stuck.gone &&
+          !client.state?.history.entries.some(
+            (e) => e.id === stuck.entry.id && e.undone === stuck.entry.undone,
+          )));
     setState({
+      ...(over && { stuck: undefined }),
       edit: next,
       staged: staging(next, state.model),
       ...settled(next),
@@ -950,11 +969,54 @@ export async function undo() {
   await unsent();
   // So is what still waits for its selection.
   await waiting;
-  if (canUndo(state) && !denied())
-    await finish(elsewhere("Undid", session.undo()), here());
+  await takeStep("undo");
 }
-/** Tells about a step in files that the canvas does not show. */
-function elsewhere(what: string, going: Promise<EditResult>) {
+export const redo = () => takeStep("redo");
+type Travel = "undo" | "redo";
+/**
+ * Undo and redo stay in the open file, because a change of another one would go unnoticed. A step
+ * there is only offered.
+ */
+async function takeStep(op: Travel) {
+  const { canUndo, canRedo, busy } = state.edit;
+  if (!(op === "undo" ? canUndo : canRedo) && !busy) return noStep(op);
+  if (denied()) return;
+  const going = session[op]();
+  if (!(await finish(alsoIn(op, going), here()))) return;
+  if ((await going).entry) setState({ stuck: undefined });
+  else noStep(op);
+}
+/** Says why the open file stays as it is. */
+function noStep(op: Travel) {
+  const mine = (e: HistoryEntry) =>
+    e.owner === session.client.session &&
+    e.documents.some((d) => d.document === session.document);
+  const gone = lostSteps()
+    .filter((e) => mine(e) && e.undone === (op === "redo"))
+    .at(-1);
+  const { entries } = session.client.state!.history;
+  // There would be nothing to redo after a later edit anyway.
+  const over =
+    op === "redo" && entries.some((e) => mine(e) && e.at > (gone?.at ?? 0));
+  const entry = (!over && gone) || session.stepElsewhere(op);
+  if (entry) setState({ stuck: { op, entry, gone: entry === gone } });
+}
+/** Take the step that `takeStep` offered, and show its file. */
+export async function stepElsewhere() {
+  const { stuck } = state;
+  if (!stuck || stuck.gone) return;
+  const { op, entry } = stuck;
+  setState({ stuck: undefined });
+  // It can be over since, or somebody else has the file. The edit server tells why then.
+  if (!(await finish(session[op](entry), here()))) return;
+  try {
+    await openScreen(entry.documents[0].path);
+  } catch (e) {
+    notify(e instanceof Error ? e.message : String(e), "error");
+  }
+}
+/** Tells about the files of a step that the canvas does not show. */
+function alsoIn(op: Travel, going: Promise<EditResult>) {
   going.then(
     ({ entry }) => {
       const others = entry?.documents.filter(
@@ -962,8 +1024,8 @@ function elsewhere(what: string, going: Promise<EditResult>) {
       );
       if (!others?.length) return;
       const files = others.map((d) => nameOf(d.path)).join(", ");
-      const here = others.length < entry!.documents.length;
-      notify(`${what} “${entry!.summary}” ${here ? "also " : ""}in ${files}.`);
+      const what = op === "undo" ? "Undid" : "Redid";
+      notify(`${what} “${entry!.summary}” also in ${files}.`);
     },
     () => {},
   );
@@ -978,10 +1040,6 @@ export function undoAnyway() {
   if (!anyway || !entry || denied()) return;
   return finish(session[anyway.op](entry, true), here());
 }
-export const redo = () =>
-  (canRedo(state) || state.edit.busy) && !denied()
-    ? finish(elsewhere("Redid", session.redo()), here())
-    : undefined;
 /** Undo or redo one entry of the history with everything it changed. */
 export function travel(entry: HistoryEntry) {
   const shown = entry.documents.some((d) => d.document === session.document);

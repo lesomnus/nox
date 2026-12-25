@@ -68,8 +68,11 @@ export type EditState = {
   deleted: boolean;
   /** The working document has syntax errors. `model` is the last one without. */
   broken: boolean;
+  /** Whether this session has a step to take back in this document. */
   canUndo: boolean;
   canRedo: boolean;
+  /** Whether it has one in other files only. See `stepElsewhere`. */
+  elsewhere: { undo: boolean; redo: boolean };
   lease: (Lease & { mine: boolean }) | null;
   /** The open task on this document, of any session. */
   pendingTask: Task | null;
@@ -513,9 +516,9 @@ export class EditSession {
   }
 
   /**
-   * Takes back the latest step of this session in any file, after the edits that are still being
-   * saved, or a certain one with all its files. Without one, nothing. `force` does what was refused because
-   * somebody else changed the same nodes since.
+   * Takes back the latest step of this session in this document, after the edits that are still
+   * being saved, or a certain one with all its files. Without one, nothing, and the result has no
+   * `entry`. `force` does what was refused because somebody else changed the same nodes since.
    */
   undo(entry?: HistoryEntry, force = false) {
     return this.travel("undo", entry, force);
@@ -952,14 +955,44 @@ export class EditSession {
   }
 
   /**
-   * What undo or redo takes without an entry: the latest step of this session in any file. An older
-   * one in the open file would be a surprise as long as a newer one stays.
+   * What undo or redo takes without an entry: the latest step of this session in this document. It
+   * is undefined if a step in other files has to go first. See `stepElsewhere`.
    */
   nextStep(op: "undo" | "redo") {
-    const { client } = this;
-    const { entries, ...next } = client.state!.history;
-    const id = next[op][client.session!];
+    const { step, first } = this.steps(op);
+    return first ? undefined : step;
+  }
+
+  /** The step of this session that comes next once this document has none, in other files. */
+  stepElsewhere(op: "undo" | "redo") {
+    const { step, first } = this.steps(op);
+    if (step) return first;
+    const { entries, ...next } = this.client.state!.history;
+    const id = next[op][this.client.session];
     return entries.find((e) => e.id === id);
+  }
+
+  /** The next step in this document, and the one in other files that it has to wait for. */
+  private steps(op: "undo" | "redo") {
+    const { client, document } = this;
+    // The step that goes first is at the front, for undo the latest.
+    const own = client.state!.history.entries.filter(
+      (e) => e.owner === client.session && e.undone === (op === "redo"),
+    );
+    if (op === "undo") own.reverse();
+    const files = (e: HistoryEntry) => e.documents.map((d) => d.document);
+    const step = own.find((e) => files(e).includes(document));
+    if (!step) return {};
+    const shared = new Set(files(step));
+    const before = own.slice(0, own.indexOf(step));
+    // Steps that share a file go in order, and those can wait for others in turn.
+    let first: HistoryEntry | undefined;
+    for (const entry of before.reverse())
+      if (files(entry).some((d) => shared.has(d))) {
+        first = entry;
+        for (const d of files(entry)) shared.add(d);
+      }
+    return { step, first };
   }
 
   private leave(revision: string) {
@@ -1205,6 +1238,10 @@ export class EditSession {
       broken: syntax.length > 0,
       canUndo: !!this.nextStep("undo"),
       canRedo: !!this.nextStep("redo"),
+      elsewhere: {
+        undo: !!this.stepElsewhere("undo"),
+        redo: !!this.stepElsewhere("redo"),
+      },
       lease: lease ? { ...lease, mine: lease.owner === client.session } : null,
       pendingTask: current?.task ?? null,
       busy: this.waiting > 0,
