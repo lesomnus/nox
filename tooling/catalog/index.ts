@@ -88,6 +88,17 @@ export const catalog = {
   Section: {},
 } satisfies Record<string, Record<string, Field>>;
 export type ComponentName = keyof typeof catalog;
+// Components whose children can be edited.
+export const containers: readonly ComponentName[] = [
+  "Stack",
+  "Box",
+  "Section",
+  "Grid",
+  "GridItem",
+  "Layer",
+  "LayerItem",
+  "AspectRatio",
+];
 export type Property = Field & {
   name: string;
   value?: string | number | boolean;
