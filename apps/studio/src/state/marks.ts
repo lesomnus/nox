@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { expand, type Layer, type Model } from "../../../../tooling/catalog";
+import { load, save } from "./persist";
 import { getSession, holderOf, useStudio } from "./store";
 import { subtreeEnd } from "./tree";
 
@@ -106,4 +107,20 @@ export function useMarks(): Marks {
     () => (base ? changedLayers(base.layers, model.layers) : none),
     [base, model],
   );
+}
+
+let shown: boolean | undefined;
+const watchers = new Set<() => void>();
+const subscribe = (notify: () => void) => {
+  watchers.add(notify);
+  return () => void watchers.delete(notify);
+};
+const areShown = () =>
+  (shown ??= load<{ shown: boolean }>("marks").shown !== false);
+/** Whether the canvas points at the changes of a draft. */
+export const useMarksShown = () => useSyncExternalStore(subscribe, areShown);
+export function toggleMarks() {
+  shown = !areShown();
+  save("marks", { shown });
+  for (const notify of watchers) notify();
 }

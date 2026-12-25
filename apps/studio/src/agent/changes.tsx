@@ -17,6 +17,7 @@ export function Changes({
   version,
   read,
   show,
+  drawn,
 }: {
   files: FileChange[];
   /** Changes when `read` would return something else. */
@@ -24,6 +25,8 @@ export function Changes({
   read: () => Promise<FileText[]>;
   /** Selects what changed in a file on the canvas, where that is possible. */
   show?: (path: string) => (() => void) | undefined;
+  /** The canvas shows the version with the changes. */
+  drawn?: boolean;
 }) {
   const [shown, setShown] = useState(false);
   const [large, setLarge] = useState(false);
@@ -111,6 +114,7 @@ export function Changes({
         onClose={() => setLarge(false)}
         texts={texts}
         problem={problem}
+        drawn={drawn}
       />
     </div>
   );

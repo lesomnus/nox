@@ -4,7 +4,13 @@ import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import { cancelChat, openTask, type Chat, type Mention } from "../client";
 import { useChat } from "../client/react";
 import { Glyph } from "../icons";
-import { getSession, layerById, nameOf, useStudio } from "../state/store";
+import {
+  getSession,
+  layerById,
+  nameOf,
+  nameOfLayer,
+  useStudio,
+} from "../state/store";
 import { useDisconnected } from "../toolbar/connection";
 import { MentionMenu, mentionAt, useMentions } from "./mentions";
 import { readPictures } from "./pictures";
@@ -336,7 +342,7 @@ function Context({ fixed }: { fixed: boolean }) {
         <Chip
           key={layer.id}
           icon={layer.name}
-          name={layer.name}
+          name={nameOfLayer(layer)}
           detail={
             layers.length > 1 ? `:${layer.line}` : `${file}:${layer.line}`
           }
@@ -379,7 +385,8 @@ function Context({ fixed }: { fixed: boolean }) {
                   )
                 }
               >
-                {m.write ? "may change" : "read only"}
+                <i aria-hidden="true" />
+                May change
               </button>
             )}
           </Chip>

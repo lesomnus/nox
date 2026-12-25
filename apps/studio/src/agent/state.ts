@@ -1,3 +1,4 @@
+import { keepPicture } from "./before";
 import { useSyncExternalStore } from "react";
 import {
   agentStatus,
@@ -27,6 +28,7 @@ import {
   getState,
   setPanel,
   subscribe as onStudio,
+  nameOfLayer,
 } from "../state/store";
 
 /** What the person lets the agent change with the next request. */
@@ -360,7 +362,12 @@ function others(): Mention[] {
     .flatMap((id) => {
       const layer = layers.find((l) => l.id === id);
       return layer
-        ? { kind: "layer" as const, path: file, node: id, name: layer.name }
+        ? {
+            kind: "layer" as const,
+            path: file,
+            node: id,
+            name: nameOfLayer(layer),
+          }
         : [];
     });
 }
@@ -393,6 +400,7 @@ export async function send(
     const { client } = getSession();
     const { external, chat } = state;
     const open = chat && !external && openTask(client, chat.getState());
+    if (!open) await keepPicture();
     const wide = await widen(permissions(state), open ? [] : named);
     // An open request keeps its permissions. The agent can ask for more.
     const writable = open ? open.targets : wide.targets;

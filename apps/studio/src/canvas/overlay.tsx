@@ -1,6 +1,6 @@
 import type { CSSProperties, PointerEvent } from "react";
 import type { Layer } from "../../../../tooling/catalog";
-import { useMarks } from "../state/marks";
+import { useMarks, useMarksShown } from "../state/marks";
 import { colorOf, useOthers } from "../state/others";
 import { search } from "../palette/components";
 import { fits, isInline } from "../state/nesting";
@@ -495,6 +495,7 @@ function placeLine(drag: Drag | undefined): Rect | undefined {
 function Marks() {
   const place = useScreenRect();
   const marks = useMarks();
+  if (!useMarksShown()) return null;
   return [...marks].flatMap(([id, mark]) =>
     nodesOf(id).map((node, index) => (
       <div
