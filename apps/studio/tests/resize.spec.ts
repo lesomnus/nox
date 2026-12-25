@@ -41,10 +41,7 @@ test("a corner changes both sizes in one undo step", async ({
   await page.mouse.up();
   const both = profile
     .replace("width={420}", "width={440}")
-    .replace(
-      'background="#232427"',
-      `background="#232427" height={${Math.round(height) + 30}}`,
-    );
+    .replace("gap={16}", `gap={16} height={${Math.round(height) + 30}}`);
   await studio.saved(both);
   await studio.button("Undo").click();
   await studio.saved(profile);

@@ -29,7 +29,7 @@ The menu next to the Studio name switches between the screens in `fixtures/`. **
 
 The edit server refuses paths outside the checkout and files that are not TSX. Open only files you trust. Use a local development machine and keep the server on loopback. A screen runs as application code in the same page as Studio.
 
-The screen must default-export a component runnable without props. Import editable components from `@lesomnus/nox` by name or as a namespace. The editor recognizes aliases. Keep any required providers in the screen. The inspector edits static literals and explicitly supported properties. Dynamic values, spread props and JSX inside function calls are read-only; the inspector shows the expression and its line. A component declared in the same file is read-only when it is rendered from more than one place or inside a function call, since one edit would change every instance. Nested components defined in other files are opaque. An element that code places, such as one inside a condition or a list, cannot be moved, duplicated or deleted. The editor does not track arbitrary render branches, component instances or external stylesheets. Use simple screens with one rendered instance per source element.
+The screen must default-export a component runnable without props. Import editable components from `@lesomnus/nox` by name or as a namespace. The editor recognizes aliases. Keep any required providers in the screen. The inspector edits static literals and explicitly supported properties. Dynamic values, spread props and JSX inside function calls are read-only; the inspector shows the expression and its line. A component declared in the same file, and one from another module, is a layer with the props its instance has. Elements inside a component that is rendered from more than one place, or inside a loop, are read-only by default, since one edit changes every instance. An element that code places, such as one inside a condition or a list, cannot be moved, duplicated or deleted. The editor does not track arbitrary render branches, component instances or external stylesheets. Use simple screens with one rendered instance per source element.
 
 ## Development
 
@@ -59,6 +59,18 @@ Every edit is one command from `tooling/catalog`. The response tells where each 
 ### The edit engine
 
 `fixtures/engine/cases.json` holds the expected result of every kind of edit and is shared with the Rust engine. After an intended change in behavior, run `UPDATE_ENGINE_CASES=1 npx vitest run corpus` and review the diff.
+
+The engine changes as little source as it can, by these rules:
+
+- **Text** — `content` is the text as React renders it, with collapsed white space and decoded entities. A write keeps the indentation and every line and entity the change does not touch. Text that was wrapped wraps again at the width the file seems to use: its longest line, between 80 and 100 columns.
+- **Code between text** — `content` is then locked with its source, and the literal parts are `content.0`, `content.2` and so on.
+- **New properties** — They follow the last property that comes before them in the order of the catalog. A tag with a property per line gets a new line. A tag on one line stays on it, even if it becomes too long. `true` is written as `wrap`, not `wrap={true}`.
+- **CSS strings** — They are checked against the type of the property. `invalid_css` says what is allowed.
+- **Structured values** — `below` and tracks have `parts`, which `path` addresses: `{ "type": "set", "id": "n0", "name": "below", "path": [0, "columns"], "value": 2 }`. `list` inserts or removes a rule or a track.
+- **Shared elements** — A locked field with `unlock` accepts a command that repeats the value as its `scope`: `template` changes every item of a loop, `definition` every instance of a component.
+- **Copies** — Static IDs in a duplicate get a new number, together with the references to them in the copy.
+
+IDs are `n0`, `n1` and so on for catalog components, and `x0`, `x1` for local components, other modules and fragments. The model on the wire leaves out what the catalog already says; `expand` in `tooling/catalog` joins the two.
 
 `server/crates/engine` is the same engine in Rust, parsed with Oxc. It reads `tooling/catalog/catalog.json`. After changing the catalog, run `node tooling/catalog/export.ts`. A test fails while the file is out of date. Run `cargo test` in `server` to compare the engine with the recorded cases.
 

@@ -6,14 +6,11 @@ test("direction, wrap and variant write one property each", async ({
 }) => {
   await studio.selectLayer(0);
   await page.getByRole("radio", { name: "Row", exact: true }).check();
-  const row = profile.replace(
-    'background="#232427"',
-    'background="#232427" direction="row"',
-  );
+  const row = profile.replace("<Stack width", '<Stack direction="row" width');
   await studio.saved(row);
   await studio.button("Wrap").click();
   await studio.saved(
-    row.replace('direction="row">', 'direction="row" wrap={true}>'),
+    row.replace('direction="row" width', 'direction="row" wrap width'),
   );
   await expect(studio.node(0)).toHaveCSS("flex-wrap", "wrap");
 });
@@ -26,10 +23,7 @@ test("the alignment grid sets both axes as one undo step", async ({
   // In a column, vertical position is justify and horizontal is align.
   await page.getByRole("radio", { name: "Align bottom center" }).click();
   await studio.saved(
-    profile.replace(
-      'background="#232427"',
-      'background="#232427" align="center" justify="end"',
-    ),
+    profile.replace("gap={16}", 'gap={16} align="center" justify="end"'),
   );
   await expect(
     page.getByRole("radio", { name: "Align bottom center" }),
