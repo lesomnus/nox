@@ -2,11 +2,19 @@ import {
   infoOf,
   lintScreen,
   type Layer,
+  type NodeCommand,
   type ScreenNode,
 } from "../../../../tooling/catalog";
+import { catalogName, isForeign } from "./nesting";
 import { childrenOf } from "./tree";
 
-export type Issue = { layer?: string; line: number; message: string };
+export type Issue = {
+  layer?: string;
+  line: number;
+  message: string;
+  /** An edit that solves it. */
+  fix?: NodeCommand;
+};
 
 type Attribute = { name: string; start: number; end: number; text?: string };
 /** Split an opening tag into attributes without looking inside their values. */
@@ -62,7 +70,9 @@ function screenTree(source: string, layers: readonly Layer[]) {
       props[name] = field?.value ?? text ?? true;
     }
     const inner = layer.start + layer.opening.length;
-    const all = childrenOf(layers, layer.id);
+    const all = childrenOf(layers, layer.id).flatMap((l) =>
+      l.fragment ? childrenOf(layers, l.id) : [l],
+    );
     const children = all.filter((l) => l.start >= inner).map(build);
     const slots: Record<string, ScreenNode[]> = {};
     for (const child of all.filter((l) => l.start < inner)) {
@@ -80,13 +90,14 @@ function screenTree(source: string, layers: readonly Layer[]) {
     rest += source.slice(from, layer.end).replace(/<\/[^<]*$/, "");
     rest = rest.replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, "").trim();
     if (rest) {
-      const accepts = infoOf(layer.name)?.slots.children?.accepts;
+      const accepts = infoOf(catalogName(layer))?.slots.children?.accepts;
       if (accepts === "any" || accepts?.includes("text") || !/[{<]/.test(rest))
         children.push({ name: "text" });
       // An expression cannot be checked, but it does count as content.
       else props.children = rest;
     }
-    const node: ScreenNode = { name: layer.name, props, children, slots };
+    const name = catalogName(layer);
+    const node: ScreenNode = { name, props, children, slots };
     owner.set(node, layer);
     return node;
   }
@@ -143,7 +154,10 @@ export function lintSource(source: string, layers: readonly Layer[]): Issue[] {
     lintScreen(root).flatMap(({ path, message }): Issue[] => {
       const node = find(root, path);
       const layer = node && owner.get(node);
-      return layer ? [{ layer: layer.id, line: layer.line, message }] : [];
+      // Nobody knows where a component of the app may be.
+      return layer && !isForeign(layer)
+        ? [{ layer: layer.id, line: layer.line, message }]
+        : [];
     }),
   );
   return [...problems, ...unusedImports(source)];

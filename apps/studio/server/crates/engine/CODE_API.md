@@ -215,6 +215,8 @@ The summary compares the source before the batch with the one after it, so it ho
 
 Import attributes (`with { … }`) need the permission for the module, but show up only in `bytesChanged`.
 
+IDs in `nodes` are those of all layers: `n…` of Nox, `h…` of HTML and `x…` of other components.
+
 ## Error codes
 
 | Code                 | Meaning                                                                      |

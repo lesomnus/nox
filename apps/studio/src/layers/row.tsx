@@ -1,12 +1,17 @@
 import { memo, useRef } from "react";
 import type { Layer } from "../../../../tooling/catalog";
 import { Glyph } from "../icons";
+import { isRun } from "../state/runs";
+import { scopeOf } from "../state/shared";
 import type { Mark } from "../state/marks";
 import { colorOf, type Other } from "../state/others";
 import { nameField, nameOfLayer } from "../state/store";
 
-export const contentOf = (layer: Layer) =>
-  layer.fields.find((f) => f.name === "content")?.value;
+/** The text of a layer, or else the property that tells it from others. */
+export const labelOf = (layer: Layer) => {
+  const content = layer.fields.find((f) => f.name === "content")?.value;
+  return String(content || layer.label || "");
+};
 
 /** Stacks show the direction they lay out their children in. */
 export const iconOf = (layer: Layer) =>
@@ -29,22 +34,24 @@ type Looks = {
 };
 /** What a row shows of its layer. Every version has new layers, which mostly look the same. */
 export function looks(layer: Layer): Looks {
-  const locked = layer.fields.filter((f) => f.locked && f !== nameField(layer));
-  const repeated = locked.some((f) => f.locked === "Shared expression");
+  const scope = scopeOf(layer);
+  const locked = layer.fields.filter(
+    (f) => f.locked && !isRun(f.name) && f !== nameField(layer),
+  );
   return {
     id: layer.id,
     name: nameOfLayer(layer),
     component: layer.name,
     icon: iconOf(layer),
-    text: String(contentOf(layer) ?? ""),
+    text: labelOf(layer),
     line: layer.line,
     depth: layer.depth,
-    code: repeated
-      ? "Repeated by code, so its properties are read-only"
+    code: scope
+      ? `${layer.placement?.reason ?? "In more than one place"}. One element for all of them`
       : locked.length
         ? `Set in code: ${locked.map((f) => f.name).join(", ")}`
         : "",
-    repeated,
+    repeated: !!scope,
   };
 }
 

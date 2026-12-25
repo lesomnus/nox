@@ -7,6 +7,7 @@ use serde_json::{Map, Value as Json};
 use crate::css::{LARGEST, Syntax, is_css, is_extreme};
 use crate::model::Value;
 use crate::print::{is_control, is_space};
+use crate::project::Project;
 
 /// The components, properties and presets the engine may edit.
 ///
@@ -24,7 +25,13 @@ pub struct Catalog {
     #[serde(default)]
     pub colors: Vec<String>,
     pub components: Vec<Component>,
+    /// The elements of HTML that can be edited.
+    #[serde(default)]
+    pub(crate) html: Html,
     pub presets: Vec<Preset>,
+    /// What the app has besides these.
+    #[serde(default)]
+    pub project: Project,
     /// The index of every component by its name.
     #[serde(skip)]
     by_name: HashMap<String, usize>,
@@ -42,6 +49,14 @@ pub struct Component {
     #[serde(default)]
     pub text: bool,
     pub fields: Vec<Field>,
+}
+
+/// Matches `htmlData` in `tooling/catalog/html.ts`.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub(crate) struct Html {
+    /// What every element has.
+    common: Vec<Field>,
+    pub(crate) tags: Vec<Component>,
 }
 
 /// An editable property.
@@ -63,6 +78,8 @@ pub enum Kind {
     Color,
     /// One rule or an array of `{ width, ...overrides }`.
     Breakpoints,
+    /// An object of CSS properties.
+    Style,
 }
 
 /// What a property takes. Matches `PropField` in `tooling/catalog/fields.ts`.
@@ -93,7 +110,7 @@ pub struct Spec {
     /// Such as `px`. The numbers of a component of the app have none.
     #[serde(default)]
     pub unit: Option<String>,
-    /// The properties a breakpoint can change.
+    /// The properties a breakpoint can change, or those of a style.
     #[serde(default, deserialize_with = "members")]
     pub fields: Vec<(String, Spec)>,
 }
@@ -173,7 +190,7 @@ impl Spec {
             Value::Boolean(_) => self.kind == Kind::Boolean,
             Value::Text(text) => match self.kind {
                 Kind::Text => text.encode_utf16().count() <= 512,
-                Kind::Boolean | Kind::Breakpoints => false,
+                Kind::Boolean | Kind::Breakpoints | Kind::Style => false,
                 kind => {
                     let has = |names: &[String]| names.iter().any(|n| n == text);
                     (kind == Kind::Choice && self.options.as_deref().is_some_and(has))
@@ -286,7 +303,16 @@ impl Catalog {
     pub fn from_json(json: &str) -> Result<Self, CatalogError> {
         let mut catalog: Self =
             serde_json::from_str(json).map_err(|e| CatalogError(e.to_string()))?;
-        for component in &catalog.components {
+        for tag in &mut catalog.html.tags {
+            tag.open = true;
+            tag.fields.extend(catalog.html.common.iter().cloned());
+        }
+        for component in catalog
+            .components
+            .iter()
+            .chain(&catalog.html.tags)
+            .chain(catalog.project.components.iter().map(|c| &c.component))
+        {
             for field in &component.fields {
                 if field.spec.kind == Kind::Choice && field.spec.options.is_none() {
                     let name = format!("{}.{}", component.name, field.name);
@@ -302,6 +328,10 @@ impl Catalog {
 
     pub(crate) fn index_of(&self, name: &str) -> Option<usize> {
         self.by_name.get(name).copied()
+    }
+
+    pub(crate) fn tag(&self, name: &str) -> Option<usize> {
+        self.html.tags.iter().position(|tag| tag.name == name)
     }
 
     pub(crate) fn component(&self, name: &str) -> Option<&Component> {

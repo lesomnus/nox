@@ -219,7 +219,7 @@ pub fn permissions(
     before: Version,
     after: Version,
     scope: &Scope,
-    free: Option<&str>,
+    free: impl Fn(&str) -> bool,
 ) -> Result<(), CodeError> {
     if after.syntax.depth > DEPTH.max(before.syntax.depth) {
         return Err(CodeError::TooComplex);
@@ -253,7 +253,7 @@ pub fn permissions(
     }
 
     let permit = |module: &str| {
-        if imports_allowed(scope, module) || (free.is_some() && free == Some(module)) {
+        if imports_allowed(scope, module) || free(module) {
             Ok(())
         } else {
             Err(CodeError::ImportDenied(module.into()))

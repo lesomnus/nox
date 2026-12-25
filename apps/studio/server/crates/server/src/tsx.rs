@@ -1,6 +1,6 @@
 //! The TSX engine behind the server's [`Engine`] boundary.
 
-use nox_studio_engine::{BatchError as Refused, Engine as Tsx};
+use nox_studio_engine::{BatchError as Refused, Catalog, Engine as Tsx};
 use oxc::allocator::Allocator;
 use oxc::parser::Parser;
 use oxc::span::SourceType;
@@ -11,6 +11,22 @@ use crate::engine_api::{
 };
 
 pub struct TsxEngine(Tsx);
+
+impl TsxEngine {
+    /// `catalog` is JSON with what can be edited, and `width` the columns of a line. Both have
+    /// defaults.
+    pub fn new(catalog: Option<&str>, width: Option<usize>) -> Result<Self, String> {
+        let catalog = match catalog {
+            Some(json) => Catalog::from_json(json).map_err(|e| e.to_string())?,
+            None => Catalog::default(),
+        };
+        let engine = Tsx::new(catalog);
+        Ok(Self(match width {
+            Some(width) => engine.with_width(width),
+            None => engine,
+        }))
+    }
+}
 
 impl Default for TsxEngine {
     fn default() -> Self {
@@ -106,6 +122,8 @@ mod tests {
 
     const CASES: &str = include_str!("../../../../fixtures/engine/cases.json");
 
+    const CATALOG: &str = include_str!("../../../../../../tooling/catalog/catalog.json");
+
     fn cases() -> Vec<Value> {
         serde_json::from_str(CASES).unwrap()
     }
@@ -146,11 +164,26 @@ mod tests {
         .unwrap();
         let mut seen = 0;
         for case in cases() {
+            let options = &case["options"];
+            let width = options["width"].as_u64().map(|w| w as usize);
+            let mut catalog: Value = serde_json::from_str(CATALOG).unwrap();
+            if options["project"].is_object() {
+                catalog["project"] = options["project"].clone();
+            }
+            // Building an engine takes longer than most cases.
+            let own;
+            let engine = if options.is_object() {
+                own = TsxEngine::new(Some(&catalog.to_string()), width).unwrap();
+                &own
+            } else {
+                &engine
+            };
+            let file = options["file"].as_str().unwrap_or("screen.tsx");
             let source = case["source"].as_str().unwrap();
             let name = &case["name"];
             if case["expect"].is_null() {
                 if let Some(expected) = case["expectPreview"].as_str() {
-                    assert_eq!(engine.preview(source, "screen.tsx"), expected, "{name}");
+                    assert_eq!(engine.preview(source, file), expected, "{name}");
                 }
                 continue;
             }
@@ -170,7 +203,7 @@ mod tests {
                 assert_eq!(case["expect"]["error"], true, "{name}");
                 continue;
             };
-            let actual = match engine.edit(source, "", &everything, &given) {
+            let actual = match engine.edit(source, file, &everything, &given) {
                 Ok(batch) if case["commands"].is_array() => {
                     json!({ "output": batch.source, "nodes": batch.nodes })
                 }

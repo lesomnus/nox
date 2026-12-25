@@ -19,7 +19,6 @@ export type EditErrorCode =
   | "different_scope"
   | "unavailable_component"
   | "name_conflict"
-  | "missing_import"
   | "not_siblings"
   | "unsupported_command";
 

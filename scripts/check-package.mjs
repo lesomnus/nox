@@ -35,6 +35,8 @@ try {
   );
   assert(archive.files.some(({ path }) => path === "dist/index.d.ts"));
   assert(archive.files.some(({ path }) => path === "dist/style.css"));
+  // Data for editors, and nothing of the editor itself.
+  assert(archive.files.some(({ path }) => path === "dist/catalog.json"));
   assert.deepEqual(
     archive.files.filter(({ path }) => /(^|\/)(apps|tooling)\//.test(path)),
     [],
@@ -69,6 +71,20 @@ try {
     ),
   );
   assert.equal(installed.name, "@lesomnus/nox");
+  assert.deepEqual(
+    Object.keys(installed.dependencies ?? {}).filter((name) =>
+      /typescript|prettier|vite|studio/.test(name),
+    ),
+    [],
+  );
+  const catalog = JSON.parse(
+    await readFile(
+      join(temporary, "node_modules", pkg.name, "dist/catalog.json"),
+      "utf8",
+    ),
+  );
+  assert.equal(catalog.module, "@lesomnus/nox");
+  assert(catalog.components.some(({ name }) => name === "Stack"));
   const nodeModules = await import("node:fs/promises");
   await assert.rejects(
     nodeModules.access(join(temporary, "node_modules/monaco-editor")),

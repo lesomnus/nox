@@ -10,6 +10,7 @@ import { panBy } from "./canvas/view";
 import { QuickActions } from "./palette/quick-actions";
 import { QuickInsert } from "./palette/quick-insert";
 import { CANVAS_MIN, fitPanels, limits, LINE } from "./panels/fit";
+import { SharedDialog } from "./inspector/shared";
 import { panelsIn, type PanelSlot } from "./panels/registry";
 import { Dock, Slot } from "./panels/slot";
 import { useWindowWidth } from "./panels/width";
@@ -18,6 +19,7 @@ import { HelpDialog } from "./toolbar/help-dialog";
 import { handleShortcut, listenToClipboard } from "./toolbar/shortcuts";
 import { LostNotice } from "./toolbar/lost-notice";
 import { ErrorNotice, StatusBar } from "./toolbar/status-bar";
+import { PropsDialog } from "./toolbar/props-dialog";
 import { OpenDialog } from "./toolbar/open-dialog";
 import { Toolbar } from "./toolbar/toolbar";
 
@@ -177,10 +179,12 @@ export function Studio() {
       </div>
       {!bare && <StatusBar />}
       <HelpDialog />
+      <SharedDialog />
       <QuickInsert />
       <QuickActions />
       <ContextMenu />
       <OpenDialog />
+      <PropsDialog />
     </div>
   );
 }

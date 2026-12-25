@@ -1,4 +1,5 @@
 import type { Layer, NodeCommand } from "../../../../tooling/catalog";
+import { openModel } from "./shared";
 import { shiftCommands } from "./arrange";
 import {
   areLoose,
@@ -35,7 +36,7 @@ async function drain() {
     const { model } = getSession().getState();
     const ids = named(next, model.revision);
     if (!next.by || ids.includes("")) continue;
-    const commands = commandsFor(model.layers, ids, next.by);
+    const commands = commandsFor(openModel(model).layers, ids, next.by);
     if (!commands.length) continue;
     const summary = ids.length > 1 ? `Move ${ids.length} layers` : undefined;
     if (await run(commands, { at: model.revision, summary })) continue;

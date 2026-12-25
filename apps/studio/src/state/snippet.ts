@@ -1,5 +1,6 @@
 import { components, type Layer } from "../../../../tooling/catalog";
 import { closing } from "./lint";
+import { isLiteral } from "./literal";
 import { indexOf, subtreeEnd } from "./tree";
 
 /** The source of a layer as it would look at the start of a line, with catalog names. */
@@ -34,12 +35,18 @@ export function tsxOf(source: string, layers: readonly Layer[], id: string) {
 
 /** Whether some of it is decided by code, which a copy in another place cannot have. */
 export function hasCode(tsx: string) {
-  return tsx
-    .replace(
-      /\{\s*(?:-?[\d.]+|true|false|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')\s*\}/g,
-      "",
-    )
-    .includes("{");
+  for (let i = 0; i < tsx.length; i++) {
+    if (tsx[i] === '"') {
+      // The value of an attribute, unless it is a quotation mark in the text.
+      const end = tsx[i - 1] === "=" ? tsx.indexOf('"', i + 1) : -1;
+      if (end > 0) i = end;
+    } else if (tsx[i] === "{") {
+      const end = closing(tsx, i);
+      if (!isLiteral(tsx.slice(i + 1, end - 1))) return true;
+      i = end - 1;
+    }
+  }
+  return false;
 }
 
 /** The outermost components of a snippet, or undefined for text that is not made of Nox components. */

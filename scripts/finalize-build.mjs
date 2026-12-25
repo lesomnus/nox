@@ -1,4 +1,9 @@
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, readdir, readFile, writeFile } from "node:fs/promises";
+// What an editor can offer for exactly this version, as data.
+await copyFile(
+  new URL("../tooling/catalog/catalog.json", import.meta.url),
+  new URL("../dist/catalog.json", import.meta.url),
+);
 const directory = new URL("../dist/", import.meta.url);
 for (const entry of await readdir(directory, { recursive: true })) {
   if (!entry.endsWith(".d.ts")) continue;

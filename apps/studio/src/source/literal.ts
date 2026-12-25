@@ -43,7 +43,11 @@ export function scalar(expr: ts.Node | undefined): Value | undefined {
 const width: Field = { kind: "number", unit: "px", required: true };
 /** The properties a `below` rule can have. */
 const membersOf = (field: PropField): Record<string, PropField> =>
-  field.kind === "breakpoints" ? { width, ...field.fields } : {};
+  field.kind === "breakpoints"
+    ? { width, ...field.fields }
+    : field.kind === "style"
+      ? field.fields
+      : {};
 const takesTracks = (field: PropField) => "tracks" in field && !!field.tracks;
 const track: PropField = { kind: "number", unit: "px", tracks: true };
 
@@ -55,7 +59,9 @@ export const isStructured = (
   !!node &&
   (field.kind === "breakpoints"
     ? ts.isArrayLiteralExpression(node) || ts.isObjectLiteralExpression(node)
-    : takesTracks(field) && ts.isArrayLiteralExpression(node));
+    : field.kind === "style"
+      ? ts.isObjectLiteralExpression(node)
+      : takesTracks(field) && ts.isArrayLiteralExpression(node));
 
 const locked = (node: ts.Node): Part => {
   const file = node.getSourceFile();
@@ -99,15 +105,17 @@ export function partsOf(
   field: PropField,
   node: ts.ArrayLiteralExpression | ts.ObjectLiteralExpression,
 ): Part[] {
+  const members = (object: ts.ObjectLiteralExpression) =>
+    object.properties.map((member) =>
+      memberPart(membersOf(field), member, [...object.properties]),
+    );
+  if (field.kind === "style")
+    return members(node as ts.ObjectLiteralExpression);
   const items = ts.isArrayLiteralExpression(node) ? node.elements : [node];
   if (field.kind === "breakpoints")
     return items.map((item) =>
       ts.isObjectLiteralExpression(item)
-        ? {
-            parts: item.properties.map((member) =>
-              memberPart(membersOf(field), member, [...item.properties]),
-            ),
-          }
+        ? { parts: members(item) }
         : locked(item),
     );
   return items.map((item) => {
@@ -130,12 +138,17 @@ const valueOf = (part: Part): AnyValue | undefined =>
 export function normal(field: PropField, value: AnyValue): AnyValue {
   if (typeof value !== "object")
     return takesTracks(field) ? value : inNumbers(field, value);
-  if (field.kind !== "breakpoints") return value;
+  if (field.kind !== "breakpoints" && field.kind !== "style") return value;
   if (Array.isArray(value))
     return value.map((rule) => normal(field, rule)) as AnyValue;
   const fields = membersOf(field);
+  // JSON does not promise an order, so a new rule has the one of the catalog.
+  const order = Object.keys(fields);
+  const place = (name: string) =>
+    order.includes(name) ? order.indexOf(name) : order.length;
+  const members = Object.entries(value).sort(([a], [b]) => place(a) - place(b));
   return Object.fromEntries(
-    Object.entries(value).map(([name, member]) => [
+    members.map(([name, member]) => [
       name,
       Object.hasOwn(fields, name)
         ? normal(fields[name], member as AnyValue)
@@ -156,6 +169,10 @@ export function check(field: PropField, value: AnyValue) {
       "invalid_value",
       "This value is not allowed for the property.",
     );
+  if (field.kind === "style") {
+    if (Array.isArray(value) || !Object.keys(value).length) throw refuse();
+    return checkMembers(field, value);
+  }
   if (!takesTracks(field) && field.kind !== "breakpoints") throw refuse();
   if (Array.isArray(value)) {
     if (!value.length) throw refuse();
@@ -175,10 +192,17 @@ function checkItem(field: PropField, value: AnyValue) {
     return check(track, value);
   }
   if (typeof value !== "object" || Array.isArray(value)) throw refuse();
-  const fields = membersOf(field);
   if (!Object.hasOwn(value, "width")) throw refuse();
+  checkMembers(field, value);
+}
+function checkMembers(field: PropField, value: object) {
+  const fields = membersOf(field);
   for (const [name, member] of Object.entries(value)) {
-    if (!Object.hasOwn(fields, name)) throw refuse();
+    if (!Object.hasOwn(fields, name))
+      throw new EditError(
+        "invalid_value",
+        "This value is not allowed for the property.",
+      );
     check(fields[name], member as AnyValue);
   }
 }
@@ -271,7 +295,7 @@ function follow(field: PropField, literal: Literal, path: Path) {
     field,
     list: literal,
     parts: partsOf(field, literal),
-    rule: false,
+    rule: field.kind === "style",
   };
   for (const step of path.slice(0, -1)) {
     const { index, node } = child(place, step);
@@ -384,6 +408,7 @@ export function unsetPart(
 
 /** The literal a list command is about. `member` is missing when a rule does not have it yet. */
 function listAt(field: PropField, literal: Literal, path: Path) {
+  if (!path.length && field.kind === "style") throw noPart();
   if (!path.length)
     return { field, list: literal, parts: partsOf(field, literal) };
   const place = follow(field, literal, path);
@@ -464,6 +489,11 @@ export function compare(field: PropField, literal: Literal, value: AnyValue) {
   const parts = partsOf(field, literal);
   if (parts.some(hasLock)) throw fromCode();
   const all = parts.map((p) => valueOf(p)!);
-  const now = ts.isObjectLiteralExpression(literal) ? all[0] : all;
+  const now =
+    field.kind === "style"
+      ? valueOf({ parts })
+      : ts.isObjectLiteralExpression(literal)
+        ? all[0]
+        : all;
   return JSON.stringify(now) === JSON.stringify(value);
 }

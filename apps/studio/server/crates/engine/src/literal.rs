@@ -28,23 +28,32 @@ pub fn scalar(literal: &Literal) -> Option<Value> {
 pub fn is_structured(spec: &Spec, literal: &Literal) -> bool {
     match literal {
         Literal::List(_) => spec.kind == Kind::Breakpoints || spec.tracks,
-        Literal::Object(_) => spec.kind == Kind::Breakpoints,
+        Literal::Object(_) => matches!(spec.kind, Kind::Breakpoints | Kind::Style),
         _ => false,
     }
 }
 
-/// A property a `below` rule can have.
+/// A property that a `below` rule or a style can have.
 fn member_of<'s>(spec: &'s Spec, name: &str) -> Option<&'s Spec> {
-    if spec.kind != Kind::Breakpoints {
+    if !matches!(spec.kind, Kind::Breakpoints | Kind::Style) {
         return None;
     }
-    if name == "width" {
+    if name == "width" && spec.kind == Kind::Breakpoints {
         return Some(&WIDTH);
     }
     spec.fields
         .iter()
         .find(|(n, _)| n == name)
         .map(|(_, spec)| spec)
+}
+
+/// The place of a member in the catalog.
+fn order_of(spec: &Spec, name: &str) -> Option<usize> {
+    if name == "width" && spec.kind == Kind::Breakpoints {
+        return Some(0);
+    }
+    let place = spec.fields.iter().position(|(n, _)| n == name);
+    place.map(|i| i + 1)
 }
 
 fn refused(refusal: Refusal) -> EditError {
@@ -75,13 +84,16 @@ pub fn normal(spec: &Spec, value: &Value) -> Value {
         Value::List(rules) if spec.kind == Kind::Breakpoints => {
             Value::List(rules.iter().map(|rule| normal(spec, rule)).collect())
         }
-        Value::Record(Members(members)) if spec.kind == Kind::Breakpoints => {
+        Value::Record(Members(members)) if matches!(spec.kind, Kind::Breakpoints | Kind::Style) => {
             let member = |(name, value): &(String, Value)| {
                 let value = member_of(spec, name)
                     .map_or_else(|| value.clone(), |member| normal(member, value));
                 (name.clone(), value)
             };
-            Value::Record(Members(members.iter().map(member).collect()))
+            // JSON does not promise an order, so a new rule has the one of the catalog.
+            let mut members: Vec<_> = members.iter().map(member).collect();
+            members.sort_by_key(|(name, _)| order_of(spec, name).unwrap_or(usize::MAX));
+            Value::Record(Members(members))
         }
         _ => value.clone(),
     }
@@ -99,6 +111,9 @@ pub fn check(spec: &Spec, value: &Value, catalog: &Catalog) -> Result<(), EditEr
                 .try_for_each(|item| check_item(spec, item, catalog))
         }
         Value::Record(_) if spec.kind == Kind::Breakpoints => check_item(spec, value, catalog),
+        Value::Record(Members(members)) if spec.kind == Kind::Style && !members.is_empty() => {
+            check_members(spec, members, catalog)
+        }
         Value::List(_) | Value::Record(_) => Err(EditError::InvalidValue),
         _ => spec.check(value, catalog).map_err(refused),
     }
@@ -114,13 +129,21 @@ fn check_item(spec: &Spec, value: &Value, catalog: &Catalog) -> Result<(), EditE
             if !members.iter().any(|(name, _)| name == "width") {
                 return Err(EditError::InvalidValue);
             }
-            members.iter().try_for_each(|(name, value)| {
-                let spec = member_of(spec, name).ok_or(EditError::InvalidValue)?;
-                check(spec, value, catalog)
-            })
+            check_members(spec, members, catalog)
         }
         _ => Err(EditError::InvalidValue),
     }
+}
+
+fn check_members(
+    spec: &Spec,
+    members: &[(String, Value)],
+    catalog: &Catalog,
+) -> Result<(), EditError> {
+    members.iter().try_for_each(|(name, value)| {
+        let spec = member_of(spec, name).ok_or(EditError::InvalidValue)?;
+        check(spec, value, catalog)
+    })
 }
 
 /// What a new attribute gets when a list is created by its first item.
@@ -176,6 +199,9 @@ impl<'d> Structure<'d> {
 
     /// Describes a literal. Whatever code computes in it is locked by itself.
     pub fn parts(&self) -> Vec<Part> {
+        if self.spec.kind == Kind::Style {
+            return self.members(self.literal);
+        }
         let items: Vec<(Range, &Literal)> = match self.literal {
             Literal::List(items) => items.iter().map(|(range, item)| (*range, item)).collect(),
             _ => vec![(self.range, self.literal)],
@@ -206,7 +232,7 @@ impl<'d> Structure<'d> {
         items.into_iter().map(part).collect()
     }
 
-    /// The members of a rule.
+    /// The members of a rule or a style.
     fn members(&self, rule: &Literal) -> Vec<Part> {
         let Literal::Object(members) = rule else {
             return Vec::new();
@@ -258,6 +284,13 @@ impl<'d> Structure<'d> {
         if parts.iter().any(Part::has_lock) {
             return Err(EditError::LockedProperty);
         }
+        if self.spec.kind == Kind::Style {
+            let all = Part {
+                parts: Some(parts),
+                ..Part::default()
+            };
+            return Ok(all.whole().as_ref() == Some(value));
+        }
         let mut all = parts.iter().filter_map(Part::whole);
         Ok(match self.literal {
             Literal::Object(_) => all.next().as_ref() == Some(value),
@@ -270,7 +303,7 @@ impl<'d> Structure<'d> {
         let mut holder = Holder {
             parts: self.parts(),
             inner: self,
-            rule: false,
+            rule: self.spec.kind == Kind::Style,
         };
         let steps = path.len().saturating_sub(1);
         for step in &path[..steps] {
@@ -321,14 +354,7 @@ impl<'d> Structure<'d> {
             let Step::Name(name) = step else {
                 return Err(EditError::InvalidPath);
             };
-            let order = |name: &str| match name {
-                "width" => Some(0),
-                _ => spec
-                    .fields
-                    .iter()
-                    .position(|(n, _)| n == name)
-                    .map(|i| i + 1),
-            };
+            let order = |name: &str| order_of(spec, name);
             // After the last member that comes before it in the catalog.
             let own = order(name);
             let before = holder.parts.iter().rposition(|p| {
@@ -380,6 +406,9 @@ impl<'d> Structure<'d> {
     /// The list a command is about, or the property of a rule that does not have it yet.
     fn list(self, path: &[Step]) -> Result<Result<Self, &'d Spec>, EditError> {
         let Some(step) = path.last() else {
+            if self.spec.kind == Kind::Style {
+                return Err(EditError::InvalidPath);
+            }
             return Ok(Ok(self));
         };
         let holder = self.follow(path)?;

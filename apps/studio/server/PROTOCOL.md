@@ -15,7 +15,7 @@ Version `nox-studio.v1`. The server is the only writer of the product's TSX file
 }
 ```
 
-`--port 0` picks a free port. `--allow-origin` and `--allow-host` extend the allowlists. `--own <dir>`, which can be repeated, names a directory with sources of Studio itself; `document.open` refuses its files. `--state-dir` moves the directory for the write journal. `--execution-policy` is `ask` (default), `trusted-session` or `never`; see [Running code](#running-code). `--exit-with-stdin` stops the server when its parent goes away. `NOX_STUDIO_TOKEN` and `NOX_STUDIO_AGENT_TOKEN` fix the run tokens; without them every run creates new ones.
+`--port 0` picks a free port. `--allow-origin` and `--allow-host` extend the allowlists. `--own <dir>`, which can be repeated, names a directory with sources of Studio itself; `document.open` refuses its files. `--state-dir` moves the directory for the write journal. `--execution-policy` is `ask` (default), `trusted-session` or `never`; see [Running code](#running-code). `--catalog <file>` replaces the catalog of components, and `--print-width <n>` is the width of a line in the project (default 80). `--exit-with-stdin` stops the server when its parent goes away. `NOX_STUDIO_TOKEN` and `NOX_STUDIO_AGENT_TOKEN` fix the run tokens; without them every run creates new ones.
 
 ## Transport
 
@@ -32,7 +32,7 @@ Requests use HTTP because each one needs exactly one answer, a retry and a statu
 - The server binds to a loopback address and refuses any other.
 - `Host` must be in the allowlist (`127.0.0.1:<port>` and `localhost:<port>` by default). This stops DNS rebinding.
 - If `Origin` is present it must be in the allowlist (`http://127.0.0.1:6010` and `http://localhost:6010` by default). Allowed origins get CORS headers.
-- Every route except health needs a run token: `Authorization: Bearer <token>`. The **agent token** can open and use AI sessions only. Give it to AI processes, and keep the other token from them; otherwise an agent could approve its own requests as a human. While it runs, the server keeps its address and the agent token in `agent.json` in the state directory, readable by its owner only, where the MCP adapter finds them. The user's token is never written.
+- Every route except health needs a run token: `Authorization: Bearer <token>`. The **agent token** can open and use AI sessions only. Give it to AI processes, and keep the other token from them; otherwise an agent could approve its own requests as a human. While it runs, the server keeps its address and the agent token in `agent.json` in the state directory, readable by its owner only, where the MCP adapter finds them. `catalog` in that file is the path of the catalog that `--catalog` named. The user's token is never written.
 - Requests other than `session.open` need the session key: `X-Nox-Session: <key>`.
 - A browser cannot set headers on a WebSocket. It offers subprotocols instead, and the server selects the first: `new WebSocket(url, ["nox-studio.v1", "token.<token>", "session.<key>"])`.
 
@@ -214,14 +214,14 @@ A task records what was asked, who works on it, and what it may change. It is al
 
 **Scope.** A task without permission for a change cannot make it, whichever command it uses.
 
-| Field                  | Allows                                                                                                                                               |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `targets[].components` | These top-level components, with everything inside them                                                                                              |
-| `targets[].functions`  | These functions, or handlers by their path, such as `ProfileCard.toggleFollow`                                                                       |
-| `targets[].jsx`        | The JSX of these components and nothing else of them                                                                                                 |
-| `operations`           | Design commands by `type`: `set` (also for `list`), `unset`, `insert`, `move`, `reparent`, `wrap`, `unwrap`, `retag`, `paste`, `duplicate`, `remove` |
-| `code`                 | `jsx`: elements, attributes and the expressions in them. `logic`: state, handlers and other code of a component.                                     |
-| `imports`              | Modules whose imports may change, by exact specifier. `*` allows every module.                                                                       |
+| Field                  | Allows                                                                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `targets[].components` | These top-level components, with everything inside them                                                                                                             |
+| `targets[].functions`  | These functions, or handlers by their path, such as `ProfileCard.toggleFollow`                                                                                      |
+| `targets[].jsx`        | The JSX of these components and nothing else of them                                                                                                                |
+| `operations`           | Design commands by `type`: `set` (also for `list` and `renumber`), `unset`, `insert`, `move`, `reparent`, `wrap`, `unwrap`, `retag`, `paste`, `duplicate`, `remove` |
+| `code`                 | `jsx`: elements, attributes and the expressions in them. `logic`: state, handlers and other code of a component.                                                    |
+| `imports`              | Modules whose imports may change, by exact specifier. `*` allows every module.                                                                                      |
 
 A target without `components`, `functions` and `jsx` is the whole file, and a task shows `components: null` for it. The server refuses a command whose type is not allowed. The engine then compares the file before and after each command, so a `replace_body` that also changes the JSX needs the permission for JSX. Importing a Nox component that a design command inserts needs no permission of its own. Design commands do not lend their permission to code: without `code: ["jsx"]`, send them in a batch of their own.
 
@@ -269,7 +269,7 @@ The other types are listed in `tooling/catalog/index.ts`. A `batch` holds `comma
 
 **Dragging and scrubbing.** With `fromBase: true` the edits start again from the content the task began with, and replace what the task did to their documents so far. Their `revision` and node IDs are those of that content, so a client can send the current position of a drag without knowing the drafts in between. The history entry then lists only the last commands.
 
-**Refusals.** `out_of_scope`, `operation_denied` and `import_denied` mean that the task may not do this. `edit_rejected` means that the edit is wrong, with the engine's reason in `details.reason`. The design reasons are `syntax`, `unknown_node`, `stale_node`, `unknown_property`, `locked_property`, `required_property`, `invalid_value`, `invalid_css`, `out_of_range`, `invalid_path`, `invalid_index`, `invalid_snippet`, `not_container`, `not_child`, `shared_node`, `own_descendant`, `different_scope`, `unavailable_component`, `name_conflict`, `missing_import` and `not_siblings`. Code has reasons such as `invalid_snippet`, `stale_range` or `unknown_symbol`. CODE_API.md explains them all.
+**Refusals.** `out_of_scope`, `operation_denied` and `import_denied` mean that the task may not do this. `edit_rejected` means that the edit is wrong, with the engine's reason in `details.reason`. The design reasons are `syntax`, `unknown_node`, `stale_node`, `unknown_property`, `locked_property`, `required_property`, `invalid_value`, `invalid_css`, `out_of_range`, `invalid_path`, `invalid_index`, `invalid_snippet`, `not_container`, `not_child`, `shared_node`, `own_descendant`, `different_scope`, `unavailable_component`, `name_conflict` and `not_siblings`. Code has reasons such as `invalid_snippet`, `stale_range` or `unknown_symbol`. CODE_API.md explains them all.
 
 **Commit.** The commit names the `step` that was previewed, so nothing is saved that was not shown. A human session can leave out `task.preview` in its own task: `shown: true` says that the answer to its last batch showed the step. Any session may call `task.preview` to look at a draft; only the actor's call changes the state. When a task of an AI session ends for any reason, its leases return as described above.
 

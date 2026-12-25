@@ -8,6 +8,7 @@ import {
   getState,
   idsOf,
   nameIn,
+  propCommands,
   type Rect,
   type Value,
 } from "../state/store";
@@ -65,6 +66,7 @@ let carried:
 export function draw() {
   const { edit, mode, passing, opened, frame, instance, model } = getState();
   const design = mode === "design";
+  const props = getState().previewProps[model.file];
   const session = getSession();
   // A frame can show the next version before Studio hears of it.
   const revisions = new Set([
@@ -103,7 +105,7 @@ export function draw() {
           : [],
       };
     });
-    link.show({ theme: themeNow(), design, passing, plans });
+    link.show({ theme: themeNow(), design, passing, plans, props });
   });
 }
 const themeNow = () =>
@@ -128,14 +130,7 @@ export function putDown() {
   draw();
 }
 export function previewProps(id: string, values: Record<string, Value>) {
-  const commands = idsOf(id).flatMap((id) =>
-    Object.entries(values).map(([name, value]) => ({
-      type: "set" as const,
-      id,
-      name,
-      value,
-    })),
-  );
+  const commands = idsOf(id).flatMap((id) => propCommands(id, values));
   local = { commands, revision: getState().model.revision };
   draw();
 }

@@ -1,7 +1,7 @@
 import { Button } from "@lesomnus/nox";
 import { showCode } from "../code/reveal";
 import { Glyph } from "../icons";
-import { nameOf, useStudio } from "../state/store";
+import { nameOf, setState, useStudio } from "../state/store";
 import { retry } from "./frames";
 import { useProblems } from "../state/issues";
 
@@ -44,9 +44,19 @@ export function ProblemNotice() {
           <p>{problems.length - shown.length} more in Issues</p>
         )}
         {stage === "render" && (
-          <Button type="button" variant="outline" onClick={retry}>
-            Try again
-          </Button>
+          <div className="problem-actions">
+            <Button type="button" variant="outline" onClick={retry}>
+              Try again
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              title="Give the screen the properties that the app passes to it"
+              onClick={() => setState({ dialog: "props" })}
+            >
+              Preview props…
+            </Button>
+          </div>
         )}
       </div>
     </div>

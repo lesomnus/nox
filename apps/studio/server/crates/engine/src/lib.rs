@@ -17,11 +17,13 @@ mod literal;
 mod model;
 mod parse;
 mod print;
+mod project;
 mod scope;
 mod snippet;
 mod text;
 mod tidy;
 
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 pub use catalog::{Catalog, CatalogError, Component, Field, Kind, Preset, Spec};
@@ -37,6 +39,7 @@ pub use model::{
     Action, Command, Definition, Layer, LayerScope, ListChange, Members, Model, NodeRemap, Part,
     Placement, Problem, Property, Step, Value,
 };
+pub use project::{Project, ProjectComponent};
 
 use document::{Document, Tracker};
 
@@ -63,19 +66,23 @@ impl Engine {
         self
     }
 
+    fn document<'a>(&'a self, source: impl Into<Cow<'a, str>>, file: &str) -> Document<'a> {
+        Document::new(source, file, &self.catalog, self.width)
+    }
+
     /// See [`inspect`].
     pub fn inspect(&self, source: &str, file: &str) -> Model {
-        Document::new(source, file, &self.catalog).model
+        self.document(source, file).model
     }
 
     /// See [`preview`].
     pub fn preview(&self, source: &str, file: &str) -> String {
-        Document::new(source, file, &self.catalog).preview()
+        self.document(source, file).preview()
     }
 
     /// See [`apply`].
-    pub fn apply(&self, source: &str, command: &Command) -> Result<String, EditError> {
-        self.apply_batch(source, std::slice::from_ref(command))
+    pub fn apply(&self, source: &str, file: &str, command: &Command) -> Result<String, EditError> {
+        self.apply_batch(source, file, std::slice::from_ref(command))
             .map(|(source, _)| source)
     }
 
@@ -83,9 +90,10 @@ impl Engine {
     pub fn apply_batch(
         &self,
         source: &str,
+        file: &str,
         commands: &[Command],
     ) -> Result<(String, Vec<NodeRemap>), EditError> {
-        let mut document = Document::with_width(source, "", &self.catalog, self.width);
+        let mut document = self.document(source, file);
         let mut steps = Vec::new();
         flatten(commands, &document.model.revision, &mut steps)?;
         document.check_syntax()?;
@@ -136,7 +144,7 @@ pub fn preview(source: &str, file: &str) -> String {
 
 /// Applies one command, which may be a batch.
 pub fn apply(source: &str, command: &Command) -> Result<String, EditError> {
-    DEFAULT.apply(source, command)
+    DEFAULT.apply(source, "", command)
 }
 
 /// Applies commands in order, or none of them.
@@ -148,5 +156,5 @@ pub fn apply_batch(
     source: &str,
     commands: &[Command],
 ) -> Result<(String, Vec<NodeRemap>), EditError> {
-    DEFAULT.apply_batch(source, commands)
+    DEFAULT.apply_batch(source, "", commands)
 }

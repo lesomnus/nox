@@ -26,7 +26,7 @@ describe("component search", () => {
   });
   it("reaches every component by its name", () => {
     for (const name of componentNames) {
-      expect(items.some((item) => item.name === name)).toBe(true);
+      expect(items().some((item) => item.name === name)).toBe(true);
       expect(search(name).some((item) => item.name === name)).toBe(true);
     }
   });

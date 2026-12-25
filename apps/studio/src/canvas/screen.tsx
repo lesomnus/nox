@@ -83,7 +83,17 @@ export function Artboard() {
   const passing = useStudio((s) => s.passing);
   const opened = useStudio((s) => s.opened);
   const starts = frameStarts(frames);
-  useLayoutEffect(draw, [edit, model, frames, frame, mode, passing, opened]);
+  const props = useStudio((s) => s.previewProps);
+  useLayoutEffect(draw, [
+    edit,
+    model,
+    frames,
+    frame,
+    mode,
+    passing,
+    opened,
+    props,
+  ]);
   useLayoutEffect(adoptActive, [frame]);
   useLayoutEffect(() => {
     if (mode === "design" && !passing) leaveScreen();

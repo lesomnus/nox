@@ -15,7 +15,7 @@ import {
 } from "../state/store";
 import type { Look } from "../frame/protocol";
 import { nodeOf, rectOf, right } from "./dom";
-import { textNode } from "./pick";
+import { rectOfText, textNode } from "./pick";
 
 type Place = { rect: Rect; padding: Look["padding"]; style: Look["text"] } & {
   /** How wide the text can get before it wraps. */
@@ -24,10 +24,11 @@ type Place = { rect: Rect; padding: Look["padding"]; style: Look["text"] } & {
 function placeOf({ id, instance, field, value }: TextEdit): Place | undefined {
   const owner = id ? nodeOf(id, instance) : undefined;
   // The text can be deeper inside, next to an icon for example.
-  const node =
-    owner && field !== "content" ? (textNode(owner, value) ?? owner) : owner;
+  const node = owner && ((value && textNode(owner, value)) || owner);
   if (!node) return;
-  const rect = rectOf(node);
+  // Next to other text or elements it is only a part of what the element shows.
+  const part = !!node.spots.length;
+  const rect = part ? rectOfText(node, value) : rectOf(node);
   const { parent } = node;
   const around = parent && rectOf(parent);
   const room = around
@@ -36,7 +37,9 @@ function placeOf({ id, instance, field, value }: TextEdit): Place | undefined {
       parent.look.border.right -
       rect.x
     : rect.width;
-  const { padding, text: style } = node.look;
+  const { text: style } = node.look;
+  const none = { left: 0, right: 0, top: 0, bottom: 0 };
+  const padding = part ? none : node.look.padding;
   return { rect, padding, style, room: Math.max(room, rect.width) };
 }
 /** Where the last editor was, for one that comes back after its layer is gone. */
@@ -139,7 +142,7 @@ export function TextEditor({ edit }: { edit: TextEdit }) {
         data-lost={edit.lost}
         aria-label={`Edit ${name ?? "removed"} text`}
         defaultValue={first}
-        maxLength={512}
+        maxLength={10_000}
         rows={1}
         style={{
           left,

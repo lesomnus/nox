@@ -53,6 +53,12 @@ pub struct Parsed {
     pub imports: Vec<Import>,
     /// The local names of default imports and their modules.
     pub defaults: Vec<(String, String)>,
+    /// Where a new import goes, and how the one in front of it is written.
+    pub import_place: ImportPlace,
+    /// The local name, the module and the exported name of every value import.
+    pub bindings: Vec<(String, String, String)>,
+    /// The modules of all imports.
+    pub modules: Vec<String>,
     pub declarations: Vec<Declaration>,
     pub references: Vec<Reference>,
     /// Every name that is bound or read, including types.
@@ -232,6 +238,8 @@ impl Element {
 pub enum Tag {
     Name(String),
     Member(String, String),
+    /// An element of HTML.
+    Html(String),
     Other,
 }
 
@@ -317,6 +325,14 @@ pub fn parse(source: &str) -> Parsed {
             imports: result.program.body.iter().filter_map(import).collect(),
             defaults: (result.program.body.iter())
                 .filter_map(default_import)
+                .collect(),
+            import_place: import_place(source, &result.program),
+            bindings: result.program.body.iter().flat_map(bindings).collect(),
+            modules: (result.program.body.iter())
+                .filter_map(|statement| match statement {
+                    Statement::ImportDeclaration(it) => it.source.value.as_str().map(Into::into),
+                    _ => None,
+                })
                 .collect(),
             types: result
                 .program
@@ -456,6 +472,51 @@ fn branch(expression: &Expression) -> (Range, Branch) {
 }
 
 /// The local name of a default import and its module.
+/// Adds an import after the last one, or in front of everything but directives.
+#[derive(Debug, Default)]
+pub struct ImportPlace {
+    pub at: usize,
+    /// The quote and the end of the import in front of it.
+    pub after: Option<(char, &'static str)>,
+}
+
+fn import_place(source: &str, program: &Program) -> ImportPlace {
+    let last = program.body.iter().rev().find_map(|it| match it {
+        Statement::ImportDeclaration(it) => Some(it),
+        _ => None,
+    });
+    let Some(last) = last else {
+        let directive = program.directives.last();
+        return ImportPlace {
+            at: directive.map_or(0, |d| d.span.end as usize),
+            after: None,
+        };
+    };
+    let quoted = &source[last.source.span.start as usize..];
+    let at = last.span.end as usize;
+    ImportPlace {
+        at,
+        after: Some((
+            if quoted.starts_with('\'') { '\'' } else { '"' },
+            if source[..at].ends_with(';') { ";" } else { "" },
+        )),
+    }
+}
+
+fn bindings(statement: &Statement) -> Vec<(String, String, String)> {
+    let Some(import) = import(statement) else {
+        return Vec::new();
+    };
+    let module = &import.module;
+    let default = default_import(statement).map(|(local, _)| (local, "default".into()));
+    let namespace = import.namespace.map(|local| (local, "*".into()));
+    let names = import.names.into_iter().filter(|n| !n.is_type);
+    (default.into_iter().chain(namespace))
+        .chain(names.map(|n| (n.local, n.imported)))
+        .map(|(local, name)| (local, module.clone(), name))
+        .collect()
+}
+
 fn default_import(statement: &Statement) -> Option<(String, String)> {
     let Statement::ImportDeclaration(import) = statement else {
         return None;
@@ -1163,6 +1224,7 @@ impl<'a> Visit<'a> for Reader {
                 }
                 _ => Tag::Other,
             },
+            JSXElementName::Identifier(id) => Tag::Html(id.name.to_string()),
             _ => Tag::Other,
         };
         let name = opening.name.span();

@@ -251,6 +251,57 @@ describe("MCP adapter", options, () => {
     );
   });
 
+  it("edits parts of a property, lists and shared elements", async () => {
+    const source = `import { Grid, Stack, Text } from "@lesomnus/nox";
+export function ProfileCard() {
+  return (
+    <Stack below={{ width: 480, gap: 4 }}>
+      <Grid columns={["1fr", 80, 90]} />
+      {["a", "b"].map((name) => (
+        <Text key={name}>Row</Text>
+      ))}
+      <p style={{ padding: 4 }}>Plain</p>
+    </Stack>
+  );
+}
+`;
+    const human = await start({ "profile.tsx": source });
+    const { use } = await agent();
+    const { task } = await delegate(human, {}, "Tidy the rows");
+    const path = "profile.tsx";
+    const { revision } = await use("studio_read", { path });
+    const edit = (commands: unknown[]) =>
+      use("studio_edit", { path, revision, commands });
+    const text = { type: "set", id: "n2", name: "content", value: "Line" };
+    expect((await edit([text])).error).toBeDefined();
+    const edited = await edit([
+      { type: "set", id: "n0", name: "below", path: [0, "gap"], value: 8 },
+      {
+        type: "list",
+        id: "n0",
+        name: "below",
+        op: "insert",
+        value: { width: 320, direction: "row" },
+      },
+      { type: "list", id: "n1", name: "columns", op: "remove", index: 2 },
+      { ...text, scope: "template" },
+      { type: "set", id: "h0", name: "style", path: ["margin"], value: 2 },
+    ]);
+    expect(edited.error).toBeUndefined();
+    await use("studio_commit");
+    await vi.waitFor(() =>
+      expect(current(human, task.id).state).toBe("submitted"),
+    );
+    const { seq } = await commitTask(human, current(human, task.id));
+    await human.reached(seq);
+    const now = workspace.read(path).replace(/\s+/g, " ");
+    expect(now).toContain("{ width: 480, gap: 8 }");
+    expect(now).toContain('{ width: 320, direction: "row" }');
+    expect(now).toContain('columns={["1fr", 80]}');
+    expect(now).toContain("<Text key={name}>Line</Text>");
+    expect(now).toContain("style={{ padding: 4, margin: 2 }}");
+  });
+
   it("adds a follow button in one task, which one undo takes back", async () => {
     const human = await start();
     const { use } = await agent();

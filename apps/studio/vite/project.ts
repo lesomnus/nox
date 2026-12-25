@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, globSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -11,9 +11,9 @@ import {
   type PluginOption,
   type UserConfig,
 } from "vite";
-import { componentNames } from "../../../tooling/catalog";
 import type { StudioConfig } from "../package/index.mjs";
 import type { ExecutionPolicy } from "../src/client/protocol";
+import { checkNox, readApp } from "./app";
 import { base, packageRoot, studioRoot } from "./config";
 import { noxStudio } from "./index";
 import { findScreens } from "./screens";
@@ -97,36 +97,24 @@ async function react(root: string, app: UserConfig) {
   }
 }
 
-/**
- * Studio offers what the catalog lists, and is built from it. An app with another version of Nox
- * would get a page that does not load, or a screen that breaks with the first insert.
- */
-async function checkNox(root: string) {
-  const from = createRequire(join(root, "package.json"));
-  const entry = from.resolve
-    .paths("@lesomnus/nox")
-    ?.map((directory) => join(directory, "@lesomnus/nox/dist/index.js"))
-    .find(existsSync);
-  if (!entry)
-    throw new Error(
-      `${root} has no built @lesomnus/nox. Install the version that Studio was made with.`,
-    );
-  const code = await readFile(entry, "utf8");
-  const names = new Set(
-    [...code.matchAll(/\bexport\s*\{([^}]*)\}/g)].flatMap(([, list]) =>
-      list.split(",").map((name) =>
-        name
-          .trim()
-          .split(/\s+as\s+/)
-          .pop(),
-      ),
-    ),
+/** What the page of Studio itself takes from Nox. */
+async function uiNames() {
+  const files = globSync("src/**/*.tsx", { cwd: studioRoot });
+  const names = await Promise.all(
+    files.map(async (file) => {
+      const code = await readFile(join(studioRoot, file), "utf8");
+      const imports = code.matchAll(
+        /^import \{([^}]*)\} from "@lesomnus\/nox";/gm,
+      );
+      return [...imports].flatMap(([, list]) =>
+        list
+          .split(",")
+          .map((name) => name.trim().split(/\s+as\s+/)[0])
+          .filter((name) => name && !name.startsWith("type ")),
+      );
+    }),
   );
-  const missing = componentNames.filter((name) => !names.has(name));
-  if (missing.length)
-    throw new Error(
-      `This Studio needs a newer @lesomnus/nox than ${dirname(dirname(entry))}, which lacks ${missing.join(", ")}. Install the version that Studio was made with.`,
-    );
+  return new Set(names.flat());
 }
 
 /** What a project says about itself, and where it is. */
@@ -162,7 +150,7 @@ export async function projectConfig(
     return path;
   };
 
-  await checkNox(root);
+  const nox = await checkNox(root, await uiNames());
   const patterns = [config.screens ?? "**/*.tsx"].flat();
   const first =
     (options.screen && resolve(options.directory, options.screen)) ??
@@ -189,6 +177,20 @@ export async function projectConfig(
   }
   const setup = config.setup && resolve(directory, config.setup);
   if (setup && !existsSync(setup)) throw new Error(`${setup} does not exist.`);
+  // Away from the cache of the app, whose own server may be running.
+  const cacheDir = join(root, "node_modules/.vite-nox-studio");
+  const about = await readApp({
+    root,
+    screen,
+    screens: [
+      ...new Set([relative(root, screen), ...findScreens(root, patterns)]),
+    ],
+    components: config.components,
+    viteAlias: app.resolve?.alias,
+    cache: cacheDir,
+    nox,
+  });
+  for (const notice of about.notices) console.warn(notice);
   const port = options.port ?? config.port;
   if (port !== undefined && !(Number.isInteger(port) && port >= 0))
     throw new Error("The port has to be a number.");
@@ -197,8 +199,7 @@ export async function projectConfig(
     mergeConfig<InlineConfig, InlineConfig>(partsOf(app, appDirectory), base),
     {
       configFile: false,
-      // Away from the cache of the app, whose own server may be running.
-      cacheDir: join(root, "node_modules/.vite-nox-studio"),
+      cacheDir,
       server: {
         ...(port !== undefined && { port }),
         fs: {
@@ -223,6 +224,8 @@ export async function projectConfig(
           screens: patterns,
           setup,
           stateDir,
+          app: about,
+          cacheDir,
           executionPolicy: (process.env.NOX_STUDIO_EXECUTION_POLICY ||
             undefined) as ExecutionPolicy | undefined,
         }),
