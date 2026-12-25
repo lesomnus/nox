@@ -13,7 +13,7 @@ import {
   pasteFromMenu,
   writeClipboard,
 } from "./clipboard";
-import { canBecome, componentOf, fits, kindsFor, refusal } from "./nesting";
+import { canBecome, componentOf, kindsFor, refusal } from "./nesting";
 import {
   consented,
   duplicateLayers,
@@ -23,6 +23,7 @@ import {
   isRemovable,
   potentialLayers,
   layerById,
+  nameOfLayer,
   notify,
   removeLayers,
   retagLayers,
@@ -30,9 +31,11 @@ import {
   startRename,
   toggleOpened,
   unwrapLayer,
+  whyFixed,
   wrapLayers,
   type StudioState,
 } from "./store";
+import { tableActions } from "./table";
 import { childrenOf, outermost, parentOf } from "./tree";
 
 const mac =
@@ -93,20 +96,34 @@ export function renameSelected() {
   if (more.length) return notify("Select one layer to rename it.");
   startRename(layer.id, true);
 }
-/** Whether the children of a container can take its place. */
-export function canUnwrap(layer: Layer) {
+/** Why the children of a container cannot take its place, or undefined if they can. */
+export function whyWrapped(layer: Layer) {
   const layers = potentialLayers();
   const parent = parentOf(layers, layer.id);
   const children = childrenOf(layers, layer.id);
-  if (!layer.container || !children.length) return false;
-  if (children.some((c) => !isLoose(c))) return false;
-  return parent
-    ? isLoose(layer) && children.every((c) => fits(layers, parent, c.name))
-    : children.length === 1;
+  if (!layer.container || !children.length)
+    return "There is nothing in it that could take its place.";
+  const fixed = children.find((c) => !isLoose(c));
+  if (fixed) return whyFixed(fixed);
+  if (!parent)
+    return children.length === 1
+      ? undefined
+      : "A screen has one outermost layer, so this one stays while it holds several.";
+  const { prop } = layer;
+  if (prop === undefined && !isLoose(layer)) return whyFixed(layer);
+  // The property holds several layers only together.
+  if (prop !== undefined && layer.fragment && children.length > 1)
+    return `The ${prop} of ${nameOfLayer(parent)} holds one element, so several layers need this around them.`;
+  return children
+    .map((c) => refusal(layers, parent, c.name, prop))
+    .find(Boolean);
 }
 export function unwrapSelection() {
   const [layer, ...more] = possible();
-  if (layer && !more.length && canUnwrap(layer)) return unwrapLayer(layer.id);
+  if (!layer) return;
+  if (more.length) return notify("Select one container to unwrap it.");
+  const problem = whyWrapped(layer);
+  return problem ? notify(problem) : unwrapLayer(layer.id);
 }
 /** Show a dialog, drawer or menu open while designing, and bring it into view. */
 export function toggleShown(id: string) {
@@ -140,6 +157,7 @@ export function selectionActions(): ActionMenuGroup[] {
   const removable = !locked && targets.length > 0 && targets.every(isRemovable);
   const [layer] = targets;
   const single = targets.length === 1;
+  const table = single ? tableActions(layers, layer.id) : [];
   const movable = (by: 1 | -1) =>
     !locked && shiftCommands(layers, ids, by).length > 0;
   const wrap = (label: string, name?: string, shortcut?: string[]) => ({
@@ -215,12 +233,20 @@ export function selectionActions(): ActionMenuGroup[] {
         {
           label: "Unwrap",
           shortcut: [mod, "⌫"],
-          disabled: locked || !single || !canUnwrap(layer),
+          // One that has to stay says why.
+          disabled:
+            locked ||
+            !single ||
+            !layer.container ||
+            !childrenOf(layers, layer.id).length,
           run: () => void unwrapSelection(),
         },
         ...change,
       ],
     },
+    ...(single && !locked && table.length
+      ? [{ label: "Table", items: table }]
+      : []),
     {
       label: "",
       items: [

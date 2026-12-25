@@ -130,6 +130,7 @@ export function Finder({
               aria-label={item.label}
               aria-selected={i === index}
               aria-disabled={!!item.problem || undefined}
+              aria-description={item.problem}
               title={item.problem}
               data-group={
                 item.group !== found[i - 1]?.group ? item.group : undefined
@@ -139,7 +140,7 @@ export function Finder({
             >
               {item.icon}
               <span>{item.label}</span>
-              <small>{item.detail}</small>
+              <small>{item.problem ?? item.detail}</small>
             </li>
           ))}
           {!found.length && <li className="panel-empty">{empty}</li>}

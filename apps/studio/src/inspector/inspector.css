@@ -824,6 +824,12 @@
 .structure-value > .field {
   grid-template-columns: 44px minmax(0, 1fr);
 }
+.table-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  margin-inline: -6px;
+}
 .structure-add {
   display: inline-flex;
   align-items: center;

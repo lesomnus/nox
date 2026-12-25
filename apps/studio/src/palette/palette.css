@@ -126,7 +126,15 @@ dialog.quick[data-closing="true"]::backdrop {
   color: var(--ui-muted);
 }
 .quick [role="option"][aria-disabled="true"] {
+  height: auto;
+  min-height: 30px;
   color: var(--ui-muted);
+}
+/* The whole reason, on as many lines as it takes. */
+.quick [aria-disabled="true"] small {
+  padding: 4px 0;
+  white-space: normal;
+  text-align: right;
 }
 .quick-hint {
   margin: 8px 2px 0;

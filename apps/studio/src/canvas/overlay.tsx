@@ -2,7 +2,7 @@ import { memo, type CSSProperties, type PointerEvent } from "react";
 import type { Layer } from "../../../../tooling/catalog";
 import { useMarks, useMarksShown } from "../state/marks";
 import { colorOf, useOthers } from "../state/others";
-import { search } from "../palette/components";
+import { takesAny } from "../palette/components";
 import { fits, isInline } from "../state/nesting";
 import {
   current,
@@ -331,8 +331,7 @@ function InsertButtons({ layer }: { layer: Layer }) {
     ),
     24,
   );
-  if (!node || isInline(layer) || !layer.container) return null;
-  if (!search("").some(({ name }) => fits(layers, layer, name))) return null;
+  if (!node || !takesAny(layers, layer)) return null;
   const box = rectOf(node);
   if (node.empty) {
     const { left, top, width, height } = place(box);

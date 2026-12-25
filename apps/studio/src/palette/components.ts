@@ -1,5 +1,11 @@
-import { categories, palette } from "../../../../tooling/catalog";
+import {
+  categories,
+  insertable,
+  palette,
+  type Layer,
+} from "../../../../tooling/catalog";
 import { appInfo, appProject } from "../state/app";
+import { fits, isInline } from "../state/nesting";
 
 // Names a designer may look for that differ from the component name.
 const words: Record<string, string> = {
@@ -70,6 +76,33 @@ const words: Record<string, string> = {
   "nox.preset.text-field": "input textbox textfield textinput entry email",
   "nox.preset.text-area": "textarea multiline input notes message comment",
 };
+const tagWords: Record<string, string> = {
+  div: "box container block",
+  section: "region group",
+  article: "post card",
+  aside: "sidebar",
+  header: "top banner",
+  footer: "bottom",
+  main: "page content",
+  nav: "navigation menu",
+  p: "paragraph text",
+  span: "inline text",
+  a: "link anchor href",
+  ul: "bullet list unordered",
+  ol: "numbered list ordered",
+  li: "list item",
+  img: "image picture photo",
+  input: "text field",
+  br: "line break new line",
+  hr: "divider rule separator line",
+  tr: "table row",
+  th: "table header cell column",
+  td: "table cell",
+  thead: "table header",
+  tbody: "table body rows",
+  tfoot: "table footer",
+  caption: "table title",
+};
 export type Item = {
   /** What an `insert` command calls it. */
   name: string;
@@ -94,6 +127,17 @@ const catalogItems = () =>
         words: `${plain ? "" : item.component} ${words[plain ? item.component : item.id] ?? ""}`,
       };
     });
+/** The plain elements of HTML. */
+const htmlItems = () =>
+  insertable.map(
+    (tag): Item => ({
+      name: tag,
+      label: `<${tag}>`,
+      component: tag,
+      category: "HTML",
+      words: `${/^h\d$/.test(tag) ? "heading title" : (tagWords[tag] ?? "")} element tag`,
+    }),
+  );
 /** What can be inserted comes first in each group. */
 const appItems = () =>
   appProject()
@@ -122,13 +166,30 @@ let known: { app: unknown; items: Item[] } | undefined;
 /** Everything that can be inserted, what belongs to the app first. Presets have their id as name. */
 export const items = () => {
   if (known?.app !== appInfo())
-    known = { app: appInfo(), items: [...appItems(), ...catalogItems()] };
+    known = {
+      app: appInfo(),
+      items: [...appItems(), ...catalogItems(), ...htmlItems()],
+    };
   return known.items;
 };
-/** What the query names, best first: by the start of a name, by another word for it, by a mention. */
-export const search = (query: string) => {
-  const parts = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (!parts.length) return items();
+/** Whether a layer takes something new, so that the canvas and the dialogs offer to add to it. */
+export const takesAny = (layers: readonly Layer[], layer: Layer) =>
+  !!layer.container &&
+  !isInline(layer) &&
+  items().some(({ name, problem }) => !problem && fits(layers, layer, name));
+
+const plain = (text: string) => text.toLowerCase().replace(/[\s<>/]/g, "");
+export const search = (query: string) => ranked(query).map(({ item }) => item);
+/**
+ * What the query names, best first: by its whole name, by the start of a name, by another word for
+ * it, by a mention.
+ */
+export const ranked = (query: string): { item: Item; rank: number }[] => {
+  const parts = query
+    .toLowerCase()
+    .split(/[\s<>/]+/)
+    .filter(Boolean);
+  if (!parts.length) return items().map((item) => ({ item, rank: 0 }));
   const all = parts.join(" ");
   return items()
     .flatMap((item) => {
@@ -137,13 +198,21 @@ export const search = (query: string) => {
       // "TextField" and "text field" are the same to whoever types them.
       const text = `${names} ${item.category} ${label.replaceAll(" ", "")}`;
       if (!parts.every((part) => text.toLowerCase().includes(part))) return [];
-      const rank = label.startsWith(all)
-        ? 0
-        : names.split(/\s+/).includes(all)
+      // An arrangement is not what its component is called.
+      const isExact =
+        plain(label) === plain(all) ||
+        (!item.name.startsWith("nox.preset.") &&
+          plain(item.component) === plain(all));
+      const rank = isExact
+        ? item.category === "HTML"
           ? 1
-          : 2;
+          : 0
+        : label.startsWith(all)
+          ? 2
+          : names.split(/\s+/).includes(all)
+            ? 3
+            : 4;
       return [{ item, rank }];
     })
-    .sort((a, b) => a.rank - b.rank)
-    .map(({ item }) => item);
+    .sort((a, b) => a.rank - b.rank);
 };
