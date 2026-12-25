@@ -93,7 +93,8 @@ const catalogItems = () =>
 /** What can be inserted comes first in each group. */
 const appItems = () =>
   appProject()
-    .components.toSorted((a, b) => Number(!!a.problem) - Number(!!b.problem))
+    .components.slice()
+    .sort((a, b) => Number(!!a.problem) - Number(!!b.problem))
     .flatMap((c): Item[] => {
       if (c.hidden) return [];
       const item = {
