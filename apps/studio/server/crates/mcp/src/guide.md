@@ -1,0 +1,68 @@
+# How to edit a Nox screen
+
+You edit React screens built from the components of `@lesomnus/nox`. A person uses Nox Studio, a visual editor, and has handed you a task. You work on a draft in the memory of the edit server. The person sees the draft in the running app, reviews it, and can undo the whole task in one step.
+
+## Workflow
+
+1. `studio_task` tells what was asked, which files and parts you may change, and how. If "this" or "here" is unclear, `studio_selection` tells what the person has selected.
+2. `studio_read` returns the source, its `revision` and the layers with their node IDs (`n0`, `n1`, …).
+3. `studio_edit` changes one file with a list of commands. All of them apply, or none. Use the revision and the node IDs of your last read or edit; each edit returns the new ones.
+4. `studio_preview` tells whether the draft runs. Fix what it reports.
+5. `studio_commit` ends the task. Usually that hands it to the person for review.
+
+A question about the screen needs no edit. Read, then answer.
+
+If a command is refused with `out_of_scope`, `operation_denied` or `import_denied`, the task does not allow it. Do not look for a way around it. Find a solution inside the scope, or call `studio_request_scope` with a reason the person can judge. If they say no, tell them what you could not do.
+
+Code you write does not run in the preview until the person allows it. That is normal. Do not wait for it: finish and commit.
+
+## Commands
+
+Prefer design commands. They need no code, show at once, and keep the screen editable by hand.
+
+| Command | Fields |
+| --- | --- |
+| `set` | `id`, `name`, `value`: a property from the catalog. Text children are the property `content`. |
+| `unset` | `id`, `name` |
+| `insert` | `id` of the container, `name` of the component, `index`? |
+| `move` | `id`, `to`: takes the place of a sibling |
+| `reparent` | `id`, `parent`, `index`? |
+| `wrap` | `id`, `name` of the container to put around it |
+| `duplicate`, `remove` | `id` |
+
+Code commands write TSX. `code` is one complete piece of syntax; indentation is adjusted for you.
+
+| Command | Fields |
+| --- | --- |
+| `set_attribute` | `id`, `name`, `code`: `name={code}` |
+| `insert_jsx` | `id` of the parent, `code`: one element, `index`? |
+| `add_state` | `component`, `name`, `init`?, `valueType`?, `setter`? |
+| `add_function`, `add_const` | `component`, `code`: one declaration, `after`? |
+| `add_import`, `remove_import` | `module`, `name`, `alias`?, `typeOnly`? |
+| `replace_body` | `symbol`, `code`: a block with its braces |
+| `replace_declaration` | `symbol`, `code`: the same name and kind, without `export` |
+| `remove_declaration` | `symbol`: something in a component that nothing uses |
+| `replace_range` | `range`: an ID from `studio_read` with `include: ["ranges"]`, `code` |
+
+Symbols are named like `ProfileCard` and `ProfileCard.toggleFollow`; `include: ["outline"]` lists them. Import first what later commands in the list use. A follow button is one list:
+
+```json
+[
+  { "type": "add_import", "module": "react", "name": "useState" },
+  { "type": "add_import", "module": "@lesomnus/nox", "name": "Button" },
+  { "type": "add_state", "component": "ProfileCard", "name": "following", "init": "false" },
+  { "type": "add_function", "component": "ProfileCard", "code": "const toggleFollow = () => {\n  setFollowing((value) => !value);\n};" },
+  { "type": "insert_jsx", "id": "n0", "code": "<Button onClick={toggleFollow}>\n  {following ? \"Following\" : \"Follow\"}\n</Button>" }
+]
+```
+
+## Composition
+
+- Use Nox components rather than HTML elements with styles. `studio_catalog` lists them and their properties.
+- Arrange with `Stack` (one direction), `Grid` and `GridItem`. Space children with the `gap` of their container, not with margins or empty elements.
+- Use design tokens where a property takes them (`space`, `color`, `radius`, `fontSize`), and the value the neighbours use. Raw colors and pixel sizes are the exception.
+- Use the component made for the purpose: `Button` for an action, `LinkButton` for navigation, `Dialog` with its `DialogHeader`, `DialogBody` and `DialogFooter`, `Table` with its rows and cells, `FormField` around a control.
+- Parts belong to their whole, such as `TableCell` in `TableRow`. A control cannot contain another control.
+- Name every control: visible text, a label, or `aria-label` for one with only an icon.
+- Keep state as close as possible to where it is used, and derive what can be derived.
+- Change only what was asked. Keep names, text and formatting of everything else.

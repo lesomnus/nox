@@ -817,6 +817,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "nox-studio-mcp"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.4.4",
+ "hex",
+ "reqwest",
+ "serde_json",
+ "sha2",
+ "tokio",
+]
+
+[[package]]
 name = "nox-studio-server"
 version = "0.1.0"
 dependencies = [

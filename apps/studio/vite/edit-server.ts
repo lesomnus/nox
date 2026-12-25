@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import type { ExecutionPolicy } from "../src/client/protocol";
@@ -52,6 +52,7 @@ export async function buildEditServer(log: Log): Promise<string> {
         "--locked",
         "--quiet",
         "--package=nox-studio-server",
+        "--package=nox-studio-mcp",
         "--message-format=json-render-diagnostics",
         "--manifest-path",
         manifest,
@@ -82,6 +83,20 @@ export async function buildEditServer(log: Log): Promise<string> {
   }
 }
 
+/** The MCP adapter for AI agents, which is built together with the server. */
+export async function mcpAdapter(server: Promise<string> | string) {
+  const name =
+    process.platform === "win32" ? "nox-studio-mcp.exe" : "nox-studio-mcp";
+  const path = resolve(
+    process.env.NOX_STUDIO_MCP ?? join(dirname(await server), name),
+  );
+  if (!existsSync(path))
+    throw new Error(
+      `The MCP adapter is missing at ${path}. Set NOX_STUDIO_MCP to a built nox-studio-mcp.`,
+    );
+  return path;
+}
+
 export type EditServerOptions = {
   root: string;
   /** Default: `.nox-studio` in the root. */
@@ -102,7 +117,7 @@ export class EditServer {
   private restarted = 0;
 
   private constructor(
-    private program: string,
+    readonly program: string,
     private options: EditServerOptions,
   ) {}
 
