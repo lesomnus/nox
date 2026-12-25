@@ -1,311 +1,84 @@
 s0 box-sizing: border-box; margin-top: 134px; margin-right: 202px; margin-bottom: 134px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
 s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
 s2 box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden; flex-grow: 1; flex-basis: 0%
-s3 font-family: "Geist Variable", system-ui, sans-serif
-s4 position: relative; background-color: rgb(20, 20, 20); color: rgb(237, 237, 237); font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", HelveticaNeue-Light, system-ui, Ubuntu, "Droid Sans", sans-serif; font-size: 14px; line-height: 19.6px
-s5 position: relative; color: rgb(237, 237, 237); font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", HelveticaNeue-Light, system-ui, Ubuntu, "Droid Sans", sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden
-s6 display: block; position: absolute; box-sizing: content-box; z-index: -10; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; background-color: rgba(0, 0, 0, 0); color: rgba(0, 0, 0, 0); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace, Consolas, "Courier New", monospace; font-size: 12px; line-height: 1px; text-wrap: nowrap; overflow-wrap: normal; overflow-x: hidden; overflow-y: hidden
-s7 position: absolute; background-color: rgb(20, 20, 20); color: rgb(104, 104, 104); font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", HelveticaNeue-Light, system-ui, Ubuntu, "Droid Sans", sans-serif; font-size: 14px; line-height: 19.6px
-s8 position: absolute; background-color: rgb(20, 20, 20); color: rgb(237, 237, 237); font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", HelveticaNeue-Light, system-ui, Ubuntu, "Droid Sans", sans-serif; font-size: 14px; line-height: 19.6px
-s9 position: absolute; color: rgb(237, 237, 237); font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", HelveticaNeue-Light, system-ui, Ubuntu, "Droid Sans", sans-serif; font-size: 14px; line-height: 19.6px
-s10 position: absolute; color: rgb(237, 237, 237); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace, Consolas, "Courier New", monospace; font-size: 12px; line-height: 16px
-s11 position: absolute; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace, Consolas, "Courier New", monospace; font-size: 12px; line-height: 16px
-s12 position: absolute; box-sizing: border-box; cursor: default; color: rgb(189, 189, 189); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace, Consolas, "Courier New", monospace; font-size: 12px; font-variant-numeric: tabular-nums; line-height: 16px; text-align: right
-s13 position: absolute; box-sizing: border-box; cursor: default; color: rgb(104, 104, 104); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace, Consolas, "Courier New", monospace; font-size: 12px; font-variant-numeric: tabular-nums; line-height: 16px; text-align: right
-s14 display: flex; position: absolute; opacity: 0; cursor: pointer; margin-left: 2px; color: rgb(197, 197, 197); font-family: codicon; font-size: 16.8px; line-height: 16.8px; text-align: center; align-items: center; justify-content: center
-s15 position: absolute; color: rgb(237, 237, 237); font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", HelveticaNeue-Light, system-ui, Ubuntu, "Droid Sans", sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden
-s16 position: absolute; background-color: rgb(20, 20, 20); color: rgb(237, 237, 237); font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", HelveticaNeue-Light, system-ui, Ubuntu, "Droid Sans", sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden
-s17 position: absolute; box-sizing: border-box; box-shadow: rgba(227, 228, 226, 0.16) 1px 0px 0px 0px inset; color: rgb(237, 237, 237); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace, Consolas, "Courier New", monospace; font-size: 12px; line-height: 16px
-s18 color: rgb(237, 237, 237); font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", HelveticaNeue-Light, system-ui, Ubuntu, "Droid Sans", sans-serif; font-size: 14px; line-height: 19.6px
-s19 position: absolute; cursor: text; color: rgb(237, 237, 237); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace, Consolas, "Courier New", monospace; font-size: 12px; line-height: 16px; text-wrap: nowrap
-s20 position: absolute; box-sizing: border-box; cursor: text; color: rgb(237, 237, 237); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace, Consolas, "Courier New", monospace; font-size: 12px; line-height: 16px; text-wrap: nowrap
-s21 display: block; position: absolute; cursor: text; color: rgb(237, 237, 237); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace, Consolas, "Courier New", monospace; font-size: 12px; line-height: 16px; text-wrap: nowrap
-s22 cursor: text; color: rgb(152, 127, 168); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace, Consolas, "Courier New", monospace; font-size: 12px; line-height: 16px; text-wrap: nowrap
-s23 cursor: text; color: rgb(237, 237, 237); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace, Consolas, "Courier New", monospace; font-size: 12px; line-height: 16px; text-wrap: nowrap
-s24 cursor: text; color: rgb(131, 156, 123); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace, Consolas, "Courier New", monospace; font-size: 12px; line-height: 16px; text-wrap: nowrap
-s25 cursor: text; color: rgb(119, 151, 172); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace, Consolas, "Courier New", monospace; font-size: 12px; line-height: 16px; text-wrap: nowrap
-s26 cursor: text; color: rgb(255, 215, 0); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace, Consolas, "Courier New", monospace; font-size: 12px; line-height: 16px; text-wrap: nowrap
-s27 cursor: text; color: rgb(173, 141, 107); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace, Consolas, "Courier New", monospace; font-size: 12px; line-height: 16px; text-wrap: nowrap
-s28 position: absolute; box-sizing: border-box; visibility: hidden; cursor: text; background-color: rgb(237, 237, 237); color: rgb(18, 18, 18); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace, Consolas, "Courier New", monospace; font-size: 12px; line-height: 16px; overflow-x: hidden; overflow-y: hidden
-s29 position: absolute; opacity: 0; pointer-events: none; color: rgb(237, 237, 237); font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", HelveticaNeue-Light, system-ui, Ubuntu, "Droid Sans", sans-serif; font-size: 14px; line-height: 19.6px
-s30 position: absolute; pointer-events: none; background-color: rgba(121, 121, 121, 0.4); color: rgb(237, 237, 237); font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", HelveticaNeue-Light, system-ui, Ubuntu, "Droid Sans", sans-serif; font-size: 14px; line-height: 19.6px
-s31 position: absolute; z-index: 5; color: rgb(237, 237, 237); font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", HelveticaNeue-Light, system-ui, Ubuntu, "Droid Sans", sans-serif; font-size: 14px; line-height: 19.6px
-s32 display: block; position: absolute; color: rgb(237, 237, 237); font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", HelveticaNeue-Light, system-ui, Ubuntu, "Droid Sans", sans-serif; font-size: 14px; line-height: 19.6px
-s33 position: absolute; opacity: 0; color: rgb(237, 237, 237); font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", HelveticaNeue-Light, system-ui, Ubuntu, "Droid Sans", sans-serif; font-size: 14px; line-height: 19.6px
-s34 position: absolute; background-color: rgba(121, 121, 121, 0.2); color: rgb(237, 237, 237); font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", HelveticaNeue-Light, system-ui, Ubuntu, "Droid Sans", sans-serif; font-size: 14px; line-height: 19.6px
-s35 position: absolute; pointer-events: none; color: rgb(237, 237, 237); font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", HelveticaNeue-Light, system-ui, Ubuntu, "Droid Sans", sans-serif; font-size: 14px; line-height: 19.6px
-s36 position: absolute; margin-top: -1px; margin-right: -1px; margin-bottom: -1px; margin-left: -1px; clip-path: inset(50%); font-family: "Geist Variable", system-ui, sans-serif; overflow-x: hidden; overflow-y: hidden
-s37 cursor: text; color: rgb(126, 143, 175); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace, Consolas, "Courier New", monospace; font-size: 12px; line-height: 16px; text-wrap: nowrap
-s38 cursor: text; color: rgb(113, 160, 171); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace, Consolas, "Courier New", monospace; font-size: 12px; line-height: 16px; text-wrap: nowrap
-s39 cursor: text; color: rgb(123, 157, 145); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace, Consolas, "Courier New", monospace; font-size: 12px; line-height: 16px; text-wrap: nowrap
-s40 cursor: text; color: rgb(218, 112, 214); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace, Consolas, "Courier New", monospace; font-size: 12px; line-height: 16px; text-wrap: nowrap
-s41 cursor: text; color: rgb(161, 139, 124); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace, Consolas, "Courier New", monospace; font-size: 12px; line-height: 16px; text-wrap: nowrap
+s3 position: relative; background-color: rgb(20, 20, 20); color: rgb(237, 237, 237); font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", HelveticaNeue-Light, system-ui, Ubuntu, "Droid Sans", sans-serif; font-size: 14px; line-height: 19.6px
+s4 font-family: "Geist Variable", system-ui, sans-serif
+s5 position: absolute; margin-top: -1px; margin-right: -1px; margin-bottom: -1px; margin-left: -1px; clip-path: inset(50%); font-family: "Geist Variable", system-ui, sans-serif; overflow-x: hidden; overflow-y: hidden
 
 # editor-sourceeditor--file-preview
 div 202 134 572 452 s0
   div 218 150 540 420 s1
     div 218 150 540 420 s1
       div 218 150 540 420 s2
-div 976 360 0 0 s3
+        div 218 150 540 420 s3
+div 976 360 0 0 s4
+div -15985 -1 1 1 s5
+  div -15985 -1 1 0 s4
+  div -15985 -1 1 0 s4
+  div -15985 -1 1 0 s4
+  div -15985 -1 1 0 s4
 
 # editor-sourceeditor--auto-python
 div 202 134 572 452 s0
   div 218 150 540 420 s1
     div 218 150 540 420 s1
       div 218 150 540 420 s2
-div 976 360 0 0 s3
+        div 218 150 540 420 s3
+div 976 360 0 0 s4
+div -15985 -1 1 1 s5
+  div -15985 -1 1 0 s4
+  div -15985 -1 1 0 s4
+  div -15985 -1 1 0 s4
+  div -15985 -1 1 0 s4
 
 # editor-sourceeditor--auto-dockerfile
 div 202 134 572 452 s0
   div 218 150 540 420 s1
     div 218 150 540 420 s1
       div 218 150 540 420 s2
-div 976 360 0 0 s3
+        div 218 150 540 420 s3
+div 976 360 0 0 s4
+div -15985 -1 1 1 s5
+  div -15985 -1 1 0 s4
+  div -15985 -1 1 0 s4
+  div -15985 -1 1 0 s4
+  div -15985 -1 1 0 s4
 
 # editor-sourceeditor--auto-protobuf
 div 202 134 572 452 s0
   div 218 150 540 420 s1
     div 218 150 540 420 s1
       div 218 150 540 420 s2
-        div 218 150 540 420 s4
-          div 218 150 540 420 s5
-            textarea 280 158 1 1 s6
-            div 218 150 0 0 s7
-            div 218 150 62 420 s8
-              div 218 150 0 420 s9
-              div 218 150 0 0 s9
-              div 218 150 62 420 s10
-                div 218 158 62 16 s10
-                  div 218 158 62 16 s11
-                  div 218 158 36 16 s12
-                div 218 174 62 16 s10
-                  div 218 174 36 16 s13
-                div 218 190 62 16 s10
-                  div 256 190 26 16 s14
-                  div 218 190 36 16 s13
-                div 218 206 62 16 s10
-                  div 218 206 36 16 s13
-                div 218 222 62 16 s10
-                  div 218 222 36 16 s13
-                div 218 238 62 16 s10
-                  div 218 238 36 16 s13
-              div 218 150 0 0 s9
-            div 280 150 478 420 s15
-              div 280 150 16777216 16777216 s16
-                div 280 150 478 0 s10
-                  div 280 158 478 16 s10
-                  div 280 174 478 16 s10
-                  div 280 190 478 16 s10
-                  div 280 206 478 16 s10
-                    div 280 206 7.2 16 s17
-                  div 280 222 478 16 s10
-                  div 280 238 478 16 s10
-                div 280 150 16777216 0 s18
-                div 280 150 0 0 s9
-                div 280 150 478 420 s19
-                  div 280 158 478 16 s20
-                    span 280 158 126 16 s21
-                      span 280 158 42 16 s22
-                      span 322 158 21 16 s23
-                      span 343 158 56 16 s24
-                      span 399 158 7 16 s23
-                  div 280 174 478 16 s20
-                    span 280 174 112 16 s21
-                      span 280 174 49 16 s22
-                      span 329 174 7 16 s23
-                      span 336 174 49 16 s25
-                      span 385 174 7 16 s23
-                  div 280 190 478 16 s20
-                    span 280 190 126 16 s21
-                      span 280 190 49 16 s22
-                      span 329 190 7 16 s23
-                      span 336 190 56 16 s25
-                      span 392 190 7 16 s23
-                      span 399 190 7 16 s26
-                  div 280 206 478 16 s20
-                    span 280 206 126 16 s21
-                      span 280 206 14 16 s23
-                      span 294 206 42 16 s22
-                      span 336 206 7 16 s23
-                      span 343 206 28 16 s25
-                      span 371 206 21 16 s23
-                      span 392 206 7 16 s27
-                      span 399 206 7 16 s23
-                  div 280 222 478 16 s20
-                    span 280 222 7 16 s21
-                      span 280 222 7 16 s26
-                  div 280 238 478 16 s20
-                    span 280 238 0 16 s21
-                      span 280 238 0 0 s23
-                div 280 150 0 0 s9
-                div 280 150 0 0 s9
-                  div 280 158 2 16 s28
-              div 280 558 464 12 s29
-                div 280 558 464 12 s30
-              div 744 150 14 420 s29
-                div 744 150 14 420 s30
-            div 218 150 540 0 s18
-            div 218 150 540 0 s9
-            div 218 150 0 420 s31
-              div 218 150 0 420 s9
-              canvas 218 150 0 420 s32
-              canvas 218 150 0 420 s32
-              div 218 150 0 0 s33
-                div 218 150 0 0 s34
-            div 218 150 0 0 s35
-          div 218 570 540 0 s18
-          div 218 570 540 0 s18
-div 976 360 0 0 s3
-div -15985 -1 1 1 s36
-  div -15985 -1 1 0 s3
-  div -15985 -1 1 0 s3
-  div -15985 -1 1 0 s3
-  div -15985 -1 1 0 s3
+        div 218 150 540 420 s3
+div 976 360 0 0 s4
+div -15985 -1 1 1 s5
+  div -15985 -1 1 0 s4
+  div -15985 -1 1 0 s4
+  div -15985 -1 1 0 s4
+  div -15985 -1 1 0 s4
 
 # editor-sourceeditor--editable
 div 202 134 572 452 s0
   div 218 150 540 420 s1
     div 218 150 540 420 s1
       div 218 150 540 420 s2
-        div 218 150 540 420 s4
-          div 218 150 540 420 s5
-            textarea 280 158 1 1 s6
-            div 218 150 0 0 s7
-            div 218 150 62 420 s8
-              div 218 150 0 420 s9
-              div 218 150 0 0 s9
-              div 218 150 62 420 s10
-                div 218 158 62 16 s10
-                  div 218 158 62 16 s11
-                  div 256 158 26 16 s14
-                  div 218 158 36 16 s12
-                div 218 174 62 16 s10
-                  div 218 174 36 16 s13
-                div 218 190 62 16 s10
-                  div 218 190 36 16 s13
-                div 218 206 62 16 s10
-                  div 218 206 36 16 s13
-              div 218 150 0 0 s9
-            div 280 150 478 420 s15
-              div 280 150 16777216 16777216 s16
-                div 280 150 478 0 s10
-                  div 280 158 478 16 s10
-                  div 280 174 478 16 s10
-                    div 280 174 7.2 16 s17
-                  div 280 190 478 16 s10
-                  div 280 206 478 16 s10
-                div 280 150 16777216 0 s18
-                div 280 150 0 0 s9
-                div 280 150 478 420 s19
-                  div 280 158 478 16 s20
-                    span 280 158 259 16 s21
-                      span 280 158 42 16 s37
-                      span 322 158 7 16 s23
-                      span 329 158 56 16 s37
-                      span 385 158 7 16 s23
-                      span 392 158 35 16 s38
-                      span 427 158 7 16 s26
-                      span 434 158 28 16 s38
-                      span 462 158 14 16 s23
-                      span 476 158 42 16 s37
-                      span 518 158 7 16 s26
-                      span 525 158 7 16 s23
-                      span 532 158 7 16 s26
-                  div 280 174 478 16 s20
-                    span 280 174 182 16 s21
-                      span 280 174 14 16 s23
-                      span 294 174 42 16 s37
-                      span 336 174 7 16 s23
-                      span 343 174 56 16 s39
-                      span 399 174 7 16 s23
-                      span 406 174 7 16 s40
-                      span 413 174 28 16 s38
-                      span 441 174 7 16 s40
-                      span 448 174 7 16 s39
-                      span 455 174 7 16 s23
-                  div 280 190 478 16 s20
-                    span 280 190 7 16 s21
-                      span 280 190 7 16 s26
-                  div 280 206 478 16 s20
-                    span 280 206 0 16 s21
-                      span 280 206 0 0 s23
-                div 280 150 0 0 s9
-                div 280 150 0 0 s9
-                  div 280 158 2 16 s28
-              div 280 558 464 12 s29
-                div 280 558 464 12 s30
-              div 744 150 14 420 s29
-                div 744 150 14 420 s30
-            div 218 150 540 0 s18
-            div 218 150 540 0 s9
-            div 218 150 0 420 s31
-              div 218 150 0 420 s9
-              canvas 218 150 0 420 s32
-              canvas 218 150 0 420 s32
-              div 218 150 0 0 s33
-                div 218 150 0 0 s34
-            div 218 150 0 0 s35
-          div 218 570 540 0 s18
-          div 218 570 540 0 s18
-div 976 360 0 0 s3
-div -15985 -1 1 1 s36
-  div -15985 -1 1 0 s3
-  div -15985 -1 1 0 s3
-  div -15985 -1 1 0 s3
-  div -15985 -1 1 0 s3
+        div 218 150 540 420 s3
+div 976 360 0 0 s4
+div -15985 -1 1 1 s5
+  div -15985 -1 1 0 s4
+  div -15985 -1 1 0 s4
+  div -15985 -1 1 0 s4
+  div -15985 -1 1 0 s4
 
 # editor-sourceeditor--settings-json
 div 202 134 572 452 s0
   div 218 150 540 420 s1
     div 218 150 540 420 s1
       div 218 150 540 420 s2
-        div 218 150 540 420 s4
-          div 218 150 540 420 s5
-            textarea 280 158 1 1 s6
-            div 218 150 0 0 s7
-            div 218 150 62 420 s8
-              div 218 150 0 420 s9
-              div 218 150 0 0 s9
-              div 218 150 62 420 s10
-                div 218 158 62 16 s10
-                  div 218 158 62 16 s11
-                  div 218 158 36 16 s12
-              div 218 150 0 0 s9
-            div 280 150 478 420 s15
-              div 280 150 16777216 16777216 s16
-                div 280 150 478 0 s10
-                  div 280 158 478 16 s10
-                div 280 150 16777216 0 s18
-                div 280 150 0 0 s9
-                div 280 150 478 420 s19
-                  div 280 158 478 16 s20
-                    span 280 158 147 16 s21
-                      span 280 158 7 16 s26
-                      span 287 158 112 16 s41
-                      span 399 158 14 16 s23
-                      span 413 158 7 16 s27
-                      span 420 158 7 16 s26
-                div 280 150 0 0 s9
-                div 280 150 0 0 s9
-                  div 280 158 2 16 s28
-              div 280 558 464 12 s29
-                div 280 558 464 12 s30
-              div 744 150 14 420 s29
-                div 744 150 14 420 s30
-            div 218 150 540 0 s18
-            div 218 150 540 0 s9
-            div 218 150 0 420 s31
-              div 218 150 0 420 s9
-              canvas 218 150 0 420 s32
-              canvas 218 150 0 420 s32
-              div 218 150 0 0 s33
-                div 218 150 0 0 s34
-            div 218 150 0 0 s35
-          div 218 570 540 0 s18
-          div 218 570 540 0 s18
-div 976 360 0 0 s3
-div -15985 -1 1 1 s36
-  div -15985 -1 1 0 s3
-  div -15985 -1 1 0 s3
-  div -15985 -1 1 0 s3
-  div -15985 -1 1 0 s3
+        div 218 150 540 420 s3
+div 976 360 0 0 s4
+div -15985 -1 1 1 s5
+  div -15985 -1 1 0 s4
+  div -15985 -1 1 0 s4
+  div -15985 -1 1 0 s4
+  div -15985 -1 1 0 s4
