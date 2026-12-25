@@ -75,11 +75,15 @@ The model gets your request, the conversation, the selection, and the source, la
 
 ## Another screen
 
-The menu next to the Studio name switches between the screens in `fixtures/`. **Open file…** in it, or Ctrl/Cmd+O, searches the TSX files of this checkout. Type parts of the name or the path, choose with the arrow keys and press Enter. Recent files come first. Files that cannot be shown say why, such as one that exports no component by default. Studio's own sources, dependencies and ignored files are left out. A file that is only ignored still opens by its whole path. Every open Studio page switches to it. Zoom and selection are kept per file. `NOX_SCREEN=apps/studio/copy.tsx npm run dev:studio` starts with that file.
+The menu next to the Studio name switches between the screens in `fixtures/`. **Open file…** in it, or Ctrl/Cmd+O, searches the TSX files of this checkout. Type parts of the name or the path, choose with the arrow keys and press Enter. Recent files come first. Files that cannot be shown say why, such as one that exports no component. Studio's own sources, dependencies and ignored files are left out. A file that is only ignored still opens by its whole path. Every open Studio page switches to it. Zoom and selection are kept per file. `NOX_SCREEN=apps/studio/copy.tsx npm run dev:studio` starts with that file.
 
 The edit server refuses paths outside the checkout, files that are not TSX and Studio's own sources. Open only files you trust. Use a local development machine and keep the server on loopback. A screen runs in frames of another origin than Studio, which keeps its code away from the edit server. See [The screen runs elsewhere](#the-screen-runs-elsewhere).
 
 The screen must default-export a component runnable without props. Import editable components from `@lesomnus/nox` by name or as a namespace. The editor recognizes aliases. Keep any required providers in the screen. The inspector edits static literals and explicitly supported properties. Dynamic values, spread props and JSX inside function calls are read-only; the inspector shows the expression and its line. A component declared in the same file is read-only when it is rendered from more than one place or inside a function call, since one edit would change every instance. Nested components defined in other files are opaque. An element that code places, such as one inside a condition or a list, cannot be moved, duplicated or deleted. The editor does not track arbitrary render branches, component instances or external stylesheets. Use simple screens with one rendered instance per source element.
+
+## Another project
+
+`examples/studio-app` is an app of its own that uses Studio as a dev tool. [package/README.md](package/README.md) describes how to set that up. `node scripts/pack-studio.mjs <directory>` writes `@lesomnus/nox-studio`, a separate package, so that the published Nox stays free of the editor. `tests/external.spec.ts` installs both archives in a copy of the example and edits its screens. It needs access to the npm registry.
 
 ## Development
 

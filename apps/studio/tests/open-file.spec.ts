@@ -63,13 +63,13 @@ test("only files that can be opened are offered, and the others say why", async 
   }
 
   // A file without a screen is there, but it cannot be opened.
-  await find.fill("src/primitives/box/box.tsx");
-  const part = files.getByRole("option", { name: "box.tsx" }).first();
+  await find.fill("examples/consumer/main.tsx");
+  const part = files.getByRole("option", { name: "main.tsx" }).first();
   await expect(part).toHaveAttribute("aria-disabled", "true");
-  await expect(part).toContainText("exports no component by default");
+  await expect(part).toContainText("exports no component");
   await find.press("Enter");
   await expect(find).toHaveAttribute("aria-invalid", "true");
-  await expect(dialog).toContainText("It exports no component by default.");
+  await expect(dialog).toContainText("It exports no component.");
 
   // Any path can be typed. The server decides.
   for (const [path, reason] of [

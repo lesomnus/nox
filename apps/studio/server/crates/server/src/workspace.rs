@@ -75,18 +75,31 @@ fn unsuitable(path: &str, source: &str) -> Option<&'static str> {
     if path.ends_with(".stories.tsx") {
         return Some("It describes stories for Storybook, not a screen.");
     }
-    let words = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
-    let default = source.match_indices("default").any(|(at, _)| {
-        let before = &source[..at];
-        let line = words(&before[before.rfind([';', '\n']).map_or(0, |i| i + 1)..]);
-        line.ends_with("export") || line.ends_with(" as") || line.starts_with("export {")
+    // Studio shows the default export, or else one that is named like a component.
+    let exports = source.match_indices("export").any(|(at, word)| {
+        let is_name = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
+        let rest = &source[at + word.len()..];
+        !source[..at].ends_with(is_name) && !rest.starts_with(is_name) && exports_component(rest)
     });
-    // The names of an export can be on lines of their own.
-    let listed = source.lines().any(|line| {
-        let line = line.trim().trim_end_matches(',');
-        line == "default" || line.ends_with(" as default")
-    });
-    (!default && !listed).then_some("It exports no component by default.")
+    (!exports).then_some("It exports no component.")
+}
+
+/// Whether what follows `export` can be a component.
+fn exports_component(rest: &str) -> bool {
+    let named = |name: &str| name == "default" || name.starts_with(char::is_uppercase);
+    let rest = rest.trim_start();
+    if let Some(list) = rest.strip_prefix('{') {
+        let list = list.split('}').next().unwrap_or_default();
+        return list.split(',').any(|item| {
+            let item: Vec<_> = item.split_whitespace().collect();
+            item.first() != Some(&"type") && item.last().is_some_and(|name| named(name))
+        });
+    }
+    rest.starts_with('*')
+        || rest
+            .split(|c: char| c.is_whitespace() || c == '*')
+            .find(|word| !["", "async", "function", "class", "const", "let", "var"].contains(word))
+            .is_some_and(named)
 }
 
 impl Workspace {

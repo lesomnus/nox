@@ -202,11 +202,17 @@ test("the editing flow keeps data, session and event code", async ({
 }) => {
   const { page } = studio;
   const before = studio.read();
+  const count = await studio.layers().count();
+  /** Undoes the last edit. The page follows the file, and its rows mean other layers until then. */
+  const undo = async () => {
+    await studio.button("Undo").click();
+    await expect.poll(studio.read).toBe(before);
+    await expect(studio.layers()).toHaveCount(count);
+  };
   await layer(studio, "Account").click();
   await page.keyboard.press("Control+d");
   await expect.poll(app.diff).toHaveLength(1);
-  await studio.button("Undo").click();
-  await expect.poll(studio.read).toBe(before);
+  await undo();
 
   await layer(studio, "Save").click();
   await page.keyboard.press("Shift+A");
@@ -220,12 +226,10 @@ test("the editing flow keeps data, session and event code", async ({
       `+\t\t\t\t\t\t${button}`,
       "+\t\t\t\t\t</Stack>",
     ]);
-  await studio.button("Undo").click();
-  await expect.poll(studio.read).toBe(before);
+  await undo();
   await studio.button("Redo").click();
   await expect.poll(() => app.diff().length).toBe(4);
-  await studio.button("Undo").click();
-  await expect.poll(studio.read).toBe(before);
+  await undo();
 
   // A new component joins the import of the file, in its style.
   await layer(studio, "Account").click();
@@ -239,6 +243,10 @@ test("the editing flow keeps data, session and event code", async ({
       "+import { Button, Dialog, Section, Stack, Text, Divider } from '@lesomnus/nox'",
       "+\t\t\t\t<Divider />",
     ]);
+  await expect(layer(studio, "Divider")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   await page.keyboard.press("Control+[");
   await expect
     .poll(studio.read)
@@ -275,4 +283,28 @@ test("values from code are locked and say why", async ({ studio }) => {
   await expect(
     page.getByRole("button", { name: /^gap is set in code, line \d+$/ }),
   ).toContainText("{gap}");
+});
+
+test("the files of the app are found and opened by name", async ({
+  app,
+  studio,
+}) => {
+  const { page } = studio;
+  const find = page.getByRole("combobox", { name: "Find a file" });
+  const files = page.getByRole("listbox", { name: "Files" });
+  await page.keyboard.press("Control+o");
+  await expect(find).toBeFocused();
+  // Named exports are as good as default ones, and nothing of node_modules is listed.
+  await expect(
+    files.getByRole("option", { name: "account.tsx" }),
+  ).toBeVisible();
+  const paths = app.git("ls-files", "*.tsx").split("\n").filter(Boolean);
+  await expect(files.getByRole("option")).toHaveCount(paths.length);
+  await find.fill("orders");
+  await find.press("Enter");
+  await expect(page.locator(".save-state")).toContainText("orders.tsx", {
+    timeout: 60_000,
+  });
+  await expect(studio.layers().first()).toBeVisible({ timeout: 60_000 });
+  expect(app.git("status", "--porcelain")).toBe("");
 });

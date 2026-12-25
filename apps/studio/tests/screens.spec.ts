@@ -216,10 +216,10 @@ test.describe("the detail page", () => {
     studio,
     page,
   }) => {
-    await studio.button("Preview").click();
+    await page.getByRole("radio", { name: "Preview" }).click();
     const name = studio.screen().getByLabel("Display name");
     await name.fill("Noor Aziz");
-    await studio.button("Design").click();
+    await page.getByRole("radio", { name: "Design" }).click();
     await pick(studio, '<Section aria-labelledby="detail-activity">');
     await page.keyboard.press("Control+[");
     await expect
