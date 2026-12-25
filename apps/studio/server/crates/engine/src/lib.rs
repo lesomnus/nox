@@ -5,6 +5,7 @@
 //! `apps/studio/fixtures/engine/cases.json`.
 
 mod catalog;
+mod code;
 mod document;
 mod edit;
 mod error;
@@ -16,6 +17,11 @@ mod scope;
 use std::sync::LazyLock;
 
 pub use catalog::{Catalog, CatalogError, Component, Field, Preset};
+pub use code::{
+    Allow, BatchError, ByteRange, ChangeKind, ChangeSummary, CodeAction, CodeCommand, CodeError,
+    EditCommand, Edited, ImportRef, Outline, RangeHandle, RangeKind, Scope, Symbol, SymbolChange,
+    SymbolKind, Target, edit_batch, edit_code, outline, ranges, replace,
+};
 pub use document::revision;
 pub use error::EditError;
 pub use model::{Action, Command, Layer, Model, NodeRemap, Property, Value};
