@@ -3,6 +3,7 @@ import { textClosed, textTaken } from "../state/guard";
 import {
   getState,
   holderOf,
+  isLocked,
   layerById,
   notify,
   saveText,
@@ -65,7 +66,9 @@ function grow(input: HTMLTextAreaElement, { rect, room }: Place) {
 export function TextEditor({ edit }: { edit: TextEdit }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const view = useStudio((s) => s.view);
-  const holder = useStudio((s) => holderOf(s)?.label);
+  const holder = useStudio((s) =>
+    isLocked(s) ? holderOf(s)?.label : undefined,
+  );
   const name = useStudio((s) => {
     const layer = layerById(s, edit.id);
     return layer && nameOfLayer(layer);
@@ -101,7 +104,7 @@ export function TextEditor({ edit }: { edit: TextEdit }) {
     if (closing.current) return;
     const { lost } = now();
     if (lost && lost !== "waits") return;
-    if (!holderOf(getState())) return save();
+    if (!isLocked(getState())) return save();
     if (input.current?.value !== edit.value)
       return setState({ editing: { ...now(), lost: "waits" } });
     discard();

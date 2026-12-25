@@ -61,12 +61,15 @@ export function buildPrompt(
     images = 0,
     again,
     kept,
+    amended = [],
   }: {
     mentions?: Mention[];
     images?: number;
     again?: boolean;
     /** The message replaces one whose changes are still in the draft. */
     kept?: boolean;
+    /** What the person changed by hand in the open draft. */
+    amended?: readonly string[];
   } = {},
 ) {
   const parts: string[] = [];
@@ -102,6 +105,10 @@ export function buildPrompt(
   if (kept)
     parts.push(
       "The person changed their last message. What you did about the old one is still in the draft, so adjust it.",
+    );
+  if (amended.length)
+    parts.push(
+      `The person has edited your draft by hand since: ${amended.join("; ")}. Read the file again before you edit it, and keep these changes unless the request says otherwise.`,
     );
   parts.push(message);
   return parts.join("\n\n");

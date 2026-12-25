@@ -36,6 +36,17 @@ export const isActive = (task: Task) =>
   task.state === "previewed" ||
   task.state === "submitted";
 
+/**
+ * Whether a session can go on with this draft by hand. An agent has finished it, the session has
+ * to decide about it, and the screen shows it as it is.
+ */
+export const isAmendable = (task: Task, session: string | null) =>
+  task.state === "submitted" &&
+  task.approver === session &&
+  task.actor !== session &&
+  task.execution !== "pending" &&
+  task.execution !== "denied";
+
 const by = <T, K extends string>(items: T[], key: (item: T) => K) =>
   Object.fromEntries(items.map((item) => [key(item), item])) as Record<K, T>;
 

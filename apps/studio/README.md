@@ -54,9 +54,9 @@ Open it with the Assistant button or Ctrl/Cmd+J, and ask for a change in your ow
 ![A request that added a button, with its summary and code](docs/assistant.png)
 
 1. **Scope** — The switches under the request say what the agent may do: change layout and text, write custom elements, add behavior, and change imports from the listed modules. The first one limits it to the component around the selection or allows the whole file. If a request needs more, the agent asks and tells why. If you refuse, it goes on inside the first scope or stops.
-2. **Work** — The canvas follows the draft. Changed elements have an orange outline there, which the eye above the canvas hides, and a dot in Layers. You can select, zoom, pan and use Preview meanwhile, but not change the file. A message that you send waits until the agent is done. **Stop** discards the draft and gives you the file back.
+2. **Work** — The canvas follows the draft. Changed elements have an orange outline there, which the eye above the canvas hides, and a dot in Layers. You can select, zoom, pan and use Preview meanwhile. The controls are off until the draft is finished, so that the two of you do not change the same thing. A message that you send waits until the agent is done. **Stop** discards the draft and gives you the file back.
 3. **New code** — Code that the agent wrote runs only after you choose **Run code**. The question is in the chat, and the canvas has a button that leads there. Until then the canvas shows the version without it. A change of layout or text by itself shows at once.
-4. **Result** — Nothing is written to the file until you choose **Save**. **Discard** leaves it as it was. Both are above the request and on the canvas. Another message goes on with the same draft. **Compare** shows the code or pictures of the screen, before and after, at the width of the window, and a change of the layout selects its elements. After saving, **Undo this change** takes back everything the request did.
+4. **Result** — Nothing is written to the file until you choose **Save**. **Discard** leaves it as it was. Until then you can go on by hand. Your edits go into the draft, Ctrl/Cmd+Z takes them back one by one, and Save and Discard are about all of it. Both are above the request and on the canvas. Another message goes on with the same draft. **Compare** shows the code or pictures of the screen, before and after, at the width of the window, and a change of the layout selects its elements. After saving, **Undo this change** takes back everything the request did.
 
 More to give the agent:
 
@@ -86,7 +86,7 @@ The model gets your request, the conversation, the selection, and the source, la
 
 - A scope holds for edits through Studio. An agent with its own file or shell tools can write files directly. Studio notices that but cannot prevent it.
 - Code that you run can do what the screen can: use the network and read the source files that Vite serves. It cannot reach the edit server or your keys. See [The screen runs elsewhere](#the-screen-runs-elsewhere).
-- A finished draft waits for Save or Discard before you can change the file yourself.
+- You cannot change the file yourself while the agent works, or while new code waits for your answer.
 - The agent can take pictures only of the screen that is open in the window that asked. They lack iframes of other sites, and a layout that a script computes from the width of the window looks as it does on the canvas.
 - A review can be answered only in the window that made the request.
 

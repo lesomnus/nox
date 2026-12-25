@@ -331,6 +331,7 @@ export class AgentRunner {
       images: images.length,
       again,
       kept,
+      amended: open?.byHand.done,
     });
     chat.ended = this.run(chat, session, provider, {
       turn,

@@ -63,13 +63,6 @@ dialog.quick:is([open], [data-closing])::backdrop {
   background: none;
   backdrop-filter: none;
 }
-/* It goes away at once. While it fades out, it would take clicks on the page without a sign. */
-dialog.quick[data-closing="true"] {
-  --ui-dialog-exit-duration: 0s;
-}
-dialog.quick[data-closing="true"]::backdrop {
-  animation: none;
-}
 .quick input {
   box-sizing: border-box;
   width: 100%;

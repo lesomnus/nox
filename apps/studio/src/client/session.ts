@@ -23,7 +23,7 @@ import {
   type Stage,
   type Task,
 } from "./protocol";
-import { isActive, working } from "./state";
+import { isActive, isAmendable, working } from "./state";
 
 export type Problem = {
   code: string;
@@ -314,6 +314,8 @@ export class EditSession {
   /** Where the screen is in `versions`. */
   private reachedVersion = 0;
   private failed: string | undefined;
+  /** The version of a finished draft of an agent that the current drag started from. */
+  private amending: string | undefined;
   private grants: LeaseGrant[] = [];
   private renewal: ReturnType<typeof setInterval> | undefined;
   private locked = false;
@@ -720,6 +722,11 @@ export class EditSession {
     ]);
   }
 
+  /** Ends when every edit so far is saved or refused. */
+  async settled() {
+    await this.queue;
+  }
+
   /** Stops following the document. The client stays connected. */
   close() {
     this.stop();
@@ -792,13 +799,15 @@ export class EditSession {
     const { client, document } = this;
     const { pending } = gesture;
     let task: Task | undefined;
-    let epoch: string | undefined;
+    let draft: { task: Task; revision: string; name: string } | undefined;
+    let epoch = client.state?.epoch;
     const lost = () => {
-      if (!task) return undefined;
+      const open = task ?? draft?.task;
+      if (!open) return undefined;
       // The IDs of an earlier server run may have been given out again.
       const server = client.state;
       const known =
-        server?.epoch === epoch && server?.tasks.find((t) => t.id === task!.id);
+        server?.epoch === epoch && server?.tasks.find((t) => t.id === open.id);
       if (!known) return interrupted();
       if (isActive(known)) return undefined;
       const { reason } = known;
@@ -811,10 +820,18 @@ export class EditSession {
     let base = pending.base;
     try {
       // Nobody else may change the file from now on, also if the pointer never rests.
-      if (gesture.drawn) await this.acquire();
+      // The agent keeps its finished draft, and only this person can go on with that.
+      if (gesture.drawn && !this.reviewed()) await this.acquire();
       for (;;) {
         const next = await gesture.next(lost);
         if (next === "cancel") {
+          if (draft) {
+            const { seq } = await client.call("task.amend.undo", {
+              task: draft.task.id,
+              gesture: draft.name,
+            });
+            await client.reached(seq);
+          }
           if (task) {
             const { seq } = await client.call("task.rollback", {
               task: task.id,
@@ -829,15 +846,37 @@ export class EditSession {
           const done = await this.runWhole(next, pending, gesture.summary);
           if (done) return done;
         }
+        const open = task ? undefined : this.reviewed();
+        if (open && !draft) {
+          draft = { ...open, name: crypto.randomUUID() };
+          this.amending = open.revision;
+        }
+        if (draft) {
+          const edits = await this.edits(next, pending.base, draft.revision);
+          const before = this.versions.length;
+          if (gesture.drafts) gesture.drafts.asked = next;
+          const applied = await this.awaiting(
+            client.call("task.amend", {
+              task: draft.task.id,
+              summary: gesture.summary ?? this.nameOf(next, pending),
+              edits,
+              gesture: draft.name,
+            }),
+          );
+          file = applied.files[0];
+          this.meant(file.revision);
+          gesture.drafts?.revisions.add(file.revision);
+          this.leave(file.revision);
+          await this.take(applied, draft.revision, pending, next, before);
+          continue;
+        }
         if (!task) {
           const leases = await this.acquire();
           const saved = client.state!.documents[document].revision;
           // Tells right away if it cannot be done.
           await this.edits(next, base, saved);
           const begun = await client.call("task.begin", {
-            summary:
-              gesture.summary ??
-              this.describe(next, this.modelOf(pending.base)?.layers),
+            summary: gesture.summary ?? this.nameOf(next, pending),
             targets: [{ document }],
             operations: OPERATIONS,
             leases,
@@ -860,6 +899,10 @@ export class EditSession {
         this.leave(file.revision);
         await this.take(applied, base, pending, next, before);
       }
+      if (draft && file) {
+        this.left.delete(file.revision);
+        return { revision: file.revision, nodes: file.nodes };
+      }
       if (!task || !file) return { revision: base, nodes: [] };
       const done = await client.call("task.commit", {
         task: task.id,
@@ -872,6 +915,11 @@ export class EditSession {
       return { revision: file.revision, nodes: file.nodes };
     } catch (e) {
       const cause = lost();
+      if (draft && !cause)
+        await client
+          .call("task.amend.undo", { task: draft.task.id, gesture: draft.name })
+          .then(({ seq }) => client.reached(seq))
+          .catch(() => {});
       if (task && !cause)
         await client
           .call("task.rollback", { task: task.id })
@@ -885,7 +933,23 @@ export class EditSession {
           ? interrupted()
           : e)
       );
+    } finally {
+      this.amending = undefined;
     }
+  }
+
+  /** A finished draft of an agent on this document that this person can go on with. */
+  private reviewed() {
+    const { client, document } = this;
+    const current = client.state && working(client.state, document);
+    const { task, revision } = current ?? {};
+    return task && revision && isAmendable(task, client.session)
+      ? { task, revision }
+      : undefined;
+  }
+
+  private nameOf(commands: readonly NodeCommand[], { base }: Pending) {
+    return this.describe(commands, this.modelOf(base)?.layers);
   }
 
   /** The commands of an edit made for one version, for the saved content. */
@@ -978,8 +1042,11 @@ export class EditSession {
     ),
   ): Promise<EditResult | undefined> {
     const { client, document } = this;
+    const current = () =>
+      this.reviewed()?.revision ?? client.state?.documents[document]?.revision;
     for (let tries = 1; ; tries++) {
-      const base = client.state?.documents[document]?.revision;
+      const open = this.reviewed();
+      const base = current();
       if (!base) return undefined;
       const before = this.versions.length;
       try {
@@ -988,8 +1055,10 @@ export class EditSession {
           this.drop(pending);
           return { revision: base, nodes: [] };
         }
-        const done = await this.awaiting(
-          client.call("task.run", { summary, edits }),
+        const done = await this.awaiting<{ files: DraftFile[]; seq: number }>(
+          open
+            ? client.call("task.amend", { task: open.task.id, summary, edits })
+            : client.call("task.run", { summary, edits }),
         );
         this.meant(done.files[0].revision);
         await this.take(done, base, pending, commands, before);
@@ -1000,7 +1069,7 @@ export class EditSession {
         if ((e as StudioError).code !== "revision_conflict" || tries > 3)
           throw e;
         await this.refresh();
-        if (client.state?.documents[document]?.revision === base) throw e;
+        if (current() === base) throw e;
       }
     }
   }
@@ -1023,6 +1092,8 @@ export class EditSession {
     this.conflict = this.error = null;
     return this.enqueue(async () => {
       const { client, document } = this;
+      const open = entry ? undefined : this.reviewed();
+      if (open) return this.travelByHand(op, open);
       const before = client.state!.documents[document]?.revision;
       // Asked again here, because the edits before this one in the queue are saved now.
       entry ??= this.nextStep(op);
@@ -1051,6 +1122,23 @@ export class EditSession {
       this.sync();
       return { revision, nodes: [], entry };
     });
+  }
+
+  /** Like `travel`, through what this person changed in the draft of an agent. */
+  private async travelByHand(
+    op: "undo" | "redo",
+    { task, revision: before }: { task: Task; revision: string },
+  ): Promise<EditResult> {
+    const { client } = this;
+    if (!task.byHand[op === "undo" ? "done" : "undone"].length)
+      return { revision: before, nodes: [] };
+    const done = await client.call(`task.amend.${op}`, { task: task.id });
+    await client.reached(done.seq);
+    const revision = this.reviewed()?.revision ?? before;
+    this.leave(before);
+    this.left.delete(revision);
+    this.sync();
+    return { revision, nodes: [] };
   }
 
   /**
@@ -1331,6 +1419,8 @@ export class EditSession {
   /** Like `way`, to a draft of this session whose edit the server has not answered yet. */
   private toDraft(base: string, revision: string) {
     const { client, document } = this;
+    if (this.amending && this.reviewed()?.revision === revision)
+      return this.way(base, this.amending);
     const saved = client.state!.documents[document]?.revision;
     const drafted = client.state!.tasks.some(
       (t) =>
@@ -1353,6 +1443,7 @@ export class EditSession {
       (r) => r.document === document && r.revision === current?.revision,
     );
     const syntax = latest?.diagnostics ?? [];
+    const byHand = this.reviewed()?.task.byHand;
     return {
       connected: client.status === "ready",
       model: shown.model,
@@ -1362,8 +1453,8 @@ export class EditSession {
         server.documents[document]?.revision ?? this.state.savedRevision,
       deleted: server.documents[document]?.deleted ?? false,
       broken: syntax.length > 0,
-      canUndo: !!this.nextStep("undo"),
-      canRedo: !!this.nextStep("redo"),
+      canUndo: byHand ? byHand.done.length > 0 : !!this.nextStep("undo"),
+      canRedo: byHand ? byHand.undone.length > 0 : !!this.nextStep("redo"),
       lease: lease ? { ...lease, mine: lease.owner === client.session } : null,
       pendingTask: current?.task ?? null,
       busy: this.waiting > 0,

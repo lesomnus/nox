@@ -13,7 +13,13 @@ import { pathIn, TravelButton, useServer } from "../agent/task-card";
 import { kindsOf, placesOf } from "../agent/words";
 import { Glyph } from "../icons";
 import { speakerOf } from "../state/speaker";
-import { getSession, isLocked, nameOf, useStudio } from "../state/store";
+import {
+  getSession,
+  isLocked,
+  isReviewing,
+  nameOf,
+  useStudio,
+} from "../state/store";
 import { leaseOf } from "./lease";
 import { useLost } from "./lost";
 import "./history.css";
@@ -96,7 +102,8 @@ function Entry({
   next: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const locked = useStudio(isLocked);
+  // An open draft builds on these entries.
+  const locked = useStudio((s) => isLocked(s) || isReviewing(s));
   const { summary, by, at, undone, documents } = entry;
   const file = useStudio((s) => s.model.file);
   const paths = documents.map((d) => d.path);

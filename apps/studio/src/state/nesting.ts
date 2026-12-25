@@ -1,4 +1,5 @@
 import {
+  type Model,
   htmlInfo,
   infoOf,
   nestingProblem,
@@ -127,6 +128,10 @@ export const isBare = (layers: readonly Layer[]) =>
     !!layers[0].html &&
     !!layers[0].container &&
     !layers[0].fields.some((f) => f.name === "content" && f.value));
+
+/** Whether a screen shows nothing yet. */
+export const isEmpty = ({ empty, layers }: Pick<Model, "empty" | "layers">) =>
+  !!empty || (layers.length > 0 && isBare(layers));
 
 /** Why nothing on the screen can hold a component, or undefined. */
 export function homeless(layers: readonly Layer[], name: string) {

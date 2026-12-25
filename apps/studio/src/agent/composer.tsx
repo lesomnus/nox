@@ -35,6 +35,7 @@ import { useServer } from "./task-card";
 export function Composer({
   running = false,
   goesOn = false,
+  byHand = 0,
   onStop,
   disabled,
   label,
@@ -42,6 +43,8 @@ export function Composer({
   running?: boolean;
   /** The next message continues an open task, which keeps its scope. */
   goesOn?: boolean;
+  /** How many edits of this person the open draft has. */
+  byHand?: number;
   onStop?: () => Promise<unknown>;
   /** Why nothing can be sent. */
   disabled?: string;
@@ -120,7 +123,10 @@ export function Composer({
       >
         {editing !== undefined && (
           <p className="composer-editing">
-            <span>Changing your last message</span>
+            <span>
+              Changing your last message
+              {byHand > 0 && ". Sending it discards your edits of the draft"}
+            </span>
             <Button type="button" onClick={stopEditing}>
               Cancel
             </Button>
@@ -261,6 +267,7 @@ export function ChatComposer({ chat }: { chat: Chat }) {
       label="Continue the conversation"
       running={running}
       goesOn={!running && task?.state === "submitted"}
+      byHand={task?.byHand.done.length}
       onStop={() => cancelChat(chat)}
     />
   );
