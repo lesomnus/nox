@@ -1,23 +1,22 @@
 //! The boundary between the server and the TSX edit engine.
 //!
-//! The JSON shapes match `Model`, `Layer`, `Property` and `Command` in
-//! `tooling/catalog/index.ts`. The server never looks inside TSX itself.
+//! Models and values are the types of the engine crate, whose JSON matches `Model`, `Layer`,
+//! `Property` and `Command` in `tooling/catalog/index.ts`. The server never looks inside TSX
+//! itself. See `tsx.rs` for the engine the binary uses.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
+use nox_studio_engine::Action;
 use serde::{Deserialize, Serialize};
+
+pub use nox_studio_engine::{Layer, Model, NodeRemap, Property, Value as Scalar};
 
 use crate::error::{Code, Failure, Outcome};
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum Scalar {
-    Bool(bool),
-    Number(serde_json::Number),
-    Text(String),
-}
-
 /// One catalog edit. Node `id`s are the ones `inspect` assigned to the source being edited.
+///
+/// Unlike [`Action`] it has no `undo` and `redo`: history is an operation of the server, so a
+/// task that contains one is malformed.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum DesignCommand {
@@ -36,48 +35,34 @@ pub enum DesignCommand {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Property {
-    pub name: String,
-    pub kind: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub min: Option<serde_json::Number>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub options: Option<Vec<String>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub value: Option<Scalar>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub locked: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Layer {
-    pub id: String,
-    pub name: String,
-    pub line: u32,
-    pub depth: u32,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reorder_group: Option<String>,
-    pub container: bool,
-    pub opening: String,
-    pub fields: Vec<Property>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Model {
-    pub revision: String,
-    pub layers: Vec<Layer>,
-    pub file: String,
+impl From<DesignCommand> for Action {
+    fn from(command: DesignCommand) -> Self {
+        match command {
+            DesignCommand::Set { id, name, value } => Action::Set { id, name, value },
+            DesignCommand::Insert { id, name } => Action::Insert { id, name },
+            DesignCommand::Move { id, to } => Action::Move { id, to },
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("{0}")]
-pub struct EditError(pub String);
+#[error("{message}")]
+pub struct EditError {
+    /// Stable, for programs. The TSX engine's codes are listed in PROTOCOL.md.
+    pub code: &'static str,
+    pub message: String,
+}
 
 impl EditError {
     pub fn new(message: impl Into<String>) -> Self {
-        Self(message.into())
+        Self::with_code("refused", message)
+    }
+
+    pub fn with_code(code: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+        }
     }
 }
 
@@ -86,6 +71,27 @@ impl EditError {
 pub struct BatchError {
     pub index: usize,
     pub error: EditError,
+}
+
+/// The result of a batch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Batch {
+    pub source: String,
+    /// What each node of the source before the batch is called afterwards.
+    pub nodes: Vec<NodeRemap>,
+}
+
+/// A problem at a place in a source.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Diagnostic {
+    pub message: String,
+    /// Starts at 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<u32>,
+    /// Starts at 1 and counts UTF-16 units, like editors do.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub column: Option<u32>,
 }
 
 pub trait Engine: Send + Sync {
@@ -98,7 +104,7 @@ pub trait Engine: Send + Sync {
     /// `insert` and `move` renumber nodes, so an engine that can follow nodes across its own
     /// edits must override this. The default refuses every command after a renumbering one
     /// instead of risking an edit to the wrong node.
-    fn apply_batch(&self, source: &str, commands: &[DesignCommand]) -> Result<String, BatchError> {
+    fn apply_batch(&self, source: &str, commands: &[DesignCommand]) -> Result<Batch, BatchError> {
         let mut text = source.to_owned();
         let mut renumbered = false;
         for (index, command) in commands.iter().enumerate() {
@@ -112,7 +118,10 @@ pub trait Engine: Send + Sync {
             text = result.map_err(|error| BatchError { index, error })?;
             renumbered |= !matches!(command, DesignCommand::Set { .. });
         }
-        Ok(text)
+        Ok(Batch {
+            source: text,
+            nodes: Vec::new(),
+        })
     }
 
     /// Names the top-level components (functions) a command would change, so that a task limited
@@ -127,22 +136,16 @@ pub trait Engine: Send + Sync {
             "This engine cannot tell which component a command changes.",
         ))
     }
-}
 
-/// Used by the binary until a TSX engine is wired in. Reading works; every edit is refused.
-pub struct NoEngine;
-
-impl Engine for NoEngine {
-    fn inspect(&self, source: &str, file: &str) -> Model {
-        Model {
-            revision: crate::workspace::revision(source),
-            layers: Vec::new(),
-            file: file.to_owned(),
-        }
+    /// The source as the development server should run it, with whatever marks the editor needs
+    /// to find its nodes again. It is never written to disk.
+    fn preview(&self, source: &str, _file: &str) -> String {
+        source.to_owned()
     }
 
-    fn apply(&self, _source: &str, _command: &DesignCommand) -> Result<String, EditError> {
-        Err(EditError::new("No TSX edit engine is configured."))
+    /// The syntax errors of a source. A source without any can be edited and previewed.
+    fn diagnose(&self, _source: &str) -> Vec<Diagnostic> {
+        Vec::new()
     }
 }
 

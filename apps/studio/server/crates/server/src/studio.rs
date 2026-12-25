@@ -17,6 +17,7 @@ use crate::error::{Code, Failure, Outcome};
 use crate::history::{self, Direction, History};
 use crate::journal::{Journal, Record, Recovery};
 use crate::leases::Leases;
+use crate::preview::Reports;
 use crate::protocol::{
     DocumentSave, Envelope, LeaseGrant, Reply, Request, SessionKind, SessionOpen, TaskBatch,
 };
@@ -93,6 +94,7 @@ pub(crate) struct Core {
     pub leases: Leases,
     pub tasks: Tasks,
     pub history: History,
+    pub reports: Reports,
     pub journal: Journal,
     /// A write that was interrupted and could not be undone yet.
     pub interrupted: Option<Record>,
@@ -134,6 +136,7 @@ impl Studio {
                 leases: Leases::default(),
                 tasks: Tasks::default(),
                 history: History::default(),
+                reports: Reports::default(),
                 journal,
                 interrupted,
                 recovery: None,
@@ -236,6 +239,7 @@ impl Core {
             "leases": self.leases.iter().map(|l| self.lease_view(l)).collect::<Vec<_>>(),
             "tasks": self.tasks.views(),
             "history": self.history.view(),
+            "diagnostics": self.report_views(),
             "recovery": self.recovery.as_ref().map(recovery_view),
         })
     }
@@ -295,6 +299,7 @@ impl Core {
         if self.sessions.remove(id).is_some() {
             self.emit("session.closed", json!({ "session": id, "reason": reason }));
             self.release_session(id);
+            self.withdraw_reports(id);
         }
     }
 
@@ -449,6 +454,7 @@ impl Core {
             Request::StateRead(_) => Ok(self.state()),
             Request::DocumentOpen(p) => self.open_document(&p.path),
             Request::DocumentRead(p) => self.read_document(&p.document),
+            Request::DocumentPreview(p) => self.preview_document(&p),
             Request::DocumentSave(p) => self.save(actor, p),
             Request::LeaseAcquire(p) => self.acquire(actor, p),
             Request::LeaseRenew(p) => self.renew(actor, p),
@@ -461,6 +467,7 @@ impl Core {
                 TaskBatch {
                     task: p.task,
                     edits: vec![p.edit],
+                    from_base: false,
                 },
             ),
             Request::TaskBatch(p) => self.batch(actor, p),
@@ -470,6 +477,7 @@ impl Core {
             Request::TaskExpand(p) => self.expand(actor, p),
             Request::TaskResolve(p) => self.resolve(actor, p),
             Request::TaskAttach(p) => self.attach(actor, p),
+            Request::PreviewReport(p) => self.report(actor, p),
             Request::HistoryRead(p) => self.read_history(&p),
             Request::HistoryUndo(p) => self.travel(actor, p, Direction::Undo),
             Request::HistoryRedo(p) => self.travel(actor, p, Direction::Redo),

@@ -10,6 +10,9 @@ axum = { version = "0.8.9", features = ["ws"] }
 getrandom = "0.4.4"
 hex = "0.4.3"
 notify = "9.0.1"
+nox-studio-engine = { path = "../engine" }
+# The same release as the engine crate.
+oxc = { version = "=0.164.0", features = ["ast_visit"] }
 serde = { version = "1.0.230", features = ["derive"] }
 # The engine turns on preserve_order for the whole workspace. Name it here because requests are compared as text.
 serde_json = { version = "1.0.157", features = ["preserve_order"] }

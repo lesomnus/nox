@@ -825,6 +825,8 @@ dependencies = [
  "getrandom 0.4.4",
  "hex",
  "notify",
+ "nox-studio-engine",
+ "oxc",
  "reqwest",
  "serde",
  "serde_json",
