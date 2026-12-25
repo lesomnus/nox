@@ -45,6 +45,7 @@ export function hasCode(tsx: string) {
 /** The outermost components of a snippet, or undefined for text that is not made of Nox components. */
 export function rootsOf(tsx: string): string[] | undefined {
   const roots: string[] = [];
+  const controls = ["input", "textarea"];
   let depth = 0;
   for (let i = 0; i < tsx.length; ) {
     if (tsx[i] === "{") {
@@ -57,7 +58,13 @@ export function rootsOf(tsx: string): string[] | undefined {
       continue;
     }
     const tag = /^<(\/?)([A-Za-z][\w$]*)/.exec(tsx.slice(i));
-    if (!tag || !Object.hasOwn(components, tag[2])) return;
+    if (!tag) return;
+    // The edit server looks closer at what a native control is in and has.
+    if (
+      !Object.hasOwn(components, tag[2]) &&
+      !(depth && controls.includes(tag[2]))
+    )
+      return;
     if (!tag[1] && !depth) roots.push(tag[2]);
     i += tag[0].length;
     while (i < tsx.length && tsx[i] !== ">") {

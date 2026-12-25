@@ -25,6 +25,7 @@ import {
 import { boxes, canBecome } from "../state/nesting";
 import { isMixed, mergeLayers } from "./merge";
 import { pathTo } from "../state/tree";
+import { Wiring } from "./wiring";
 import { FrameWidth } from "../toolbar/frame-width";
 import { AutoLayout } from "./auto-layout";
 import { Field, NumberField, usePreviewCleanup } from "./fields";
@@ -233,6 +234,7 @@ function Properties({
           ))}
         </nav>
       )}
+      {!several && !locked && <Wiring layer={saved} />}
       {/* The values stay readable while somebody else has the file. */}
       <fieldset className="inspector-fields" disabled={locked}>
         {sections.map((name) => {

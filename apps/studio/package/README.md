@@ -74,6 +74,6 @@ An agent that you already use can connect instead. `npx nox-studio mcp --config`
 ## Limits
 
 - Studio shows one component of a file: the one in `export`, or else the default export, the one named like the file, or the first one.
-- Only Nox components can be selected and changed. HTML elements and the app's own components are drawn, but are not in Layers, the palette or the inspector.
+- The app's own components are in Layers and the inspector, which changes the properties that the file sets on them. The palette offers only Nox components. HTML elements are drawn, but only the code changes them.
 - A value that code decides is locked and names its line.
 - Lists of `screens` are read again when the menu is loaded, but new dependencies can make the page start over once.

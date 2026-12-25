@@ -36,7 +36,10 @@ describe("screen problems", () => {
   });
   it("reports imports that lost their last use", () => {
     expect(lint(nox("<Stack />", "Stack, Text as T, type BoxProps"))).toEqual([
-      { line: 1, message: "T is imported but not used." },
+      expect.objectContaining({
+        line: 1,
+        message: "T is imported but not used.",
+      }),
     ]);
   });
   const fixtures = "apps/studio/fixtures/";

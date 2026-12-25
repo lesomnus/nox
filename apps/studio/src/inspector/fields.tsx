@@ -21,7 +21,7 @@ import {
 } from "../canvas/preview";
 import { showCode } from "../code/reveal";
 import { Glyph } from "../icons";
-import { valid } from "../source/value";
+import { problem, valid } from "../source/value";
 import {
   dragProps,
   getState,
@@ -489,7 +489,12 @@ export function NumberField({
           if (next === undefined && !clear) {
             if (draft.trim()) explain(objection(draft));
             cancel();
-          } else void save(next);
+          } else {
+            const refused = next !== undefined && problem(field, next);
+            if (!refused) return void save(next);
+            explain(refused.message);
+            cancel();
+          }
         }}
       />
       {tokens && names.length > 0 ? (

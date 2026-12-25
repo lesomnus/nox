@@ -1,5 +1,5 @@
 import type { Layer } from "../../../../tooling/catalog";
-import { fits, refusal } from "./nesting";
+import { fits, fitsRoot, refusal, ROOT } from "./nesting";
 import type { Place } from "./arrange";
 import { hasCode, rootsOf, textSnippet, tsxOf } from "./snippet";
 import {
@@ -63,6 +63,7 @@ function placeFor(
 ): Place | undefined {
   const { model, selection } = getState();
   const { layers } = model;
+  if (names.every((name) => fitsRoot(layers, name))) return { parent: ROOT };
   const holds = (l: Layer | undefined): l is Layer =>
     !!l && names.every((name) => fits(layers, l, name));
   const ids = outermost(layers, selection);

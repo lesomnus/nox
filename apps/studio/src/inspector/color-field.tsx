@@ -42,6 +42,18 @@ const hex = ({
     .map((part) => Math.round(part).toString(16).padStart(2, "0"))
     .join("");
 
+/** `2px dashed brand` in CSS, where the names of theme colors mean nothing. */
+const spelled = (text: string) =>
+  text.replace(/(^|\s)([\w-]+)(?=\s|$)/g, (all, space: string, word: string) =>
+    isToken(word, "color") ? space + cssOf(word, "color") : all,
+  );
+/** The same the other way around, for people to read. */
+const readable = (css: string) =>
+  tokensOf("color").reduce(
+    (text, token) => text.replaceAll(cssOf(token, "color"), token),
+    css,
+  );
+
 /** A theme color, or any CSS color. Theme colors follow light and dark. */
 export function ColorField({ layer, field }: FieldProps) {
   const { name, value } = field;
@@ -51,14 +63,25 @@ export function ColorField({ layer, field }: FieldProps) {
   const { explain, reason } = useReason();
   const id = useId();
   const property = name === "border" ? "border" : "background";
-  const allowed = (text: string) =>
-    valid(field, text) &&
-    (isToken(text, "color") || CSS.supports(property, text));
-  const shown = draft ?? String(value ?? "");
+  // A lone color is a border of its own, which the component draws.
+  const written = (text: string) =>
+    property === "border" && /\s/.test(text) ? spelled(text) : text;
+  const allowed = (typed: string) => {
+    const text = written(typed);
+    return (
+      valid(field, text) &&
+      (isToken(text, "color") || CSS.supports(property, text))
+    );
+  };
+  const shown =
+    draft ??
+    (property === "border"
+      ? readable(String(value ?? ""))
+      : String(value ?? ""));
   const sample = !allowed(shown)
     ? undefined
     : property === "border" && !isToken(shown, "color")
-      ? resolveCss("border", shown)?.borderTopColor
+      ? resolveCss("border", written(shown))?.borderTopColor
       : cssOf(shown, "color");
   const picked = useRef<string>(undefined);
   const commit = () => {
@@ -102,7 +125,7 @@ export function ColorField({ layer, field }: FieldProps) {
               start(text);
               explain("");
               if (allowed(text.trim()))
-                previewProps(layer.id, { [name]: text.trim() });
+                previewProps(layer.id, { [name]: written(text.trim()) });
               else clearPreview();
             }}
             onKeyDown={(e) => {
@@ -121,11 +144,11 @@ export function ColorField({ layer, field }: FieldProps) {
               const text = draft.trim();
               if (text === "" && (value !== undefined || isMixed(field)))
                 void save(undefined);
-              else if (allowed(text)) void save(text);
+              else if (allowed(text)) void save(written(text));
               else {
                 if (text)
                   explain(
-                    `“${text.slice(0, 40)}” is not a theme color or a CSS ${property === "border" ? "border such as 1px solid red" : "color such as #1e90ff"}.`,
+                    `“${text.slice(0, 40)}” is not a theme color or a CSS ${property === "border" ? "border such as 1px solid line" : "color such as #1e90ff"}.`,
                   );
                 cancel();
               }

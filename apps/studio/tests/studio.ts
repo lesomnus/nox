@@ -177,7 +177,10 @@ export const test = base.extend<{
       const url = server.resolvedUrls!.local[0];
       await page.goto(url);
       const studio = new Studio(page, url, file, () => server.close());
-      await expect(studio.layers().first()).toBeVisible({ timeout: 20000 });
+      const empty = page.getByRole("region", { name: "Empty screen" });
+      await expect(studio.layers().or(empty).first()).toBeVisible({
+        timeout: 20000,
+      });
       await studio.loaded();
       page.setDefaultTimeout(10_000);
       await use(studio);

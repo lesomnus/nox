@@ -65,9 +65,19 @@ export function canBecome(
 export const fits = (layers: readonly Layer[], parent: Layer, name: string) =>
   !refusal(layers, parent, name);
 
+/** What commands call the place of the screen's first element. */
+export const ROOT = "root";
+/**
+ * Whether a component can be the first of a screen that shows none. The screen can still have
+ * other elements, such as a `<main>`, which then holds it.
+ */
+export const fitsRoot = (layers: readonly Layer[], name: string) =>
+  layers.every((l) => l.fragment) && !infoOf(componentOf(name))?.parents;
+
 /** Why nothing on the screen can hold a component, or undefined. */
 export function homeless(layers: readonly Layer[], name: string) {
-  if (layers.some((l) => fits(layers, l, name))) return undefined;
+  if (fitsRoot(layers, name) || layers.some((l) => fits(layers, l, name)))
+    return undefined;
   const component = componentOf(name);
   const parents = infoOf(component)?.parents;
   return parents

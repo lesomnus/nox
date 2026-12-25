@@ -1,0 +1,226 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Button, ValueMenu } from "@lesomnus/nox";
+import type { Layer } from "../../../../tooling/catalog";
+import type { OutlineSymbol } from "../client";
+import { CodeReview } from "../code/code-review";
+import { showCode } from "../code/reveal";
+import { getSession, layersOf, runCode, useStudio } from "../state/store";
+import {
+  addState,
+  disconnect,
+  flagsAround,
+  hrefProblem,
+  interactionOf,
+  navigate,
+  needsState,
+  targetsOf,
+  type Wiring as Edit,
+} from "../state/wiring";
+import { Row } from "./fields";
+
+/** What a layer does in the running screen, and how to change that without writing code. */
+export function Wiring({ layer }: { layer: Layer }) {
+  if (needsState(layer)) return <State layer={layer} />;
+  if (layer.name === "Button" && !layer.local && !layer.external)
+    return <Interaction layer={layer} />;
+  return null;
+}
+
+const apply = ({ commands, summary }: Edit) => runCode(commands, summary);
+
+function State({ layer }: { layer: Layer }) {
+  const source = useStudio((s) => s.source);
+  const [open, setOpen] = useState(false);
+  const edit = addState(layer, source);
+  const overlay = layer.name === "Dialog" || layer.name === "Drawer";
+  return (
+    <section className="inspector-section" aria-label="State">
+      <h3>State</h3>
+      <p className="inspector-hint">
+        {overlay
+          ? "Nothing opens this yet. Give it a state, or pick it as the interaction of a button."
+          : "Nothing changes when somebody uses this. Give it a state."}
+      </p>
+      {open ? (
+        <CodeReview
+          lines={edit.lines}
+          onCancel={() => setOpen(false)}
+          onApply={() => {
+            setOpen(false);
+            void apply(edit);
+          }}
+        />
+      ) : (
+        <Button type="button" variant="outline" onClick={() => setOpen(true)}>
+          Add state
+        </Button>
+      )}
+    </section>
+  );
+}
+
+/** The parts of the file, of the version on the canvas. */
+function useOutline() {
+  const source = useStudio((s) => s.source);
+  const [outline, setOutline] = useState<{
+    source: string;
+    symbols: OutlineSymbol[];
+  }>();
+  useEffect(() => {
+    let active = true;
+    const { client, document } = getSession();
+    client
+      .call("document.outline", { document })
+      .then(
+        ({ outline: { symbols } }) => active && setOutline({ source, symbols }),
+      )
+      .catch(() => {});
+    return () => void (active = false);
+  }, [source]);
+  return outline?.source === source ? outline.symbols : undefined;
+}
+
+function Interaction({ layer }: { layer: Layer }) {
+  const layers = useStudio(layersOf);
+  const source = useStudio((s) => s.source);
+  const symbols = useOutline();
+  const [edit, setEdit] = useState<Edit>();
+  const [typing, setTyping] = useState(false);
+  const flags = flagsAround(symbols ?? [], source, layer);
+  const now = interactionOf(layer, layers, flags);
+  const targets = targetsOf(layer, layers, flags, source);
+  const href = now.kind === "navigate" ? now.href : "";
+  // What a layer or a state is called in the menu.
+  const current =
+    now.kind === "none"
+      ? "none"
+      : now.kind === "open"
+        ? `open:${now.layer.id}`
+        : now.kind === "navigate"
+          ? "navigate"
+          : now.kind === "custom"
+            ? "custom"
+            : `${now.kind}:${now.state}`;
+  const options = [
+    { value: "none", label: "Nothing" },
+    ...targets.map(({ value, label, problem }) => ({
+      value,
+      label,
+      ...(problem && { description: problem, disabled: true }),
+    })),
+    { value: "navigate", label: "Go to a page…" },
+  ];
+  if (!options.some((o) => o.value === current))
+    options.push({
+      value: current,
+      label:
+        now.kind === "on" || now.kind === "off"
+          ? `Turn ${now.kind} ${now.state}`
+          : symbols
+            ? "Custom code"
+            : "…",
+    });
+  const choose = (value: string) => {
+    setTyping(value === "navigate");
+    setEdit(
+      value === current || value === "navigate"
+        ? undefined
+        : value === "none"
+          ? disconnect(layer)
+          : targets.find((t) => t.value === value)?.wiring,
+    );
+  };
+  return (
+    <section className="inspector-section" aria-label="Interaction">
+      <h3>Interaction</h3>
+      <Row label="On click">
+        <ValueMenu
+          label="On click"
+          variant="compact"
+          value={typing ? "navigate" : current}
+          options={options}
+          choose={choose}
+        />
+      </Row>
+      {(typing || now.kind === "navigate") && !edit && (
+        <Address
+          key={href}
+          href={href}
+          onSubmit={(next) => setEdit(navigate(layer, next))}
+        />
+      )}
+      {now.kind === "custom" && symbols && !edit && !typing && (
+        <p className="inspector-hint">
+          This runs code of the app.{" "}
+          <button
+            type="button"
+            className="inspector-link"
+            data-nox-focus-ring=""
+            onClick={() => showCode(layer.line)}
+          >
+            Show in Code
+          </button>
+        </p>
+      )}
+      {edit && (
+        <CodeReview
+          lines={edit.lines}
+          onCancel={() => {
+            setEdit(undefined);
+            setTyping(false);
+          }}
+          onApply={() => {
+            setEdit(undefined);
+            setTyping(false);
+            void apply(edit);
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function Address({
+  href,
+  onSubmit,
+}: {
+  href: string;
+  onSubmit: (href: string) => void;
+}) {
+  const [text, setText] = useState(href);
+  const [problem, setProblem] = useState<string>();
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const next = text.trim();
+    const wrong = hrefProblem(next);
+    setProblem(wrong);
+    if (!wrong && next !== href) onSubmit(next);
+  };
+  return (
+    <form onSubmit={submit} className="address">
+      <Row label="Address">
+        <input
+          type="text"
+          aria-label="Address"
+          aria-invalid={!!problem || undefined}
+          placeholder="/orders"
+          spellCheck={false}
+          autoFocus={!href}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setProblem(undefined);
+          }}
+        />
+        <Button type="submit" variant="outline" disabled={text.trim() === href}>
+          Set
+        </Button>
+      </Row>
+      {problem && (
+        <p role="alert" className="field-reason">
+          {problem}
+        </p>
+      )}
+    </form>
+  );
+}

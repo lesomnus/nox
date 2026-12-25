@@ -55,7 +55,10 @@ export function Palette() {
       <ScrollArea scrollbarLabel="Scroll components">
         <p className="palette-hint">
           Drag onto the canvas, or click to add to{" "}
-          <strong>{target?.name ?? "a container"}</strong>.
+          <strong>
+            {target?.name ?? (layers.length ? "a container" : "this screen")}
+          </strong>
+          .
         </p>
         {groups.map((group) => (
           <section key={group} className="palette-group" aria-label={group}>

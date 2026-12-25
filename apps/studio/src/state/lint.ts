@@ -4,9 +4,23 @@ import {
   type Layer,
   type ScreenNode,
 } from "../../../../tooling/catalog";
+import type { AnyCommand } from "../client";
 import { childrenOf } from "./tree";
+import { addState, idleHandlers, needsState } from "./wiring";
 
-export type Issue = { layer?: string; line: number; message: string };
+/** An edit that solves an issue. `lines` is code to look at before. */
+export type Fix = {
+  label: string;
+  summary: string;
+  commands: AnyCommand[];
+  lines?: string[];
+};
+export type Issue = {
+  layer?: string;
+  line: number;
+  message: string;
+  fix?: Fix;
+};
 
 type Attribute = { name: string; start: number; end: number; text?: string };
 /** Split an opening tag into attributes without looking inside their values. */
@@ -108,6 +122,136 @@ function find(root: ScreenNode, path: readonly (string | number)[]) {
   return node;
 }
 
+function removeImport(names: string, local: string): Fix {
+  const [, name = local] =
+    new RegExp(
+      `([\\w$]+)\\s+as\\s+${local.replace(/\$/g, "\\$")}(?![\\w$])`,
+    ).exec(names) ?? [];
+  return {
+    label: "Remove unused import",
+    summary: `Remove the import of ${local}`,
+    commands: [
+      {
+        type: "remove_import",
+        module: "@lesomnus/nox",
+        name,
+        ...(name !== local && { alias: local }),
+      },
+    ],
+  };
+}
+
+/** Handlers that a preset or somebody left empty, so that a control does nothing. */
+function deadControls(source: string, layers: readonly Layer[]): Issue[] {
+  return layers.flatMap((layer): Issue[] => {
+    const [handler] = idleHandlers(layer);
+    if (!handler) return [];
+    const { id, line, name } = layer;
+    const issue = {
+      layer: id,
+      line,
+      message: `${handler} of ${name} does nothing.`,
+    };
+    if (!needsState(layer)) return [issue];
+    const { summary, lines, commands } = addState(layer, source);
+    return [
+      { ...issue, fix: { label: "Add state", summary, lines, commands } },
+    ];
+  });
+}
+
+/** Inputs that a screen reader calls something else than the label next to them. */
+function misnamedInputs(source: string, layers: readonly Layer[]): Issue[] {
+  return layers.flatMap((layer): Issue[] => {
+    const label = layer.fields.find((f) => f.name === "label");
+    if (layer.name !== "FormField" || typeof label?.value !== "string")
+      return [];
+    const inner = source.slice(layer.start + layer.opening.length, layer.end);
+    const found = [...inner.matchAll(/<(input|textarea|select)\b/g)];
+    if (found.length !== 1) return [];
+    const [{ 1: tag, index }] = found;
+    const spoken = attributesOf(inner.slice(index, openingEnd(inner, index)));
+    const text = spoken.find((a) => a.name === "aria-label")?.text;
+    const name = /^\{?\s*(["'])(.*)\1\s*\}?$/.exec(text ?? "")?.[2];
+    if (name === undefined || name === label.value) return [];
+    return [
+      {
+        layer: layer.id,
+        line: layer.line,
+        message: `The field “${label.value}” is announced as “${name}”.`,
+        fix: {
+          label: "Use the label",
+          summary: `Name the input after “${label.value}”`,
+          commands: [
+            {
+              type: "remove_attribute",
+              id: layer.id,
+              name: "aria-label",
+              within: tag,
+            },
+          ],
+        },
+      },
+    ];
+  });
+}
+/** Where the tag that starts at `start` ends. */
+function openingEnd(text: string, start: number) {
+  for (let i = start; i < text.length; i++) {
+    if (text[i] === "{") i = closing(text, i) - 1;
+    else if (text[i] === '"' || text[i] === "'") {
+      const end = text.indexOf(text[i], i + 1);
+      if (end < 0) break;
+      i = end;
+    } else if (text[i] === ">") return i + 1;
+  }
+  return text.length;
+}
+
+const pages = ["AppShell", "ListPage", "DetailPage", "PageToolbar"];
+const valueOf = (layer: Layer, name: string) =>
+  layer.fields.find((f) => f.name === name)?.value;
+/**
+ * Pages without a first heading. Only a screen that looks like a page counts, with a title or a
+ * layout for pages. A card can leave the heading to the page around it.
+ */
+function missingHeading(source: string, layers: readonly Layer[]): Issue[] {
+  if (/<h1\b|\bas=\{?\s*["']h1["']/.test(source)) return [];
+  const title = layers.find(
+    (l) => l.name === "Text" && valueOf(l, "variant") === "title",
+  );
+  const page = layers.find((l) => pages.includes(l.name));
+  if (!title)
+    return page
+      ? [
+          {
+            layer: page.id,
+            line: page.line,
+            message:
+              "This page has no main heading (h1). Add a Title, or set the Element of a Text.",
+          },
+        ]
+      : [];
+  const as = title.fields.find((f) => f.name === "as");
+  const { id, line } = title;
+  const issue = {
+    layer: id,
+    line,
+    message: "This page has no main heading (h1). Its title could be one.",
+  };
+  if (!as || as.locked) return [issue];
+  return [
+    {
+      ...issue,
+      fix: {
+        label: "Make it the h1",
+        summary: "Make the title the main heading",
+        commands: [{ type: "set", id, name: "as", value: "h1" }],
+      },
+    },
+  ];
+}
+
 /** Imports of Nox components that nothing in the file mentions. */
 function unusedImports(source: string): Issue[] {
   const imports = /import\s*\{([^}]*)\}\s*from\s*["']@lesomnus\/nox["']/g;
@@ -130,6 +274,7 @@ function unusedImports(source: string): Issue[] {
           .slice(0, match.index + match[0].search(new RegExp(`\\b${name}\\b`)))
           .split("\n").length,
         message: `${name} is imported but not used.`,
+        fix: removeImport(match[1], name),
       }));
   });
 }
@@ -146,5 +291,11 @@ export function lintSource(source: string, layers: readonly Layer[]): Issue[] {
       return layer ? [{ layer: layer.id, line: layer.line, message }] : [];
     }),
   );
-  return [...problems, ...unusedImports(source)];
+  return [
+    ...problems,
+    ...deadControls(source, layers),
+    ...misnamedInputs(source, layers),
+    ...missingHeading(source, layers),
+    ...unusedImports(source),
+  ];
 }

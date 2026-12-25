@@ -18,6 +18,7 @@ import { HelpDialog } from "./toolbar/help-dialog";
 import { handleShortcut, listenToClipboard } from "./toolbar/shortcuts";
 import { LostNotice } from "./toolbar/lost-notice";
 import { ErrorNotice, StatusBar } from "./toolbar/status-bar";
+import { NewScreenDialog } from "./toolbar/new-screen";
 import { OpenDialog } from "./toolbar/open-dialog";
 import { Toolbar } from "./toolbar/toolbar";
 
@@ -181,6 +182,7 @@ export function Studio() {
       <QuickActions />
       <ContextMenu />
       <OpenDialog />
+      <NewScreenDialog />
     </div>
   );
 }

@@ -18,6 +18,7 @@ import { catchLateKeys } from "../toolbar/shortcuts";
 import { locateInsert, startDraw, startMarquee, startMove } from "./edits";
 import { cancelGesture, gestureActive, startGesture } from "./gesture";
 import { leaveScreen, typingInScreen } from "./frames";
+import { EmptyScreen } from "./empty-screen";
 import { Overlay } from "./overlay";
 import { drillInto, enterFrame, hoverAt, pickAt } from "./pick";
 import { Artboard } from "./screen";
@@ -402,6 +403,7 @@ export function Canvas() {
         <Artboard />
       </div>
       <Overlay alt={alt} />
+      <EmptyScreen />
       <PointerBadge />
     </div>
   );

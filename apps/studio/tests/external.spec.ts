@@ -237,7 +237,7 @@ test("the editing flow keeps data, session and event code", async ({
     .poll(app.diff)
     .toEqual([
       `-\t\t\t\t\t${button}`,
-      "+\t\t\t\t\t<Stack gap={8}>",
+      '+\t\t\t\t\t<Stack gap="sm">',
       `+\t\t\t\t\t\t${button}`,
       "+\t\t\t\t\t</Stack>",
     ]);
