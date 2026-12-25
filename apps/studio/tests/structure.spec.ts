@@ -27,7 +27,7 @@ test("dragging on the canvas moves an element to another container", async ({
   page,
 }) => {
   const from = await studio.center(studio.node(3));
-  const gamma = (await studio.node(5).boundingBox())!;
+  const gamma = await studio.box(studio.node(5));
   await studio.selectLayer(3);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();

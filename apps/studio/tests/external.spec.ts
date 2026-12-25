@@ -125,6 +125,7 @@ const test = base.extend<{ studio: Studio }, { app: App }>({
       const file = join(app.root, "src/screens/account.tsx");
       const studio = new Studio(page, url, file);
       await expect(studio.layers().first()).toBeVisible({ timeout: 60_000 });
+      await studio.loaded();
       await use(studio);
       expect(errors).toEqual([]);
     } finally {

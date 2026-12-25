@@ -1,13 +1,22 @@
 import type { ComponentType } from "react";
 import type { Model } from "../../../../tooling/catalog";
 import { componentOf, type ScreenModule } from "./setup";
-import type { EditSession } from "./session";
+import type { EditState } from "./session";
 
 /** One version of the screen, with the layers its `data-nox-node` attributes refer to. */
 export type RunningScreen = {
   component: ComponentType;
   model: Model;
   source: string;
+};
+/**
+ * Who follows the screen. An `EditSession` is one. A page that must not have a session passes on
+ * what it is told.
+ */
+export type ScreenHost = {
+  getState(): Pick<EditState, "model" | "source" | "revision">;
+  renderSucceeded(revision: string): void;
+  renderFailed(revision: string, error: unknown): void;
 };
 type Evaluated = {
   model: Model;
@@ -47,7 +56,7 @@ export type Follower = {
  * renders the new version.
  */
 export function followScreen(
-  edit: EditSession,
+  edit: ScreenHost,
   first: ScreenModule | undefined,
   show: (screen: RunningScreen) => void,
   leave: () => void = () => {},

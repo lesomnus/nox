@@ -58,7 +58,7 @@ export default () => <Stack padding={20}><FormField label="Team"><Text>None</Tex
   });
   test("is edited where it is shown", async ({ studio, page }) => {
     const title = await studio.center(
-      page.locator(".art").getByText("Team", { exact: true }),
+      studio.screen().getByText("Team", { exact: true }),
     );
     await page.mouse.click(title.x, title.y);
     await page.mouse.dblclick(title.x, title.y);

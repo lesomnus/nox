@@ -114,7 +114,7 @@ test.describe("the canvas", () => {
     await page.keyboard.press("Control+0");
     await studio.selectLayer(2);
     const badge = (await page.locator(".size-badge").boundingBox())!;
-    const beta = (await studio.node(3).boundingBox())!;
+    const beta = await studio.box(studio.node(3));
     expect(badge.y + badge.height).toBeLessThanOrEqual(beta.y);
 
     await page.keyboard.press("/");

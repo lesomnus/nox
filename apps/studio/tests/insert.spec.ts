@@ -14,7 +14,7 @@ test("a component dragged onto the canvas lands in the marked container", async 
   );
   await studio.button("Insert Button").scrollIntoViewIfNeeded();
   const item = await studio.center(studio.button("Insert Button"));
-  const target = (await studio.node(1).boundingBox())!;
+  const target = await studio.box(studio.node(1));
   await page.mouse.move(item.x, item.y);
   await page.mouse.down();
   await page.mouse.move(target.x + 200, target.y + 8, { steps: 8 });

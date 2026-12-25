@@ -2,10 +2,19 @@ import type { ComponentType } from "react";
 import type { ScreenSetup, StudioSetup } from "../../package/index.mjs";
 
 let setup: StudioSetup = {};
+let broken: string | undefined;
 /** Takes over what the app says about its screens. Call it before the first one is rendered. */
-export const applySetup = (next: StudioSetup | undefined) => {
-  setup = next ?? {};
-};
+export async function loadSetup(
+  load: () => Promise<{ default?: StudioSetup }>,
+) {
+  setup = {};
+  broken = undefined;
+  try {
+    setup = (await load()).default ?? {};
+  } catch (e) {
+    broken = `The setup module threw: ${e instanceof Error ? e.message : e}`;
+  }
+}
 export const wrapper = () => setup.wrapper;
 export const setupOf = (path: string): ScreenSetup | undefined =>
   setup.screens?.[path];
@@ -24,6 +33,7 @@ export function componentOf(
   module: ScreenModule,
   path: string,
 ): ComponentType | string {
+  if (broken) return broken;
   const named = setupOf(path)?.export;
   if (named !== undefined) {
     const chosen = module[named];

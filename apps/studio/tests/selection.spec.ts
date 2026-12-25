@@ -7,7 +7,9 @@ test("hover names an element and click, double click and keys walk the tree", as
   const selected = () =>
     page.locator('[role="treeitem"][aria-selected="true"]');
   await expect(selected()).toHaveCount(0);
-  const name = await studio.center(page.getByText("Lin Park", { exact: true }));
+  const name = await studio.center(
+    studio.screen().getByText("Lin Park", { exact: true }),
+  );
   await page.mouse.move(name.x, name.y);
   await expect(page.locator(".hover .name-tag")).toHaveText("Stack");
   // Hovering the canvas marks the same layer in the tree.
@@ -38,12 +40,12 @@ test("overlays match the element at any zoom without entering the screen", async
   studio,
   page,
 }) => {
-  const markup = () => page.locator(".art").innerHTML();
+  const markup = () => studio.screen().locator("body").innerHTML();
   const before = await markup();
   await studio.selectLayer(3);
   for (const key of ["Shift+Digit2", "Control+0", "Control+Minus"]) {
     await page.keyboard.press(key);
-    const node = (await studio.node(3).boundingBox())!;
+    const node = await studio.box(studio.node(3));
     const box = (await studio.selection().boundingBox())!;
     for (const side of ["x", "y", "width", "height"] as const)
       expect(box[side]).toBeCloseTo(node[side], 0);

@@ -3,31 +3,26 @@ import { ThemeProvider } from "@lesomnus/nox";
 import "@lesomnus/nox/styles.css";
 import { startAssistant } from "./agent/state";
 import { Studio } from "./app";
-import { undraw } from "./canvas/preview";
-import { connectStudio, followScreen, keepFresh } from "./client";
-import { applySetup } from "./client/setup";
+import { connectStudio } from "./client";
+import { fetchVersion } from "./client/version";
 import { watchHistory } from "./history/lost";
 import "./panels/builtin";
-import { connect, getState, showScreen } from "./state/store";
+import { connect, showScreen } from "./state/store";
 import "./studio.css";
 
+// The screen itself runs in frames of another origin. This page only knows its layers and text.
 const root = createRoot(document.getElementById("root")!);
 try {
   const { client, edit } = await connectStudio();
-  applySetup((await import("@studio-setup")).default);
-  // A screen that throws while it loads must not keep Studio from opening.
-  const first = await import("@screen").catch(() => undefined);
   connect(edit);
-  const follower = followScreen(edit, first, showScreen, undraw);
+  showScreen((await fetchVersion()) ?? edit.getState());
   root.render(
     <ThemeProvider>
-      <Studio edit={edit} />
+      <Studio />
     </ThemeProvider>,
   );
   watchHistory(client);
   void startAssistant();
-  import.meta.hot?.accept("@screen", (next) => follower.replace(next));
-  if (first) void keepFresh(() => getState().model.revision);
 } catch (e) {
   root.render(
     <ThemeProvider>

@@ -154,7 +154,12 @@ export async function projectConfig(
       },
       optimizeDeps: {
         // Found now, or else the page starts over when a screen imports something new.
-        entries: [join(studioRoot, "index.html"), ...(setup ? [setup] : [])],
+        entries: [
+          join(studioRoot, "index.html"),
+          join(studioRoot, "src/frame/frame.html"),
+          screen,
+          ...(setup ? [setup] : []),
+        ],
       },
       plugins: [
         await react(root, app),

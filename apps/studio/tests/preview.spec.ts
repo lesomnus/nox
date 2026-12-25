@@ -5,8 +5,8 @@ test("Preview uses the running app and Design protects it", async ({
   page,
 }) => {
   await studio.selectLayer(0);
-  const follow = page
-    .locator(".art")
+  const follow = studio
+    .screen()
     .getByRole("button", { name: "Follow", includeHidden: true });
   const press = async () => {
     const { x, y } = await studio.center(follow);
@@ -39,8 +39,10 @@ test("a screen that throws leaves Studio running", async ({ studio, page }) => {
   await expect(notice).toContainText("No name");
   await expect(notice).toContainText("could not render");
   // What worked last stays visible.
-  await expect(page.locator(".art")).toContainText("Designer");
+  await expect(studio.screen().locator("body")).toContainText("Designer");
   studio.write(profile);
   await expect(notice).toHaveCount(0);
-  await expect(page.getByText("Lin Park", { exact: true })).toBeVisible();
+  await expect(
+    studio.screen().getByText("Lin Park", { exact: true }),
+  ).toBeVisible();
 });

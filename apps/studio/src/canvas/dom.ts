@@ -1,16 +1,23 @@
 import { useSyncExternalStore } from "react";
 import { getState, type Rect } from "../state/store";
+import type { FrameLink } from "./link";
+import type { FrameNode } from "./mirror";
 
 /** The canvas elements, shared by hit testing, overlays and view commands. */
 export const dom = {
   viewport: null as HTMLDivElement | null,
   /** The origin of every position on the canvas. */
   world: null as HTMLDivElement | null,
-  /** The screen in each frame. */
+  /** The box of each frame. */
   arts: [] as (HTMLDivElement | null)[],
+  /** What each frame shows, as far as Studio knows. */
+  links: [] as (FrameLink | null)[],
   /** The frame that is being edited. */
   get art(): HTMLDivElement | null {
     return this.arts[getState()?.frame ?? 0] ?? null;
+  },
+  get link(): FrameLink | null {
+    return this.links[getState()?.frame ?? 0] ?? null;
   },
 };
 export const framesShown = () =>
@@ -19,11 +26,27 @@ export const framesShown = () =>
 export const inScreen = (node: unknown) =>
   node instanceof Element && framesShown().some((art) => art.contains(node));
 
-export const nodesOf = (id: string, art = dom.art) =>
-  id && art
-    ? [...art.querySelectorAll<HTMLElement>(`[data-nox-node="${id}"]`)]
-    : [];
-export const nodeOf = (id: string, instance = 0): HTMLElement | undefined => {
+const FRAME_GAP = 80;
+/** Where each frame starts on the canvas. */
+export function frameStarts(frames: readonly number[]) {
+  let x = 0;
+  return frames.map((width) => {
+    const start = x;
+    x += width + FRAME_GAP;
+    return start;
+  });
+}
+export const frameStart = (frame: number) =>
+  frameStarts(getState().frames)[frame] ?? 0;
+
+/** The elements of a layer, which is given by its ID in the version on the canvas. */
+export function nodesOf(id: string, frame = getState().frame) {
+  const mirror = dom.links[frame]?.mirror;
+  // Another frame can be a moment behind, and then its IDs mean other layers.
+  if (!id || mirror?.revision !== getState().model.revision) return [];
+  return mirror.copies(id);
+}
+export const nodeOf = (id: string, instance = 0): FrameNode | undefined => {
   const nodes = nodesOf(id);
   return nodes[instance] ?? nodes[0];
 };
@@ -41,36 +64,6 @@ const subscribe = (notify: () => void) => {
 /** Re-render when anything inside the screen may have moved or resized. */
 export const useGeometry = () => useSyncExternalStore(subscribe, () => version);
 
-export function watchGeometry(art: HTMLElement) {
-  const sizes = new ResizeObserver(touchGeometry);
-  const observe = () => {
-    sizes.observe(art);
-    art
-      .querySelectorAll("[data-nox-node]")
-      .forEach((node) => sizes.observe(node));
-  };
-  const changes = new MutationObserver((records) => {
-    if (records.some((r) => r.type === "childList")) observe();
-    touchGeometry();
-  });
-  changes.observe(art, {
-    subtree: true,
-    childList: true,
-    characterData: true,
-    attributes: true,
-  });
-  const events = ["scroll", "load", "transitionend", "animationend"];
-  for (const name of events) art.addEventListener(name, touchGeometry, true);
-  observe();
-  touchGeometry();
-  return () => {
-    sizes.disconnect();
-    changes.disconnect();
-    for (const name of events)
-      art.removeEventListener(name, touchGeometry, true);
-  };
-}
-
 /** Scale and origin of the canvas as currently painted. */
 function space() {
   const { art, world } = dom;
@@ -80,13 +73,10 @@ function space() {
   return { x, y, zoom: width / art.offsetWidth || 1 };
 }
 /** The frame under a point, or the one that is being edited. */
-export function artAt({
-  clientX,
-  clientY,
-}: {
-  clientX: number;
-  clientY: number;
-}) {
+export function artAt(
+  { clientX, clientY }: { clientX: number; clientY: number },
+  otherwise = dom.art,
+) {
   return (
     framesShown().find((art) => {
       const r = art.getBoundingClientRect();
@@ -96,23 +86,29 @@ export function artAt({
         r.top <= clientY &&
         clientY <= r.bottom
       );
-    }) ?? dom.art
+    }) ?? otherwise
   );
 }
 /** Element bounds in unscaled CSS pixels from the first frame's top-left corner. */
-export function rectOf(node: Element): Rect {
-  const { x, y, zoom } = space();
-  const r = node.getBoundingClientRect();
-  return {
-    x: (r.x - x) / zoom,
-    y: (r.y - y) / zoom,
-    width: r.width / zoom,
-    height: r.height / zoom,
-  };
-}
+export const rectOf = ({ frame, box }: FrameNode): Rect => ({
+  ...box,
+  x: box.x + frameStart(frame),
+});
 export function pointIn(client: { clientX: number; clientY: number }) {
   const { x, y, zoom } = space();
   return { x: (client.clientX - x) / zoom, y: (client.clientY - y) / zoom };
+}
+
+/** Where an area of the canvas is in the window. */
+export function toClient(r: Rect) {
+  const { x, y, zoom } = space();
+  const [left, top] = [x + r.x * zoom, y + r.y * zoom];
+  return {
+    left,
+    top,
+    right: left + r.width * zoom,
+    bottom: top + r.height * zoom,
+  };
 }
 
 export const right = (r: Rect) => r.x + r.width;
@@ -141,45 +137,43 @@ export const inside = (r: Rect, p: { x: number; y: number }, slack = 0) =>
   p.y <= bottom(r) + slack;
 
 /**
- * Screen elements under a point, outermost first. The screen is inert while
- * designing, so this tests bounds instead of asking the browser.
+ * Screen elements under a point, outermost first. The browser cannot be asked, since the frame
+ * ignores the pointer while designing.
  */
 export function hitPath(
   client: { clientX: number; clientY: number },
   art = artAt(client),
 ) {
-  if (!art) return [];
+  const mirror = art && dom.links[dom.arts.indexOf(art)]?.mirror;
+  if (!mirror) return [];
   const point = pointIn(client);
-  let hit: HTMLElement | undefined;
+  let hit: FrameNode | undefined;
   const reach = 3 / space().zoom;
-  for (const node of art.querySelectorAll<HTMLElement>("[data-nox-node]")) {
+  for (const node of mirror.nodes) {
+    if (!node.id) continue;
     const r = rectOf(node);
     if (!r.width && !r.height) continue;
     const thin = Math.min(r.width, r.height) < 2 * reach;
     if (!inside(r, point, thin ? reach : 0)) continue;
-    let clipped = false;
-    for (let p = node.parentElement; p && p !== art; p = p.parentElement) {
-      const { overflowX, overflowY } = getComputedStyle(p);
-      if (
-        (overflowX !== "visible" || overflowY !== "visible") &&
-        !inside(rectOf(p), point)
-      )
-        clipped = true;
-    }
     // Later elements paint above earlier ones, and children above parents.
-    if (!clipped) hit = node;
+    if (clipsOf(node).every((clip) => inside(clip, point))) hit = node;
   }
-  const path: HTMLElement[] = [];
-  for (
-    let node: HTMLElement | null | undefined = hit;
-    node && art.contains(node);
-    node = node.parentElement?.closest<HTMLElement>("[data-nox-node]")
-  )
-    path.unshift(node);
+  const path: FrameNode[] = [];
+  for (let node = hit; node; node = node.parent?.layer()) path.unshift(node);
   return path;
 }
-export const identify = (node: HTMLElement) => {
-  const id = node.dataset.noxNode!;
-  const art = node.closest<HTMLDivElement>(".art");
-  return { id, instance: Math.max(0, nodesOf(id, art).indexOf(node)) };
+/** Areas outside of which an element is hidden. */
+export function clipsOf(node: FrameNode) {
+  const clips: Rect[] = [];
+  // Nothing around a dialog clips it. Its place among the elements says nothing.
+  for (let p = node; p.parent; p = p.parent) {
+    if (p.look.position === "fixed") break;
+    if (p.parent.parent && p.parent.look.clips) clips.push(rectOf(p.parent));
+  }
+  return clips;
+}
+export const identify = (node: FrameNode) => {
+  const id = node.id!;
+  const copies = dom.links[node.frame]?.mirror?.copies(id) ?? [];
+  return { id, instance: Math.max(0, copies.indexOf(node)) };
 };

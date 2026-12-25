@@ -6,7 +6,8 @@ export {
   type KeyStore,
   type Status,
 } from "./client";
-export { connectStudio, keepFresh } from "./browser";
+export { connectStudio } from "./browser";
+export { keepFresh } from "./fresh";
 export * from "./chat";
 export * from "./review";
 export { applyOverlay, type StyleOf, type Styles } from "./overlay";
@@ -15,6 +16,7 @@ export {
   followScreen,
   settleScreen,
   type RunningScreen,
+  type ScreenHost,
   type ScreenModule,
 } from "./screen";
 export * from "./protocol";

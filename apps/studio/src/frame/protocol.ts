@@ -1,0 +1,172 @@
+// What Studio and the document with the screen tell each other. They have different origins, so
+// this is all that crosses. Nothing sent to the frame is secret, since the screen's code can read
+// it, and nothing from the frame is trusted, since that code can send it as well.
+import type { NodeCommand } from "../../../../tooling/catalog";
+
+/**
+ * The host name that serves the screen, on the port of Studio. Browsers resolve every name below
+ * `localhost` to this machine. It is another site than 127.0.0.1 and localhost, so the browser
+ * keeps the screen away from the storage and the documents of Studio, in a process of its own.
+ */
+export const SCREEN_HOST = "screen.localhost";
+export const screenOrigin = ({ port }: { port: string }) =>
+  `http://${SCREEN_HOST}${port && `:${port}`}`;
+
+export type Box = { x: number; y: number; width: number; height: number };
+type Sides<T> = { top: T; right: T; bottom: T; left: T };
+
+/** The computed styles Studio reads, with lengths in pixels. */
+export type Look = {
+  display: string;
+  position: string;
+  clips: boolean;
+  direction: string;
+  border: Sides<number>;
+  padding: Sides<number>;
+  columnGap: number;
+  rowGap: number;
+  columns: string;
+  rows: string;
+  /** What the text editor needs to look the same. Only for elements with text. */
+  text?: {
+    font: string;
+    letterSpacing: string;
+    lineHeight: string;
+    textAlign: string;
+    color: string;
+  };
+};
+/** One element. `parent` and `look` are places in the lists of the snapshot. */
+export type Measured = {
+  parent: number;
+  id?: string;
+  box: Box;
+  look: number;
+  /** The text nodes directly inside it. */
+  texts?: string[];
+  empty?: boolean;
+};
+/** Everything Studio knows about the document in a frame at one moment. */
+export type Snapshot = {
+  /** The version of the screen that is shown. Empty before any version was loaded. */
+  revision: string;
+  /** The version rendered without an error. */
+  rendered: boolean;
+  /** Parents come before their children, and later elements paint above earlier ones. */
+  nodes: Measured[];
+  looks: Look[];
+  /** The height of the page without what is fixed to the viewport. */
+  content: number;
+  viewport: number;
+  /** Something is fixed to the viewport, such as a dialog. */
+  covered: boolean;
+  scroll: { y: number; max: number };
+  /** Where the carried elements will be when they are let go. */
+  slot?: Box;
+  /** Values of the theme tokens, by their CSS. */
+  tokens: Record<string, string>;
+};
+
+/** Components whose content is hidden until something opens them. */
+export const openable: readonly string[] = [
+  "Dialog",
+  "Drawer",
+  "ValueMenu",
+  "DatePicker",
+];
+
+/** What to show on top of one version of the screen. Node IDs belong to that version. */
+export type Plan = {
+  revision: string;
+  commands: NodeCommand[];
+  /** Elements that follow the pointer, and where their top-left corners belong. */
+  carried?: { ids: string[]; instance: number; to: { x: number; y: number }[] };
+  /** Dialogs, drawers and menus that are open whatever the app says. */
+  opened: string[];
+};
+export type FrameState = {
+  theme: "light" | "dark";
+  design: boolean;
+  /** Clicks reach the app while designing. */
+  passing: boolean;
+  /**
+   * The version on the canvas and those that can follow it. The frame can show a new version
+   * before Studio hears of it, and then it must not draw anything twice.
+   */
+  plans: Plan[];
+};
+
+/** A property to try out, to see how far the element grows. */
+export type Trial = {
+  id: string;
+  instance: number;
+  values: Record<string, number>;
+};
+export type ToFrame =
+  | { type: "state"; state: FrameState }
+  /** Asks for a snapshot that includes everything sent before. */
+  | { type: "measure"; key: number; trials: Trial[] }
+  /** Renders the version once more. */
+  | { type: "retry" }
+  | { type: "scroll"; by: number };
+
+type Modifiers = {
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+};
+/** Positions are those inside the frame. */
+export type Input = Modifiers &
+  (
+    | {
+        kind:
+          | "pointerdown"
+          | "pointermove"
+          | "pointerup"
+          | "pointercancel"
+          | "pointerleave";
+        x: number;
+        y: number;
+        button: number;
+        buttons: number;
+        pointerId: number;
+        pointerType: string;
+      }
+    | {
+        kind: "wheel";
+        x: number;
+        y: number;
+        deltaX: number;
+        deltaY: number;
+        deltaMode: number;
+      }
+    | {
+        kind: "keydown" | "keyup";
+        key: string;
+        code: string;
+        repeat: boolean;
+      }
+  );
+export type FromFrame =
+  /** A document of Studio starts to load in the frame. */
+  | { type: "document" }
+  | { type: "ready" }
+  | { type: "snapshot"; snapshot: Snapshot }
+  | {
+      type: "measured";
+      key: number;
+      snapshot: Snapshot;
+      trials: (Box | null)[];
+    }
+  /** The revision is empty if no version could be loaded. */
+  | { type: "failed"; revision: string; message: string }
+  | { type: "input"; input: Input }
+  /** Whether the focus is in a field with text. */
+  | { type: "focus"; typing: boolean }
+  /** The window lost the focus. */
+  | { type: "blur" }
+  /** The app wanted to go somewhere, which would have ended the preview. */
+  | { type: "navigate"; url: string; newTab: boolean };
+/** Tells the messages apart from those the app sends to its parent. */
+export type Envelope<T> = { nox: T };
