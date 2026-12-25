@@ -1,4 +1,5 @@
 import { existsSync, realpathSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -10,6 +11,7 @@ import {
   type PluginOption,
   type UserConfig,
 } from "vite";
+import { componentNames } from "../../../tooling/catalog";
 import type { StudioConfig } from "../package/index.mjs";
 import type { ExecutionPolicy } from "../src/client/protocol";
 import { base, packageRoot, studioRoot } from "./config";
@@ -93,6 +95,38 @@ async function react(root: string, app: UserConfig) {
   }
 }
 
+/**
+ * Studio offers what the catalog lists, and is built from it. An app with another version of Nox
+ * would get a page that does not load, or a screen that breaks with the first insert.
+ */
+async function checkNox(root: string) {
+  const from = createRequire(join(root, "package.json"));
+  const entry = from.resolve
+    .paths("@lesomnus/nox")
+    ?.map((directory) => join(directory, "@lesomnus/nox/dist/index.js"))
+    .find(existsSync);
+  if (!entry)
+    throw new Error(
+      `${root} has no built @lesomnus/nox. Install the version that Studio was made with.`,
+    );
+  const code = await readFile(entry, "utf8");
+  const names = new Set(
+    [...code.matchAll(/\bexport\s*\{([^}]*)\}/g)].flatMap(([, list]) =>
+      list.split(",").map((name) =>
+        name
+          .trim()
+          .split(/\s+as\s+/)
+          .pop(),
+      ),
+    ),
+  );
+  const missing = componentNames.filter((name) => !names.has(name));
+  if (missing.length)
+    throw new Error(
+      `This Studio needs a newer @lesomnus/nox than ${dirname(dirname(entry))}, which lacks ${missing.join(", ")}. Install the version that Studio was made with.`,
+    );
+}
+
 /** The Vite configuration that opens Studio on the project of somebody else. */
 export async function projectConfig(
   options: ProjectOptions,
@@ -110,6 +144,7 @@ export async function projectConfig(
     return path;
   };
 
+  await checkNox(root);
   const patterns = [config.screens ?? "**/*.tsx"].flat();
   const first =
     (options.screen && resolve(options.directory, options.screen)) ??
@@ -158,6 +193,7 @@ export async function projectConfig(
           join(studioRoot, "index.html"),
           join(studioRoot, "src/frame/frame.html"),
           screen,
+          ...findScreens(root, patterns).map((path) => join(root, path)),
           ...(setup ? [setup] : []),
         ],
       },

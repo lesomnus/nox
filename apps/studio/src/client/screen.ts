@@ -60,6 +60,8 @@ export function followScreen(
   first: ScreenModule | undefined,
   show: (screen: RunningScreen) => void,
   leave: () => void = () => {},
+  /** Why there is no `first`. */
+  reason?: unknown,
 ): Follower {
   // Vite looks for this exact text.
   const hot = import.meta.hot;
@@ -81,10 +83,13 @@ export function followScreen(
       model: now?.model ?? edit.getState().model,
       source: now?.source ?? edit.getState().source,
     });
-  const threw = () =>
-    edit.renderFailed(edit.getState().revision, "The module threw.");
+  const threw = (error: unknown) =>
+    edit.renderFailed(
+      edit.getState().revision,
+      error ?? "The module could not be loaded.",
+    );
   present();
-  if (!first) threw();
+  if (!first) threw(reason);
 
   window.__registerBeforePerformReactRefresh?.(() => {
     const now = evaluated();
@@ -128,8 +133,8 @@ export function followScreen(
     const version = `t=${update.timestamp}${query ? `&${query}` : ""}`;
     try {
       await import(/* @vite-ignore */ `${path}?${version}`);
-    } catch {
-      return threw();
+    } catch (e) {
+      return threw(e);
     }
     const now = evaluated();
     if (!now || now.count <= runs) return;
