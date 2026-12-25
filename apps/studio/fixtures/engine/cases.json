@@ -1,0 +1,2594 @@
+[
+  {
+    "name": "set: changes only the number next to a comment and a handler",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={/* next */ 8} onClick={save}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 12 },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={/* next */ 12} onClick={save}><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: the same value returns the identical source",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={/* next */ 8} onClick={save}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 8 },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={/* next */ 8} onClick={save}><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: the same value written differently is unchanged",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={0x10}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 16 },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={0x10}><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: adds a missing number",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 8 },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={8}><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: adds a missing token",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": "md" },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap=\"md\"><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: adds after the last attribute",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row id='a'\n  onClick={save} ><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 8 },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row id='a'\n  onClick={save} gap={8} ><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: adds to a self-closing element",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack/>;\n",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 8 },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack gap={8}/>;\n"
+    }
+  },
+  {
+    "name": "set: adds before a trailing line comment",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack\n  gap={8} // note\n/>;\n",
+    "command": { "type": "set", "id": "n0", "name": "wrap", "value": true },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack\n  gap={8} wrap={true} // note\n/>;\n"
+    }
+  },
+  {
+    "name": "set: adds after type arguments",
+    "source": "import { Grid } from \"@lesomnus/nox\";\nexport default () => <Grid<number> />;\n",
+    "command": { "type": "set", "id": "n0", "name": "columns", "value": 2 },
+    "expect": {
+      "output": "import { Grid } from \"@lesomnus/nox\";\nexport default () => <Grid<number> columns={2} />;\n"
+    }
+  },
+  {
+    "name": "set: expands a shorthand boolean",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row wrap><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "wrap", "value": false },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row wrap={false}><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: shorthand true is unchanged",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row wrap><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "wrap", "value": true },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row wrap><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: changes a boolean expression",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row wrap={false}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "wrap", "value": true },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row wrap={true}><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: keeps single quotes around a token",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap='sm'><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": "md" },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap='md'><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: keeps double quotes around a token",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap=\"sm\"><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": "md" },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap=\"md\"><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: keeps an expression around a quoted token",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={'sm'}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": "md" },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={'md'}><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: keeps an expression around a double-quoted token",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={\"sm\"}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": "md" },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={\"md\"}><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: token to number",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap=\"md\"><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 16 },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={16}><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: token in an expression to number",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={\"md\"}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 16 },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={16}><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: number to token drops the braces",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={8}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": "md" },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap=\"md\"><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: number to token drops padded braces",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={ 8 }><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": "md" },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap=\"md\"><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: number to token keeps a comment",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={/* next */ 8}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": "md" },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={/* next */ \"md\"}><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: number to token keeps a trailing comment",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={8 /* px */}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": "md" },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={\"md\" /* px */}><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: choice",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row direction=\"row\"><Text>{user.name}</Text></Row>}",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "direction",
+      "value": "column"
+    },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row direction=\"column\"><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: choice containing spaces and a slash",
+    "source": "import { AspectRatio } from \"@lesomnus/nox\";\nexport default () => <AspectRatio ratio=\"1 / 1\" />;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "ratio",
+      "value": "16 / 9"
+    },
+    "expect": {
+      "output": "import { AspectRatio } from \"@lesomnus/nox\";\nexport default () => <AspectRatio ratio=\"16 / 9\" />;\n"
+    }
+  },
+  {
+    "name": "set: fraction",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row width={8}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "width", "value": 0.1 },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row width={0.1}><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: tiny number uses the JavaScript notation",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row width={8}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "width", "value": 1e-7 },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row width={1e-7}><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: huge number uses the JavaScript notation",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row width={8}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "width", "value": 1e21 },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row width={1e+21}><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: large integer",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row width={8}><Text>{user.name}</Text></Row>}",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "width",
+      "value": 123456789012345680000
+    },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row width={123456789012345680000}><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: zero",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={8}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 0 },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={0}><Text>{user.name}</Text></Row>}"
+    }
+  },
+  {
+    "name": "set: comments between attributes stay",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack /* a */ gap /* b */ = /* c */ {8} /* d */ wrap />;\n",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 9 },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack /* a */ gap /* b */ = /* c */ {9} /* d */ wrap />;\n"
+    }
+  },
+  {
+    "name": "set: attribute with a similar name is not touched",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack data-gap={1} gap={2} />;\n",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 3 },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack data-gap={1} gap={3} />;\n"
+    }
+  },
+  {
+    "name": "set: free-form attribute keeps its quotes",
+    "source": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image alt=\"old\" />;\n",
+    "command": { "type": "set", "id": "n0", "name": "alt", "value": "new" },
+    "expect": {
+      "output": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image alt=\"new\" />;\n"
+    }
+  },
+  {
+    "name": "set: free-form attribute in single quotes",
+    "source": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image alt='old' />;\n",
+    "command": { "type": "set", "id": "n0", "name": "alt", "value": "new" },
+    "expect": {
+      "output": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image alt='new' />;\n"
+    }
+  },
+  {
+    "name": "set: free-form attribute with an apostrophe",
+    "source": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image alt='old' />;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "alt",
+      "value": "Lin's photo"
+    },
+    "expect": {
+      "output": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image alt=\"Lin's photo\" />;\n"
+    }
+  },
+  {
+    "name": "set: free-form expression with an apostrophe",
+    "source": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image alt={'old'}/>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "alt",
+      "value": "Lin's photo"
+    },
+    "expect": {
+      "output": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image alt={\"Lin's photo\"}/>;\n"
+    }
+  },
+  {
+    "name": "set: free-form attribute with both quotes",
+    "source": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image alt=\"old\" />;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "alt",
+      "value": "\"Lin's\""
+    },
+    "expect": {
+      "output": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image alt={\"\\\"Lin's\\\"\"} />;\n"
+    }
+  },
+  {
+    "name": "set: free-form attribute with an ampersand",
+    "source": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image src=\"/a\" />;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "src",
+      "value": "/a?b=1&c=2"
+    },
+    "expect": {
+      "output": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image src={\"/a?b=1&c=2\"} />;\n"
+    }
+  },
+  {
+    "name": "set: free-form attribute with a newline and a backslash",
+    "source": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image alt=\"old\" />;\n",
+    "command": { "type": "set", "id": "n0", "name": "alt", "value": "a\\b\nc" },
+    "expect": {
+      "output": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image alt={\"a\\\\b\\nc\"} />;\n"
+    }
+  },
+  {
+    "name": "set: free-form attribute with markup",
+    "source": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image alt=\"old\" />;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "alt",
+      "value": "<b>{x}</b>"
+    },
+    "expect": {
+      "output": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image alt=\"<b>{x}</b>\" />;\n"
+    }
+  },
+  {
+    "name": "set: adds a free-form attribute",
+    "source": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image />;\n",
+    "command": { "type": "set", "id": "n0", "name": "alt", "value": "사진 📷" },
+    "expect": {
+      "output": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image alt=\"사진 📷\" />;\n"
+    }
+  },
+  {
+    "name": "set: empties a free-form attribute",
+    "source": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image alt=\"old\" />;\n",
+    "command": { "type": "set", "id": "n0", "name": "alt", "value": "" },
+    "expect": {
+      "output": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image alt=\"\" />;\n"
+    }
+  },
+  {
+    "name": "set: plain ampersand in a source is editable",
+    "source": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image src=\"/a?b=1&c=2\" />;\n",
+    "command": { "type": "set", "id": "n0", "name": "src", "value": "/b" },
+    "expect": {
+      "output": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image src=\"/b\" />;\n"
+    }
+  },
+  {
+    "name": "set: rejects an attribute with an entity",
+    "source": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image alt=\"Tom &amp; Lin\" />;\n",
+    "command": { "type": "set", "id": "n0", "name": "alt", "value": "Tom" },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "set: rejects a member expression",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={config.gap}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 10 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "set: rejects spread props",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row {...props}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 10 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "set: rejects spread props next to a literal",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={8} {...props}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 10 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "set: rejects arithmetic",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={n+1}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 10 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "set: rejects a negative literal",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={-1}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 10 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "set: rejects a parenthesized literal",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={(8)}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 10 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "set: rejects a template literal",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={`sm`}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 10 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "set: rejects a type assertion",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={8 as number}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 10 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "set: rejects a duplicate attribute",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={8} gap={9}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 10 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "set: rejects an unknown token",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap=\"huge\"><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 10 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "set: rejects a shorthand that is not a boolean",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 10 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "set: rejects an unknown property",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "onClick", "value": "go" },
+    "expect": { "error": true, "code": "unknown_property" }
+  },
+  {
+    "name": "set: rejects a prototype property",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row><Text>{user.name}</Text></Row>}",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "constructor",
+      "value": "go"
+    },
+    "expect": { "error": true, "code": "unknown_property" }
+  },
+  {
+    "name": "set: rejects a negative number",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": -2 },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "set: rejects an unknown token value",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": "bogus" },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "set: rejects an inherited token name",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row><Text>{user.name}</Text></Row>}",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "gap",
+      "value": "toString"
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "set: rejects text for a boolean",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "wrap", "value": "false" },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "set: rejects text for a number",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "width", "value": "100%" },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "set: rejects a boolean for a number",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n0", "name": "width", "value": true },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "set: rejects an unlisted choice",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row><Text>{user.name}</Text></Row>}",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "direction",
+      "value": "diagonal"
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "set: rejects a fraction where an integer is required",
+    "source": "import { Grid } from \"@lesomnus/nox\";\nexport default () => <Grid />;\n",
+    "command": { "type": "set", "id": "n0", "name": "columns", "value": 1.5 },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "set: rejects a number below the minimum",
+    "source": "import { Grid } from \"@lesomnus/nox\";\nexport default () => <Grid />;\n",
+    "command": { "type": "set", "id": "n0", "name": "columns", "value": 0 },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "set: rejects an unknown node",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row><Text>{user.name}</Text></Row>}",
+    "command": { "type": "set", "id": "n9", "name": "gap", "value": 8 },
+    "expect": { "error": true, "code": "unknown_node" }
+  },
+  {
+    "name": "set: rejects a file with a syntax error",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack gap={8}>;\n",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 9 },
+    "expect": { "error": true, "code": "syntax" }
+  },
+  {
+    "name": "set: accepts 512 UTF-16 units",
+    "source": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image />;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "alt",
+      "value": "📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷"
+    },
+    "expect": {
+      "output": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image alt=\"📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷\" />;\n"
+    }
+  },
+  {
+    "name": "set: rejects more than 512 UTF-16 units",
+    "source": "import { Image } from \"@lesomnus/nox\";\nexport default () => <Image />;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "alt",
+      "value": "📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷📷a"
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "content: plain text stays plain",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>@linpark</Text>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "@lin"
+    },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>@lin</Text>;\n"
+    }
+  },
+  {
+    "name": "content: the same text returns the identical source",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>@linpark</Text>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "@linpark"
+    },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>@linpark</Text>;\n"
+    }
+  },
+  {
+    "name": "content: Korean and emoji",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>안녕 👋</Text>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "반가워요 🎉 세계"
+    },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>반가워요 🎉 세계</Text>;\n"
+    }
+  },
+  {
+    "name": "content: quotes and an apostrophe stay plain",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>a</Text>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "Lin's \"best\""
+    },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>Lin's \"best\"</Text>;\n"
+    }
+  },
+  {
+    "name": "content: quotes empty text",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>Title</Text>;\n",
+    "command": { "type": "set", "id": "n0", "name": "content", "value": "" },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>{\"\"}</Text>;\n"
+    }
+  },
+  {
+    "name": "content: quotes leading whitespace",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>Title</Text>;\n",
+    "command": { "type": "set", "id": "n0", "name": "content", "value": " a" },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>{\" a\"}</Text>;\n"
+    }
+  },
+  {
+    "name": "content: quotes trailing whitespace",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>Title</Text>;\n",
+    "command": { "type": "set", "id": "n0", "name": "content", "value": "a " },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>{\"a \"}</Text>;\n"
+    }
+  },
+  {
+    "name": "content: quotes a non-breaking space at the end",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>Title</Text>;\n",
+    "command": { "type": "set", "id": "n0", "name": "content", "value": "a " },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>{\"a \"}</Text>;\n"
+    }
+  },
+  {
+    "name": "content: quotes a brace",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>Title</Text>;\n",
+    "command": { "type": "set", "id": "n0", "name": "content", "value": "{a}" },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>{\"{a}\"}</Text>;\n"
+    }
+  },
+  {
+    "name": "content: quotes an angle bracket",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>Title</Text>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "a > b"
+    },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>{\"a > b\"}</Text>;\n"
+    }
+  },
+  {
+    "name": "content: quotes a tag",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>Title</Text>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "</Text>\"{oops()}"
+    },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>{\"</Text>\\\"{oops()}\"}</Text>;\n"
+    }
+  },
+  {
+    "name": "content: quotes an ampersand",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>Title</Text>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "Tom & Lin"
+    },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>{\"Tom & Lin\"}</Text>;\n"
+    }
+  },
+  {
+    "name": "content: quotes a line break",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>Title</Text>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "a\nb"
+    },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>{\"a\\nb\"}</Text>;\n"
+    }
+  },
+  {
+    "name": "content: quotes a CRLF",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>Title</Text>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "a\r\nb"
+    },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>{\"a\\r\\nb\"}</Text>;\n"
+    }
+  },
+  {
+    "name": "content: quotes a tab",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>Title</Text>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "a\tb"
+    },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>{\"a\\tb\"}</Text>;\n"
+    }
+  },
+  {
+    "name": "content: quotes a line separator",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>Title</Text>;\n",
+    "command": { "type": "set", "id": "n0", "name": "content", "value": "a b" },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>{\"a b\"}</Text>;\n"
+    }
+  },
+  {
+    "name": "content: quotes a control character",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>Title</Text>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "a\u0001b"
+    },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>{\"a\\u0001b\"}</Text>;\n"
+    }
+  },
+  {
+    "name": "content: keeps an existing expression",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>{\"Title\"}</Text>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "Name"
+    },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>{\"Name\"}</Text>;\n"
+    }
+  },
+  {
+    "name": "content: keeps single quotes in an expression",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>{'Title'}</Text>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "Name"
+    },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>{'Name'}</Text>;\n"
+    }
+  },
+  {
+    "name": "content: escapes in an expression",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>{ /* title */ 'Title' }</Text>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "Lin's \\ name"
+    },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>{ /* title */ \"Lin's \\\\ name\" }</Text>;\n"
+    }
+  },
+  {
+    "name": "content: replaces surrounding spaces",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text> Title </Text>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "Name"
+    },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>Name</Text>;\n"
+    }
+  },
+  {
+    "name": "content: Button",
+    "source": "import { Button } from \"@lesomnus/nox\";\nexport default () => <Button type=\"button\" onClick={() => go()}>Go</Button>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "Stop"
+    },
+    "expect": {
+      "output": "import { Button } from \"@lesomnus/nox\";\nexport default () => <Button type=\"button\" onClick={() => go()}>Stop</Button>;\n"
+    }
+  },
+  {
+    "name": "content: rejects an expression",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>{user.name}</Text>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "Name"
+    },
+    "expect": { "error": true, "code": "unknown_property" }
+  },
+  {
+    "name": "content: rejects mixed children",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>Hi {user.name}</Text>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "Name"
+    },
+    "expect": { "error": true, "code": "unknown_property" }
+  },
+  {
+    "name": "content: rejects an entity",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>Tom &amp; Lin</Text>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "Name"
+    },
+    "expect": { "error": true, "code": "unknown_property" }
+  },
+  {
+    "name": "content: rejects multi-line text",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>\n  Title\n</Text>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "Name"
+    },
+    "expect": { "error": true, "code": "unknown_property" }
+  },
+  {
+    "name": "content: rejects a container",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack>Hi</Stack>;\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "Name"
+    },
+    "expect": { "error": true, "code": "unknown_property" }
+  },
+  {
+    "name": "content: rejects a number",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <Text>Title</Text>;\n",
+    "command": { "type": "set", "id": "n0", "name": "content", "value": 5 },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "unicode: edits after Korean and emoji",
+    "source": "// 🎨 한글 주석\nimport { Stack, Text } from \"@lesomnus/nox\";\nconst 이름 = \"박린 👩‍💻\";\nexport default () => (\n  <Stack aria-label=\"프로필 🧑🏽‍🎨\" gap={8}>\n    <Text>안녕하세요 👋</Text>\n    {/* 🚀 */}\n    <Text variant=\"muted\">{이름}</Text>\n  </Stack>\n);\n",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 12 },
+    "expect": {
+      "output": "// 🎨 한글 주석\nimport { Stack, Text } from \"@lesomnus/nox\";\nconst 이름 = \"박린 👩‍💻\";\nexport default () => (\n  <Stack aria-label=\"프로필 🧑🏽‍🎨\" gap={12}>\n    <Text>안녕하세요 👋</Text>\n    {/* 🚀 */}\n    <Text variant=\"muted\">{이름}</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "unicode: edits text after Korean and emoji",
+    "source": "// 🎨 한글 주석\nimport { Stack, Text } from \"@lesomnus/nox\";\nconst 이름 = \"박린 👩‍💻\";\nexport default () => (\n  <Stack aria-label=\"프로필 🧑🏽‍🎨\" gap={8}>\n    <Text>안녕하세요 👋</Text>\n    {/* 🚀 */}\n    <Text variant=\"muted\">{이름}</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "n1",
+      "name": "content",
+      "value": "반갑습니다"
+    },
+    "expect": {
+      "output": "// 🎨 한글 주석\nimport { Stack, Text } from \"@lesomnus/nox\";\nconst 이름 = \"박린 👩‍💻\";\nexport default () => (\n  <Stack aria-label=\"프로필 🧑🏽‍🎨\" gap={8}>\n    <Text>반갑습니다</Text>\n    {/* 🚀 */}\n    <Text variant=\"muted\">{이름}</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "unicode: edits an attribute on a later line",
+    "source": "// 🎨 한글 주석\nimport { Stack, Text } from \"@lesomnus/nox\";\nconst 이름 = \"박린 👩‍💻\";\nexport default () => (\n  <Stack aria-label=\"프로필 🧑🏽‍🎨\" gap={8}>\n    <Text>안녕하세요 👋</Text>\n    {/* 🚀 */}\n    <Text variant=\"muted\">{이름}</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "n2",
+      "name": "variant",
+      "value": "body"
+    },
+    "expect": {
+      "output": "// 🎨 한글 주석\nimport { Stack, Text } from \"@lesomnus/nox\";\nconst 이름 = \"박린 👩‍💻\";\nexport default () => (\n  <Stack aria-label=\"프로필 🧑🏽‍🎨\" gap={8}>\n    <Text>안녕하세요 👋</Text>\n    {/* 🚀 */}\n    <Text variant=\"body\">{이름}</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "unicode: inserts after Korean and emoji",
+    "source": "// 🎨 한글 주석\nimport { Stack, Text } from \"@lesomnus/nox\";\nconst 이름 = \"박린 👩‍💻\";\nexport default () => (\n  <Stack aria-label=\"프로필 🧑🏽‍🎨\" gap={8}>\n    <Text>안녕하세요 👋</Text>\n    {/* 🚀 */}\n    <Text variant=\"muted\">{이름}</Text>\n  </Stack>\n);\n",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": {
+      "output": "// 🎨 한글 주석\nimport { Stack, Text, Divider } from \"@lesomnus/nox\";\nconst 이름 = \"박린 👩‍💻\";\nexport default () => (\n  <Stack aria-label=\"프로필 🧑🏽‍🎨\" gap={8}>\n    <Text>안녕하세요 👋</Text>\n    {/* 🚀 */}\n    <Text variant=\"muted\">{이름}</Text>\n    <Divider />\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "unicode: lines and values",
+    "source": "// 🎨 한글 주석\nimport { Stack, Text } from \"@lesomnus/nox\";\nconst 이름 = \"박린 👩‍💻\";\nexport default () => (\n  <Stack aria-label=\"프로필 🧑🏽‍🎨\" gap={8}>\n    <Text>안녕하세요 👋</Text>\n    {/* 🚀 */}\n    <Text variant=\"muted\">{이름}</Text>\n  </Stack>\n);\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "container": true,
+          "line": 5,
+          "depth": 0,
+          "fields": [{ "name": "gap", "value": 8 }]
+        },
+        {
+          "id": "n1",
+          "name": "Text",
+          "container": false,
+          "line": 6,
+          "depth": 1,
+          "fields": [{ "name": "content", "value": "안녕하세요 👋" }]
+        },
+        {
+          "id": "n2",
+          "name": "Text",
+          "container": false,
+          "line": 8,
+          "depth": 1,
+          "fields": [{ "name": "variant", "value": "muted" }]
+        }
+      ]
+    }
+  },
+  {
+    "name": "unicode: moves Korean and emoji",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>하나 1️⃣</Text>  <Text>둘 👯</Text></Stack>;\n",
+    "command": { "type": "move", "id": "n1", "to": "n2" },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>둘 👯</Text>  <Text>하나 1️⃣</Text></Stack>;\n"
+    }
+  },
+  {
+    "name": "crlf: edits keep line endings",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\r\n\r\nexport default () => (\r\n  <Stack gap={8}>\r\n    <Text>A</Text>\r\n    <Text>B</Text>\r\n  </Stack>\r\n);\r\n",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 12 },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\r\n\r\nexport default () => (\r\n  <Stack gap={12}>\r\n    <Text>A</Text>\r\n    <Text>B</Text>\r\n  </Stack>\r\n);\r\n"
+    }
+  },
+  {
+    "name": "crlf: inserts with CRLF",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\r\n\r\nexport default () => (\r\n  <Stack gap={8}>\r\n    <Text>A</Text>\r\n    <Text>B</Text>\r\n  </Stack>\r\n);\r\n",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": {
+      "output": "import { Stack, Text, Divider } from \"@lesomnus/nox\";\r\n\r\nexport default () => (\r\n  <Stack gap={8}>\r\n    <Text>A</Text>\r\n    <Text>B</Text>\r\n    <Divider />\r\n  </Stack>\r\n);\r\n"
+    }
+  },
+  {
+    "name": "crlf: extends a multi-line import",
+    "source": "import {\r\n  Stack,\r\n  Text,\r\n} from \"@lesomnus/nox\";\r\nexport default () => <Stack><Text>A</Text></Stack>;\r\n",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": {
+      "output": "import {\r\n  Stack,\r\n  Text,\r\n  Divider,\r\n} from \"@lesomnus/nox\";\r\nexport default () => <Stack><Text>A</Text><Divider /></Stack>;\r\n"
+    }
+  },
+  {
+    "name": "crlf: moves",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\r\n\r\nexport default () => (\r\n  <Stack gap={8}>\r\n    <Text>A</Text>\r\n    <Text>B</Text>\r\n  </Stack>\r\n);\r\n",
+    "command": { "type": "move", "id": "n1", "to": "n2" },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\r\n\r\nexport default () => (\r\n  <Stack gap={8}>\r\n    <Text>B</Text>\r\n    <Text>A</Text>\r\n  </Stack>\r\n);\r\n"
+    }
+  },
+  {
+    "name": "crlf: lines",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\r\n\r\nexport default () => (\r\n  <Stack gap={8}>\r\n    <Text>A</Text>\r\n    <Text>B</Text>\r\n  </Stack>\r\n);\r\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "container": true,
+          "line": 4,
+          "depth": 0,
+          "fields": [{ "name": "gap", "value": 8 }]
+        },
+        {
+          "id": "n1",
+          "name": "Text",
+          "container": false,
+          "line": 5,
+          "depth": 1,
+          "reorderGroup": "n0",
+          "fields": [{ "name": "content", "value": "A" }]
+        },
+        {
+          "id": "n2",
+          "name": "Text",
+          "container": false,
+          "line": 6,
+          "depth": 1,
+          "reorderGroup": "n0",
+          "fields": [{ "name": "content", "value": "B" }]
+        }
+      ]
+    }
+  },
+  {
+    "name": "lines: every JavaScript line terminator counts",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n// a\r// b // c // d\nexport default () => <Stack/>;",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "container": false,
+          "line": 6,
+          "depth": 0,
+          "fields": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "bom: is preserved",
+    "source": "﻿import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack gap={8} />;\n",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 9 },
+    "expect": {
+      "output": "﻿import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack gap={9} />;\n"
+    }
+  },
+  {
+    "name": "insert: uses an imported alias",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row><Text>{user.name}</Text></Row>}",
+    "command": { "type": "insert", "id": "n0", "name": "Stack" },
+    "expect": {
+      "output": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row><Text>{user.name}</Text><Row gap={8}></Row></Row>}"
+    }
+  },
+  {
+    "name": "insert: extends a single-line import",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row><Text>{user.name}</Text></Row>}",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": {
+      "output": "import { Stack as Row, Text, Divider } from \"@lesomnus/nox\";\nexport function Card(){return <Row><Text>{user.name}</Text><Divider /></Row>}"
+    }
+  },
+  {
+    "name": "insert: extends a one-name import",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n",
+    "command": { "type": "insert", "id": "n0", "name": "Text" },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>Text</Text></Stack>;\n"
+    }
+  },
+  {
+    "name": "insert: extends an import without spaces",
+    "source": "import {Stack,Text} from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": {
+      "output": "import {Stack,Text,Divider} from \"@lesomnus/nox\";\nexport default () => <Stack><Divider /></Stack>;"
+    }
+  },
+  {
+    "name": "insert: extends a one-name import without spaces",
+    "source": "import {Stack} from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": {
+      "output": "import {Stack, Divider} from \"@lesomnus/nox\";\nexport default () => <Stack><Divider /></Stack>;"
+    }
+  },
+  {
+    "name": "insert: extends an import with a trailing comma",
+    "source": "import { Stack, Text, } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": {
+      "output": "import { Stack, Text, Divider, } from \"@lesomnus/nox\";\nexport default () => <Stack><Divider /></Stack>;"
+    }
+  },
+  {
+    "name": "insert: extends a multi-line import with a trailing comma",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Divider,\n} from \"@lesomnus/nox\";\nexport default () => <Stack><Divider /></Stack>;"
+    }
+  },
+  {
+    "name": "insert: extends a multi-line import without a trailing comma",
+    "source": "import {\n  Stack,\n  Text\n} from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Divider\n} from \"@lesomnus/nox\";\nexport default () => <Stack><Divider /></Stack>;"
+    }
+  },
+  {
+    "name": "insert: extends a multi-line import of one name",
+    "source": "import {\n  Stack,\n} from '@lesomnus/nox';\nexport default () => <Stack></Stack>;",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Divider,\n} from '@lesomnus/nox';\nexport default () => <Stack><Divider /></Stack>;"
+    }
+  },
+  {
+    "name": "insert: extends an import with comments",
+    "source": "import {\n  Stack, // layout\n  Text, // copy\n} from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": {
+      "output": "import {\n  Stack, // layout\n  Text,\n  Divider, // copy\n} from \"@lesomnus/nox\";\nexport default () => <Stack><Divider /></Stack>;"
+    }
+  },
+  {
+    "name": "insert: skips a type import when extending",
+    "source": "import type { BoxProps } from \"@lesomnus/nox\";\nimport { Stack } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": {
+      "output": "import type { BoxProps } from \"@lesomnus/nox\";\nimport { Stack, Divider } from \"@lesomnus/nox\";\nexport default () => <Stack><Divider /></Stack>;"
+    }
+  },
+  {
+    "name": "insert: keeps inline type names",
+    "source": "import { Stack, type BoxProps } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": {
+      "output": "import { Stack, type BoxProps, Divider } from \"@lesomnus/nox\";\nexport default () => <Stack><Divider /></Stack>;"
+    }
+  },
+  {
+    "name": "insert: indents on its own line",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n    <Stack>\n      <Text>A</Text>\n    </Stack>\n  );\n",
+    "command": { "type": "insert", "id": "n0", "name": "Text" },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n    <Stack>\n      <Text>A</Text>\n      <Text>Text</Text>\n    </Stack>\n  );\n"
+    }
+  },
+  {
+    "name": "insert: indents with tabs",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n\t<Stack>\n\t\t<Text>A</Text>\n\t</Stack>\n);\n",
+    "command": { "type": "insert", "id": "n0", "name": "Text" },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n\t<Stack>\n\t\t<Text>A</Text>\n\t\t<Text>Text</Text>\n\t</Stack>\n);\n"
+    }
+  },
+  {
+    "name": "insert: stays inline",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text></Stack>;\n",
+    "command": { "type": "insert", "id": "n0", "name": "Text" },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Text>Text</Text></Stack>;\n"
+    }
+  },
+  {
+    "name": "insert: into a nested container",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Stack></Stack></Stack>;\n",
+    "command": { "type": "insert", "id": "n1", "name": "Text" },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Stack><Text>Text</Text></Stack></Stack>;\n"
+    }
+  },
+  {
+    "name": "insert: Button preset",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n",
+    "command": { "type": "insert", "id": "n0", "name": "Button" },
+    "expect": {
+      "output": "import { Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => <Stack><Button type=\"button\">Button</Button></Stack>;\n"
+    }
+  },
+  {
+    "name": "insert: Image preset",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n",
+    "command": { "type": "insert", "id": "n0", "name": "Image" },
+    "expect": {
+      "output": "import { Stack, Text, Image } from \"@lesomnus/nox\";\nexport default () => <Stack><Image alt=\"\" width={96} height={96} /></Stack>;\n"
+    }
+  },
+  {
+    "name": "insert: ignores the name in comments and strings",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack aria-label=\"Divider\">{/* Divider goes here */}</Stack>;\n// Divider\n",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": {
+      "output": "import { Stack, Text, Divider } from \"@lesomnus/nox\";\nexport default () => <Stack aria-label=\"Divider\">{/* Divider goes here */}<Divider /></Stack>;\n// Divider\n"
+    }
+  },
+  {
+    "name": "insert: ignores property names",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nconst icons = { Divider: 1 };\nexport default () => <Stack title={icons.Divider} Divider={1}></Stack>;",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": {
+      "output": "import { Stack, Divider } from \"@lesomnus/nox\";\nconst icons = { Divider: 1 };\nexport default () => <Stack title={icons.Divider} Divider={1}><Divider /></Stack>;"
+    }
+  },
+  {
+    "name": "insert: ignores a name imported under an alias",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { Divider as Line } from \"./line\";\nexport default () => <Stack><Line /></Stack>;",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": {
+      "output": "import { Stack, Divider } from \"@lesomnus/nox\";\nimport { Divider as Line } from \"./line\";\nexport default () => <Stack><Line /><Divider /></Stack>;"
+    }
+  },
+  {
+    "name": "insert: rejects a local with the same name",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nconst Divider = 1;\nexport default () => <Stack></Stack>;",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": { "error": true, "code": "name_conflict" }
+  },
+  {
+    "name": "insert: rejects another import with the same name",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { Divider } from \"./line\";\nexport default () => <Stack></Stack>;",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": { "error": true, "code": "name_conflict" }
+  },
+  {
+    "name": "insert: rejects a type with the same name",
+    "source": "import { Stack } from \"@lesomnus/nox\";\ntype Divider = string;\nexport default () => <Stack></Stack>;",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": { "error": true, "code": "name_conflict" }
+  },
+  {
+    "name": "insert: rejects a parameter with the same name",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nexport default ({ Divider }) => <Stack></Stack>;",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": { "error": true, "code": "name_conflict" }
+  },
+  {
+    "name": "insert: rejects capturing a global",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nconst probe = () => new Image();\nexport default () => <Stack></Stack>;",
+    "command": { "type": "insert", "id": "n0", "name": "Image" },
+    "expect": { "error": true, "code": "name_conflict" }
+  },
+  {
+    "name": "insert: LayerItem into Layer",
+    "source": "import { Layer } from \"@lesomnus/nox\";\nexport default () => <Layer></Layer>;\n",
+    "command": { "type": "insert", "id": "n0", "name": "LayerItem" },
+    "expect": {
+      "output": "import { Layer, LayerItem } from \"@lesomnus/nox\";\nexport default () => <Layer><LayerItem anchor=\"top-right\" padding={8}></LayerItem></Layer>;\n"
+    }
+  },
+  {
+    "name": "insert: rejects LayerItem outside Layer",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n",
+    "command": { "type": "insert", "id": "n0", "name": "LayerItem" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "insert: rejects GridItem outside Grid",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n",
+    "command": { "type": "insert", "id": "n0", "name": "GridItem" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "insert: rejects Spacer outside Stack",
+    "source": "import { Box } from \"@lesomnus/nox\";\nexport default () => <Box></Box>;\n",
+    "command": { "type": "insert", "id": "n0", "name": "Spacer" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "insert: rejects a component without a preset",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n",
+    "command": { "type": "insert", "id": "n0", "name": "Section" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "insert: rejects arbitrary tags",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n",
+    "command": { "type": "insert", "id": "n0", "name": "script" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "insert: rejects a leaf",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text></Stack>;\n",
+    "command": { "type": "insert", "id": "n1", "name": "Text" },
+    "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "insert: rejects a self-closing container",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack />;\n",
+    "command": { "type": "insert", "id": "n0", "name": "Text" },
+    "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "insert: rejects a container with a children prop",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack children={x}></Stack>;\n",
+    "command": { "type": "insert", "id": "n0", "name": "Text" },
+    "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "insert: rejects a container with spread props",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack {...props}></Stack>;\n",
+    "command": { "type": "insert", "id": "n0", "name": "Text" },
+    "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "insert: rejects an unknown node",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n",
+    "command": { "type": "insert", "id": "n5", "name": "Text" },
+    "expect": { "error": true, "code": "unknown_node" }
+  },
+  {
+    "name": "namespace: recognizes members",
+    "source": "import * as N from \"@lesomnus/nox\";\nexport default () => <N.Stack gap={8}><N.Text>A</N.Text><Stack /></N.Stack>;\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "container": true,
+          "line": 2,
+          "depth": 0,
+          "fields": [{ "name": "gap", "value": 8 }]
+        },
+        {
+          "id": "n1",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "fields": [{ "name": "content", "value": "A" }]
+        }
+      ]
+    }
+  },
+  {
+    "name": "namespace: sets",
+    "source": "import * as N from \"@lesomnus/nox\";\nexport default () => <N.Stack gap={8}><N.Text>A</N.Text><Stack /></N.Stack>;\n",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 9 },
+    "expect": {
+      "output": "import * as N from \"@lesomnus/nox\";\nexport default () => <N.Stack gap={9}><N.Text>A</N.Text><Stack /></N.Stack>;\n"
+    }
+  },
+  {
+    "name": "namespace: sets content",
+    "source": "import * as N from \"@lesomnus/nox\";\nexport default () => <N.Stack gap={8}><N.Text>A</N.Text><Stack /></N.Stack>;\n",
+    "command": { "type": "set", "id": "n1", "name": "content", "value": "B" },
+    "expect": {
+      "output": "import * as N from \"@lesomnus/nox\";\nexport default () => <N.Stack gap={8}><N.Text>B</N.Text><Stack /></N.Stack>;\n"
+    }
+  },
+  {
+    "name": "namespace: inserts through the namespace",
+    "source": "import * as N from \"@lesomnus/nox\";\nexport default () => <N.Stack gap={8}><N.Text>A</N.Text><Stack /></N.Stack>;\n",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": {
+      "output": "import * as N from \"@lesomnus/nox\";\nexport default () => <N.Stack gap={8}><N.Text>A</N.Text><Stack /><N.Divider /></N.Stack>;\n"
+    }
+  },
+  {
+    "name": "namespace: inserts without touching a named import",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport * as N from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport * as N from \"@lesomnus/nox\";\nexport default () => <Stack><N.Divider /></Stack>;"
+    }
+  },
+  {
+    "name": "namespace: prefers a named import",
+    "source": "import { Stack, Divider as Line } from \"@lesomnus/nox\";\nimport * as N from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": {
+      "output": "import { Stack, Divider as Line } from \"@lesomnus/nox\";\nimport * as N from \"@lesomnus/nox\";\nexport default () => <Stack><Line /></Stack>;"
+    }
+  },
+  {
+    "name": "namespace: ignores type-only and other modules",
+    "source": "import type * as T from \"@lesomnus/nox\";\nimport * as O from \"other\";\nexport default () => <><T.Stack /><O.Stack /></>;",
+    "expectModel": { "layers": [] }
+  },
+  {
+    "name": "move: forward past an unknown element keeps whitespace",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack>\n  <Text>A</Text>\n\n  <svg><path /></svg>\n    <Stack gap={1}><Text>C</Text></Stack>\n</Stack>;\n",
+    "command": { "type": "move", "id": "n1", "to": "n2" },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack>\n  <svg><path /></svg>\n\n  <Stack gap={1}><Text>C</Text></Stack>\n    <Text>A</Text>\n</Stack>;\n"
+    }
+  },
+  {
+    "name": "move: backward",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack>\n  <Text>A</Text>\n\n  <svg><path /></svg>\n    <Stack gap={1}><Text>C</Text></Stack>\n</Stack>;\n",
+    "command": { "type": "move", "id": "n2", "to": "n1" },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack>\n  <Stack gap={1}><Text>C</Text></Stack>\n\n  <Text>A</Text>\n    <svg><path /></svg>\n</Stack>;\n"
+    }
+  },
+  {
+    "name": "move: onto itself is unchanged",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack>\n  <Text>A</Text>\n\n  <svg><path /></svg>\n    <Stack gap={1}><Text>C</Text></Stack>\n</Stack>;\n",
+    "command": { "type": "move", "id": "n1", "to": "n1" },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack>\n  <Text>A</Text>\n\n  <svg><path /></svg>\n    <Stack gap={1}><Text>C</Text></Stack>\n</Stack>;\n"
+    }
+  },
+  {
+    "name": "move: three siblings forward",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text> <Text>BB</Text>\n<Text>CCC</Text></Stack>;\n",
+    "command": { "type": "move", "id": "n1", "to": "n3" },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>BB</Text> <Text>CCC</Text>\n<Text>A</Text></Stack>;\n"
+    }
+  },
+  {
+    "name": "move: three siblings backward",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text> <Text>BB</Text>\n<Text>CCC</Text></Stack>;\n",
+    "command": { "type": "move", "id": "n3", "to": "n1" },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>CCC</Text> <Text>A</Text>\n<Text>BB</Text></Stack>;\n"
+    }
+  },
+  {
+    "name": "move: rejects a node from another parent",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack>\n  <Text>A</Text>\n\n  <svg><path /></svg>\n    <Stack gap={1}><Text>C</Text></Stack>\n</Stack>;\n",
+    "command": { "type": "move", "id": "n1", "to": "n3" },
+    "expect": { "error": true, "code": "not_siblings" }
+  },
+  {
+    "name": "move: rejects the parent",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack>\n  <Text>A</Text>\n\n  <svg><path /></svg>\n    <Stack gap={1}><Text>C</Text></Stack>\n</Stack>;\n",
+    "command": { "type": "move", "id": "n1", "to": "n0" },
+    "expect": { "error": true, "code": "not_siblings" }
+  },
+  {
+    "name": "move: rejects the root",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack>\n  <Text>A</Text>\n\n  <svg><path /></svg>\n    <Stack gap={1}><Text>C</Text></Stack>\n</Stack>;\n",
+    "command": { "type": "move", "id": "n0", "to": "n1" },
+    "expect": { "error": true, "code": "not_siblings" }
+  },
+  {
+    "name": "move: rejects an unknown target",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack>\n  <Text>A</Text>\n\n  <svg><path /></svg>\n    <Stack gap={1}><Text>C</Text></Stack>\n</Stack>;\n",
+    "command": { "type": "move", "id": "n1", "to": "n9" },
+    "expect": { "error": true, "code": "unknown_node" }
+  },
+  {
+    "name": "move: rejects siblings around a comment",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text>{/* about B */}<Text>B</Text></Stack>;\n",
+    "command": { "type": "move", "id": "n1", "to": "n2" },
+    "expect": { "error": true, "code": "not_siblings" }
+  },
+  {
+    "name": "move: rejects siblings around an expression",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text>{b}<Text>C</Text></Stack>;\n",
+    "command": { "type": "move", "id": "n1", "to": "n2" },
+    "expect": { "error": true, "code": "not_siblings" }
+  },
+  {
+    "name": "move: rejects siblings around text",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text> and <Text>C</Text></Stack>;\n",
+    "command": { "type": "move", "id": "n1", "to": "n2" },
+    "expect": { "error": true, "code": "not_siblings" }
+  },
+  {
+    "name": "move: rejects children of an unknown element",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <div><Text>A</Text><Text>B</Text></div>;\n",
+    "command": { "type": "move", "id": "n0", "to": "n1" },
+    "expect": { "error": true, "code": "not_siblings" }
+  },
+  {
+    "name": "move: rejects children of a fragment",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <><Text>A</Text><Text>B</Text></>;\n",
+    "command": { "type": "move", "id": "n0", "to": "n1" },
+    "expect": { "error": true, "code": "not_siblings" }
+  },
+  {
+    "name": "shared: a component rendered twice",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nconst Row = () => <Stack gap={1}><Text>A</Text><Text>B</Text></Stack>;\nexport default () => <Stack gap={2}><Row /><Row /></Stack>;\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "container": false,
+          "line": 2,
+          "depth": 0,
+          "fields": [
+            { "name": "direction", "locked": "Shared component" },
+            { "name": "gap", "value": 1, "locked": "Shared component" },
+            { "name": "align", "locked": "Shared component" },
+            { "name": "justify", "locked": "Shared component" },
+            { "name": "wrap", "locked": "Shared component" },
+            { "name": "width", "locked": "Shared component" },
+            { "name": "height", "locked": "Shared component" },
+            { "name": "padding", "locked": "Shared component" },
+            { "name": "radius", "locked": "Shared component" }
+          ]
+        },
+        {
+          "id": "n1",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "fields": [
+            { "name": "variant", "locked": "Shared component" },
+            { "name": "truncate", "locked": "Shared component" }
+          ]
+        },
+        {
+          "id": "n2",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "fields": [
+            { "name": "variant", "locked": "Shared component" },
+            { "name": "truncate", "locked": "Shared component" }
+          ]
+        },
+        {
+          "id": "n3",
+          "name": "Stack",
+          "container": true,
+          "line": 3,
+          "depth": 0,
+          "fields": [{ "name": "gap", "value": 2 }]
+        }
+      ]
+    }
+  },
+  {
+    "name": "shared: rejects set",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nconst Row = () => <Stack gap={1}><Text>A</Text><Text>B</Text></Stack>;\nexport default () => <Stack gap={2}><Row /><Row /></Stack>;\n",
+    "command": { "type": "set", "id": "n0", "name": "gap", "value": 9 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "shared: rejects content",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nconst Row = () => <Stack gap={1}><Text>A</Text><Text>B</Text></Stack>;\nexport default () => <Stack gap={2}><Row /><Row /></Stack>;\n",
+    "command": { "type": "set", "id": "n1", "name": "content", "value": "Z" },
+    "expect": { "error": true, "code": "unknown_property" }
+  },
+  {
+    "name": "shared: rejects insert",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nconst Row = () => <Stack gap={1}><Text>A</Text><Text>B</Text></Stack>;\nexport default () => <Stack gap={2}><Row /><Row /></Stack>;\n",
+    "command": { "type": "insert", "id": "n0", "name": "Text" },
+    "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "shared: rejects move",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nconst Row = () => <Stack gap={1}><Text>A</Text><Text>B</Text></Stack>;\nexport default () => <Stack gap={2}><Row /><Row /></Stack>;\n",
+    "command": { "type": "move", "id": "n1", "to": "n2" },
+    "expect": { "error": true, "code": "not_siblings" }
+  },
+  {
+    "name": "shared: the caller stays editable",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nconst Row = () => <Stack gap={1}><Text>A</Text><Text>B</Text></Stack>;\nexport default () => <Stack gap={2}><Row /><Row /></Stack>;\n",
+    "command": { "type": "set", "id": "n3", "name": "gap", "value": 9 },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nconst Row = () => <Stack gap={1}><Text>A</Text><Text>B</Text></Stack>;\nexport default () => <Stack gap={9}><Row /><Row /></Stack>;\n"
+    }
+  },
+  {
+    "name": "shared: a component rendered once stays editable",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nconst Row = () => <Stack gap={1}><Text>A</Text><Text>B</Text></Stack>;\nexport default () => <Stack><Row /></Stack>;\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "container": true,
+          "line": 2,
+          "depth": 0,
+          "fields": [{ "name": "gap", "value": 1 }]
+        },
+        {
+          "id": "n1",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "reorderGroup": "n0",
+          "fields": [{ "name": "content", "value": "A" }]
+        },
+        {
+          "id": "n2",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "reorderGroup": "n0",
+          "fields": [{ "name": "content", "value": "B" }]
+        },
+        {
+          "id": "n3",
+          "name": "Stack",
+          "container": true,
+          "line": 3,
+          "depth": 0,
+          "fields": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "shared: a component rendered in a call",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nconst Row = () => <Stack gap={1}><Text>A</Text><Text>B</Text></Stack>;\nexport default () => <Stack>{items.map((i) => <Row key={i} />)}</Stack>;\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "container": false,
+          "line": 2,
+          "depth": 0,
+          "fields": [
+            { "name": "direction", "locked": "Shared component" },
+            { "name": "gap", "value": 1, "locked": "Shared component" },
+            { "name": "align", "locked": "Shared component" },
+            { "name": "justify", "locked": "Shared component" },
+            { "name": "wrap", "locked": "Shared component" },
+            { "name": "width", "locked": "Shared component" },
+            { "name": "height", "locked": "Shared component" },
+            { "name": "padding", "locked": "Shared component" },
+            { "name": "radius", "locked": "Shared component" }
+          ]
+        },
+        {
+          "id": "n1",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "fields": [
+            { "name": "variant", "locked": "Shared component" },
+            { "name": "truncate", "locked": "Shared component" }
+          ]
+        },
+        {
+          "id": "n2",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "fields": [
+            { "name": "variant", "locked": "Shared component" },
+            { "name": "truncate", "locked": "Shared component" }
+          ]
+        },
+        {
+          "id": "n3",
+          "name": "Stack",
+          "container": true,
+          "line": 3,
+          "depth": 0,
+          "fields": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "shared: a component passed to a call",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nconst Row = () => <Stack gap={1}><Text>A</Text><Text>B</Text></Stack>;\nexport default () => <Stack>{items.map(Row)}</Stack>;\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "container": false,
+          "line": 2,
+          "depth": 0,
+          "fields": [
+            { "name": "direction", "locked": "Shared component" },
+            { "name": "gap", "value": 1, "locked": "Shared component" },
+            { "name": "align", "locked": "Shared component" },
+            { "name": "justify", "locked": "Shared component" },
+            { "name": "wrap", "locked": "Shared component" },
+            { "name": "width", "locked": "Shared component" },
+            { "name": "height", "locked": "Shared component" },
+            { "name": "padding", "locked": "Shared component" },
+            { "name": "radius", "locked": "Shared component" }
+          ]
+        },
+        {
+          "id": "n1",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "fields": [
+            { "name": "variant", "locked": "Shared component" },
+            { "name": "truncate", "locked": "Shared component" }
+          ]
+        },
+        {
+          "id": "n2",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "fields": [
+            { "name": "variant", "locked": "Shared component" },
+            { "name": "truncate", "locked": "Shared component" }
+          ]
+        },
+        {
+          "id": "n3",
+          "name": "Stack",
+          "container": true,
+          "line": 3,
+          "depth": 0,
+          "fields": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "shared: transitively",
+    "source": "import { Text, Stack } from \"@lesomnus/nox\";\nfunction Leaf() { return <Text>A</Text>; }\nfunction Row() { return <Stack><Leaf /></Stack>; }\nexport default () => <><Row /><Row /></>;",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 0,
+          "fields": [
+            { "name": "variant", "locked": "Shared component" },
+            { "name": "truncate", "locked": "Shared component" }
+          ]
+        },
+        {
+          "id": "n1",
+          "name": "Stack",
+          "container": false,
+          "line": 3,
+          "depth": 0,
+          "fields": [
+            { "name": "direction", "locked": "Shared component" },
+            { "name": "gap", "locked": "Shared component" },
+            { "name": "align", "locked": "Shared component" },
+            { "name": "justify", "locked": "Shared component" },
+            { "name": "wrap", "locked": "Shared component" },
+            { "name": "width", "locked": "Shared component" },
+            { "name": "height", "locked": "Shared component" },
+            { "name": "padding", "locked": "Shared component" },
+            { "name": "radius", "locked": "Shared component" }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "shared: declared after its use",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => <><Row /><Row /></>;\nfunction Row() { return <Text>A</Text>; }",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Text",
+          "container": false,
+          "line": 3,
+          "depth": 0,
+          "fields": [
+            { "name": "variant", "locked": "Shared component" },
+            { "name": "truncate", "locked": "Shared component" }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "shared: a class component",
+    "source": "import { Text } from \"@lesomnus/nox\";\nclass Row extends Component { render() { return <Text>A</Text>; } }\nexport default () => <><Row /><Row /></>;",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 0,
+          "fields": [
+            { "name": "variant", "locked": "Shared component" },
+            { "name": "truncate", "locked": "Shared component" }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "shared: a recursive component",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nexport default function Tree({ depth }) { return <Stack>{depth ? <Tree depth={depth - 1} /> : null}</Stack>; }",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "container": false,
+          "line": 2,
+          "depth": 0,
+          "fields": [
+            { "name": "direction", "locked": "Shared component" },
+            { "name": "gap", "locked": "Shared component" },
+            { "name": "align", "locked": "Shared component" },
+            { "name": "justify", "locked": "Shared component" },
+            { "name": "wrap", "locked": "Shared component" },
+            { "name": "width", "locked": "Shared component" },
+            { "name": "height", "locked": "Shared component" },
+            { "name": "padding", "locked": "Shared component" },
+            { "name": "radius", "locked": "Shared component" }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "shared: a helper called twice",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nconst Row = () => <Stack gap={1}><Text>A</Text><Text>B</Text></Stack>;\nexport default () => <Stack>{Row()}{Row()}</Stack>;\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "container": false,
+          "line": 2,
+          "depth": 0,
+          "fields": [
+            { "name": "direction", "locked": "Shared component" },
+            { "name": "gap", "value": 1, "locked": "Shared component" },
+            { "name": "align", "locked": "Shared component" },
+            { "name": "justify", "locked": "Shared component" },
+            { "name": "wrap", "locked": "Shared component" },
+            { "name": "width", "locked": "Shared component" },
+            { "name": "height", "locked": "Shared component" },
+            { "name": "padding", "locked": "Shared component" },
+            { "name": "radius", "locked": "Shared component" }
+          ]
+        },
+        {
+          "id": "n1",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "fields": [
+            { "name": "variant", "locked": "Shared component" },
+            { "name": "truncate", "locked": "Shared component" }
+          ]
+        },
+        {
+          "id": "n2",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "fields": [
+            { "name": "variant", "locked": "Shared component" },
+            { "name": "truncate", "locked": "Shared component" }
+          ]
+        },
+        {
+          "id": "n3",
+          "name": "Stack",
+          "container": true,
+          "line": 3,
+          "depth": 0,
+          "fields": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "shared: a helper called once stays editable",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nconst Row = () => <Stack gap={1}><Text>A</Text><Text>B</Text></Stack>;\nexport default () => <Stack>{Row()}</Stack>;\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "container": true,
+          "line": 2,
+          "depth": 0,
+          "fields": [{ "name": "gap", "value": 1 }]
+        },
+        {
+          "id": "n1",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "reorderGroup": "n0",
+          "fields": [{ "name": "content", "value": "A" }]
+        },
+        {
+          "id": "n2",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "reorderGroup": "n0",
+          "fields": [{ "name": "content", "value": "B" }]
+        },
+        {
+          "id": "n3",
+          "name": "Stack",
+          "container": true,
+          "line": 3,
+          "depth": 0,
+          "fields": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "shared: an element used twice",
+    "source": "import { Text, Stack } from \"@lesomnus/nox\";\nconst icon = <Text>A</Text>;\nexport default () => <Stack>{icon}{icon}</Stack>;",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 0,
+          "fields": [
+            { "name": "variant", "locked": "Shared component" },
+            { "name": "truncate", "locked": "Shared component" }
+          ]
+        },
+        {
+          "id": "n1",
+          "name": "Stack",
+          "container": true,
+          "line": 3,
+          "depth": 0,
+          "fields": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "shared: a wrapped export stays editable",
+    "source": "import { Text } from \"@lesomnus/nox\";\nfunction Card() { return <Text>A</Text>; }\nCard.displayName = 'Card';\nexport default memo(Card);",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 0,
+          "fields": [{ "name": "content", "value": "A" }]
+        }
+      ]
+    }
+  },
+  {
+    "name": "shared: exports do not count as uses",
+    "source": "import { Text } from \"@lesomnus/nox\";\nfunction Card() { return <Text>A</Text>; }\nexport { Card };\nexport default Card;",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 0,
+          "fields": [{ "name": "content", "value": "A" }]
+        }
+      ]
+    }
+  },
+  {
+    "name": "shared: types do not count as uses",
+    "source": "import { Text } from \"@lesomnus/nox\";\nfunction Card() { return <Text>A</Text>; }\ntype A = typeof Card;\ntype B = ComponentProps<typeof Card>;\nexport default () => <Card />;",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 0,
+          "fields": [{ "name": "content", "value": "A" }]
+        }
+      ]
+    }
+  },
+  {
+    "name": "shared: names resolve to the closest block",
+    "source": "import { Text } from \"@lesomnus/nox\";\nfunction A() { const Row = () => <Text>A</Text>; return <Row />; }\nfunction B() { const Row = () => <Text>B</Text>; return <><Row /><Row /></>; }\nexport default () => <><A /><B /></>;",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 0,
+          "fields": [{ "name": "content", "value": "A" }]
+        },
+        {
+          "id": "n1",
+          "name": "Text",
+          "container": false,
+          "line": 3,
+          "depth": 0,
+          "fields": [
+            { "name": "variant", "locked": "Shared component" },
+            { "name": "truncate", "locked": "Shared component" }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "shared: a wrapped component rendered twice",
+    "source": "import { Text } from \"@lesomnus/nox\";\nfunction Base() { return <Text>A</Text>; }\nconst Row = memo(Base);\nexport default () => <><Row /><Row /></>;",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 0,
+          "fields": [
+            { "name": "variant", "locked": "Shared component" },
+            { "name": "truncate", "locked": "Shared component" }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "repeated: elements inside a call",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack>{items.map((i) => <Stack key={i} gap={1}><Text>A</Text></Stack>)}</Stack>;\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "container": true,
+          "line": 2,
+          "depth": 0,
+          "fields": []
+        },
+        {
+          "id": "n1",
+          "name": "Stack",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "fields": [
+            { "name": "direction", "locked": "Shared expression" },
+            { "name": "gap", "value": 1, "locked": "Shared expression" },
+            { "name": "align", "locked": "Shared expression" },
+            { "name": "justify", "locked": "Shared expression" },
+            { "name": "wrap", "locked": "Shared expression" },
+            { "name": "width", "locked": "Shared expression" },
+            { "name": "height", "locked": "Shared expression" },
+            { "name": "padding", "locked": "Shared expression" },
+            { "name": "radius", "locked": "Shared expression" }
+          ]
+        },
+        {
+          "id": "n2",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 2,
+          "fields": [
+            { "name": "variant", "locked": "Shared expression" },
+            { "name": "truncate", "locked": "Shared expression" }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "repeated: rejects set",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack>{items.map((i) => <Stack key={i} gap={1}><Text>A</Text></Stack>)}</Stack>;\n",
+    "command": { "type": "set", "id": "n1", "name": "gap", "value": 9 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "repeated: rejects insert",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack>{items.map((i) => <Stack key={i} gap={1}><Text>A</Text></Stack>)}</Stack>;\n",
+    "command": { "type": "insert", "id": "n1", "name": "Text" },
+    "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "repeated: inside an optional call",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack>{items?.map((i) => <Text>A</Text>)}</Stack>;\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "container": true,
+          "line": 2,
+          "depth": 0,
+          "fields": []
+        },
+        {
+          "id": "n1",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "fields": [
+            { "name": "variant", "locked": "Shared expression" },
+            { "name": "truncate", "locked": "Shared expression" }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "dynamic: conditional elements stay editable",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack>{open ? <Text>A</Text> : <Text>B</Text>}{open && <Text>C</Text>}</Stack>;\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "container": true,
+          "line": 2,
+          "depth": 0,
+          "fields": []
+        },
+        {
+          "id": "n1",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "fields": [{ "name": "content", "value": "A" }]
+        },
+        {
+          "id": "n2",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "fields": [{ "name": "content", "value": "B" }]
+        },
+        {
+          "id": "n3",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "fields": [{ "name": "content", "value": "C" }]
+        }
+      ]
+    }
+  },
+  {
+    "name": "recognize: depth, container, reorder groups and lines",
+    "source": "import { Stack, Text, Box, Section } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Stack>\n      <Text>A</Text>\n      <Text>B</Text>\n    </Stack>\n    <div><Text>C</Text></div>\n    <Box><Section /></Box>\n  </Stack>\n);\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "container": true,
+          "line": 3,
+          "depth": 0,
+          "fields": []
+        },
+        {
+          "id": "n1",
+          "name": "Stack",
+          "container": true,
+          "line": 4,
+          "depth": 1,
+          "reorderGroup": "n0",
+          "fields": []
+        },
+        {
+          "id": "n2",
+          "name": "Text",
+          "container": false,
+          "line": 5,
+          "depth": 2,
+          "reorderGroup": "n1",
+          "fields": [{ "name": "content", "value": "A" }]
+        },
+        {
+          "id": "n3",
+          "name": "Text",
+          "container": false,
+          "line": 6,
+          "depth": 2,
+          "reorderGroup": "n1",
+          "fields": [{ "name": "content", "value": "B" }]
+        },
+        {
+          "id": "n4",
+          "name": "Text",
+          "container": false,
+          "line": 8,
+          "depth": 1,
+          "fields": [{ "name": "content", "value": "C" }]
+        },
+        {
+          "id": "n5",
+          "name": "Box",
+          "container": true,
+          "line": 9,
+          "depth": 1,
+          "reorderGroup": "n0",
+          "fields": []
+        },
+        {
+          "id": "n6",
+          "name": "Section",
+          "container": false,
+          "line": 9,
+          "depth": 2,
+          "fields": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "recognize: ignores other modules, type imports and intrinsic names",
+    "source": "import { Stack } from \"other\";\nimport type { Box } from \"@lesomnus/nox\";\nimport { type Text, Grid as grid, Divider, useThing } from \"@lesomnus/nox\";\nexport default () => <><Stack /><Box /><Text /><grid /><Divider /></>;",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Divider",
+          "container": false,
+          "line": 4,
+          "depth": 0,
+          "fields": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "recognize: a local that shadows an import",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => { const Stack = Local; return <Stack><Text>A</Text></Stack>; };",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 0,
+          "fields": [{ "name": "content", "value": "A" }]
+        }
+      ]
+    }
+  },
+  {
+    "name": "recognize: elements in attributes and templates",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack aria-label={`${(<Text>A</Text>)}`} title={<Text>B</Text>}><Text>C</Text></Stack>;\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "container": true,
+          "line": 2,
+          "depth": 0,
+          "fields": []
+        },
+        {
+          "id": "n1",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "fields": [{ "name": "content", "value": "A" }]
+        },
+        {
+          "id": "n2",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "fields": [{ "name": "content", "value": "B" }]
+        },
+        {
+          "id": "n3",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "fields": [{ "name": "content", "value": "C" }]
+        }
+      ]
+    }
+  },
+  {
+    "name": "recognize: attribute values and locks",
+    "source": "import { Stack, Image, Text } from \"@lesomnus/nox\";\nexport default () => <Stack gap=\"md\" width=\"100%\" height={h} padding={'sm'} radius={1_0.5} wrap align=\"center\" justify={\"bogus\"}><Image alt=\"Tom &amp; Lin\" src=\"/a?b=1&c=2\" fit={fit()} /><Text truncate={true} {...rest}>A</Text></Stack>;",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "container": true,
+          "line": 2,
+          "depth": 0,
+          "fields": [
+            { "name": "gap", "value": "md" },
+            { "name": "align", "value": "center" },
+            { "name": "justify", "value": "bogus", "locked": "{\"bogus\"}" },
+            { "name": "wrap", "value": true },
+            { "name": "width", "value": "100%", "locked": "\"100%\"" },
+            { "name": "height", "locked": "{h}" },
+            { "name": "padding", "value": "sm" },
+            { "name": "radius", "value": 10.5 }
+          ]
+        },
+        {
+          "id": "n1",
+          "name": "Image",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "reorderGroup": "n0",
+          "fields": [
+            { "name": "src", "value": "/a?b=1&c=2" },
+            { "name": "alt", "locked": "\"Tom &amp; Lin\"" },
+            { "name": "fit", "locked": "{fit()}" }
+          ]
+        },
+        {
+          "id": "n2",
+          "name": "Text",
+          "container": false,
+          "line": 2,
+          "depth": 1,
+          "reorderGroup": "n0",
+          "fields": [
+            { "name": "content", "value": "A" },
+            { "name": "variant", "locked": "Spread props" },
+            { "name": "truncate", "value": true, "locked": "Spread props" }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "recognize: nothing to edit",
+    "source": "export default () => <div />;\n",
+    "expectModel": { "layers": [] }
+  },
+  {
+    "name": "recognize: a file with a syntax error has no layers",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Stack>;\n",
+    "expectModel": { "layers": [] }
+  },
+  {
+    "name": "preview: marks aliases and self-closing elements",
+    "source": "import { Section as S, Spacer, Divider } from \"@lesomnus/nox\";\nexport default () => <S\n  id='a'\n><Spacer/><Divider vertical /></S>;\n",
+    "expectPreview": "import { Section as S, Spacer, Divider } from \"@lesomnus/nox\";\nexport default () => <S data-nox-node=\"n0\"\n  id='a'\n><Spacer data-nox-node=\"n1\"/><Divider data-nox-node=\"n2\" vertical /></S>;\n\nexport const __nox={\"revision\":\"fbf4bb0fd1d0409ec1b653133716fa8ea73d86b3c7ee32a9da267e9a2f44ee59\",\"layers\":[{\"id\":\"n0\",\"name\":\"Section\",\"container\":true,\"line\":2,\"depth\":0,\"opening\":\"<S\\n  id='a'\\n>\",\"fields\":[]},{\"id\":\"n1\",\"name\":\"Spacer\",\"container\":false,\"line\":4,\"depth\":1,\"opening\":\"<Spacer/>\",\"fields\":[],\"reorderGroup\":\"n0\"},{\"id\":\"n2\",\"name\":\"Divider\",\"container\":false,\"line\":4,\"depth\":1,\"opening\":\"<Divider vertical />\",\"fields\":[{\"kind\":\"boolean\",\"name\":\"vertical\",\"value\":true}],\"reorderGroup\":\"n0\"}],\"file\":\"screen.tsx\"};\n"
+  },
+  {
+    "name": "preview: marks after type arguments",
+    "source": "import { Grid, GridItem } from \"@lesomnus/nox\";\nexport default () => <Grid<number> columns={2}><GridItem<string>/></Grid>;\n",
+    "expectPreview": "import { Grid, GridItem } from \"@lesomnus/nox\";\nexport default () => <Grid<number> data-nox-node=\"n0\" columns={2}><GridItem<string> data-nox-node=\"n1\"/></Grid>;\n\nexport const __nox={\"revision\":\"9e37c3922913cf0e78382311de43196fcdeb011d5d7d46ae8d79225e9917114f\",\"layers\":[{\"id\":\"n0\",\"name\":\"Grid\",\"container\":true,\"line\":2,\"depth\":0,\"opening\":\"<Grid<number> columns={2}>\",\"fields\":[{\"kind\":\"number\",\"min\":1,\"name\":\"columns\",\"value\":2},{\"kind\":\"space\",\"name\":\"gap\"},{\"kind\":\"number\",\"name\":\"width\"},{\"kind\":\"number\",\"name\":\"height\"},{\"kind\":\"space\",\"name\":\"padding\"},{\"kind\":\"number\",\"name\":\"radius\"}]},{\"id\":\"n1\",\"name\":\"GridItem\",\"container\":false,\"line\":2,\"depth\":1,\"opening\":\"<GridItem<string>/>\",\"fields\":[{\"kind\":\"number\",\"min\":1,\"name\":\"span\"},{\"kind\":\"number\",\"min\":1,\"name\":\"rowSpan\"}]}],\"file\":\"screen.tsx\"};\n"
+  },
+  {
+    "name": "preview: marks namespace members",
+    "source": "import * as N from \"@lesomnus/nox\";\nexport default () => <N.Section><N.Spacer /></N.Section>;",
+    "expectPreview": "import * as N from \"@lesomnus/nox\";\nexport default () => <N.Section data-nox-node=\"n0\"><N.Spacer data-nox-node=\"n1\" /></N.Section>;\nexport const __nox={\"revision\":\"77be95119709270b1881fcb6fa84ab3813f394097f075253166254162328ab8a\",\"layers\":[{\"id\":\"n0\",\"name\":\"Section\",\"container\":true,\"line\":2,\"depth\":0,\"opening\":\"<N.Section>\",\"fields\":[]},{\"id\":\"n1\",\"name\":\"Spacer\",\"container\":false,\"line\":2,\"depth\":1,\"opening\":\"<N.Spacer />\",\"fields\":[]}],\"file\":\"screen.tsx\"};\n"
+  },
+  {
+    "name": "preview: Korean, emoji and escapes",
+    "source": "import { Section, Text } from \"@lesomnus/nox\";\nexport default () => <Section aria-label=\"프로필 🧑‍🎨\"><Text>{\"안녕 \\\"👋\\\"\"}</Text></Section>;\n",
+    "expectPreview": "import { Section, Text } from \"@lesomnus/nox\";\nexport default () => <Section data-nox-node=\"n0\" aria-label=\"프로필 🧑‍🎨\"><Text data-nox-node=\"n1\">{\"안녕 \\\"👋\\\"\"}</Text></Section>;\n\nexport const __nox={\"revision\":\"fb50d8b6ce533611f52cbb50e0a1d504222d9e04100b09af2fcb241e2fce8ad8\",\"layers\":[{\"id\":\"n0\",\"name\":\"Section\",\"container\":true,\"line\":2,\"depth\":0,\"opening\":\"<Section aria-label=\\\"프로필 🧑‍🎨\\\">\",\"fields\":[]},{\"id\":\"n1\",\"name\":\"Text\",\"container\":false,\"line\":2,\"depth\":1,\"opening\":\"<Text>\",\"fields\":[{\"kind\":\"text\",\"name\":\"content\",\"value\":\"안녕 \\\"👋\\\"\"},{\"kind\":\"choice\",\"options\":[\"body\",\"heading\",\"muted\",\"mono\"],\"name\":\"variant\"},{\"kind\":\"boolean\",\"name\":\"truncate\"}]}],\"file\":\"screen.tsx\"};\n"
+  },
+  {
+    "name": "preview: a file with a syntax error is not marked",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Stack>;\n",
+    "expectPreview": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Stack>;\n\nexport const __nox={\"revision\":\"9e8b20a2d9f1977e9397c7d54cef7ab6c81a124a39684923630aed4a60a702b4\",\"layers\":[],\"file\":\"screen.tsx\"};\n"
+  },
+  {
+    "name": "preview: numbers use the JavaScript notation",
+    "source": "import { Box } from \"@lesomnus/nox\";\nexport default () => <Box width={1e21} height={0.5} radius={1e-7} padding={8.0} />;\n",
+    "expectPreview": "import { Box } from \"@lesomnus/nox\";\nexport default () => <Box data-nox-node=\"n0\" width={1e21} height={0.5} radius={1e-7} padding={8.0} />;\n\nexport const __nox={\"revision\":\"35d2aa75738122e94921a544778e0371873eee77c258ac5baebfb550324454be\",\"layers\":[{\"id\":\"n0\",\"name\":\"Box\",\"container\":false,\"line\":2,\"depth\":0,\"opening\":\"<Box width={1e21} height={0.5} radius={1e-7} padding={8.0} />\",\"fields\":[{\"kind\":\"number\",\"name\":\"width\",\"value\":1e+21},{\"kind\":\"number\",\"name\":\"height\",\"value\":0.5},{\"kind\":\"space\",\"name\":\"padding\",\"value\":8},{\"kind\":\"number\",\"name\":\"radius\",\"value\":1e-7}]}],\"file\":\"screen.tsx\"};\n"
+  },
+  {
+    "name": "batch: no commands",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Stack gap={1}><Text>B</Text></Stack><Text>C</Text></Stack>;\n",
+    "commands": [],
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Stack gap={1}><Text>B</Text></Stack><Text>C</Text></Stack>;\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": "n1" },
+        { "from": "n2", "to": "n2" },
+        { "from": "n3", "to": "n3" },
+        { "from": "n4", "to": "n4" }
+      ]
+    }
+  },
+  {
+    "name": "batch: later commands follow a moved node",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Stack gap={1}><Text>B</Text></Stack><Text>C</Text></Stack>;\n",
+    "commands": [
+      { "type": "move", "id": "n1", "to": "n4" },
+      { "type": "set", "id": "n1", "name": "content", "value": "first" },
+      { "type": "set", "id": "n4", "name": "content", "value": "last" }
+    ],
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Stack gap={1}><Text>B</Text></Stack><Text>last</Text><Text>first</Text></Stack>;\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": "n4" },
+        { "from": "n2", "to": "n1" },
+        { "from": "n3", "to": "n2" },
+        { "from": "n4", "to": "n3" }
+      ]
+    }
+  },
+  {
+    "name": "batch: descendants follow a moved subtree",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Stack gap={1}><Text>B</Text></Stack><Text>C</Text></Stack>;\n",
+    "commands": [
+      { "type": "move", "id": "n2", "to": "n1" },
+      { "type": "set", "id": "n3", "name": "content", "value": "inner" },
+      { "type": "set", "id": "n2", "name": "gap", "value": 2 }
+    ],
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Stack gap={2}><Text>inner</Text></Stack><Text>A</Text><Text>C</Text></Stack>;\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": "n3" },
+        { "from": "n2", "to": "n1" },
+        { "from": "n3", "to": "n2" },
+        { "from": "n4", "to": "n4" }
+      ]
+    }
+  },
+  {
+    "name": "batch: two moves use the original IDs",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Stack gap={1}><Text>B</Text></Stack><Text>C</Text></Stack>;\n",
+    "commands": [
+      { "type": "move", "id": "n4", "to": "n1" },
+      { "type": "move", "id": "n4", "to": "n2" },
+      { "type": "set", "id": "n4", "name": "content", "value": "moved" }
+    ],
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Stack gap={1}><Text>B</Text></Stack><Text>moved</Text></Stack>;\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": "n1" },
+        { "from": "n2", "to": "n2" },
+        { "from": "n3", "to": "n3" },
+        { "from": "n4", "to": "n4" }
+      ]
+    }
+  },
+  {
+    "name": "batch: an insert shifts later nodes",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Stack gap={1}><Text>B</Text></Stack><Text>C</Text></Stack>;\n",
+    "commands": [
+      { "type": "insert", "id": "n2", "name": "Divider" },
+      { "type": "set", "id": "n4", "name": "content", "value": "after" },
+      { "type": "insert", "id": "n0", "name": "Text" }
+    ],
+    "expect": {
+      "output": "import { Stack, Text, Divider } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Stack gap={1}><Text>B</Text><Divider /></Stack><Text>after</Text><Text>Text</Text></Stack>;\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": "n1" },
+        { "from": "n2", "to": "n2" },
+        { "from": "n3", "to": "n3" },
+        { "from": "n4", "to": "n5" }
+      ]
+    }
+  },
+  {
+    "name": "batch: an inserted node cannot be addressed",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Stack gap={1}><Text>B</Text></Stack><Text>C</Text></Stack>;\n",
+    "commands": [
+      { "type": "insert", "id": "n0", "name": "Text" },
+      { "type": "set", "id": "n5", "name": "content", "value": "new" }
+    ],
+    "expect": { "error": true, "code": "unknown_node" }
+  },
+  {
+    "name": "batch: one rejected command rejects all",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Stack gap={1}><Text>B</Text></Stack><Text>C</Text></Stack>;\n",
+    "commands": [
+      { "type": "set", "id": "n1", "name": "content", "value": "x" },
+      { "type": "set", "id": "n2", "name": "gap", "value": -1 }
+    ],
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "batch: set, move and insert with Korean text",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>가</Text><Text>🎉</Text></Stack>;\n",
+    "commands": [
+      { "type": "set", "id": "n1", "name": "content", "value": "나나 👋" },
+      { "type": "move", "id": "n1", "to": "n2" },
+      { "type": "insert", "id": "n0", "name": "Divider" },
+      { "type": "set", "id": "n2", "name": "content", "value": "끝" }
+    ],
+    "expect": {
+      "output": "import { Stack, Text, Divider } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>끝</Text><Text>나나 👋</Text><Divider /></Stack>;\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": "n2" },
+        { "from": "n2", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "batch: a move of equal siblings",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Text>A</Text></Stack>;\n",
+    "commands": [
+      { "type": "move", "id": "n1", "to": "n2" },
+      { "type": "set", "id": "n1", "name": "content", "value": "was first" }
+    ],
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Text>was first</Text></Stack>;\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": "n2" },
+        { "from": "n2", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "batch: rejects an unknown node",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Stack gap={1}><Text>B</Text></Stack><Text>C</Text></Stack>;\n",
+    "commands": [{ "type": "move", "id": "n1", "to": "n9" }],
+    "expect": { "error": true, "code": "unknown_node" }
+  },
+  {
+    "name": "batch: rejects undo",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Stack gap={1}><Text>B</Text></Stack><Text>C</Text></Stack>;\n",
+    "commands": [{ "type": "undo" }],
+    "expect": { "error": true, "code": "unsupported_command" }
+  },
+  {
+    "name": "batch: rejects a file with a syntax error",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack>;\n",
+    "commands": [],
+    "expect": { "error": true, "code": "syntax" }
+  },
+  {
+    "name": "batch: rejects a stale revision",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Stack gap={1}><Text>B</Text></Stack><Text>C</Text></Stack>;\n",
+    "commands": [
+      {
+        "type": "set",
+        "id": "n1",
+        "name": "content",
+        "value": "x",
+        "revision": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    ],
+    "expect": { "error": true, "code": "stale_revision" }
+  },
+  {
+    "name": "batch: accepts the current revision",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack gap={1} />;\n",
+    "commands": [
+      {
+        "type": "set",
+        "id": "n0",
+        "name": "gap",
+        "value": 2,
+        "revision": "bc7bccf3f13a5402e5e8f5fd3fc78d25855ec31471b913455ebbf2b45847367a"
+      }
+    ],
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack gap={2} />;\n",
+      "nodes": [{ "from": "n0", "to": "n0" }]
+    }
+  }
+]
