@@ -1,6 +1,7 @@
 // Which screen is open. The dev server decides, for every window at once, and Studio stays loaded
 // when it changes: a new `EditSession` takes the place of the last one, and the frames get the path
 // of the screen that they load next.
+import { useSyncExternalStore } from "react";
 import { resetFrames } from "../canvas/frames";
 import { cancelGesture } from "../canvas/gesture";
 import { leavePreview } from "../canvas/preview";
@@ -34,7 +35,39 @@ function remember(path: string) {
   const { file } = getState().model;
   const files = [...new Set([path, file, ...recentFiles()])];
   save("recent", { files: files.slice(0, RECENT) });
+  setPages(withPage(path));
 }
+
+const PAGES = 12;
+/** The screens in the left panel. They keep their places, unlike the recent files. */
+let pages: readonly string[] | undefined;
+const watching = new Set<() => void>();
+function setPages(next: readonly string[]) {
+  pages = next;
+  save("pages", { files: next });
+  for (const listener of [...watching]) listener();
+}
+const pagesNow = () =>
+  (pages ??= [
+    ...new Set([...(load<Recent>("pages").files ?? []), getState().model.file]),
+  ]);
+/** Adds a screen at the end. Then the one that was not open for the longest time has to go. */
+function withPage(path: string) {
+  const all = pagesNow();
+  if (all.includes(path)) return all;
+  const recent = recentFiles();
+  const age = (p: string) => (recent.includes(p) ? recent.indexOf(p) : RECENT);
+  const oldest = all.reduce((a, b) => (age(b) > age(a) ? b : a));
+  const left = all.length < PAGES ? all : all.filter((p) => p !== oldest);
+  return [...left, path];
+}
+export const closePage = (path: string) =>
+  setPages(pagesNow().filter((p) => p !== path));
+export const usePages = () =>
+  useSyncExternalStore((listener) => {
+    watching.add(listener);
+    return () => void watching.delete(listener);
+  }, pagesNow);
 
 /** How long an edit may take that is still being saved. */
 const PATIENCE_MS = 3000;
