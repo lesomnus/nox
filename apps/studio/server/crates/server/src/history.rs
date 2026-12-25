@@ -412,7 +412,7 @@ impl Core {
     /// Takes the step between two versions on a file that is neither of them.
     fn combine(&self, from: &str, to: &str, current: &str, path: &str) -> Outcome<Combined> {
         let (step, later) = (hunks(from, to), hunks(from, current));
-        let inspect = |source: &str| guarded(|| self.engine.inspect(source, path));
+        let inspect = |source: &str| self.inspect(source, path);
         let base = inspect(from)?;
         let shared = !parts(from, &base, &step).is_disjoint(&parts(from, &base, &later));
         let Some(source) = merge(from, &step, &later) else {

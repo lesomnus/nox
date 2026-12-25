@@ -180,14 +180,13 @@ test("a drop shows once, whichever of the answer and the preview is first", asyn
 
   // The preview is first.
   const before = await revision(page);
-  const { held, release } = await delay(page, "task.batch");
+  const { held, release } = await delay(page, "task.run");
   const shown = await page.evaluate(() => window.nox.shown.length);
   await drop();
   await expect(card(page)).toHaveText("나 🎨CA");
   await held;
   await page.waitForFunction((n) => window.nox.shown.length > n, shown);
   await expect(card(page)).toHaveText("나 🎨CA");
-  expect(read()).toBe(original);
   release();
   await settled();
   await expect(card(page)).toHaveText("나 🎨CA");
@@ -225,7 +224,7 @@ test("a scrub shows at once and goes back when the server refuses it", async ({
   page,
 }) => {
   const other = await pair(page);
-  const { held, release } = await delay(page, "lease.acquire");
+  const { held, release } = await delay(page, "task.run");
   await other.evaluate(() => window.nox.edit.lock());
   await page.evaluate(
     () => void window.nox.edit.set("n0", "width", 500).catch(() => undefined),

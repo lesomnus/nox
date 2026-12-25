@@ -30,7 +30,7 @@ export function noxStudio({
   examples,
   stateDir,
   executionPolicy,
-}: StudioOptions): Plugin {
+}: StudioOptions): Plugin[] {
   let files: WorkingFiles | undefined;
   let screens: Screens | undefined;
   let runner: AgentRunner | undefined;
@@ -82,7 +82,7 @@ export function noxStudio({
     }
   }
 
-  return {
+  const studio: Plugin = {
     name: "nox-studio",
     enforce: "pre",
     apply: "serve",
@@ -143,4 +143,14 @@ export function noxStudio({
     },
     closeBundle: () => close(),
   };
+  const models: Plugin = {
+    name: "nox-studio-model",
+    enforce: "post",
+    apply: "serve",
+    transform(code, id) {
+      const tail = files?.tail(id);
+      if (tail) return { code: code + tail, map: null };
+    },
+  };
+  return [studio, models];
 }

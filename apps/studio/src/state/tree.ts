@@ -2,6 +2,26 @@ import type { Layer } from "../../../../tooling/catalog";
 
 type Layers = readonly Layer[];
 
+type Index = { at: Map<string, number>; parents: Int32Array };
+// Lists of layers never change, so what is known about one stays true.
+const indices = new WeakMap<Layers, Index>();
+function indexed(layers: Layers) {
+  let index = indices.get(layers);
+  if (index) return index;
+  const at = new Map<string, number>();
+  const parents = new Int32Array(layers.length);
+  const path: number[] = [];
+  layers.forEach(({ id, depth }, i) => {
+    at.set(id, i);
+    while (path.length && layers[path.at(-1)!].depth >= depth) path.pop();
+    parents[i] = path.at(-1) ?? -1;
+    path.push(i);
+  });
+  index = { at, parents };
+  indices.set(layers, index);
+  return index;
+}
+
 // Layers are stored in depth-first order, so a subtree is a contiguous run.
 export function subtreeEnd(layers: Layers, index: number) {
   let end = index + 1;
@@ -9,13 +29,15 @@ export function subtreeEnd(layers: Layers, index: number) {
   return end;
 }
 export const indexOf = (layers: Layers, id: string) =>
-  layers.findIndex((l) => l.id === id);
+  indexed(layers).at.get(id) ?? -1;
 
-export function parentOf(layers: Layers, id: string) {
-  const index = indexOf(layers, id);
-  for (let i = index - 1; i >= 0; i--)
-    if (layers[i].depth < layers[index].depth) return layers[i];
+export function parentOf(layers: Layers, id: string): Layer | undefined {
+  const { at, parents } = indexed(layers);
+  return layers[parents[at.get(id) ?? -1] ?? -1];
 }
+/** Whether anything is inside the layer at this place. */
+export const holdsLayers = (layers: Layers, index: number) =>
+  layers[index + 1]?.depth > layers[index].depth;
 export function childrenOf(layers: Layers, id: string) {
   const index = indexOf(layers, id);
   if (index < 0) return [];
@@ -32,7 +54,7 @@ export function siblingsOf(layers: Layers, id: string) {
 /** The layer and its ancestors, outermost first. */
 export function pathTo(layers: Layers, id: string) {
   const path: Layer[] = [];
-  let layer = layers.find((l) => l.id === id);
+  let layer: Layer | undefined = layers[indexOf(layers, id)];
   while (layer) {
     path.unshift(layer);
     layer = parentOf(layers, layer.id);

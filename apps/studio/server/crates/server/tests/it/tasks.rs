@@ -1,4 +1,4 @@
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::support::*;
 
@@ -399,4 +399,62 @@ async fn a_snapshot_contains_unfinished_drafts() {
     assert_eq!(seen["id"], task);
     assert_eq!(seen["drafts"][0]["source"], "two");
     assert_eq!(events.snapshot["state"]["documents"][0]["source"], "one");
+}
+
+#[tokio::test]
+async fn one_request_can_make_and_save_a_change() {
+    let server = Server::start(&[("a.tsx", "gap=8"), ("b.tsx", "pad=1")]).await;
+    let (human, other) = (server.client("human").await, server.client("human").await);
+    let (a, b) = (human.open("a.tsx").await, human.open("b.tsx").await);
+    let run = |edits: Value| json!({ "summary": "both", "edits": edits });
+    let params = run(json!([set(&a, "8", "12"), set(&b, "1", "2")]));
+    let done = human.ok("task.run", params.clone()).await;
+    assert_eq!(done["task"]["state"], "committed");
+    assert_eq!(done["files"].as_array().unwrap().len(), 2);
+    assert_eq!(server.text("a.tsx"), "gap=12");
+    assert_eq!(server.text("b.tsx"), "pad=2");
+    // Everything is given back, and it is one step in the history.
+    assert_eq!(other.owner(&a).await, None);
+    let state = human.ok("state.read", json!({})).await;
+    assert_eq!(state["history"]["entries"][0]["id"], done["entry"]);
+
+    // A refusal leaves nothing behind.
+    assert_eq!(human.err("task.run", params).await, "revision_conflict");
+    let a = human.read(&a.id).await;
+    let refused = run(json!([set(&a, "nothing", "x")]));
+    assert_eq!(human.err("task.run", refused).await, "edit_rejected");
+    assert_eq!(other.owner(&a).await, None);
+    let token = other.acquire(&a.id).await;
+    let params = run(json!([set(&a, "12", "16")]));
+    assert_eq!(human.err("task.run", params.clone()).await, "lease_held");
+    let lease = json!({ "leases": [{ "document": a.id, "token": token }] });
+    other.ok("lease.release", lease).await;
+
+    // A lease that was held before stays.
+    human.acquire(&a.id).await;
+    human.ok("task.run", params).await;
+    assert_eq!(human.owner(&a).await.as_ref(), Some(&human.session));
+    let ai = server.client("ai").await;
+    let params = run(json!([set(&b, "1", "2")]));
+    assert_eq!(ai.err("task.run", params).await, "out_of_scope");
+}
+
+#[tokio::test]
+async fn a_person_can_commit_what_the_answer_to_a_batch_showed() {
+    let server = Server::start(&[("a.tsx", "gap=8")]).await;
+    let human = server.client("human").await;
+    let a = human.open("a.tsx").await;
+    let task = begin(&human, &human, &[&a]).await;
+    human.batch(&task, json!([set(&a, "8", "12")])).await;
+    let commit = |step: u64| json!({ "task": task, "step": step, "shown": true });
+    assert_eq!(human.err("task.commit", commit(0)).await, "not_previewed");
+    human.ok("task.commit", commit(1)).await;
+    assert_eq!(server.text("a.tsx"), "gap=12");
+
+    let ai = server.client("ai").await;
+    let a = human.read(&a.id).await;
+    let task = begin(&human, &ai, &[&a]).await;
+    ai.batch(&task, json!([set(&a, "12", "16")])).await;
+    let params = json!({ "task": task, "step": 1, "shown": true });
+    assert_eq!(ai.err("task.commit", params).await, "not_previewed");
 }

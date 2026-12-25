@@ -11,7 +11,7 @@ use tokio::sync::broadcast;
 
 use crate::clock::Clock;
 use crate::disk::Disk;
-use crate::documents::{Change, Documents};
+use crate::documents::{Change, Documents, Models};
 use crate::engine_api::Engine;
 use crate::error::{Code, Failure, Outcome};
 use crate::history::{self, Direction, History};
@@ -117,6 +117,7 @@ pub(crate) struct Core {
     pub history: History,
     pub reports: Reports,
     pub selections: Selections,
+    pub models: Models,
     pub journal: Journal,
     /// A write that was interrupted and could not be undone yet.
     pub interrupted: Option<Record>,
@@ -160,6 +161,7 @@ impl Studio {
                 history: History::default(),
                 reports: Reports::default(),
                 selections: Selections::default(),
+                models: Models::default(),
                 journal,
                 interrupted,
                 recovery: None,
@@ -509,6 +511,7 @@ impl Core {
             Request::TaskRead(p) => self.read_task(&p),
             Request::TaskSubmit(p) => self.submit(actor, p),
             Request::TaskExecutionResolve(p) => self.resolve_execution(actor, &p),
+            Request::TaskRun(p) => self.run_task(actor, p),
             Request::TaskCommit(p) => self.commit(actor, p),
             Request::TaskRollback(p) => self.rollback(actor, p),
             Request::TaskExpand(p) => self.expand(actor, p),

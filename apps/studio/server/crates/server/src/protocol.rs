@@ -59,6 +59,8 @@ pub enum Request {
     TaskSubmit(TaskSubmit),
     #[serde(rename = "task.execution.resolve")]
     TaskExecutionResolve(TaskExecutionResolve),
+    #[serde(rename = "task.run")]
+    TaskRun(TaskRun),
     #[serde(rename = "task.commit")]
     TaskCommit(TaskCommit),
     #[serde(rename = "task.rollback")]
@@ -292,6 +294,17 @@ pub struct Target {
     pub jsx: Option<Vec<String>>,
 }
 
+impl Target {
+    pub fn whole(document: &str) -> Self {
+        Self {
+            document: document.to_owned(),
+            components: None,
+            functions: None,
+            jsx: None,
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TaskBegin {
@@ -422,6 +435,17 @@ pub struct TaskExecutionResolve {
 pub struct TaskCommit {
     pub task: String,
     pub step: u64,
+    /// The answer to the last batch showed the step to the person, so it needs no preview.
+    #[serde(default)]
+    pub shown: bool,
+}
+
+/// One change of a person from the lease to the file.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskRun {
+    pub summary: String,
+    pub edits: Vec<Edit>,
 }
 
 #[derive(Debug, Deserialize)]

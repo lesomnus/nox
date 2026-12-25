@@ -20,9 +20,10 @@ use crate::history::Entry;
 use crate::leases::grants;
 use crate::preview::Working;
 use crate::protocol::{
-    CodeKind, DocumentOutline, DocumentRanges, Edit, LeaseGrant, Operation, SessionKind, Settle,
-    Target, TaskAttach, TaskBatch, TaskBegin, TaskCommit, TaskExecutionResolve, TaskExpand,
-    TaskPreview, TaskRead, TaskResolve, TaskRollback, TaskSubmit,
+    CodeKind, DocumentOutline, DocumentRanges, Edit, LeaseAcquire, LeaseGrant, LeaseRelease,
+    Operation, SessionKind, Settle, Target, TaskAttach, TaskBatch, TaskBegin, TaskCommit,
+    TaskExecutionResolve, TaskExpand, TaskPreview, TaskRead, TaskResolve, TaskRollback, TaskRun,
+    TaskSubmit,
 };
 use crate::studio::{Actor, Core, ExecutionPolicy};
 
@@ -1059,6 +1060,7 @@ impl Core {
         let ready = match task.state {
             State::Submitted => true,
             State::Previewed => !approving,
+            State::Editing => !approving && params.shown && caller.kind == SessionKind::Human,
             _ => false,
         };
         if !ready || task.step != params.step {
@@ -1133,6 +1135,83 @@ impl Core {
             }
         }
         Ok(json!({ "task": task.view(), "entry": entry, "documents": documents }))
+    }
+
+    /// Acquires the files, edits, commits and gives back what the session did not hold before.
+    pub(crate) fn run_task(&mut self, caller: &Actor, params: TaskRun) -> Outcome<Value> {
+        let documents: BTreeSet<_> = params.edits.iter().map(|e| e.document.clone()).collect();
+        let acquire = LeaseAcquire {
+            documents: documents.iter().cloned().collect(),
+            ttl_ms: None,
+        };
+        let holds = |core: &Self, document: &String| {
+            let lease = core.leases.get(document);
+            lease.filter(|l| l.owner == caller.id).map(|l| LeaseGrant {
+                document: document.clone(),
+                token: l.token,
+            })
+        };
+        let before: BTreeSet<_> = documents
+            .iter()
+            .filter(|d| holds(self, d).is_some())
+            .cloned()
+            .collect();
+        self.acquire(caller, acquire)?;
+        let leases = documents.iter().filter_map(|d| holds(self, d)).collect();
+        let result = self.run_with(caller, params, leases);
+        let leases: Vec<_> = documents
+            .difference(&before)
+            .filter_map(|d| holds(self, d))
+            .collect();
+        if !leases.is_empty() {
+            self.release(caller, LeaseRelease { leases })?;
+        }
+        result
+    }
+
+    fn run_with(
+        &mut self,
+        caller: &Actor,
+        params: TaskRun,
+        leases: Vec<LeaseGrant>,
+    ) -> Outcome<Value> {
+        let operations: BTreeSet<_> = params.edits.iter().flat_map(Edit::operations).collect();
+        let begun = self.begin(
+            caller,
+            TaskBegin {
+                summary: params.summary,
+                actor: None,
+                targets: leases.iter().map(|l| Target::whole(&l.document)).collect(),
+                operations: operations.into_iter().collect(),
+                code: Vec::new(),
+                imports: Vec::new(),
+                review: false,
+                leases,
+                settle: Settle::default(),
+            },
+        )?;
+        let task = begun["task"]["id"].as_str().unwrap_or_default().to_owned();
+        let batch = TaskBatch {
+            task: task.clone(),
+            edits: params.edits,
+            from_base: true,
+            dry_run: false,
+        };
+        let result = self.batch(caller, batch).and_then(|mut done| {
+            let step = self.tasks.get(&task)?.step;
+            let commit = TaskCommit {
+                task: task.clone(),
+                step,
+                shown: true,
+            };
+            let mut result = self.commit(caller, commit)?;
+            result["files"] = done["files"].take();
+            Ok(result)
+        });
+        if result.is_err() {
+            self.close(&task, State::RolledBack, None);
+        }
+        result
     }
 
     pub(crate) fn rollback(&mut self, caller: &Actor, params: TaskRollback) -> Outcome<Value> {

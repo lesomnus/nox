@@ -1,16 +1,18 @@
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { useStudio } from "../state/store";
 import { dom } from "./dom";
 import { frameStarts, selectionRect } from "./view";
 
 const SIZE = 20;
+/** A ruler has hundreds of lines, and most changes on the canvas do not move them. */
+const alike = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
 /** The smallest round step whose labels do not touch. */
 const stepAt = (zoom: number) =>
   [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(
     (step) => step * zoom >= 48,
   ) ?? 10000;
 
-function Ruler({
+const Ruler = memo(function Ruler({
   axis,
   origin,
   zoom,
@@ -104,7 +106,7 @@ function Ruler({
         ))}
     </svg>
   );
-}
+}, alike);
 
 /** Rulers along the top and left edges, measured from the frame that is being edited. */
 export function Rulers() {

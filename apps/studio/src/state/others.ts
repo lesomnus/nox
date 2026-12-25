@@ -51,7 +51,7 @@ export const useMyself = () =>
 
 export const colorOf = ({ color }: Session) => `var(--studio-person-${color})`;
 
-const PAUSE = 200;
+const PAUSE = 300;
 /** Tells the others, and the AI agents of this person, what is selected here. */
 export function shareSelection() {
   let shared = "";

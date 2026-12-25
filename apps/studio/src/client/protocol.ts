@@ -418,8 +418,17 @@ export type Operations = {
     params: { task: string; step: number; approve: boolean };
     result: { task: Task };
   };
+  "task.run": {
+    params: { summary: string; edits: Edit[] };
+    result: {
+      task: Task;
+      files: DraftFile[];
+      entry: string | null;
+      documents: Revisions;
+    };
+  };
   "task.commit": {
-    params: { task: string; step: number };
+    params: { task: string; step: number; shown?: boolean };
     result: { task: Task; entry: string | null; documents: Revisions };
   };
   "task.rollback": { params: { task: string }; result: { task: Task } };

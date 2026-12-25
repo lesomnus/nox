@@ -11,7 +11,12 @@ import type { Diagnostic, Result } from "../src/client/protocol";
 import { working } from "../src/client/state";
 import type { Screen } from "./screens";
 
-type Version = { revision: string; code: string };
+type Version = {
+  revision: string;
+  code: string;
+  /** Runs after the code. It can be long, so the other plugins do not get to see it. */
+  tail?: string;
+};
 
 /**
  * Serves open documents from the edit server's memory instead of from the disk. The screen also
@@ -59,6 +64,11 @@ export class WorkingFiles {
 
   load(id: string) {
     return this.files.get(id)?.code;
+  }
+
+  /** What the transformed module ends with. */
+  tail(id: string) {
+    return this.files.get(id)?.tail;
   }
 
   /** The module ID of the screen. */
@@ -145,12 +155,13 @@ export class WorkingFiles {
     let problems: Diagnostic[] = [];
     if (screen) {
       const shown = await this.client.call("document.preview", { document });
-      next = { revision: shown.revision, code: moduleOf(shown) };
+      next = { revision: shown.revision, ...moduleOf(shown) };
       problems = shown.diagnostics;
     }
     this.tried.set(id, next.revision);
     const before = this.files.get(id);
-    const same = before?.code === next.code;
+    const same =
+      before?.revision === next.revision && before.code === next.code;
     if (!problems.length && !same)
       problems = await this.problems(id, next, before);
     if (problems.length || this.failing.has(id))
@@ -207,7 +218,7 @@ export class WorkingFiles {
   private placeholder({ revision }: Version): Version {
     const model: Model = { revision, layers: [], file: this.screen.path };
     const code = `export default function Screen() { return null }\n`;
-    return { revision, code: code + register(model, "") };
+    return { revision, code, tail: register(model, "") };
   }
 
   private async report(
@@ -236,14 +247,24 @@ export class WorkingFiles {
   // Importers update as well: Vite walks up from each module until something accepts it.
   private send(ids: string[]) {
     const { client } = this.vite.environments;
-    for (const module of ids.flatMap((id) => this.modules(id)))
+    const modules = ids.flatMap((id) => this.modules(id));
+    for (const module of modules) {
+      const result = module.transformResult;
       void client.reloadModule(module);
+      // `problems` has just transformed this version, which takes a while for a large screen. Files
+      // that changed together may import each other's previous version, so those start over.
+      if (modules.length > 1 || !result) continue;
+      // Internal to Vite, which would transform again as long as it is set.
+      Object.assign(module, { invalidationState: undefined });
+      client.moduleGraph.updateModuleTransformResult(module, result);
+    }
   }
 }
 
 /** Tells `followScreen` what ran, once all of the module did. */
 const register = (model: Model, source: string) =>
-  `;globalThis.__noxScreen = { model: ${JSON.stringify(model)}, source: ${JSON.stringify(source)}, ` +
+  // Engines parse a string much faster than the same objects in code.
+  `\n;globalThis.__noxScreen = { model: JSON.parse(${JSON.stringify(JSON.stringify(model))}), source: ${JSON.stringify(source)}, ` +
   `url: import.meta.url, count: (globalThis.__noxScreen?.count ?? 0) + 1 };\n`;
 
 /**
@@ -252,7 +273,10 @@ const register = (model: Model, source: string) =>
  */
 function moduleOf({ code, model, source }: Result<"document.preview">) {
   const end = code.lastIndexOf("\nexport const __nox=");
-  return (end < 0 ? code : code.slice(0, end)) + "\n" + register(model, source);
+  return {
+    code: end < 0 ? code : code.slice(0, end) + "\n",
+    tail: register(model, source),
+  };
 }
 
 function describe(error: unknown): Diagnostic[] {

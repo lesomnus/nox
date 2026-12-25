@@ -152,17 +152,27 @@ const translated = (
   return { ...command, id };
 };
 
-/** Whether two states tell the same. A model can be large, and its revision stands for it. */
-function alike(a: EditState, b: EditState) {
-  const { model, ...rest } = a;
-  const { model: before, ...others } = b;
-  return (
-    model.revision === before.revision &&
-    model.file === before.file &&
-    a.source === b.source &&
-    JSON.stringify({ ...rest, source: "" }) ===
-      JSON.stringify({ ...others, source: "" })
-  );
+/**
+ * The next state with everything that did not change taken from the one before, so that whoever
+ * shows a part of it only looks at real changes. The same object if nothing did.
+ */
+function settle(before: EditState | undefined, next: EditState): EditState {
+  if (!before) return next;
+  const same = (key: keyof EditState) =>
+    before[key] === next[key] ||
+    // A model can be large, and its revision stands for it.
+    (key === "model"
+      ? before.model.revision === next.model.revision &&
+        before.model.file === next.model.file
+      : typeof next[key] === "object" &&
+        JSON.stringify(before[key]) === JSON.stringify(next[key]));
+  const keys = Object.keys(next) as (keyof EditState)[];
+  const changed = keys.filter((key) => !same(key));
+  if (!changed.length) return before;
+  return {
+    ...before,
+    ...Object.fromEntries(changed.map((key) => [key, next[key]])),
+  };
 }
 
 /** Edits one document the way a user interface does. */
@@ -176,6 +186,9 @@ export class EditSession {
   private left = new Set<string>();
   private models = new Map<string, Shown>();
   private fetching = false;
+  /** Requests whose answers contain a model. */
+  private answers = 0;
+  private patience: ReturnType<typeof setTimeout> | undefined;
   private pending: Pending[] = [];
   /** The revision on the screen, if whoever renders it tells. */
   private rendered: string | undefined;
@@ -348,6 +361,8 @@ export class EditSession {
     const gesture = {
       pending,
       summary,
+      /** Whether these commands are the last ones. */
+      ends: () => ending === "commit" && !dirty,
       /** The commands to send, or how the gesture ended. */
       next: async (failed: () => StudioError | undefined) => {
         for (;;) {
@@ -530,6 +545,7 @@ export class EditSession {
   private async perform(gesture: {
     pending: Pending;
     summary?: string;
+    ends(): boolean;
     next(
       failed: () => StudioError | undefined,
     ): Promise<NodeCommand[] | "commit" | "cancel">;
@@ -552,6 +568,7 @@ export class EditSession {
         : new StudioError("task_closed", "This edit was ended.", { reason });
     };
     let file: DraftFile | undefined;
+    let step = 0;
     let base = pending.base;
     try {
       for (;;) {
@@ -561,6 +578,10 @@ export class EditSession {
           return { revision: base, nodes: [] };
         }
         if (next === "commit") break;
+        if (!task && gesture.ends()) {
+          const done = await this.runOnce(next, pending, gesture.summary);
+          if (done) return done;
+        }
         if (!task) {
           const leases = await this.acquire();
           const saved = client.state!.documents[document].revision;
@@ -584,43 +605,23 @@ export class EditSession {
           epoch = client.state?.epoch;
           base = saved;
         }
-        const names = this.way(pending.base, base)!;
-        const edits = next.map((command) => {
-          const edit = translated(command, names);
-          if (!edit)
-            throw new StudioError(
-              "edit_rejected",
-              "This component no longer exists.",
-            );
-          return { document, revision: base, ...edit };
-        });
+        const edits = this.edits(next, pending.base, base);
         const before = this.versions.length;
-        const applied = await client.call("task.batch", {
-          task: task.id,
-          edits,
-          fromBase: true,
-        });
+        const applied = await this.awaiting(
+          client.call("task.batch", { task: task.id, edits, fromBase: true }),
+        );
         file = applied.files[0];
-        this.remember({ ...file, diagnostics: [] });
-        this.links.add(base, file.revision, file.nodes);
+        step = applied.task.step;
         this.leave(file.revision);
-        // A newer position may be waiting already.
-        if (pending.commands === next) {
-          pending.result = file.revision;
-          pending.seq = applied.seq;
-          const known = this.versions.indexOf(file.revision, before);
-          pending.place = known < 0 ? this.arrive(file.revision) : known;
-        }
-        this.prune();
-        await client.reached(applied.seq);
-        this.sync();
+        await this.take(applied, base, pending, next, before);
       }
       if (!task || !file) return { revision: base, nodes: [] };
-      const { task: shown } = await client.call("task.preview", {
+      const done = await client.call("task.commit", {
         task: task.id,
+        step,
+        // The answers above are on the screen.
+        shown: true,
       });
-      const { step } = shown;
-      const done = await client.call("task.commit", { task: task.id, step });
       this.left.delete(file.revision);
       await client.reached(done.seq);
       return { revision: file.revision, nodes: file.nodes };
@@ -639,6 +640,75 @@ export class EditSession {
           ? interrupted()
           : e)
       );
+    }
+  }
+
+  /** The commands of an edit made for one version, for the saved content. */
+  private edits(commands: NodeCommand[], from: string, base: string) {
+    const names = this.way(from, base)!;
+    return commands.map((command) => {
+      const edit = translated(command, names);
+      if (!edit)
+        throw new StudioError(
+          "edit_rejected",
+          "This component no longer exists.",
+        );
+      return { document: this.document, revision: base, ...edit };
+    });
+  }
+
+  /** Takes over the answer to an edit. */
+  private async take(
+    { files: [file], seq }: { files: DraftFile[]; seq: number },
+    base: string,
+    pending: Pending,
+    commands: NodeCommand[],
+    before: number,
+  ) {
+    this.remember({ ...file, diagnostics: [] });
+    this.links.add(base, file.revision, file.nodes);
+    // A newer position may be waiting already.
+    if (pending.commands === commands) {
+      pending.result = file.revision;
+      pending.seq = seq;
+      const known = this.versions.indexOf(file.revision, before);
+      pending.place = known < 0 ? this.arrive(file.revision) : known;
+    }
+    this.prune();
+    await this.client.reached(seq);
+    this.sync();
+  }
+
+  /**
+   * Saves an edit that is complete with a single request. Undefined if this client does not know
+   * the saved content, which needs a closer look.
+   */
+  private async runOnce(
+    commands: NodeCommand[],
+    pending: Pending,
+    summary = summarize(commands),
+  ): Promise<EditResult | undefined> {
+    const { client, document } = this;
+    const base = client.state?.documents[document]?.revision;
+    if (!base || !this.way(pending.base, base)) return undefined;
+    const edits = this.edits(commands, pending.base, base);
+    const before = this.versions.length;
+    const done = await this.awaiting(
+      client.call("task.run", { summary, edits }),
+    );
+    await this.take(done, base, pending, commands, before);
+    const [{ revision, nodes }] = done.files;
+    this.left.delete(revision);
+    return { revision, nodes };
+  }
+
+  /** The answer has the model of the new version, so nobody has to fetch it meanwhile. */
+  private async awaiting<T>(answer: Promise<T>) {
+    this.answers++;
+    try {
+      return await answer;
+    } finally {
+      if (!--this.answers) setTimeout(() => this.sync());
     }
   }
 
@@ -788,8 +858,18 @@ export class EditSession {
     this.notify();
   }
 
-  private async fetch() {
+  private async fetch(impatient = false) {
     if (this.fetching) return;
+    // An answer on its way has the model. If it takes long, somebody else may be at work.
+    if (this.answers && !impatient) {
+      this.patience ??= setTimeout(() => {
+        this.patience = undefined;
+        const current = working(this.client.state!, this.document);
+        if (current && !this.models.has(current.revision))
+          void this.fetch(true);
+      }, 1500);
+      return;
+    }
     this.fetching = true;
     try {
       const { document } = this;
@@ -932,8 +1012,8 @@ export class EditSession {
     const latest = this.models.get(current?.revision ?? "");
     // Keep the last model until the next one is there and has no syntax errors.
     const shown = latest && !latest.diagnostics.length ? latest : this.state;
-    const next = this.derive({ ...shown, diagnostics: [] });
-    if (this.state && alike(next, this.state)) return;
+    const next = settle(this.state, this.derive({ ...shown, diagnostics: [] }));
+    if (next === this.state) return;
     this.state = next;
     for (const listener of [...this.subscribers]) listener();
   }
