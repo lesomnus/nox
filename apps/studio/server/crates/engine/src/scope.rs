@@ -1,11 +1,15 @@
-use crate::parse::{Parsed, Range};
+use crate::parse::{Parsed, Props, Range};
 
 #[derive(Debug)]
 pub struct Declaration {
     pub name: String,
+    /// Where the name is.
+    pub at: usize,
     pub range: Range,
     /// The enclosing block.
     pub scope: Range,
+    /// The type of the props if it is a component.
+    pub props: Option<Props>,
 }
 
 #[derive(Debug)]
@@ -55,8 +59,13 @@ impl<'a> Scopes<'a> {
         scopes
     }
 
+    /// The index of the declaration that a name means at a place.
+    pub fn resolve(&self, name: &str, at: usize) -> Option<usize> {
+        find(self.declarations, name, at)
+    }
+
     pub fn is_declared(&self, name: &str, at: usize) -> bool {
-        find(self.declarations, name, at).is_some()
+        self.resolve(name, at).is_some()
     }
 
     /// Whether both places see the same local names.
@@ -70,11 +79,17 @@ impl<'a> Scopes<'a> {
         closest(a) == closest(b)
     }
 
-    pub fn is_shared(&self, at: usize) -> bool {
+    /// The innermost component around a place that is rendered more than once.
+    pub fn shared_at(&self, at: usize) -> Option<&'a Declaration> {
         self.declarations
             .iter()
             .zip(&self.shared)
-            .any(|(d, shared)| *shared && d.range.contains(at))
+            .rfind(|(d, shared)| **shared && d.range.contains(at))
+            .map(|(d, _)| d)
+    }
+
+    fn is_shared(&self, at: usize) -> bool {
+        self.shared_at(at).is_some()
     }
 }
 

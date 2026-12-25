@@ -5,11 +5,11 @@ import {
   type EnvironmentModuleNode,
   type ViteDevServer,
 } from "vite";
-import type { Model } from "../../../tooling/catalog";
+import type { WireModel } from "../../../tooling/catalog";
 import type { StudioClient } from "../src/client/client";
 import type { Diagnostic, Result } from "../src/client/protocol";
 import { working } from "../src/client/state";
-import { VERSION_EVENT, type ScreenVersion } from "../src/client/version";
+import { VERSION_EVENT, type SentVersion } from "../src/client/version";
 import type { Screen } from "./screens";
 
 /** Vite 8 replaced esbuild. */
@@ -30,7 +30,7 @@ type Version = {
   code: string;
   /** Runs after the code. It can be long, so the other plugins do not get to see it. */
   tail?: string;
-  shown?: ScreenVersion;
+  shown?: SentVersion;
 };
 const VERSION_LIMIT = 200;
 /** The name that the screen module gives its JSX runtime. */
@@ -49,7 +49,7 @@ export class WorkingFiles {
   /** Files whose latest version could not be transformed. */
   private failing = new Set<string>();
   /** Versions of the screen that browsers got, by revision. */
-  private versions = new Map<string, ScreenVersion>();
+  private versions = new Map<string, SentVersion>();
   private running: Promise<void> | undefined;
   private again = false;
   private stop: () => void;
@@ -262,7 +262,12 @@ export class WorkingFiles {
 
   /** Nothing can be shown yet, but the editor should still open. */
   private placeholder({ revision }: Version): Version {
-    const model: Model = { revision, layers: [], file: this.screen.path };
+    const model: WireModel = {
+      version: 2,
+      revision,
+      layers: [],
+      file: this.screen.path,
+    };
     const code = `export default function Screen() { return null }\n`;
     return {
       revision,
@@ -313,23 +318,22 @@ export class WorkingFiles {
 }
 
 /** Tells `followScreen` what ran, once all of the module did. */
-const register = (model: Model, source: string) =>
+const register = (model: WireModel, source: string) =>
   // Engines parse a string much faster than the same objects in code.
   `\n;globalThis.__noxScreen = { model: JSON.parse(${JSON.stringify(JSON.stringify(model))}), source: ${JSON.stringify(source)}, ` +
   `url: import.meta.url, count: (globalThis.__noxScreen?.count ?? 0) + 1 };\n`;
 
 /**
- * The marked source with the model beside it. The server exports the model, but React only
- * keeps the state of a module that exports nothing but components.
+ * The marked source with the model beside it. It is no export, because React only keeps the
+ * state of a module that exports nothing but components.
  */
 function moduleOf({ code, model, source }: Result<"document.preview">) {
-  const end = code.lastIndexOf("\nexport const __nox=");
   // On the first line, so that the others keep their numbers. The file's own choice wins.
   const runtime = code.includes("@jsxImportSource")
     ? ""
     : `/** @jsxImportSource ${JSX_SOURCE} */ `;
   return {
-    code: runtime + (end < 0 ? code : code.slice(0, end) + "\n"),
+    code: runtime + code,
     tail: register(model, source),
   };
 }

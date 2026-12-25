@@ -1,4 +1,5 @@
 import { spacing, themeTokens } from "../../src/primitives/tokens";
+import { cssColors } from "./colors";
 import {
   available,
   componentNames,
@@ -18,9 +19,12 @@ export const catalogData = () => ({
       Object.keys(values),
     ]),
   ),
+  colors: cssColors,
   components: componentNames.map((name) => ({
     name,
     container: containers.includes(name),
+    // Any element can be a child, also one the catalog does not know.
+    open: components[name].slots.children?.accepts === "any",
     // A single literal between the tags can be edited as the `content` property.
     text: holdsText(name),
     fields: Object.entries(components[name].props).map(([key, field]) => ({
@@ -35,12 +39,15 @@ export const catalogData = () => ({
     );
     const own = id === components[component].id;
     return {
+      id,
       name: own ? component : id,
       ...(!own && { component }),
       template: snippet("{tag}"),
       ...(starter && { starter }),
       // Omitted when every component accepts it.
       ...(parents.length < componentNames.length && { parents }),
+      // Components outside the catalog cannot hold it either.
+      ...(components[component].parents && { bound: true }),
     };
   }),
 });

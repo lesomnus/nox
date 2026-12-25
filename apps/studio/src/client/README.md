@@ -87,7 +87,7 @@ Publish it whenever it changes, with the revision its node ID comes from. AI ses
 ```ts
 const selection = await publishSelection(client, {
   document: edit.document,
-  revision: screen.__nox.revision,
+  revision: evaluated()?.model.revision,
   node: "n1",
 });
 await publishSelection(client, null); // nothing selected

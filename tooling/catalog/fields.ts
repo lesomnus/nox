@@ -12,6 +12,10 @@ type Details = {
   keywords?: readonly string[];
   /** Any CSS value for this property is also accepted as a string. */
   css?: boolean;
+  /** What that CSS has to be. A color for the `color` kind and a length otherwise. */
+  syntax?: CssSyntax;
+  /** The most lengths a shorthand such as `padding` takes. Default: 1. */
+  values?: number;
   /** Also accepts a CSS track list or an array of pixels and CSS tracks. */
   tracks?: boolean;
   /** Negative numbers are meaningful. */
@@ -19,7 +23,16 @@ type Details = {
   /** Can be overridden in the component's `below` rules. */
   responsive?: boolean;
   required?: boolean;
+  /** Also accepts elements. Only a string can be edited here. */
+  slot?: boolean;
 };
+export type CssSyntax =
+  | "length"
+  | "color"
+  | "background"
+  | "border"
+  | "ratio"
+  | "tracks";
 
 export type Field = Details &
   (
@@ -50,6 +63,8 @@ export const tokenNames = (kind: ThemeTokenKind) =>
   Object.keys(themeTokens[kind]);
 
 export const text = { kind: "text" } as const;
+/** Text in a prop that also takes elements. */
+export const slotText = { kind: "text", slot: true } as const;
 export const flag = { kind: "boolean", default: false } as const;
 export const on = { kind: "boolean", default: true } as const;
 export const pixels = { kind: "number", unit: "px" } as const;
@@ -62,9 +77,14 @@ export const space = {
   tokens: "space",
   css: true,
 } as const;
+/** Lengths for the sides or axes of a box. */
+export const sides = { ...space, values: 4 } as const;
+export const axes = { ...space, values: 2 } as const;
 export const color = { kind: "color", tokens: "color", css: true } as const;
+export const background = { ...color, syntax: "background" } as const;
+export const border = { ...color, syntax: "border" } as const;
 export const size = { ...length, keywords: ["fill", "hug"] } as const;
-export const radius = { ...length, tokens: "radius" } as const;
+export const radius = { ...length, tokens: "radius", values: 4 } as const;
 export const choice = (...options: string[]) =>
   ({ kind: "choice", options }) as const;
 export const responsive = <T extends PropField>(field: T) => ({

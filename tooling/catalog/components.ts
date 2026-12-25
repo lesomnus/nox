@@ -10,6 +10,7 @@ import {
   pixels,
   ratio,
   required,
+  slotText,
   text,
 } from "./fields";
 
@@ -30,6 +31,9 @@ const action = {
   },
   disabled: flag,
 } as const;
+/** For a heading elsewhere on the screen. */
+const labelled = { "aria-label": text, "aria-labelledby": text } as const;
+const submitted = { name: text, value: text } as const;
 const native = {
   type: choice("button", "submit", "reset"),
   loading: flag,
@@ -42,11 +46,9 @@ const nativeOmitted = [
   "rowAware",
   "decoration",
 ] as const;
-const checkable = {
-  checked: { type: "boolean" },
-  name: { type: "string" },
-  value: { type: "string" },
-} as const;
+const checkable = { checked: { type: "boolean" } } as const;
+/** The current value of a control. Static until the app connects it. */
+const current = required(text);
 const scroll = {
   scrollbarLabel: { ...text, default: "Scroll" },
   scrollbarOffset: { ...pixels, signed: true },
@@ -75,7 +77,7 @@ export const components = {
   Button: define<P<"Button">>()({
     id: "nox.button",
     category: "Controls",
-    props: { ...action, ...native, "aria-label": text },
+    props: { ...action, ...native, "aria-label": text, ...submitted },
     slots: { children: { ...label, required: true } },
     events: { onClick: press },
     omitted: nativeOmitted,
@@ -89,6 +91,9 @@ export const components = {
       href: required(text),
       variant: { ...choice("inline", "table"), default: "inline" },
       inactive: flag,
+      detail: slotText,
+      "aria-label": text,
+      target: text,
     },
     slots: {
       children: { ...label, required: true },
@@ -110,6 +115,8 @@ export const components = {
       defaultChecked: flag,
       disabled: flag,
       indeterminate: flag,
+      ...submitted,
+      required: flag,
     },
     bindings: checkable,
     events: { onChange: { signature: "(event: ChangeEvent) => void" } },
@@ -119,7 +126,13 @@ export const components = {
   Radio: define<P<"Radio">>()({
     id: "nox.radio",
     category: "Controls",
-    props: { "aria-label": text, defaultChecked: flag, disabled: flag },
+    props: {
+      "aria-label": text,
+      defaultChecked: flag,
+      disabled: flag,
+      ...submitted,
+      required: flag,
+    },
     bindings: checkable,
     events: { onChange: { signature: "(event: ChangeEvent) => void" } },
     interactive: true,
@@ -133,12 +146,15 @@ export const components = {
       variant: { ...choice("default", "compact"), default: "default" },
       disabled: flag,
       pending: flag,
+      checked: required({ kind: "boolean" }),
     },
     bindings: { checked: { type: "boolean", required: true } },
     events: {
       onChange: { signature: "(checked: boolean) => void", required: true },
     },
     interactive: true,
+    // It never submits a form.
+    omitted: ["name", "value"],
     example: "components-switch--default",
   }),
   SegmentedControl: define<P<"SegmentedControl">>()({
@@ -149,6 +165,7 @@ export const components = {
       size: { ...choice("default", "compact", "inline"), default: "default" },
       iconOnly: flag,
       disabled: flag,
+      value: current,
     },
     bindings: {
       value: { type: "string", required: true },
@@ -181,6 +198,10 @@ export const components = {
       alignItemWithTrigger: flag,
       awaitAction: flag,
       filterOptions: on,
+      value: current,
+      searchError: text,
+      dirty: flag,
+      searchLoading: flag,
     },
     slots: { header: anything, footer: anything, valueIcon: label },
     bindings: {
@@ -215,6 +236,10 @@ export const components = {
       disabled: flag,
       closeOnSelect: { kind: "boolean" },
       awaitAction: flag,
+      name: text,
+      value: text,
+      defaultValue: text,
+      weekStartsOn: { kind: "number", unit: "count", min: 0 },
     },
     bindings: {
       value: { type: "string | string[] | DatePickerRange | null" },
@@ -239,6 +264,10 @@ export const components = {
     props: {
       as: { ...choice("form", "fieldset"), default: "form" },
       columns: { ...count, default: 2 },
+      name: text,
+      action: text,
+      method: text,
+      disabled: flag,
     },
     slots: any,
     events: { onSubmit: { signature: "(event: FormEvent) => void" } },
@@ -252,6 +281,7 @@ export const components = {
       htmlFor: text,
       fullWidth: flag,
       required: flag,
+      dirty: flag,
     },
     slots: {
       children: {
@@ -280,7 +310,13 @@ export const components = {
   Dialog: define<P<"Dialog">>()({
     id: "nox.dialog",
     category: "Sections",
-    props: { dismissible: on, frame: on, anchored: flag },
+    props: {
+      dismissible: on,
+      frame: on,
+      anchored: flag,
+      ...labelled,
+      open: required({ kind: "boolean" }),
+    },
     slots: {
       children: { ...anything, required: true },
       decoration: anything,
@@ -305,6 +341,7 @@ export const components = {
   DialogTitle: define<P<"DialogTitle">>()({
     id: "nox.dialog-title",
     category: "Text",
+    props: { id: text },
     slots: { children: { ...label, required: true } },
     parents: ["Dialog", "DialogHeader", "DialogBody"],
     example: "components-dialog--default",
@@ -312,6 +349,7 @@ export const components = {
   DialogDescription: define<P<"DialogDescription">>()({
     id: "nox.dialog-description",
     category: "Text",
+    props: { id: text },
     slots: { children: { ...label, required: true } },
     parents: ["Dialog", "DialogHeader", "DialogBody"],
     example: "components-dialog--default",
@@ -343,6 +381,9 @@ export const components = {
       modal: on,
       dismissible: on,
       restoreFocus: on,
+      ...labelled,
+      open: required({ kind: "boolean" }),
+      activePanel: text,
     },
     slots: { children: { ...anything, required: true } },
     bindings: {
@@ -369,6 +410,9 @@ export const components = {
         default: "horizontal",
       },
       effect,
+      value: current,
+      prefix: text,
+      panelId: text,
     },
     bindings: {
       items: { type: "TabItem[]", required: true },
@@ -400,7 +444,16 @@ export const components = {
   PageSearch: define<P<"PageSearch">>()({
     id: "nox.page-search",
     category: "Controls",
-    props: { "aria-label": text, placeholder: text, disabled: flag },
+    props: {
+      "aria-label": text,
+      placeholder: text,
+      disabled: flag,
+      value: text,
+      defaultValue: text,
+      name: text,
+      readOnly: flag,
+      required: flag,
+    },
     bindings: { value: { type: "string" }, defaultValue: { type: "string" } },
     events: { onChange: { signature: "(event: ChangeEvent) => void" } },
     interactive: true,
@@ -449,16 +502,21 @@ export const components = {
       "aria-label": text,
       as: { ...choice("section", "button"), default: "section" },
       disabled: flag,
+      "aria-labelledby": text,
     },
     slots: any,
     events: { onClick: press },
-    omitted: [...nativeOmitted, "effect", "loading"],
+    omitted: [...nativeOmitted, "effect", "loading", "name", "value"],
     example: "layout-sectionlayout--standalone",
   }),
   SectionHeading: define<P<"SectionHeading">>()({
     id: "nox.section-heading",
     category: "Sections",
-    props: { titleAs: headingLevel, titleId: text },
+    props: {
+      title: required(slotText),
+      titleAs: headingLevel,
+      titleId: text,
+    },
     slots: { title: { ...label, required: true }, actions: anything },
     parents: ["Section", "TableSection"],
     example: "layout-sectionlayout--headings",
@@ -477,7 +535,7 @@ export const components = {
   TableSection: define<P<"TableSection">>()({
     id: "nox.table-section",
     category: "Data",
-    props: { "aria-label": text, fillHeight: flag },
+    props: { "aria-label": text, fillHeight: flag, "aria-labelledby": text },
     slots: {
       children: { accepts: ["SectionHeading", "TableScrollArea", "Table"] },
     },
@@ -497,7 +555,7 @@ export const components = {
   Table: define<P<"Table">>()({
     id: "nox.table",
     category: "Data",
-    props: { "aria-label": text, stickyHeader: on },
+    props: { "aria-label": text, stickyHeader: on, "aria-labelledby": text },
     slots: {
       children: {
         accepts: [
@@ -543,6 +601,7 @@ export const components = {
   TableRow: define<P<"TableRow">>()({
     id: "nox.table-row",
     category: "Data",
+    props: { selected: flag },
     slots: { children: { accepts: ["TableCell", "TableHead"] } },
     bindings: { selected: { type: "boolean" } },
     parents: ["TableHeader", "TableBody", "TableFooter", "ResourceTable"],
@@ -551,7 +610,11 @@ export const components = {
   TableHead: define<P<"TableHead">>()({
     id: "nox.table-head",
     category: "Data",
-    props: { scope: { ...choice("col", "row"), default: "col" } },
+    props: {
+      scope: { ...choice("col", "row"), default: "col" },
+      colSpan: { ...count, default: 1 },
+      rowSpan: { ...count, default: 1 },
+    },
     slots: any,
     parents: ["TableRow"],
     example: "components-table--default",
@@ -559,7 +622,10 @@ export const components = {
   TableCell: define<P<"TableCell">>()({
     id: "nox.table-cell",
     category: "Data",
-    props: { colSpan: { ...count, default: 1 } },
+    props: {
+      colSpan: { ...count, default: 1 },
+      rowSpan: { ...count, default: 1 },
+    },
     slots: any,
     parents: ["TableRow"],
     example: "components-table--default",
@@ -567,7 +633,12 @@ export const components = {
   ResourceTable: define<P<"ResourceTable">>()({
     id: "nox.resource-table",
     category: "Data",
-    props: { label: required(text) },
+    props: {
+      label: required(text),
+      empty: slotText,
+      error: slotText,
+      pending: flag,
+    },
     slots: {
       children: { accepts: ["TableRow"] },
       empty: anything,
@@ -590,6 +661,9 @@ export const components = {
       href: required(text),
       direction: { ...choice("right", "up-right"), default: "right" },
       inactive: flag,
+      detail: slotText,
+      "aria-label": text,
+      target: text,
     },
     slots: {
       children: { ...label, required: true },
@@ -647,6 +721,7 @@ export const components = {
       variant: { ...choice("default", "bordered"), default: "default" },
       animated: on,
       max: { ...ratio, default: 100 },
+      value: required(ratio),
     },
     bindings: { value: { type: "number", required: true } },
     omitted: ["sparkleOptions"],

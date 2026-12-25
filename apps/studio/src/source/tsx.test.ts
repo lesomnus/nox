@@ -58,7 +58,7 @@ describe("structure", () => {
   it("inserts imported aliases and preserves non-Nox children", () => {
     const input = screen("");
     expect(inspect(input).insert("n0", "Stack")).toBe(
-      input.replace("</Row>", "<Row gap={8}></Row></Row>"),
+      input.replace("</Row>", "<Row gap={8} /></Row>"),
     );
     const output = inspect(input).insert("n0", "Divider");
     expect(output).toContain(
@@ -114,7 +114,7 @@ describe("literal text", () => {
       code.replace("@linpark", "안녕 👋"),
     );
   });
-  it.each(["", " a", "a ", "{", "}", "<", ">", "&", "a\nb", "a\rb"])(
+  it.each(["", " a", "a ", "a\nb", "a\rb"])(
     "is quoted as an expression for %j",
     (value) => {
       const next = inspect(code).edit("n0", "content", value);
@@ -122,6 +122,20 @@ describe("literal text", () => {
       expect(inspect(next).model.layers[0].fields[0].value).toBe(value);
     },
   );
+});
+
+it.each([
+  ["{", "&#123;"],
+  ["}", "&#125;"],
+  ["<", "&lt;"],
+  [">", "&gt;"],
+  ["&", "&"],
+  ["&lt;", "&amp;lt;"],
+])("writes %j in text as %s", (value, written) => {
+  const code = nox("Text", "<Text>A</Text>");
+  const next = inspect(code).edit("n0", "content", value);
+  expect(next).toBe(code.replace(">A<", `>${written}<`));
+  expect(inspect(next).model.layers[0].fields[0].value).toBe(value);
 });
 
 describe("shared components", () => {
@@ -133,11 +147,17 @@ describe("shared components", () => {
   ])("locks a component %s", (_, body) => {
     const code = row + nox("Stack, Text", body);
     const file = inspect(code);
-    expect(locks(code)).toEqual(["Shared component", "Shared component"]);
+    expect(locks(code).slice(0, 2)).toEqual([
+      "Shared component",
+      "Shared component",
+    ]);
     expect(file.model.layers[0].container).toBe(false);
-    expect(file.model.layers[1].fields.map((f) => f.name)).not.toContain(
-      "content",
-    );
+    expect(file.model.layers[1].fields[0]).toMatchObject({
+      name: "content",
+      value: "A",
+      locked: "Shared component",
+      unlock: "definition",
+    });
     expect(() => file.edit("n0", "gap", 2)).toThrow();
     expect(() => file.insert("n0", "Text")).toThrow();
   });
@@ -146,7 +166,11 @@ describe("shared components", () => {
       row +
       "const List = () => <Row />;\n" +
       nox("Stack, Text", "<><List /><List /></>");
-    expect(locks(code)).toEqual(["Shared component", "Shared component"]);
+    expect(
+      inspect(code)
+        .model.layers.slice(0, 3)
+        .map((l) => l.locked),
+    ).toEqual(Array(3).fill("Shared component"));
   });
   it("keeps a component with one instance editable", () => {
     const code = row + nox("Stack, Text", "<Row />");

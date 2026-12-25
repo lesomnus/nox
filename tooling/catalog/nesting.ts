@@ -81,7 +81,13 @@ export function rules(infos: Readonly<Record<string, ComponentInfo>>) {
       const props = node.props ?? {};
       if (target) {
         for (const [name, field] of Object.entries(target.props))
-          if (field.required && !Object.hasOwn(props, name))
+          if (
+            field.required &&
+            !Object.hasOwn(props, name) &&
+            // Reported below as a missing connection or missing content.
+            !target.bindings[name] &&
+            !target.slots[name]
+          )
             report(`${node.name} needs ${name}.`);
         for (const group of [target.bindings, target.events])
           for (const [name, value] of Object.entries(group))

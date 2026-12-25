@@ -5,7 +5,7 @@ import { groupId } from "../state/store";
 type Merged = Property & { mixed?: true };
 export const isMixed = (field: Property) => !!(field as Merged).mixed;
 
-const optionsOf = (f: Property) => ("options" in f ? f.options.join() : "");
+const optionsOf = (f: Property) => ("options" in f ? f.options?.join() : "");
 const alike = (a: Property, b: Property) =>
   a.kind === b.kind &&
   a.tokens === b.tokens &&

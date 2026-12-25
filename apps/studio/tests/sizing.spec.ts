@@ -67,7 +67,13 @@ test("less common properties open on demand and tokens apply", async ({
   await studio.saved(grown);
   await page.getByRole("combobox", { name: "size unit" }).click();
   await page.getByRole("option", { name: /^xl/ }).click();
-  await studio.saved(grown.replace("grow={1.5}", 'grow={1.5} size="xl"'));
+  // Prettier puts text on its own line when a tag has several attributes.
+  await studio.saved(
+    profile.replace(
+      "<Text>Designer</Text>",
+      '<Text size="xl" grow={1.5}>\n      Designer\n    </Text>',
+    ),
+  );
   await expect(studio.node(3)).toHaveCSS("font-size", "20px");
 });
 

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { format } from "prettier";
 import { afterAll, describe, expect, it } from "vitest";
-import type { Model } from "../../../../tooling/catalog";
+import type { WireModel } from "../../../../tooling/catalog";
 import { applyBatch, applyCommand, type SourceCommand } from "./commands";
 import { EditError } from "./error";
 import { inspect } from "./tsx";
@@ -29,15 +29,7 @@ function outcome(run: () => object) {
   }
 }
 
-// Fields without a value or a lock only repeat the catalog.
-const summary = ({ layers }: Model) => ({
-  layers: layers.map(({ opening: _, fields, ...layer }) => ({
-    ...layer,
-    fields: fields
-      .filter((f) => f.value !== undefined || f.locked !== undefined)
-      .map(({ name, value, locked }) => ({ name, value, locked })),
-  })),
-});
+const summary = ({ layers, problems }: WireModel) => ({ layers, problems });
 
 function run(c: Case) {
   const { command, commands, source } = c;
@@ -54,7 +46,7 @@ function run(c: Case) {
     };
   const file = inspect(source);
   return "expectModel" in c
-    ? { expectModel: summary(file.model) }
+    ? { expectModel: summary(file.wire) }
     : { expectPreview: file.preview() };
 }
 

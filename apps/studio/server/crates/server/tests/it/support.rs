@@ -61,6 +61,7 @@ fn change(source: &str, action: &Action) -> Result<String, EditError> {
                 Scalar::Text(text) => text.clone(),
                 Scalar::Number(number) => number.to_string(),
                 Scalar::Boolean(flag) => flag.to_string(),
+                _ => return Err(EditError::new("This engine only sets scalars.")),
             };
             Ok(source[..at].to_owned() + &value + &source[at + id.len()..])
         }
@@ -68,7 +69,7 @@ fn change(source: &str, action: &Action) -> Result<String, EditError> {
             let end = locate(source, id)? + id.len();
             Ok(source[..end].to_owned() + name + &source[end..])
         }
-        Action::Move { id, to } => {
+        Action::Move { id, to, .. } => {
             let (a, b) = (locate(source, id)?, locate(source, to)?);
             if a + id.len() > b {
                 return Err(EditError::new("Only forward moves are supported."));
@@ -101,8 +102,8 @@ impl Engine for TextEngine {
     fn inspect(&self, source: &str, file: &str) -> Model {
         Model {
             revision: revision(source),
-            layers: Vec::new(),
             file: file.to_owned(),
+            ..Model::default()
         }
     }
 

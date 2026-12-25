@@ -21,6 +21,20 @@ export default function Profile(){
   </Stack>;
 }`;
 
+/**
+ * The same screen after an edit for which the line of the first tag has no room. Prettier would
+ * then write it like this, with an attribute per line if there are several arguments.
+ */
+export const laidOut = (...attributes: string[]) => {
+  const [head, body] = profile.split(/  return <Stack.*>\n/);
+  const tag =
+    attributes.length > 1
+      ? `<Stack\n${attributes.map((a) => `      ${a}\n`).join("")}    >`
+      : `<Stack ${attributes[0]}>`;
+  const children = body.split("  </Stack>;")[0].replace(/^/gm, "  ").trimEnd();
+  return `${head}  return (\n    ${tag}\n${children}\n    </Stack>\n  );\n}`;
+};
+
 type ClickOptions = {
   modifiers?: ("Alt" | "Shift" | "Control" | "ControlOrMeta")[];
   /** From the top-left corner of the element. */

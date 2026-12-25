@@ -8,10 +8,11 @@ import {
   type ThemeStorage,
 } from "@lesomnus/nox";
 import "@lesomnus/nox/styles.css";
+import type { Layer } from "../../../../tooling/catalog";
 import { keepFresh } from "../client/fresh";
 import { ScreenBoundary } from "../client/react";
 import {
-  evaluated,
+  evaluatedModel,
   followScreen,
   settleScreen,
   type RunningScreen,
@@ -93,17 +94,28 @@ function redraw() {
 
 const outlines = document.createElement("style");
 outlines.dataset.noxOverlay = "";
-/** An empty container has no size, so give it one while designing. */
+/** An empty container without a size of its own cannot be seen, so give it one while designing. */
 function outline() {
-  const empty = !state?.design
-    ? ""
-    : screen.model.layers
-        .filter((l) => l.container && !isInline(l))
-        .map((l) => `[data-nox-node="${l.id}"]:empty`)
-        .join(",");
+  const containers = state?.design
+    ? screen.model.layers.filter((l) => l.container && !isInline(l))
+    : [];
+  const lacks = (layer: Layer, name: "width" | "height") => {
+    const field = layer.fields.find((f) => f.name === name);
+    return field?.value === "hug" || (!field?.locked && !field?.value);
+  };
+  const rule = (layers: Layer[], style: string) =>
+    layers.length
+      ? `${layers.map((l) => `[data-nox-node="${l.id}"]:empty`).join(",")}{${style}}`
+      : "";
+  const narrow = containers.filter((l) => lacks(l, "width"));
+  const flat = containers.filter((l) => lacks(l, "height"));
   const css =
-    empty &&
-    `${empty}{min-width:48px;min-height:32px;outline:1px dashed var(--ui-shade-115);outline-offset:-1px}`;
+    rule(narrow, "min-width:48px") +
+    rule(flat, "min-height:32px") +
+    rule(
+      containers.filter((l) => narrow.includes(l) || flat.includes(l)),
+      "outline:1px dashed var(--ui-shade-115);outline-offset:-1px",
+    );
   if (outlines.textContent !== css) outlines.textContent = css;
   if (!outlines.isConnected) document.head.append(outlines);
 }
@@ -264,7 +276,7 @@ function leave() {
   undraw();
   between = true;
   rendered = false;
-  const next = evaluated()?.model;
+  const next = evaluatedModel();
   if (!next || !screen) return;
   // A dialog that closed here for a moment would start its exit.
   const { layers } = screen.model;

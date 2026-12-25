@@ -3,12 +3,13 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::catalog::{Catalog, Component};
-use crate::document::literal;
 use crate::edit::{Change, Edited};
 use crate::error::EditError;
-use crate::model::Property;
+use crate::literal::scalar;
+use crate::model::Value;
 use crate::parse::{Attribute, Child, Element, Initializer, Literal, Parsed, Range, Tag, parse};
 use crate::print::{is_blank, is_space};
+use crate::text::attribute_of;
 
 /// Bounds that keep a snippet from exhausting the stack of a parser. In UTF-16 units and tags.
 const LENGTH: usize = 64 * 1024;
@@ -61,17 +62,19 @@ impl Snippet {
         if parsed.broken {
             return None;
         }
+        // The first one is the fragment that the snippet is in.
+        let elements = parsed.elements.get(1..)?;
         let mut names: HashMap<usize, &Component> = HashMap::new();
-        for element in &parsed.elements {
+        for element in elements {
             names.insert(element.range.start, component(element, catalog)?);
         }
         let mut end = self.inner.start;
-        for element in &parsed.elements {
+        for element in elements {
             let own = names[&element.range.start];
             check(element, own, &self.source, catalog)?;
             for child in element.elements() {
                 let child = names.get(&child.start)?;
-                if !own.container || !catalog.accepts(&own.name, &child.name) {
+                if !own.container || !catalog.accepts(Some(&own.name), Some(&child.name)) {
                     return None;
                 }
             }
@@ -160,6 +163,20 @@ fn component<'c>(element: &Element, catalog: &'c Catalog) -> Option<&'c Componen
     }
 }
 
+/// The value of an attribute that is one string, number or boolean.
+fn literal(source: &str, value: Option<&(Range, Initializer)>) -> Option<Value> {
+    match value {
+        None => Some(Value::Boolean(true)),
+        Some((range, Initializer::Quoted)) => {
+            let raw = &source[range.start + 1..range.end - 1];
+            Some(Value::Text(attribute_of(raw)))
+        }
+        Some((_, Initializer::Expression(_, literal))) => scalar(literal),
+        // An element is never a literal.
+        Some((_, Initializer::Other)) => None,
+    }
+}
+
 /// The properties of an element and the text in it.
 fn check(element: &Element, own: &Component, source: &str, catalog: &Catalog) -> Option<()> {
     let mut seen = HashSet::new();
@@ -168,17 +185,8 @@ fn check(element: &Element, own: &Component, source: &str, catalog: &Catalog) ->
             return None;
         };
         let field = own.fields.iter().find(|f| f.name == *name)?;
-        let property = Property {
-            spec: field.spec.clone(),
-            name: name.clone(),
-            value: None,
-            locked: None,
-        };
-        // An element is never a literal.
-        if matches!(value, Some((_, Initializer::Other))) || !seen.insert(name) {
-            return None;
-        }
-        if !property.accepts(&literal(source, value)?, catalog) {
+        let value = literal(source, value.as_ref())?;
+        if !seen.insert(name) || !field.spec.accepts(&value, catalog) {
             return None;
         }
     }
@@ -187,9 +195,9 @@ fn check(element: &Element, own: &Component, source: &str, catalog: &Catalog) ->
         .iter()
         .all(|child| match child {
             Child::Text(range) => own.text || is_blank(range.of(source)),
-            Child::Expression(_, Literal::Text(_) | Literal::Number(_)) => own.text,
+            Child::Expression(_, _, Literal::Text(_) | Literal::Number(_)) => own.text,
             Child::Element(_) => true,
-            Child::Expression(..) | Child::Other => false,
+            Child::Expression(..) | Child::Empty => false,
         })
         .then_some(())
 }

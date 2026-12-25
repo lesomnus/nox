@@ -27,7 +27,11 @@ test("a component dragged onto the canvas lands in the marked container", async 
   expect(studio.read()).toBe(profile);
   await page.mouse.up();
   await studio.saved(
-    profile.replace("</Text></Stack>", `</Text>${button}</Stack>`),
+    // One line has no room for both.
+    profile.replace(
+      "<Text>{name}</Text></Stack>",
+      `\n      <Text>{name}</Text>\n      ${button}\n    </Stack>`,
+    ),
   );
   await expect(page.locator(".drop-target")).toHaveCount(0);
   // The new element is selected.

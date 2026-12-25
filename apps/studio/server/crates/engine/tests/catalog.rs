@@ -18,23 +18,27 @@ fn edits_with_a_catalog_supplied_at_runtime() {
         id: "n0".into(),
         name: "gap".into(),
         value: Value::Text("tight".into()),
+        path: Vec::new(),
+        scope: None,
     };
     let insert = Action::Insert {
         id: "n0".into(),
         name: "Rule".into(),
         index: None,
+        scope: None,
     };
     let (output, _) = engine
         .apply_batch(source, &[set.into(), insert.into()])
         .expect("both edits apply");
     assert_eq!(
         output,
-        "import { Row, Rule } from \"@acme/ui\";\nexport default () => <Row gap=\"tight\"><Rule /></Row>;\n"
+        "import { Row, Rule } from \"@acme/ui\";\nexport default () => (\n  <Row gap=\"tight\">\n    <Rule />\n  </Row>\n);\n"
     );
     assert!(
         nox_studio_engine::inspect(source, "row.tsx")
             .layers
-            .is_empty()
+            .iter()
+            .all(|layer| layer.external)
     );
 }
 

@@ -1,5 +1,9 @@
 import type { ComponentType } from "react";
-import type { Model } from "../../../../tooling/catalog";
+import {
+  expand,
+  type Model,
+  type WireModel,
+} from "../../../../tooling/catalog";
 import { componentOf, type ScreenModule } from "./setup";
 import type { EditState } from "./session";
 
@@ -19,7 +23,7 @@ export type ScreenHost = {
   renderFailed(revision: string, error: unknown): void;
 };
 type Evaluated = {
-  model: Model;
+  model: WireModel;
   source: string;
   /** How often the module ran, which also happens after a change in one of its imports. */
   count: number;
@@ -34,6 +38,15 @@ declare global {
 }
 /** What the module that ran last contains. It may not be on the screen yet. */
 export const evaluated = () => globalThis.__noxScreen;
+
+let expanded: { from: Evaluated; model: Model } | undefined;
+/** The model of `evaluated` with everything the catalog says. */
+export function evaluatedModel(from = evaluated()): Model | undefined {
+  if (!from) return;
+  if (expanded?.from !== from)
+    expanded = { from, model: expand(from.model, from.source) };
+  return expanded.model;
+}
 
 const nothing = () => null;
 export type { ScreenModule };
@@ -82,7 +95,7 @@ export function followScreen(
   const present = (now = evaluated()) =>
     show({
       component,
-      model: now?.model ?? edit.getState().model,
+      model: evaluatedModel(now) ?? edit.getState().model,
       source: now?.source ?? edit.getState().source,
     });
   const threw = (error: unknown) =>

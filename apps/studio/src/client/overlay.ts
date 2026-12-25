@@ -68,7 +68,12 @@ export function applyOverlay(
     if (command.type === "batch") return command.commands.forEach(draw);
     const node = find(command.id);
     if (!node) return;
-    if (command.type === "set")
+    // The next version of the screen shows what a rule or a track does.
+    if (
+      command.type === "set" &&
+      !command.path &&
+      typeof command.value !== "object"
+    )
       rule(command.id, styleOf(node, command.id, command.name, command.value));
     if (command.type === "remove") rule(command.id, [["display", "none"]]);
     if (command.type === "move") {

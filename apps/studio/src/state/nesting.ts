@@ -1,5 +1,5 @@
 import {
-  components,
+  infoOf,
   nestingProblem,
   paletteItem,
   type Layer,
@@ -18,7 +18,7 @@ export const componentOf = (name: string) =>
 
 /** A component that holds a line of text rather than a layout. */
 export function isInline({ name }: Layer) {
-  const accepts = components[name].slots.children?.accepts;
+  const accepts = infoOf(name)?.slots.children?.accepts;
   return (
     Array.isArray(accepts) &&
     accepts.includes("text") &&
@@ -69,7 +69,7 @@ export const fits = (layers: readonly Layer[], parent: Layer, name: string) =>
 export function homeless(layers: readonly Layer[], name: string) {
   if (layers.some((l) => fits(layers, l, name))) return undefined;
   const component = componentOf(name);
-  const parents = components[component as Layer["name"]]?.parents;
+  const parents = infoOf(component)?.parents;
   return parents
     ? `${component} belongs directly inside ${parents.join(" or ")}. Add that first.`
     : "This screen has no container for it.";

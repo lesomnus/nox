@@ -1,4 +1,9 @@
-import type { Layer, Model } from "../../../../tooling/catalog";
+import {
+  expand,
+  type Layer,
+  type Model,
+  type WireModel,
+} from "../../../../tooling/catalog";
 import type { ClientMessage, StudioClient } from "./client";
 import { Links } from "./links";
 import { matchLayers, type Match } from "./match";
@@ -257,7 +262,7 @@ export class EditSession {
     const session = new EditSession(client, document.id, path);
     session.models.set(document.revision, {
       revision: document.revision,
-      model: document.model,
+      model: expand(document.model, document.source),
       diagnostics: [],
     });
     session.state = session.derive(session.models.get(document.revision)!);
@@ -381,7 +386,9 @@ export class EditSession {
       if (!given.every(isProperty))
         commands = new Map([...commands].filter(([, c]) => isProperty(c)));
       given.forEach((next, index) => {
-        const key = isProperty(next) ? `${next.id} ${next.name}` : `#${index}`;
+        const key = isProperty(next)
+          ? [next.id, next.name, ...(next.path ?? [])].join(" ")
+          : `#${index}`;
         // The latest command goes last, also when it replaces one.
         commands.delete(key);
         commands.set(key, next);
@@ -953,9 +960,18 @@ export class EditSession {
     if (this.state) this.sync();
   }
 
-  private remember(shown: Shown) {
-    this.models.delete(shown.revision);
-    this.models.set(shown.revision, shown);
+  private remember({
+    revision,
+    model,
+    source,
+    diagnostics,
+  }: Omit<Shown, "model"> & { model: WireModel; source: string }) {
+    this.models.delete(revision);
+    this.models.set(revision, {
+      revision,
+      model: expand(model, source),
+      diagnostics,
+    });
     if (this.models.size > MODEL_LIMIT)
       this.models.delete(this.models.keys().next().value!);
   }

@@ -154,8 +154,7 @@ pub fn parts(base: &str, model: &Model, hunks: &[Hunk]) -> BTreeSet<Part> {
                 return (!import).then_some(Part::Line(line));
             };
             let layer = &model.layers[index];
-            let opening = layer.start + layer.opening.encode_utf16().count();
-            if around(layer.start, opening) {
+            if around(layer.start, layer.opening_end) {
                 Some(Part::Tag(index))
             } else {
                 let text = layer.fields.iter().any(|f| f.name == "content");

@@ -1,4 +1,4 @@
-import { expect, profile, test } from "./studio";
+import { expect, laidOut, profile, test } from "./studio";
 
 test("direction, wrap and variant write one property each", async ({
   studio,
@@ -6,15 +6,11 @@ test("direction, wrap and variant write one property each", async ({
 }) => {
   await studio.selectLayer(0);
   await page.getByRole("radio", { name: "Row", exact: true }).check();
-  const row = profile.replace(
-    'background="#232427"',
-    'background="#232427" direction="row"',
-  );
-  await studio.saved(row);
+  const before = ['direction="row"', "width={420}", "gap={16}"];
+  const after = ["padding={24}", 'background="#232427"'];
+  await studio.saved(laidOut(...before, ...after));
   await studio.button("Wrap").click();
-  await studio.saved(
-    row.replace('direction="row">', 'direction="row" wrap={true}>'),
-  );
+  await studio.saved(laidOut(...before, "wrap", ...after));
   await expect(studio.node(0)).toHaveCSS("flex-wrap", "wrap");
 });
 
@@ -26,9 +22,13 @@ test("the alignment grid sets both axes as one undo step", async ({
   // In a column, vertical position is justify and horizontal is align.
   await page.getByRole("radio", { name: "Align bottom center" }).click();
   await studio.saved(
-    profile.replace(
+    laidOut(
+      "width={420}",
+      "gap={16}",
+      'align="center"',
+      'justify="end"',
+      "padding={24}",
       'background="#232427"',
-      'background="#232427" align="center" justify="end"',
     ),
   );
   await expect(

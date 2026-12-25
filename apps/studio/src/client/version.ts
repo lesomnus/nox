@@ -1,14 +1,21 @@
-import type { Model } from "../../../../tooling/catalog";
+import {
+  expand,
+  type Model,
+  type WireModel,
+} from "../../../../tooling/catalog";
 
 /** What Studio shows beside the canvas while a version of the screen is on it. */
 export type ScreenVersion = { model: Model; source: string };
+/** The same as the dev server sends it. */
+export type SentVersion = { model: WireModel; source: string };
 export const VERSION_EVENT = "nox:screen-version";
 
 const LIMIT = 200;
 let latest = "";
 const known = new Map<string, ScreenVersion>();
 const asked = new Map<string, Promise<ScreenVersion | undefined>>();
-function remember(version: ScreenVersion) {
+function remember({ model, source }: SentVersion) {
+  const version: ScreenVersion = { model: expand(model, source), source };
   const { revision } = version.model;
   known.delete(revision);
   known.set(revision, version);
@@ -17,7 +24,7 @@ function remember(version: ScreenVersion) {
   return version;
 }
 const listeners = new Set<() => void>();
-import.meta.hot?.on(VERSION_EVENT, (version: ScreenVersion) => {
+import.meta.hot?.on(VERSION_EVENT, (version: SentVersion) => {
   remember(version);
   for (const notify of listeners) notify();
 });
@@ -39,11 +46,11 @@ export function fetchVersion(revision?: string) {
   if (running) return running;
   const request = fetch(`/__nox/screen/version${query}`)
     .then((response) => (response.ok ? response.json() : undefined))
-    .then((version?: ScreenVersion) => {
+    .then((sent?: SentVersion) => {
       // An answer about an old version must not count as news.
       const before = latest;
-      if (!version) return;
-      remember(version);
+      if (!sent) return;
+      const version = remember(sent);
       if (revision && before) latest = before;
       return version;
     })

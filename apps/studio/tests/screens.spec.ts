@@ -289,10 +289,14 @@ export default function Board() {
         ["{ Stack }", "{ Stack, Grid }"],
         [
           "    </Stack>",
-          `      <Stack direction="row" align="center" gap="sm"></Stack>
-      <Stack direction="row" wrap rowGap="sm" columnGap="xs"></Stack>
-      <Stack align="center" justify="center" height={160}></Stack>
-      <Grid columns={["1fr", "2fr"]} gap="md" below={{ width: 480, columns: 1 }}></Grid>
+          `      <Stack direction="row" align="center" gap="sm" />
+      <Stack direction="row" wrap rowGap="sm" columnGap="xs" />
+      <Stack align="center" justify="center" height={160} />
+      <Grid
+        columns={["1fr", "2fr"]}
+        gap="md"
+        below={{ width: 480, columns: 1 }}
+      />
     </Stack>`,
         ],
       ),

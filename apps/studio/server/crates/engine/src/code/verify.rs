@@ -162,11 +162,31 @@ fn pairs<'a>(before: Version<'a>, after: Version<'a>) -> Result<Vec<(usize, usiz
     Ok(pairs)
 }
 
+/// JSX with the parentheses around it, which only matter for its layout: an element of several lines
+/// has them, one on a single line does not. Nothing but white space can be between them, so a
+/// comment there still counts as code. No code means something else with them, since JSX cannot
+/// follow a name the way the arguments of a call do.
+fn parenthesized(source: &str, jsx: Range) -> Range {
+    if !source[jsx.start..].starts_with('<') {
+        return jsx;
+    }
+    let before = source[..jsx.start].trim_end_matches(is_space);
+    let after = source[jsx.end..].trim_start_matches(is_space);
+    match (before.strip_suffix('('), after.strip_prefix(')')) {
+        (Some(before), Some(after)) => Range {
+            start: before.len(),
+            end: source.len() - after.len(),
+        },
+        _ => jsx,
+    }
+}
+
 /// The text of `range` with a mark in place of each part.
 fn masked(source: &str, range: Range, parts: &[Range]) -> String {
     let mut result = String::new();
     let mut start = range.start;
-    for part in parts.iter().filter(|part| encloses(range, **part)) {
+    let parts = parts.iter().map(|part| parenthesized(source, *part));
+    for part in parts.filter(|part| encloses(range, *part)) {
         let end = part.start;
         result += Range { start, end }.of(source);
         result.push('\0');
@@ -184,7 +204,11 @@ fn aspects(before: Version, after: Version, old: &Item, new: &Item) -> (bool, bo
     let jsx = |version: Version, item: &Item| {
         let jsx = version.syntax.jsx.iter();
         jsx.filter(|j| encloses(item.range, **j))
-            .map(|j| j.of(version.source).to_string())
+            .map(|j| {
+                parenthesized(version.source, *j)
+                    .of(version.source)
+                    .to_string()
+            })
             .collect::<Vec<_>>()
     };
     (jsx(before, old) != jsx(after, new), logic)

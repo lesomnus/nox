@@ -6,43 +6,15 @@ import {
   holdsText,
   type ComponentName,
 } from "../../../../tooling/catalog";
+import { literalOf } from "./attribute";
 import { EditError } from "./error";
-import { applyChanges, isElement, type Change, type Element } from "./layout";
+import { applyChanges, isElement, type Change } from "./layout";
+import { scalar } from "./literal";
 import { illFormed, valid } from "./value";
 
 /** Bounds that keep a pasted snippet from exhausting the stack of a parser. */
 const LENGTH = 64 * 1024;
 const TAGS = 400;
-
-/** The value of an expression that never changes, or undefined. */
-export function expressionLiteral(expr: ts.Expression | undefined) {
-  if (!expr) return;
-  if (ts.isNumericLiteral(expr)) return Number(expr.text);
-  if (
-    ts.isPrefixUnaryExpression(expr) &&
-    expr.operator === ts.SyntaxKind.MinusToken &&
-    ts.isNumericLiteral(expr.operand)
-  )
-    return -Number(expr.operand.text);
-  if (expr.kind === ts.SyntaxKind.TrueKeyword) return true;
-  if (expr.kind === ts.SyntaxKind.FalseKeyword) return false;
-  return stringLiteral(expr);
-}
-export function stringLiteral(node: ts.Node | undefined) {
-  return node && ts.isStringLiteral(node) && !illFormed.test(node.text)
-    ? node.text
-    : undefined;
-}
-const entity = /&(#\d+|#[xX][\da-fA-F]+|[A-Za-z][A-Za-z\d]*);/;
-export function attributeLiteral({ initializer: init }: ts.JsxAttribute) {
-  if (!init) return true;
-  // Entities are decoded at runtime, so the raw text is not the value.
-  if (ts.isStringLiteral(init))
-    return entity.test(init.text) ? undefined : init.text;
-  return ts.isJsxExpression(init)
-    ? expressionLiteral(init.expression)
-    : undefined;
-}
 
 const invalid = () =>
   new EditError(
@@ -106,7 +78,9 @@ export function readSnippet(given: string): Snippet {
     start: node.getStart(ast) - prefix.length,
     end: node.end - prefix.length,
   });
-  function check(node: Element): ComponentName {
+  function check(
+    node: ts.JsxElement | ts.JsxSelfClosingElement,
+  ): ComponentName {
     const opening = ts.isJsxElement(node) ? node.openingElement : node;
     const { tagName, attributes, typeArguments } = opening;
     if (!ts.isIdentifier(tagName) || typeArguments) throw invalid();
@@ -123,8 +97,7 @@ export function readSnippet(given: string): Snippet {
         : undefined;
       if (!spec || seen.has(key)) throw invalid();
       seen.add(key);
-      if (!valid({ ...spec, name: key }, attributeLiteral(attr)))
-        throw invalid();
+      if (!valid(spec, literalOf(attr))) throw invalid();
       const value =
         attr.initializer && ts.isJsxExpression(attr.initializer)
           ? attr.initializer.expression
@@ -133,6 +106,7 @@ export function readSnippet(given: string): Snippet {
     }
     if (!ts.isJsxElement(node)) return name;
     for (const child of node.children) {
+      if (ts.isJsxFragment(child)) throw invalid();
       if (isElement(child)) {
         const inner = check(child);
         if (!containers.includes(name) || !available(name).includes(inner))
@@ -141,7 +115,7 @@ export function readSnippet(given: string): Snippet {
         if (child.text.trim() && !holdsText(name)) throw invalid();
       } else {
         const value = ts.isJsxExpression(child)
-          ? expressionLiteral(child.expression)
+          ? scalar(child.expression)
           : undefined;
         if (value === undefined || typeof value === "boolean") throw invalid();
         if (!holdsText(name)) throw invalid();
@@ -153,7 +127,7 @@ export function readSnippet(given: string): Snippet {
     return name;
   }
   const roots = outer.children.flatMap((child) => {
-    if (isElement(child)) return [check(child)];
+    if (isElement(child) && !ts.isJsxFragment(child)) return [check(child)];
     if (ts.isJsxText(child) && !child.text.trim()) return [];
     throw invalid();
   });

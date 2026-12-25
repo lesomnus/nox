@@ -1,0 +1,103 @@
+import ts from "typescript";
+import type { PropField } from "../../../../tooling/catalog";
+import { scalar } from "./literal";
+
+type Fields = Map<string, PropField>;
+
+/** The kind of editor a type needs, if it is one of the simple ones. */
+function fieldOf(type: ts.TypeNode | undefined): PropField | undefined {
+  if (!type) return;
+  const isEmpty = (t: ts.TypeNode) =>
+    t.kind === ts.SyntaxKind.UndefinedKeyword ||
+    (ts.isLiteralTypeNode(t) && t.literal.kind === ts.SyntaxKind.NullKeyword);
+  if (ts.isUnionTypeNode(type)) {
+    const types = type.types.filter((t) => !isEmpty(t));
+    if (types.length === 1) return fieldOf(types[0]);
+    const options = types.flatMap((t) =>
+      ts.isLiteralTypeNode(t) && ts.isStringLiteral(t.literal)
+        ? [t.literal.text]
+        : [],
+    );
+    return options.length && options.length === types.length
+      ? { kind: "choice", options }
+      : undefined;
+  }
+  switch (type.kind) {
+    case ts.SyntaxKind.StringKeyword:
+      return { kind: "text" };
+    case ts.SyntaxKind.NumberKeyword:
+      return { kind: "number", signed: true };
+    case ts.SyntaxKind.BooleanKeyword:
+      return { kind: "boolean" };
+  }
+  if (ts.isLiteralTypeNode(type) && ts.isStringLiteral(type.literal))
+    return { kind: "choice", options: [type.literal.text] };
+}
+
+/** The props a component declares in the file, for the types an editor can offer. */
+export function declaredProps(
+  ast: ts.SourceFile,
+  declaration: ts.Node,
+): Fields {
+  const fields: Fields = new Map();
+  const type = propsType(declaration);
+  const members = type && membersOf(ast, type);
+  for (const member of members ?? []) {
+    if (!ts.isPropertySignature(member)) continue;
+    const { name } = member;
+    if (!ts.isIdentifier(name) && !ts.isStringLiteral(name)) continue;
+    const field = fieldOf(member.type);
+    if (field && !unsettable(name.text))
+      fields.set(name.text, {
+        ...field,
+        ...(!member.questionToken && { required: true }),
+      });
+  }
+  return fields;
+}
+const unsettable = (name: string) => ["key", "ref", "children"].includes(name);
+
+function propsType(node: ts.Node): ts.TypeNode | undefined {
+  if (
+    ts.isFunctionDeclaration(node) ||
+    ts.isArrowFunction(node) ||
+    ts.isFunctionExpression(node)
+  )
+    return node.parameters[0]?.type;
+  if (!ts.isVariableDeclaration(node) || !node.initializer) return;
+  // const Card: FC<Props> = …
+  if (node.type)
+    return ts.isTypeReferenceNode(node.type)
+      ? node.type.typeArguments?.[0]
+      : undefined;
+  let value: ts.Expression = node.initializer;
+  // memo(function Card(props: Props) {})
+  while (ts.isCallExpression(value) && value.arguments.length)
+    value = value.arguments[0];
+  return propsType(value);
+}
+function membersOf(ast: ts.SourceFile, type: ts.TypeNode) {
+  if (ts.isTypeLiteralNode(type)) return type.members;
+  if (!ts.isTypeReferenceNode(type) || !ts.isIdentifier(type.typeName)) return;
+  const name = type.typeName.text;
+  for (const outer of ast.statements) {
+    if (ts.isInterfaceDeclaration(outer) && outer.name.text === name)
+      return outer.members;
+    if (ts.isTypeAliasDeclaration(outer) && outer.name.text === name)
+      return ts.isTypeLiteralNode(outer.type) ? outer.type.members : undefined;
+  }
+}
+
+/** The kind an attribute of an unknown component seems to have. */
+export function inferField(
+  expr: ts.Node | undefined,
+  quoted: boolean,
+): PropField {
+  const value = quoted ? "" : expr ? scalar(expr) : true;
+  if (typeof value === "number") return { kind: "number", signed: true };
+  if (typeof value === "boolean") return { kind: "boolean" };
+  return { kind: "text" };
+}
+/** Attributes that are not properties a designer sets. */
+export const isHidden = (name: string) =>
+  unsettable(name) || /^on[A-Z]/.test(name);

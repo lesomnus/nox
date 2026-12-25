@@ -1,10 +1,10 @@
 import { applyOverlay } from "../client/overlay";
-import { evaluated } from "../client/screen";
+import { evaluatedModel } from "../client/screen";
 import { boxOf } from "./measure";
 import type { Box, Plan, Trial } from "./protocol";
 import { stylesOf } from "./styles";
 
-const layers = () => evaluated()?.model.layers ?? [];
+const layers = () => evaluatedModel()?.layers ?? [];
 const apply = (commands: Plan["commands"]) =>
   applyOverlay(document.body, commands, (node, id, name, value) =>
     stylesOf(node, layers(), id, name, value),

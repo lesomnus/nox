@@ -1,8 +1,19 @@
 import ts from "typescript";
 import type { ComponentName } from "../../../../tooling/catalog";
 import { EditError } from "./error";
-import { isElement, type Change, type Edited, type Element } from "./layout";
+import {
+  afterOnLine,
+  isElement,
+  isPair,
+  newlineOf,
+  type Change,
+  type Edited,
+  type Element,
+  type Range,
+} from "./layout";
+import { isCondition } from "./placement";
 import { isNameTaken } from "./scope";
+import { columns } from "./text";
 
 // Names under which this file can refer to Nox components.
 export type NoxImports = {
@@ -12,51 +23,131 @@ export type NoxImports = {
   extendable?: ts.NamedImports;
 };
 
-// Never move a child through an expression or a comment whose ownership is unclear.
-export function reorderableChildren(parent: ts.Node) {
-  if (!ts.isJsxElement(parent)) return [];
-  const children = parent.children.filter(
-    (n) => !ts.isJsxText(n) || n.text.trim(),
-  );
-  return children.every(isElement) ? children : [];
+/** A child that shows one element, or nothing, or one for every item of a list. */
+export type Slot = Range & {
+  node: ts.JsxChild;
+  element: Element;
+  /** Code shows the element once for every item. */
+  list: boolean;
+};
+const bare = (node: ts.Node): ts.Node =>
+  ts.isParenthesizedExpression(node) ? bare(node.expression) : node;
+const isNothing = (node: ts.Node) =>
+  ["null", "undefined", "false"].includes(bare(node).getText());
+const hasElement = (node: ts.Node): boolean =>
+  isElement(node) || (ts.forEachChild(node, hasElement) ?? false);
+/** The only element an expression can show, if code does nothing else with it. */
+function shown(expr: ts.Node): Pick<Slot, "element" | "list"> | undefined {
+  const node = bare(expr);
+  if (isElement(node)) return { element: node, list: false };
+  if (ts.isBinaryExpression(node))
+    return isCondition(node) && !hasElement(node.left)
+      ? shown(node.right)
+      : undefined;
+  if (ts.isConditionalExpression(node)) {
+    const { condition, whenTrue, whenFalse } = node;
+    if (hasElement(condition)) return;
+    if (isNothing(whenFalse)) return shown(whenTrue);
+    return isNothing(whenTrue) ? shown(whenFalse) : undefined;
+  }
+  if (!ts.isCallExpression(node)) return;
+  // items.map((item) => <Row />)
+  const { expression: callee, arguments: args } = node;
+  const [callback] = args;
+  if (
+    !ts.isPropertyAccessExpression(callee) ||
+    callee.name.text !== "map" ||
+    hasElement(callee.expression) ||
+    args.length !== 1 ||
+    !(ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))
+  )
+    return;
+  const { body } = callback;
+  const [only] = ts.isBlock(body) ? body.statements : [];
+  const value = !ts.isBlock(body)
+    ? body
+    : body.statements.length === 1 && ts.isReturnStatement(only)
+      ? only.expression
+      : undefined;
+  const found = value && shown(value);
+  return found && { ...found, list: true };
+}
+/** The children that can change places, in order. */
+export function slotsOf(parent: ts.Node): Slot[] {
+  if (!isPair(parent)) return [];
+  return parent.children.flatMap((node): Slot[] => {
+    const range = { start: node.getStart(), end: node.end };
+    if (isElement(node))
+      return [{ ...range, node, element: node, list: false }];
+    if (!ts.isJsxExpression(node) || !node.expression || node.dotDotDotToken)
+      return [];
+    const found = shown(node.expression);
+    return found ? [{ ...range, node, ...found }] : [];
+  });
 }
 
-export function move(source: string, node: Element, to: Element): Edited {
-  const group = reorderableChildren(node.parent);
-  if (!group.includes(to))
+// Never move a child through an expression or a comment whose ownership is unclear.
+export function reorderableChildren(parent: ts.Node) {
+  if (!isPair(parent)) return [];
+  const slots = slotsOf(parent);
+  const visible = parent.children.filter(
+    (n) => !ts.isJsxText(n) || n.text.trim(),
+  );
+  return visible.length === slots.length ? slots : [];
+}
+
+/** The branch of a condition that an element is, with its parentheses, if the other one stays. */
+export function branchOf(node: ts.Node): Range | undefined {
+  let branch = node;
+  while (ts.isParenthesizedExpression(branch.parent)) branch = branch.parent;
+  const { parent } = branch;
+  return ts.isConditionalExpression(parent) && parent.condition !== branch
+    ? { start: branch.getStart(), end: branch.end }
+    : undefined;
+}
+
+export function move(
+  source: string,
+  parent: ts.Node,
+  node: Element,
+  to: Element,
+): Edited {
+  const group = reorderableChildren(parent);
+  const from = group.findIndex((slot) => slot.element === node);
+  const target = group.findIndex((slot) => slot.element === to);
+  if (from < 0 || target < 0)
     throw new EditError(
       "not_siblings",
       "Only direct siblings in a container can be reordered.",
     );
   const ordered = [...group];
-  ordered.splice(group.indexOf(node), 1);
-  ordered.splice(group.indexOf(to), 0, node);
+  ordered.splice(target, 0, ...ordered.splice(from, 1));
   // Whitespace between the siblings stays where it is.
-  const moved: { from: ts.Node; start: number }[] = [];
-  const first = group[0].getStart();
-  let result = source.slice(0, first);
-  let end = first;
+  const moved: { from: Range; start: number }[] = [];
+  let end = group[0].start;
+  let result = source.slice(0, end);
   group.forEach((slot, i) => {
-    result += source.slice(end, slot.getStart());
-    moved.push({ from: ordered[i], start: result.length });
-    result += ordered[i].getText();
+    const from = ordered[i];
+    result += source.slice(end, slot.start);
+    moved.push({ from, start: result.length });
+    result += source.slice(from.start, from.end);
     end = slot.end;
   });
   return {
     source: result + source.slice(end),
     locate(at) {
-      const owner = moved.find(
-        ({ from }) => from.getStart() <= at && at < from.end,
-      );
-      return owner ? owner.start + at - owner.from.getStart() : at;
+      const owner = moved.find(({ from }) => from.start <= at && at < from.end);
+      return owner ? owner.start + at - owner.from.start : at;
     },
   };
 }
 
-function extendImport(
+/** Adds names to an import, on lines of their own if one line has no room for them. */
+export function extendImport(
   source: string,
   imports: ts.NamedImports,
-  name: string,
+  names: readonly string[],
+  width: number,
 ): Change {
   const { elements } = imports;
   const last = elements.at(-1)!;
@@ -64,16 +155,31 @@ function extendImport(
   const space = /\s*$/.exec(source.slice(0, last.getStart()))![0];
   const line = /\r?\n[^\n]*$/.exec(space)?.[0];
   const separator = line ?? (elements.length > 1 ? space : " ");
-  return { start: last.end, end: last.end, text: "," + separator + name };
+  const text = names.map((name) => "," + separator + name).join("");
+  const added = { start: last.end, end: last.end, text };
+  const start = imports.getStart();
+  const list = source.slice(start + 1, imports.end - 1);
+  if (list.includes("\n") || /\/[*/]/.test(list)) return added;
+  const head = source.slice(source.lastIndexOf("\n", start) + 1, start);
+  const tail = afterOnLine(source, imports.end).replace(/\r$/, "");
+  const old = columns(head + source.slice(start, imports.end) + tail);
+  if (old > width || old + columns(text) <= width) return added;
+  const newline = newlineOf(source);
+  const all = [...elements.map((e) => e.getText()), ...names];
+  return {
+    start,
+    end: imports.end,
+    text: `{${all.map((name) => newline + "  " + name + ",").join("")}${newline}}`,
+  };
 }
 
-/** The name a component has in this file, importing it when it has none. */
+/** The name a component has in this file, and the name to import if it has none. */
 export function reference(
   file: ts.SourceFile,
   name: ComponentName,
   imports: NoxImports,
   isShadowed: (name: string) => boolean,
-): { tag: string; changes: Change[] } {
+): { tag: string; missing?: string } {
   const existing =
     [...imports.names.keys()].find(
       (local) => imports.names.get(local) === name && !isShadowed(local),
@@ -81,7 +187,7 @@ export function reference(
     [...imports.namespaces]
       .filter((local) => !isShadowed(local))
       .map((local) => `${local}.${name}`)[0];
-  if (existing) return { tag: existing, changes: [] };
+  if (existing) return { tag: existing };
   if (isNameTaken(file, name))
     throw new EditError(
       "name_conflict",
@@ -89,8 +195,5 @@ export function reference(
     );
   if (!imports.extendable)
     throw new EditError("missing_import", "Missing Nox import.");
-  return {
-    tag: name,
-    changes: [extendImport(file.text, imports.extendable, name)],
-  };
+  return { tag: name, missing: name };
 }

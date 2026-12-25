@@ -28,7 +28,15 @@ describe("batches", () => {
   });
   it("applies one command", () => {
     expect(applyCommand(code, { type: "insert", id: "n0", name: "Text" })).toBe(
-      code.replace("</Stack>", "<Text>Text</Text></Stack>"),
+      `import { Stack, Text } from "@lesomnus/nox";
+export default () => (
+  <Stack>
+    <Text>A</Text>
+    <Text>B</Text>
+    <Text>Text</Text>
+  </Stack>
+);
+`,
     );
   });
 });

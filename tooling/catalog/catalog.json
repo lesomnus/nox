@@ -24,10 +24,163 @@
     "font": ["sans", "mono"],
     "iconSize": ["sm", "md", "lg"]
   },
+  "colors": [
+    "aliceblue",
+    "antiquewhite",
+    "aqua",
+    "aquamarine",
+    "azure",
+    "beige",
+    "bisque",
+    "black",
+    "blanchedalmond",
+    "blue",
+    "blueviolet",
+    "brown",
+    "burlywood",
+    "cadetblue",
+    "chartreuse",
+    "chocolate",
+    "coral",
+    "cornflowerblue",
+    "cornsilk",
+    "crimson",
+    "cyan",
+    "darkblue",
+    "darkcyan",
+    "darkgoldenrod",
+    "darkgray",
+    "darkgreen",
+    "darkgrey",
+    "darkkhaki",
+    "darkmagenta",
+    "darkolivegreen",
+    "darkorange",
+    "darkorchid",
+    "darkred",
+    "darksalmon",
+    "darkseagreen",
+    "darkslateblue",
+    "darkslategray",
+    "darkslategrey",
+    "darkturquoise",
+    "darkviolet",
+    "deeppink",
+    "deepskyblue",
+    "dimgray",
+    "dimgrey",
+    "dodgerblue",
+    "firebrick",
+    "floralwhite",
+    "forestgreen",
+    "fuchsia",
+    "gainsboro",
+    "ghostwhite",
+    "gold",
+    "goldenrod",
+    "gray",
+    "green",
+    "greenyellow",
+    "grey",
+    "honeydew",
+    "hotpink",
+    "indianred",
+    "indigo",
+    "ivory",
+    "khaki",
+    "lavender",
+    "lavenderblush",
+    "lawngreen",
+    "lemonchiffon",
+    "lightblue",
+    "lightcoral",
+    "lightcyan",
+    "lightgoldenrodyellow",
+    "lightgray",
+    "lightgreen",
+    "lightgrey",
+    "lightpink",
+    "lightsalmon",
+    "lightseagreen",
+    "lightskyblue",
+    "lightslategray",
+    "lightslategrey",
+    "lightsteelblue",
+    "lightyellow",
+    "lime",
+    "limegreen",
+    "linen",
+    "magenta",
+    "maroon",
+    "mediumaquamarine",
+    "mediumblue",
+    "mediumorchid",
+    "mediumpurple",
+    "mediumseagreen",
+    "mediumslateblue",
+    "mediumspringgreen",
+    "mediumturquoise",
+    "mediumvioletred",
+    "midnightblue",
+    "mintcream",
+    "mistyrose",
+    "moccasin",
+    "navajowhite",
+    "navy",
+    "oldlace",
+    "olive",
+    "olivedrab",
+    "orange",
+    "orangered",
+    "orchid",
+    "palegoldenrod",
+    "palegreen",
+    "paleturquoise",
+    "palevioletred",
+    "papayawhip",
+    "peachpuff",
+    "peru",
+    "pink",
+    "plum",
+    "powderblue",
+    "purple",
+    "rebeccapurple",
+    "red",
+    "rosybrown",
+    "royalblue",
+    "saddlebrown",
+    "salmon",
+    "sandybrown",
+    "seagreen",
+    "seashell",
+    "sienna",
+    "silver",
+    "skyblue",
+    "slateblue",
+    "slategray",
+    "slategrey",
+    "snow",
+    "springgreen",
+    "steelblue",
+    "tan",
+    "teal",
+    "thistle",
+    "tomato",
+    "turquoise",
+    "violet",
+    "wheat",
+    "white",
+    "whitesmoke",
+    "yellow",
+    "yellowgreen",
+    "transparent",
+    "currentcolor"
+  ],
   "components": [
     {
       "name": "Layer",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [
         {
@@ -49,28 +202,32 @@
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 4
         },
         {
           "name": "radius",
           "kind": "number",
           "unit": "px",
           "css": true,
-          "tokens": "radius"
+          "tokens": "radius",
+          "values": 4
         },
         {
           "name": "paddingX",
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 2
         },
         {
           "name": "paddingY",
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 2
         },
         {
           "name": "paddingTop",
@@ -104,9 +261,16 @@
           "name": "background",
           "kind": "color",
           "tokens": "color",
-          "css": true
+          "css": true,
+          "syntax": "background"
         },
-        { "name": "border", "kind": "color", "tokens": "color", "css": true },
+        {
+          "name": "border",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
         { "name": "color", "kind": "color", "tokens": "color", "css": true },
         {
           "name": "overflow",
@@ -142,6 +306,7 @@
     {
       "name": "LayerItem",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [
         {
@@ -193,28 +358,32 @@
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 4
         },
         {
           "name": "radius",
           "kind": "number",
           "unit": "px",
           "css": true,
-          "tokens": "radius"
+          "tokens": "radius",
+          "values": 4
         },
         {
           "name": "paddingX",
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 2
         },
         {
           "name": "paddingY",
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 2
         },
         {
           "name": "paddingTop",
@@ -248,9 +417,16 @@
           "name": "background",
           "kind": "color",
           "tokens": "color",
-          "css": true
+          "css": true,
+          "syntax": "background"
         },
-        { "name": "border", "kind": "color", "tokens": "color", "css": true },
+        {
+          "name": "border",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
         { "name": "color", "kind": "color", "tokens": "color", "css": true },
         {
           "name": "overflow",
@@ -286,6 +462,7 @@
     {
       "name": "AspectRatio",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [
         {
@@ -293,7 +470,8 @@
           "kind": "choice",
           "options": ["1 / 1", "4 / 3", "3 / 2", "16 / 9", "9 / 16"],
           "required": true,
-          "css": true
+          "css": true,
+          "syntax": "ratio"
         },
         {
           "name": "width",
@@ -314,28 +492,32 @@
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 4
         },
         {
           "name": "radius",
           "kind": "number",
           "unit": "px",
           "css": true,
-          "tokens": "radius"
+          "tokens": "radius",
+          "values": 4
         },
         {
           "name": "paddingX",
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 2
         },
         {
           "name": "paddingY",
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 2
         },
         {
           "name": "paddingTop",
@@ -369,9 +551,16 @@
           "name": "background",
           "kind": "color",
           "tokens": "color",
-          "css": true
+          "css": true,
+          "syntax": "background"
         },
-        { "name": "border", "kind": "color", "tokens": "color", "css": true },
+        {
+          "name": "border",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
         { "name": "color", "kind": "color", "tokens": "color", "css": true },
         {
           "name": "overflow",
@@ -407,6 +596,7 @@
     {
       "name": "Image",
       "container": false,
+      "open": false,
       "text": false,
       "fields": [
         { "name": "src", "kind": "text" },
@@ -436,20 +626,23 @@
           "name": "ratio",
           "kind": "choice",
           "options": ["1 / 1", "4 / 3", "3 / 2", "16 / 9", "9 / 16"],
-          "css": true
+          "css": true,
+          "syntax": "ratio"
         },
         {
           "name": "radius",
           "kind": "number",
           "unit": "px",
           "css": true,
-          "tokens": "radius"
+          "tokens": "radius",
+          "values": 4
         },
         {
           "name": "placeholder",
           "kind": "color",
           "tokens": "color",
-          "css": true
+          "css": true,
+          "syntax": "background"
         },
         { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
         { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
@@ -474,12 +667,14 @@
           "kind": "choice",
           "options": ["start", "center", "end", "stretch"]
         },
+        { "name": "loading", "kind": "choice", "options": ["lazy", "eager"] },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "Stack",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [
         {
@@ -495,6 +690,7 @@
           "unit": "px",
           "tokens": "space",
           "css": true,
+          "values": 2,
           "responsive": true,
           "default": 0
         },
@@ -560,28 +756,32 @@
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 4
         },
         {
           "name": "radius",
           "kind": "number",
           "unit": "px",
           "css": true,
-          "tokens": "radius"
+          "tokens": "radius",
+          "values": 4
         },
         {
           "name": "paddingX",
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 2
         },
         {
           "name": "paddingY",
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 2
         },
         {
           "name": "paddingTop",
@@ -615,9 +815,16 @@
           "name": "background",
           "kind": "color",
           "tokens": "color",
-          "css": true
+          "css": true,
+          "syntax": "background"
         },
-        { "name": "border", "kind": "color", "tokens": "color", "css": true },
+        {
+          "name": "border",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
         { "name": "color", "kind": "color", "tokens": "color", "css": true },
         {
           "name": "overflow",
@@ -662,6 +869,7 @@
               "unit": "px",
               "tokens": "space",
               "css": true,
+              "values": 2,
               "responsive": true,
               "default": 0
             },
@@ -707,6 +915,7 @@
     {
       "name": "Box",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [
         {
@@ -728,28 +937,32 @@
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 4
         },
         {
           "name": "radius",
           "kind": "number",
           "unit": "px",
           "css": true,
-          "tokens": "radius"
+          "tokens": "radius",
+          "values": 4
         },
         {
           "name": "paddingX",
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 2
         },
         {
           "name": "paddingY",
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 2
         },
         {
           "name": "paddingTop",
@@ -783,9 +996,16 @@
           "name": "background",
           "kind": "color",
           "tokens": "color",
-          "css": true
+          "css": true,
+          "syntax": "background"
         },
-        { "name": "border", "kind": "color", "tokens": "color", "css": true },
+        {
+          "name": "border",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
         { "name": "color", "kind": "color", "tokens": "color", "css": true },
         {
           "name": "overflow",
@@ -821,6 +1041,7 @@
     {
       "name": "Text",
       "container": true,
+      "open": false,
       "text": true,
       "fields": [
         {
@@ -925,12 +1146,14 @@
           "kind": "choice",
           "options": ["start", "center", "end", "stretch"]
         },
+        { "name": "id", "kind": "text" },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "Grid",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [
         {
@@ -948,6 +1171,7 @@
           "unit": "px",
           "tokens": "space",
           "css": true,
+          "values": 2,
           "responsive": true
         },
         {
@@ -1005,28 +1229,32 @@
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 4
         },
         {
           "name": "radius",
           "kind": "number",
           "unit": "px",
           "css": true,
-          "tokens": "radius"
+          "tokens": "radius",
+          "values": 4
         },
         {
           "name": "paddingX",
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 2
         },
         {
           "name": "paddingY",
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 2
         },
         {
           "name": "paddingTop",
@@ -1060,9 +1288,16 @@
           "name": "background",
           "kind": "color",
           "tokens": "color",
-          "css": true
+          "css": true,
+          "syntax": "background"
         },
-        { "name": "border", "kind": "color", "tokens": "color", "css": true },
+        {
+          "name": "border",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
         { "name": "color", "kind": "color", "tokens": "color", "css": true },
         {
           "name": "overflow",
@@ -1109,6 +1344,7 @@
               "unit": "px",
               "tokens": "space",
               "css": true,
+              "values": 2,
               "responsive": true
             },
             "rows": {
@@ -1150,6 +1386,7 @@
     {
       "name": "GridItem",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [
         {
@@ -1187,28 +1424,32 @@
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 4
         },
         {
           "name": "radius",
           "kind": "number",
           "unit": "px",
           "css": true,
-          "tokens": "radius"
+          "tokens": "radius",
+          "values": 4
         },
         {
           "name": "paddingX",
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 2
         },
         {
           "name": "paddingY",
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 2
         },
         {
           "name": "paddingTop",
@@ -1242,9 +1483,16 @@
           "name": "background",
           "kind": "color",
           "tokens": "color",
-          "css": true
+          "css": true,
+          "syntax": "background"
         },
-        { "name": "border", "kind": "color", "tokens": "color", "css": true },
+        {
+          "name": "border",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
         { "name": "color", "kind": "color", "tokens": "color", "css": true },
         {
           "name": "overflow",
@@ -1280,12 +1528,14 @@
     {
       "name": "Spacer",
       "container": false,
+      "open": false,
       "text": false,
       "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
     {
       "name": "Divider",
       "container": false,
+      "open": false,
       "text": false,
       "fields": [
         { "name": "vertical", "kind": "boolean", "default": false },
@@ -1297,6 +1547,7 @@
     {
       "name": "Icon",
       "container": false,
+      "open": false,
       "text": false,
       "fields": [
         {
@@ -1347,6 +1598,7 @@
     {
       "name": "Container",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [
         {
@@ -1368,28 +1620,32 @@
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 4
         },
         {
           "name": "radius",
           "kind": "number",
           "unit": "px",
           "css": true,
-          "tokens": "radius"
+          "tokens": "radius",
+          "values": 4
         },
         {
           "name": "paddingX",
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 2
         },
         {
           "name": "paddingY",
           "kind": "space",
           "unit": "px",
           "tokens": "space",
-          "css": true
+          "css": true,
+          "values": 2
         },
         {
           "name": "paddingTop",
@@ -1423,9 +1679,16 @@
           "name": "background",
           "kind": "color",
           "tokens": "color",
-          "css": true
+          "css": true,
+          "syntax": "background"
         },
-        { "name": "border", "kind": "color", "tokens": "color", "css": true },
+        {
+          "name": "border",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
         { "name": "color", "kind": "color", "tokens": "color", "css": true },
         {
           "name": "overflow",
@@ -1468,6 +1731,7 @@
     {
       "name": "Button",
       "container": true,
+      "open": false,
       "text": true,
       "fields": [
         {
@@ -1490,12 +1754,15 @@
           "default": "sparkle"
         },
         { "name": "aria-label", "kind": "text" },
+        { "name": "name", "kind": "text" },
+        { "name": "value", "kind": "text" },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "LinkButton",
       "container": true,
+      "open": false,
       "text": true,
       "fields": [
         { "name": "href", "kind": "text", "required": true },
@@ -1506,35 +1773,47 @@
           "default": "inline"
         },
         { "name": "inactive", "kind": "boolean", "default": false },
+        { "name": "detail", "kind": "text", "slot": true },
+        { "name": "aria-label", "kind": "text" },
+        { "name": "target", "kind": "text" },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "Checkbox",
       "container": false,
+      "open": false,
       "text": false,
       "fields": [
         { "name": "aria-label", "kind": "text" },
         { "name": "defaultChecked", "kind": "boolean", "default": false },
         { "name": "disabled", "kind": "boolean", "default": false },
         { "name": "indeterminate", "kind": "boolean", "default": false },
+        { "name": "name", "kind": "text" },
+        { "name": "value", "kind": "text" },
+        { "name": "required", "kind": "boolean", "default": false },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "Radio",
       "container": false,
+      "open": false,
       "text": false,
       "fields": [
         { "name": "aria-label", "kind": "text" },
         { "name": "defaultChecked", "kind": "boolean", "default": false },
         { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "name", "kind": "text" },
+        { "name": "value", "kind": "text" },
+        { "name": "required", "kind": "boolean", "default": false },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "Switch",
       "container": false,
+      "open": false,
       "text": false,
       "fields": [
         { "name": "label", "kind": "text", "required": true },
@@ -1546,12 +1825,14 @@
         },
         { "name": "disabled", "kind": "boolean", "default": false },
         { "name": "pending", "kind": "boolean", "default": false },
+        { "name": "checked", "kind": "boolean", "required": true },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "SegmentedControl",
       "container": false,
+      "open": false,
       "text": false,
       "fields": [
         { "name": "label", "kind": "text", "required": true },
@@ -1563,12 +1844,14 @@
         },
         { "name": "iconOnly", "kind": "boolean", "default": false },
         { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "value", "kind": "text", "required": true },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "ValueMenu",
       "container": false,
+      "open": false,
       "text": false,
       "fields": [
         { "name": "label", "kind": "text", "required": true },
@@ -1605,12 +1888,17 @@
         { "name": "alignItemWithTrigger", "kind": "boolean", "default": false },
         { "name": "awaitAction", "kind": "boolean", "default": false },
         { "name": "filterOptions", "kind": "boolean", "default": true },
+        { "name": "value", "kind": "text", "required": true },
+        { "name": "searchError", "kind": "text" },
+        { "name": "dirty", "kind": "boolean", "default": false },
+        { "name": "searchLoading", "kind": "boolean", "default": false },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "DatePicker",
       "container": false,
+      "open": false,
       "text": false,
       "fields": [
         { "name": "label", "kind": "text", "required": true },
@@ -1629,12 +1917,17 @@
         { "name": "disabled", "kind": "boolean", "default": false },
         { "name": "closeOnSelect", "kind": "boolean" },
         { "name": "awaitAction", "kind": "boolean", "default": false },
+        { "name": "name", "kind": "text" },
+        { "name": "value", "kind": "text" },
+        { "name": "defaultValue", "kind": "text" },
+        { "name": "weekStartsOn", "kind": "number", "unit": "count", "min": 0 },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "Form",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [
         {
@@ -1650,65 +1943,87 @@
           "min": 1,
           "default": 2
         },
+        { "name": "name", "kind": "text" },
+        { "name": "action", "kind": "text" },
+        { "name": "method", "kind": "text" },
+        { "name": "disabled", "kind": "boolean", "default": false },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "FormField",
       "container": true,
+      "open": false,
       "text": true,
       "fields": [
         { "name": "label", "kind": "text", "required": true },
         { "name": "htmlFor", "kind": "text" },
         { "name": "fullWidth", "kind": "boolean", "default": false },
         { "name": "required", "kind": "boolean", "default": false },
+        { "name": "dirty", "kind": "boolean", "default": false },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "Dialog",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [
         { "name": "dismissible", "kind": "boolean", "default": true },
         { "name": "frame", "kind": "boolean", "default": true },
         { "name": "anchored", "kind": "boolean", "default": false },
+        { "name": "aria-label", "kind": "text" },
+        { "name": "aria-labelledby", "kind": "text" },
+        { "name": "open", "kind": "boolean", "required": true },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "DialogHeader",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
     {
       "name": "DialogTitle",
       "container": true,
+      "open": false,
       "text": true,
-      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+      "fields": [
+        { "name": "id", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
     },
     {
       "name": "DialogDescription",
       "container": true,
+      "open": false,
       "text": true,
-      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+      "fields": [
+        { "name": "id", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
     },
     {
       "name": "DialogBody",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
     {
       "name": "DialogFooter",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
     {
       "name": "Drawer",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [
         {
@@ -1734,12 +2049,17 @@
         { "name": "modal", "kind": "boolean", "default": true },
         { "name": "dismissible", "kind": "boolean", "default": true },
         { "name": "restoreFocus", "kind": "boolean", "default": true },
+        { "name": "aria-label", "kind": "text" },
+        { "name": "aria-labelledby", "kind": "text" },
+        { "name": "open", "kind": "boolean", "required": true },
+        { "name": "activePanel", "kind": "text" },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "Tabs",
       "container": false,
+      "open": false,
       "text": false,
       "fields": [
         { "name": "aria-label", "kind": "text" },
@@ -1755,41 +2075,54 @@
           "options": ["sparkle", "none"],
           "default": "sparkle"
         },
+        { "name": "value", "kind": "text", "required": true },
+        { "name": "prefix", "kind": "text" },
+        { "name": "panelId", "kind": "text" },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "AppShell",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
     {
       "name": "PageToolbar",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
     {
       "name": "PageSearch",
       "container": false,
+      "open": false,
       "text": false,
       "fields": [
         { "name": "aria-label", "kind": "text" },
         { "name": "placeholder", "kind": "text" },
         { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "value", "kind": "text" },
+        { "name": "defaultValue", "kind": "text" },
+        { "name": "name", "kind": "text" },
+        { "name": "readOnly", "kind": "boolean", "default": false },
+        { "name": "required", "kind": "boolean", "default": false },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "ListPage",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
     {
       "name": "DetailPage",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [
         { "name": "scrollbarLabel", "kind": "text" },
@@ -1799,6 +2132,7 @@
     {
       "name": "SectionLayout",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [
         { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
@@ -1814,12 +2148,14 @@
     {
       "name": "SectionGroup",
       "container": true,
+      "open": false,
       "text": false,
       "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
     {
       "name": "Section",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [
         { "name": "aria-label", "kind": "text" },
@@ -1830,14 +2166,17 @@
           "default": "section"
         },
         { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "aria-labelledby", "kind": "text" },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "SectionHeading",
       "container": false,
+      "open": false,
       "text": false,
       "fields": [
+        { "name": "title", "kind": "text", "slot": true, "required": true },
         {
           "name": "titleAs",
           "kind": "choice",
@@ -1851,6 +2190,7 @@
     {
       "name": "SectionScrollArea",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [
         { "name": "scrollbarLabel", "kind": "text", "default": "Scroll" },
@@ -1890,16 +2230,19 @@
     {
       "name": "TableSection",
       "container": true,
+      "open": false,
       "text": false,
       "fields": [
         { "name": "aria-label", "kind": "text" },
         { "name": "fillHeight", "kind": "boolean", "default": false },
+        { "name": "aria-labelledby", "kind": "text" },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "TableScrollArea",
       "container": true,
+      "open": false,
       "text": false,
       "fields": [
         { "name": "scrollbarLabel", "kind": "text", "default": "Scroll" },
@@ -1939,46 +2282,57 @@
     {
       "name": "Table",
       "container": true,
+      "open": false,
       "text": false,
       "fields": [
         { "name": "aria-label", "kind": "text" },
         { "name": "stickyHeader", "kind": "boolean", "default": true },
+        { "name": "aria-labelledby", "kind": "text" },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "TableCaption",
       "container": true,
+      "open": false,
       "text": true,
       "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
     {
       "name": "TableHeader",
       "container": true,
+      "open": false,
       "text": false,
       "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
     {
       "name": "TableBody",
       "container": true,
+      "open": false,
       "text": false,
       "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
     {
       "name": "TableFooter",
       "container": true,
+      "open": false,
       "text": false,
       "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
     {
       "name": "TableRow",
       "container": true,
+      "open": false,
       "text": false,
-      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+      "fields": [
+        { "name": "selected", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
     },
     {
       "name": "TableHead",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [
         {
@@ -1987,16 +2341,38 @@
           "options": ["col", "row"],
           "default": "col"
         },
+        {
+          "name": "colSpan",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "default": 1
+        },
+        {
+          "name": "rowSpan",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "default": 1
+        },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "TableCell",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [
         {
           "name": "colSpan",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "default": 1
+        },
+        {
+          "name": "rowSpan",
           "kind": "number",
           "unit": "count",
           "min": 1,
@@ -2008,15 +2384,20 @@
     {
       "name": "ResourceTable",
       "container": true,
+      "open": false,
       "text": false,
       "fields": [
         { "name": "label", "kind": "text", "required": true },
+        { "name": "empty", "kind": "text", "slot": true },
+        { "name": "error", "kind": "text", "slot": true },
+        { "name": "pending", "kind": "boolean", "default": false },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "ResourceLink",
       "container": true,
+      "open": false,
       "text": true,
       "fields": [
         { "name": "href", "kind": "text", "required": true },
@@ -2027,12 +2408,16 @@
           "default": "right"
         },
         { "name": "inactive", "kind": "boolean", "default": false },
+        { "name": "detail", "kind": "text", "slot": true },
+        { "name": "aria-label", "kind": "text" },
+        { "name": "target", "kind": "text" },
         { "name": "data-nox-name", "kind": "text" }
       ]
     },
     {
       "name": "ScrollArea",
       "container": true,
+      "open": true,
       "text": true,
       "fields": [
         { "name": "scrollbarLabel", "kind": "text", "default": "Scroll" },
@@ -2072,6 +2457,7 @@
     {
       "name": "SplitLayout",
       "container": false,
+      "open": false,
       "text": false,
       "fields": [
         { "name": "separatorLabel", "kind": "text" },
@@ -2082,6 +2468,7 @@
     {
       "name": "Skeleton",
       "container": false,
+      "open": false,
       "text": false,
       "fields": [
         {
@@ -2099,6 +2486,7 @@
     {
       "name": "Progress",
       "container": false,
+      "open": false,
       "text": false,
       "fields": [
         { "name": "aria-label", "kind": "text" },
@@ -2110,15 +2498,22 @@
         },
         { "name": "animated", "kind": "boolean", "default": true },
         { "name": "max", "kind": "number", "unit": "ratio", "default": 100 },
+        {
+          "name": "value",
+          "kind": "number",
+          "unit": "ratio",
+          "required": true
+        },
         { "name": "data-nox-name", "kind": "text" }
       ]
     }
   ],
   "presets": [
     {
+      "id": "nox.preset.row",
       "name": "nox.preset.row",
       "component": "Stack",
-      "template": "<{tag} direction=\"row\" align=\"center\" gap=\"sm\"></{tag}>",
+      "template": "<{tag} direction=\"row\" align=\"center\" gap=\"sm\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2148,9 +2543,10 @@
       ]
     },
     {
+      "id": "nox.preset.column",
       "name": "nox.preset.column",
       "component": "Stack",
-      "template": "<{tag} direction=\"column\" gap=\"sm\"></{tag}>",
+      "template": "<{tag} direction=\"column\" gap=\"sm\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2180,9 +2576,10 @@
       ]
     },
     {
+      "id": "nox.preset.wrap",
       "name": "nox.preset.wrap",
       "component": "Stack",
-      "template": "<{tag} direction=\"row\" wrap rowGap=\"sm\" columnGap=\"xs\"></{tag}>",
+      "template": "<{tag} direction=\"row\" wrap rowGap=\"sm\" columnGap=\"xs\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2212,9 +2609,10 @@
       ]
     },
     {
+      "id": "nox.preset.center",
       "name": "nox.preset.center",
       "component": "Stack",
-      "template": "<{tag} align=\"center\" justify=\"center\" height={160}></{tag}>",
+      "template": "<{tag} align=\"center\" justify=\"center\" height={160} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2244,9 +2642,10 @@
       ]
     },
     {
+      "id": "nox.preset.align",
       "name": "nox.preset.align",
       "component": "Stack",
-      "template": "<{tag} direction=\"row\" align=\"start\" justify=\"end\"></{tag}>",
+      "template": "<{tag} direction=\"row\" align=\"start\" justify=\"end\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2276,9 +2675,10 @@
       ]
     },
     {
+      "id": "nox.preset.padding",
       "name": "nox.preset.padding",
       "component": "Box",
-      "template": "<{tag} padding=\"md\"></{tag}>",
+      "template": "<{tag} padding=\"md\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2308,9 +2708,10 @@
       ]
     },
     {
+      "id": "nox.preset.sized-box",
       "name": "nox.preset.sized-box",
       "component": "Box",
-      "template": "<{tag} width={96} height={96}></{tag}>",
+      "template": "<{tag} width={96} height={96} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2340,9 +2741,10 @@
       ]
     },
     {
+      "id": "nox.preset.expanded",
       "name": "nox.preset.expanded",
       "component": "Box",
-      "template": "<{tag} width=\"fill\" grow={1}></{tag}>",
+      "template": "<{tag} width=\"fill\" grow={1} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2372,9 +2774,10 @@
       ]
     },
     {
+      "id": "nox.preset.flexible",
       "name": "nox.preset.flexible",
       "component": "Box",
-      "template": "<{tag} shrink={1} minWidth={0}></{tag}>",
+      "template": "<{tag} shrink={1} minWidth={0} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2404,9 +2807,10 @@
       ]
     },
     {
+      "id": "nox.preset.split",
       "name": "nox.preset.split",
       "component": "Grid",
-      "template": "<{tag} columns={[\"1fr\", \"2fr\"]} gap=\"md\" below={{ width: 480, columns: 1 }}></{tag}>",
+      "template": "<{tag} columns={[\"1fr\", \"2fr\"]} gap=\"md\" below={{ width: 480, columns: 1 }} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2435,6 +2839,7 @@
       ]
     },
     {
+      "id": "nox.preset.text-field",
       "name": "nox.preset.text-field",
       "component": "FormField",
       "template": "<{tag} label=\"Label\"><input aria-label=\"Label\" /></{tag}>",
@@ -2466,8 +2871,9 @@
       ]
     },
     {
+      "id": "nox.layer",
       "name": "Layer",
-      "template": "<{tag} height={120}></{tag}>",
+      "template": "<{tag} height={120} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2496,13 +2902,16 @@
       ]
     },
     {
+      "id": "nox.layer-item",
       "name": "LayerItem",
-      "template": "<{tag} anchor=\"top-right\" padding={8}></{tag}>",
-      "parents": ["Layer"]
+      "template": "<{tag} anchor=\"top-right\" padding={8} />",
+      "parents": ["Layer"],
+      "bound": true
     },
     {
+      "id": "nox.aspect-ratio",
       "name": "AspectRatio",
-      "template": "<{tag} ratio=\"16 / 9\"></{tag}>",
+      "template": "<{tag} ratio=\"16 / 9\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2531,6 +2940,7 @@
       ]
     },
     {
+      "id": "nox.image",
       "name": "Image",
       "template": "<{tag} alt=\"\" width={96} height={96} />",
       "parents": [
@@ -2561,8 +2971,9 @@
       ]
     },
     {
+      "id": "nox.stack",
       "name": "Stack",
-      "template": "<{tag} gap={8}></{tag}>",
+      "template": "<{tag} gap={8} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2592,8 +3003,9 @@
       ]
     },
     {
+      "id": "nox.box",
       "name": "Box",
-      "template": "<{tag} padding={12}></{tag}>",
+      "template": "<{tag} padding={12} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2623,6 +3035,7 @@
       ]
     },
     {
+      "id": "nox.text",
       "name": "Text",
       "template": "<{tag}>Text</{tag}>",
       "parents": [
@@ -2661,8 +3074,9 @@
       ]
     },
     {
+      "id": "nox.grid",
       "name": "Grid",
-      "template": "<{tag} columns={2} gap={8}></{tag}>",
+      "template": "<{tag} columns={2} gap={8} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2690,9 +3104,22 @@
         "ScrollArea"
       ]
     },
-    { "name": "GridItem", "template": "<{tag}></{tag}>", "parents": ["Grid"] },
-    { "name": "Spacer", "template": "<{tag} />", "parents": ["Stack"] },
     {
+      "id": "nox.grid-item",
+      "name": "GridItem",
+      "template": "<{tag} />",
+      "parents": ["Grid"],
+      "bound": true
+    },
+    {
+      "id": "nox.spacer",
+      "name": "Spacer",
+      "template": "<{tag} />",
+      "parents": ["Stack"],
+      "bound": true
+    },
+    {
+      "id": "nox.divider",
       "name": "Divider",
       "template": "<{tag} />",
       "parents": [
@@ -2723,6 +3150,7 @@
       ]
     },
     {
+      "id": "nox.icon",
       "name": "Icon",
       "template": "<{tag} name=\"add\" />",
       "parents": [
@@ -2760,8 +3188,9 @@
       ]
     },
     {
+      "id": "nox.container",
       "name": "Container",
-      "template": "<{tag} maxWidth={720}></{tag}>",
+      "template": "<{tag} maxWidth={720} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -2790,6 +3219,7 @@
       ]
     },
     {
+      "id": "nox.button",
       "name": "Button",
       "template": "<{tag} type=\"button\">Button</{tag}>",
       "parents": [
@@ -2820,6 +3250,7 @@
       ]
     },
     {
+      "id": "nox.link-button",
       "name": "LinkButton",
       "template": "<{tag} href=\"#\">Link</{tag}>",
       "parents": [
@@ -2851,6 +3282,7 @@
       ]
     },
     {
+      "id": "nox.checkbox",
       "name": "Checkbox",
       "template": "<{tag} aria-label=\"Option\" />",
       "parents": [
@@ -2882,6 +3314,7 @@
       ]
     },
     {
+      "id": "nox.radio",
       "name": "Radio",
       "template": "<{tag} aria-label=\"Option\" />",
       "parents": [
@@ -2913,6 +3346,7 @@
       ]
     },
     {
+      "id": "nox.switch",
       "name": "Switch",
       "template": "<{tag} label=\"Setting\" checked={false} onChange={() => {}} />",
       "parents": [
@@ -2944,6 +3378,7 @@
       ]
     },
     {
+      "id": "nox.segmented-control",
       "name": "SegmentedControl",
       "template": "<{tag} label=\"View\" value=\"one\" options={[{ value: \"one\", label: \"One\" }, { value: \"two\", label: \"Two\" }]} onChange={() => {}} />",
       "parents": [
@@ -2975,6 +3410,7 @@
       ]
     },
     {
+      "id": "nox.value-menu",
       "name": "ValueMenu",
       "template": "<{tag} label=\"Option\" value=\"one\" options={[{ value: \"one\", label: \"One\" }, { value: \"two\", label: \"Two\" }]} choose={() => {}} />",
       "parents": [
@@ -3006,6 +3442,7 @@
       ]
     },
     {
+      "id": "nox.date-picker",
       "name": "DatePicker",
       "template": "<{tag} label=\"Date\" placeholder=\"Choose a date\" />",
       "parents": [
@@ -3037,8 +3474,9 @@
       ]
     },
     {
+      "id": "nox.form",
       "name": "Form",
-      "template": "<{tag} columns={2}></{tag}>",
+      "template": "<{tag} columns={2} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3067,6 +3505,7 @@
       ]
     },
     {
+      "id": "nox.form-field",
       "name": "FormField",
       "template": "<{tag} label=\"Label\"><input aria-label=\"Label\" /></{tag}>",
       "parents": [
@@ -3097,8 +3536,9 @@
       ]
     },
     {
+      "id": "nox.dialog",
       "name": "Dialog",
-      "template": "<{tag} open={false} onClose={() => {}}></{tag}>",
+      "template": "<{tag} open={false} onClose={() => {}} />",
       "starter": "<DialogHeader>\n  <DialogTitle>Dialog title</DialogTitle>\n</DialogHeader>\n<DialogBody>\n  <Text>Say what this dialog is about.</Text>\n</DialogBody>\n<DialogFooter>\n  <Button type=\"button\">Close</Button>\n</DialogFooter>",
       "parents": [
         "Layer",
@@ -3128,33 +3568,44 @@
       ]
     },
     {
+      "id": "nox.dialog-header",
       "name": "DialogHeader",
-      "template": "<{tag}></{tag}>",
-      "parents": ["Dialog"]
+      "template": "<{tag} />",
+      "parents": ["Dialog"],
+      "bound": true
     },
     {
+      "id": "nox.dialog-title",
       "name": "DialogTitle",
       "template": "<{tag}>Title</{tag}>",
-      "parents": ["Dialog", "DialogHeader", "DialogBody"]
+      "parents": ["Dialog", "DialogHeader", "DialogBody"],
+      "bound": true
     },
     {
+      "id": "nox.dialog-description",
       "name": "DialogDescription",
       "template": "<{tag}>Description</{tag}>",
-      "parents": ["Dialog", "DialogHeader", "DialogBody"]
+      "parents": ["Dialog", "DialogHeader", "DialogBody"],
+      "bound": true
     },
     {
+      "id": "nox.dialog-body",
       "name": "DialogBody",
-      "template": "<{tag}></{tag}>",
-      "parents": ["Dialog"]
+      "template": "<{tag} />",
+      "parents": ["Dialog"],
+      "bound": true
     },
     {
+      "id": "nox.dialog-footer",
       "name": "DialogFooter",
-      "template": "<{tag}></{tag}>",
-      "parents": ["Dialog"]
+      "template": "<{tag} />",
+      "parents": ["Dialog"],
+      "bound": true
     },
     {
+      "id": "nox.drawer",
       "name": "Drawer",
-      "template": "<{tag} open={false} onClose={() => {}}></{tag}>",
+      "template": "<{tag} open={false} onClose={() => {}} />",
       "starter": "<Stack gap={12} padding={16}>\n  <Text weight=\"semibold\">Drawer title</Text>\n  <Text>Say what this drawer is about.</Text>\n</Stack>",
       "parents": [
         "Layer",
@@ -3184,6 +3635,7 @@
       ]
     },
     {
+      "id": "nox.tabs",
       "name": "Tabs",
       "template": "<{tag} aria-label=\"Views\" value=\"one\" items={[{ id: \"one\", label: \"One\" }, { id: \"two\", label: \"Two\" }]} onValueChange={() => {}} />",
       "parents": [
@@ -3214,8 +3666,9 @@
       ]
     },
     {
+      "id": "nox.app-shell",
       "name": "AppShell",
-      "template": "<{tag}></{tag}>",
+      "template": "<{tag} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3244,6 +3697,7 @@
       ]
     },
     {
+      "id": "nox.page-toolbar",
       "name": "PageToolbar",
       "template": "<{tag}>Title</{tag}>",
       "parents": [
@@ -3274,6 +3728,7 @@
       ]
     },
     {
+      "id": "nox.page-search",
       "name": "PageSearch",
       "template": "<{tag} aria-label=\"Search\" />",
       "parents": [
@@ -3304,8 +3759,9 @@
       ]
     },
     {
+      "id": "nox.list-page",
       "name": "ListPage",
-      "template": "<{tag}></{tag}>",
+      "template": "<{tag} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3334,8 +3790,9 @@
       ]
     },
     {
+      "id": "nox.detail-page",
       "name": "DetailPage",
-      "template": "<{tag}></{tag}>",
+      "template": "<{tag} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3364,8 +3821,9 @@
       ]
     },
     {
+      "id": "nox.section-layout",
       "name": "SectionLayout",
-      "template": "<{tag}></{tag}>",
+      "template": "<{tag} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3394,8 +3852,9 @@
       ]
     },
     {
+      "id": "nox.section-group",
       "name": "SectionGroup",
-      "template": "<{tag}></{tag}>",
+      "template": "<{tag} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3424,8 +3883,9 @@
       ]
     },
     {
+      "id": "nox.section",
       "name": "Section",
-      "template": "<{tag} aria-label=\"Section\"></{tag}>",
+      "template": "<{tag} aria-label=\"Section\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3455,18 +3915,23 @@
       ]
     },
     {
+      "id": "nox.section-heading",
       "name": "SectionHeading",
       "template": "<{tag} title=\"Section\" />",
-      "parents": ["Section", "TableSection"]
+      "parents": ["Section", "TableSection"],
+      "bound": true
     },
     {
+      "id": "nox.section-scroll-area",
       "name": "SectionScrollArea",
       "template": "<{tag} scrollbarLabel=\"Scroll section\">Content</{tag}>",
-      "parents": ["Section"]
+      "parents": ["Section"],
+      "bound": true
     },
     {
+      "id": "nox.table-section",
       "name": "TableSection",
-      "template": "<{tag} aria-label=\"Records\"></{tag}>",
+      "template": "<{tag} aria-label=\"Records\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3496,6 +3961,7 @@
       ]
     },
     {
+      "id": "nox.table-scroll-area",
       "name": "TableScrollArea",
       "template": "<{tag} scrollbarLabel=\"Scroll records\">{null}</{tag}>",
       "parents": [
@@ -3527,8 +3993,9 @@
       ]
     },
     {
+      "id": "nox.table",
       "name": "Table",
-      "template": "<{tag} aria-label=\"Records\"></{tag}>",
+      "template": "<{tag} aria-label=\"Records\" />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3559,43 +4026,58 @@
       ]
     },
     {
+      "id": "nox.table-caption",
       "name": "TableCaption",
       "template": "<{tag}>Records</{tag}>",
-      "parents": ["Table"]
+      "parents": ["Table"],
+      "bound": true
     },
     {
+      "id": "nox.table-header",
       "name": "TableHeader",
-      "template": "<{tag}></{tag}>",
-      "parents": ["Table"]
+      "template": "<{tag} />",
+      "parents": ["Table"],
+      "bound": true
     },
     {
+      "id": "nox.table-body",
       "name": "TableBody",
-      "template": "<{tag}></{tag}>",
-      "parents": ["Table"]
+      "template": "<{tag} />",
+      "parents": ["Table"],
+      "bound": true
     },
     {
+      "id": "nox.table-footer",
       "name": "TableFooter",
-      "template": "<{tag}></{tag}>",
-      "parents": ["Table"]
+      "template": "<{tag} />",
+      "parents": ["Table"],
+      "bound": true
     },
     {
+      "id": "nox.table-row",
       "name": "TableRow",
-      "template": "<{tag}></{tag}>",
-      "parents": ["TableHeader", "TableBody", "TableFooter", "ResourceTable"]
+      "template": "<{tag} />",
+      "parents": ["TableHeader", "TableBody", "TableFooter", "ResourceTable"],
+      "bound": true
     },
     {
+      "id": "nox.table-head",
       "name": "TableHead",
       "template": "<{tag}>Name</{tag}>",
-      "parents": ["TableRow"]
+      "parents": ["TableRow"],
+      "bound": true
     },
     {
+      "id": "nox.table-cell",
       "name": "TableCell",
       "template": "<{tag}>Value</{tag}>",
-      "parents": ["TableRow"]
+      "parents": ["TableRow"],
+      "bound": true
     },
     {
+      "id": "nox.resource-table",
       "name": "ResourceTable",
-      "template": "<{tag} label=\"Records\" columns={[{ key: \"name\", header: \"Name\", width: 200, grow: true }]}></{tag}>",
+      "template": "<{tag} label=\"Records\" columns={[{ key: \"name\", header: \"Name\", width: 200, grow: true }]} />",
       "parents": [
         "Layer",
         "LayerItem",
@@ -3624,6 +4106,7 @@
       ]
     },
     {
+      "id": "nox.resource-link",
       "name": "ResourceLink",
       "template": "<{tag} href=\"#\">Record</{tag}>",
       "parents": [
@@ -3654,6 +4137,7 @@
       ]
     },
     {
+      "id": "nox.scroll-area",
       "name": "ScrollArea",
       "template": "<{tag} scrollbarLabel=\"Scroll content\">Content</{tag}>",
       "parents": [
@@ -3684,6 +4168,7 @@
       ]
     },
     {
+      "id": "nox.split-layout",
       "name": "SplitLayout",
       "template": "<{tag} node={{ kind: \"pane\", id: \"main\" }} renderPane={(id) => id} onResize={() => {}} />",
       "parents": [
@@ -3714,6 +4199,7 @@
       ]
     },
     {
+      "id": "nox.skeleton",
       "name": "Skeleton",
       "template": "<{tag} width=\"60%\" />",
       "parents": [
@@ -3750,6 +4236,7 @@
       ]
     },
     {
+      "id": "nox.progress",
       "name": "Progress",
       "template": "<{tag} aria-label=\"Progress\" value={40} />",
       "parents": [

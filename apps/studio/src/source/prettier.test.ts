@@ -1,0 +1,197 @@
+import { format } from "prettier";
+import { describe, expect, it } from "vitest";
+import { applyBatch, type SourceCommand } from "./commands";
+import { EditError } from "./error";
+import { inspect } from "./tsx";
+
+// An edit of formatted source leaves formatted source. Prettier is the judge.
+const pretty = (source: string, printWidth = 80) =>
+  format(source, { parser: "typescript", printWidth });
+
+/** The same numbers every time. */
+function random(seed: number) {
+  let state = seed;
+  const next = () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 2 ** 32;
+  };
+  const below = (n: number) => Math.floor(next() * n);
+  return { below, pick: <T>(all: readonly T[]) => all[below(all.length)] };
+}
+type Random = ReturnType<typeof random>;
+
+const words =
+  "a gap between two lines of text that people read, 한국어 도 있고 &amp; more words".split(
+    " ",
+  );
+const attributes: Record<string, readonly string[]> = {
+  Stack: [
+    "gap={8}",
+    'gap="md"',
+    'direction="row"',
+    'align="center"',
+    'justify="space-between"',
+    "padding={16}",
+    'width="fill"',
+    'background="linear-gradient(90deg, red, blue)"',
+    "below={{ width: 480, direction: 'column' }}",
+    "below={[{ width: 480, gap: 4 }, { width: 320, gap: 2 }]}",
+    "onClick={() => { go(1); }}",
+    "style={{ color: 'red' }}",
+  ],
+  Text: ['variant="muted"', 'color="primary"', "lines={2}", 'title="It\'s"'],
+  Grid: [
+    "columns={2}",
+    'columns={["1fr", "2fr"]}',
+    "gap={8}",
+    'rows="auto 1fr"',
+    'aria-label="Records of every month"',
+  ],
+  Image: ["alt=\"A 'quoted' name\"", "src={url}", "width={96}"],
+};
+function element(r: Random, depth: number): string {
+  const name = depth
+    ? r.pick(["Stack", "Stack", "Grid", "Text", "Text", "Image"])
+    : "Stack";
+  const attrs = attributes[name].filter(() => !r.below(3));
+  const seen = new Set<string>();
+  const open = [
+    name,
+    ...attrs.filter((a) => {
+      const key = a.slice(0, a.indexOf("="));
+      return !seen.has(key) && seen.add(key);
+    }),
+  ].join(" ");
+  if (name === "Image") return `<${open} />`;
+  const text = Array.from({ length: 1 + r.below(r.pick([3, 30])) }, () =>
+    r.pick(words),
+  ).join(" ");
+  if (name === "Text")
+    return `<${open}>${r.pick([text, text, "{name}", `${text} {name}`])}</${name}>`;
+  const children = Array.from({ length: depth > 3 ? 0 : r.below(4) }, () => {
+    const child = element(r, depth + 1);
+    return r.pick([
+      child,
+      child,
+      child,
+      `${child}\n\n`,
+      `{open && ${child}}`,
+      `{items.map((item) => ${child})}`,
+      `{open ? ${child} : null}`,
+      `{/* note */}${child}`,
+    ]);
+  });
+  return children.length
+    ? `<${open}>${children.join("\n")}</${name}>`
+    : `<${open} />`;
+}
+const around = [
+  (jsx: string) => `export default () => ${jsx};`,
+  (jsx: string) => `export default function Page() { return ${jsx}; }`,
+  (jsx: string) => `const page = ${jsx};`,
+  (jsx: string) =>
+    `export function Page() { const open = true; return ${jsx}; }`,
+];
+const values: [string, unknown][] = [
+  ["gap", 24],
+  ["gap", "10px"],
+  ["padding", "lg"],
+  ["direction", "row"],
+  ["width", "calc(100% - 24px)"],
+  ["background", "color-mix(in srgb, red 20%, blue)"],
+  ["below", { width: 480, gap: 4, padding: 8 }],
+  [
+    "below",
+    [
+      { width: 640, gap: 4 },
+      { width: 320, gap: 2 },
+    ],
+  ],
+  ["columns", ["1fr", "minmax(0, 2fr)", 240]],
+  ["columns", 3],
+  ["title", 'He said "hi" & left'],
+  ["aria-label", 'It\'s a "both" kind'],
+  ["variant", "body"],
+  ["lines", 3],
+  ["data-nox-name", "A name for the layer that is rather long to read"],
+  ["content", "Short"],
+  [
+    "content",
+    "A longer text that has to go on more than one line, since it does not fit into the width of a line.",
+  ],
+];
+function command(r: Random, source: string): SourceCommand {
+  const { layers } = inspect(source).model;
+  const layer = r.pick(layers);
+  const { id, scope } = layer;
+  const other = r.pick(layers).id;
+  const index = r.pick([undefined, 0, 1]);
+  const field = layer.fields.length ? r.pick(layer.fields).name : "gap";
+  const [name, value] = r.pick(values);
+  return r.pick<SourceCommand>([
+    { type: "set", id, name, value: value as never, scope },
+    { type: "set", id, name, value: value as never, scope },
+    { type: "unset", id, name: field, scope },
+    {
+      type: "insert",
+      id,
+      name: r.pick(["Text", "Tabs", "ValueMenu", "Grid", "FormField"]),
+      index,
+      scope,
+    },
+    { type: "remove", id, scope },
+    { type: "duplicate", id, scope },
+    { type: "reparent", id, parent: other, index, scope },
+    { type: "wrap", id, name: r.pick(["Box", "nox.preset.split"]), scope },
+    { type: "unwrap", id, scope },
+    { type: "retag", id, name: r.pick(["Stack", "Grid"]), scope },
+    { type: "move", id, to: other, scope },
+    {
+      type: "paste",
+      id,
+      source: '<Text variant="muted" color="primary">Pasted text</Text>',
+      index,
+      scope,
+    },
+  ]);
+}
+
+const imports =
+  'import { Stack, Text, Grid, Image, Box } from "@lesomnus/nox";\n';
+async function check(seed: number) {
+  const r = random(seed * 7919);
+  const width = r.pick([80, 80, 100]);
+  const source = await pretty(imports + r.pick(around)(element(r, 0)), width);
+  const step = command(r, source);
+  // Elements next to text keep their lines, where Prettier would fill them.
+  const { layers } = inspect(source).model;
+  const nameOf = (id: string) => layers.find((l) => l.id === id)?.name;
+  if (
+    (["insert", "paste", "unwrap"].includes(step.type) &&
+      "id" in step &&
+      nameOf(step.id) === "Text") ||
+    (step.type === "reparent" && nameOf(step.parent) === "Text")
+  )
+    return false;
+  let output: string;
+  try {
+    ({ source: output } = applyBatch(source, [step], { width }));
+  } catch (e) {
+    if (e instanceof EditError) return false;
+    throw e;
+  }
+  expect(output, `${seed} ${JSON.stringify(step)}\n${source}`).toBe(
+    await pretty(output, width),
+  );
+  return output !== source;
+}
+
+describe("layout", () => {
+  it("leaves formatted source formatted", async () => {
+    let edits = 0;
+    const from = Number(process.env.SEED ?? 0);
+    for (let i = 0; i < Number(process.env.EDITS ?? 400); i++)
+      if (await check(from + i)) edits++;
+    expect(edits).toBeGreaterThan(100);
+  }, 600_000);
+});
