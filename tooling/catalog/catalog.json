@@ -1,0 +1,178 @@
+{
+  "module": "@lesomnus/nox",
+  "spacing": { "xs": 1, "sm": 2, "md": 3, "lg": 4, "xl": 6 },
+  "components": [
+    {
+      "name": "Layer",
+      "container": true,
+      "fields": [
+        { "name": "width", "kind": "number" },
+        { "name": "height", "kind": "number" },
+        { "name": "padding", "kind": "space" },
+        { "name": "radius", "kind": "number" }
+      ]
+    },
+    {
+      "name": "LayerItem",
+      "container": true,
+      "fields": [
+        {
+          "name": "anchor",
+          "kind": "choice",
+          "options": [
+            "top-left",
+            "top-right",
+            "bottom-left",
+            "bottom-right",
+            "center"
+          ]
+        },
+        { "name": "x", "kind": "number" },
+        { "name": "y", "kind": "number" },
+        { "name": "width", "kind": "number" },
+        { "name": "height", "kind": "number" },
+        { "name": "padding", "kind": "space" },
+        { "name": "radius", "kind": "number" }
+      ]
+    },
+    {
+      "name": "AspectRatio",
+      "container": true,
+      "fields": [
+        {
+          "name": "ratio",
+          "kind": "choice",
+          "options": ["1 / 1", "4 / 3", "3 / 2", "16 / 9", "9 / 16"]
+        },
+        { "name": "width", "kind": "number" },
+        { "name": "height", "kind": "number" },
+        { "name": "padding", "kind": "space" },
+        { "name": "radius", "kind": "number" }
+      ]
+    },
+    {
+      "name": "Image",
+      "container": false,
+      "fields": [
+        { "name": "src", "kind": "text" },
+        { "name": "alt", "kind": "text" },
+        {
+          "name": "fit",
+          "kind": "choice",
+          "options": ["cover", "contain", "fill", "none", "scale-down"]
+        },
+        { "name": "width", "kind": "number" },
+        { "name": "height", "kind": "number" }
+      ]
+    },
+    {
+      "name": "Stack",
+      "container": true,
+      "fields": [
+        { "name": "direction", "kind": "choice", "options": ["row", "column"] },
+        { "name": "gap", "kind": "space" },
+        {
+          "name": "align",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justify",
+          "kind": "choice",
+          "options": [
+            "start",
+            "center",
+            "end",
+            "space-between",
+            "space-around",
+            "space-evenly"
+          ]
+        },
+        { "name": "wrap", "kind": "boolean" },
+        { "name": "width", "kind": "number" },
+        { "name": "height", "kind": "number" },
+        { "name": "padding", "kind": "space" },
+        { "name": "radius", "kind": "number" }
+      ]
+    },
+    {
+      "name": "Box",
+      "container": true,
+      "fields": [
+        { "name": "width", "kind": "number" },
+        { "name": "height", "kind": "number" },
+        { "name": "padding", "kind": "space" },
+        { "name": "radius", "kind": "number" }
+      ]
+    },
+    {
+      "name": "Text",
+      "container": false,
+      "fields": [
+        {
+          "name": "variant",
+          "kind": "choice",
+          "options": ["body", "heading", "muted", "mono"]
+        },
+        { "name": "truncate", "kind": "boolean" }
+      ]
+    },
+    {
+      "name": "Grid",
+      "container": true,
+      "fields": [
+        { "name": "columns", "kind": "number", "min": 1 },
+        { "name": "gap", "kind": "space" },
+        { "name": "width", "kind": "number" },
+        { "name": "height", "kind": "number" },
+        { "name": "padding", "kind": "space" },
+        { "name": "radius", "kind": "number" }
+      ]
+    },
+    {
+      "name": "GridItem",
+      "container": true,
+      "fields": [
+        { "name": "span", "kind": "number", "min": 1 },
+        { "name": "rowSpan", "kind": "number", "min": 1 }
+      ]
+    },
+    { "name": "Spacer", "container": false, "fields": [] },
+    {
+      "name": "Divider",
+      "container": false,
+      "fields": [{ "name": "vertical", "kind": "boolean" }]
+    },
+    {
+      "name": "Button",
+      "container": false,
+      "fields": [
+        {
+          "name": "variant",
+          "kind": "choice",
+          "options": ["default", "solid", "outline", "toolbar"]
+        },
+        { "name": "disabled", "kind": "boolean" }
+      ]
+    },
+    { "name": "Section", "container": true, "fields": [] }
+  ],
+  "presets": [
+    { "name": "Text", "template": "<{tag}>Text</{tag}>" },
+    { "name": "Stack", "template": "<{tag} gap={8}></{tag}>" },
+    { "name": "Box", "template": "<{tag} padding={12}></{tag}>" },
+    { "name": "Grid", "template": "<{tag} columns={2} gap={8}></{tag}>" },
+    { "name": "GridItem", "template": "<{tag}></{tag}>", "parents": ["Grid"] },
+    { "name": "Divider", "template": "<{tag} />" },
+    { "name": "Spacer", "template": "<{tag} />", "parents": ["Stack"] },
+    { "name": "Button", "template": "<{tag} type=\"button\">Button</{tag}>" },
+    { "name": "Layer", "template": "<{tag} height={120}></{tag}>" },
+    {
+      "name": "LayerItem",
+      "template": "<{tag} anchor=\"top-right\" padding={8}></{tag}>",
+      "parents": ["Layer"]
+    },
+    { "name": "AspectRatio", "template": "<{tag} ratio=\"16 / 9\"></{tag}>" },
+    { "name": "Image", "template": "<{tag} alt=\"\" width={96} height={96} />" }
+  ]
+}
