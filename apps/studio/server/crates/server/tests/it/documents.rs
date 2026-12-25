@@ -1,4 +1,5 @@
 use std::fs;
+use std::io;
 use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
 use std::path::Path;
 use std::sync::Arc;
@@ -117,6 +118,10 @@ impl Disk for RacingDisk {
     }
     fn discard(&self, staged: &Path) -> std::io::Result<()> {
         RealDisk.discard(staged)
+    }
+
+    fn create(&self, target: &Path, bytes: &[u8]) -> io::Result<()> {
+        RealDisk.create(target, bytes)
     }
 }
 
@@ -360,4 +365,60 @@ async fn the_list_has_what_can_be_opened_and_says_why_something_cannot() {
     let files = list["files"].as_array().unwrap();
     assert_eq!(files.len(), 9);
     assert!(files.contains(&json!({ "path": "src/part.tsx" })));
+}
+
+#[tokio::test]
+async fn a_person_can_add_a_file() {
+    let source = "export default function Orders() {\n  return null;\n}\n";
+    let server = Server::start(&[("app/card.tsx", "one")]).await;
+    let a = server.client("human").await;
+    let made = a
+        .ok(
+            "document.create",
+            json!({ "path": "app/orders.tsx", "source": source }),
+        )
+        .await;
+    assert_eq!(made["document"]["path"], "app/orders.tsx");
+    assert_eq!(made["document"]["source"], source);
+    assert_eq!(server.text("app/orders.tsx"), source);
+
+    // Nothing is ever replaced, whoever wrote it.
+    let again = json!({ "path": "app/card.tsx", "source": "two" });
+    assert_eq!(a.err("document.create", again).await, "already_exists");
+    symlink("nowhere.tsx", server.path("app/dangling.tsx")).unwrap();
+    let dangling = json!({ "path": "app/dangling.tsx", "source": "two" });
+    assert_eq!(a.err("document.create", dangling).await, "already_exists");
+    assert_eq!(server.text("app/card.tsx"), "one");
+    assert!(!server.path("app/nowhere.tsx").exists());
+
+    let ai = server.client("ai").await;
+    let other = json!({ "path": "app/ai.tsx", "source": source });
+    assert_eq!(ai.err("document.create", other).await, "forbidden");
+}
+
+#[tokio::test]
+async fn a_new_file_stays_inside_the_workspace() {
+    let outside = workspace(&[("dir/card.tsx", "outside")]);
+    let server = Server::start(&[("app/card.tsx", "one"), (".git/x.tsx", "x")]).await;
+    symlink(outside.path().join("dir"), server.path("out")).unwrap();
+    let a = server.client("human").await;
+    for (path, code) in [
+        ("../a.tsx", "path_outside_workspace"),
+        ("app/../../a.tsx", "path_outside_workspace"),
+        ("/tmp/a.tsx", "path_outside_workspace"),
+        ("out/a.tsx", "path_outside_workspace"),
+        (".git/a.tsx", "unsupported_file"),
+        ("missing/a.tsx", "document_missing"),
+        ("app/a.ts", "invalid_request"),
+        ("app/.a.tsx", "invalid_request"),
+        ("app/.tsx", "invalid_request"),
+        ("app/a b.tsx", "invalid_request"),
+        ("app/a\\b.tsx", "invalid_request"),
+        ("app/\u{0}.tsx", "invalid_request"),
+        ("", "invalid_request"),
+    ] {
+        let params = json!({ "path": path, "source": "x" });
+        assert_eq!(a.err("document.create", params).await, code, "{path:?}");
+    }
+    assert!(!outside.path().join("dir/a.tsx").exists());
 }

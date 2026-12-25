@@ -353,7 +353,7 @@ async fn structural_commands_change_the_file_and_tell_where_nodes_went() {
     );
 
     let (saved, nodes) = once(json!({ "type": "wrap", "id": "n3", "name": "Box" })).await;
-    let boxed = "<Box padding={12}>\n        <Text>둘</Text>\n      </Box>";
+    let boxed = "<Box padding=\"md\">\n        <Text>둘</Text>\n      </Box>";
     let wrapped = PAIR
         .replace("Stack, Text }", "Stack, Text, Box }")
         .replace("<Text>둘</Text>", boxed);

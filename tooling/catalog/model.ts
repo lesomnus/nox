@@ -158,6 +158,8 @@ export type WireModel = {
   revision: string;
   file: string;
   layers: WireLayer[];
+  /** The screen shows nothing yet. Commands can name what it shows `root`. */
+  empty?: boolean;
   problems?: SourceProblem[];
 };
 
@@ -180,6 +182,7 @@ export type Model = {
   revision: string;
   layers: Layer[];
   file: string;
+  empty?: boolean;
   problems?: SourceProblem[];
 };
 

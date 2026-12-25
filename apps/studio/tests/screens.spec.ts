@@ -169,10 +169,7 @@ test.describe("the profile", () => {
     await studio.saved(text);
     await pick(studio, '<Stack direction="row" align="center" gap={12}>');
     await page.getByRole("radio", { name: "Align top left" }).click();
-    text = change(text, [
-      'align="center" gap={12}',
-      'align="start" gap={12} justify="start"',
-    ]);
+    text = change(text, ['align="center" gap={12}', 'align="start" gap={12}']);
     await studio.saved(text);
     await pick(studio, "<Divider decorative />");
     await page.keyboard.press("Control+]");
@@ -268,6 +265,140 @@ test.describe("the gallery", () => {
       })
       .toBe(16);
     await sameLayout(studio);
+  });
+});
+
+test.describe("a title with an action, a split and tags", () => {
+  const source = `import { Box, Button, Grid, Stack, Text } from "@lesomnus/nox";
+
+const tags = ["Landscape", "Evening", "Print ready", "Needs credit", "Spring"];
+
+export default function Arrangements() {
+  return (
+    <Stack gap={16} padding={16}>
+      <Stack direction="row" align="center" gap={8}>
+        <Text as="h2" variant="heading" width="fill" truncate>
+          Mountains at dusk, first selection for the spring campaign
+        </Text>
+        <Box width={96}>
+          <Button type="button">Share</Button>
+        </Box>
+      </Stack>
+      <Grid
+        columns={["1fr", "2fr"]}
+        gap={12}
+        below={{ width: 480, columns: 1 }}
+      >
+        <Box padding={8} background="raised">
+          One
+        </Box>
+        <Box padding={8} background="selected">
+          Two
+        </Box>
+      </Grid>
+      <Stack direction="row" wrap rowGap={8} columnGap={4}>
+        {tags.map((tag) => (
+          <Box key={tag} paddingX={8} radius="full" background="raised">
+            <Text size="sm">{tag}</Text>
+          </Box>
+        ))}
+      </Stack>
+    </Stack>
+  );
+}
+`;
+  test.use({ source });
+  const width = async (studio: Studio, index: number) =>
+    studio.node(index).evaluate((node) => (node as HTMLElement).offsetWidth);
+
+  test("the action keeps its width and the title gives way", async ({
+    studio,
+    page,
+  }) => {
+    await page.keyboard.press("Control+0");
+    const title = await width(studio, 2);
+    await pick(studio, "<Box width={96}>");
+    await studio.dragBy(studio.button("Resize right"), 40, 0);
+    await page.mouse.up();
+    let text = change(source, ["width={96}", "width={136}"]);
+    await studio.saved(text);
+    await expect.poll(() => width(studio, 3)).toBe(136);
+    await expect.poll(() => width(studio, 2)).toBe(title - 40);
+    await pick(studio, '<Stack direction="row" align="center" gap={8}>');
+    await studio.field("gap").fill("20");
+    await studio.field("gap").press("Enter");
+    text = change(text, ['"center" gap={8}', '"center" gap={20}']);
+    await studio.saved(text);
+    await expect.poll(() => width(studio, 2)).toBe(title - 52);
+    await sameLayout(studio);
+  });
+
+  test("the split gets another ratio and another breakpoint", async ({
+    studio,
+    page,
+  }) => {
+    await page
+      .getByRole("toolbar", { name: "Studio" })
+      .getByRole("radio", { name: "960" })
+      .check();
+    await pick(studio, "<Grid\n");
+    const columns = page.getByRole("group", { name: "Columns" });
+    await columns
+      .getByRole("spinbutton", { name: "columns track 2" })
+      .fill("3fr");
+    await page.keyboard.press("Enter");
+    let text = change(source, ['"2fr"', '"3fr"']);
+    await studio.saved(text);
+    await expect
+      .poll(async () => (await width(studio, 7)) / (await width(studio, 6)))
+      .toBeCloseTo(3, 1);
+    await studio.field("rule 1 width").fill("600");
+    await studio.field("rule 1 width").press("Enter");
+    text = change(text, ["width: 480", "width: 600"]);
+    await studio.saved(text);
+    const layout = await sameLayout(studio);
+    // One column at 480 pixels now, which was not so before.
+    expect(layout[1]).not.toEqual(layout[2]);
+    await expect
+      .poll(async () =>
+        studio
+          .node(5, 1)
+          .evaluate(
+            (node) =>
+              getComputedStyle(node as never).gridTemplateColumns.split(" ")
+                .length,
+          ),
+      )
+      .toBe(1);
+  });
+
+  test("the lines and the tags get other gaps", async ({ studio, page }) => {
+    await pick(studio, '<Stack direction="row" wrap');
+    await studio.field("rowGap").fill("14");
+    await studio.field("rowGap").press("Enter");
+    let text = change(source, ["rowGap={8}", "rowGap={14}"]);
+    await studio.saved(text);
+    await studio.field("columnGap").fill("10");
+    await studio.field("columnGap").press("Enter");
+    text = change(text, ["columnGap={4}", "columnGap={10}"]);
+    await studio.saved(text);
+    await sameLayout(studio);
+    const gaps = await studio.node(8, 0).evaluate((node) => {
+      const boxes = [...(node as unknown as Element).children].map((child) =>
+        child.getBoundingClientRect(),
+      );
+      const found = { row: new Set<number>(), column: new Set<number>() };
+      boxes.slice(1).forEach((box, i) => {
+        const before = boxes[i];
+        if (box.top === before.top)
+          found.column.add(Math.round(box.left - before.right));
+        else found.row.add(Math.round(box.top - before.bottom));
+      });
+      return { row: [...found.row], column: [...found.column] };
+    });
+    expect(gaps).toEqual({ row: [14], column: [10] });
+    await page.keyboard.press("Control+z");
+    await studio.saved(change(text, ["columnGap={10}", "columnGap={4}"]));
   });
 });
 

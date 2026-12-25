@@ -154,6 +154,23 @@ test("changes open at the width of the window and select what they are about", a
 
   await draft.getByRole("button", { name: "Compare" }).click();
   const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio", { name: "Pictures" }).check({ force: true });
+  await expect(
+    dialog.getByRole("img", { name: "The screen before" }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("img", { name: "The screen after" }),
+  ).toBeVisible();
+  await dialog
+    .getByRole("radio", { name: "Side by side" })
+    .check({ force: true });
+  await expect(dialog.locator('[data-kind="keyword"]').first()).not.toHaveCSS(
+    "color",
+    await dialog
+      .locator("code")
+      .first()
+      .evaluate((n) => getComputedStyle(n).color),
+  );
   const table = dialog.getByRole("group", { name: /^Changes in / });
   await expect(table).toHaveAttribute("data-style", "split");
   await expect(dialog).toContainText("1 of 3");
@@ -193,4 +210,21 @@ test("a request that lost its draft to another editor is sent again", async ({
   await studio.saved(
     newer.replace("gap={16} padding={24}", "gap={8} padding={12}"),
   );
+});
+
+test("marks point at changes without coloring the design, and can be hidden", async ({
+  studio,
+  page,
+}) => {
+  const { bar, dock } = parts(page);
+  await studio.selectLayer(0);
+  await ask(page, "Make this section more compact");
+  await expect(dock).toBeVisible();
+  const mark = page.locator(".agent-mark");
+  await expect(mark).toHaveCount(1);
+  await expect(mark).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await bar.getByRole("button", { name: "Hide marks" }).click();
+  await expect(mark).toHaveCount(0);
+  await bar.getByRole("button", { name: "Show marks" }).click();
+  await expect(mark).toHaveCount(1);
 });

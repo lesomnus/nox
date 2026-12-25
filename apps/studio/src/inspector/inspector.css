@@ -370,10 +370,13 @@
   gap: 2px;
   min-width: 0;
 }
+.field-label {
+  padding-right: 6px;
+}
 .field-label > :first-child {
   overflow: hidden;
+  line-height: 13px;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .field-label > button {
   flex: none;
@@ -552,6 +555,23 @@
   pointer-events: none;
 }
 
+.inspector-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--studio-accent-text);
+  font: inherit;
+  cursor: pointer;
+}
+.inspector-link:hover {
+  text-decoration: underline;
+}
+.address button {
+  flex: none;
+  min-height: 24px;
+  padding: 2px 8px;
+  font-size: 11px;
+}
 .inspector textarea {
   box-sizing: border-box;
   display: block;
@@ -578,7 +598,7 @@
 .field:has(textarea) {
   align-items: start;
 }
-.field:has(textarea) .field-label {
+.field:has(textarea) .field-label > :first-child {
   line-height: 28px;
 }
 .content-runs {

@@ -38,6 +38,8 @@
 }
 .studio {
   display: grid;
+  /* Nothing in a bar may make the window wider than it is. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100dvh;
   overflow: hidden;

@@ -104,7 +104,7 @@ test("duplicate, wrap and delete are one step each", async ({
   await page.getByRole("menuitem", { name: "Wrap in Box" }).click();
   await expect
     .poll(studio.read)
-    .toContain("<Box padding={12}>\n          <Text>Alpha");
+    .toContain('<Box padding="md">\n          <Text>Alpha');
 });
 
 test.describe("layers that code places", () => {

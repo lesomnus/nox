@@ -1,0 +1,526 @@
+import type { CSSProperties, ReactNode } from "react";
+import {
+  AppShell,
+  Button,
+  Checkbox,
+  DatePicker,
+  DetailPage,
+  Dialog,
+  DialogBody,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Drawer,
+  Form,
+  FormField,
+  LinkButton,
+  ListPage,
+  PageSearch,
+  PageToolbar,
+  Progress,
+  Radio,
+  ResourceLink,
+  ResourceTable,
+  ScrollArea,
+  Section,
+  SectionGroup,
+  SectionHeading,
+  SectionLayout,
+  SectionScrollArea,
+  SegmentedControl,
+  Skeleton,
+  SplitLayout,
+  Switch,
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+  TableScrollArea,
+  TableSection,
+  Tabs,
+  ValueMenu,
+} from "@lesomnus/nox";
+import { PlusIcon } from "@lesomnus/nox/icons";
+
+/*
+ * What somebody would write who does not know the palette. Where a primitive only arranges, this
+ * is plain HTML and CSS without Nox, so a wrong primitive cannot be wrong in the same way here.
+ */
+const row: CSSProperties = { display: "flex", alignItems: "center", gap: 8 };
+const column: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 8,
+};
+const tags: CSSProperties = {
+  display: "flex",
+  flexWrap: "wrap",
+  rowGap: 8,
+  columnGap: 4,
+};
+const Block = ({ w, h = 20 }: { w: number; h?: number }) => (
+  <div style={{ width: w, height: h }} />
+);
+const long =
+  "Quarterly accessibility review for the shared component library and its documentation";
+const photo =
+  "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22320%22 height=%22180%22/%3E";
+const views = [
+  { id: "one", label: "One" },
+  { id: "two", label: "Two" },
+];
+const options = [
+  { value: "one", label: "One" },
+  { value: "two", label: "Two" },
+];
+const nothing = () => {};
+
+/** One column to two columns with 1:2, by the width of what is around it. */
+const Split = ({ children }: { children: ReactNode }) => (
+  <>
+    <style>{`
+      [data-frame] { container-type: inline-size }
+      .split { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) }
+      @container (width < 480px) { .split { grid-template-columns: minmax(0, 1fr) } }
+    `}</style>
+    <div className="split">{children}</div>
+  </>
+);
+
+export const handwritten: Record<string, () => ReactNode> = {
+  row: () => (
+    <div style={row}>
+      <Block w={40} />
+      <Block w={60} h={32} />
+      <Block w={20} />
+    </div>
+  ),
+  column: () => (
+    <div style={column}>
+      <Block w={40} />
+      <div>{long}</div>
+      <Block w={20} />
+    </div>
+  ),
+  wrap: () => (
+    <div style={tags}>
+      {Array.from({ length: 9 }, (_, i) => (
+        <Block key={i} w={90} />
+      ))}
+    </div>
+  ),
+  center: () => (
+    <div style={{ display: "grid", placeItems: "center", height: 160 }}>
+      <Block w={120} />
+    </div>
+  ),
+  align: () => (
+    <div style={{ height: 80 }}>
+      <div style={{ width: 120, height: 20, marginLeft: "auto" }} />
+    </div>
+  ),
+  padding: () => (
+    <div style={{ padding: 12 }}>
+      <div>{long}</div>
+    </div>
+  ),
+  "sized box": () => (
+    <div style={row}>
+      <div style={{ width: 96, height: 96 }}>
+        <Block w={20} />
+      </div>
+      <Block w={30} />
+    </div>
+  ),
+  "expanded, short": () => (
+    <div style={row}>
+      <div style={{ flex: 1, minWidth: 0 }}>Lin</div>
+      <Block w={96} />
+    </div>
+  ),
+  "expanded, long": () => (
+    <div style={row}>
+      <div style={{ flex: 1, minWidth: 0 }}>{long}</div>
+      <div style={{ flex: "0 1 96px", height: 20 }} />
+    </div>
+  ),
+  "expanded twice, 1:2": () => (
+    <div style={row}>
+      <div style={{ flex: 1 }} />
+      <div style={{ flex: 2 }} />
+    </div>
+  ),
+  "flexible, short": () => (
+    <div style={row}>
+      <div>Lin</div>
+      <Block w={96} />
+    </div>
+  ),
+  "flexible, long": () => (
+    <div style={row}>
+      <div style={{ flex: "0 1 auto", minWidth: 0 }}>{long}</div>
+      <div style={{ flex: "none", width: 96, height: 96 }}>
+        <Block w={20} />
+      </div>
+    </div>
+  ),
+  split: () => (
+    <Split>
+      <div>{long}</div>
+      <Block w={30} h={40} />
+    </Split>
+  ),
+
+  "title and action": () => (
+    <div style={row}>
+      <h2
+        style={{
+          flex: 1,
+          margin: 0,
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+          font: "600 1.2em/1.25 var(--ui-font-sans)",
+          letterSpacing: "-0.025em",
+        }}
+      >
+        {long}
+      </h2>
+      <div style={{ width: 96, flex: "none" }}>
+        <Button type="button">Save</Button>
+      </div>
+    </div>
+  ),
+  "title, spacer and actions": () => (
+    <div style={row}>
+      <span>Profile</span>
+      <div style={{ flexGrow: 1 }} />
+      <Button type="button">Button</Button>
+      <Block w={24} />
+    </div>
+  ),
+  "wrapping tags": () => (
+    <div style={tags}>
+      {[
+        "Design",
+        "Engineering",
+        "Documentation",
+        "Research",
+        "Accessibility",
+        "Release management",
+      ].map((tag) => (
+        <div key={tag} style={{ padding: 12 }}>
+          <span>{tag}</span>
+        </div>
+      ))}
+    </div>
+  ),
+  "badge over photo": () => (
+    <div style={{ position: "relative" }}>
+      <div style={{ aspectRatio: "16 / 9" }}>
+        <img
+          src={photo}
+          alt=""
+          style={{ display: "block", width: 96, height: 96 }}
+        />
+      </div>
+      <div style={{ position: "absolute", top: 0, right: 0, padding: 8 }}>
+        <span>In review</span>
+      </div>
+    </div>
+  ),
+  "split of a photo and its text": () => (
+    <Split>
+      <div style={{ aspectRatio: "16 / 9" }} />
+      <div style={column}>
+        <span>{long}</span>
+        <div style={{ height: 1 }} />
+      </div>
+    </Split>
+  ),
+
+  headings: () => (
+    <div style={column}>
+      <h1
+        style={{
+          margin: 0,
+          font: "600 1.5em/1.2 var(--ui-font-sans)",
+          letterSpacing: "-0.03em",
+        }}
+      >
+        Title
+      </h1>
+      <h2
+        style={{
+          margin: 0,
+          font: "600 1.2em/1.25 var(--ui-font-sans)",
+          letterSpacing: "-0.025em",
+        }}
+      >
+        Heading
+      </h2>
+      <span>{long}</span>
+    </div>
+  ),
+  "fields in a row": () => (
+    <div style={row}>
+      <FormField label="Label" htmlFor="row" style={{ flex: 1, minWidth: 0 }}>
+        <input id="row" />
+      </FormField>
+      <Button type="button">Button</Button>
+    </div>
+  ),
+
+  stack: () => (
+    <div style={column}>
+      <Block w={40} />
+      <Block w={60} />
+    </div>
+  ),
+  box: () => (
+    <div style={{ padding: 12 }}>
+      <Block w={40} />
+    </div>
+  ),
+  grid: () => (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+        gap: 8,
+      }}
+    >
+      <Block w={40} />
+      <div>
+        <Block w={20} h={40} />
+      </div>
+      <div style={{ gridColumn: "1 / -1" }}>
+        <div>{long}</div>
+      </div>
+    </div>
+  ),
+  layer: () => (
+    <div style={{ position: "relative", height: 120 }}>
+      <div style={{ position: "absolute", top: 0, right: 0, padding: 8 }}>
+        <Block w={30} />
+      </div>
+      <div style={{ position: "absolute", bottom: 0, left: 0, padding: 8 }}>
+        <Block w={30} />
+      </div>
+    </div>
+  ),
+  divider: () => (
+    <div style={column}>
+      <Block w={40} />
+      <div style={{ height: 1 }} />
+      <Block w={40} />
+    </div>
+  ),
+  image: () => (
+    <img
+      src={photo}
+      alt=""
+      style={{ display: "block", width: 96, height: 96 }}
+    />
+  ),
+  icon: () => (
+    <div style={row}>
+      <PlusIcon />
+      <span>Text</span>
+    </div>
+  ),
+  container: () => (
+    // The gutters are 4% of what is around it, from 12 to 36 pixels.
+    <div
+      style={{
+        boxSizing: "content-box",
+        maxWidth: 720,
+        marginInline: "auto",
+        paddingInline: "clamp(12px, 4%, 36px)",
+      }}
+    >
+      <div>{long}</div>
+    </div>
+  ),
+
+  buttons: () => (
+    <div style={row}>
+      <Button type="button">Button</Button>
+      <LinkButton href="#">Link</LinkButton>
+      <Checkbox aria-label="Option" />
+      <Radio aria-label="Option" />
+      <Switch label="Setting" checked={false} onChange={nothing} />
+    </div>
+  ),
+  choices: () => (
+    <div style={column}>
+      <SegmentedControl
+        label="View"
+        value="one"
+        options={options}
+        onChange={nothing}
+      />
+      <ValueMenu
+        label="Option"
+        value="one"
+        options={options}
+        choose={nothing}
+      />
+      <DatePicker label="Date" placeholder="Choose a date" />
+      <Tabs
+        aria-label="Views"
+        value="one"
+        items={views}
+        onValueChange={nothing}
+      />
+      <PageSearch aria-label="Search" />
+    </div>
+  ),
+  form: () => (
+    <Form columns={2}>
+      <FormField label="Label" htmlFor="one">
+        <input id="one" />
+      </FormField>
+      <FormField label="Label" htmlFor="two">
+        <input id="two" />
+      </FormField>
+      <FormField label="Label" htmlFor="three">
+        <textarea id="three" rows={3} />
+      </FormField>
+    </Form>
+  ),
+  status: () => (
+    <div style={column}>
+      <Skeleton width="60%" />
+      <Progress aria-label="Progress" value={40} />
+    </div>
+  ),
+  dialog: () => (
+    <Dialog open onClose={nothing}>
+      <DialogHeader>
+        <DialogTitle>Dialog title</DialogTitle>
+      </DialogHeader>
+      <DialogBody>
+        <span>Say what this dialog is about.</span>
+      </DialogBody>
+      <DialogFooter>
+        <Button type="button">Close</Button>
+      </DialogFooter>
+    </Dialog>
+  ),
+  "dialog with a description": () => (
+    <Dialog open onClose={nothing}>
+      <DialogHeader>
+        <DialogTitle>Title</DialogTitle>
+        <DialogDescription>Description</DialogDescription>
+      </DialogHeader>
+      <DialogBody>
+        <span>{long}</span>
+      </DialogBody>
+      <DialogFooter>
+        <Button type="button">Button</Button>
+      </DialogFooter>
+    </Dialog>
+  ),
+  drawer: () => (
+    <Drawer open onClose={nothing}>
+      <div style={{ ...column, gap: 12, padding: 16 }}>
+        <span style={{ fontWeight: 600 }}>Drawer title</span>
+        <span>Say what this drawer is about.</span>
+      </div>
+    </Drawer>
+  ),
+
+  sections: () => (
+    <SectionLayout>
+      <SectionGroup>
+        <Section aria-label="Section">
+          <SectionHeading title="Section" />
+          <span>{long}</span>
+        </Section>
+        <Section aria-label="Section">
+          <SectionScrollArea scrollbarLabel="Scroll section">
+            Content
+          </SectionScrollArea>
+        </Section>
+      </SectionGroup>
+    </SectionLayout>
+  ),
+  table: () => (
+    <TableSection aria-label="Records">
+      <TableScrollArea scrollbarLabel="Scroll records">
+        <Table aria-label="Records">
+          <TableCaption>Records</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Name</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow>
+              <TableCell>Value</TableCell>
+            </TableRow>
+          </TableBody>
+          <TableFooter>
+            <TableRow>
+              <TableCell>Total</TableCell>
+            </TableRow>
+          </TableFooter>
+        </Table>
+      </TableScrollArea>
+    </TableSection>
+  ),
+  "resource table": () => (
+    <ResourceTable
+      label="Records"
+      columns={[{ key: "name", header: "Name", width: 200, grow: true }]}
+    >
+      <TableRow>
+        <TableCell>
+          <ResourceLink href="#">Record</ResourceLink>
+        </TableCell>
+      </TableRow>
+    </ResourceTable>
+  ),
+  "list page": () => (
+    <AppShell>
+      <ListPage>
+        <PageToolbar>
+          <span>Projects</span>
+        </PageToolbar>
+        <span>{long}</span>
+      </ListPage>
+    </AppShell>
+  ),
+  "detail page": () => (
+    <AppShell>
+      <DetailPage>
+        <PageToolbar>Title</PageToolbar>
+        <SectionLayout>
+          <Section aria-label="Section">Body</Section>
+        </SectionLayout>
+      </DetailPage>
+    </AppShell>
+  ),
+  "scroll area": () => (
+    <div style={{ height: 80 }}>
+      <ScrollArea scrollbarLabel="Scroll content">
+        <div style={{ height: 200 }}>{long}</div>
+      </ScrollArea>
+    </div>
+  ),
+  "split layout": () => (
+    <div style={{ height: 80 }}>
+      <SplitLayout
+        node={{ kind: "pane", id: "main" }}
+        renderPane={(id) => id}
+        onResize={nothing}
+      />
+    </div>
+  ),
+};

@@ -93,6 +93,40 @@ test("numbers take math and refusals are explained", async ({
   expect(studio.read()).toBe(saved);
 });
 
+test("a border takes the colors of the theme, and a number that is too large says so", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(5);
+  await page
+    .locator(".inspector-section", { hasText: "Appearance" })
+    .getByRole("button", { name: "More" })
+    .click();
+  const border = page.getByRole("textbox", { name: "border" });
+  await border.fill("2px dashed brand");
+  await border.press("Enter");
+  await studio.saved(
+    board().replace(
+      "<Box padding={16}>",
+      '<Box padding={16} border="2px dashed var(--ui-brand-color)">',
+    ),
+  );
+  await expect(border).toHaveValue("2px dashed brand");
+  await expect(studio.node(5)).toHaveCSS("border-top-style", "dashed");
+  await border.fill("2px dashed nothing");
+  await border.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("1px solid line");
+
+  await studio.selectLayer(1);
+  await studio.field("gap").fill("1e9");
+  await studio.field("gap").press("Enter");
+  await expect(page.getByRole("alert")).toHaveText(
+    "Use a number up to 100,000.",
+  );
+  await page.keyboard.press("Escape");
+  await expect(studio.field("gap")).toHaveValue("8");
+});
+
 test("Enter saves and stays in the field, and Tab goes to the next one", async ({
   studio,
   page,

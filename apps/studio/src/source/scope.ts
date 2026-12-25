@@ -13,7 +13,7 @@ type Declaration = {
 };
 type Reference = { name: string; at: number; repeated: boolean };
 
-const wrapper = /^(memo|forwardRef|observer|with[A-Z][\w$]*)$/;
+export const wrapper = /^(memo|forwardRef|observer|with[A-Z][\w$]*)$/;
 
 const isScope = (node: ts.Node) =>
   ts.isSourceFile(node) ||
@@ -159,38 +159,40 @@ export function analyze(ast: ts.SourceFile) {
   return { resolve, sharedAt, isSameScope };
 }
 
+/** Whether an identifier is only a name of something, such as a property. */
+export const isLabel = (node: ts.Identifier) => {
+  const { parent } = node;
+  if (ts.isExportSpecifier(parent) || ts.isJsxNamespacedName(parent))
+    return true;
+  if (ts.isImportSpecifier(parent) || ts.isBindingElement(parent))
+    return parent.propertyName === node;
+  if (ts.isParameter(parent))
+    return ts.isIndexSignatureDeclaration(parent.parent);
+  if (ts.isQualifiedName(parent)) return parent.right === node;
+  if (ts.isTypePredicateNode(parent)) return true;
+  if (ts.isImportTypeNode(parent)) return parent.qualifier === node;
+  if (ts.isLabeledStatement(parent) || ts.isBreakOrContinueStatement(parent))
+    return parent.label === node;
+  return (
+    (ts.isPropertyAccessExpression(parent) ||
+      ts.isPropertyAssignment(parent) ||
+      ts.isPropertyDeclaration(parent) ||
+      ts.isPropertySignature(parent) ||
+      ts.isMethodDeclaration(parent) ||
+      ts.isMethodSignature(parent) ||
+      ts.isAccessor(parent) ||
+      ts.isEnumMember(parent) ||
+      ts.isJsxAttribute(parent) ||
+      ts.isMetaProperty(parent) ||
+      ts.isNamedTupleMember(parent) ||
+      ts.isNamespaceExport(parent) ||
+      ts.isImportAttribute(parent)) &&
+    parent.name === node
+  );
+};
+
 // Whether importing `name` would collide with a binding or capture a reference, such as the global Image.
 export function isNameTaken(ast: ts.SourceFile, name: string) {
-  const isLabel = (node: ts.Identifier) => {
-    const { parent } = node;
-    if (ts.isExportSpecifier(parent) || ts.isJsxNamespacedName(parent))
-      return true;
-    if (ts.isImportSpecifier(parent) || ts.isBindingElement(parent))
-      return parent.propertyName === node;
-    if (ts.isParameter(parent))
-      return ts.isIndexSignatureDeclaration(parent.parent);
-    if (ts.isQualifiedName(parent)) return parent.right === node;
-    if (ts.isTypePredicateNode(parent)) return true;
-    if (ts.isImportTypeNode(parent)) return parent.qualifier === node;
-    if (ts.isLabeledStatement(parent) || ts.isBreakOrContinueStatement(parent))
-      return parent.label === node;
-    return (
-      (ts.isPropertyAccessExpression(parent) ||
-        ts.isPropertyAssignment(parent) ||
-        ts.isPropertyDeclaration(parent) ||
-        ts.isPropertySignature(parent) ||
-        ts.isMethodDeclaration(parent) ||
-        ts.isMethodSignature(parent) ||
-        ts.isAccessor(parent) ||
-        ts.isEnumMember(parent) ||
-        ts.isJsxAttribute(parent) ||
-        ts.isMetaProperty(parent) ||
-        ts.isNamedTupleMember(parent) ||
-        ts.isNamespaceExport(parent) ||
-        ts.isImportAttribute(parent)) &&
-      parent.name === node
-    );
-  };
   const visit = (node: ts.Node): boolean =>
     (ts.isIdentifier(node) && node.text === name && !isLabel(node)) ||
     (ts.forEachChild(node, visit) ?? false);

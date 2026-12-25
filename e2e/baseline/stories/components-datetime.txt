@@ -1,0 +1,258 @@
+s0 box-sizing: border-box; margin-top: 334.2px; margin-right: 202px; margin-bottom: 334.2px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s2 color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px
+s3 display: inline-block; box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-wrap: nowrap; white-space-collapse: preserve
+s4 box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-wrap: nowrap; white-space-collapse: preserve
+s5 box-sizing: border-box; color: rgb(136, 136, 136); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-wrap: nowrap; white-space-collapse: preserve
+s6 font-family: "Geist Variable", system-ui, sans-serif
+s7 display: inline-block; color: rgb(65, 65, 65); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-align: center
+s8 color: rgb(136, 136, 136); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px
+s9 display: inline-block; position: relative; box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-wrap: nowrap; white-space-collapse: preserve; overflow-x: clip; overflow-y: clip
+s10 position: relative; box-sizing: border-box; z-index: 1; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-wrap: nowrap; white-space-collapse: preserve
+s11 display: inline-block; position: relative; box-sizing: border-box; color: rgb(136, 136, 136); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-wrap: nowrap; white-space-collapse: preserve; overflow-x: clip; overflow-y: clip
+s12 position: relative; box-sizing: border-box; z-index: 1; color: rgb(136, 136, 136); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-wrap: nowrap; white-space-collapse: preserve
+s13 display: inline-block; position: relative; box-sizing: border-box; border-top-left-radius: 1.68px; border-top-right-radius: 1.68px; border-bottom-right-radius: 1.68px; border-bottom-left-radius: 1.68px; background-color: rgb(28, 28, 28); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-align: center; text-wrap: nowrap; white-space-collapse: preserve
+s14 position: relative; box-sizing: border-box; z-index: 1; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-align: center; text-wrap: nowrap; white-space-collapse: preserve
+s15 display: inline-block; position: relative; box-sizing: border-box; color: rgb(136, 136, 136); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-wrap: nowrap; white-space-collapse: preserve
+s16 display: inline-block; position: relative; box-sizing: border-box; border-top-left-radius: 1.68px; border-top-right-radius: 1.68px; border-bottom-right-radius: 1.68px; border-bottom-left-radius: 1.68px; background-color: rgb(28, 28, 28); color: rgb(136, 136, 136); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-align: center; text-wrap: nowrap; white-space-collapse: preserve
+s17 position: relative; box-sizing: border-box; z-index: 1; color: rgb(136, 136, 136); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-align: center; text-wrap: nowrap; white-space-collapse: preserve
+
+# components-datetime--local-offset
+div 202 334.2 572 51.6 s0
+  div 218 350.2 540 19.6 s1
+    time 218 350.2 184 18 s2
+      span 218 350.2 184 19.6 s3
+        span 218 350.2 184 18 s4
+          span 218 350.2 32 18 s4
+          span 250 350.2 6 18 s5
+          span 256 350.2 16 18 s4
+          span 272 350.2 6 18 s5
+          span 278 350.2 16 18 s4
+          span 294 350.2 8 18 s5
+          span 302 350.2 16 18 s4
+          span 318 350.2 4 18 s5
+          span 322 350.2 16 18 s4
+          span 338 350.2 4 18 s5
+          span 342 350.2 16 18 s4
+          span 358 350.2 8 18 s5
+          span 366 350.2 16 18 s4
+          span 382 350.2 4 18 s5
+          span 386 350.2 16 18 s4
+div 976 360 0 0 s6
+
+# components-datetime--winter
+div 202 334.2 572 51.6 s0
+  div 218 350.2 540 19.6 s1
+    time 218 350.2 184 18 s2
+      span 218 350.2 184 19.6 s3
+        span 218 350.2 184 18 s4
+          span 218 350.2 32 18 s4
+          span 250 350.2 6 18 s5
+          span 256 350.2 16 18 s4
+          span 272 350.2 6 18 s5
+          span 278 350.2 16 18 s4
+          span 294 350.2 8 18 s5
+          span 302 350.2 16 18 s4
+          span 318 350.2 4 18 s5
+          span 322 350.2 16 18 s4
+          span 338 350.2 4 18 s5
+          span 342 350.2 16 18 s4
+          span 358 350.2 8 18 s5
+          span 366 350.2 16 18 s4
+          span 382 350.2 4 18 s5
+          span 386 350.2 16 18 s4
+div 976 360 0 0 s6
+
+# components-datetime--missing
+div 202 334.2 572 51.6 s0
+  div 218 350.2 540 19.6 s1
+    span 218 350.2 202 18 s2
+      span 218 350.2 36 18 s2
+        span 218 350.2 9 19.6 s7
+        span 227 350.2 9 19.6 s7
+        span 236 350.2 9 19.6 s7
+        span 245 350.2 9 19.6 s7
+      span 254 350.2 6 18 s8
+      span 260 350.2 18 18 s2
+        span 260 350.2 9 19.6 s7
+        span 269 350.2 9 19.6 s7
+      span 278 350.2 6 18 s8
+      span 284 350.2 18 18 s2
+        span 284 350.2 9 19.6 s7
+        span 293 350.2 9 19.6 s7
+      span 302 350.2 8 18 s8
+      span 310 350.2 18 18 s2
+        span 310 350.2 9 19.6 s7
+        span 319 350.2 9 19.6 s7
+      span 328 350.2 4 18 s8
+      span 332 350.2 18 18 s2
+        span 332 350.2 9 19.6 s7
+        span 341 350.2 9 19.6 s7
+      span 350 350.2 4 18 s8
+      span 354 350.2 18 18 s2
+        span 354 350.2 9 19.6 s7
+        span 363 350.2 9 19.6 s7
+      span 372 350.2 8 18 s8
+      span 380 350.2 18 18 s2
+        span 380 350.2 9 19.6 s7
+        span 389 350.2 9 19.6 s7
+      span 398 350.2 4 18 s8
+      span 402 350.2 18 18 s2
+        span 402 350.2 9 19.6 s7
+        span 411 350.2 9 19.6 s7
+div 976 360 0 0 s6
+
+# components-datetime--invalid
+div 202 334.2 572 51.6 s0
+  div 218 350.2 540 19.6 s1
+    span 218 350.2 202 18 s2
+      span 218 350.2 36 18 s2
+        span 218 350.2 9 19.6 s7
+        span 227 350.2 9 19.6 s7
+        span 236 350.2 9 19.6 s7
+        span 245 350.2 9 19.6 s7
+      span 254 350.2 6 18 s8
+      span 260 350.2 18 18 s2
+        span 260 350.2 9 19.6 s7
+        span 269 350.2 9 19.6 s7
+      span 278 350.2 6 18 s8
+      span 284 350.2 18 18 s2
+        span 284 350.2 9 19.6 s7
+        span 293 350.2 9 19.6 s7
+      span 302 350.2 8 18 s8
+      span 310 350.2 18 18 s2
+        span 310 350.2 9 19.6 s7
+        span 319 350.2 9 19.6 s7
+      span 328 350.2 4 18 s8
+      span 332 350.2 18 18 s2
+        span 332 350.2 9 19.6 s7
+        span 341 350.2 9 19.6 s7
+      span 350 350.2 4 18 s8
+      span 354 350.2 18 18 s2
+        span 354 350.2 9 19.6 s7
+        span 363 350.2 9 19.6 s7
+      span 372 350.2 8 18 s8
+      span 380 350.2 18 18 s2
+        span 380 350.2 9 19.6 s7
+        span 389 350.2 9 19.6 s7
+      span 398 350.2 4 18 s8
+      span 402 350.2 18 18 s2
+        span 402 350.2 9 19.6 s7
+        span 411 350.2 9 19.6 s7
+div 976 360 0 0 s6
+
+# components-datetime--sliding
+div 202 334.2 572 51.6 s0
+  div 218 350.2 540 19.6 s1
+    time 218 350.2 184 18 s2
+      span 218 350.2 184 19.6 s3
+        span 218 350.2 184 18 s4
+          span 218 350.2 8 19.6 s9
+            span 218 350.2 8 18 s10
+          span 226 350.2 8 19.6 s9
+            span 226 350.2 8 18 s10
+          span 234 350.2 8 19.6 s9
+            span 234 350.2 8 18 s10
+          span 242 350.2 8 19.6 s9
+            span 242 350.2 8 18 s10
+          span 250 350.2 6 19.6 s11
+            span 250 350.2 6 18 s12
+          span 256 350.2 8 19.6 s9
+            span 256 350.2 8 18 s10
+          span 264 350.2 8 19.6 s9
+            span 264 350.2 8 18 s10
+          span 272 350.2 6 19.6 s11
+            span 272 350.2 6 18 s12
+          span 278 350.2 8 19.6 s9
+            span 278 350.2 8 18 s10
+          span 286 350.2 8 19.6 s9
+            span 286 350.2 8 18 s10
+          span 294 350.2 8 19.6 s11
+            span 294 350.2 8 18 s12
+          span 302 350.2 8 19.6 s9
+            span 302 350.2 8 18 s10
+          span 310 350.2 8 19.6 s9
+            span 310 350.2 8 18 s10
+          span 318 350.2 4 19.6 s11
+            span 318 350.2 4 18 s12
+          span 322 350.2 8 19.6 s9
+            span 322 350.2 8 18 s10
+          span 330 350.2 8 19.6 s9
+            span 330 350.2 8 18 s10
+          span 338 350.2 4 19.6 s11
+            span 338 350.2 4 18 s12
+          span 342 350.2 8 19.6 s9
+            span 342 350.2 8 18 s10
+          span 350 350.2 8 19.6 s9
+            span 350 350.2 8 18 s10
+          span 358 350.2 8 19.6 s11
+            span 358 350.2 8 18 s12
+          span 366 350.2 8 19.6 s9
+            span 366 350.2 8 18 s10
+          span 374 350.2 8 19.6 s9
+            span 374 350.2 8 18 s10
+          span 382 350.2 4 19.6 s11
+            span 382 350.2 4 18 s12
+          span 386 350.2 8 19.6 s9
+            span 386 350.2 8 18 s10
+          span 394 350.2 8 19.6 s9
+            span 394 350.2 8 18 s10
+div 976 360 0 0 s6
+
+# components-datetime--flipping
+div 202 334.2 572 51.6 s0
+  div 218 350.2 540 19.6 s1
+    time 218 350.2 184 18 s2
+      span 218 350.2 184 19.6 s3
+        span 218 350.2 184 18 s4
+          span 218 350.2 8 19.6 s13
+            span 218 350.2 8 18 s14
+          span 226 350.2 8 19.6 s13
+            span 226 350.2 8 18 s14
+          span 234 350.2 8 19.6 s13
+            span 234 350.2 8 18 s14
+          span 242 350.2 8 19.6 s13
+            span 242 350.2 8 18 s14
+          span 250 350.2 6 19.6 s15
+            span 250 350.2 6 18 s12
+          span 256 350.2 8 19.6 s13
+            span 256 350.2 8 18 s14
+          span 264 350.2 8 19.6 s13
+            span 264 350.2 8 18 s14
+          span 272 350.2 6 19.6 s15
+            span 272 350.2 6 18 s12
+          span 278 350.2 8 19.6 s13
+            span 278 350.2 8 18 s14
+          span 286 350.2 8 19.6 s13
+            span 286 350.2 8 18 s14
+          span 294 350.2 8 19.6 s16
+            span 294 350.2 8 18 s17
+          span 302 350.2 8 19.6 s13
+            span 302 350.2 8 18 s14
+          span 310 350.2 8 19.6 s13
+            span 310 350.2 8 18 s14
+          span 318 350.2 4 19.6 s15
+            span 318 350.2 4 18 s12
+          span 322 350.2 8 19.6 s13
+            span 322 350.2 8 18 s14
+          span 330 350.2 8 19.6 s13
+            span 330 350.2 8 18 s14
+          span 338 350.2 4 19.6 s15
+            span 338 350.2 4 18 s12
+          span 342 350.2 8 19.6 s13
+            span 342 350.2 8 18 s14
+          span 350 350.2 8 19.6 s13
+            span 350 350.2 8 18 s14
+          span 358 350.2 8 19.6 s15
+            span 358 350.2 8 18 s12
+          span 366 350.2 8 19.6 s13
+            span 366 350.2 8 18 s14
+          span 374 350.2 8 19.6 s13
+            span 374 350.2 8 18 s14
+          span 382 350.2 4 19.6 s15
+            span 382 350.2 4 18 s12
+          span 386 350.2 8 19.6 s13
+            span 386 350.2 8 18 s14
+          span 394 350.2 8 19.6 s13
+            span 394 350.2 8 18 s14
+div 976 360 0 0 s6

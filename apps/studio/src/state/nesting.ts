@@ -110,9 +110,28 @@ export const fits = (
   slot?: string,
 ) => !refusal(layers, parent, name, slot);
 
+/** What commands call the place of the screen's first element. */
+export const ROOT = "root";
+/**
+ * Whether a component can be the first of a screen that shows none. An empty `<main>` then holds
+ * it.
+ */
+export function fitsRoot(layers: readonly Layer[], name: string) {
+  const parents = (ownItem(name) ?? infoOf(componentOf(name)))?.parents;
+  return isBare(layers) && !parents;
+}
+/** Whether a screen has nothing but fragments, or a single element of HTML without content. */
+export const isBare = (layers: readonly Layer[]) =>
+  layers.every((l) => l.fragment) ||
+  (layers.length === 1 &&
+    !!layers[0].html &&
+    !!layers[0].container &&
+    !layers[0].fields.some((f) => f.name === "content" && f.value));
+
 /** Why nothing on the screen can hold a component, or undefined. */
 export function homeless(layers: readonly Layer[], name: string) {
-  if (layers.some((l) => fits(layers, l, name))) return undefined;
+  if (fitsRoot(layers, name) || layers.some((l) => fits(layers, l, name)))
+    return undefined;
   const own = ownItem(name);
   const component = componentOf(name);
   const parents = own ? own.parents : infoOf(component)?.parents;

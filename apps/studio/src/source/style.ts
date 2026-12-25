@@ -1,5 +1,5 @@
 import ts from "typescript";
-import type { Change, Range } from "./layout";
+import { stepOf, unitOf, type Change, type Range } from "./layout";
 import { wide } from "./wide";
 
 /** The settings of Prettier that decide about what an edit writes, under their own names. */
@@ -27,8 +27,8 @@ export class Style {
   readonly comma: string;
   /** Inside the braces of an object. */
   readonly pad: string;
-  /** At the end of a statement. */
-  readonly end: string;
+  /** Whether statements end with a semicolon. */
+  readonly semi?: boolean;
   readonly sameLine: boolean;
   readonly single: boolean;
   private readonly quote?: string;
@@ -43,7 +43,7 @@ export class Style {
       this.unit = " ".repeat(this.tab);
     this.comma = format.trailingComma === "none" ? "" : ",";
     this.pad = format.bracketSpacing === false ? "" : " ";
-    this.end = format.semi === false ? "" : ";";
+    this.semi = format.semi;
     this.sameLine = !!format.bracketSameLine;
     this.single = !!format.singleAttributePerLine;
     if (singleQuote !== undefined) this.quote = singleQuote ? "'" : '"';
@@ -51,7 +51,10 @@ export class Style {
       this.jsxQuote = jsxSingleQuote ? "'" : '"';
   }
 
-  step = (indent: string) => this.unit ?? (indent.includes("\t") ? "\t" : "  ");
+  step = (indent: string) => this.unit ?? stepOf(indent);
+  /** The same, where the outermost line does not tell how the file indents. */
+  deeper = (indent: string, source: string) =>
+    this.unit ?? (indent ? stepOf(indent) : unitOf(source));
   /** Columns, the way Prettier counts them. */
   columns = (text: string) => {
     let count = 0;

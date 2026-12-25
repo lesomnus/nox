@@ -109,10 +109,22 @@ Every command may have a `revision`, which has to be the one of the source befor
 | `add_import`          | `module`, `name`, `alias`?, `typeOnly`?               | Extends an import of the module or adds one after the last. `name` can be `default` or `*`, which need an `alias`. Does nothing if the name is there. |
 | `remove_import`       | `module`, `name`, `alias`?                            | Removes a name that nothing uses, and the declaration with its last name. That also ends the side effects of loading the module.                      |
 | `set_attribute`       | `id`, `name`, `code`                                  | Sets an attribute to an expression: `onClick={code}`.                                                                                                 |
+| `remove_attribute`    | `id`, `name`                                          | Removes an attribute, if the element has it.                                                                                                          |
+| `connect_state`       | `id`, `name`, `init`, `value`, `event`, `sets`?       | Adds a state to the component around an element, and binds the attributes `value` and `event` to it. See below.                                       |
+| `connect_event`       | `id`, `event`, `state`?, `to`?, `href`?               | Makes an event change a state, or go to an address. Without `state` and `href` it does nothing any more. See below.                                   |
 | `insert_jsx`          | `id`, `index`?, `code`                                | Adds one element to the children of a node. `index` counts the children that are not blank text. The end is the default.                              |
 | `replace_range`       | `range`, `code`                                       | The Source API, described below.                                                                                                                      |
 
 `add_function` and `add_const` go before the last `return`, or before the first one if they call a hook. `after` names a part of the component without its owner, such as `"label"`. A hook after a possible return is refused.
+
+### Connecting elements
+
+`connect_state` and `connect_event` stand for several of the other commands, so that nobody has to know the component or its names. Studio writes them for the interactions that a designer picks.
+
+- `connect_state` imports `useState` if the file cannot call it yet, adds the state `name` with `init`, and sets `value={name}` and `event={setName}`. With `sets`, the event is `() => setName(sets)`, such as `false` for the `onClose` of a dialog.
+- `connect_event` sets the event to `() => setState(true)`, `() => setState(false)` or `() => setState((value) => !value)`, for `to: "on"`, `"off"` and `"toggle"`. With `href` it is `() => window.location.assign(href)`. That has to be a path, or start with `http:`, `https:`, `mailto:` or `tel:`.
+- Both only replace what does nothing: a missing or fixed value, and an event without a handler or with an empty one. `connect_event` also replaces what it wrote itself. Anything else is `unsupported_target`.
+- The element has to be in the markup of a function component with a body in braces. One in a list, in a callback or in a class is `unsupported_target`, because one state would not do or cannot be added.
 
 A follow button as one batch:
 

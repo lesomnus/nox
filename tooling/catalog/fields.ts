@@ -128,3 +128,19 @@ export const required = <T extends PropField>(field: T) => ({
   ...field,
   required: true as const,
 });
+
+/** Limits and placement that every element of a layout has. */
+const selfAlign = choice("start", "center", "end", "stretch", "baseline");
+export const bounds = {
+  minWidth: length,
+  maxWidth: length,
+  minHeight: length,
+  maxHeight: length,
+} as const;
+export const placement = {
+  grow: ratio,
+  shrink: ratio,
+  basis: space,
+  alignSelf: selfAlign,
+  justifySelf: choice("start", "center", "end", "stretch"),
+} as const;

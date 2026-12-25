@@ -46,6 +46,8 @@ const RUNNING_LIMIT = 4;
 const CHAT_LIMIT = 50;
 const HANDOVER_MS = 30_000;
 const RENEW_MS = 20_000;
+/** The server ends a session that was forgotten here. */
+const IDLE_MS = 120_000;
 /** Text arrives a few letters at a time. */
 const FLUSH_MS = 40;
 
@@ -109,6 +111,8 @@ export class AgentRunner {
   /** Holds session keys for the adapter. Only this user can read it. */
   private secrets: string | undefined;
   private closed = false;
+  /** Sessions that are being closed. */
+  private leaving = new Set<Promise<void>>();
 
   constructor(private options: RunnerOptions) {
     this.provider =
@@ -207,10 +211,7 @@ export class AgentRunner {
     this.chats.delete(id);
     rmSync(join(this.folder, id + ".json"), { force: true });
     rmSync(this.pictures(id), { recursive: true, force: true });
-    if (chat.session) {
-      rmSync(chat.session.file, { force: true });
-      await chat.session.client.close({ end: true });
-    }
+    await this.leave(chat);
   }
 
   picture(id: string, name: string) {
@@ -238,9 +239,8 @@ export class AgentRunner {
     const chats = [...this.chats.values()];
     for (const chat of chats) chat.running?.abort();
     await Promise.all(chats.map((chat) => chat.ended));
-    await Promise.all(
-      chats.map((chat) => chat.session?.client.close({ end: true })),
-    );
+    await Promise.all(chats.map((chat) => this.leave(chat)));
+    await Promise.all(this.leaving);
     if (this.secrets) rmSync(this.secrets, { recursive: true, force: true });
   }
 
@@ -288,6 +288,7 @@ export class AgentRunner {
         kept = await this.takeBack(chat, before, replaces);
     } catch (e) {
       chat.running = undefined;
+      this.leaveWhenDone(chat);
       throw e;
     }
     const { client } = session;
@@ -335,6 +336,7 @@ export class AgentRunner {
     }).finally(() => {
       chat.running = undefined;
       this.save(chat);
+      this.leaveWhenDone(chat);
     });
     const result = { chat: chat.id, turn, session: client.session };
     return { ...result, task: open?.id ?? null };
@@ -368,7 +370,39 @@ export class AgentRunner {
     return false;
   }
 
-  /** The AI session of the chat, which it keeps for all its turns. */
+  /** Ends the session of a chat. The next message opens another one. */
+  private async leave(chat: Chat) {
+    const { session } = chat;
+    if (!session) return;
+    chat.session = undefined;
+    rmSync(session.file, { force: true });
+    const left = session.client.close({ end: true });
+    this.leaving.add(left);
+    await left.finally(() => this.leaving.delete(left));
+  }
+
+  /**
+   * An agent that does nothing is not here any more. While its draft waits for an answer it
+   * stays, because the next message can go on with that draft.
+   */
+  private leaveWhenDone(chat: Chat) {
+    const { session } = chat;
+    if (!session) return;
+    const { client } = session;
+    const look = () => {
+      if (chat.session !== session || chat.running) return stop();
+      const open = client.state?.tasks.some(
+        (t) => isActive(t) && t.actor === client.session,
+      );
+      if (open) return;
+      stop();
+      void this.leave(chat);
+    };
+    const stop = client.listen(look);
+    look();
+  }
+
+  /** The AI session of the chat, which it keeps while it works or its draft waits. */
   private async session(chat: Chat, provider: Provider): Promise<Session> {
     if (chat.session) {
       await chat.session.client.connect();
@@ -383,6 +417,7 @@ export class AgentRunner {
       kind: "ai",
       // Several chats can be at work at once.
       label: `${provider.label}: ${shorten(chat.title)}`,
+      idleMs: IDLE_MS,
       store: {
         load: () => null,
         save: (value) => writeFileSync(file, value, { mode: 0o600 }),

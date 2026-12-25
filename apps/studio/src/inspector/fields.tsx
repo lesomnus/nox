@@ -31,7 +31,7 @@ import {
 } from "../canvas/preview";
 import { showCode } from "../code/reveal";
 import { Glyph } from "../icons";
-import { outside, valid } from "../source/value";
+import { outside, problem, valid } from "../source/value";
 import {
   consentTo,
   dragProps,
@@ -566,8 +566,9 @@ export const NumberField = memo(function NumberField({
     const next = parse(draft);
     const clear =
       draft.trim() === "" && (value !== undefined || mixed) && !field.required;
-    if (next !== undefined || clear) return void save(next);
-    if (draft.trim()) explain(objection(draft));
+    const refused = next !== undefined && problem(field, next);
+    if (!refused && (next !== undefined || clear)) return void save(next);
+    if (draft.trim()) explain(refused ? refused.message : objection(draft));
     if (leaving || !draft.trim()) cancel();
   }
   function step(direction: 1 | -1, large: boolean) {

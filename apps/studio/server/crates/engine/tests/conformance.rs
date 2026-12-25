@@ -65,7 +65,7 @@ fn error(e: EditError) -> Json {
 fn summary(model: &Model) -> Json {
     let mut model = serde_json::to_value(model).expect("a model serializes");
     let model = model.as_object_mut().expect("a model is an object");
-    model.retain(|key, _| matches!(key.as_str(), "layers" | "problems"));
+    model.retain(|key, _| matches!(key.as_str(), "layers" | "problems" | "empty"));
     Json::from(model.clone())
 }
 

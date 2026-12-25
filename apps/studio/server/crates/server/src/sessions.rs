@@ -18,6 +18,8 @@ pub struct Session {
     pub connections: u32,
     /// Whether it ever had an event stream.
     pub streamed: bool,
+    /// How long it may do nothing, even with an event stream.
+    pub idle_ms: Option<u64>,
 }
 
 impl Session {
@@ -42,7 +44,14 @@ pub struct Sessions {
 }
 
 impl Sessions {
-    pub fn open(&mut self, key: String, kind: SessionKind, label: String, now: u64) -> &Session {
+    pub fn open(
+        &mut self,
+        key: String,
+        kind: SessionKind,
+        label: String,
+        idle_ms: Option<u64>,
+        now: u64,
+    ) -> &Session {
         self.next += 1;
         let id = format!("s-{}", self.next);
         let label = self.distinct(kind, label);
@@ -60,6 +69,7 @@ impl Sessions {
             last_seen: now,
             connections: 0,
             streamed: false,
+            idle_ms,
         })
     }
 
@@ -131,6 +141,18 @@ impl Sessions {
         self.by_id
             .values()
             .filter(|s| s.connections == 0 && now.saturating_sub(s.last_seen) >= ttl)
+            .map(|s| s.id.clone())
+            .collect()
+    }
+
+    /// Sessions that asked to end when they do nothing, and have been silent for that long.
+    pub fn idle(&self, now: u64) -> Vec<String> {
+        self.by_id
+            .values()
+            .filter(|s| {
+                s.idle_ms
+                    .is_some_and(|idle| now.saturating_sub(s.last_seen) >= idle)
+            })
             .map(|s| s.id.clone())
             .collect()
     }

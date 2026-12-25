@@ -9,9 +9,11 @@ use super::outline::{component, find};
 use super::snippet::{self, Nature, Snippet, nature};
 use super::syntax::{Element, Function, Import, Item, Syntax, encloses};
 use super::verify::is_top;
-use crate::edit::{Change, extend_import};
+use crate::edit::Change;
+use crate::imports;
 use crate::parse::{self, Range};
 use crate::print::is_blank;
+use crate::style::Style;
 
 type Plan = Result<Option<Change>, CodeError>;
 
@@ -234,7 +236,7 @@ impl<'a> File<'a> {
     }
 
     /// How this file calls `useState`.
-    fn use_state(&self) -> Result<String, CodeError> {
+    pub fn use_state(&self) -> Result<String, CodeError> {
         let imports = self.syntax.items.iter().filter_map(|i| i.import.as_ref());
         let imports: Vec<&Import> = imports
             .filter(|i| i.module == "react" && !i.type_only)
@@ -540,10 +542,12 @@ impl<'a> File<'a> {
         };
         let import = parse::Import {
             module: import.module.clone(),
+            range: Range { start: 0, end: 0 },
+            default: None,
             namespace: None,
             names: import.names.iter().map(copy).collect(),
         };
-        extend_import(self.source, &import, name)
+        imports::extend(self.source, &import, &[name], &Style::unlimited())
     }
 
     fn new_import(&self, last: Option<Range>, code: String) -> Change {
@@ -677,7 +681,7 @@ impl<'a> File<'a> {
         }))
     }
 
-    fn element(&self, start: usize) -> Result<&'a Element, CodeError> {
+    pub fn element(&self, start: usize) -> Result<&'a Element, CodeError> {
         self.syntax
             .elements
             .iter()
@@ -724,6 +728,31 @@ impl<'a> File<'a> {
                 }
             }
         })
+    }
+
+    pub fn remove_attribute(&self, node: usize, name: &str) -> Plan {
+        let element = self.element(node)?;
+        let mut start = element.name_end;
+        for (key, range, _) in &element.attributes {
+            if key.as_deref() == Some(name) {
+                // White space goes with it, and a comment stays.
+                let gap = Range {
+                    start,
+                    end: range.start,
+                };
+                let range = Range {
+                    start: if is_blank(self.text(gap)) {
+                        start
+                    } else {
+                        range.start
+                    },
+                    end: range.end,
+                };
+                return Ok(self.change(range, String::new()));
+            }
+            start = range.end;
+        }
+        Ok(None)
     }
 
     pub fn insert_jsx(&self, node: usize, index: Option<usize>, code: &str) -> Plan {

@@ -89,12 +89,13 @@ Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `d
 
 | Operation                | Parameters                                                                                         | Result                                                                                                                     |
 | ------------------------ | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `session.open`           | `kind`: `human`, `ai` or `tool`, `label`                                                           | `session`, `key`, `sessionTtlMs`                                                                                           |
+| `session.open`           | `kind`: `human`, `ai` or `tool`, `label`, `idleMs`?                                                | `session`, `key`, `sessionTtlMs`                                                                                           |
 | `session.close`          | —                                                                                                  | —                                                                                                                          |
 | `state.read`             | —                                                                                                  | The state of a snapshot                                                                                                    |
 | `catalog.reload`         | —                                                                                                  | Nothing. The server reads the file of `--catalog` again. Tool sessions only.                                               |
 | `workspace.list`         | —                                                                                                  | [`files`](#files-to-open) and `truncated`                                                                                  |
 | `document.open`          | `path`                                                                                             | `document`: `id`, `path`, `revision`, `source`, `deleted` and the engine's `model`                                         |
+| `document.create`        | `path`, `source`                                                                                   | The same, for a [new file](#new-files)                                                                                     |
 | `document.read`          | `document`                                                                                         | The same, after checking the disk                                                                                          |
 | `document.preview`       | `document`, `revision`?                                                                            | The [working content](#working-content) as the development server should run it                                            |
 | `document.outline`       | `document`, `task`?                                                                                | `outline`: the declarations and their parts, in the draft of the task or the working content                               |
@@ -127,7 +128,7 @@ Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `d
 | `history.redo`           | The same                                                                                           | The same                                                                                                                   |
 | `history.read`           | `entry`                                                                                            | `entry` with `commands` and `files`: `document`, `path`, `before`, `after`, `changes`                                      |
 
-A session stays alive while it has an event stream, and otherwise for 5 minutes after its last request.
+A session stays alive while it has an event stream, and otherwise for 5 minutes after its last request. With `idleMs` (at least 1000), it also ends after that long without a request and without an open task, whether or not it has a stream. The chat uses this, so that a finished conversation is not listed among those who are here.
 
 **Names and colors.** The `label` in the answer is what everybody calls the session. If an open session has the requested label already, a human session gets the next number (`Window 1`, `Window 2`) and an AI session a number in parentheses (`Claude (2)`), because the name of a model can end with a number of its own. `color` is a number from 0 to 7, which no other session has while there are at most eight. A client picks the actual color. An AI session should be called by its agent and what it works on.
 
@@ -171,6 +172,10 @@ The first message on a stream is a snapshot. Every later message is an event.
 `workspace.list` finds the TSX files below the root, sorted by path. Each has a `path` and, if it cannot be shown as a screen, a `problem` that says why: it exports nothing by default, it holds Storybook stories, it is too large, unreadable, or has several hard links. The check only looks at the text, so a file without a problem can still fail to run.
 
 The list leaves out hidden files, what a `.gitignore` or `.ignore` below the root names, `node_modules`, the output directories `dist`, `out`, `target`, `coverage` and `storybook-static`, symbolic links, and the `--own` directories. It ends after 5000 files with `truncated: true`. `document.open` does not depend on the list. It opens any other TSX file inside the root by its path, and refuses `.git`, `node_modules`, the state directory and the `--own` directories.
+
+## New files
+
+`document.create` writes `source` to `path` and opens the file. Only a session of a person may do that. The path is relative to the root and its folder has to exist. The name starts with a letter or a digit, has only ASCII letters, digits, `.`, `-` and `_`, and ends with `.tsx`. The folders that `document.open` refuses are refused here too, and so is a link that leads outside. A file that exists is never replaced (`already_exists`). The history has no entry for a new file, because there is no version before it.
 
 ## Leases
 
@@ -374,6 +379,7 @@ Only one server can run per workspace. A second one exits with an error, because
 | `invalid_request`        | 400    | Malformed JSON, unknown operation or field, or invalid value                             |
 | `unsupported_file`       | 400    | Not an editable TSX file                                                                 |
 | `hard_linked`            | 400    | The file has more than one hard link                                                     |
+| `already_exists`         | 409    | `document.create` never replaces a file                                                  |
 | `payload_too_large`      | 413    | The request exceeds 5 MiB or the source exceeds 2 MiB                                    |
 | `document_not_found`     | 404    | The document ID was not opened in this epoch                                             |
 | `document_missing`       | 404    | The file does not exist                                                                  |

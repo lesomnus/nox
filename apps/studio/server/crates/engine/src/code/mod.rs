@@ -13,11 +13,13 @@ mod snippet;
 mod source;
 mod syntax;
 mod verify;
+mod wiring;
 
 pub use error::{BatchError, CodeError};
 pub use model::{
     Allow, ByteRange, ChangeKind, ChangeSummary, CodeAction, CodeCommand, EditCommand, Edited,
     ImportRef, Outline, RangeHandle, RangeKind, Scope, Symbol, SymbolChange, SymbolKind, Target,
+    Turn,
 };
 pub use outline::outline;
 
@@ -76,6 +78,7 @@ impl Engine {
                 index = at;
                 batch.run(command)?;
             }
+            batch.prune()?;
             Ok(batch.finish(file))
         });
         result.map_err(|error| BatchError { index, error })
@@ -92,7 +95,11 @@ impl Engine {
             let read = |source| read(source).ok_or(EditError::Syntax);
             let (old, new) = (read(before)?, read(after)?);
             let change = difference(before, after);
-            let version = |source, syntax| Version { source, syntax };
+            let version = |source, syntax| Version {
+                source,
+                syntax,
+                vacant: None,
+            };
             Ok(verify::summary(
                 version(before, &old),
                 version(after, &new),
@@ -217,6 +224,8 @@ struct Batch<'a> {
     /// The changes of each step, to follow the handles of the original source.
     steps: Vec<Vec<Change>>,
     bytes: usize,
+    /// Components that a design command took the last use of.
+    dropped: Vec<String>,
 }
 
 impl<'a> Batch<'a> {
@@ -240,6 +249,7 @@ impl<'a> Batch<'a> {
             tracker: Tracker::new(&document.model),
             steps: Vec::new(),
             bytes: 0,
+            dropped: Vec::new(),
         })
     }
 
@@ -263,7 +273,8 @@ impl<'a> Batch<'a> {
             return Ok(());
         }
         let syntax = read(&step.source).ok_or(CodeError::InvalidResult)?;
-        let (before, after) = self.versions(&step.source, &syntax);
+        let (mut before, after) = self.versions(&step.source, &syntax);
+        before.vacant = document.vacant(&action);
         // The engine wrote this import itself, from the catalog.
         verify::permissions(before, after, self.scope, |module| {
             let catalog = &self.engine.catalog;
@@ -271,6 +282,7 @@ impl<'a> Batch<'a> {
         })?;
         let after = self.engine.document(step.source.as_str(), self.file);
         self.tracker.follow(document.remap(&step, &after));
+        self.dropped.extend(document.dropped(&after));
         let difference = difference(&self.source, &step.source);
         self.bytes += match action {
             Action::Set { .. } | Action::Unset { .. } | Action::Move { .. } => {
@@ -285,7 +297,38 @@ impl<'a> Batch<'a> {
         Ok(())
     }
 
+    /// Takes back the imports of components that the design commands left without a use.
+    fn prune(&mut self) -> Result<(), CodeError> {
+        for name in std::mem::take(&mut self.dropped) {
+            let document = self.engine.document(self.source.as_str(), self.file);
+            let Some(source) = document.without_import(&name) else {
+                continue;
+            };
+            let syntax = read(&source).ok_or(CodeError::InvalidResult)?;
+            let (before, after) = self.versions(&source, &syntax);
+            verify::permissions(before, after, self.scope, |module| {
+                module == self.engine.catalog.module
+            })?;
+            let difference = difference(&self.source, &source);
+            self.bytes += difference.range.len() + difference.text.len();
+            self.steps.push(vec![difference]);
+            self.source = source;
+            self.syntax = syntax;
+        }
+        Ok(())
+    }
+
     fn code(&mut self, action: &CodeAction) -> Result<(), CodeError> {
+        // Some commands stand for several others, each of which is checked by itself.
+        if let CodeAction::ConnectState { id, .. } | CodeAction::ConnectEvent { id, .. } = action {
+            let node = self.node(id)?;
+            let file = File {
+                source: &self.source,
+                syntax: &self.syntax,
+            };
+            let steps = wiring::steps(&file, node, action)?;
+            return steps.iter().try_for_each(|step| self.code(step));
+        }
         let Some(change) = self.plan(action)? else {
             return Ok(());
         };
@@ -320,8 +363,14 @@ impl<'a> Batch<'a> {
         let before = Version {
             source: &self.source,
             syntax: &self.syntax,
+            vacant: None,
         };
-        (before, Version { source, syntax })
+        let after = Version {
+            source,
+            syntax,
+            vacant: None,
+        };
+        (before, after)
     }
 
     /// The position of a node of the original source.
@@ -395,6 +444,9 @@ impl<'a> Batch<'a> {
                 file.insert_jsx(self.node(id)?, *index, code)
             }
             CodeAction::ReplaceRange { range, code } => self.replace_range(range, code),
+            CodeAction::RemoveAttribute { id, name } => file.remove_attribute(self.node(id)?, name),
+            // `code` takes them apart.
+            CodeAction::ConnectState { .. } | CodeAction::ConnectEvent { .. } => Ok(None),
         }
     }
 
@@ -435,10 +487,12 @@ impl<'a> Batch<'a> {
         let before = Version {
             source: self.original,
             syntax: &self.original_syntax,
+            vacant: None,
         };
         let after = Version {
             source: &self.source,
             syntax: &self.syntax,
+            vacant: None,
         };
         Edited {
             summary: verify::summary(before, after, file, self.bytes),

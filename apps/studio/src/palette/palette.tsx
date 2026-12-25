@@ -64,7 +64,14 @@ export function Palette() {
       <ScrollArea scrollbarLabel="Scroll components">
         <p className="palette-hint">
           Drag onto the canvas, or click to add to{" "}
-          <strong>{target ? nameOfLayer(target) : "a container"}</strong>.
+          <strong>
+            {target
+              ? nameOfLayer(target)
+              : layers.length
+                ? "a container"
+                : "this screen"}
+          </strong>
+          .
         </p>
         {app.reading && (
           <p className="palette-hint" role="status">

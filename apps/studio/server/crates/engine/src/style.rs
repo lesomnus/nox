@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use serde::Deserialize;
 
-use crate::edit::{BLANKS, Change};
+use crate::edit::{BLANKS, Change, step, unit_of};
 use crate::parse::{Parsed, Range};
 use crate::print::quote_for;
 use crate::text::is_wide;
@@ -56,8 +56,8 @@ pub struct Style {
     pub comma: &'static str,
     /// Inside the braces of an object.
     pub pad: &'static str,
-    /// At the end of a statement.
-    pub end: &'static str,
+    /// Whether statements end with a semicolon.
+    pub semi: Option<bool>,
     pub same_line: bool,
     pub single: bool,
     quote: Option<char>,
@@ -87,7 +87,7 @@ impl Style {
             } else {
                 " "
             },
-            end: if format.semi == Some(false) { "" } else { ";" },
+            semi: format.semi,
             same_line: format.bracket_same_line,
             single: format.single_attribute_per_line,
             quote: format.single_quote.map(quote),
@@ -104,8 +104,16 @@ impl Style {
     }
 
     pub fn step(&self, indent: &str) -> &'static str {
-        let around = if indent.contains('\t') { "\t" } else { "  " };
-        self.unit.unwrap_or(around)
+        self.unit.unwrap_or(step(indent))
+    }
+
+    /// The same, where the outermost line does not tell how the file indents.
+    pub fn deeper<'s>(&self, indent: &str, source: &'s str) -> &'s str {
+        match self.unit {
+            Some(unit) => unit,
+            None if indent.is_empty() => unit_of(source),
+            None => step(indent),
+        }
     }
 
     /// Columns, the way Prettier counts them.

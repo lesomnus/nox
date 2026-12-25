@@ -199,20 +199,26 @@ that are not set add no declaration.
 
 ## Palette presets
 
-These familiar names are entries in the Studio palette and not components.
+These familiar names are entries in the Studio palette and not components. The
+search also finds them by the names other tools use, such as SizedBox, Expanded
+and Flexible.
 
-| Palette   | JSX                                                                                     |
-| --------- | --------------------------------------------------------------------------------------- |
-| Row       | `<Stack direction="row" align="center" gap="sm">`                                       |
-| Column    | `<Stack direction="column" gap="sm">`                                                   |
-| Wrap      | `<Stack direction="row" wrap rowGap="sm" columnGap="xs">`                               |
-| Center    | `<Stack align="center" justify="center" height={160}>`                                  |
-| Align     | `<Stack direction="row" align="start" justify="end">`, or `alignSelf` on a single child |
-| Padding   | `<Box padding="md">`, or `padding` on the existing container                            |
-| SizedBox  | `<Box width={96} height={96}>`                                                          |
-| Expanded  | `<Box width="fill" grow={1}>`, or the same props on the child                           |
-| Flexible  | `<Box shrink={1} minWidth={0}>`, or the same props on the child                         |
-| Split 1:2 | `<Grid columns={["1fr", "2fr"]} gap="md" below={{ width: 480, columns: 1 }}>`           |
+| Palette    | JSX                                                                                     |
+| ---------- | --------------------------------------------------------------------------------------- |
+| Row        | `<Stack direction="row" align="center" gap="sm">`                                       |
+| Column     | `<Stack gap="sm">`                                                                      |
+| Wrap       | `<Stack direction="row" wrap rowGap="sm" columnGap="xs">`                               |
+| Center     | `<Stack align="center" justify="center" height={160}>`                                  |
+| Align      | `<Stack direction="row" align="start" justify="end">`, or `alignSelf` on a single child |
+| Padding    | `<Box padding="md">`, or `padding` on the existing container                            |
+| Fixed size | `<Box width={96} height={96}>`                                                          |
+| Fill       | `<Box width="fill">`, or the same props on the child                                    |
+| Shrink     | `<Box shrink={1} minWidth={0}>`, or the same props on the child                         |
+| Split 1:2  | `<Grid columns={["1fr", "2fr"]} gap="md" below={{ width: 480, columns: 1 }}>`           |
+| Title      | `<Text variant="title" as="h1">`                                                        |
+| Heading    | `<Text variant="heading" as="h2">`                                                      |
+| Text field | `<FormField label="Label"><input /></FormField>`                                        |
+| Text area  | `<FormField label="Label"><textarea rows={3} /></FormField>`                            |
 
 ## Editing TSX
 
@@ -223,5 +229,5 @@ ordinary React components without layout styles. Storybook and
 
 `tooling/catalog` describes the props, slots, app bindings and nesting rules the
 editor uses. When you add or rename a prop, update its entry. `npm test` compares
-the catalog with the TypeScript API and names the difference. The package does
-not include it.
+the catalog with the TypeScript API and names the difference. The package has its
+data as `@lesomnus/nox/catalog.json`, and no component imports it.

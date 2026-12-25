@@ -715,6 +715,9 @@ p.card-hint.card-hint {
   gap: 14px;
   margin-left: auto;
 }
+.diff-steps[hidden] {
+  display: none;
+}
 .diff-steps span {
   min-width: 48px;
   text-align: center;
@@ -1010,13 +1013,42 @@ p.card-hint.card-hint {
   background: var(--ui-shade-44);
 }
 .context .access.access {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   width: auto;
   padding: 0 5px;
   font: 11px/16px var(--ui-font-sans);
 }
+.context .access.access:hover {
+  color: inherit;
+}
+/* A small switch, because the words alone do not look like something to click. */
+.access i {
+  width: 18px;
+  height: 10px;
+  box-sizing: border-box;
+  padding: 2px;
+  border-radius: 5px;
+  background: var(--ui-shade-119);
+}
+.access i::before {
+  content: "";
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--studio-panel);
+  transition: translate 0.12s;
+}
+.access[aria-pressed="true"] i {
+  background: var(--studio-agent);
+}
+.access[aria-pressed="true"] i::before {
+  translate: 8px;
+}
 .context .access[aria-pressed="true"] {
   color: var(--studio-agent-text);
-  font-weight: 600;
 }
 .context {
   display: flex;
@@ -1352,4 +1384,26 @@ p.card-hint.card-hint {
   .holder-banner {
     animation-duration: 0s;
   }
+}
+
+.diff-pictures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  padding: 16px;
+}
+.diff-pictures figure {
+  min-width: 0;
+  margin: 0;
+}
+.diff-pictures figcaption {
+  margin-bottom: 8px;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.diff-pictures img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--studio-line);
 }
