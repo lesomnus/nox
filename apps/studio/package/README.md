@@ -94,7 +94,7 @@ Use `render` in place of `props` for properties that need hooks. **Preview** run
 
 ## The app's own components
 
-Studio reads the types of every component that a screen imports, with the TypeScript of the app. They are in Components under **This project** and have an inspector: strings, numbers, booleans and unions of strings become fields, and `children` decides whether something can be put inside. Studio makes up what is required, such as `title="Title"` or `onClose={() => {}}`. If it cannot, the component says what is missing. The first start takes some seconds in a large app. Later ones use the answer until a file changes. A component that you add while Studio runs is there after the next start.
+Studio reads the types of every component that a screen imports, with the TypeScript of the app, or with its own if that is version 7, which other programs cannot use yet. They are in Components under **This project** and have an inspector: strings, numbers, booleans and unions of strings become fields, and `children` decides whether something can be put inside. Studio makes up what is required, such as `title="Title"` or `onClose={() => {}}`. If it cannot, the component says what is missing. The first start takes some seconds in a large app. Later ones use the answer until a file changes. A component that you add while Studio runs is there after the next start.
 
 `components` in the configuration adds what types do not tell, and components that no screen imports yet:
 

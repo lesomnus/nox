@@ -90,26 +90,29 @@ const catalogItems = () =>
         words: `${plain ? "" : item.component} ${words[plain ? item.component : item.id] ?? ""}`,
       };
     });
+/** What can be inserted comes first in each group. */
 const appItems = () =>
-  appProject().components.flatMap((c): Item[] => {
-    if (c.hidden) return [];
-    const item = {
-      component: c.name,
-      category: c.group,
-      description: `${c.name} from ${c.modules[0].replace(/^\//, "")}`,
-      words: `${c.name} app own`,
-      problem: c.problem,
-    };
-    return [
-      { ...item, name: c.id, label: c.label },
-      ...(c.presets ?? []).map((p, i) => ({
-        ...item,
-        name: p.id,
-        label: c.presetLabels[i],
-        problem: undefined,
-      })),
-    ];
-  });
+  appProject()
+    .components.toSorted((a, b) => Number(!!a.problem) - Number(!!b.problem))
+    .flatMap((c): Item[] => {
+      if (c.hidden) return [];
+      const item = {
+        component: c.name,
+        category: c.group,
+        description: `${c.name} from ${c.modules[0].replace(/^\//, "")}`,
+        words: `${c.name} app own`,
+        problem: c.problem,
+      };
+      return [
+        { ...item, name: c.id, label: c.label },
+        ...(c.presets ?? []).map((p, i) => ({
+          ...item,
+          name: p.id,
+          label: c.presetLabels[i],
+          problem: undefined,
+        })),
+      ];
+    });
 let known: { app: unknown; items: Item[] } | undefined;
 /** Everything that can be inserted, what belongs to the app first. Presets have their id as name. */
 export const items = () => {

@@ -114,7 +114,11 @@ function ScreenProperties() {
       </section>
       <section className="inspector-section" aria-label="Preview props">
         <h3>Preview props</h3>
-        <Button type="button" onClick={() => setState({ dialog: "props" })}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setState({ dialog: "props" })}
+        >
           {given ? "Edit preview props…" : "Add preview props…"}
         </Button>
         <p className="inspector-hint">

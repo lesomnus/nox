@@ -54,6 +54,8 @@ export async function stageStudio(directory) {
       "@modelcontextprotocol/client": dev["@modelcontextprotocol/client"],
     },
   };
+  // Reads the types of the app's components. The app may have TypeScript 7, which has no API.
+  manifest.dependencies = { typescript: dev.typescript };
   await writeFile(
     join(directory, "package.json"),
     JSON.stringify(manifest, null, 2) + "\n",

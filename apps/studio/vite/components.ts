@@ -176,7 +176,7 @@ async function scan(request: Request): Promise<Found & { files: string[] }> {
   const ts = typescript(root);
   if (!ts)
     return nothing(
-      "Studio found no TypeScript in this project, so it cannot tell what the components of the app take. Install typescript to edit them.",
+      "Studio found no TypeScript that it can use, so it cannot tell what the components of the app take. Install typescript 5 or 6 to edit them.",
     );
   const paths = screens.map((path) => join(root, path));
   const config = settings(ts, root, paths[0] ?? root);
@@ -509,8 +509,7 @@ async function scan(request: Request): Promise<Found & { files: string[] }> {
         const [id, name] = names[0];
         const symbol = checker.getSymbolAtLocation(id);
         const added =
-          symbol &&
-          add(symbol, id, path, specifier, name, "", configured[key]);
+          symbol && add(symbol, id, path, specifier, name, "", configured[key]);
         if (!added)
           notices.push(
             `The configuration names ${key}, which Studio did not find or which is no component.`,
