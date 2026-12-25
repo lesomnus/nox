@@ -20,6 +20,10 @@
   border-color: var(--studio-accent);
   background: color-mix(in srgb, var(--studio-accent) 14%, transparent);
 }
+.code pre > div[data-problem] {
+  border-color: var(--ui-action-error-color);
+  background: color-mix(in srgb, var(--ui-action-error-color) 16%, transparent);
+}
 .code code {
   white-space: pre;
 }
@@ -76,6 +80,9 @@
 .issues .glyph {
   flex: none;
   color: var(--ui-muted);
+}
+.issues [data-problem] .glyph {
+  color: var(--ui-action-error-color);
 }
 .issues span {
   flex: 1;

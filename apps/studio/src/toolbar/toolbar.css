@@ -64,6 +64,9 @@
     var(--studio-panel)
   );
 }
+.studio-mode[data-passing] .segmented-control {
+  box-shadow: 0 0 0 2px var(--studio-live);
+}
 .frame-width {
   display: flex;
   align-items: center;
@@ -154,6 +157,9 @@
 .save-state[data-busy="true"]::before {
   background: var(--ui-muted);
 }
+.save-state[data-broken="true"]::before {
+  background: var(--ui-action-error-color);
+}
 .error-notice {
   position: absolute;
   z-index: 3;
@@ -243,4 +249,50 @@
 }
 .studio-top .screen-menu {
   max-width: 180px;
+}
+
+.open-hint {
+  margin: 8px 2px;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.open-hint[data-problem="true"] {
+  color: var(--ui-action-error-color);
+}
+.quick .recent {
+  height: auto;
+  max-height: 40vh;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.recent button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font: 12px/18px var(--ui-font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.recent button:hover {
+  background: var(--ui-hover);
+}
+.recent .glyph {
+  flex: none;
+  color: var(--ui-muted);
+}
+.recent small {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--ui-muted);
 }

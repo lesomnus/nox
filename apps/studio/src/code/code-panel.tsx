@@ -2,14 +2,19 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { ScrollArea, useTheme } from "@lesomnus/nox";
 import { paletteForTheme } from "@lesomnus/nox/editor";
 import { select, useStudio } from "../state/store";
+import { useProblems } from "../state/issues";
 import { lineAt } from "../state/source";
 import { highlightLines } from "./highlight";
 import { onShowCode } from "./reveal";
 import "./code.css";
 
-/** The file as it is on disk, with the selected element marked. */
+/** The version on the canvas with the selected element marked, or the text that has problems. */
 export function CodePanel() {
-  const source = useStudio((s) => s.source);
+  const problems = useProblems();
+  const source = useStudio((s) =>
+    s.edit.diagnostics.length ? s.edit.source : s.source,
+  );
+  const shown = useStudio((s) => s.source);
   const model = useStudio((s) => s.model);
   const selected = useStudio((s) => s.selected);
   const { theme } = useTheme();
@@ -17,12 +22,14 @@ export function CodePanel() {
   const lines = useMemo(() => highlightLines(source), [source]);
   const ranges = useMemo(
     () =>
-      model.layers.map(({ id, start, end }) => ({
-        id,
-        first: lineAt(source, start),
-        last: lineAt(source, end),
-      })),
-    [source, model],
+      source === shown
+        ? model.layers.map(({ id, start, end }) => ({
+            id,
+            first: lineAt(source, start),
+            last: lineAt(source, end),
+          }))
+        : [],
+    [source, shown, model],
   );
   const range = ranges.find((r) => r.id === selected);
   const first = range?.first ?? 0;
@@ -76,6 +83,8 @@ export function CodePanel() {
               key={index}
               data-line={line}
               data-selected={line >= first && line <= last}
+              data-problem={problems.some((p) => p.line === line) || undefined}
+              title={problems.find((p) => p.line === line)?.message}
               onClick={() => {
                 if (getSelection()?.isCollapsed !== false)
                   select(layerAt(line));

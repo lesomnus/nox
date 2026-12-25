@@ -40,7 +40,7 @@ const hex = ({
 export function ColorField({ layer, field }: FieldProps) {
   const { name, value } = field;
   const [open, setOpen] = useState(false);
-  const { draft, start, cancel, save } = useDraft(layer, name);
+  const { draft, start, scrub, cancel, save } = useDraft(layer, name);
   const cancelled = useRef(false);
   const id = useId();
   const property = name === "border" ? "border" : "background";
@@ -149,8 +149,7 @@ export function ColorField({ layer, field }: FieldProps) {
                 const color6 = hex(color);
                 picked.current =
                   property === "border" ? `1px solid ${color6}` : color6;
-                start(picked.current);
-                previewProps(layer.id, { [name]: picked.current });
+                scrub(picked.current, picked.current);
               }}
             />
           </div>

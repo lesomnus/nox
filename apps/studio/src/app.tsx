@@ -1,6 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { ResizeHandle } from "@lesomnus/nox";
 import { Canvas } from "./canvas/canvas";
+import { ProblemNotice } from "./canvas/problem-notice";
+import { dom } from "./canvas/dom";
+import { panBy } from "./canvas/view";
+import type { EditSession } from "./client";
 import { QuickInsert } from "./palette/quick-insert";
 import { panelsIn, type PanelSlot } from "./panels/registry";
 import { Slot } from "./panels/slot";
@@ -8,6 +12,7 @@ import { setPanel, useStudio } from "./state/store";
 import { HelpDialog } from "./toolbar/help-dialog";
 import { handleShortcut } from "./toolbar/shortcuts";
 import { ErrorNotice, StatusBar } from "./toolbar/status-bar";
+import { OpenDialog } from "./toolbar/open-dialog";
 import { Toolbar } from "./toolbar/toolbar";
 
 const limits: Record<PanelSlot, { min: number; max: number; size: number }> = {
@@ -34,7 +39,7 @@ function PanelHandle({ slot, label }: { slot: PanelSlot; label: string }) {
   );
 }
 
-export function Studio() {
+export function Studio({ edit }: { edit: EditSession }) {
   const panels = useStudio((s) => s.panels);
   const preview = useStudio((s) => s.mode === "preview");
   const bottom = panels.bottom.open && panelsIn("bottom").length > 0;
@@ -43,18 +48,33 @@ export function Studio() {
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
+  // The frame stays where it is when the panels make room for the app.
+  const left = useRef(0);
+  useLayoutEffect(() => {
+    const next = dom.viewport?.getBoundingClientRect().left ?? 0;
+    if (left.current !== next && left.current) panBy(left.current - next, 0);
+    left.current = next || 0.01;
+  }, [preview]);
   const line = "var(--ui-resize-handle-size)";
+  const columns = [
+    ...(preview ? [] : [`${panels.left.size}px`, line]),
+    "minmax(240px, 1fr)",
+    ...(preview ? [] : [line, `${panels.right.size}px`]),
+    ...(aside ? [line, `${panels.aside.size}px`] : []),
+  ];
   return (
     <div className="studio" data-mode={preview ? "preview" : "design"}>
       <Toolbar />
       <div
         className="workspace"
-        style={{
-          gridTemplateColumns: `${panels.left.size}px ${line} minmax(240px, 1fr) ${line} ${panels.right.size}px${aside ? ` ${line} ${panels.aside.size}px` : ""}`,
-        }}
+        style={{ gridTemplateColumns: columns.join(" ") }}
       >
-        <Slot slot="left" label="Layers and components" />
-        <PanelHandle slot="left" label="Resize left panel" />
+        {!preview && (
+          <>
+            <Slot slot="left" label="Layers and components" />
+            <PanelHandle slot="left" label="Resize left panel" />
+          </>
+        )}
         <main
           className="center"
           style={{
@@ -64,7 +84,8 @@ export function Studio() {
           }}
         >
           <div className="canvas-area">
-            <Canvas />
+            <Canvas edit={edit} />
+            <ProblemNotice />
             <ErrorNotice />
           </div>
           {bottom && (
@@ -74,8 +95,12 @@ export function Studio() {
             </>
           )}
         </main>
-        <PanelHandle slot="right" label="Resize right panel" />
-        <Slot slot="right" label="Properties" />
+        {!preview && (
+          <>
+            <PanelHandle slot="right" label="Resize right panel" />
+            <Slot slot="right" label="Properties" />
+          </>
+        )}
         {aside && (
           <>
             <PanelHandle slot="aside" label="Resize assistant panel" />
@@ -86,6 +111,7 @@ export function Studio() {
       <StatusBar />
       <HelpDialog />
       <QuickInsert />
+      <OpenDialog />
     </div>
   );
 }

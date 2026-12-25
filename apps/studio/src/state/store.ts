@@ -1,11 +1,19 @@
-import { useSyncExternalStore, type ComponentType } from "react";
+import { useSyncExternalStore } from "react";
 import {
   paletteItem,
-  type Command,
+  type EditCommand,
   type Layer,
   type Model,
 } from "../../../../tooling/catalog";
-import { clearPreview, previewProps } from "../canvas/preview";
+import { clearPreview } from "../canvas/preview";
+import { cancelGesture, gestureActive } from "../canvas/gesture";
+import type {
+  EditResult,
+  EditSession,
+  EditState,
+  NodeCommand,
+  RunningScreen,
+} from "../client";
 import type { PanelSlot } from "../panels/registry";
 import { load, save } from "./persist";
 import {
@@ -17,22 +25,15 @@ import {
   type StagedMove,
 } from "./tree";
 
-export type ScreenModule = { default: ComponentType; __nox: Model };
 export type Mode = "design" | "preview";
 export type View = { x: number; y: number; zoom: number };
 export type Rect = { x: number; y: number; width: number; height: number };
 export type Value = string | number | boolean;
-type History = { undo: boolean; redo: boolean; revision: string };
 export type Drag =
   /** A size, spacing or position drag of the selection. An empty label hides the pointer badge. */
-  | {
-      kind: "value";
-      label: string;
-      part?: string;
-      values: Record<string, Value>;
-    }
+  | { kind: "value"; label: string; part?: string }
   /** `parent` is set when the element would leave its container. */
-  | { kind: "move"; id: string; line?: Rect; to?: string; parent?: string }
+  | { kind: "move"; name: string; line?: Rect; parent?: string }
   /** `reason` tells why the container under the pointer refuses the element. */
   | {
       kind: "insert";
@@ -43,30 +44,31 @@ export type Drag =
     };
 export type PanelState = { size: number; open: boolean; tab: string };
 export type StudioState = {
-  Screen: ComponentType;
+  screen: RunningScreen;
+  /** The layers and the text of the version on the canvas, which can be a draft. */
   model: Model;
   source: string;
+  /** What the edit server knows about the file. It can be a step ahead of the canvas. */
+  edit: EditState;
   /** Empty when nothing is selected. */
   selected: string;
   /** Which rendered copy was picked when one element renders several times. */
   instance: number;
   hovered: string;
   mode: Mode;
+  /** Clicks reach the app while designing, for as long as Alt is held. */
+  passing: boolean;
   view: View;
   /** Set once the canvas has fitted or restored its view. */
   viewReady: boolean;
   frameWidth: number;
   panels: Record<PanelSlot, PanelState>;
-  dialog?: "help" | "insert";
+  dialog?: "help" | "insert" | "open";
   /** Layer whose text is being edited on the canvas. */
   editing?: string;
   drag?: Drag;
-  /** Property values being written, shown before the file is reloaded. */
-  pending?: { id: string; values: Record<string, Value> };
-  /** A sibling move shown on the canvas and in Layers before the file changes. */
+  /** A sibling move that the canvas does not show yet. */
   staged?: StagedMove;
-  sending: boolean;
-  history?: History;
   notice?: { tone: "error" | "info"; text: string };
 };
 
@@ -99,11 +101,22 @@ export const layersOf = (s: StudioState): Layer[] =>
 export const layerById = (s: StudioState, id: string): Layer | undefined =>
   layersOf(s).find((l) => l.id === id);
 export const activeLayer = (s: StudioState) => layerById(s, s.selected);
-export const isBusy = (s: StudioState) => s.sending || !!s.staged;
-const current = (s: StudioState) =>
-  s.sending || s.history?.revision === s.model.revision ? s.history : undefined;
-export const canUndo = (s: StudioState) => !!current(s)?.undo;
-export const canRedo = (s: StudioState) => !!current(s)?.redo;
+export const isBusy = (s: StudioState) =>
+  s.edit.busy || s.edit.overlay.length > 0;
+export const canUndo = (s: StudioState) => s.edit.canUndo;
+export const canRedo = (s: StudioState) => s.edit.canRedo;
+/** The path of the screen in the workspace without its directories. */
+export const nameOf = (file: string) => file.split("/").at(-1)!;
+
+/** Values of a layer that are being changed and that `model` does not have yet. */
+export function pendingValues(overlay: readonly NodeCommand[], id: string) {
+  const values: Record<string, Value | undefined> = {};
+  for (const command of overlay)
+    if (command.id !== id) continue;
+    else if (command.type === "set") values[command.name] = command.value;
+    else if (command.type === "unset") values[command.name] = undefined;
+  return values;
+}
 
 type SavedScreen = {
   view: View;
@@ -146,15 +159,87 @@ function restorePanels(): StudioState["panels"] {
   };
 }
 
-// Revisions produced by our own property edits. IDs are stable between them,
-// so an edit that started on one of these can continue from the last.
-let own: string[] = [];
-const waiting = new Map<string, () => void>();
+let session: EditSession;
+/** For what the state does not have, such as who else is connected. */
+export const getSession = () => session;
 // Counts selections made by hand, which win over the one an edit suggests.
 let picks = 0;
+// The selected layer with the version its ID belongs to. IDs are positions in one version, and
+// the canvas moves through many of them.
+let anchor = { id: "", revision: "" };
 
-/** Show a screen delivered by Vite, on load and after each file change. */
-export function showScreen({ default: Screen, __nox: model }: ScreenModule) {
+const staging = (
+  { overlay }: EditState,
+  { layers }: Model,
+): StagedMove | undefined => {
+  const [move] = overlay
+    .flatMap((c) => (c.type === "move" && c.id !== c.to ? [c] : []))
+    .slice(-1);
+  if (!move) return;
+  if (indexOf(layers, move.id) < 0 || indexOf(layers, move.to) < 0) return;
+  return stageMove(layers, move.id, move.to);
+};
+
+/** Follow the edit server. Call it before the first `showScreen`. */
+export function connect(edit: EditSession) {
+  session = edit;
+  const { client } = edit;
+  edit.subscribe(() => {
+    if (!state) return;
+    const { conflict, error } = edit.getState();
+    // The person holds the pointer, so tell them why the drag stops, not that a save failed.
+    if ((conflict || error) && gestureActive()) {
+      cancelGesture();
+      edit.dismiss();
+      if (error) notify(error.message);
+      else notify("The file changed during the drag, so it was cancelled.");
+    }
+    const next = edit.getState();
+    setState({ edit: next, staged: staging(next, state.model) });
+  });
+  client.listen((message) => {
+    if (!state || message.type !== "event") return;
+    if (message.event !== "document.changed") return;
+    const { document, origin } = message.data;
+    if (document.id !== edit.document) return;
+    if ("session" in origin && origin.session === client.session) return;
+    cancelGesture();
+    clearPreview();
+    const file = nameOf(document.path);
+    const who =
+      "session" in origin && client.state?.sessions[origin.session]?.label;
+    setState({
+      editing: undefined,
+      notice: {
+        tone: "info",
+        text: who
+          ? `${who} changed ${file}. Showing the latest version.`
+          : `${file} changed on disk. Showing the latest version.`,
+      },
+    });
+  });
+}
+
+/** What the selected layer is called in the version on the canvas. */
+function selectedIn(model: Model) {
+  const { id, revision } = anchor;
+  if (revision === model.revision) return id;
+  if (session.connects(revision, model.revision))
+    return session.resolve(id, revision, model.revision) ?? "";
+  const before = state.model.revision;
+  if (session.connects(before, model.revision))
+    return session.resolve(state.selected, before, model.revision) ?? "";
+  // The canvas can be faster than the answer to an edit. A drag only reorders.
+  const index = state.staged ? indexOf(state.staged.next, state.selected) : -1;
+  if (index >= 0 && model.layers.length === state.staged!.next.length)
+    return model.layers[index].id;
+  return followLayer(state.model.layers, model.layers, state.selected);
+}
+
+/** Show a version of the screen that is about to be, or already is, on the canvas. */
+export function showScreen(screen: RunningScreen) {
+  const { model, source } = screen;
+  const edit = session.getState();
   if (!state) {
     const saved = load<SavedScreen>("screen:" + model.file);
     const selected = model.layers.find(
@@ -162,52 +247,43 @@ export function showScreen({ default: Screen, __nox: model }: ScreenModule) {
     );
     const { x, y, zoom } = saved.view ?? {};
     const restored = [x, y, zoom].every(Number.isFinite) && !!zoom;
+    anchor = { id: selected?.id ?? "", revision: model.revision };
     state = {
-      Screen,
+      screen,
       model,
-      source: "",
-      selected: selected?.id ?? "",
+      source,
+      edit,
+      selected: anchor.id,
       instance: 0,
       hovered: "",
       mode: "design",
+      passing: false,
       view: restored ? saved.view! : { x: 0, y: 0, zoom: 1 },
       viewReady: restored,
       frameWidth: number(saved.frameWidth, 480),
       panels: restorePanels(),
-      sending: false,
     };
-    own = [model.revision];
     return;
   }
-  const { staged, selected } = state;
-  const external = !state.sending && !own.includes(model.revision);
-  const index = staged ? indexOf(staged.next, selected) : -1;
-  const next =
-    staged && index >= 0 && model.layers.length === staged.next.length
-      ? model.layers[index].id
-      : followLayer(state.model.layers, model.layers, selected);
-  if (external) own = [model.revision];
+  const selected = selectedIn(model);
+  // Follow from here if the way from the original anchor is not known.
+  if (!session.connects(anchor.revision, model.revision))
+    anchor = { id: selected, revision: model.revision };
+  const same = model.revision === state.model.revision;
   setState({
-    Screen,
+    screen,
     model,
-    // Never replay a staged move on a fresh module.
-    staged: undefined,
-    selected: next,
-    hovered: "",
-    editing: external ? undefined : state.editing,
-    ...(external && {
-      notice: {
-        tone: "info",
-        text: `${model.file} changed on disk. Showing the latest version.`,
-      },
-    }),
+    source,
+    edit,
+    staged: staging(edit, model),
+    selected,
+    hovered: same ? state.hovered : "",
   });
-  waiting.get(model.revision)?.();
 }
-export const showSource = (source: string) => setState({ source });
 
 export const select = (selected: string, instance = 0) => {
   picks++;
+  anchor = { id: selected, revision: state.model.revision };
   if (selected !== state.selected || instance !== state.instance)
     setState({ selected, instance, editing: undefined });
 };
@@ -215,7 +291,8 @@ export const hover = (hovered: string) => {
   if (hovered !== state.hovered) setState({ hovered });
 };
 export const setMode = (mode: Mode) => {
-  if (mode !== state.mode) setState({ mode, hovered: "", editing: undefined });
+  if (mode !== state.mode)
+    setState({ mode, hovered: "", editing: undefined, passing: false });
 };
 export const setPanel = (slot: PanelSlot, patch: Partial<PanelState>) =>
   setState({
@@ -224,113 +301,68 @@ export const setPanel = (slot: PanelSlot, patch: Partial<PanelState>) =>
 export const notify = (text: string, tone: "error" | "info" = "info") =>
   setState({ notice: { tone, text } });
 
-type WithoutRevision<T> = T extends unknown ? Omit<T, "revision"> : never;
-type Edit = WithoutRevision<Command>;
-/** `nodes` maps the layers of the old revision to those of the new one. */
-type Saved = History & { nodes?: { from: string; to: string | null }[] };
-async function post(edit: Edit, revision: string): Promise<Saved> {
-  const response = await fetch("/__nox/edit", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...edit, revision }),
-  });
-  if (!response.ok) throw new Error((await response.text()) || "Edit failed");
-  return response.json();
-}
-// The dev server's file watcher ignores a change that follows another within
-// 50 ms, which would leave the canvas on the earlier one.
-const writeInterval = 100;
-let lastWrite = 0;
-async function settle() {
-  const wait = lastWrite + writeInterval - performance.now();
-  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-}
-/** Resolve when Vite has delivered the revision to the canvas. */
-function arrival(revision: string) {
-  if (state.model.revision === revision) return Promise.resolve();
-  return new Promise<void>((resolve) => {
-    const done = () => {
-      clearTimeout(timer);
-      waiting.delete(revision);
-      resolve();
-    };
-    const timer = window.setTimeout(done, 2000);
-    waiting.set(revision, done);
-  });
-}
-
-// Edits run one at a time, each based on the revision the previous one wrote.
-let queue: Promise<unknown> = Promise.resolve();
 /** What to select afterwards. The selection follows its element otherwise. */
 type Follow = "new" | "parent" | undefined;
-function run(
-  plan: () => Edit | undefined,
-  { revision, follow }: { revision?: string; follow?: Follow } = {},
-): Promise<boolean> {
-  const task = async () => {
-    const edit = plan();
-    if (!edit) {
-      clearPreview();
-      return false;
-    }
-    const base = revision ?? state.model.revision;
-    const { notice, selected } = state;
-    const { layers } = state.model;
-    setState({
-      sending: true,
-      notice: notice?.tone === "error" ? undefined : notice,
-    });
-    try {
-      await settle();
-      const started = picks;
-      const { nodes, ...history } = await post(
-        edit,
-        own.includes(base) ? own.at(-1)! : base,
-      );
-      lastWrite = performance.now();
-      const at = history.revision;
-      const stable =
-        edit.type === "set" || edit.type === "unset" || edit.type === "batch";
-      own = stable ? [...own, at] : [at];
-      setState({ history });
-      await arrival(at);
-      if (state.model.revision !== at)
-        notify(
-          "Saved, but the canvas did not refresh. Reload the page to see it.",
-          "error",
-        );
-      else if (started === picks && (follow || nodes)) {
-        const moved = (id = "") =>
-          nodes
-            ? (nodes.find((n) => n.from === id)?.to ?? "")
-            : followLayer(layers, state.model.layers, id);
-        const next =
-          follow === "new"
-            ? newLayer(layers, state.model.layers, nodes)
-            : follow === "parent"
-              ? moved(parentOf(layers, selected)?.id)
-              : moved(selected);
-        if (next !== state.selected) setState({ selected: next, instance: 0 });
-      }
-      return true;
-    } catch (e) {
-      const text = e instanceof Error ? e.message : "Edit failed";
-      setState({ notice: { tone: "error", text }, drag: undefined });
-      return false;
-    } finally {
-      clearPreview();
-      setState({ sending: false, staged: undefined, pending: undefined });
-    }
-  };
-  const result = queue.then(task);
-  queue = result;
-  return result;
+type RunOptions = {
+  /** The version the IDs belong to. */
+  at?: string;
+  follow?: Follow;
+  summary?: string;
+};
+
+/** Wait for an edit and keep the selection. The edit server explains a refusal in `state.edit`. */
+async function finish(
+  saving: Promise<EditResult>,
+  before: { layers: Layer[]; at: string },
+  follow?: Follow,
+) {
+  const started = picks;
+  const { selected } = state;
+  const { notice } = state;
+  if (notice?.tone === "error") setState({ notice: undefined });
+  try {
+    const { revision, nodes } = await saving;
+    if (started !== picks || !follow) return true;
+    const after = session.modelOf(revision);
+    if (follow === "parent")
+      anchor = {
+        id: parentOf(before.layers, selected)?.id ?? "",
+        revision: before.at,
+      };
+    else if (after)
+      anchor = { id: newLayer(before.layers, after.layers, nodes), revision };
+    setState({ selected: selectedIn(state.model), instance: 0 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Edits run one at a time. Each may use the IDs of the version it was made for.
+function run(command: EditCommand | EditCommand[], options: RunOptions = {}) {
+  const { at = state.model.revision, follow, summary } = options;
+  const { layers } = session.modelOf(at) ?? state.model;
+  return finish(
+    session.apply(command, { at, summary }),
+    { layers, at },
+    follow,
+  );
 }
 
 export const undo = () =>
-  run(() => (canUndo(state) ? { type: "undo" } : undefined));
+  canUndo(state) ? finish(session.undo(), here()) : undefined;
 export const redo = () =>
-  run(() => (canRedo(state) ? { type: "redo" } : undefined));
+  canRedo(state) ? finish(session.redo(), here()) : undefined;
+const here = () => ({ layers: state.model.layers, at: state.model.revision });
+export const dismiss = () => {
+  session.dismiss();
+  setState({ notice: undefined });
+};
+
+const command = (id: string, name: string, value: Value | undefined) =>
+  value === undefined
+    ? ({ type: "unset", id, name } as const)
+    : ({ type: "set", id, name, value } as const);
 
 /**
  * Write properties of one element as a single undo step. An undefined value
@@ -339,47 +371,94 @@ export const redo = () =>
 export function setProps(
   id: string,
   values: Record<string, Value | undefined>,
-  revision = state.model.revision,
+  at = state.model.revision,
 ) {
-  const layer = layerById(state, id);
-  const changed = Object.entries(values).filter(([name, value]) => {
+  const { layers } = session.modelOf(at) ?? state.model;
+  const layer = layers.find((l) => l.id === id);
+  const pending =
+    at === state.model.revision ? pendingValues(state.edit.overlay, id) : {};
+  const commands = Object.entries(values).flatMap(([name, value]) => {
     const field = layer?.fields.find((f) => f.name === name);
-    return field && !field.locked && field.value !== value;
+    const before = name in pending ? pending[name] : field?.value;
+    return field && !field.locked && before !== value
+      ? [command(id, name, value)]
+      : [];
   });
-  // Keep the result on screen while the file is written and reloaded.
-  if (changed.length) {
-    const values = Object.fromEntries(
-      changed.filter((v): v is [string, Value] => v[1] !== undefined),
-    );
-    previewProps(id, values);
-    setState({ pending: { id, values } });
-  }
-  const commands = changed.map(([name, value]) =>
-    value === undefined
-      ? ({ type: "unset", id, name } as const)
-      : ({ type: "set", id, name, value } as const),
-  );
-  return run(
-    () => (commands.length > 1 ? { type: "batch", commands } : commands[0]),
-    { revision },
-  );
+  clearPreview();
+  return commands.length ? run(commands, { at }) : Promise.resolve(true);
 }
+
+let returning: Promise<void> | undefined;
+/** Ends when the canvas no longer shows a drag that was cancelled, or undefined if it does not. */
+export const cancelling = () => returning;
+function abandon(gesture: { cancel(): Promise<void> }) {
+  const mine = gesture.cancel().then(async () => {
+    const shown = () => state.model.revision === state.edit.savedRevision;
+    // The screen may never get there, for example if it throws now.
+    for (let i = 0; i < 50 && !shown(); i++)
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    if (returning === mine) returning = undefined;
+  });
+  returning = mine;
+}
+
+export type PropsDrag = {
+  /** Show these values, which replace the earlier ones of this drag. */
+  update(values: Record<string, Value>): void;
+  commit(): Promise<boolean>;
+  cancel(): void;
+};
+/** Change properties of one element many times and save once. */
+export function dragProps(id: string, summary?: string): PropsDrag {
+  const before = here();
+  const gesture = session.gesture({ at: before.at, summary });
+  return {
+    update: (values) =>
+      gesture.update(
+        Object.entries(values).map(([name, value]) => command(id, name, value)),
+      ),
+    commit: () => finish(gesture.commit(), before),
+    cancel: () => abandon(gesture),
+  };
+}
+
+/** Try places among the siblings of a layer and save the last one. */
+export function dragMove(id: string) {
+  const before = here();
+  const gesture = session.gesture({ at: before.at });
+  return {
+    update: (to: string) => gesture.update({ type: "move", id, to }),
+    commit: () => finish(gesture.commit(), before),
+    cancel: () => abandon(gesture),
+  };
+}
+/** What a layer of an earlier version is called on the canvas. */
+export function current(id: string, revision: string) {
+  if (revision === state.model.revision) return id;
+  if (session.connects(revision, state.model.revision))
+    return session.resolve(id, revision, state.model.revision) ?? "";
+  // See `selectedIn`. Whoever is dragged is selected.
+  return state.selected;
+}
+/** The way back from the canvas to an earlier version. */
+export const original = (id: string, revision: string) =>
+  session.resolve(id, state.model.revision, revision) ?? id;
 
 /** Move a layer to the position of a sibling. */
 export function move(id: string, to: string) {
-  if (isBusy(state) || id === to) return;
-  setState({ staged: stageMove(state.model.layers, id, to) });
-  return run(() => ({ type: "move", id, to }));
+  if (id !== to) return run({ type: "move", id, to });
 }
 /** Move a layer into a container. `index` counts its JSX elements. */
-export function reparent(id: string, parent: string, index?: number) {
-  if (isBusy(state)) return;
-  return run(() => ({ type: "reparent", id, parent, index }));
-}
+export const reparent = (
+  id: string,
+  parent: string,
+  index?: number,
+  at?: string,
+) => run({ type: "reparent", id, parent, index }, { at });
 
 /** Add a palette item to a container and select it. */
 export const insert = (parent: string, name: string, index?: number) =>
-  run(() => ({ type: "insert", id: parent, name, index }), { follow: "new" });
+  run({ type: "insert", id: parent, name, index }, { follow: "new" });
 
 /** Whether an element can be removed or moved without changing other code. */
 export const isLoose = (layer: Layer | undefined) => layer?.index !== undefined;
@@ -391,11 +470,33 @@ export function restructure(type: "remove" | "duplicate", id: string) {
     );
     return;
   }
-  return run(() => ({ type, id }), {
-    follow: type === "remove" ? "parent" : "new",
-  });
+  return run(
+    { type, id },
+    {
+      follow: type === "remove" ? "parent" : "new",
+    },
+  );
 }
 /** Put a new container around a layer. */
 export const wrapIn = (id: string, name: string) =>
-  run(() => ({ type: "wrap", id, name }), { follow: "new" });
+  run({ type: "wrap", id, name }, { follow: "new" });
 export const labelOfItem = (name: string) => paletteItem(name)?.label ?? name;
+/** Render the version on the canvas once more, for example after a click made it throw. */
+export const retry = () => setState({ screen: { ...state.screen } });
+
+type Recent = { files: string[] };
+export const recentFiles = () => load<Recent>("recent").files ?? [];
+/** Open another TSX file of the workspace. The dev server reloads every Studio page then. */
+export async function openScreen(path: string) {
+  const response = await fetch("/__nox/screens", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path }),
+  });
+  if (!response.ok) throw new Error(await response.text());
+  const { current }: { current: string } = await response.json();
+  const before = [state.model.file, ...recentFiles()];
+  const files = [...new Set([current, ...before])];
+  save("recent", { files: files.slice(0, 8) });
+  return current;
+}

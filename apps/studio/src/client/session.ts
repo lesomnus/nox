@@ -2,12 +2,14 @@ import type { Layer, Model } from "../../../../tooling/catalog";
 import type { ClientMessage, StudioClient } from "./client";
 import { Links } from "./links";
 import {
+  operations,
   StudioError,
   type Diagnostic,
   type DraftFile,
   type EditCommand,
   type Lease,
   type LeaseGrant,
+  type NodeCommand,
   type NodeRemap,
   type Stage,
   type Task,
@@ -35,6 +37,8 @@ export type EditState = {
   model: Model;
   /** The revision of `model`. */
   revision: string;
+  /** The text of the working document, which has syntax errors while `broken`. */
+  source: string;
   /** The revision on disk. It differs from `revision` during a gesture or another task. */
   savedRevision: string;
   /** The working document has syntax errors. `model` is the last one without. */
@@ -56,15 +60,15 @@ export type EditState = {
    * Edits the rendered screen does not show yet, with the node IDs of the rendered revision.
    * Draw them on top of it. See `applyOverlay`.
    */
-  overlay: EditCommand[];
+  overlay: NodeCommand[];
 };
 
 /** A drag or a scrub: many positions, one step in the history. */
 export type Gesture = {
   /**
-   * Shows a new position. Node IDs are always those from the start of the gesture. A `set`
-   * replaces an earlier one of the same property, and a `move` or `insert` replaces an earlier
-   * `move` or `insert`. Values that arrive faster than the server answers are skipped.
+   * Shows a new position. Node IDs are always those from the start of the gesture. A `set` or
+   * `unset` replaces an earlier one of the same property, and any other command replaces those of
+   * earlier calls. Values that arrive faster than the server answers are skipped.
    */
   update(command: EditCommand | EditCommand[]): void;
   /** Saves the last position. */
@@ -75,7 +79,7 @@ export type Gesture = {
 
 type Pending = {
   base: string;
-  commands: EditCommand[];
+  commands: NodeCommand[];
   /** The revision that contains the commands, and the event that announced it, once known. */
   result?: string;
   seq?: number;
@@ -96,15 +100,43 @@ const conflict = () =>
     "Source changed. Review the latest version before editing.",
   );
 
+/** The single commands, with those of batches in their place. */
+const flatten = (command: EditCommand | EditCommand[]): NodeCommand[] =>
+  [command]
+    .flat()
+    .flatMap((c) => (c.type === "batch" ? flatten(c.commands) : [c]));
+const isProperty = (
+  command: NodeCommand,
+): command is Extract<NodeCommand, { type: "set" | "unset" }> =>
+  command.type === "set" || command.type === "unset";
+
+/** The nodes with the same parent, in order. Layers are listed depth first. */
+function siblings(layers: Layer[], id: string) {
+  const index = layers.findIndex((l) => l.id === id);
+  const { depth } = layers[index] ?? { depth: 0 };
+  let first = index;
+  while (first > 0 && layers[first - 1].depth >= depth) first--;
+  const ids: string[] = [];
+  for (let i = first; layers[i]?.depth >= depth; i++)
+    if (layers[i].depth === depth) ids.push(layers[i].id);
+  return ids;
+}
+
 const translated = (
-  command: EditCommand,
+  command: NodeCommand,
   to: (id: string) => string | null,
-): EditCommand | null => {
+): NodeCommand | null => {
   const id = to(command.id);
   if (id === null) return null;
-  if (command.type !== "move") return { ...command, id };
-  const target = to(command.to);
-  return target === null ? null : { ...command, id, to: target };
+  if (command.type === "move") {
+    const target = to(command.to);
+    return target === null ? null : { ...command, id, to: target };
+  }
+  if (command.type === "reparent") {
+    const parent = to(command.parent);
+    return parent === null ? null : { ...command, id, parent };
+  }
+  return { ...command, id };
 };
 
 /** Edits one document the way a user interface does. */
@@ -114,6 +146,8 @@ export class EditSession {
   private queue: Promise<unknown> = Promise.resolve();
   private waiting = 0;
   private links = new Links();
+  /** Revisions this client went back from: positions of a drag, and edits it has undone. */
+  private left = new Set<string>();
   private models = new Map<string, Shown>();
   private fetching = false;
   private pending: Pending[] = [];
@@ -169,8 +203,39 @@ export class EditSession {
     return this.apply({ type: "set", id, name, value }, options);
   }
 
-  insert(id: string, name: string, options?: EditOptions) {
-    return this.apply({ type: "insert", id, name }, options);
+  /** Returns a property to its default. */
+  unset(id: string, name: string, options?: EditOptions) {
+    return this.apply({ type: "unset", id, name }, options);
+  }
+
+  /** `index` counts the JSX elements directly inside the container. Default: at the end. */
+  insert(
+    id: string,
+    name: string,
+    { index, ...options }: EditOptions & { index?: number } = {},
+  ) {
+    return this.apply({ type: "insert", id, name, index }, options);
+  }
+
+  reparent(
+    id: string,
+    parent: string,
+    { index, ...options }: EditOptions & { index?: number } = {},
+  ) {
+    return this.apply({ type: "reparent", id, parent, index }, options);
+  }
+
+  /** Puts a new container around a node. */
+  wrap(id: string, name: string, options?: EditOptions) {
+    return this.apply({ type: "wrap", id, name }, options);
+  }
+
+  duplicate(id: string, options?: EditOptions) {
+    return this.apply({ type: "duplicate", id }, options);
+  }
+
+  remove(id: string, options?: EditOptions) {
+    return this.apply({ type: "remove", id }, options);
   }
 
   move(id: string, to: string, options?: EditOptions) {
@@ -191,7 +256,7 @@ export class EditSession {
   gesture({ at, summary }: EditOptions = {}): Gesture {
     const base = at ?? this.state.revision;
     const pending: Pending = { base, commands: [] };
-    const commands = new Map<string, EditCommand>();
+    let commands = new Map<string, NodeCommand>();
     let dirty = false;
     let ending: "commit" | "cancel" | undefined;
     let wake = () => {};
@@ -199,13 +264,15 @@ export class EditSession {
 
     const update: Gesture["update"] = (command) => {
       if (ending) return;
-      for (const next of [command].flat()) {
-        const set = next.type === "set";
-        const key = set ? `${next.id} ${next.name}` : "structure";
+      const given = flatten(command);
+      if (!given.every(isProperty))
+        commands = new Map([...commands].filter(([, c]) => isProperty(c)));
+      given.forEach((next, index) => {
+        const key = isProperty(next) ? `${next.id} ${next.name}` : `#${index}`;
         // The latest command goes last, also when it replaces one.
         commands.delete(key);
         commands.set(key, next);
-      }
+      });
       dirty = true;
       pending.commands = [...commands.values()];
       pending.result = undefined;
@@ -269,9 +336,23 @@ export class EditSession {
     return this.travel("history.redo");
   }
 
-  /** What a node of one revision is called in another, or null if that is unknown. */
+  /**
+   * What a node of one revision is called in another, or null if it is gone or that is unknown.
+   * See `connects`.
+   */
   resolve(id: string, from: string, to = this.state.revision) {
-    return this.links.path(from, to)?.(id) ?? null;
+    return this.links.between(from, to)?.(id) ?? null;
+  }
+
+  /** Whether edits of this client lead from one revision to the other, in either direction. */
+  connects(from: string, to = this.state.revision) {
+    return this.links.between(from, to) !== undefined;
+  }
+
+  /** The layers of a recent revision without syntax errors. */
+  modelOf(revision: string) {
+    const known = this.models.get(revision);
+    return known?.diagnostics.length ? undefined : known?.model;
   }
 
   layer(id: string): Layer | undefined {
@@ -382,7 +463,7 @@ export class EditSession {
     summary?: string;
     next(
       failed: () => StudioError | undefined,
-    ): Promise<EditCommand[] | "commit" | "cancel">;
+    ): Promise<NodeCommand[] | "commit" | "cancel">;
   }): Promise<EditResult> {
     const { client, document } = this;
     const { pending } = gesture;
@@ -414,7 +495,7 @@ export class EditSession {
         if (!task) {
           const leases = await this.acquire();
           const saved = client.state!.documents[document].revision;
-          if (saved !== base && !this.links.path(base, saved)) {
+          if (!this.way(base, saved)) {
             const shown = this.models.get(saved);
             throw shown?.diagnostics.length
               ? new StudioError(
@@ -426,7 +507,7 @@ export class EditSession {
           const begun = await client.call("task.begin", {
             summary: gesture.summary ?? summarize(next),
             targets: [{ document }],
-            operations: ["set", "insert", "move"],
+            operations,
             leases,
           });
           await client.reached(begun.seq);
@@ -434,7 +515,7 @@ export class EditSession {
           epoch = client.state?.epoch;
           base = saved;
         }
-        const names = this.links.path(pending.base, base)!;
+        const names = this.way(pending.base, base)!;
         const edits = next.map((command) => {
           const edit = translated(command, names);
           if (!edit)
@@ -452,6 +533,7 @@ export class EditSession {
         file = applied.files[0];
         this.remember({ ...file, diagnostics: [] });
         this.links.add(base, file.revision, file.nodes);
+        this.leave(file.revision);
         // A newer position may be waiting already.
         if (pending.commands === next) {
           pending.result = file.revision;
@@ -467,6 +549,7 @@ export class EditSession {
       });
       const { step } = shown;
       const done = await client.call("task.commit", { task: task.id, step });
+      this.left.delete(file.revision);
       await client.reached(done.seq);
       return { revision: file.revision, nodes: file.nodes };
     } catch (e) {
@@ -495,6 +578,7 @@ export class EditSession {
       const { client, document } = this;
       const step = async (documents: string[]) =>
         client.call(op, { document, leases: await this.acquire(documents) });
+      const before = client.state!.documents[document]?.revision;
       const done = await step([document]).catch((e) => {
         // The step also changed other files.
         const { documents } = e instanceof StudioError ? e.details : {};
@@ -502,12 +586,28 @@ export class EditSession {
         return step([...new Set([document, ...documents])]);
       });
       await client.reached(done.seq);
+      const { revision } = client.state!.documents[document];
+      if (before) this.leave(before);
+      this.left.delete(revision);
       this.sync();
-      return {
-        revision: client.state!.documents[document].revision,
-        nodes: [],
-      };
+      return { revision, nodes: [] };
     });
+  }
+
+  private leave(revision: string) {
+    this.left.add(revision);
+    if (this.left.size > 200)
+      this.left.delete(this.left.values().next().value!);
+  }
+
+  /**
+   * What the nodes an edit was made for are called in another revision. The way back is only open
+   * from revisions this client left. If somebody else restores an old version, that is a change.
+   */
+  private way(from: string, to: string) {
+    return this.left.has(from)
+      ? this.links.between(from, to)
+      : this.links.path(from, to);
   }
 
   private async acquire(documents = [this.document]) {
@@ -640,15 +740,54 @@ export class EditSession {
   private overlay(revision: string) {
     const shown = this.rendered ?? revision;
     return this.pending.flatMap(({ base, commands }) => {
-      const names = this.links.path(base, shown);
       // An unknown revision may contain the edit already, because the screen can be faster than
       // the answer. Moving a node twice would be wrong, while setting a value twice is not.
+      const names =
+        this.way(base, shown) ??
+        (commands.every(isProperty) ? this.toDraft(base, shown) : undefined);
       if (!names) return [];
       return commands
-        .filter((c) => c.type === "set" || shown === base)
-        .map((c) => translated(c, names))
+        .map((c) =>
+          isProperty(c) || shown === base
+            ? translated(c, names)
+            : this.moveOn(commands, base, shown, names),
+        )
         .filter((c) => c !== null);
     });
+  }
+
+  /** The move that leads from an earlier position of a drag to the latest one. */
+  private moveOn(
+    commands: NodeCommand[],
+    base: string,
+    shown: string,
+    names: (id: string) => string | null,
+  ): NodeCommand | null {
+    const [move] = commands;
+    const before = this.modelOf(base)?.layers;
+    const now = this.modelOf(shown)?.layers;
+    const id = names(move.id);
+    if (commands.length > 1 || move.type !== "move" || !before || !now || !id)
+      return null;
+    // The node takes the place of its target, and the others keep their order.
+    const place = siblings(before, move.to).indexOf(move.to);
+    const to = siblings(now, id)[place];
+    return to && to !== id ? { type: "move", id, to } : null;
+  }
+
+  /** Like `way`, to a draft of this session whose edit the server has not answered yet. */
+  private toDraft(base: string, revision: string) {
+    const { client, document } = this;
+    const saved = client.state!.documents[document]?.revision;
+    const drafted = client.state!.tasks.some(
+      (t) =>
+        isActive(t) &&
+        t.actor === client.session &&
+        t.drafts.some(
+          (d) => d.document === document && d.revision === revision,
+        ),
+    );
+    return drafted && saved ? this.way(base, saved) : undefined;
   }
 
   private derive(shown: Shown): EditState {
@@ -668,6 +807,7 @@ export class EditSession {
       connected: client.status === "ready",
       model: shown.model,
       revision: shown.revision,
+      source: current?.source ?? this.state?.source ?? "",
       savedRevision:
         server.documents[document]?.revision ?? this.state.savedRevision,
       broken: syntax.length > 0,
@@ -704,14 +844,22 @@ export class EditSession {
   }
 }
 
-function summarize(commands: EditCommand[]) {
+function summarize(commands: NodeCommand[]) {
   const [first] = commands;
   if (commands.length > 1) return `Change ${commands.length} things`;
   switch (first?.type) {
     case "set":
       return `Set ${first.name}`;
+    case "unset":
+      return `Reset ${first.name}`;
     case "insert":
       return `Insert ${first.name}`;
+    case "wrap":
+      return `Wrap in ${first.name}`;
+    case "duplicate":
+      return "Duplicate a layer";
+    case "remove":
+      return "Remove a layer";
     default:
       return "Move a layer";
   }

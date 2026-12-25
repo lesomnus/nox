@@ -1,45 +1,54 @@
 import {
   Component,
   useLayoutEffect,
+  useRef,
   useSyncExternalStore,
-  type ComponentType,
-  type ReactNode,
   type RefObject,
 } from "react";
-import type { Model } from "../../../../tooling/catalog";
-import { applyOverlay } from "./overlay";
+import { applyOverlay, type StyleOf } from "./overlay";
+import { evaluated, type RunningScreen } from "./screen";
 import type { EditSession } from "./session";
-
-export type ScreenModule = { default: ComponentType; __nox: Model };
 
 export const useEditState = (edit: EditSession) =>
   useSyncExternalStore(edit.subscribe, edit.getState);
 
-/** Draws edits the screen does not show yet. `root` contains the `ScreenBoundary`. */
+/**
+ * Draws edits the screen does not show yet. `root` contains the `ScreenBoundary`. Call the result
+ * as the `leave` of `followScreen`.
+ */
 export function useOverlay(
   edit: EditSession,
   root: RefObject<HTMLElement | null>,
-  screen: ScreenModule,
+  screen: RunningScreen,
+  styleOf?: StyleOf,
 ) {
   const { overlay } = useEditState(edit);
-  useLayoutEffect(
-    () => (root.current ? applyOverlay(root.current, overlay) : undefined),
-    [overlay, root, screen],
-  );
+  const clear = useRef(() => {});
+  useLayoutEffect(() => {
+    if (!root.current) return;
+    clear.current = applyOverlay(root.current, overlay, styleOf);
+    return () => clear.current();
+  }, [overlay, root, screen, styleOf]);
+  return clear;
 }
 
 type Props = {
   edit: EditSession;
-  screen: ScreenModule;
+  screen: RunningScreen;
+  /** The element around this one, which contains nothing else. */
+  root: RefObject<HTMLElement | null>;
   /** Called with the version that is on the screen, which is not `screen` if that throws. */
-  onShow?: (screen: ScreenModule) => void;
+  onShow?: (screen: RunningScreen) => void;
 };
-type State = { screen: ScreenModule; failed: boolean };
+type State = { screen: RunningScreen; failed: boolean };
 
-/** Renders the screen. If a new version throws, the last good one stays and the error is reported. */
+/**
+ * Renders the screen. If a version throws, what the last good one looked like stays, and the error
+ * is reported. A new `screen` object tries again.
+ */
 export class ScreenBoundary extends Component<Props, State> {
   state: State = { screen: this.props.screen, failed: false };
-  private good: ScreenModule | undefined;
+  private last: string | undefined;
 
   static getDerivedStateFromProps({ screen }: Props, state: State) {
     return screen === state.screen ? null : { screen, failed: false };
@@ -59,38 +68,29 @@ export class ScreenBoundary extends Component<Props, State> {
 
   componentDidCatch(error: unknown) {
     const { edit, screen } = this.props;
-    // It may also throw later, for example after a click. Then nothing good is left of it.
-    if (this.good === screen) this.good = undefined;
-    edit.renderFailed(screen.__nox.revision, error);
+    // React may try a version before `screen` names it.
+    const { revision } = evaluated()?.model ?? screen.model;
+    edit.renderFailed(revision, error);
   }
 
   render() {
-    const Screen = this.props.screen.default;
+    const Screen = this.props.screen.component;
     if (!this.state.failed) return <Screen />;
-    const { good } = this;
-    if (!good || good === this.props.screen) return null;
+    // React has replaced the old component already, but not yet what it drew.
+    this.last ??= this.props.root.current?.innerHTML ?? "";
     return (
-      <Silent>
-        <good.default />
-      </Silent>
+      <div
+        style={{ display: "contents" }}
+        dangerouslySetInnerHTML={{ __html: this.last }}
+      />
     );
   }
 
   private settled() {
     const { edit, screen, onShow } = this.props;
     if (this.state.failed) return;
-    this.good = screen;
-    edit.renderSucceeded(screen.__nox.revision);
+    this.last = undefined;
+    edit.renderSucceeded(screen.model.revision);
     onShow?.(screen);
-  }
-}
-
-class Silent extends Component<{ children: ReactNode }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  render() {
-    return this.state.failed ? null : this.props.children;
   }
 }

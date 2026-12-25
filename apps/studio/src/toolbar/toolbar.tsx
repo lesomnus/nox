@@ -79,13 +79,14 @@ export function Toolbar() {
   const { theme, setPreference } = useTheme();
   const assistants = panelsIn("aside");
   const design = mode === "design";
+  const passing = useStudio((s) => s.passing);
   return (
     <PageToolbar
       className="studio-top"
       role="toolbar"
       aria-label="Studio"
       center={
-        <div className="studio-mode">
+        <div className="studio-mode" data-passing={passing || undefined}>
           <SegmentedControl
             label="Editor mode"
             size="compact"

@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { defaultClientConditions, defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
 import { noxStudio } from "./vite";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -28,6 +29,8 @@ export default defineConfig({
     ],
   },
   plugins: [
+    // Keeps the state of the screen while its properties change.
+    react({ include: /\.[jt]sx$/ }),
     noxStudio({
       workspace,
       screen: resolve(

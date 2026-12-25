@@ -1,15 +1,9 @@
 // The smallest page that uses the client library. `tests/server-sync.spec.ts` drives it.
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import * as initial from "@screen";
 import { connectStudio, keepFresh } from "./browser";
-import * as dependent from "./harness-dependent";
-import {
-  ScreenBoundary,
-  useEditState,
-  useOverlay,
-  type ScreenModule,
-} from "./react";
+import { ScreenBoundary, useEditState, useOverlay } from "./react";
+import { followScreen, type Follower, type RunningScreen } from "./screen";
 
 const { client, edit } = await connectStudio({ label: "Harness" });
 declare global {
@@ -19,20 +13,39 @@ declare global {
 }
 window.nox = { client, edit, shown: [] };
 
-function Harness({ screen, gap }: { screen: ScreenModule; gap: string }) {
+let screen: RunningScreen;
+let update = () => {};
+let leave = () => {};
+const first = await import("@screen").catch(() => undefined);
+const follower: Follower = followScreen(
+  edit,
+  first,
+  (next) => {
+    screen = next;
+    update();
+  },
+  () => leave(),
+);
+
+export function Harness() {
+  const [, render] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const { diagnostics, conflict, error } = useEditState(edit);
-  useOverlay(edit, root, screen);
+  const clear = useOverlay(edit, root, screen);
+  useEffect(() => {
+    update = () => render((n) => n + 1);
+    leave = () => clear.current();
+  }, [clear]);
   return (
     <>
       <div className="art" ref={root}>
         <ScreenBoundary
           edit={edit}
+          root={root}
           screen={screen}
-          onShow={({ __nox }) => void window.nox.shown.push(__nox.revision)}
+          onShow={({ model }) => void window.nox.shown.push(model.revision)}
         />
       </div>
-      <output id="dependent">{gap}</output>
       <pre id="diagnostics">
         {diagnostics.map((d) => `${d.stage}: ${d.message}`).join("\n")}
       </pre>
@@ -41,22 +54,8 @@ function Harness({ screen, gap }: { screen: ScreenModule; gap: string }) {
   );
 }
 
-const root = createRoot(document.getElementById("root")!);
-let screen: ScreenModule = initial;
-let { firstGap } = dependent;
-const render = () =>
-  root.render(<Harness screen={screen} gap={String(firstGap())} />);
-render();
-
+createRoot(document.getElementById("root")!).render(<Harness />);
 if (import.meta.hot) {
-  import.meta.hot.accept("@screen", (next) => {
-    if (next) screen = next as unknown as ScreenModule;
-    else edit.renderFailed(edit.getState().revision, "The module threw.");
-    render();
-  });
-  import.meta.hot.accept("./harness-dependent", (next) => {
-    if (next) ({ firstGap } = next as unknown as typeof dependent);
-    render();
-  });
-  keepFresh(() => screen.__nox.revision);
+  import.meta.hot.accept("@screen", (next) => follower.replace(next));
+  void keepFresh(() => screen.model.revision);
 }

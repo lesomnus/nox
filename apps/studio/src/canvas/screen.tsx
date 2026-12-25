@@ -1,85 +1,37 @@
-import {
-  Component,
-  useLayoutEffect,
-  useMemo,
-  type ComponentType,
-  type ReactNode,
-} from "react";
-import { Button, Text } from "@lesomnus/nox";
+import { useLayoutEffect, useMemo } from "react";
+import { ScreenBoundary } from "../client/react";
+import type { EditSession } from "../client";
 import { isInline } from "../state/nesting";
 import { useStudio } from "../state/store";
-import { dom, nodeOf, watchGeometry } from "./dom";
+import { dom, watchGeometry } from "./dom";
+import { draw } from "./preview";
 
-/** Keep Studio usable when the screen throws. A new version tries again. */
-class Boundary extends Component<
-  { screen: ComponentType; children: ReactNode },
-  { error?: Error; screen?: ComponentType }
-> {
-  state: { error?: Error; screen?: ComponentType } = {};
-  static getDerivedStateFromError = (error: unknown) => ({
-    error: error instanceof Error ? error : new Error(String(error)),
-  });
-  static getDerivedStateFromProps(
-    props: { screen: ComponentType },
-    state: { screen?: ComponentType },
-  ) {
-    return props.screen === state.screen
-      ? null
-      : { screen: props.screen, error: undefined };
-  }
-  render() {
-    const { error } = this.state;
-    if (!error) return this.props.children;
-    return (
-      <div className="screen-error" role="alert">
-        <Text as="strong">This screen could not render</Text>
-        <Text variant="mono">{error.message}</Text>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => this.setState({ error: undefined })}
-        >
-          Try again
-        </Button>
-      </div>
-    );
-  }
-}
+const art = {
+  get current() {
+    return dom.art;
+  },
+  set current(node) {
+    dom.art = node;
+  },
+};
 
 /** The running screen. Studio adds attributes and styles, never elements. */
-export function Artboard() {
-  const Screen = useStudio((s) => s.Screen);
-  const staged = useStudio((s) => s.staged);
+export function Artboard({ edit }: { edit: EditSession }) {
+  const screen = useStudio((s) => s.screen);
+  const overlay = useStudio((s) => s.edit.overlay);
   const design = useStudio((s) => s.mode === "design");
+  const inert = useStudio((s) => s.mode === "design" && !s.passing);
   const width = useStudio((s) => s.frameWidth);
   const layers = useStudio((s) => s.model.layers);
 
-  useLayoutEffect(() => {
-    if (!staged) return;
-    const node = nodeOf(staged.from);
-    const to = nodeOf(staged.to);
-    const parent = node?.parentNode;
-    if (!node || !to || !parent || parent !== to.parentNode) return;
-    const originalNext = node.nextSibling;
-    parent.insertBefore(node, staged.after ? to.nextSibling : to);
-    return () => {
-      if (
-        node.parentNode === parent &&
-        (!originalNext || originalNext.parentNode === parent)
-      )
-        parent.insertBefore(node, originalNext);
-    };
-  }, [staged]);
+  // Stays the same element, so that Studio never renders the app on its own account.
+  const running = useMemo(
+    () => <ScreenBoundary edit={edit} root={art} screen={screen} />,
+    [edit, screen],
+  );
+  useLayoutEffect(draw, [overlay, screen]);
   useLayoutEffect(() => (dom.art ? watchGeometry(dom.art) : undefined), []);
 
-  const screen = useMemo(
-    () => (
-      <Boundary screen={Screen}>
-        <Screen />
-      </Boundary>
-    ),
-    [Screen],
-  );
   // An empty container has no size, so give it one while designing.
   const empty = layers
     .filter((l) => l.container && !isInline(l))
@@ -96,10 +48,10 @@ export function Artboard() {
         }}
         className="art"
         data-design={design || undefined}
-        inert={design}
+        inert={inert}
         style={{ width }}
       >
-        {screen}
+        {running}
       </div>
     </>
   );

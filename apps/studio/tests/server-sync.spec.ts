@@ -131,8 +131,6 @@ test("a second browser follows a drag, its cancellation and its commit", async (
   }
   await expect(card(page)).toHaveCSS("gap", "20px");
   expect(read()).toBe(original);
-  // Modules that import the screen follow as well.
-  await expect(other.locator("#dependent")).toHaveText("20");
   expect(
     await other.evaluate(() => window.nox.edit.getState().pendingTask?.state),
   ).toBe("editing");
@@ -141,7 +139,6 @@ test("a second browser follows a drag, its cancellation and its commit", async (
   for (const p of [page, other]) {
     await expect(card(p)).toHaveCSS("gap", "8px");
     await expect.poll(() => revision(p)).toBe(start);
-    await expect(p.locator("#dependent")).toHaveText("8");
   }
   expect(read()).toBe(original);
 

@@ -7,7 +7,7 @@ import {
 } from "vite";
 import type { Model } from "../../../tooling/catalog";
 import type { StudioClient } from "../src/client/client";
-import type { Diagnostic } from "../src/client/protocol";
+import type { Diagnostic, Result } from "../src/client/protocol";
 import { working } from "../src/client/state";
 import type { Screen } from "./screens";
 
@@ -27,7 +27,6 @@ export class WorkingFiles {
   private failing = new Set<string>();
   private running: Promise<void> | undefined;
   private again = false;
-  private pauses = 0;
   private stop: () => void;
   private closed = false;
 
@@ -87,7 +86,7 @@ export class WorkingFiles {
   /** Waits until browsers have everything the server announced so far. */
   async update(): Promise<void> {
     this.again = true;
-    if (this.pauses || this.closed) return;
+    if (this.closed) return;
     this.running ??= this.passes().then(() => {
       this.running = undefined;
       // Something may have come in after the last pass.
@@ -97,7 +96,7 @@ export class WorkingFiles {
   }
 
   private async passes() {
-    while (this.again && !this.pauses && !this.closed) {
+    while (this.again && !this.closed) {
       this.again = false;
       await this.pass();
     }
@@ -108,18 +107,6 @@ export class WorkingFiles {
     if (!this.failing.size) return;
     for (const id of this.failing) this.tried.delete(id);
     void this.update();
-  }
-
-  /** Shows nothing new while `run` works, and its result at once. */
-  async batch<T>(run: () => Promise<T>) {
-    this.pauses++;
-    try {
-      return await run();
-    } finally {
-      this.pauses--;
-      await this.running;
-      void this.update();
-    }
   }
 
   close() {
@@ -158,7 +145,7 @@ export class WorkingFiles {
     let problems: Diagnostic[] = [];
     if (screen) {
       const shown = await this.client.call("document.preview", { document });
-      next = { revision: shown.revision, code: shown.code };
+      next = { revision: shown.revision, code: moduleOf(shown) };
       problems = shown.diagnostics;
     }
     this.tried.set(id, next.revision);
@@ -219,8 +206,8 @@ export class WorkingFiles {
   /** Nothing can be shown yet, but the editor should still open. */
   private placeholder({ revision }: Version): Version {
     const model: Model = { revision, layers: [], file: this.screen.path };
-    const code = `export const __nox = ${JSON.stringify(model)};\nexport default () => null;\n`;
-    return { revision, code };
+    const code = `export default function Screen() { return null }\n`;
+    return { revision, code: code + register(model, "") };
   }
 
   private async report(
@@ -252,6 +239,20 @@ export class WorkingFiles {
     for (const module of ids.flatMap((id) => this.modules(id)))
       void client.reloadModule(module);
   }
+}
+
+/** Tells `followScreen` what ran, once all of the module did. */
+const register = (model: Model, source: string) =>
+  `;globalThis.__noxScreen = { model: ${JSON.stringify(model)}, source: ${JSON.stringify(source)}, ` +
+  `url: import.meta.url, count: (globalThis.__noxScreen?.count ?? 0) + 1 };\n`;
+
+/**
+ * The marked source with the model beside it. The server exports the model, but React only
+ * keeps the state of a module that exports nothing but components.
+ */
+function moduleOf({ code, model, source }: Result<"document.preview">) {
+  const end = code.lastIndexOf("\nexport const __nox=");
+  return (end < 0 ? code : code.slice(0, end)) + "\n" + register(model, source);
 }
 
 function describe(error: unknown): Diagnostic[] {

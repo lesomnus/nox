@@ -4,11 +4,11 @@ import {
   hover,
   insert,
   layerById,
-  notify,
   select,
   setState,
   useStudio,
 } from "../state/store";
+import type { EditSession } from "../client";
 import { dom } from "./dom";
 import { locateInsert, startMove } from "./edits";
 import { cancelGesture, gestureActive, startGesture } from "./gesture";
@@ -19,16 +19,22 @@ import { panBy, zoomBy, zoomToFit } from "./view";
 import { isTextField } from "../toolbar/shortcuts";
 import "./canvas.css";
 
-/** Track Alt for distances and Space for the hand tool. */
+/** Track Alt for distances and for using the app, and Space for the hand tool. */
 function useModifiers() {
   const [held, setHeld] = useState({ alt: false, space: false });
   const over = useRef(false);
+  const altDown = useRef(false);
   useEffect(() => {
     const change = (e: KeyboardEvent) => {
       const down = e.type === "keydown";
       if (e.key === "Alt") {
+        altDown.current = down;
         if (over.current) e.preventDefault();
         setHeld((h) => ({ ...h, alt: down }));
+        const { mode } = getState();
+        if (!down) letGo();
+        else if (over.current && mode === "design" && !gestureActive())
+          setState({ passing: true });
       }
       if (e.code !== "Space") return;
       const target = e.target as HTMLElement;
@@ -42,17 +48,32 @@ function useModifiers() {
       if (down && free) e.preventDefault();
       if (!down || free) setHeld((h) => ({ ...h, space: down }));
     };
-    const reset = () => setHeld({ alt: false, space: false });
+    const reset = () => {
+      altDown.current = false;
+      setHeld({ alt: false, space: false });
+      letGo();
+    };
+    // Text that got the focus from an Alt+click keeps it, until something else does.
+    const left = () => requestAnimationFrame(() => !altDown.current && letGo());
+    window.addEventListener("focusout", left);
     window.addEventListener("keydown", change);
     window.addEventListener("keyup", change);
     window.addEventListener("blur", reset);
     return () => {
+      window.removeEventListener("focusout", left);
       window.removeEventListener("keydown", change);
       window.removeEventListener("keyup", change);
       window.removeEventListener("blur", reset);
     };
   }, []);
   return { ...held, over };
+}
+
+/** Stop passing clicks to the app, unless one of them led into a text field. */
+function letGo() {
+  const { activeElement: focused } = document;
+  const typing = isTextField(focused) && dom.art?.contains(focused);
+  if (getState().passing && !typing) setState({ passing: false });
 }
 
 /** Whether something under the pointer can scroll in the wheel direction. */
@@ -72,10 +93,10 @@ function scrolls(target: EventTarget | null, dx: number, dy: number) {
   return false;
 }
 
-export function Canvas() {
+export function Canvas({ edit }: { edit: EditSession }) {
   const design = useStudio((s) => s.mode === "design");
   const view = useStudio((s) => s.view);
-  const revision = useStudio((s) => s.model.revision);
+  const passing = useStudio((s) => s.passing);
   const viewport = useRef<HTMLDivElement>(null);
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const { alt, space, over } = useModifiers();
@@ -104,12 +125,6 @@ export function Canvas() {
     node?.addEventListener("wheel", wheel, { passive: false });
     return () => node?.removeEventListener("wheel", wheel);
   }, [design]);
-  // A drag measured the previous version of the screen.
-  useLayoutEffect(() => {
-    if (!gestureActive()) return;
-    cancelGesture();
-    notify("The file changed during the drag, so it was cancelled.");
-  }, [revision]);
 
   const pan = (e: React.PointerEvent) => {
     let last = { x: 0, y: 0 };
@@ -151,6 +166,7 @@ export function Canvas() {
       className="viewport"
       data-mode={design ? "design" : "preview"}
       data-hand={space || undefined}
+      data-passing={passing || undefined}
       tabIndex={0}
       onPointerEnter={() => {
         over.current = true;
@@ -167,6 +183,11 @@ export function Canvas() {
             e.stopPropagation();
             return;
           }
+        }
+        // Text that got the focus from an Alt+click keeps it until a click without Alt.
+        if (passing && !e.altKey) {
+          (document.activeElement as HTMLElement | null)?.blur();
+          setState({ passing: false });
         }
         if (e.button !== 1 && !space) return;
         // The hand works over handles and running controls too.
@@ -185,7 +206,7 @@ export function Canvas() {
       onPointerUp={release}
       onPointerCancel={release}
       onPointerDown={(e) => {
-        if (!design || e.button !== 0) return;
+        if (!design || e.button !== 0 || e.altKey) return;
         const hit = pickAt(e, e.ctrlKey || e.metaKey);
         if (!hit) {
           select("");
@@ -196,7 +217,8 @@ export function Canvas() {
         if (layer) startMove(e, layer);
       }}
       onDoubleClick={(e) => {
-        if (design && !(e.target as Element).closest(".handle")) drillInto(e);
+        if (design && !e.altKey && !(e.target as Element).closest(".handle"))
+          drillInto(e);
       }}
       onDragOver={(e) => {
         const { drag } = getState();
@@ -242,7 +264,7 @@ export function Canvas() {
           transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,
         }}
       >
-        <Artboard />
+        <Artboard edit={edit} />
       </div>
       <Overlay alt={alt} />
       <PointerBadge />

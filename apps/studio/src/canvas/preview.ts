@@ -1,7 +1,19 @@
 import { themeTokens, type ThemeTokenKind } from "@lesomnus/nox";
 import type { Property } from "../../../../tooling/catalog";
-import { getState, layerById, type Value } from "../state/store";
-import { dom, nodesOf } from "./dom";
+import {
+  applyOverlay,
+  type NodeCommand,
+  type StyleOf,
+  type Styles,
+} from "../client";
+import {
+  current,
+  getState,
+  layerById,
+  type Rect,
+  type Value,
+} from "../state/store";
+import { dom, nodeOf, rectOf, touchGeometry } from "./dom";
 
 export const tokensOf = (kind?: ThemeTokenKind) =>
   kind ? Object.keys(themeTokens[kind]) : [];
@@ -86,8 +98,6 @@ const special: Record<string, Record<string, string>> = {
   },
   Grid: { justify: "justify-items" },
 };
-type Styles = [property: string, css: string][];
-
 function sizeStyles(node: HTMLElement, axis: string, value: Value): Styles {
   const parent = node.parentElement && getComputedStyle(node.parentElement);
   const flex = !!parent?.display.includes("flex");
@@ -164,37 +174,70 @@ function styles(
   return [[property, unitless ? String(value) : cssOf(value, tokens)]];
 }
 
-// Values are previewed on the elements themselves. Saving remounts the screen;
-// anything else restores the inline styles the component rendered.
-let restore: (() => void)[] = [];
+const styleOf: StyleOf = (node, id, name, value) => {
+  const layer = layerById(getState(), id);
+  const field = layer?.fields.find((f) => f.name === name);
+  return layer && field ? styles(node, layer.name, field, value) : [];
+};
+
+// What is typed or pointed at is only drawn here. A drag is drawn from `edit.overlay`, until the
+// app itself renders the draft.
+let local: NodeCommand[] = [];
+/** The element that follows the pointer, and where its top-left corner belongs. */
+let carried: { id: string; revision: string; x: number; y: number } | undefined;
+let slot: Rect | undefined;
+let restore = () => {};
+
+/** Draw everything the running screen does not show yet. */
+export function draw() {
+  restore();
+  slot = undefined;
+  if (!dom.art) return;
+  const { overlay } = getState().edit;
+  const undo = applyOverlay(dom.art, [...overlay, ...local], styleOf);
+  const lift = document.createElement("style");
+  restore = () => {
+    restore = () => {};
+    lift.remove();
+    undo();
+  };
+  const id = carried && current(carried.id, carried.revision);
+  const node = id && nodeOf(id, getState().instance);
+  if (carried && node) {
+    slot = rectOf(node);
+    const { x, y } = carried;
+    lift.textContent = `[data-nox-node="${CSS.escape(id)}"]{translate:${x - slot.x}px ${y - slot.y}px!important;opacity:.6!important}`;
+    document.head.append(lift);
+  }
+  touchGeometry();
+}
+/** Leave the elements as React knows them, before it renders the next version. */
+export const undraw = () => restore();
+/** Where the carried element will be when it is let go. */
+export const carriedSlot = () => slot;
+
 export function clearPreview() {
-  // Later overrides were read on top of earlier ones.
-  for (const undo of restore.reverse()) undo();
-  restore = [];
+  if (!local.length) return;
+  local = [];
+  draw();
+}
+/** Put down the element of `carry`. */
+export function putDown() {
+  if (!carried) return;
+  carried = undefined;
+  draw();
 }
 export function previewProps(id: string, values: Record<string, Value>) {
-  clearPreview();
-  const layer = layerById(getState(), id);
-  for (const node of nodesOf(id))
-    for (const [name, value] of Object.entries(values)) {
-      const field = layer?.fields.find((f) => f.name === name);
-      if (!layer || !field) continue;
-      for (const [property, css] of styles(node, layer.name, field, value)) {
-        const before = node.style.getPropertyValue(property);
-        node.style.setProperty(property, css);
-        restore.push(() => node.style.setProperty(property, before));
-      }
-    }
+  local = Object.entries(values).map(([name, value]) => ({
+    type: "set",
+    id,
+    name,
+    value,
+  }));
+  draw();
 }
-/** Shift an element while it is dragged without changing its layout. */
-export function previewOffset(id: string, x: number, y: number) {
-  clearPreview();
-  for (const node of nodesOf(id)) {
-    node.style.translate = `${x}px ${y}px`;
-    node.style.opacity = "0.6";
-    restore.push(() => {
-      node.style.translate = "";
-      node.style.opacity = "";
-    });
-  }
+/** Let an element follow the pointer while its siblings make room. */
+export function carry(id: string, revision: string, x: number, y: number) {
+  carried = { id, revision, x, y };
+  draw();
 }

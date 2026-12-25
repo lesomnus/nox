@@ -21,7 +21,13 @@ import {
 import { showCode } from "../code/reveal";
 import { Glyph } from "../icons";
 import { valid } from "../source/value";
-import { setProps, useStudio, type Value } from "../state/store";
+import {
+  dragProps,
+  setProps,
+  useStudio,
+  type PropsDrag,
+  type Value,
+} from "../state/store";
 import { attributeLine } from "../state/source";
 import { ColorField } from "./color-field";
 import { labelOf } from "./sections";
@@ -118,8 +124,16 @@ export function useDraft(layer: Layer, name: string) {
   const base = useRef(revision);
   const edits = useRef(0);
   const saving = useRef(false);
+  const drag = useRef<PropsDrag>(undefined);
   return {
     draft,
+    /** Show one of many values, such as while scrubbing. `save` or `cancel` ends it. */
+    scrub(shown: string, value: Value) {
+      edits.current++;
+      setDraft(shown);
+      drag.current ??= dragProps(layer.id, `Set ${name}`);
+      drag.current.update({ [name]: value });
+    },
     start(next: string) {
       if (draft === undefined || saving.current) base.current = revision;
       saving.current = false;
@@ -130,12 +144,17 @@ export function useDraft(layer: Layer, name: string) {
       edits.current++;
       setDraft(undefined);
       clearPreview();
+      drag.current?.cancel();
+      drag.current = undefined;
     },
     async save(value: Value | undefined) {
       if (saving.current) return;
       saving.current = true;
       const edit = edits.current;
-      await setProps(layer.id, { [name]: value }, base.current);
+      const scrubbed = drag.current;
+      drag.current = undefined;
+      await (scrubbed?.commit() ??
+        setProps(layer.id, { [name]: value }, base.current));
       saving.current = false;
       // Typing may have continued while the file was being written.
       if (edits.current === edit) setDraft(undefined);
@@ -247,7 +266,7 @@ export function NumberField({
   const token = isToken(value, tokens);
   const sized = !!field.keywords;
   const keyword = sized && field.keywords!.includes(String(value));
-  const { draft, start, cancel, save } = useDraft(layer, name);
+  const { draft, start, scrub: drag, cancel, save } = useDraft(layer, name);
   const input = useRef<HTMLInputElement>(null);
   const cancelled = useRef(false);
   const id = useId();
@@ -306,8 +325,7 @@ export function NumberField({
         const by = dx * small * (event.shiftKey ? 10 : 1);
         const number = tidy(round(from + (integer ? dx / 8 : by)));
         next = token ? nearestToken(number, tokens!) : number;
-        start(String(token ? toPixels(next, tokens) : next));
-        previewProps(layer.id, { [name]: next });
+        drag(String(token ? toPixels(next, tokens) : next), next);
       },
       end: (moved) => {
         if (moved) void save(next);

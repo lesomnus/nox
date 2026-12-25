@@ -70,6 +70,8 @@ export const test = base.extend<{ source: string; studio: Studio }>({
     const file = resolve(dir, "profile.tsx");
     writeFileSync(file, source);
     process.env.NOX_SCREEN = file;
+    // One edit server can run per state directory, and somebody may be using Studio.
+    process.env.NOX_STUDIO_STATE_DIR = resolve(dir, "state");
     const server = await createServer({
       configFile: resolve(root, "vite.config.ts"),
       logLevel: "warn",

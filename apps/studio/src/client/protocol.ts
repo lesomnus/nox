@@ -1,11 +1,12 @@
 // The wire types of `apps/studio/server/PROTOCOL.md`.
-import type { Command, Model } from "../../../../tooling/catalog";
+import type {
+  EditCommand,
+  Model,
+  NodeCommand,
+} from "../../../../tooling/catalog";
 
-type WithoutRevision<T> = T extends unknown ? Omit<T, "revision"> : never;
 /** A catalog command that edits the source. Undo and redo are operations of the server. */
-export type EditCommand = WithoutRevision<
-  Extract<Command, { type: "set" | "insert" | "move" }>
->;
+export type { EditCommand, NodeCommand };
 export type Edit = { document: string; revision: string } & EditCommand;
 /** What a node is called after an edit. `to` is null when it is gone. */
 export type NodeRemap = { from: string; to: string | null };
@@ -30,7 +31,18 @@ export type Lease = LeaseGrant & {
   delegatedFrom: string | null;
   expiresInMs: number;
 };
-export type Operation = "set" | "insert" | "move";
+/** What a task may do. A `batch` needs the operations of its commands. */
+export type Operation = NodeCommand["type"];
+export const operations: Operation[] = [
+  "set",
+  "unset",
+  "insert",
+  "move",
+  "reparent",
+  "wrap",
+  "duplicate",
+  "remove",
+];
 export type Target = { document: string; components?: string[] | null };
 export type TaskState =
   | "editing"

@@ -2,9 +2,7 @@ import { realpathSync } from "node:fs";
 import { relative, sep } from "node:path";
 import type { Plugin, ViteDevServer } from "vite";
 import { StudioClient } from "../src/client/client";
-import { EditSession } from "../src/client/session";
 import { useEditServer } from "./edit-server";
-import { legacyEdit } from "./legacy-edit";
 import { WorkingFiles } from "./preview";
 import { PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
 import { Screens } from "./screens";
@@ -52,12 +50,12 @@ export function noxStudio({
       await release();
     };
     try {
-      const edit = await EditSession.open(client, path);
+      await client.connect();
       const list = examples && realpathSync(examples);
       screens = await Screens.open(client, root, path, list);
       files = new WorkingFiles(vite, client, root, screens.current);
       await files.update();
-      return { server, edit, files, screens };
+      return { server, files, screens };
     } catch (e) {
       await close();
       throw e;
@@ -70,7 +68,6 @@ export function noxStudio({
     apply: "serve",
     resolveId(id) {
       if (id === "@screen") return files?.screenId;
-      if (id === "@screen-source") return files?.screenId + "?raw";
     },
     load(id) {
       return files?.load(id);
@@ -81,7 +78,7 @@ export function noxStudio({
       files?.retry();
     },
     async configureServer(vite) {
-      const { server, edit, files, screens } = await start(vite);
+      const { server, files, screens } = await start(vite);
       vite.middlewares.use(PREFIX, (req, res) =>
         proxyRequest(req, res, server.current),
       );
@@ -89,14 +86,12 @@ export function noxStudio({
         proxyUpgrade(req, socket, head, server.current),
       );
       vite.middlewares.use("/__nox/screen", (_, res) =>
-        res
-          .writeHead(200, { "content-type": "application/json" })
-          .end(
-            JSON.stringify({
-              path: screens.current.path,
-              revision: files.revision,
-            }),
-          ),
+        res.writeHead(200, { "content-type": "application/json" }).end(
+          JSON.stringify({
+            path: screens.current.path,
+            revision: files.revision,
+          }),
+        ),
       );
       vite.middlewares.use(
         "/__nox/screens",
@@ -107,10 +102,6 @@ export function noxStudio({
             vite.moduleGraph.invalidateAll();
             vite.ws.send({ type: "full-reload" });
           }),
-      );
-      vite.middlewares.use(
-        "/__nox/edit",
-        (req, res) => void files.batch(() => legacyEdit(req, res, edit)),
       );
     },
     closeBundle: () => close(),

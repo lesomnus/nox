@@ -103,12 +103,12 @@ test("another screen opens without restarting", async ({ studio, page }) => {
   expect(studio.read()).toBe(profile);
   const status = (name: string) =>
     page.evaluate(
-      async (name) =>
+      async (path) =>
         (
           await fetch("/__nox/screens", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name }),
+            body: JSON.stringify({ path }),
           })
         ).status,
       name,

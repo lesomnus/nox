@@ -10,3 +10,4 @@ core.*
 .env.local
 apps/studio/.screen-*/
 apps/studio/server/target/
+.nox-studio/

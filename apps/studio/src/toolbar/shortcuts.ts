@@ -44,6 +44,7 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [[mod, "E"], "Switch between Design and Preview"],
       [["/"], "Insert a component"],
       [["C"], "Show or hide code"],
+      [[mod, "O"], "Open a file"],
       [[mod, "Z"], "Undo"],
       [[mod, "Shift", "Z"], "Redo"],
     ],
@@ -69,6 +70,7 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [["Tab"], "Next sibling"],
       [["Shift", "Tab"], "Previous sibling"],
       [["Alt", "Hover"], "Measure distances"],
+      [["Alt", "Click"], "Use the app without leaving Design"],
     ],
   },
   {
@@ -105,6 +107,11 @@ export function handleShortcut(e: KeyboardEvent) {
   if (command && key === "e") {
     e.preventDefault();
     setMode(state.mode === "design" ? "preview" : "design");
+    return;
+  }
+  if (command && key === "o") {
+    e.preventDefault();
+    setState({ dialog: "open" });
     return;
   }
   if (dom.art?.contains(target)) return;

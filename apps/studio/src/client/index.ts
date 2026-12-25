@@ -7,7 +7,13 @@ export {
   type Status,
 } from "./client";
 export { connectStudio, keepFresh } from "./browser";
-export { applyOverlay } from "./overlay";
+export { applyOverlay, type StyleOf, type Styles } from "./overlay";
+export {
+  evaluated,
+  followScreen,
+  type RunningScreen,
+  type ScreenModule,
+} from "./screen";
 export * from "./protocol";
 export {
   EditSession,

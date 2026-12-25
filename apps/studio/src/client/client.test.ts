@@ -46,6 +46,21 @@ describe("links", () => {
     expect(links.path("a", "a")!("n1")).toBe("n1");
     expect(links.path("a", "x")).toBeUndefined();
   });
+
+  it("goes from one position of a drag to another over their base", () => {
+    const links = new Links();
+    links.add("base", "one", [
+      { from: "n1", to: "n2" },
+      { from: "n2", to: "n1" },
+    ]);
+    links.add("base", "two", [
+      { from: "n1", to: "n3" },
+      { from: "n2", to: null },
+    ]);
+    expect(links.path("one", "two")).toBeUndefined();
+    expect(links.between("one", "two")!("n2")).toBe("n3");
+    expect(links.between("one", "two")!("n1")).toBeNull();
+  });
 });
 
 describe("state", () => {
@@ -197,6 +212,78 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
     ]);
     expect(edit.resolve("n3", at)).toBe("n1");
     expect(edit.client.state!.history.entries).toHaveLength(3 + 1);
+  });
+
+  it("changes the structure and tells where nodes went", async () => {
+    const edit = await open();
+    const at = edit.getState().revision;
+    const texts = () => read().match(/<(\/?Stack|Text|Row|Box|Divider)/g);
+    const copied = await edit.duplicate("n1", { at });
+    expect(edit.modelOf(copied.revision)?.layers).toHaveLength(5);
+    // The IDs are still those from before the copy.
+    const wrapped = await edit.wrap("n3", "Stack", { at });
+    expect(texts()).toEqual([
+      "<Stack",
+      "<Text",
+      "<Text",
+      "<Text",
+      "<Stack",
+      "<Text",
+      "</Stack",
+      "</Stack",
+    ]);
+    const inner = edit.resolve("n3", at)!;
+    const box = edit.modelOf(wrapped.revision)!.layers[
+      Number(inner.slice(1)) - 1
+    ];
+    expect(box.name).toBe("Stack");
+    await edit.reparent("n1", box.id, { index: 0 });
+    await edit.unset("n0", "gap");
+    expect(read()).toContain(`<Stack>
+      <Text>하나 🎨</Text>
+      <Text variant="muted">Two</Text>
+      <Stack gap={8}>
+        <Text>하나 🎨</Text>
+        <Text>Three</Text>
+      </Stack>
+    </Stack>`);
+    await edit.remove("n3");
+    expect(edit.getState().model.layers).toHaveLength(3);
+    for (let step = 0; step < 5; step++) await edit.undo();
+    expect(read()).toBe(SCREEN);
+  });
+
+  it("accepts edits made on a position of a cancelled drag", async () => {
+    const edit = await open();
+    const { revision } = edit.getState();
+    const gesture = edit.gesture();
+    gesture.update({ type: "move", id: "n1", to: "n3" });
+    await until(() => edit.getState().revision !== revision);
+    const at = edit.getState().revision;
+    void gesture.cancel();
+    // The screen still shows the draft, where the node is n3.
+    await edit.set("n3", "content", "First", { at });
+    expect(read()).toBe(SCREEN.replace("하나 🎨", "First"));
+  });
+
+  it("draws the latest place of a drag over an earlier one", async () => {
+    const edit = await open();
+    const { revision } = edit.getState();
+    edit.renderSucceeded(revision);
+    const gesture = edit.gesture();
+    gesture.update({ type: "move", id: "n1", to: "n3" });
+    expect(edit.getState().overlay).toEqual([
+      { type: "move", id: "n1", to: "n3" },
+    ]);
+    await until(() => edit.getState().revision !== revision);
+    // The screen shows Two, Three, 하나 when the pointer is back at the second place.
+    edit.renderSucceeded(edit.getState().revision);
+    expect(edit.getState().overlay).toEqual([]);
+    gesture.update({ type: "move", id: "n1", to: "n2" });
+    expect(edit.getState().overlay).toEqual([
+      { type: "move", id: "n3", to: "n2" },
+    ]);
+    await gesture.cancel();
   });
 
   it("commits a scrub once and shows it to others on the way", async () => {

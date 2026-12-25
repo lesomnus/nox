@@ -1,7 +1,7 @@
 import type { PointerEvent } from "react";
 import type { Layer } from "../../../../tooling/catalog";
 import {
-  getState,
+  nameOf,
   labelOfItem,
   layerById,
   select,
@@ -28,6 +28,7 @@ import {
 } from "./edits";
 import { startGesture } from "./gesture";
 import { pickAt } from "./pick";
+import { carriedSlot } from "./preview";
 import { spacingRegions } from "./spacing";
 import { TextEditor } from "./text-editor";
 
@@ -209,13 +210,13 @@ function FrameChrome() {
       <button
         type="button"
         className="frame-label"
-        aria-label={`Select frame ${file}`}
+        aria-label={`Select frame ${nameOf(file)}`}
         aria-pressed={none}
         style={{ left: x, top: y - 26, maxWidth: Math.max(80, width * zoom) }}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={() => select("")}
       >
-        <span>{file.replace(/\.tsx$/, "")}</span>
+        <span>{nameOf(file).replace(/\.tsx$/, "")}</span>
         <span className="frame-size">
           {width} × {height}
         </span>
@@ -262,7 +263,7 @@ export function Overlay({ alt }: { alt: boolean }) {
   const drag = useStudio((s) => s.drag);
   const editing = useStudio((s) => s.editing);
   // New screens arrive with new elements.
-  useStudio((s) => s.Screen);
+  useStudio((s) => s.screen);
   const copies = selected ? nodesOf(selected.id) : [];
   const node = copies[instance] ?? copies[0];
   const box = node && rectOf(node);
@@ -273,12 +274,13 @@ export function Overlay({ alt }: { alt: boolean }) {
     drag?.kind === "insert"
       ? labelOfItem(drag.name)
       : drag?.kind === "move"
-        ? layerById(getState(), drag.id)?.name
+        ? drag.name
         : undefined;
   const reason = drag?.kind === "insert" ? drag.reason : undefined;
   const parent = useStudio((s) => (target ? layerById(s, target) : undefined));
   const container = target ? nodeOf(target) : undefined;
   const moving = drag?.kind === "move";
+  const slot = moving ? carriedSlot() : undefined;
   const line = drag && drag.kind !== "value" ? drag.line : undefined;
   return (
     <div className="overlay">
@@ -336,6 +338,9 @@ export function Overlay({ alt }: { alt: boolean }) {
                 {reason ?? `${dragged} → ${parent?.name}`}
               </span>
             </div>
+          )}
+          {slot && !container && (
+            <div className="drop-slot" style={place(slot)} />
           )}
           {line && (
             <div

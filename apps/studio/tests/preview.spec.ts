@@ -35,7 +35,12 @@ test("a screen that throws leaves Studio running", async ({ studio, page }) => {
   studio.write(
     profile.replace('const name="Lin Park";', 'throw new Error("No name");'),
   );
-  await expect(page.locator(".screen-error")).toContainText("No name");
+  const notice = page.locator(".problem-notice");
+  await expect(notice).toContainText("No name");
+  await expect(notice).toContainText("could not render");
+  // What worked last stays visible.
+  await expect(page.locator(".art")).toContainText("Designer");
   studio.write(profile);
+  await expect(notice).toHaveCount(0);
   await expect(page.getByText("Lin Park", { exact: true })).toBeVisible();
 });

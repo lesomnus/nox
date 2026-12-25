@@ -12,6 +12,8 @@ import {
   activeLayer,
   isLoose,
   layersOf,
+  nameOf,
+  pendingValues,
   select,
   setMode,
   setState,
@@ -74,7 +76,7 @@ function ScreenProperties() {
     <>
       <header className="inspector-title">
         <Glyph name="frame" />
-        <h2>{file}</h2>
+        <h2 title={file}>{nameOf(file)}</h2>
         <small>{layers.length} layers</small>
       </header>
       <section className="inspector-section" aria-label="Frame">
@@ -97,25 +99,17 @@ function ScreenProperties() {
 
 /** Show values while they are dragged on the canvas or being written. */
 function useLive(layer: Layer) {
-  const values = useStudio((s) =>
-    s.drag?.kind === "value"
-      ? s.drag.values
-      : s.pending?.id === layer.id
-        ? s.pending.values
-        : undefined,
-  );
-  return useMemo(
-    () =>
-      values
-        ? {
-            ...layer,
-            fields: layer.fields.map((f) =>
-              f.name in values ? { ...f, value: values[f.name] } : f,
-            ),
-          }
-        : layer,
-    [layer, values],
-  );
+  const overlay = useStudio((s) => s.edit.overlay);
+  return useMemo(() => {
+    const values = pendingValues(overlay, layer.id);
+    if (!Object.keys(values).length) return layer;
+    return {
+      ...layer,
+      fields: layer.fields.map((f) =>
+        f.name in values ? { ...f, value: values[f.name] } : f,
+      ),
+    };
+  }, [layer, overlay]);
 }
 
 const autoNames = [
@@ -282,10 +276,10 @@ function Source({ layer }: { layer: Layer }) {
         <button
           type="button"
           data-nox-focus-ring=""
-          title="Show in the Code panel"
+          title={`${file}. Show in the Code panel`}
           onClick={() => showCode(layer.line)}
         >
-          {file}:{layer.line}
+          {nameOf(file)}:{layer.line}
         </button>
       </h3>
       <pre>{dedent(layer.opening)}</pre>

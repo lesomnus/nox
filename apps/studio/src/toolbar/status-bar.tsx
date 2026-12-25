@@ -2,15 +2,34 @@ import { useEffect } from "react";
 import { Button } from "@lesomnus/nox";
 import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import { Glyph } from "../icons";
+import { useProblems } from "../state/issues";
 import { panelsIn } from "../panels/registry";
-import { isBusy, setPanel, setState, useStudio } from "../state/store";
+import {
+  dismiss,
+  getSession,
+  isBusy,
+  nameOf,
+  setPanel,
+  setState,
+  useStudio,
+} from "../state/store";
 
 /** Save state, messages about the file, and the panels docked at the bottom. */
 export function StatusBar() {
-  const file = useStudio((s) => s.model.file);
+  const file = useStudio((s) => nameOf(s.model.file));
   const notice = useStudio((s) => s.notice);
   const busy = useStudio(isBusy);
   const design = useStudio((s) => s.mode === "design");
+  const passing = useStudio((s) => s.passing);
+  const problems = useProblems();
+  const connected = useStudio((s) => s.edit.connected);
+  const holder = useStudio((s) =>
+    s.edit.lease && !s.edit.lease.mine
+      ? (getSession().client.state?.sessions[s.edit.lease.owner]?.label ??
+        "Someone")
+      : undefined,
+  );
+  const dragging = useStudio((s) => !!s.drag);
   const { open, tab } = useStudio((s) => s.panels.bottom);
   useEffect(() => {
     if (notice?.tone !== "info") return;
@@ -36,14 +55,28 @@ export function StatusBar() {
         })}
       </div>
       <p role="status" data-tone={notice?.tone}>
-        {notice?.tone === "info" ? notice.text : ""}
+        {notice?.tone === "info" && !problems.length ? notice.text : ""}
       </p>
-      <p className="save-state" data-busy={busy}>
-        {!design
-          ? "Preview: using the running app"
-          : busy
-            ? "Saving…"
-            : `Saved to ${file}`}
+      <p
+        className="save-state"
+        data-busy={busy || !connected || !!holder}
+        data-broken={problems.length > 0}
+      >
+        {!connected
+          ? "Reconnecting to the edit server…"
+          : problems.length
+            ? `${file} has ${problems.length === 1 ? "a problem" : `${problems.length} problems`}`
+            : passing
+              ? "Using the running app while you hold Alt"
+              : !design
+                ? "Preview: using the running app"
+                : holder
+                  ? `${holder} is changing ${file}`
+                  : dragging
+                    ? "Release to save, Esc to cancel"
+                    : busy
+                      ? "Saving…"
+                      : `Saved to ${file}`}
       </p>
     </footer>
   );
@@ -52,19 +85,22 @@ export function StatusBar() {
 /** A rejected edit needs attention, so it stays until dismissed. */
 export function ErrorNotice() {
   const notice = useStudio((s) => s.notice);
-  if (notice?.tone !== "error") return null;
+  const refused = useStudio((s) => s.edit.conflict ?? s.edit.error);
+  const text =
+    refused?.message ?? (notice?.tone === "error" ? notice.text : undefined);
+  if (!text) return null;
   return (
     <div className="error-notice" role="alert">
       <Glyph name="alert" />
       <div>
         <strong>Your change was not saved</strong>
-        <p>{notice.text}</p>
+        <p>{text}</p>
       </div>
       <Button
         type="button"
         className="icon-button"
         aria-label="Dismiss"
-        onClick={() => setState({ notice: undefined })}
+        onClick={dismiss}
       >
         <CloseIcon size={14} />
       </Button>

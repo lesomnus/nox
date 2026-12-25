@@ -2,57 +2,43 @@
 
 A typed client for `apps/studio/server`. It has no framework dependency except `react.tsx`, and it runs in browsers and Node. A page reaches the server through Vite under `/__nox/server`. Vite adds the run token, so the page never has it.
 
-## Adopting it in the Studio UI
+## Using it in a page
 
-The page still gets the screen from `@screen`, with the model of the rendered version as `__nox`. While someone edits, that module is their draft.
+The page imports the screen from `@screen`. While someone edits, that module is their draft. `src/main.tsx` is the Studio page, and `harness.tsx` is a complete small example that `tests/server-sync.spec.ts` drives.
 
 1. **Connect once**, before the first render:
 
    ```ts
-   import { connectStudio, keepFresh } from "./client";
    const { client, edit } = await connectStudio();
    ```
 
    Every tab has its own session in `sessionStorage`. A reload continues it and drops a drag that was open.
 
-2. **Render through the boundary.** It keeps the last good screen if a new one throws, reports the error to everyone, and tells `edit` which version is visible. The last part is what prevents a drop from being drawn twice, so call `edit.renderSucceeded(revision)` yourself if you do not use it.
-
-   ```tsx
-   import { ScreenBoundary, useEditState, useOverlay } from "./client/react";
-   const state = useEditState(edit);
-   useOverlay(edit, artRef, screen);
-   <div ref={artRef}>
-     <ScreenBoundary edit={edit} screen={screen} onShow={setShown} />
-   </div>;
-   ```
-
-3. **Handle hot updates.** Vite passes no module if the new one threw while it was evaluated:
+2. **Follow the screen module.** React Fast Refresh replaces the component in place, so the app keeps its state. `show` then gets the component with the layers and the source of the version that is on the screen.
 
    ```ts
-   import.meta.hot.accept("@screen", (next) => {
-     if (next) render(next as unknown as ScreenModule);
-     else edit.renderFailed(edit.getState().revision, "The module threw.");
-   });
-   keepFresh(() => current.__nox.revision);
+   const first = await import("@screen").catch(() => undefined);
+   const follower = followScreen(edit, first, show, leave);
+   import.meta.hot?.accept("@screen", (next) => follower.replace(next));
    ```
 
-4. **Replace `send(command)`**, `/__nox/edit`, the `sending` flag and the `History` state:
+   The last line has to be in the page's own module. It runs only if a refresh is not possible, which is when the file also exports something that is not a component. The state is lost then. It is lost too when the default export gets another name, or when its hooks change.
 
-   | Before                              | After                                                      |
-   | ----------------------------------- | ---------------------------------------------------------- |
-   | `send({ type: "set", … })`          | `edit.set(id, name, value, { at: screen.__nox.revision })` |
-   | `send({ type: "insert", … })`       | `edit.insert(id, name, { at })`                            |
-   | `send({ type: "move", … })`         | `edit.move(id, to, { at })`                                |
-   | `send({ type: "undo" })`, `"redo"`  | `edit.undo()`, `edit.redo()`                               |
-   | `history.undo && history.revision…` | `state.canUndo`, `state.canRedo`                           |
-   | `sending`                           | `state.busy`, which does not have to disable anything      |
-   | The error of a response             | `state.error` and `state.conflict`, cleared by `dismiss()` |
+3. **Render through the boundary.** If a version throws, it keeps what the last good one looked like and reports the error to everyone. It also tells `edit` which version is visible, so that no edit is drawn twice.
 
-   `at` is the revision the IDs come from. Pass it whenever they come from the rendered module, because the model can be one step ahead of the screen.
+   ```tsx
+   <div ref={art}>
+     <ScreenBoundary edit={edit} root={art} screen={screen} />
+   </div>
+   ```
 
-   These methods return promises that reject with a `StudioError`. The state has the same error, so an event handler can end with `.catch(() => {})`.
+   `useOverlay(edit, art, screen)` draws what the screen does not show yet. It returns a ref; call its `current` as the `leave` of step 2, because a drawn move changes elements that React is about to update. `applyOverlay` does the same outside React.
 
-5. **Replace the inline preview** of number fields and the resize handle, and `stageMove` for the canvas, with a gesture. Nothing is written before `commit`, and one gesture is one undo step.
+4. **Edit** with `edit.set`, `unset`, `insert`, `move`, `reparent`, `wrap`, `duplicate`, `remove`, or `edit.apply` for several commands in one step.
+
+   Pass the revision the IDs come from as `at`, because `edit` can be one step ahead of the screen. The promises reject with a `StudioError`. The state has the same error, so an event handler can end with `.catch(() => {})`.
+
+5. **Drag** with a gesture. Everybody sees the draft in the running app, nothing is written before `commit`, and one gesture is one undo step.
 
    ```ts
    const gesture = edit.gesture({ at, summary: "Resize" });
@@ -61,20 +47,17 @@ The page still gets the screen from `@screen`, with the model of the rendered ve
    onEscape: gesture.cancel();
    ```
 
-   `update` takes the position relative to the **start** of the gesture, with the IDs from the start. Call it as often as the pointer moves; positions that arrive faster than the server answers are skipped. Hold the gesture in a ref.
+   `update` takes the position relative to the **start** of the gesture, with the IDs from the start. Call it as often as the pointer moves; positions that arrive faster than the server answers are skipped. An open gesture holds the lease, so do not leave one open while nothing moves.
 
-6. **Keep the selection.** Node IDs are positions in one revision. After an edit of this client, `edit.resolve(id, fromRevision, toRevision)` gives the new ID, or null if the node is gone or somebody else made the change. Edits also return `nodes`.
-
-7. When nothing uses `/__nox/edit` any more, delete `apps/studio/vite/legacy-edit.ts` and its lines in `vite/index.ts`.
-
-`harness.tsx` is a complete small example, and `tests/server-sync.spec.ts` drives it.
+6. **Keep the selection.** Node IDs are positions in one revision. `edit.resolve(id, from, to)` gives the ID in another revision, or null if the node is gone. `edit.connects(from, to)` is false if somebody else made the change. Edits also return `nodes`.
 
 ## State
 
 `edit.getState()` returns a new object for each change. `useEditState` follows it in React, `edit.subscribe` elsewhere.
 
+- `source` is the text of the working document, also while it has syntax errors.
 - `model` and `revision` describe the working document: the open draft of any session, or else the file. `savedRevision` is the file. While the file has syntax errors, `broken` is true and `model` stays the last good one.
-- `overlay` lists edits of this client that the screen does not show yet. `useOverlay` draws numbers and moves between siblings. A layer list can draw them as well.
+- `overlay` lists edits of this client that the screen does not show yet. `useOverlay` draws properties and moves between siblings; pass it a `StyleOf` for properties it does not know. A layer list can draw them as well.
 - `lease` tells who may edit, with `mine`. An edit takes the lease and gives it back. `edit.lock()` keeps it until `unlock()`. If somebody else has it, edits fail with `lease_held`.
 - `pendingTask` is the open task on the document, for example of an AI session.
 - `diagnostics` have a `stage`: `syntax`, `transform` (Vite) or `render` (a browser).

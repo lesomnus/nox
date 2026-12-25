@@ -49,3 +49,13 @@
   min-width: 0;
   min-height: 0;
 }
+.studio-failed {
+  max-width: 520px;
+  margin: 20vh auto;
+  padding: 0 24px;
+  font: 14px/1.5 var(--ui-font-sans);
+  color: var(--ui-shade-237);
+}
+.studio-failed h1 {
+  font-size: 18px;
+}

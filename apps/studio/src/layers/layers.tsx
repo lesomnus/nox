@@ -14,7 +14,6 @@ import {
   getState,
   hover,
   insert,
-  isBusy,
   isLoose,
   layersOf,
   move,
@@ -60,7 +59,6 @@ export function Layers() {
   const hovered = useStudio((s) => s.hovered);
   const design = useStudio((s) => s.mode === "design");
   const staged = useStudio((s) => !!s.staged);
-  const busy = useStudio(isBusy);
   const inserting = useStudio((s) =>
     s.drag?.kind === "insert" ? s.drag : undefined,
   );
@@ -128,7 +126,6 @@ export function Layers() {
   const group = rows[source]?.reorderGroup;
   const canDrop = (index: number) =>
     design &&
-    !busy &&
     !!group &&
     source !== index &&
     group === rows[index]?.reorderGroup;
@@ -358,10 +355,7 @@ export function Layers() {
                   style={{ "--depth": l.depth } as React.CSSProperties}
                   title={`${l.name}${contentOf(l) ? ` “${contentOf(l)}”` : ""}, line ${l.line}`}
                   draggable={
-                    design &&
-                    !busy &&
-                    !filter &&
-                    (!!l.reorderGroup || isLoose(l))
+                    design && !filter && (!!l.reorderGroup || isLoose(l))
                   }
                   onDragStart={(e) => {
                     e.dataTransfer.effectAllowed = "move";

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { inspect, revision } from "./tsx";
-import { ScreenDocument, Conflict } from "./document";
+import { applyBatch } from "./commands";
 
 const screen = (
   attrs: string,
@@ -51,30 +51,6 @@ describe("TSX editing", () => {
       "{items.map(item=><Row gap={1}/>)}",
     );
     expect(() => inspect(repeated).edit("n2", "gap", 10)).toThrow();
-  });
-  it("does not apply an old undo over an external edit", () => {
-    let text = screen("");
-    const doc = new ScreenDocument(
-      () => text,
-      (v) => {
-        text = v;
-      },
-    );
-    const first = doc.commit({
-      type: "set",
-      id: "n0",
-      name: "gap",
-      value: 16,
-      revision: revision(text),
-    });
-    text = screen(" gap={8}");
-    expect(() =>
-      doc.commit({ type: "undo", revision: first.revision }),
-    ).toThrow(Conflict);
-    expect(() =>
-      doc.commit({ type: "undo", revision: revision(text) }),
-    ).toThrow();
-    expect(text).toBe(screen(" gap={8}"));
   });
 });
 
@@ -247,24 +223,17 @@ describe("source preservation", () => {
     expect(inspect(code).edit("n1", "content", "안녕 👋")).toBe(code);
     expect(inspect(code).move("n1", "n1")).toBe(code);
   });
-  it("never writes preview annotations to disk", () => {
-    let disk = code;
-    const doc = new ScreenDocument(
-      () => {
-        inspect(disk).preview();
-        return disk;
-      },
-      (text) => (disk = text),
-    );
+  it("keeps preview annotations out of the edited source", () => {
+    let source = code;
     for (const command of [
       { type: "set", id: "n0", name: "gap", value: "md" },
       { type: "insert", id: "n0", name: "Divider" },
       { type: "move", id: "n1", to: "n2" },
-      { type: "undo" },
-      { type: "redo" },
     ] as const) {
-      doc.commit({ ...command, revision: revision(disk) });
-      expect(disk).not.toMatch(/data-nox-node|__nox/);
+      inspect(source).preview();
+      const at = revision(source);
+      ({ source } = applyBatch(source, [{ ...command, revision: at }]));
+      expect(source).not.toMatch(/data-nox-node|__nox/);
     }
   });
   it("refuses to edit a file it cannot parse", () => {
