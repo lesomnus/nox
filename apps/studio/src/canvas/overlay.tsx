@@ -231,11 +231,11 @@ function Regions({
       place(`${i}`, "Gap", axis === "x" ? rect.width : rect.height, rect, axis),
     );
   }, [node, ...node.children]);
-  /** Those below the window are left out while a gap of a long list is dragged. */
+  /** Those far from the window are left out while a gap of a long list is dragged. */
+  const pane = many && part ? (dom.viewport?.clientHeight ?? 0) : 0;
   const seen = (rect: Rect) => {
     const { y, height } = onScreen(rect, view);
-    const pane = dom.viewport?.clientHeight ?? 0;
-    return y + height > -pane && y < 2 * pane;
+    return y + height > -pane / 4 && y < 1.25 * pane;
   };
   const keep = (key: string) => (button: HTMLButtonElement | null) =>
     void regions.current.set(key, button);
