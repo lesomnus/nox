@@ -2,7 +2,7 @@
 
 `Form` presents always-editable fields using the same layout and typography as
 `DescriptionList`. Its control surfaces follow the cxz session/account creation
-forms: 12px padding, 10px radius, shade-32 background and no visible resting border.
+forms: 12px padding, 10px radius, shade-17 background and no visible resting border.
 Keyboard focus has a 2px outline with a 2px offset.
 Layout styles are shared with `DescriptionList`; they are not separate copies.
 Design values live in the CSS and theme tokens.

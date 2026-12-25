@@ -90,3 +90,12 @@ dialog.dialog[data-closing="true"] {
 dialog.dialog[data-closing="true"]::backdrop {
   animation: none;
 }
+
+/*
+ * Fields of Studio itself stand on its panels, where the background that Nox
+ * gives a form control can hardly be told from the panel in the dark theme.
+ * The screen has a document of its own and keeps the value of Nox.
+ */
+html:root {
+  --ui-form-control-background: var(--ui-shade-32);
+}

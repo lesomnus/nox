@@ -26,7 +26,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Always-editable fields sharing DescriptionList's typography and column layout. Controls use the cxz creation forms' 12px padding, 10px radius, shade-32 background and borderless resting surface. Labels remain inset by the corner radius, independently of input text padding. ValueMenu keeps the same height and text inset as native inputs. Native validation, submission, refs and as=fieldset grouping stay intact. FormField labels a native control that is its only child by itself, htmlFor associates any other, fullWidth spans the grid and width=fill shares a row. Form owns no data schema or request lifecycle.",
+          "Always-editable fields sharing DescriptionList's typography and column layout. Controls use the cxz creation forms' 12px padding, 10px radius, shade-17 background and borderless resting surface. Labels remain inset by the corner radius, independently of input text padding. ValueMenu keeps the same height and text inset as native inputs. Native validation, submission, refs and as=fieldset grouping stay intact. FormField labels a native control that is its only child by itself, htmlFor associates any other, fullWidth spans the grid and width=fill shares a row. Form owns no data schema or request lifecycle.",
       },
     },
   },

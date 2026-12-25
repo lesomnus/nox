@@ -123,7 +123,7 @@
   "--ui-focus-ring-width": "3px",
   "--ui-font-mono": "\"Geist Mono Variable\", ui-monospace, SFMono-Regular, Consolas, monospace",
   "--ui-font-sans": "\"Geist Variable\", system-ui, sans-serif",
-  "--ui-form-control-background": "#f1f1f1",
+  "--ui-form-control-background": "#fbfbfb",
   "--ui-form-control-border": "transparent",
   "--ui-form-control-padding-block": "calc(3 * 4px)",
   "--ui-form-control-padding-inline": "calc(3 * 4px)",

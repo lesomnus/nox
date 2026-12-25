@@ -20,7 +20,7 @@ What an app can rely on when it takes a commit of Nox, and what may still change
 
 ### What changed since the primitives were added
 
-Existing components kept their exports and properties. No style sheet of a component outside `src/primitives` changed, and [a browser test](local-development.md#compare-existing-components-with-main) compares the boxes and styles of their stories with `main`.
+Existing components kept their exports and properties. No style sheet outside `src/primitives` changed, and [a browser test](local-development.md#compare-existing-components-with-main) compares the boxes and styles of their stories with `main`.
 
 | Component                                       | New                                                                                           |
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -32,8 +32,6 @@ Existing components kept their exports and properties. No style sheet of a compo
 | `FormField`                                     | The sizing properties of the primitives, such as `width="fill"`                               |
 
 One thing works differently. `FormField` now labels an `input`, `textarea` or `select` that is its only child: it renders a `label` instead of a `span` and gives the control an `id` if it has none. Before, that took `htmlFor`. Fields with `htmlFor`, and controls with `aria-label` or `aria-labelledby`, are as before.
-
-One token has another value. `--ui-form-control-background` is `shade-32` instead of `shade-17`, because form controls could hardly be told from the page in the dark theme.
 
 ### Provisional
 
