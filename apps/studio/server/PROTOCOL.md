@@ -92,6 +92,7 @@ Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `d
 | `session.open`           | `kind`: `human`, `ai` or `tool`, `label`                                                           | `session`, `key`, `sessionTtlMs`                                                                                           |
 | `session.close`          | —                                                                                                  | —                                                                                                                          |
 | `state.read`             | —                                                                                                  | The state of a snapshot                                                                                                    |
+| `catalog.reload`         | —                                                                                                  | Nothing. The server reads the file of `--catalog` again. Tool sessions only.                                               |
 | `workspace.list`         | —                                                                                                  | [`files`](#files-to-open) and `truncated`                                                                                  |
 | `document.open`          | `path`                                                                                             | `document`: `id`, `path`, `revision`, `source`, `deleted` and the engine's `model`                                         |
 | `document.read`          | `document`                                                                                         | The same, after checking the disk                                                                                          |
@@ -162,6 +163,7 @@ The first message on a stream is a snapshot. Every later message is an event.
 | `preview.reported`  | `document`, `revision`, `session`, `stage`, `diagnostics`. Empty `diagnostics` withdraw an earlier report.                                                                              |
 | `capture.requested` | `capture` (ID), `session` (who is asked), `task`, `document`, `width`, `node`                                                                                                           |
 | `history.changed`   | `history`: `entries`, `undo`, `redo`                                                                                                                                                    |
+| `catalog.changed`   | Nothing. Components have other properties now, so ask for `document.preview` again. The revision of a document can be the same.                                                         |
 | `recovery.finished` | `files`: `path`, `result`. An interrupted write was put right.                                                                                                                          |
 
 ## Files to open

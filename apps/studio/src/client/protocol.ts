@@ -302,6 +302,8 @@ export type Events = {
   "capture.requested": CaptureRequested;
   "history.changed": { history: History };
   "preview.reported": Report;
+  /** What can be edited is described anew. The model of the same revision can be another one. */
+  "catalog.changed": Record<string, never>;
   "recovery.finished": { files: Recovery };
 };
 export type ServerEvent = {
@@ -490,6 +492,8 @@ export type Operations = {
     params: { task: string; leases: LeaseGrant[] };
     result: { task: Task };
   };
+  /** The server reads the file with the catalog again. Tool sessions only. */
+  "catalog.reload": { params: None; result: None };
   "preview.report": { params: Omit<Report, "session">; result: None };
   "selection.publish": {
     params: {

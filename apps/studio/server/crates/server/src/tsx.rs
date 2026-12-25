@@ -1,5 +1,7 @@
 //! The TSX engine behind the server's [`Engine`] boundary.
 
+use std::sync::Arc;
+
 use nox_studio_engine::{BatchError as Refused, Catalog, Engine as Tsx};
 use oxc::allocator::Allocator;
 use oxc::parser::Parser;
@@ -10,7 +12,10 @@ use crate::engine_api::{
     RangeHandle, Scope,
 };
 
-pub struct TsxEngine(Tsx);
+pub struct TsxEngine {
+    engine: Tsx,
+    width: Option<usize>,
+}
 
 impl TsxEngine {
     /// `catalog` is JSON with what can be edited, and `width` the columns of a line. Both have
@@ -21,22 +26,32 @@ impl TsxEngine {
             None => Catalog::default(),
         };
         let engine = Tsx::new(catalog);
-        Ok(Self(match width {
-            Some(width) => engine.with_width(width),
-            None => engine,
-        }))
+        Ok(Self {
+            engine: match width {
+                Some(width) => engine.with_width(width),
+                None => engine,
+            },
+            width,
+        })
     }
 }
 
 impl Default for TsxEngine {
     fn default() -> Self {
-        Self(Tsx::new(Default::default()))
+        Self {
+            engine: Tsx::new(Default::default()),
+            width: None,
+        }
     }
 }
 
 impl Engine for TsxEngine {
     fn inspect(&self, source: &str, file: &str) -> Model {
-        self.0.inspect(source, file)
+        self.engine.inspect(source, file)
+    }
+
+    fn with_catalog(&self, catalog: &str) -> Result<Arc<dyn Engine>, String> {
+        Ok(Arc::new(Self::new(Some(catalog), self.width)?))
     }
 
     fn edit(
@@ -50,7 +65,7 @@ impl Engine for TsxEngine {
             index,
             error: EditError::with_code(error.code(), error.to_string()),
         };
-        self.0
+        self.engine
             .edit_batch(source, file, scope, commands)
             .map_err(refused)
     }
@@ -60,17 +75,17 @@ impl Engine for TsxEngine {
     }
 
     fn ranges(&self, source: &str, scope: &Scope) -> Result<Vec<RangeHandle>, EditError> {
-        self.0
+        self.engine
             .ranges(source, scope)
             .map_err(|e| EditError::with_code(e.code(), e.to_string()))
     }
 
     fn summarize(&self, before: &str, after: &str, file: &str) -> Option<ChangeSummary> {
-        self.0.summarize(before, after, file).ok()
+        self.engine.summarize(before, after, file).ok()
     }
 
     fn preview(&self, source: &str, file: &str) -> String {
-        self.0.preview(source, file)
+        self.engine.preview(source, file)
     }
 
     fn diagnose(&self, source: &str) -> Vec<Diagnostic> {

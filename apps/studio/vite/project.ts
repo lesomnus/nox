@@ -1,7 +1,7 @@
 import { existsSync, globSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   loadConfigFromFile,
@@ -13,9 +13,10 @@ import {
 } from "vite";
 import type { StudioConfig } from "../package/index.mjs";
 import type { ExecutionPolicy } from "../src/client/protocol";
-import { checkNox, readApp } from "./app";
+import { checkNox } from "./app";
 import { base, packageRoot, studioRoot } from "./config";
 import { noxStudio } from "./index";
+import { LiveApp } from "./live-app";
 import { findScreens } from "./screens";
 
 export type ProjectOptions = {
@@ -26,6 +27,7 @@ export type ProjectOptions = {
   port?: number;
 };
 
+const STATE_DIR = ".nox-studio";
 const EXTENSIONS = ["ts", "mts", "js", "mjs"];
 const env = { command: "serve", mode: "development" } as const;
 
@@ -179,18 +181,25 @@ export async function projectConfig(
   if (setup && !existsSync(setup)) throw new Error(`${setup} does not exist.`);
   // Away from the cache of the app, whose own server may be running.
   const cacheDir = join(root, "node_modules/.vite-nox-studio");
-  const about = await readApp({
-    root,
+  const screens = () => [
+    ...new Set([
+      relative(root, screen).split(sep).join("/"),
+      ...findScreens(root, patterns),
+    ]),
+  ];
+  const about = await LiveApp.open({
     screen,
-    screens: [
-      ...new Set([relative(root, screen), ...findScreens(root, patterns)]),
-    ],
-    components: config.components,
-    viteAlias: app.resolve?.alias,
-    cache: cacheDir,
+    screens,
+    request: {
+      root,
+      screens: screens(),
+      configured: config.components,
+      viteAlias: app.resolve?.alias,
+    },
+    directory: stateDir ?? join(root, STATE_DIR),
     nox,
   });
-  for (const notice of about.notices) console.warn(notice);
+  for (const notice of about.info.notices) console.warn(notice);
   const port = options.port ?? config.port;
   if (port !== undefined && !(Number.isInteger(port) && port >= 0))
     throw new Error("The port has to be a number.");
@@ -225,7 +234,6 @@ export async function projectConfig(
           setup,
           stateDir,
           app: about,
-          cacheDir,
           executionPolicy: (process.env.NOX_STUDIO_EXECUTION_POLICY ||
             undefined) as ExecutionPolicy | undefined,
         }),

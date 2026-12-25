@@ -2,6 +2,7 @@ import { test as base } from "@playwright/test";
 import { execFileSync, spawn } from "node:child_process";
 import {
   cpSync,
+  existsSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -429,6 +430,94 @@ test("the app's own components have an inspector and a place in the palette", as
     .poll(app.diff)
     .toContain('+\t\t\t<PlanBadge plan="Team" seats={3} />');
   await expect(studio.screen().locator(".badge")).toHaveText("Team · 3 seats");
+});
+
+test("the inspector follows the types of the app while Studio is open", async ({
+  app,
+  studio,
+}) => {
+  const { page } = studio;
+  const card = join(app.root, "src/components/card.tsx");
+  const write = (from: string, to: string) => {
+    const code = readFileSync(card, "utf8");
+    expect(code).toContain(from);
+    writeFileSync(card, code.replace(from, to));
+  };
+  await open(studio, "welcome");
+  await studio.click(studio.screen().getByText("Next steps"));
+  await expect(studio.selection()).toHaveAttribute("data-layer", "Card");
+  await expect(studio.field("level")).toHaveCount(0);
+  write("title: string\n", "title: string\n\tlevel?: number\n");
+  // The selection stays, and so does the page.
+  await expect(studio.field("level")).toBeVisible({ timeout: 30_000 });
+  await expect(studio.selection()).toHaveAttribute("data-layer", "Card");
+  await studio.field("level").fill("2");
+  await studio.field("level").press("Enter");
+  const screen = join(app.root, "src/screens/welcome.tsx");
+  await expect
+    .poll(() => readFileSync(screen, "utf8"))
+    .toContain('<Card title="Next steps" level={2}>');
+
+  // A file that did not exist when Studio started.
+  const added = join(app.root, "src/components/hint.tsx");
+  try {
+    writeFileSync(
+      added,
+      "export const Hint = ({ words }: { words: string }) => <em>{words}</em>\n",
+    );
+    const code = readFileSync(screen, "utf8");
+    writeFileSync(
+      screen,
+      "import { Hint } from '#app/components/hint.js'\n" +
+        code.replace(
+          "\t\t</main>",
+          '\t\t\t<Hint words="New here" />\n\t\t</main>',
+        ),
+    );
+    await expect(studio.screen().getByText("New here")).toBeVisible();
+    await studio.click(studio.screen().getByText("New here"));
+    await expect(
+      page.getByRole("textbox", { name: "words", exact: true }),
+    ).toHaveValue("New here", { timeout: 30_000 });
+  } finally {
+    rmSync(added, { force: true });
+  }
+});
+
+test("Studio opens before it has read the types, and remembers them", async ({
+  app,
+  page,
+}) => {
+  const server = process.env.NOX_STUDIO_SERVER ?? built("nox-studio-server");
+  const cache = join(app.root, ".nox-studio/components.json");
+  rmSync(cache, { force: true });
+  const info = async (url: string) =>
+    (await (await fetch(new URL("/__nox/app", url))).json()) as {
+      reading?: boolean;
+      project: { components: { name: string }[] };
+    };
+  let studio = await app.start(server);
+  try {
+    const first = await info(studio.url);
+    expect(first).toMatchObject({ reading: true, project: { components: [] } });
+    await page.goto(studio.url);
+    await page.getByRole("tab", { name: "Components" }).click();
+    await expect(
+      page.getByRole("button", { name: "Insert Plan badge" }),
+    ).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(/^Reading/)).toHaveCount(0);
+    await expect.poll(() => existsSync(cache)).toBe(true);
+  } finally {
+    await studio.stop();
+  }
+  studio = await app.start(server);
+  try {
+    const again = await info(studio.url);
+    expect(again.reading).toBeUndefined();
+    expect(again.project.components.map((c) => c.name)).toContain("PlanBadge");
+  } finally {
+    await studio.stop();
+  }
 });
 
 test("a screen that needs properties gets them from Studio, and not from its file", async ({

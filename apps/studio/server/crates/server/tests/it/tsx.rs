@@ -434,3 +434,50 @@ async fn a_batch_needs_permission_for_each_of_its_commands() {
     );
     human.ok("task.apply", apply(nested(set.clone()))).await;
 }
+
+#[tokio::test]
+async fn the_development_server_replaces_the_catalog() {
+    let source = r#"import { Card } from "./card";
+
+export default function Page() {
+  return <Card title="A" />;
+}
+"#;
+    let catalog = |fields: Value| {
+        let mut all: Value = serde_json::from_str(include_str!(
+            "../../../../../../../tooling/catalog/catalog.json"
+        ))
+        .unwrap();
+        all["project"] = json!({ "components": [{
+            "id": "/card#Card", "name": "Card", "export": "Card", "modules": ["/card"],
+            "from": "/card", "container": false, "text": false, "fields": fields,
+            "template": "<{tag} />",
+        }] });
+        all.to_string()
+    };
+    let dir = workspace(&[("page.tsx", source)]);
+    let path = dir.path().join("catalog.json");
+    let write = |fields| std::fs::write(&path, catalog(fields)).unwrap();
+    write(json!([]));
+    let server = Server::tsx_in(dir, |settings| settings.catalog = Some(path.clone())).await;
+    let tool = server.client("tool").await;
+    let human = server.client("human").await;
+    let mut events = human.subscribe().await;
+    let options = async || {
+        let opened = human
+            .ok("document.open", json!({ "path": "page.tsx" }))
+            .await;
+        opened["document"]["model"]["layers"][0]["fields"][0]["options"].clone()
+    };
+    assert_eq!(options().await, Value::Null);
+    write(json!([{ "name": "title", "kind": "choice", "options": ["A", "B"] }]));
+    assert_eq!(human.err("catalog.reload", json!({})).await, "forbidden");
+    tool.ok("catalog.reload", json!({})).await;
+    events.wait("catalog.changed").await;
+    assert_eq!(options().await, json!(["A", "B"]));
+    // One that cannot be read changes nothing.
+    std::fs::write(&path, "{").unwrap();
+    let code = tool.err("catalog.reload", json!({})).await;
+    assert_eq!(code, "invalid_request");
+    assert_eq!(options().await, json!(["A", "B"]));
+}

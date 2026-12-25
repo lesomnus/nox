@@ -19,6 +19,7 @@ import {
   nameOfLayer,
 } from "../state/store";
 import { homeless } from "../state/nesting";
+import { useApp } from "../state/app";
 import { items, search } from "./components";
 import "./palette.css";
 
@@ -29,6 +30,7 @@ export function Palette() {
   const layers = useStudio((s) => s.model.layers);
   const locked = useStudio(isLocked);
   const holder = useStudio(holderOf);
+  const app = useApp();
   const found = search(query);
   const groups = [...new Set(found.map((item) => item.category))];
   // Items that nothing on this screen can hold cannot be dropped yet.
@@ -40,7 +42,7 @@ export function Palette() {
           problem ?? homeless(layers, name),
         ]),
       ),
-    [layers],
+    [layers, app],
   );
   return (
     <div className="palette">
@@ -64,6 +66,13 @@ export function Palette() {
           Drag onto the canvas, or click to add to{" "}
           <strong>{target ? nameOfLayer(target) : "a container"}</strong>.
         </p>
+        {app.reading && (
+          <p className="palette-hint" role="status">
+            {app.project.components.length
+              ? "Reading what changed in the components of this project…"
+              : "Reading the types of this project. Its components appear here in a moment…"}
+          </p>
+        )}
         {groups.map((group) => (
           <section key={group} className="palette-group" aria-label={group}>
             <h3>{group}</h3>

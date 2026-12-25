@@ -26,6 +26,9 @@ type Known = { wire: WireModel; model: Model };
 const known = new Map<string, Known>();
 let latest: Known | undefined;
 
+/** Makes every model again, because the same source means more now. */
+export const forgetModels = () => known.clear();
+
 /** A layer with every part that is the same as before taken from there. */
 function share(layer: Layer, before: Layer | undefined): Layer {
   if (!before || before.name !== layer.name) return layer;

@@ -149,6 +149,7 @@ async fn run(options: Options) -> Result<(), String> {
     }
     settings.own = options.own;
     settings.execution = options.execution;
+    settings.catalog.clone_from(&options.catalog);
     let catalog = match &options.catalog {
         Some(path) => Some(
             std::fs::read_to_string(path)

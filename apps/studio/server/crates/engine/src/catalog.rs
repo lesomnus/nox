@@ -80,6 +80,14 @@ pub enum Kind {
     Breakpoints,
     /// An object of CSS properties.
     Style,
+    /// An object that the file holds as a literal.
+    Object,
+    /// An array of `item`.
+    List,
+    /// Elements and no text.
+    Slot,
+    /// Only code can give it.
+    Function,
 }
 
 /// What a property takes. Matches `PropField` in `tooling/catalog/fields.ts`.
@@ -190,7 +198,13 @@ impl Spec {
             Value::Boolean(_) => self.kind == Kind::Boolean,
             Value::Text(text) => match self.kind {
                 Kind::Text => text.encode_utf16().count() <= 512,
-                Kind::Boolean | Kind::Breakpoints | Kind::Style => false,
+                Kind::Boolean
+                | Kind::Breakpoints
+                | Kind::Style
+                | Kind::Object
+                | Kind::List
+                | Kind::Slot
+                | Kind::Function => false,
                 kind => {
                     let has = |names: &[String]| names.iter().any(|n| n == text);
                     (kind == Kind::Choice && self.options.as_deref().is_some_and(has))

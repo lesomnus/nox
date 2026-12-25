@@ -9,6 +9,7 @@ import { connectStudio } from "./client";
 import { fetchVersion } from "./client/version";
 import { watchHistory } from "./history/lost";
 import "./panels/builtin";
+import { followApp } from "./state/follow-app";
 import { loadApp } from "./state/app";
 import { loadPreviewProps } from "./state/preview-props";
 import { connect, showScreen } from "./state/store";
@@ -30,6 +31,7 @@ try {
   );
   answerCaptures(client);
   watchHistory(client);
+  followApp();
   void startAssistant();
 } catch (e) {
   root.render(

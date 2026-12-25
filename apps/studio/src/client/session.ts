@@ -222,7 +222,8 @@ function settle(before: EditState | undefined, next: EditState): EditState {
     // A model can be large, and its revision stands for it.
     (key === "model"
       ? before.model.revision === next.model.revision &&
-        before.model.file === next.model.file
+        before.model.file === next.model.file &&
+        before.model.layers === next.model.layers
       : typeof next[key] === "object" &&
         JSON.stringify(before[key]) === JSON.stringify(next[key]));
   const keys = Object.keys(next) as (keyof EditState)[];
@@ -511,6 +512,16 @@ export class EditSession {
   /** Like `resolve`, but also through changes that somebody else made. */
   trace(id: string, from: string, to = this.state.revision) {
     return this.links.trace(from, to, true)?.(id) ?? null;
+  }
+
+  /** Asks for the layers again, whose properties can be others since the catalog changed. */
+  async reload() {
+    const { document } = this;
+    const shown = await this.client.call("document.preview", { document });
+    this.models.clear();
+    this.remember(shown);
+    this.lastSaved = undefined;
+    this.sync();
   }
 
   /** The layers of a recent revision without syntax errors. */

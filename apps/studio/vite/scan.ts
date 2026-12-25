@@ -1,0 +1,775 @@
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join, relative, resolve } from "node:path";
+import type * as TS from "typescript";
+import { moduleOf, noProject, type PropField } from "../../../tooling/catalog";
+import type { ComponentSetup } from "../package/index.mjs";
+import {
+  aliasesOf,
+  slashes,
+  type AppComponent,
+  type Found,
+  type Request,
+  type Scanned,
+  type ScreenProp,
+} from "./components";
+
+type Field = PropField & { name: string };
+
+const plain = (path: string) =>
+  path
+    .replace(/\.d\.[mc]?ts$/, "")
+    .replace(/\.[mc]?[jt]sx?$/, "")
+    .replace(/(?<=.)\/index$/, "");
+const words = (name: string) =>
+  name
+    .replace(/([a-z\d])([A-Z])/g, "$1 $2")
+    .replace(/^./, (first) => first.toUpperCase())
+    .replace(/ ([A-Z])(?=[a-z])/g, (part) => part.toLowerCase());
+
+/** `plan-badge` becomes `PlanBadge`. */
+const moduleName = (path: string) =>
+  path
+    .split("/")
+    .at(-1)!
+    .replace(/(^|[^a-z\d]+)([a-z\d])/gi, (_, __, c: string) => c.toUpperCase())
+    .replace(/\W/g, "");
+/** What a default export is called in its module. */
+const ownName = ({ declarations }: TS.Symbol) =>
+  (declarations?.[0] as { name?: { text?: string } } | undefined)?.name?.text;
+
+/** Attributes of HTML worth showing when a component takes everything that its element does. */
+const COMMON = new Set([
+  "id",
+  "className",
+  "title",
+  "href",
+  "src",
+  "alt",
+  "placeholder",
+  "disabled",
+]);
+const MAX_FIELDS = 60;
+
+/** JSX for a property. `code` is an expression. */
+function attribute(name: string, code: string) {
+  if (code === "true") return name;
+  return /^"[^"\\{}<>&\n]*"$/.test(code)
+    ? `${name}=${code}`
+    : `${name}={${code}}`;
+}
+const template = (props: Record<string, string>, content?: string) => {
+  const list = Object.entries(props).map(([n, code]) => attribute(n, code));
+  const open = ["<{tag}", ...list].join(" ");
+  return content === undefined ? `${open} />` : `${open}>${content}</{tag}>`;
+};
+
+function typescript(root: string): typeof TS | undefined {
+  // The compiler of the app, or the one that Studio is developed with.
+  for (const from of [join(root, "package.json"), import.meta.url])
+    try {
+      const ts = createRequire(from)("typescript") as typeof TS;
+      if (typeof ts.createProgram === "function") return ts;
+    } catch {
+      // The next one.
+    }
+}
+
+/**
+ * The settings of the first project that covers a file. A solution only refers to others. `seen`
+ * gets the files that say so.
+ */
+function settings(
+  ts: typeof TS,
+  root: string,
+  file: string,
+  seen: Set<string>,
+) {
+  const path = ts.findConfigFile(root, ts.sys.fileExists);
+  const read = (config: string): TS.ParsedCommandLine | undefined =>
+    ts.getParsedCommandLineOfConfigFile(
+      config,
+      {},
+      {
+        ...ts.sys,
+        readFile(path: string) {
+          seen.add(path);
+          return ts.sys.readFile(path);
+        },
+        onUnRecoverableConfigFileDiagnostic: () => {},
+      },
+    );
+  const first = path ? read(path) : undefined;
+  const all = [
+    first,
+    ...(first?.projectReferences ?? []).map(({ path }) =>
+      read(ts.resolveProjectReferencePath({ path })),
+    ),
+  ].filter((c) => !!c);
+  return (
+    all.find((c) => c.fileNames.some((f) => resolve(f) === resolve(file))) ??
+    first
+  );
+}
+
+/** How deep the parts of a property are described. */
+const MAX_DEPTH = 3;
+const MAX_MEMBERS = 24;
+
+/** What stays while the files change, so that only those have to be read again. */
+type Service = {
+  ts: typeof TS;
+  options: TS.CompilerOptions;
+  aliases: [string, string][];
+  /** Files with types that no import names. */
+  ambient: string[];
+  /** The settings, and what they were read from. */
+  configs: string[];
+  settings: string;
+  languages: TS.LanguageService;
+  /** The files that a scan starts from. */
+  roots: string[];
+  /** Imports the components of the configuration, which may be on no screen yet. */
+  extra: { path: string; code: string };
+  /** Something was added or removed, so imports may mean another file. */
+  moved: boolean;
+  stamps: Map<string, string>;
+};
+
+const stampOf = (path: string) => {
+  try {
+    const { mtimeMs, size } = statSync(path);
+    return `${mtimeMs}:${size}`;
+  } catch {
+    return "none";
+  }
+};
+const isInstalled = (path: string) => /\/node_modules\//.test(path);
+const read = (path: string) =>
+  existsSync(path) ? readFileSync(path, "utf8") : "";
+
+/**
+ * Finds the components that the screens import, and what the compiler knows about them. It keeps
+ * what it read, so the second time takes a fraction of the first.
+ */
+export class Scanner {
+  private service: Service | undefined;
+
+  constructor(private readonly root: string) {}
+
+  /** `moved` tells that files were added or removed since. */
+  scan(request: Request, moved = true): Scanned {
+    const { root } = this;
+    const ts = typescript(root);
+    if (!ts)
+      return {
+        found: {
+          project: {
+            components: [],
+            aliases: aliasesOf(root, request.viteAlias),
+          },
+          screenProps: {},
+          notices: [
+            "Studio found no TypeScript that it can use, so it cannot tell what the components of the app take. Install typescript 5 or 6 to edit them.",
+          ],
+        },
+        files: [],
+      };
+    const paths = request.screens.map((path) => slashes(join(root, path)));
+    const wanted = wantedOf(root, request);
+    const service = this.open(ts, request, paths);
+    service.moved = moved;
+    // Those that are installed only change together with the lock file.
+    for (const path of service.stamps.keys())
+      if (!isInstalled(path)) service.stamps.delete(path);
+    service.extra.code = wanted
+      .map(
+        (w, i) =>
+          `import { ${w.name} as C${i} } from ${JSON.stringify(w.module)};`,
+      )
+      .join("\n");
+    service.roots = [service.extra.path, ...paths, ...service.ambient];
+    const program = service.languages.getProgram()!;
+    return describe(service, program, request, wanted);
+  }
+
+  private open(ts: typeof TS, request: Request, paths: string[]): Service {
+    const { root, service } = this;
+    const lock = join(root, "node_modules/.package-lock.json");
+    const settingsOf = (configs: readonly string[]) =>
+      [stampOf(lock), ...configs.map(read)].join("\n") +
+      JSON.stringify(request.viteAlias);
+    if (service && settingsOf(service.configs) === service.settings)
+      return service;
+    service?.languages.dispose();
+    const seen = new Set([join(root, "package.json")]);
+    const config = settings(ts, root, paths[0] ?? root, seen);
+    const options: TS.CompilerOptions = {
+      target: ts.ScriptTarget.ESNext,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      jsx: ts.JsxEmit.ReactJSX,
+      ...config?.options,
+      noEmit: true,
+      composite: false,
+      incremental: false,
+      skipLibCheck: true,
+    };
+    const { pathsBasePath } = options as { pathsBasePath?: string };
+    const aliases = aliasesOf(
+      root,
+      request.viteAlias,
+      options.paths,
+      options.baseUrl ?? pathsBasePath,
+    );
+    const configs = [...seen];
+    // A file that does not exist.
+    const extra = { path: slashes(join(root, "__nox-studio__.tsx")), code: "" };
+    const next: Service = {
+      ts,
+      options,
+      aliases,
+      ambient: (config?.fileNames ?? []).filter((f) => /\.d\.ts$/.test(f)),
+      configs,
+      settings: settingsOf(configs),
+      languages: undefined!,
+      roots: [],
+      extra,
+      moved: false,
+      stamps: new Map(),
+    };
+    const { sys } = ts;
+    const textOf = (path: string) =>
+      path === extra.path ? extra.code : sys.readFile(path);
+    const host: TS.LanguageServiceHost & {
+      hasInvalidatedResolutions(path: string): boolean;
+    } = {
+      getCompilationSettings: () => options,
+      getScriptFileNames: () => next.roots,
+      getScriptVersion(path) {
+        if (path === extra.path)
+          return createHash("sha256").update(extra.code).digest("hex");
+        let stamp = next.stamps.get(path);
+        if (!stamp) next.stamps.set(path, (stamp = stampOf(path)));
+        return stamp;
+      },
+      getScriptSnapshot(path) {
+        const text = textOf(path);
+        return text === undefined
+          ? undefined
+          : ts.ScriptSnapshot.fromString(text);
+      },
+      // Not every file has changed, but any may import one that is new.
+      hasInvalidatedResolutions: (path) => next.moved && !isInstalled(path),
+      getCurrentDirectory: () => root,
+      getDefaultLibFileName: (options) => ts.getDefaultLibFilePath(options),
+      fileExists: (path) => path === extra.path || sys.fileExists(path),
+      readFile: textOf,
+      readDirectory: sys.readDirectory,
+      directoryExists: sys.directoryExists,
+      getDirectories: sys.getDirectories,
+      realpath: sys.realpath,
+      useCaseSensitiveFileNames: () => sys.useCaseSensitiveFileNames,
+    };
+    next.languages = ts.createLanguageService(host);
+    return (this.service = next);
+  }
+}
+
+type Wanted = { key: string; module: string; name: string };
+/** The components that the configuration names. */
+const wantedOf = (root: string, { configured = {} }: Request): Wanted[] =>
+  Object.keys(configured).map((key) => {
+    const [module, name = "default"] = key.split("#");
+    const local =
+      existsSync(join(root, module)) || /^[./]/.test(module)
+        ? "./" + plain(module.replace(/^\.?\//, ""))
+        : module;
+    return { key, module: local, name };
+  });
+
+function describe(
+  service: Service,
+  program: TS.Program,
+  request: Request,
+  wanted: readonly Wanted[],
+): Scanned {
+  const { ts, options, aliases, configs } = service;
+  const { root, screens, configured = {} } = request;
+  const extra = service.extra.path;
+  const paths = screens.map((path) => slashes(join(root, path)));
+  const notices: string[] = [];
+  const checker = program.getTypeChecker();
+  const ambient = (symbol: TS.Symbol) =>
+    (symbol.declarations ?? []).every((d) =>
+      /\/node_modules\/(@types\/react|csstype|typescript)\//.test(
+        slashes(d.getSourceFile().fileName),
+      ),
+    );
+
+  /** The type of the properties, or nothing if it is no component. */
+  function propsOf(type: TS.Type): TS.Type | undefined {
+    for (const signature of type.getCallSignatures()) {
+      const { parameters } = signature;
+      if (parameters.length > 2) continue;
+      const result = checker.typeToString(signature.getReturnType());
+      if (!/\b(Element|ReactElement|ReactNode|ReactPortal)\b/.test(result))
+        continue;
+      return parameters[0]
+        ? checker.getTypeOfSymbol(parameters[0])
+        : checker.getVoidType();
+    }
+    for (const signature of type.getConstructSignatures()) {
+      const instance = signature.getReturnType();
+      const props = instance.getProperty("props");
+      if (props && instance.getProperty("render"))
+        return checker.getTypeOfSymbol(props);
+    }
+  }
+  const partsOf = (type: TS.Type) => (type.isUnion() ? type.types : [type]);
+  const takes = (type: TS.Type, kind: TS.Type) =>
+    checker.isTypeAssignableTo(kind, type);
+
+  const isElementType = (type: TS.Type) =>
+    !!type.getProperty("props") && !!type.getProperty("type");
+  /**
+   * How a value of the type is edited, or nothing if only code can give it. `around` are the
+   * objects that it is a part of.
+   */
+  function fieldOf(
+    type: TS.Type,
+    around: readonly TS.Type[] = [],
+  ): PropField | undefined {
+    const now = checker.getNonNullableType(type);
+    if (now.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return;
+    const parts = partsOf(now);
+    if (parts.every((p) => p.getCallSignatures().length))
+      return { kind: "function" };
+    if (parts.every((p) => p.flags & ts.TypeFlags.BooleanLike))
+      return { kind: "boolean" };
+    if (parts.every((p) => p.isStringLiteral()))
+      return {
+        kind: "choice",
+        options: parts.map((p) => (p as TS.StringLiteralType).value),
+      };
+    if (takes(now, checker.getStringType())) {
+      return parts.some(isElementType)
+        ? { kind: "text", slot: true }
+        : { kind: "text" };
+    }
+    if (parts.some(isElementType)) return { kind: "slot" };
+    const names = parts.flatMap((p) => (p.isStringLiteral() ? [p.value] : []));
+    const numbers = parts.filter((p) => !p.isStringLiteral());
+    const keywords = names.length ? { keywords: names } : undefined;
+    if (numbers.length && numbers.every((p) => p.isNumberLiteral()))
+      return {
+        kind: "number",
+        signed: true,
+        ...keywords,
+        allowed: numbers.map((p) => (p as TS.NumberLiteralType).value),
+      };
+    if (takes(now, checker.getNumberType()))
+      return names.length + 1 < parts.length
+        ? { kind: "number", signed: true }
+        : { kind: "number", signed: true, ...keywords };
+    if (parts.length === 1) return structureOf(now, around);
+  }
+  /** An array or an object that a file can hold as a literal. */
+  function structureOf(
+    type: TS.Type,
+    around: readonly TS.Type[],
+  ): PropField | undefined {
+    if (around.length >= MAX_DEPTH || around.includes(type)) return;
+    const inside = [...around, type];
+    if (checker.isTupleType(type)) return;
+    if (checker.isArrayType(type)) {
+      const [of] = checker.getTypeArguments(type as TS.TypeReference);
+      const item = of && fieldOf(of, inside);
+      return item && item.kind !== "function" && item.kind !== "slot"
+        ? { kind: "list", item }
+        : undefined;
+    }
+    if (
+      !(type.flags & (ts.TypeFlags.Object | ts.TypeFlags.Intersection)) ||
+      type.isClass() ||
+      type.getConstructSignatures().length ||
+      checker.getIndexInfosOfType(type).length
+    )
+      return;
+    const members = checker.getPropertiesOfType(type);
+    if (!members.length || members.length > MAX_MEMBERS) return;
+    // Such as a date, or an element of the page.
+    const isForeign = (p: TS.Symbol) =>
+      !p.declarations?.length ||
+      p.declarations.some((d) =>
+        program.isSourceFileDefaultLibrary(d.getSourceFile()),
+      );
+    if (members.every((p) => ambient(p) || isForeign(p))) return;
+    let partial = false;
+    const fields = members.flatMap((p): [string, PropField][] => {
+      const required = !(p.flags & ts.SymbolFlags.Optional);
+      const field = fieldOf(checker.getTypeOfSymbol(p), inside);
+      if (!field) {
+        partial ||= required;
+        return [];
+      }
+      partial ||=
+        required && (field.kind === "function" || field.kind === "slot");
+      const about: PropField = { ...field, ...detailsOf(p, field) };
+      return [
+        [
+          p.name,
+          { ...about, ...(required && { required: true }) } as PropField,
+        ],
+      ];
+    });
+    if (!fields.length) return;
+    return {
+      kind: "object",
+      fields: Object.fromEntries(fields),
+      ...((partial as boolean) && { partial: true }),
+    };
+  }
+  /** What the comment in front of a property says about it. */
+  function detailsOf(prop: TS.Symbol, field: PropField) {
+    if (ambient(prop)) return {};
+    const words = ts
+      .displayPartsToString(prop.getDocumentationComment(checker))
+      .trim();
+    const tags = new Map(
+      prop
+        .getJsDocTags(checker)
+        .map((t) => [t.name, ts.displayPartsToString(t.text).trim()] as const),
+    );
+    const number = (...names: string[]) => {
+      const text = names.map((n) => tags.get(n)).find((t) => !!t);
+      const value = text ? Number.parseFloat(text) : NaN;
+      return Number.isFinite(value) ? value : undefined;
+    };
+    const min = number("min", "minimum");
+    const max = number("max", "maximum");
+    const limits = {
+      ...(min !== undefined && { min }),
+      ...(max !== undefined && { max }),
+    };
+    const given = tags.get("default") ?? tags.get("defaultValue");
+    const value = given?.replace(/^`(.*)`$/, "$1").replace(/^'(.*)'$/, '"$1"');
+    let known: unknown;
+    try {
+      known = value && JSON.parse(value);
+    } catch {
+      // Words, and no value.
+    }
+    return {
+      ...(words && { description: words.slice(0, 400) }),
+      ...(tags.has("deprecated") && {
+        deprecated: tags.get("deprecated")!.slice(0, 400) || (true as const),
+      }),
+      ...(field.kind === "number" &&
+        Object.keys(limits).length > 0 && { limits }),
+      ...(["string", "number", "boolean"].includes(typeof known) && {
+        default: known as string | number | boolean,
+      }),
+    };
+  }
+  /** Code of a value that the type allows, for what has to be there. */
+  function sample(type: TS.Type, name: string, depth = 0): string | undefined {
+    const now = checker.getNonNullableType(type);
+    const flags = ts.TypeFlags;
+    if (now.flags & (flags.Any | flags.Unknown)) return "undefined";
+    const field = fieldOf(now);
+    if (field?.kind === "text") return JSON.stringify(words(name));
+    if (field?.kind === "choice") return JSON.stringify(field.options[0]);
+    if (field?.kind === "number")
+      return field.allowed
+        ? String(field.allowed[0])
+        : String(Math.max(0, field.limits?.min ?? 0));
+    if (field?.kind === "slot") return "<></>";
+    if (field?.kind === "boolean")
+      return takes(now, checker.getFalseType()) ? "false" : "true";
+    for (const part of partsOf(now)) {
+      if (part.isStringLiteral() || part.isNumberLiteral())
+        return JSON.stringify(part.value);
+      if (part.flags & flags.StringLike) return JSON.stringify(words(name));
+      if (part.flags & flags.NumberLike) return "0";
+      if (checker.isTupleType(part)) continue;
+      if (checker.isArrayType(part)) return "[]";
+      const [call] = part.getCallSignatures();
+      if (call) {
+        const result = checker.typeToString(call.getReturnType());
+        if (/^(void|undefined|unknown|any)$/.test(result)) return "() => {}";
+        if (/^Promise<(void|unknown|any)>$/.test(result))
+          return "async () => {}";
+        continue;
+      }
+      if (!(part.flags & flags.Object) || part.isClass() || depth > 2) continue;
+      const members = checker
+        .getPropertiesOfType(part)
+        .filter((p) => !(p.flags & ts.SymbolFlags.Optional))
+        .map((p) => {
+          const value = sample(checker.getTypeOfSymbol(p), p.name, depth + 1);
+          const key = /^[\w$]+$/.test(p.name) ? p.name : JSON.stringify(p.name);
+          return value && `${key}: ${value}`;
+        });
+      if (members.length > 12 || members.some((m) => !m)) continue;
+      return members.length ? `{ ${members.join(", ")} }` : "{}";
+    }
+  }
+
+  const components: AppComponent[] = [];
+  const bySymbol = new Map<TS.Symbol, AppComponent[]>();
+  const files = program
+    .getSourceFiles()
+    .map((f) => f.fileName)
+    .filter((f) => f !== extra && !isInstalled(f));
+  const specifiers = files.flatMap((f) =>
+    (program.getSourceFile(f)?.statements ?? []).flatMap((s) =>
+      ts.isImportDeclaration(s) && ts.isStringLiteral(s.moduleSpecifier)
+        ? [s.moduleSpecifier.text]
+        : [],
+    ),
+  );
+  const own = specifiers.filter(
+    (s) => /^\.\.?\//.test(s) || aliases.some(([name]) => s.startsWith(name)),
+  );
+  const ending = own.some((s) => /\.tsx?$/.test(s))
+    ? "source"
+    : own.some((s) => /\.jsx?$/.test(s))
+      ? ".js"
+      : "";
+
+  function add(
+    symbol: TS.Symbol,
+    at: TS.Node,
+    file: string,
+    specifier: string,
+    name: string,
+    local: string,
+    setup?: ComponentSetup,
+  ) {
+    const target =
+      symbol.flags & ts.SymbolFlags.Alias
+        ? checker.getAliasedSymbol(symbol)
+        : symbol;
+    const from = slashes(relative(root, file));
+    const written = moduleOf({ ...noProject, aliases }, from, specifier);
+    let module = written;
+    let source = specifier;
+    if (written.startsWith("/")) {
+      const { resolvedModule } = ts.resolveModuleName(
+        specifier,
+        file,
+        options,
+        ts.sys,
+      );
+      if (!resolvedModule) return;
+      const path = slashes(relative(root, resolvedModule.resolvedFileName));
+      if (path.startsWith("..") || path.includes("node_modules/")) return;
+      module = "/" + plain(path);
+      source = !ending
+        ? module
+        : "/" + (ending === "source" ? path : path.replace(/\.\w+$/, ".js"));
+    }
+    if (/^(react|react-dom|@lesomnus\/nox)(\/|$)/.test(module)) return;
+    const modules = [...new Set([module, written])];
+    const known = bySymbol.get(target) ?? [];
+    const same = known.find((c) => c.export === name);
+    if (same) {
+      same.modules = [...new Set([...same.modules, ...modules])];
+      return same;
+    }
+    const type = checker.getTypeOfSymbolAtLocation(target, at);
+    const props = propsOf(type);
+    if (!props) return;
+    const shown =
+      name === "default"
+        ? [ownName(target), target.name, local, moduleName(module)].find((n) =>
+            /^[A-Z]/.test(n ?? ""),
+          )
+        : name;
+    if (!shown || !/^[A-Z]/.test(shown)) return;
+    const fields: Field[] = [];
+    const needed: Record<string, string> = {};
+    const unknown: string[] = [];
+    let children: TS.Symbol | undefined;
+    const hiddenProps = [...(setup?.hidden ?? [])];
+    for (const prop of checker.getPropertiesOfType(props)) {
+      const { name } = prop;
+      if (name === "children") children = prop;
+      if (["children", "key", "ref"].includes(name)) continue;
+      const isInherited = ambient(prop);
+      const optional = !!(prop.flags & ts.SymbolFlags.Optional);
+      if (isInherited && optional && !COMMON.has(name)) continue;
+      const type = checker.getTypeOfSymbol(prop);
+      const field = fieldOf(type);
+      if (!optional) {
+        const code =
+          sample(type, name) ??
+          (takes(type, checker.getNullType()) ? "null" : undefined);
+        if (code !== undefined) needed[name] = code;
+        else unknown.push(name);
+      }
+      if (field && /^[A-Za-z][\w:-]*$/.test(name) && fields.length < MAX_FIELDS)
+        fields.push({
+          name,
+          ...field,
+          ...detailsOf(prop, field),
+          ...(!optional && { required: true }),
+        } as Field);
+    }
+    for (const [name, value] of Object.entries(setup?.props ?? {}))
+      needed[name] = JSON.stringify(value);
+    const missing = unknown.filter((n) => !(n in needed));
+    const accepted = children && checker.getTypeOfSymbol(children);
+    const isAny =
+      !!accepted &&
+      !!(accepted.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown));
+    const takesText =
+      !!accepted && (isAny || takes(accepted, checker.getStringType()));
+    const holds =
+      setup?.children ??
+      (!accepted
+        ? "none"
+        : isAny ||
+            partsOf(accepted).some((p) => p.getProperty("props")) ||
+            /ReactNode|Element/.test(checker.typeToString(accepted))
+          ? "any"
+          : takesText
+            ? "text"
+            : "none");
+    const label = setup?.label ?? words(shown);
+    const text = holds !== "none" && (takesText || !!setup?.children);
+    const isNeeded = children && !(children.flags & ts.SymbolFlags.Optional);
+    const id = `${module}#${name}`;
+    const component: AppComponent = {
+      id,
+      name: shown,
+      export: name,
+      modules,
+      from: source,
+      container: holds === "any",
+      text,
+      fields,
+      template: template(
+        needed,
+        text && (holds === "text" || isNeeded)
+          ? label.replace(/[<>{}&]/g, "")
+          : undefined,
+      ),
+      ...(setup?.parents && { parents: [...setup.parents] }),
+      ...(setup?.presets?.length && {
+        presets: setup.presets.map((p, i) => ({
+          id: `${id}:${i}`,
+          template:
+            p.jsx ??
+            template(
+              {
+                ...needed,
+                ...Object.fromEntries(
+                  Object.entries(p.props ?? {}).map(([n, v]) => [
+                    n,
+                    JSON.stringify(v),
+                  ]),
+                ),
+              },
+              p.content?.replace(/[<>{}&]/g, ""),
+            ),
+        })),
+      }),
+      label,
+      group: setup?.group ?? "This project",
+      ...((known.length || setup?.insert === false) && { hidden: true }),
+      hiddenProps,
+      ...(missing.length && {
+        problem: `${shown} needs ${missing.join(", ")}, which Studio cannot make up. Give it in the \`components\` of nox-studio.config.ts.`,
+      }),
+      presetLabels: (setup?.presets ?? []).map((p) => p.label),
+    };
+    components.push(component);
+    bySymbol.set(target, [...known, component]);
+    return component;
+  }
+
+  for (const path of [extra, ...paths]) {
+    const file = program.getSourceFile(path);
+    for (const statement of file?.statements ?? []) {
+      if (!ts.isImportDeclaration(statement)) continue;
+      const { importClause, moduleSpecifier } = statement;
+      if (!importClause || importClause.isTypeOnly) continue;
+      const { text: specifier } = moduleSpecifier as TS.StringLiteral;
+      const names: [TS.Identifier, string][] = [];
+      if (importClause.name) names.push([importClause.name, "default"]);
+      const bindings = importClause.namedBindings;
+      if (bindings && ts.isNamedImports(bindings))
+        for (const e of bindings.elements)
+          if (!e.isTypeOnly)
+            names.push([e.name, (e.propertyName ?? e.name).text]);
+      if (path === extra) {
+        const { key } = wanted[file!.statements.indexOf(statement)];
+        const [id, name] = names[0];
+        const symbol = checker.getSymbolAtLocation(id);
+        const added =
+          symbol && add(symbol, id, path, specifier, name, "", configured[key]);
+        if (!added)
+          notices.push(
+            `The configuration names ${key}, which Studio did not find or which is no component.`,
+          );
+        continue;
+      }
+      for (const [id, name] of names) {
+        const symbol = checker.getSymbolAtLocation(id);
+        if (symbol) add(symbol, id, path, specifier, name, id.text);
+      }
+      if (bindings && ts.isNamespaceImport(bindings)) {
+        const symbol = checker.getSymbolAtLocation(bindings.name);
+        const module = symbol && checker.getAliasedSymbol(symbol);
+        for (const item of module ? checker.getExportsOfModule(module) : [])
+          if (/^[A-Z]/.test(item.name))
+            add(item, bindings.name, path, specifier, item.name, item.name);
+      }
+    }
+  }
+  const screenProps: Record<string, ScreenProp[]> = {};
+  for (const path of screens) {
+    const file = program.getSourceFile(slashes(join(root, path)));
+    const module = file && checker.getSymbolAtLocation(file);
+    if (!module) continue;
+    const plainName = (name: string) => name.replace(/\W/g, "").toLowerCase();
+    const own = plainName(
+      path
+        .split("/")
+        .at(-1)!
+        .replace(/\.tsx$/, ""),
+    );
+    // The same choice as `componentOf` in `src/client/setup.ts`.
+    const exported = checker
+      .getExportsOfModule(module)
+      .filter(({ name }) => name === "default" || /^[A-Z]/.test(name));
+    const chosen =
+      exported.find(({ name }) => name === "default") ??
+      exported.find(({ name }) => plainName(name) === own) ??
+      exported[0];
+    const props =
+      chosen && propsOf(checker.getTypeOfSymbolAtLocation(chosen, file));
+    const list = (props ? checker.getPropertiesOfType(props) : [])
+      .filter((p) => !ambient(p))
+      .slice(0, 40)
+      .map((p) => ({
+        name: p.name,
+        type: checker
+          .typeToString(checker.getTypeOfSymbol(p), file)
+          .slice(0, 200),
+        optional: !!(p.flags & ts.SymbolFlags.Optional),
+      }));
+    if (list.length) screenProps[path] = list;
+  }
+  return {
+    found: { project: { components, aliases }, screenProps, notices },
+    files: [...configs, ...files],
+  };
+}
+
+/** Reads the components of an app once. `LiveApp` follows them. */
+export const findComponents = (request: Request): Found =>
+  new Scanner(request.root).scan(request).found;

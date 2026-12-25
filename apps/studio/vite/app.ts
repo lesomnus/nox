@@ -1,12 +1,11 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { catalogVersion, componentNames } from "../../../tooling/catalog";
-import type { ComponentSetup } from "../package/index.mjs";
 import type { CatalogData } from "../../../tooling/catalog/adopt";
-import { findComponents, type AppProject, type ScreenProp } from "./components";
+import type { AppProject, ScreenProp } from "./components";
 
 /** What Studio knows about the app besides its files. The page gets all of it. */
 export type AppInfo = {
@@ -20,6 +19,8 @@ export type AppInfo = {
   printWidth?: number;
   /** What does not fit together, for the person at the screen. */
   notices: string[];
+  /** The types are being read. The components are missing, or those of an earlier start. */
+  reading?: boolean;
 };
 export const noApp: AppInfo = {
   project: { components: [], aliases: [] },
@@ -101,7 +102,7 @@ export async function checkNox(root: string, uiNames: ReadonlySet<string>) {
   return { notices, catalog };
 }
 
-async function usesTailwind(root: string) {
+export async function usesTailwind(root: string) {
   const { dependencies, devDependencies } = await json(
     join(root, "package.json"),
   ).catch(() => ({}));
@@ -114,7 +115,7 @@ async function usesTailwind(root: string) {
   );
 }
 
-async function printWidthOf(root: string, screen: string) {
+export async function printWidthOf(root: string, screen: string) {
   try {
     const path = createRequire(join(root, "package.json")).resolve("prettier");
     const module = await import(/* @vite-ignore */ pathToFileURL(path).href);
@@ -129,52 +130,17 @@ async function printWidthOf(root: string, screen: string) {
   }
 }
 
-/** Looks at the app once, when Studio starts. */
-export async function readApp(options: {
-  root: string;
-  screen: string;
-  screens: readonly string[];
-  components?: Readonly<Record<string, ComponentSetup>>;
-  viteAlias?: unknown;
-  /** For answers that take long to find. */
-  cache: string;
-  nox?: Pick<AppInfo, "catalog" | "notices">;
-}): Promise<AppInfo> {
-  const { root, screen, screens, components, viteAlias, cache, nox } = options;
-  const [found, tailwind, printWidth] = await Promise.all([
-    findComponents(
-      { root, screens, configured: components, viteAlias },
-      cache,
-    ).catch((e: Error) => ({
-      ...noApp,
-      screenProps: {},
-      notices: [
-        `Studio could not read the types of the app's components: ${e.message}`,
-      ],
-    })),
-    usesTailwind(root),
-    printWidthOf(root, screen),
-  ]);
-  return {
-    project: found.project,
-    screenProps: found.screenProps,
-    catalog: nox?.catalog,
-    tailwind,
-    printWidth,
-    notices: [...(nox?.notices ?? []), ...found.notices],
-  };
-}
-
-/** Writes what the edit server reads at its start, and returns the path. */
+/** Writes what the edit server reads, and returns the path. */
 export async function writeCatalog(app: AppInfo, directory: string) {
   const { components, aliases } = app.project;
-  if (!components.length && !app.catalog) return;
   const catalog = app.catalog ?? (await json(catalogFile));
   const path = join(directory, "catalog.json");
   await mkdir(directory, { recursive: true });
+  // Agents may read it at any time.
   await writeFile(
-    path,
+    path + ".new",
     JSON.stringify({ ...catalog, project: { components, aliases } }),
   );
+  await rename(path + ".new", path);
   return path;
 }

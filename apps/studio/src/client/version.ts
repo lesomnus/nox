@@ -6,6 +6,8 @@ export type ScreenVersion = { model: Model; source: string };
 /** The same as the dev server sends it. */
 export type SentVersion = { model: WireModel; source: string };
 export const VERSION_EVENT = "nox:screen-version";
+/** The dev server learned something about the app. */
+export const APP_EVENT = "nox:app";
 
 const LIMIT = 200;
 let latest = "";
@@ -29,6 +31,11 @@ import.meta.hot?.on(VERSION_EVENT, (version: SentVersion) => {
 export function onVersion(listener: () => void) {
   listeners.add(listener);
   return () => void listeners.delete(listener);
+}
+/** Forgets what was sent, because the same versions have other layers now. */
+export function forgetVersions() {
+  known.clear();
+  asked.clear();
 }
 /** The version that came last. It is a frame's next one, if that does not show it yet. */
 export const latestVersion = () => latest;

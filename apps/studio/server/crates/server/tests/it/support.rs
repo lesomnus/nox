@@ -258,6 +258,16 @@ impl Server {
         .await
     }
 
+    /// The same in a directory with more than its files.
+    pub async fn tsx_in(dir: TempDir, configure: impl FnOnce(&mut Settings)) -> Self {
+        let mut settings = Settings::new(dir.path());
+        configure(&mut settings);
+        let catalog = settings.catalog.as_ref().map(fs::read_to_string);
+        let engine = TsxEngine::new(catalog.transpose().unwrap().as_deref(), None).unwrap();
+        let (engine, disk) = (Arc::new(engine), Arc::new(RealDisk));
+        Self::run(dir.into(), engine, disk, settings, Arc::default()).await
+    }
+
     async fn run(
         dir: Arc<TempDir>,
         engine: Arc<dyn Engine>,
