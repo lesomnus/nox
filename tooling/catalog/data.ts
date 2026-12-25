@@ -1,5 +1,6 @@
 import { spacing, themeTokens } from "../../src/primitives/tokens";
 import { cssColors } from "./colors";
+import { htmlData } from "./html";
 import {
   available,
   componentNames,
@@ -32,6 +33,7 @@ export const catalogData = () => ({
       ...field,
     })),
   })),
+  html: htmlData(),
   // Layout presets are inserted by their palette id and components by their name.
   presets: palette.map(({ id, component, snippet, starter }) => {
     const parents = componentNames.filter((parent) =>

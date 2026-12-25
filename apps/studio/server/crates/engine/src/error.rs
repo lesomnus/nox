@@ -30,7 +30,6 @@ pub enum EditError {
     DifferentScope,
     UnavailableComponent,
     NameConflict(String),
-    MissingImport,
     NotSiblings,
     UnsupportedCommand,
 }
@@ -58,7 +57,6 @@ impl EditError {
             Self::DifferentScope => "different_scope",
             Self::UnavailableComponent => "unavailable_component",
             Self::NameConflict(_) => "name_conflict",
-            Self::MissingImport => "missing_import",
             Self::NotSiblings => "not_siblings",
             Self::UnsupportedCommand => "unsupported_command",
         }
@@ -97,7 +95,6 @@ impl fmt::Display for EditError {
                     "{name} already means something else in this file. Import it from Nox under an alias first."
                 );
             }
-            Self::MissingImport => "Missing Nox import.",
             Self::NotSiblings => "Only direct siblings in a container can be reordered.",
             Self::UnsupportedCommand => "This command does not edit the source.",
         })

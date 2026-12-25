@@ -1,4 +1,8 @@
-import type { EditCommand, NodeCommand } from "../../../../tooling/catalog";
+import type {
+  EditCommand,
+  NodeCommand,
+  Project,
+} from "../../../../tooling/catalog";
 import { EditError } from "./error";
 import { applyChanges, type Edited } from "./layout";
 import { inspect, revision } from "./tsx";
@@ -10,6 +14,12 @@ export type SourceCommand = { revision?: string } & (
   | EditCommand
   | { type: "undo" | "redo" }
 );
+/** What the engine has to know about the app. `file` is relative to its root. */
+export type SourceOptions = {
+  file?: string;
+  width?: number;
+  project?: Project;
+};
 type Inspected = ReturnType<typeof inspect>;
 
 function perform({ operations }: Inspected, command: NodeCommand) {
@@ -141,10 +151,10 @@ function arrange(
 export function applyBatch(
   source: string,
   commands: SourceCommand[],
-  options?: { width?: number },
+  options?: SourceOptions,
 ) {
   const steps = flatten(commands, revision(source));
-  const read = (source: string) => inspect(source, undefined, options);
+  const read = (source: string) => inspect(source, options?.file, options);
   let file = read(source);
   if (file.broken)
     throw new EditError(
@@ -185,5 +195,8 @@ export function applyBatch(
   return { source: code, nodes };
 }
 
-export const applyCommand = (source: string, command: SourceCommand) =>
-  applyBatch(source, [command]).source;
+export const applyCommand = (
+  source: string,
+  command: SourceCommand,
+  options?: SourceOptions,
+) => applyBatch(source, [command], options).source;

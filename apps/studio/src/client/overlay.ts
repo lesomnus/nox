@@ -27,6 +27,27 @@ const numbers: StyleOf = (_node, _id, name, value) => {
   return name in tracks ? [tracks[name](value)] : [];
 };
 
+const unitless = new Set([
+  "flexGrow",
+  "flexShrink",
+  "zIndex",
+  "opacity",
+  "fontWeight",
+  "lineHeight",
+]);
+/** A member of a `style` object as React writes it. */
+const inlineStyle = (
+  name: string,
+  value: string | number | boolean,
+): Styles => [
+  [
+    name.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()),
+    typeof value === "number" && !unitless.has(name)
+      ? `${value}px`
+      : String(value),
+  ],
+];
+
 /** The elements of a layer. A component of the app stands for the elements it begins with. */
 export const selectorOf = (id: string) =>
   `:is([data-nox-node="${CSS.escape(id)}"],[data-nox-root~="${CSS.escape(id)}"])`;
@@ -51,8 +72,6 @@ export function applyOverlay(
   const all = (id: string) => [
     ...root.querySelectorAll<HTMLElement>(selectorOf(id)),
   ];
-  // Layers are numbered in source order, so the number tells which way a node goes.
-  const order = (id: string) => Number(id.slice(1));
   const sheet = document.createElement("style");
   sheet.dataset.noxOverlay = "";
   const rule = (id: string, styles: Styles) => {
@@ -80,11 +99,24 @@ export function applyOverlay(
       typeof command.value !== "object"
     )
       rule(command.id, styleOf(node, command.id, command.name, command.value));
+    if (
+      command.type === "set" &&
+      command.name === "style" &&
+      command.path?.length === 1 &&
+      typeof command.value !== "object"
+    )
+      rule(command.id, inlineStyle(String(command.path[0]), command.value));
     if (command.type === "remove") rule(command.id, [["display", "none"]]);
     if (command.type === "move") {
       // A list or a shared component has the same two elements in several places.
-      const after = order(command.id) < order(command.to);
       const targets = all(command.to);
+      const from = all(command.id).find((n) =>
+        targets.some((to) => to.parentNode === n.parentNode),
+      );
+      const near = targets.find((to) => to.parentNode === from?.parentNode);
+      if (!from || !near) return;
+      // 4: `near` follows.
+      const after = !!(from.compareDocumentPosition(near) & 4);
       for (const parent of new Set(targets.map((to) => to.parentNode))) {
         const own = all(command.id).filter((n) => n.parentNode === parent);
         const among = targets.filter((to) => to.parentNode === parent);

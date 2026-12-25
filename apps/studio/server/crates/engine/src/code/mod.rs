@@ -22,13 +22,11 @@ pub use model::{
 pub use outline::outline;
 
 use crate::Engine;
-use crate::catalog::Catalog;
-use crate::document::{Document, Tracker, revision};
+use crate::document::{Tracker, revision};
 use crate::edit::{Change, Edited as Step};
 use crate::error::EditError;
 use crate::model::{Action, Command, NodeRemap};
-use crate::parse::{Range, Tag, parse};
-use crate::scope::Scopes;
+use crate::parse::Range;
 use plan::File;
 use syntax::{Syntax, encloses, read};
 use verify::Version;
@@ -60,7 +58,7 @@ impl Engine {
     ) -> Result<Edited, BatchError> {
         let mut index = 0;
         let result = with_stack(|| {
-            let mut batch = Batch::new(source, scope, &self.catalog)?;
+            let mut batch = Batch::new(source, file, scope, self)?;
             for (at, command) in commands.iter().enumerate() {
                 index = at;
                 let is_current = match command {
@@ -119,7 +117,7 @@ impl Engine {
     /// See [`ranges`].
     pub fn ranges(&self, source: &str, scope: &Scope) -> Result<Vec<RangeHandle>, CodeError> {
         let syntax = read(source).ok_or(EditError::Syntax)?;
-        let nodes = nodes(source, &self.catalog);
+        let nodes = nodes(self, source);
         Ok(source::issue(source, &syntax, &nodes, scope))
     }
 
@@ -192,35 +190,9 @@ pub fn replace(
 }
 
 /// The start of every layer in [`crate::inspect`], which does not tell positions.
-fn nodes(source: &str, catalog: &Catalog) -> Vec<(String, usize)> {
-    let parsed = parse(source);
-    let scopes = Scopes::new(&parsed);
-    let imports: Vec<_> = parsed
-        .imports
-        .iter()
-        .filter(|i| i.module == catalog.module)
-        .collect();
-    let elements = parsed.elements.iter().filter(|element| {
-        let at = element.range.start;
-        match &element.tag {
-            Tag::Name(local) => {
-                !scopes.is_declared(local, at)
-                    && imports.iter().flat_map(|i| &i.names).any(|n| {
-                        n.local == *local && !n.is_type && catalog.component(&n.imported).is_some()
-                    })
-            }
-            Tag::Member(object, name) => {
-                !scopes.is_declared(object, at)
-                    && imports.iter().any(|i| i.namespace.as_ref() == Some(object))
-                    && catalog.component(name).is_some()
-            }
-            Tag::Other => false,
-        }
-    });
-    elements
-        .enumerate()
-        .map(|(index, element)| (format!("n{index}"), element.range.start))
-        .collect()
+fn nodes(engine: &Engine, source: &str) -> Vec<(String, usize)> {
+    let document = engine.document(source, "");
+    (document.starts().map(|(id, start)| (id.into(), start))).collect()
 }
 
 /// Whether a command and everything in it was made for this version.
@@ -239,7 +211,8 @@ struct Batch<'a> {
     source: String,
     syntax: Syntax,
     scope: &'a Scope,
-    catalog: &'a Catalog,
+    file: &'a str,
+    engine: &'a Engine,
     tracker: Tracker,
     /// The changes of each step, to follow the handles of the original source.
     steps: Vec<Vec<Change>>,
@@ -247,9 +220,14 @@ struct Batch<'a> {
 }
 
 impl<'a> Batch<'a> {
-    fn new(source: &'a str, scope: &'a Scope, catalog: &'a Catalog) -> Result<Self, CodeError> {
+    fn new(
+        source: &'a str,
+        file: &'a str,
+        scope: &'a Scope,
+        engine: &'a Engine,
+    ) -> Result<Self, CodeError> {
         let syntax = || read(source).ok_or(EditError::Syntax);
-        let document = Document::new(source, "", catalog);
+        let document = engine.document(source, file);
         Ok(Self {
             original: source,
             original_syntax: syntax()?,
@@ -257,7 +235,8 @@ impl<'a> Batch<'a> {
             source: source.into(),
             syntax: syntax()?,
             scope,
-            catalog,
+            file,
+            engine,
             tracker: Tracker::new(&document.model),
             steps: Vec::new(),
             bytes: 0,
@@ -276,7 +255,7 @@ impl<'a> Batch<'a> {
             return commands.iter().try_for_each(|command| self.design(command));
         }
         let action = self.tracker.translate(&command.action)?;
-        let document = Document::new(&self.source, "", self.catalog);
+        let document = self.engine.document(self.source.as_str(), self.file);
         let step = document.perform(&action)?;
         if step.source == self.source {
             // Two equal siblings can still have changed places.
@@ -286,8 +265,11 @@ impl<'a> Batch<'a> {
         let syntax = read(&step.source).ok_or(CodeError::InvalidResult)?;
         let (before, after) = self.versions(&step.source, &syntax);
         // The engine wrote this import itself, from the catalog.
-        verify::permissions(before, after, self.scope, Some(&self.catalog.module))?;
-        let after = Document::new(&step.source, "", self.catalog);
+        verify::permissions(before, after, self.scope, |module| {
+            let catalog = &self.engine.catalog;
+            module == catalog.module || catalog.project.has_module(self.file, module)
+        })?;
+        let after = self.engine.document(step.source.as_str(), self.file);
         self.tracker.follow(document.remap(&step, &after));
         let difference = difference(&self.source, &step.source);
         self.bytes += match action {
@@ -314,13 +296,13 @@ impl<'a> Batch<'a> {
         let syntax = read(&step.source).ok_or(CodeError::InvalidResult)?;
         let (before, after) = self.versions(&step.source, &syntax);
         verify::boundaries(before, after, &changes)?;
-        verify::permissions(before, after, self.scope, None)?;
+        verify::permissions(before, after, self.scope, |_| false)?;
 
-        let document = Document::new(&self.source, "", self.catalog);
-        let next = Document::new(&step.source, "", self.catalog);
+        let document = self.engine.document(self.source.as_str(), self.file);
+        let next = self.engine.document(step.source.as_str(), self.file);
         let mut moved = document.remap(&step, &next);
         // Something else can now be where a replaced node was.
-        for (node, start) in nodes(&self.source, self.catalog) {
+        for (node, start) in nodes(self.engine, &self.source) {
             if changes.iter().any(|c| c.range.contains(start)) {
                 let replaced = moved.iter_mut().filter(|n: &&mut NodeRemap| n.from == node);
                 replaced.for_each(|n| n.to = None);
@@ -353,7 +335,7 @@ impl<'a> Batch<'a> {
         let Action::Insert { id, .. } = self.tracker.translate(&action)? else {
             return Err(EditError::UnknownNode.into());
         };
-        nodes(&self.source, self.catalog)
+        nodes(self.engine, &self.source)
             .into_iter()
             .find(|(node, _)| *node == id)
             .map(|(_, start)| start)
@@ -419,7 +401,7 @@ impl<'a> Batch<'a> {
         if !source::is_current(id, self.original) {
             return Err(CodeError::StaleRange);
         }
-        let nodes = nodes(self.original, self.catalog);
+        let nodes = nodes(self.engine, self.original);
         let handle = source::issue(self.original, &self.original_syntax, &nodes, self.scope)
             .into_iter()
             .find(|handle| handle.id == id)

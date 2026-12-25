@@ -29,11 +29,29 @@ const known = new Map([
   // Read out, and never on the screen.
   ...list("Accessibility", "aria-label scrollbarLabel"),
 ]);
+const htmlSections = new Map([
+  ...list(
+    "Layout",
+    "display flexDirection flexWrap alignItems justifyContent gridTemplateColumns gap position top right bottom left zIndex",
+  ),
+  ...list("Size", "flexGrow flexShrink width height"),
+  ...list(
+    "Typography",
+    "fontSize fontWeight lineHeight letterSpacing textAlign color",
+  ),
+  ...list("Appearance", "className style boxShadow opacity"),
+]);
+/** The styles that stay hidden until they are set. */
+const quiet =
+  "flexDirection flexWrap alignItems justifyContent gridTemplateColumns gap position top right bottom left zIndex minWidth maxWidth minHeight maxHeight flexGrow flexShrink overflow paddingTop paddingRight paddingBottom paddingLeft marginTop marginRight marginBottom marginLeft border borderRadius boxShadow opacity lineHeight letterSpacing title".split(
+    " ",
+  );
 const text = "variant as font size weight align wrap lines truncate color";
 /** Group by meaning so properties added to the catalog find a sensible place. */
 export function sectionOf(layer: Layer, { name, kind }: Property): SectionName {
   if (layer.name === "Text" && text.split(" ").includes(name))
     return "Typography";
+  if (layer.html && htmlSections.has(name)) return htmlSections.get(name)!;
   if (known.has(name)) return known.get(name)!;
   if (/width|height|size$|overflow|grow|shrink/i.test(name)) return "Size";
   if (/padding|margin/i.test(name)) return "Spacing";
@@ -56,10 +74,11 @@ export const isRare = (layer: Layer, field: Property) =>
   field.value === undefined &&
   !field.parts &&
   !field.locked &&
-  (sectionOf(layer, field) === "Behavior"
-    ? field.name !== "disabled"
-    : rare.has(field.name) &&
-      !(layer.name !== "Image" && field.name === "placeholder"));
+  ((layer.html && quiet.includes(field.name)) ||
+    (sectionOf(layer, field) === "Behavior"
+      ? field.name !== "disabled"
+      : rare.has(field.name) &&
+        !(layer.name !== "Image" && field.name === "placeholder")));
 
 const labels: Record<string, string> = {
   content: "Text",

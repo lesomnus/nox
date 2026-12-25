@@ -8,7 +8,7 @@ import { childrenOf, parentOf, pathTo } from "./tree";
 
 /** Whether the catalog says nothing about it. It can have the same name as a component of Nox. */
 export const isForeign = (layer: Layer) =>
-  !!(layer.local || layer.external || layer.fragment);
+  !!(layer.html || layer.local || layer.external || layer.fragment);
 /** The name for the rules of the catalog. */
 export const catalogName = (layer: Layer) =>
   isForeign(layer) ? "" : layer.name;

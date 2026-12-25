@@ -1,9 +1,5 @@
-import {
-  expand,
-  type Layer,
-  type Model,
-  type WireModel,
-} from "../../../../tooling/catalog";
+import type { Layer, Model, WireModel } from "../../../../tooling/catalog";
+import { readModel } from "../state/html";
 import type { ClientMessage, StudioClient } from "./client";
 import { Links } from "./links";
 import {
@@ -221,7 +217,7 @@ export class EditSession {
     const session = new EditSession(client, document.id, path);
     session.models.set(document.revision, {
       revision: document.revision,
-      model: expand(document.model, document.source, { lockParts: false }),
+      model: readModel(document.model, document.source),
       diagnostics: [],
     });
     session.state = session.derive(session.models.get(document.revision)!);
@@ -878,7 +874,7 @@ export class EditSession {
     this.models.delete(revision);
     this.models.set(revision, {
       revision,
-      model: expand(model, source, { lockParts: false }),
+      model: readModel(model, source),
       diagnostics,
     });
     if (this.models.size > MODEL_LIMIT)

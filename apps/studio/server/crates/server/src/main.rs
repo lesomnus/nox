@@ -21,6 +21,9 @@ nox-studio-server --root <dir> [options]
   --own <dir>            Directory with sources of Studio itself, which cannot be opened;
                          relative to the root, repeatable
   --state-dir <dir>      Where to keep the write journal (default <root>/.nox-studio)
+  --catalog <file>       JSON with the components that can be edited (default: those of the Nox
+                         that this server was built with)
+  --print-width <n>      The columns of a line in the settings of the formatter (default 80)
   --execution-policy <p> When code of an AI session may run before it is committed:
                          ask (default), trusted-session or never
   --allow-origin <url>   Extra browser origin; repeatable
@@ -34,6 +37,8 @@ struct Options {
     port: u16,
     own: Vec<PathBuf>,
     state_dir: Option<String>,
+    catalog: Option<PathBuf>,
+    width: Option<usize>,
     origins: Vec<String>,
     hosts: Vec<String>,
     exit_with_stdin: bool,
@@ -47,6 +52,8 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
         port: 6011,
         own: Vec::new(),
         state_dir: None,
+        catalog: None,
+        width: None,
         origins: vec![
             "http://127.0.0.1:6010".into(),
             "http://localhost:6010".into(),
@@ -66,6 +73,11 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
             "--port" => options.port = value.parse().map_err(|_| "invalid --port")?,
             "--own" => options.own.push(value.into()),
             "--state-dir" => options.state_dir = Some(value),
+            "--catalog" => options.catalog = Some(value.into()),
+            "--print-width" => {
+                let width = value.parse().ok().filter(|w| (20..=1000).contains(w));
+                options.width = Some(width.ok_or("--print-width is a number from 20 to 1000")?);
+            }
             "--execution-policy" => {
                 options.execution = match value.as_str() {
                     "ask" => ExecutionPolicy::Ask,
@@ -137,10 +149,18 @@ async fn run(options: Options) -> Result<(), String> {
     }
     settings.own = options.own;
     settings.execution = options.execution;
+    let catalog = match &options.catalog {
+        Some(path) => Some(
+            std::fs::read_to_string(path)
+                .map_err(|e| format!("could not read {}: {e}", path.display()))?,
+        ),
+        None => None,
+    };
+    let engine = TsxEngine::new(catalog.as_deref(), options.width)?;
     let state_dir = settings.state_dir.clone();
     let studio = Studio::new(
         settings,
-        Arc::new(TsxEngine::default()),
+        Arc::new(engine),
         Arc::new(RealDisk),
         Arc::new(SystemClock::default()),
     )

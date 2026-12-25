@@ -28,6 +28,7 @@ import {
   wrapCommands,
   type Place,
 } from "./arrange";
+import { sourceName } from "./html";
 import {
   layerBelow,
   partName,
@@ -227,8 +228,12 @@ export function withPending(
   const values = pendingValues(overlay, layer.id);
   if (!Object.keys(values).length) return layer;
   const fields = layer.fields.map((f) =>
-    f.name in values
-      ? ({ ...f, value: values[f.name], parts: undefined } as typeof f)
+    sourceName(layer, f.name) in values
+      ? ({
+          ...f,
+          value: values[sourceName(layer, f.name)],
+          parts: undefined,
+        } as typeof f)
       : f,
   );
   for (const [given, value] of Object.entries(values)) {
@@ -772,7 +777,7 @@ export function propCommands(
   );
   const rest = all
     .filter((entry) => !own.includes(entry))
-    .map(([name, value]) => command(id, name, value));
+    .map(([name, value]) => command(id, sourceName(layer, name), value));
   if (!own.length || !field) return rest;
   const { name } = field;
   const rule = rulesOf(layer).find((r) => r.width === below);
@@ -850,7 +855,8 @@ export function setEach(
     const shown = layer && layerNow(layer);
     const changed = Object.entries(values).filter(([name, value]) => {
       const field = partOf(shown, name);
-      const before = name in pending ? pending[name] : field?.value;
+      const given = sourceName(layer, name);
+      const before = given in pending ? pending[given] : field?.value;
       return field && !field.locked && (before !== value || field.parts);
     });
     return changed.length

@@ -4,13 +4,19 @@ import {
   components,
   containers,
   expand,
+  htmlInfo,
   holdsText,
   infoOf,
+  moduleOf,
   nestingProblem,
+  noProject,
   paletteItem,
+  specifierOf,
   type ComponentName,
   type LayerScope,
   type Path,
+  type Project,
+  type ProjectComponent,
   type PropField,
   type Value as AnyValue,
   type WireLayer,
@@ -66,12 +72,13 @@ import {
   unsetPart,
 } from "./literal";
 import { callAround, placementOf } from "./placement";
-import { analyze, isIntrinsic } from "./scope";
+import { analyze, isIntrinsic, isNameTaken } from "./scope";
 import { readSnippet } from "./snippet";
 import {
   branchOf,
   extendImport,
   move,
+  newImport,
   reference,
   reorderableChildren,
   slotsOf,
@@ -154,7 +161,14 @@ export function inspect(
   source: string,
   file = "screen.tsx",
   /** The columns of a line, from the settings of the formatter. */
-  { width = 80 }: { width?: number } = {},
+  {
+    width = 80,
+    project = noProject,
+  }: {
+    width?: number;
+    /** What the app has besides Nox. `file` is then relative to its root. */
+    project?: Project;
+  } = {},
 ) {
   const ast = ts.createSourceFile(
     file,
@@ -169,19 +183,31 @@ export function inspect(
       .length > 0;
   const { nox: imports, all: imported } = importsOf(ast);
   const { resolve, sharedAt, isSameScope } = analyze(ast);
+  /** The component of the app that an import means. */
+  const projectOf = (module: string, name: string) => {
+    if (!project.components.length) return;
+    const path = moduleOf(project, file, module);
+    return project.components.find(
+      (c) => c.export === name && c.modules.includes(path),
+    );
+  };
   const lineOf = (at: number) => ast.getLineAndCharacterOfPosition(at).line + 1;
 
   /** What an element with a tag of the catalog, the file or another module is. */
   type Kind = Partial<
-    Pick<WireLayer, "local" | "definition" | "external" | "module" | "fragment">
-  > & { name: string; declaration?: ts.Node };
+    Pick<
+      WireLayer,
+      "html" | "local" | "definition" | "external" | "module" | "fragment"
+    >
+  > & { name: string; declaration?: ts.Node; own?: ProjectComponent };
   function kindOf(node: Element): Kind | undefined {
     if (ts.isJsxFragment(node)) return { name: "Fragment", fragment: true };
     const { tagName: tag } = ts.isJsxElement(node) ? node.openingElement : node;
     const member = ts.isPropertyAccessExpression(tag);
     const object = member ? tag.expression : tag;
     if (!ts.isIdentifier(object)) return;
-    if (!member && isIntrinsic(object.text)) return;
+    if (!member && isIntrinsic(object.text))
+      return htmlInfo(object.text) && { name: object.text, html: true };
     const declared = resolve(object.text, tag.getStart(ast));
     if (declared)
       return member
@@ -209,18 +235,23 @@ export function inspect(
       name: member ? `${object.text}.${name}` : object.text,
       external: true,
       module,
+      own: projectOf(module, name),
     };
   }
 
   function specsOf(kind: Kind, tag?: ts.JsxOpeningLikeElement) {
     if (kind.fragment) return new Map<string, PropField>();
-    if (!kind.local && !kind.external)
+    if (!kind.html && !kind.local && !kind.external)
       return new Map(
         Object.entries(components[kind.name as ComponentName].props),
       );
     const specs = kind.declaration
       ? declaredProps(ast, kind.declaration)
-      : new Map<string, PropField>();
+      : new Map<string, PropField>(
+          kind.html
+            ? Object.entries(htmlInfo(kind.name)!.props)
+            : kind.own?.fields.map(({ name, ...spec }) => [name, spec]),
+        );
     for (const attr of tag?.attributes.properties ?? []) {
       const name = attributeName(attr);
       if (name === undefined || specs.has(name) || isHidden(name)) continue;
@@ -238,7 +269,8 @@ export function inspect(
     if (isStructured(spec, expr)) {
       field.parts = partsOf(spec, expr);
       field.source = expr.getText(ast);
-      if (ts.isObjectLiteralExpression(expr)) field.single = true;
+      if (spec.kind === "breakpoints" && ts.isObjectLiteralExpression(expr))
+        field.single = true;
       return field;
     }
     field.value = literalOf(attr);
@@ -253,7 +285,7 @@ export function inspect(
   const infos: Info[] = [];
   const byId = new Map<string, Info>();
   const byElement = new Map<ts.Node, Info>();
-  const count = { n: 0, x: 0 };
+  const count = { n: 0, h: 0, x: 0 };
   // Line breaks inside these are part of a value.
   const verbatim: { start: number; end: number }[] = [];
   function add(node: Element, kind: Kind, depth: number, repeated: boolean) {
@@ -263,8 +295,9 @@ export function inspect(
         ? node.openingElement
         : node;
     const start = node.getStart(ast);
-    const { declaration: _, name, ...flags } = kind;
+    const { declaration: _, own, name, ...flags } = kind;
     const foreign = !!(kind.local || kind.external || kind.fragment);
+    const html = kind.html ? htmlInfo(name) : undefined;
     const attrs = tag?.attributes.properties ?? [];
     const spread = attrs.some((a) => ts.isJsxSpreadAttribute(a));
     const shared = sharedAt(start);
@@ -296,11 +329,13 @@ export function inspect(
     };
     const fields: WireProperty[] = [];
     const content =
-      tag && !kind.fragment && (foreign || holdsText(name))
+      tag && !kind.fragment && (foreign || (html ? html.text : holdsText(name)))
         ? contentOf(
             source,
             node,
-            !foreign && infoOf(name)?.slots.children?.accepts !== "any",
+            foreign
+              ? !!own?.text && !own.container
+              : !html && infoOf(name)?.slots.children?.accepts !== "any",
             (child) => !!kindOf(child),
             lineOf,
           )
@@ -310,11 +345,12 @@ export function inspect(
       const [attr, second] = tag ? attributesNamed(tag, key) : [];
       if (!attr && !foreign) continue;
       const field = attr ? read(key, spec, attr) : { name: key };
+      const alien = foreign || (html && !Object.hasOwn(html.props, key));
       if (second) {
         field.locked = "Duplicate attribute";
         field.line = lineOf(second.getStart(ast));
       }
-      fields.push(lock({ ...(foreign && spec), ...field }, true));
+      fields.push(lock({ ...(alien && spec), ...field }, true));
     }
     const label = labelOf(content?.label, fields);
     const slot = slots.get(node);
@@ -322,8 +358,10 @@ export function inspect(
     const container =
       (!!kind.fragment ||
         (foreign
-          ? children.some(isElement)
-          : containers.includes(name as ComponentName))) &&
+          ? !!own?.container || children.some(isElement)
+          : html
+            ? html.container
+            : containers.includes(name as ComponentName))) &&
       !attrs.some(
         (a) => ts.isJsxSpreadAttribute(a) || attributeName(a) === "children",
       );
@@ -332,11 +370,13 @@ export function inspect(
       ...(slot && { index: slot.index }),
       ...(removable && { removable }),
     };
-    const id = foreign ? `x${count.x++}` : `n${count.n++}`;
+    const letter = foreign ? "x" : html ? "h" : "n";
+    const id = `${letter}${count[letter]++}`;
     const layer: WireLayer = {
       id,
       name,
       ...flags,
+      ...(own && { project: own.id }),
       line: lineOf(start),
       start,
       end: node.end,
@@ -544,10 +584,50 @@ export function inspect(
     const missing = all.flatMap((r) => r.missing ?? []);
     return {
       tags: all.map((r) => r.tag),
-      changes: missing.length
-        ? [extendImport(source, imports.extendable!, missing, width)]
-        : [],
+      changes: !missing.length
+        ? []
+        : imports.extendable
+          ? [extendImport(source, imports.extendable, missing, width)]
+          : [newImport(source, ast, `{ ${missing.join(", ")} }`, NOX)],
     };
+  }
+  /** The same for a component of the app. */
+  function namedOwn(item: ProjectComponent, near: Element) {
+    for (const [local, { module, name }] of imported) {
+      if (resolve(local, near.getStart(ast))) continue;
+      if (projectOf(module, name) === item) return { tag: local, changes: [] };
+      if (name === "*" && projectOf(module, item.export) === item)
+        return { tag: `${local}.${item.export}`, changes: [] };
+    }
+    let tag = item.name;
+    for (let n = 2; isNameTaken(ast, tag); n++) tag = `${item.name}${n}`;
+    const single = item.export === "default";
+    const name = tag === item.export ? tag : `${item.export} as ${tag}`;
+    const all = ast.statements.filter(ts.isImportDeclaration);
+    const moduleIn = (s: ts.ImportDeclaration) =>
+      ts.isStringLiteral(s.moduleSpecifier) ? s.moduleSpecifier.text : "";
+    const [same] = all.flatMap((s) => {
+      const { importClause } = s;
+      const names = importClause?.namedBindings;
+      return !single &&
+        !importClause?.isTypeOnly &&
+        projectOf(moduleIn(s), item.export) === item &&
+        names &&
+        ts.isNamedImports(names) &&
+        names.elements.length
+        ? [names]
+        : [];
+    });
+    if (same)
+      return { tag, changes: [extendImport(source, same, [name], width)] };
+    const module = specifierOf(
+      project,
+      file,
+      item.modules[0],
+      all.map(moduleIn),
+    );
+    const clause = single ? tag : `{ ${name} }`;
+    return { tag, changes: [newImport(source, ast, clause, module)] };
   }
   /** The layers directly inside an element, without those that code puts there. */
   const inside = (node: Element) =>
@@ -595,7 +675,9 @@ export function inspect(
   }
   /** The catalog name of a layer. The name of any other component means nothing to the catalog. */
   const known = (layer: WireLayer | undefined) =>
-    !layer || layer.local || layer.external || layer.fragment ? "" : layer.name;
+    !layer || layer.html || layer.local || layer.external || layer.fragment
+      ? ""
+      : layer.name;
   /** Whether a layer can hold a component. A fragment holds what the layer around it does. */
   function fits(parent: Info | undefined, name: string): boolean {
     if (parent?.layer.fragment) return fits(aroundOf(parent), name);
@@ -610,6 +692,15 @@ export function inspect(
         scope,
       );
       if (path?.length) {
+        const [step] = path;
+        if (!attr && spec.kind === "style" && path.length === 1) {
+          const style = normal(spec, { [step]: value } as AnyValue);
+          check(spec, style);
+          return apply(
+            node,
+            addAttribute(source, tag, key, style, [...specs.keys()]),
+          );
+        }
         if (!attr || !structure) throw refuse("invalid_path");
         return apply(node, setPart(source, spec, structure, path, value));
       }
@@ -651,7 +742,14 @@ export function inspect(
       );
       if (path?.length) {
         if (!structure) throw refuse("invalid_path");
-        return apply(node, unsetPart(source, spec, structure, path));
+        const change = unsetPart(source, spec, structure, path);
+        // An empty style says nothing.
+        return change &&
+          attr &&
+          partsOf(spec, structure).length === 1 &&
+          spec.kind === "style"
+          ? removeAttribute(node, tag, attr)
+          : apply(node, change);
       }
       if (spec.required || !specs.has(key)) throw refuse("required_property");
       if (!attr) return unchanged(source);
@@ -702,6 +800,15 @@ export function inspect(
       scope?: LayerScope,
     ): Edited {
       const info = container(id, scope);
+      const own = project.components.find((c) => c.id === name);
+      if (own) {
+        if (own.parents && !own.parents.includes(info.layer.name))
+          throw unavailable();
+        const target = place(source, info.node, slotsOf(info.node), index);
+        const { tag, changes } = namedOwn(own, info.node);
+        const code = own.template.replaceAll("{tag}", tag);
+        return put(info.node, target, code, changes);
+      }
       const item = paletteItem(name);
       if (!item || !fits(info, item.component)) throw unavailable();
       const target = place(source, info.node, slotsOf(info.node), index);

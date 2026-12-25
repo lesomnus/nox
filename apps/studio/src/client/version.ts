@@ -1,8 +1,5 @@
-import {
-  expand,
-  type Model,
-  type WireModel,
-} from "../../../../tooling/catalog";
+import type { Model, WireModel } from "../../../../tooling/catalog";
+import { readModel } from "../state/html";
 
 /** What Studio shows beside the canvas while a version of the screen is on it. */
 export type ScreenVersion = { model: Model; source: string };
@@ -16,7 +13,7 @@ const known = new Map<string, ScreenVersion>();
 const asked = new Map<string, Promise<ScreenVersion | undefined>>();
 function remember({ model, source }: SentVersion) {
   const version: ScreenVersion = {
-    model: expand(model, source, { lockParts: false }),
+    model: readModel(model, source),
     source,
   };
   const { revision } = version.model;

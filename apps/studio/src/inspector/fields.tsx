@@ -334,8 +334,9 @@ export function NumberField({
   const small = ratio && !integer && name !== "wheelSmoothing" ? 0.1 : 1;
   const names = tokensOf(tokens);
   const token = isToken(value, tokens);
-  const sized = !!field.keywords;
-  const keyword = sized && field.keywords!.includes(String(value));
+  const sized = !!field.keywords?.includes("fill");
+  const keyword =
+    field.keywords?.length && field.keywords.includes(String(value));
   const {
     draft,
     typing,
@@ -381,7 +382,7 @@ export function NumberField({
         : `${labelOf(name)} has to be a whole number.`;
     const kinds = [
       "a number",
-      ...(sized ? [field.keywords!.join(" or ")] : []),
+      ...(field.keywords ? [field.keywords.join(" or ")] : []),
       ...(names.length ? [`a token (${names.join(", ")})`] : []),
       ...(field.css ? ["a CSS value such as 50%"] : []),
     ];

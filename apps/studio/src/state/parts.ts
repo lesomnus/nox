@@ -39,6 +39,8 @@ export function partOf(
   layer: Layer | undefined,
   name: string,
 ): Property | undefined {
+  const direct = layer?.fields.find((f) => f.name === name);
+  if (direct) return direct;
   const { name: own, path } = splitName(name);
   const field = layer?.fields.find((f) => f.name === own);
   if (!field || !path.length) return field;
