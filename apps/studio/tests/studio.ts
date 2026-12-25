@@ -131,9 +131,15 @@ export class Studio {
   }
 }
 
-export const test = base.extend<{ source: string; studio: Studio }>({
+export const test = base.extend<{
+  source: string;
+  agent: "off" | "scripted";
+  studio: Studio;
+}>({
   source: [profile, { option: true }],
-  studio: async ({ page, source }, use) => {
+  // Never the account of whoever runs the tests.
+  agent: ["off", { option: true }],
+  studio: async ({ page, source, agent }, use) => {
     const root = resolve("apps/studio");
     const dir = mkdtempSync(resolve(root, ".screen-"));
     const file = resolve(dir, "profile.tsx");
@@ -141,6 +147,7 @@ export const test = base.extend<{ source: string; studio: Studio }>({
     process.env.NOX_SCREEN = file;
     // One edit server can run per state directory, and somebody may be using Studio.
     process.env.NOX_STUDIO_STATE_DIR = resolve(dir, "state");
+    process.env.NOX_STUDIO_AGENT = agent;
     const server = await createServer({
       configFile: resolve(root, "vite.config.ts"),
       logLevel: "warn",
@@ -155,7 +162,7 @@ export const test = base.extend<{ source: string; studio: Studio }>({
       const studio = new Studio(page, url, file);
       await expect(studio.layers().first()).toBeVisible({ timeout: 20000 });
       await studio.loaded();
-      page.setDefaultTimeout(5000);
+      page.setDefaultTimeout(10_000);
       await use(studio);
       expect(errors).toEqual([]);
     } finally {

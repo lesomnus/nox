@@ -134,14 +134,14 @@ export function followScreen(
   hot?.on("vite:afterUpdate", ({ updates }) => {
     const now = evaluated();
     const path = now && decodeURI(new URL(now.url).pathname);
-    if (path && !updates.some((u) => decodeURI(u.acceptedPath) === path))
-      return;
+    const own = updates.find((u) => decodeURI(u.acceptedPath) === path);
+    if (path && !own) return;
     // Vite cannot update a module that never ran.
     if (!first) return location.reload();
     if (now && now.count > runs) {
       runs++;
       void refresh();
-    } else void catchUp(updates.at(-1)!);
+    } else void catchUp(own ?? updates.at(-1)!);
   });
   return {
     replace(module) {

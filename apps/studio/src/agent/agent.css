@@ -1,0 +1,848 @@
+/* Shared by the assistant, its cards on the canvas and the history. */
+.primary.primary {
+  --button-background: var(--studio-accent-strong);
+  --button-hover-background: color-mix(
+    in srgb,
+    var(--studio-accent) 82%,
+    black
+  );
+  color: var(--studio-on-accent);
+}
+.working-dots {
+  flex: none;
+  color: var(--studio-agent);
+}
+.assistant {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+.assistant-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+}
+.assistant-bar:empty {
+  display: none;
+}
+.agent-menu {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
+}
+.assistant-bar > :has(.chat-title) {
+  flex: 1;
+  min-width: 0;
+}
+.chat-title.chat-title {
+  max-width: 100%;
+  min-height: 28px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.chat-title > * {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.chat-title span span,
+.chat-title span:not(:has(*)) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-title .glyph {
+  flex: none;
+  rotate: 90deg;
+  color: var(--ui-muted);
+}
+.running-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--studio-agent);
+}
+
+/* Conversation */
+.thread,
+.setup {
+  flex: 1;
+  min-height: 0;
+  --ui-scroll-area-content-inset: 0px;
+}
+.thread [role="log"] {
+  padding: 4px 12px 16px;
+}
+.turn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.turn + .turn {
+  margin-top: 20px;
+}
+.request {
+  justify-self: end;
+  max-width: 88%;
+  padding: 7px 10px;
+  border-radius: 10px 10px 3px 10px;
+  background: var(--ui-shade-44);
+}
+.request p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.request small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 2px;
+  font-size: 11px;
+  color: var(--ui-muted);
+}
+.markdown {
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.markdown :is(p, ul, ol, pre) {
+  margin: 0;
+}
+.markdown p {
+  white-space: pre-line;
+}
+.markdown :is(ul, ol) {
+  padding-left: 18px;
+}
+.assistant code {
+  font: 11px/16px var(--ui-font-mono);
+}
+.markdown :not(pre) > code,
+.tool code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--ui-shade-40);
+}
+.markdown pre {
+  overflow-x: auto;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--studio-frame);
+  font: 11px/16px var(--ui-font-mono);
+}
+.tool + .tool {
+  margin-top: -5px;
+}
+.tool > button {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 3px 6px;
+  margin-inline: -6px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--ui-muted);
+  font: inherit;
+  text-align: left;
+}
+.tool > button:not(:disabled) {
+  cursor: pointer;
+}
+.tool > button:not(:disabled):hover {
+  background: var(--ui-hover);
+}
+.tool > button > :is(.glyph, svg) {
+  flex: none;
+  margin-top: 2px;
+}
+.tool > button > .working-dots {
+  margin-top: 1px;
+}
+.tool > button > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tool > button > span + .glyph {
+  margin-top: 3px;
+}
+.tool > button[aria-expanded="true"] > span + .glyph,
+.changes-code[aria-expanded="true"] .glyph {
+  rotate: 90deg;
+}
+.tool[data-state="failed"] > button > .glyph:first-child {
+  color: var(--studio-warning);
+}
+.tool-detail {
+  margin-left: 6px;
+  padding: 2px 0 2px 15px;
+  border-left: 1px solid var(--studio-line-strong);
+  color: var(--ui-shade-221);
+}
+.tool-detail ul {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tool-problem {
+  margin: 0 0 4px;
+  color: var(--ui-muted);
+}
+.turn-error {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-action-error-border);
+  border-radius: 8px;
+}
+.turn-error > .glyph {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ui-action-error-color);
+}
+.turn-error p {
+  margin: 0;
+  color: var(--ui-muted);
+  overflow-wrap: anywhere;
+}
+.turn-error button {
+  min-height: 26px;
+  margin-top: 8px;
+  padding: 3px 10px;
+}
+.turn-divider {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--studio-line);
+  color: var(--ui-muted);
+}
+
+/* What waits for the person */
+.task-card {
+  padding: 10px 12px 12px;
+  border: 1px solid var(--studio-line-strong);
+  border-radius: 8px;
+  background: var(--ui-shade-28);
+  font-size: 12px;
+  line-height: 18px;
+}
+.task-card[data-tone="ask"] {
+  border-color: color-mix(in srgb, var(--studio-agent) 60%, transparent);
+}
+.task-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 6px;
+  font: 600 12px/18px var(--ui-font-sans);
+}
+.task-card h3 .glyph {
+  flex: none;
+  color: var(--ui-muted);
+}
+.task-card[data-tone="ask"] h3 .glyph {
+  color: var(--studio-agent-text);
+}
+.task-card[data-tone="done"] h3 .glyph {
+  color: var(--studio-live);
+}
+.task-card p {
+  margin: 0;
+  color: var(--ui-muted);
+}
+.task-card p + .changes {
+  margin-top: 8px;
+}
+.task-card blockquote {
+  margin: 0 0 8px;
+  color: var(--ui-shade-221);
+}
+.card-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+.card-actions button {
+  min-height: 28px;
+  padding: 4px 12px;
+}
+p.card-problem.card-problem {
+  margin: 8px 0 0;
+  color: var(--ui-action-error-color);
+  overflow-wrap: anywhere;
+}
+p.card-hint.card-hint {
+  margin-top: 8px;
+}
+.card-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ui-muted);
+}
+.card-line > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card-line > .glyph {
+  flex: none;
+}
+.card-line[data-tone="saved"] > .glyph {
+  color: var(--studio-live);
+}
+.travel.travel {
+  flex: none;
+  min-height: 24px;
+  margin-left: auto;
+  padding: 2px 8px;
+  font-size: 12px;
+  color: var(--ui-shade-237);
+}
+.travel > * {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.scope-list {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.scope-list li {
+  display: flex;
+  gap: 7px;
+}
+.scope-list .glyph {
+  flex: none;
+  margin-top: 2px;
+  color: var(--studio-agent-text);
+}
+.scope-list small {
+  display: block;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--ui-muted);
+}
+
+/* Changes and code */
+.changes ul {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.changes > ul {
+  gap: 10px;
+}
+.changes h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 3px;
+  font: 500 12px/18px var(--ui-font-sans);
+}
+.changes h4 .glyph {
+  flex: none;
+  color: var(--ui-muted);
+}
+.changes h4 span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.changes h4 small {
+  flex: none;
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ui-muted);
+}
+.changes li li {
+  display: flex;
+  gap: 6px;
+  color: var(--ui-shade-204);
+  overflow-wrap: anywhere;
+}
+.changes li li > span {
+  flex: none;
+  width: 14px;
+  text-align: center;
+  font-family: var(--ui-font-mono);
+  color: var(--ui-muted);
+}
+.changes li[data-kind="added"] > span {
+  color: var(--studio-added);
+}
+.changes li[data-kind="removed"] > span {
+  color: var(--studio-removed);
+}
+.changes-code.changes-code {
+  min-height: 24px;
+  margin: 6px 0 0 -6px;
+  padding: 2px 6px;
+  color: var(--ui-muted);
+}
+.changes-code > * {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.diff {
+  margin: 6px 0 0;
+}
+.diff figcaption {
+  margin-bottom: 3px;
+  font-size: 11px;
+  color: var(--ui-muted);
+  overflow-wrap: anywhere;
+}
+.diff pre {
+  max-height: 320px;
+  margin: 0;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--studio-frame);
+  font: 11px/17px var(--ui-font-mono);
+  overscroll-behavior: contain;
+}
+.diff pre > div {
+  width: max-content;
+  min-width: 100%;
+  padding: 4px 0;
+}
+.diff pre > div > div {
+  display: flex;
+  padding-right: 12px;
+}
+.diff code {
+  padding: 0;
+  background: none;
+  white-space: pre;
+}
+.diff b {
+  flex: none;
+  width: 14px;
+  font-weight: 400;
+  white-space: pre;
+  color: var(--ui-muted);
+}
+.diff pre > div > div > span {
+  flex: none;
+  width: 28px;
+  padding-right: 8px;
+  text-align: right;
+  color: var(--ui-shade-119);
+  user-select: none;
+}
+.diff [data-kind="added"] {
+  background: color-mix(in srgb, var(--studio-added) 16%, transparent);
+}
+.diff [data-kind="removed"] {
+  background: color-mix(in srgb, var(--studio-removed) 16%, transparent);
+}
+.diff .diff-skipped {
+  padding: 3px 0 3px 42px;
+  font: 11px/17px var(--ui-font-sans);
+  color: var(--ui-muted);
+}
+
+/* Request */
+.composer {
+  flex: none;
+  padding: 8px;
+  border-top: 1px solid var(--studio-line);
+}
+.composer > .card-problem.card-problem {
+  margin: 0 4px 8px;
+}
+.composer-box {
+  padding: 8px;
+  border: 1px solid var(--studio-line-strong);
+  border-radius: 10px;
+  background: var(--ui-form-control-background);
+}
+.composer-box:focus-within {
+  border-color: var(--studio-accent);
+}
+.composer textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  max-height: 200px;
+  padding: 4px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: none;
+  color: var(--ui-shade-237);
+  font: 13px/18px var(--ui-font-sans);
+  field-sizing: content;
+}
+.composer textarea::placeholder,
+.imports input::placeholder {
+  color: var(--ui-shade-136);
+}
+.composer footer {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin-top: 4px;
+}
+.composer footer > small {
+  flex: 1;
+  padding: 4px;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--ui-muted);
+}
+.composer-send.composer-send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+.context {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  height: 22px;
+  margin-bottom: 4px;
+  padding: 0 4px 0 7px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--studio-accent) 22%, transparent);
+  font-size: 11px;
+}
+.context .glyph {
+  flex: none;
+  color: var(--studio-accent-text);
+}
+.context b {
+  font-weight: 600;
+}
+.context span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ui-muted);
+}
+.context button,
+.module button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--ui-muted);
+  cursor: pointer;
+}
+:is(.context, .module) button:hover {
+  background: var(--ui-hover);
+  color: var(--ui-shade-237);
+}
+.scope {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.chip.chip {
+  max-width: 100%;
+  min-height: 22px;
+  height: 22px;
+  padding: 0 7px 0 6px;
+  border-radius: 5px;
+  font-size: 11px;
+  --button-background: var(--ui-shade-36);
+  --ui-control-shadow: none;
+}
+.chip.chip:disabled {
+  opacity: 1;
+  color: var(--ui-muted);
+}
+.chip[aria-pressed="false"] {
+  --button-background: transparent;
+  color: var(--ui-muted);
+}
+.chip > * {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.chip span span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chip .glyph {
+  flex: none;
+  color: var(--ui-muted);
+}
+.chip[aria-pressed="true"] .glyph {
+  color: var(--studio-accent-text);
+}
+.chip[aria-expanded="true"] .glyph:last-child {
+  rotate: 90deg;
+}
+.imports {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0 2px;
+  font-size: 11px;
+  color: var(--ui-muted);
+}
+.module {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  height: 20px;
+  padding: 0 2px 0 6px;
+  border-radius: 4px;
+  background: var(--ui-shade-36);
+  color: var(--ui-shade-237);
+}
+.imports input {
+  flex: 1 1 90px;
+  min-width: 0;
+  height: 20px;
+  padding: 0 4px;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--ui-shade-237);
+  font: 11px var(--ui-font-mono);
+}
+.composer-off {
+  margin: 0;
+  padding: 12px 16px;
+  border-top: 1px solid var(--studio-line);
+  color: var(--ui-muted);
+}
+.composer-off button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--studio-accent-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Nothing here yet */
+.empty {
+  padding: 20px 16px;
+}
+.empty h3,
+.setup h3 {
+  margin: 0 0 4px;
+  font: 600 14px/20px var(--ui-font-sans);
+}
+.empty p,
+.setup p {
+  margin: 0;
+  color: var(--ui-muted);
+}
+.empty ul {
+  display: grid;
+  gap: 6px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.empty li button {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 32px;
+  font-size: 12px;
+}
+.empty li button > * {
+  display: flex;
+  flex: 1;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+}
+.empty li .glyph {
+  flex: none;
+  color: var(--ui-muted);
+}
+.setup > * > * {
+  padding: 12px 16px 24px;
+}
+.setup .setup-reason {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--studio-warning) 14%, transparent);
+  color: var(--ui-shade-221);
+}
+.setup dl {
+  display: grid;
+  gap: 14px;
+  margin: 16px 0 0;
+}
+.setup dt,
+.setup h4 {
+  font: 600 12px/18px var(--ui-font-sans);
+}
+.setup dd {
+  margin: 4px 0 0;
+}
+.setup dd p {
+  margin-top: 4px;
+}
+.setup h4 {
+  margin: 12px 0 4px;
+}
+.setup-code {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 2px 2px 8px;
+  border-radius: 6px;
+  background: var(--studio-frame);
+}
+.setup-code[data-block] {
+  align-items: flex-start;
+}
+.setup-code > :is(code, pre) {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  margin: 0;
+  padding: 6px 0;
+  font: 11px/16px var(--ui-font-mono);
+  white-space: pre;
+  scrollbar-width: thin;
+}
+.setup-external[data-open="true"] {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--studio-line);
+}
+.setup-external h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.setup-external h3 button {
+  min-height: 26px;
+  font-size: 12px;
+  font-weight: 400;
+}
+.setup .setup-note {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.setup-note .glyph {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* On the canvas */
+.holder-banner {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  /* Below the ruler. */
+  top: 32px;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 3px 12px;
+  border: 1px solid var(--studio-line-strong);
+  border-radius: 17px;
+  background: var(--studio-panel);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+  font-size: 12px;
+  line-height: 17px;
+  /* A quick edit of somebody else is over before this would be readable. */
+  animation: holder-in 160ms 250ms backwards;
+}
+.holder-banner:has(button) {
+  padding-right: 4px;
+}
+.holder-banner[data-kind="ai"] {
+  border-color: color-mix(in srgb, var(--studio-agent) 60%, transparent);
+}
+.holder-banner > .glyph {
+  flex: none;
+  color: var(--studio-agent-text);
+}
+.holder-banner button {
+  flex: none;
+  min-height: 26px;
+  padding: 2px 10px;
+  border-radius: 13px;
+  font-size: 12px;
+}
+.holder-banner button > * {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+@keyframes holder-in {
+  from {
+    opacity: 0;
+  }
+}
+/* A problem with the file is about the same place and more urgent. */
+.canvas-area:has(.problem-notice) .holder-banner {
+  top: auto;
+  bottom: 12px;
+}
+.canvas-card {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 16px;
+  translate: -50% 0;
+  width: min(380px, calc(100% - 32px));
+}
+.canvas-card .task-card {
+  background: var(--studio-panel);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 24%);
+}
+.canvas-area:has(.error-notice, .problem-notice) .canvas-card {
+  bottom: 84px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .holder-banner {
+    animation-duration: 0s;
+  }
+}

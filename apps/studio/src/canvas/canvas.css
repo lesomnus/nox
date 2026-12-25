@@ -73,7 +73,7 @@
   position: absolute;
   z-index: 3;
   left: 50%;
-  top: 16px;
+  top: 32px;
   translate: -50% 0;
   display: flex;
   gap: 10px;
@@ -175,6 +175,12 @@
 }
 .selection {
   outline-width: 1.5px;
+}
+.agent-mark {
+  border-radius: 2px;
+  outline: 1.5px solid var(--studio-agent);
+  outline-offset: 1px;
+  background: color-mix(in srgb, var(--studio-agent) 9%, transparent);
 }
 .twin,
 .selection[data-locked="true"] {

@@ -73,6 +73,8 @@ export default function Card(){return <Layer height={200}><LayerItem anchor="bot
   await studio.saved(layered.replace("x={10} y={10}", "x={25} y={35}"));
   await page.keyboard.press("Control+z");
   await studio.saved(layered);
+  // The file is saved before the canvas shows it, and a drag starts from what is shown.
+  await expect(studio.node(1)).toHaveCSS("right", "10px");
   // An item may hang outside its Layer.
   await page.mouse.move(badge.x, badge.y);
   await page.mouse.down();

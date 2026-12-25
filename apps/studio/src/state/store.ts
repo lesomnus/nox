@@ -11,7 +11,9 @@ import type {
   EditResult,
   EditSession,
   EditState,
+  HistoryEntry,
   NodeCommand,
+  Task,
 } from "../client";
 import { knownVersion, type ScreenVersion } from "../client/version";
 import type { PanelSlot } from "../panels/registry";
@@ -145,7 +147,7 @@ export function setState(patch: Partial<StudioState>) {
     persist(before);
   for (const notify of listeners) notify();
 }
-const subscribe = (notify: () => void) => {
+export const subscribe = (notify: () => void) => {
   listeners.add(notify);
   return () => void listeners.delete(notify);
 };
@@ -218,8 +220,49 @@ function restorePanels(): StudioState["panels"] {
     left: panel("left", 248, true, "layers"),
     right: panel("right", 272, true, "design"),
     bottom: panel("bottom", 220, false, "code"),
-    aside: panel("aside", 320, false, ""),
+    aside: panel("aside", 340, false, "assistant"),
   };
+}
+
+/** Somebody else who has the open file, so that this page can only look. */
+export type Holder = {
+  kind: "ai" | "human";
+  label: string;
+  task?: Task;
+  /** This page handed the file over, so it may take it back. */
+  mine: boolean;
+};
+const holders = new WeakMap<EditState, Holder | null>();
+function findHolder({ lease, pendingTask: task }: EditState): Holder | null {
+  const { client } = session;
+  if (task && task.actor !== client.session)
+    return { ...task.by, task, mine: task.approver === client.session };
+  if (!lease || lease.mine) return null;
+  const owner = client.state?.sessions[lease.owner];
+  return {
+    kind: owner?.kind ?? "human",
+    label: owner?.label ?? "Somebody",
+    mine: false,
+  };
+}
+export function holderOf({ edit }: StudioState): Holder | undefined {
+  let holder = holders.get(edit);
+  if (holder === undefined) holders.set(edit, (holder = findHolder(edit)));
+  return holder ?? undefined;
+}
+/** Whether this page may not change the open file now. */
+export const isLocked = (s: StudioState) => !!holderOf(s);
+/** Tells why nothing happened, instead of trying an edit that has to fail. */
+function denied() {
+  const holder = holderOf(state);
+  if (!holder) return false;
+  const who = holder.kind === "ai" ? holder.label : "Another session";
+  notify(
+    holder.task?.state === "submitted" && holder.mine
+      ? `Save or discard the changes of ${who} first.`
+      : `${who} is editing this file. ${holder.mine ? "Stop it to take over." : "You can edit when it is done."}`,
+  );
+  return true;
 }
 
 let session: EditSession;
@@ -283,6 +326,7 @@ export function connect(edit: EditSession) {
       staged: staging(next, state.model),
       ...settled(next),
     });
+    if (state.editing && isLocked(state)) setState({ editing: undefined });
     forgetRefusal(next);
   });
   let epoch = client.state?.epoch;
@@ -300,6 +344,14 @@ export function connect(edit: EditSession) {
     if ("session" in origin && origin.session === client.session) return;
     cancelGesture();
     clearPreview();
+    // This page saved the result of an agent itself, which is no news.
+    const own = client.state?.tasks.some(
+      (t) =>
+        "session" in origin &&
+        t.actor === origin.session &&
+        t.approver === client.session,
+    );
+    if (own) return setState({ editing: undefined });
     const file = nameOf(document.path);
     const who =
       "session" in origin && client.state?.sessions[origin.session]?.label;
@@ -478,8 +530,9 @@ export const setPanel = (slot: PanelSlot, patch: Partial<PanelState>) =>
     panels: { ...state.panels, [slot]: { ...state.panels[slot], ...patch } },
   });
 /** Choose a component to insert here, or next to the selection. */
-export const openInsert = (insertAt?: Place) =>
-  setState({ dialog: "insert", insertAt });
+export function openInsert(insertAt?: Place) {
+  if (!denied()) setState({ dialog: "insert", insertAt });
+}
 export const notify = (text: string, tone: "error" | "info" = "info") =>
   setState({ notice: { tone, text } });
 
@@ -525,6 +578,7 @@ export function run(
 ) {
   const { at = state.model.revision, follow, summary } = options;
   const { layers } = session.modelOf(at) ?? state.model;
+  if (denied()) return Promise.resolve(false);
   return finish(
     session.apply(command, { at, summary }),
     { layers, at },
@@ -534,11 +588,18 @@ export function run(
 
 // Edits that are still being saved can be undone as well. The session waits for them.
 export const undo = () =>
-  canUndo(state) ? finish(session.undo(), here()) : undefined;
+  canUndo(state) && !denied() ? finish(session.undo(), here()) : undefined;
 export const redo = () =>
-  canRedo(state) || state.edit.busy
+  (canRedo(state) || state.edit.busy) && !denied()
     ? finish(session.redo(), here())
     : undefined;
+/** Undo or redo one entry of the history with everything it changed. */
+export function travel(entry: HistoryEntry) {
+  const shown = entry.documents.some((d) => d.document === session.document);
+  if (shown && denied()) return;
+  const going = entry.undone ? session.redo(entry) : session.undo(entry);
+  return finish(going, here());
+}
 const here = () => ({ layers: state.model.layers, at: state.model.revision });
 export const dismiss = () => {
   session.dismiss();
@@ -633,8 +694,16 @@ export function dragProps(id: string, summary?: string): PropsDrag {
   };
 }
 
+/** A drag that nobody may do now. */
+const still = {
+  update() {},
+  commit: async () => false,
+  cancel() {},
+  started: () => false,
+};
 /** Try arrangements in the running app and save the last one. IDs are those from the start. */
 export function dragEdit(summary?: string) {
+  if (denied()) return still;
   const before = here();
   let gesture: ReturnType<EditSession["gesture"]> | undefined;
   return {

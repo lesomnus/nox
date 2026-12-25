@@ -1,6 +1,7 @@
 import {
   getState,
   hover,
+  isLocked,
   layerById,
   select,
   setFrame,
@@ -88,6 +89,7 @@ export function textNode(node: FrameNode, text: string) {
 }
 /** Type into a layer. The property defaults to the first text it has. */
 export function editText(id: string, name = textFields(id)[0]?.name) {
+  if (isLocked(getState())) return false;
   if (name) setState({ editing: id, editingField: name });
   return !!name;
 }

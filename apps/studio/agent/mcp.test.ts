@@ -46,6 +46,20 @@ const FOLLOW = [
   },
 ];
 
+const GROUPS = `import { Box, Stack, Text } from "@lesomnus/nox";
+export function ProfileCard() {
+  return (
+    <Stack gap={8}>
+      <Text>One</Text>
+      <Text>Two</Text>
+      <Box padding={8}>
+        <Text>Three</Text>
+      </Box>
+    </Stack>
+  );
+}
+`;
+
 type Content = { type: string; text?: string }[];
 
 const options = { skip: !!process.env.NOX_SKIP_STUDIO_SERVER, timeout: 60_000 };
@@ -206,6 +220,34 @@ describe("MCP adapter", options, () => {
     const ended = new Promise((resolve) => child.once("exit", resolve));
     child.stdin.end();
     expect(await ended).toBe(0);
+  });
+
+  it("groups, turns, pastes and ungroups in one edit", async () => {
+    const human = await start({ "profile.tsx": GROUPS });
+    const { use } = await agent();
+    const { task } = await delegate(human, {}, "Regroup the texts");
+    const path = "profile.tsx";
+    const { revision } = await use("studio_read", { path });
+    const edited = await use("studio_edit", {
+      path,
+      revision,
+      commands: [
+        { type: "wrap", id: "n1", name: "Stack", to: "n2" },
+        { type: "retag", id: "n0", name: "Grid" },
+        { type: "unwrap", id: "n3" },
+        { type: "paste", id: "n0", source: "<Button>New</Button>" },
+      ],
+    });
+    expect(edited.error).toBeUndefined();
+    await use("studio_commit");
+    await vi.waitFor(() =>
+      expect(current(human, task.id).state).toBe("submitted"),
+    );
+    const { seq } = await commitTask(human, current(human, task.id));
+    await human.reached(seq);
+    expect(workspace.read(path).replace(/\s+/g, " ")).toContain(
+      "<Grid gap={8}> <Stack gap={8}> <Text>One</Text> <Text>Two</Text> </Stack> <Text>Three</Text> <Button>New</Button> </Grid>",
+    );
   });
 
   it("adds a follow button in one task, which one undo takes back", async () => {

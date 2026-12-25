@@ -16,6 +16,7 @@ import { boxes, canBecome, componentOf, fits, refusal } from "./nesting";
 import {
   duplicateLayers,
   getState,
+  isLocked,
   isLoose,
   layerById,
   removeLayers,
@@ -111,21 +112,26 @@ export function selectionActions(): ActionMenuGroup[] {
   const state = getState();
   const { layers } = state.model;
   const targets = chosen(state);
+  // Somebody else has the file, so only what changes nothing is left.
+  const locked = isLocked(state);
   const ids = targets.map((l) => l.id);
-  const loose = targets.length > 0 && targets.every(isLoose);
+  const loose = !locked && targets.length > 0 && targets.every(isLoose);
   const [layer] = targets;
   const single = targets.length === 1;
-  const movable = (by: 1 | -1) => shiftCommands(layers, ids, by).length > 0;
+  const movable = (by: 1 | -1) =>
+    !locked && shiftCommands(layers, ids, by).length > 0;
   const wrap = (label: string, name: string, shortcut?: string[]) => ({
     label: `Wrap in ${label}`,
     shortcut,
-    disabled: !canWrap(targets, name),
+    disabled: locked || !canWrap(targets, name),
     run: () => void wrapSelection(name),
   });
   const change = boxes
     .filter(
       (name) =>
-        targets.length && targets.every((l) => canBecome(layers, l, name)),
+        !locked &&
+        targets.length &&
+        targets.every((l) => canBecome(layers, l, name)),
     )
     .map(
       (name): ActionMenuItem => ({
@@ -152,6 +158,7 @@ export function selectionActions(): ActionMenuGroup[] {
         {
           label: "Paste",
           shortcut: [mod, "V"],
+          disabled: locked,
           run: () => void pasteFromMenu(),
         },
         {
@@ -179,7 +186,7 @@ export function selectionActions(): ActionMenuGroup[] {
         {
           label: "Unwrap",
           shortcut: [mod, "⌫"],
-          disabled: !single || !canUnwrap(layer),
+          disabled: locked || !single || !canUnwrap(layer),
           run: () => void unwrapSelection(),
         },
         ...change,

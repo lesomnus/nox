@@ -11,6 +11,7 @@ import { iconOf } from "../layers/layers";
 import {
   activeLayer,
   groupId,
+  isLocked,
   isLoose,
   layersOf,
   nameOf,
@@ -188,14 +189,15 @@ function Properties({
   const parents = several ? [] : pathTo(layers, layer.id).slice(0, -1);
   const auto = names.size === 1 && layer.name === "Stack";
   const loose = chosen.every(isLoose);
+  const locked = useStudio(isLocked);
   return (
     <>
       <header className="inspector-title">
         <Glyph name={names.size > 1 ? "Layer" : iconOf(saved)} />
         <h2>{several ? `${chosen.length} layers` : layer.name}</h2>
         {several && names.size === 1 && <small>{layer.name}</small>}
-        <ChangeComponent chosen={chosen} />
-        {!several && insertTarget() === saved && (
+        {!locked && <ChangeComponent chosen={chosen} />}
+        {!several && !locked && insertTarget() === saved && (
           <Button
             type="button"
             className="icon-button"
@@ -228,80 +230,87 @@ function Properties({
           ))}
         </nav>
       )}
-      {sections.map((name) => {
-        const own = layer.fields.filter(
-          (f) =>
-            sectionOf(layer, f) === name &&
-            (f.kind !== "breakpoints" || f.locked),
-        );
-        const open = more.includes(name);
-        const hidden = own.filter(
-          (f) =>
-            isRare(layer, f) &&
-            !isMixed(f) &&
-            // Shown with the rest of the auto layout controls.
-            !(auto && autoNames.includes(f.name) && !/Gap/.test(f.name)),
-        );
-        const shown = own.filter(
-          (f) => !(auto && autoNames.includes(f.name) && !hidden.includes(f)),
-        );
-        const visible = shown.filter((f) => open || !hidden.includes(f));
-        const autoSection = auto && name === "Layout";
-        if (!own.length) return null;
-        const offsets = visible.filter(
-          (f) => (f.name === "x" || f.name === "y") && !f.locked,
-        );
-        const label = autoSection ? "Auto layout" : name;
-        return (
-          <section key={name} className="inspector-section" aria-label={label}>
-            <h3>
-              {label}
-              {hidden.length > 0 && (
-                <button
-                  type="button"
-                  className="more"
-                  data-nox-focus-ring=""
-                  aria-expanded={open}
-                  aria-label={`${open ? "Fewer" : "More"} ${label.toLowerCase()} properties`}
-                  title={hidden.map((f) => labelOf(f.name)).join(", ")}
-                  onClick={() => onMore(name)}
-                >
-                  {open ? "Less" : "More"}
-                </button>
-              )}
-            </h3>
-            {autoSection && <AutoLayout layer={layer} />}
-            {visible
-              .filter((f) => !offsets.includes(f) && f.name !== "below")
-              .map((f) => (
-                <Field
-                  key={f.name}
-                  layer={layer}
-                  field={f}
-                  measured={measured[f.name]}
-                />
-              ))}
-            {offsets.length > 0 && (
-              <div className="field-pair">
-                {offsets.map((f) => (
-                  <NumberField
+      {/* The values stay readable while somebody else has the file. */}
+      <fieldset className="inspector-fields" disabled={locked}>
+        {sections.map((name) => {
+          const own = layer.fields.filter(
+            (f) =>
+              sectionOf(layer, f) === name &&
+              (f.kind !== "breakpoints" || f.locked),
+          );
+          const open = more.includes(name);
+          const hidden = own.filter(
+            (f) =>
+              isRare(layer, f) &&
+              !isMixed(f) &&
+              // Shown with the rest of the auto layout controls.
+              !(auto && autoNames.includes(f.name) && !/Gap/.test(f.name)),
+          );
+          const shown = own.filter(
+            (f) => !(auto && autoNames.includes(f.name) && !hidden.includes(f)),
+          );
+          const visible = shown.filter((f) => open || !hidden.includes(f));
+          const autoSection = auto && name === "Layout";
+          if (!own.length) return null;
+          const offsets = visible.filter(
+            (f) => (f.name === "x" || f.name === "y") && !f.locked,
+          );
+          const label = autoSection ? "Auto layout" : name;
+          return (
+            <section
+              key={name}
+              className="inspector-section"
+              aria-label={label}
+            >
+              <h3>
+                {label}
+                {hidden.length > 0 && (
+                  <button
+                    type="button"
+                    className="more"
+                    data-nox-focus-ring=""
+                    aria-expanded={open}
+                    aria-label={`${open ? "Fewer" : "More"} ${label.toLowerCase()} properties`}
+                    title={hidden.map((f) => labelOf(f.name)).join(", ")}
+                    onClick={() => onMore(name)}
+                  >
+                    {open ? "Less" : "More"}
+                  </button>
+                )}
+              </h3>
+              {autoSection && <AutoLayout layer={layer} />}
+              {visible
+                .filter((f) => !offsets.includes(f) && f.name !== "below")
+                .map((f) => (
+                  <Field
                     key={f.name}
                     layer={layer}
                     field={f}
-                    prefix={f.name.toUpperCase()}
-                    measured={0}
+                    measured={measured[f.name]}
                   />
                 ))}
-              </div>
-            )}
-            {visible
-              .filter((f) => f.name === "below")
-              .map((f) => (
-                <Field key={f.name} layer={layer} field={f} />
-              ))}
-          </section>
-        );
-      })}
+              {offsets.length > 0 && (
+                <div className="field-pair">
+                  {offsets.map((f) => (
+                    <NumberField
+                      key={f.name}
+                      layer={layer}
+                      field={f}
+                      prefix={f.name.toUpperCase()}
+                      measured={0}
+                    />
+                  ))}
+                </div>
+              )}
+              {visible
+                .filter((f) => f.name === "below")
+                .map((f) => (
+                  <Field key={f.name} layer={layer} field={f} />
+                ))}
+            </section>
+          );
+        })}
+      </fieldset>
       {!layer.fields.length && (
         <section className="inspector-section">
           <p className="inspector-hint">

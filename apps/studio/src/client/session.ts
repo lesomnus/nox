@@ -7,6 +7,7 @@ import {
   type Diagnostic,
   type DraftFile,
   type EditCommand,
+  type HistoryEntry,
   type Lease,
   type LeaseGrant,
   type NodeCommand,
@@ -366,13 +367,16 @@ export class EditSession {
     };
   }
 
-  /** Takes back the latest step, after the edits that are still being saved. Without one, nothing. */
-  undo() {
-    return this.travel("history.undo");
+  /**
+   * Takes back the latest step, after the edits that are still being saved, or a certain one with
+   * all its files. Without one, nothing.
+   */
+  undo(entry?: HistoryEntry) {
+    return this.travel("history.undo", entry);
   }
 
-  redo() {
-    return this.travel("history.redo");
+  redo(entry?: HistoryEntry) {
+    return this.travel("history.redo", entry);
   }
 
   /**
@@ -632,6 +636,7 @@ export class EditSession {
 
   private async travel(
     op: "history.undo" | "history.redo",
+    entry?: HistoryEntry,
   ): Promise<EditResult> {
     this.conflict = this.error = null;
     return this.enqueue(async () => {
@@ -641,16 +646,22 @@ export class EditSession {
       const possible = client.state!.history.entries.some(
         (e) =>
           e.undone === (op === "history.redo") &&
-          e.documents.some((d) => d.document === document),
+          (entry
+            ? e.id === entry.id
+            : e.documents.some((d) => d.document === document)),
       );
       if (!possible) return { revision: before ?? "", nodes: [] };
       const step = async (documents: string[]) =>
-        client.call(op, { document, leases: await this.acquire(documents) });
-      const done = await step([document]).catch((e) => {
+        client.call(op, {
+          ...(entry ? { entry: entry.id } : { document }),
+          leases: await this.acquire(documents),
+        });
+      const files = entry?.documents.map((d) => d.document) ?? [document];
+      const done = await step(files).catch((e) => {
         // The step also changed other files.
         const { documents } = e instanceof StudioError ? e.details : {};
         if (e.code !== "lease_required" || !Array.isArray(documents)) throw e;
-        return step([...new Set([document, ...documents])]);
+        return step([...new Set([...files, ...documents])]);
       });
       await client.reached(done.seq);
       const { revision } = client.state!.documents[document];

@@ -7,6 +7,7 @@ export function reservedKey(e: Press) {
   if (!e.ctrlKey && !e.metaKey) return;
   const key = e.key.toLowerCase();
   if (key === "e") return "mode";
+  if (key === "j") return "assistant";
   if (key === "o") return "open";
   if (key === "/" || e.code === "Slash") return "actions";
   if (e.code === "Backslash") return "bare";

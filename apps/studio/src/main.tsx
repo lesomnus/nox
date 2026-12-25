@@ -1,9 +1,11 @@
 import { createRoot } from "react-dom/client";
 import { ThemeProvider } from "@lesomnus/nox";
 import "@lesomnus/nox/styles.css";
+import { startAssistant } from "./agent/state";
 import { Studio } from "./app";
 import { connectStudio } from "./client";
 import { fetchVersion } from "./client/version";
+import { watchHistory } from "./history/lost";
 import "./panels/builtin";
 import { connect, showScreen } from "./state/store";
 import "./studio.css";
@@ -11,7 +13,7 @@ import "./studio.css";
 // The screen itself runs in frames of another origin. This page only knows its layers and text.
 const root = createRoot(document.getElementById("root")!);
 try {
-  const { edit } = await connectStudio();
+  const { client, edit } = await connectStudio();
   connect(edit);
   showScreen((await fetchVersion()) ?? edit.getState());
   root.render(
@@ -19,6 +21,8 @@ try {
       <Studio />
     </ThemeProvider>,
   );
+  watchHistory(client);
+  void startAssistant();
 } catch (e) {
   root.render(
     <ThemeProvider>
