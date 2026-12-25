@@ -3,7 +3,7 @@ import { copyCommands, moveCommands } from "../state/arrange";
 import { shift } from "../state/shift";
 import { appInfo } from "../state/app";
 import { isUtility } from "../state/html";
-import { stepsOf } from "../state/tailwind";
+import { stepsOf, utilityFor } from "../state/tailwind";
 import { fits, fitsRoot, homeless, refusal, ROOT } from "../state/nesting";
 import {
   areLoose,
@@ -304,7 +304,7 @@ function space(press: Press, layer: Layer, region: Region, click: () => void) {
             near && !named && !free && !layer.html
               ? `${px} · Shift for ${near.name}`
               : near && theme
-                ? `${px} · ${near.name}`
+                ? `${px} · ${utilityFor(name, px, theme)}`
                 : describe(value),
           part,
           equal: elsewhere.find((s) => s.px === shown)?.rects,

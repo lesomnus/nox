@@ -119,6 +119,9 @@ export function labelOf(given: string) {
   const last = path.at(-1);
   if (typeof last === "number")
     return `${isTrack(name, path) ? "Track" : "Item"} ${last + 1}`;
+  // Images and drawings also have an attribute with this name.
+  if (name === "style" && (last === "width" || last === "height"))
+    return `${plain(last)} in style`;
   return plain(last ?? name);
 }
 /** What a screen reader calls a field. It tells the parts of a layer apart. */
