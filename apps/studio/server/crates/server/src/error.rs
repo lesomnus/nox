@@ -25,6 +25,14 @@ pub enum Code {
     LeaseHeld,
     LeaseStale,
     DelegationInvalid,
+    DocumentBusy,
+    TaskNotFound,
+    TaskClosed,
+    NotPreviewed,
+    OutOfScope,
+    OperationDenied,
+    ExpansionPending,
+    ExpansionNotFound,
     EditRejected,
     EngineFailed,
     IoError,
@@ -38,18 +46,27 @@ impl Code {
             Code::ForbiddenHost
             | Code::ForbiddenOrigin
             | Code::Forbidden
+            | Code::OutOfScope
+            | Code::OperationDenied
             | Code::PathOutsideWorkspace => StatusCode::FORBIDDEN,
             Code::InvalidRequest | Code::UnsupportedFile | Code::HardLinked => {
                 StatusCode::BAD_REQUEST
             }
             Code::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
-            Code::DocumentNotFound | Code::DocumentMissing => StatusCode::NOT_FOUND,
+            Code::DocumentNotFound
+            | Code::DocumentMissing
+            | Code::TaskNotFound
+            | Code::ExpansionNotFound => StatusCode::NOT_FOUND,
             Code::RequestIdReused
             | Code::RevisionConflict
             | Code::LeaseRequired
             | Code::LeaseHeld
             | Code::LeaseStale
-            | Code::DelegationInvalid => StatusCode::CONFLICT,
+            | Code::DelegationInvalid
+            | Code::DocumentBusy
+            | Code::TaskClosed
+            | Code::NotPreviewed
+            | Code::ExpansionPending => StatusCode::CONFLICT,
             Code::EditRejected => StatusCode::UNPROCESSABLE_ENTITY,
             Code::EngineFailed | Code::IoError | Code::Internal => {
                 StatusCode::INTERNAL_SERVER_ERROR

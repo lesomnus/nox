@@ -4,3 +4,4 @@ mod documents;
 mod leases;
 mod protocol;
 mod support;
+mod tasks;

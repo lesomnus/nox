@@ -10,5 +10,6 @@ mod leases;
 pub mod protocol;
 mod sessions;
 pub mod studio;
+mod tasks;
 mod watch;
 pub mod workspace;

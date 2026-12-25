@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::engine_api::DesignCommand;
 use crate::error::Failure;
 
 #[derive(Debug, Deserialize)]
@@ -38,6 +39,24 @@ pub enum Request {
     LeaseDelegate(LeaseDelegate),
     #[serde(rename = "lease.reclaim")]
     LeaseReclaim(LeaseReclaim),
+    #[serde(rename = "task.begin")]
+    TaskBegin(TaskBegin),
+    #[serde(rename = "task.apply")]
+    TaskApply(TaskApply),
+    #[serde(rename = "task.batch")]
+    TaskBatch(TaskBatch),
+    #[serde(rename = "task.preview")]
+    TaskPreview(TaskPreview),
+    #[serde(rename = "task.commit")]
+    TaskCommit(TaskCommit),
+    #[serde(rename = "task.rollback")]
+    TaskRollback(TaskRollback),
+    #[serde(rename = "task.expand")]
+    TaskExpand(TaskExpand),
+    #[serde(rename = "task.resolve")]
+    TaskResolve(TaskResolve),
+    #[serde(rename = "task.attach")]
+    TaskAttach(TaskAttach),
 }
 
 impl Request {
@@ -120,12 +139,121 @@ pub struct LeaseDelegate {
     pub leases: Vec<LeaseGrant>,
     pub to: String,
     pub ttl_ms: Option<u64>,
+    #[serde(default)]
+    pub settle: Settle,
+}
+
+/// What happens to the delegating session's own unfinished tasks on the documents.
+#[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Settle {
+    #[default]
+    Commit,
+    Rollback,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LeaseReclaim {
     pub documents: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Operation {
+    Set,
+    Insert,
+    Move,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Target {
+    pub document: String,
+    /// Names of top-level components. Omitted: the whole file.
+    pub components: Option<Vec<String>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskBegin {
+    pub summary: String,
+    /// The session that will work on the task. Omitted: the caller.
+    pub actor: Option<String>,
+    pub targets: Vec<Target>,
+    pub operations: Vec<Operation>,
+    pub leases: Vec<LeaseGrant>,
+    #[serde(default)]
+    pub settle: Settle,
+}
+
+/// A `Command` of the catalog with the document it is for.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Edit {
+    pub document: String,
+    /// The revision of the draft, before the request, that the node IDs refer to.
+    pub revision: String,
+    #[serde(flatten)]
+    pub command: DesignCommand,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskApply {
+    pub task: String,
+    pub edit: Edit,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskBatch {
+    pub task: String,
+    pub edits: Vec<Edit>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskPreview {
+    pub task: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskCommit {
+    pub task: String,
+    pub step: u64,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskRollback {
+    pub task: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskExpand {
+    pub task: String,
+    #[serde(default)]
+    pub targets: Vec<Target>,
+    #[serde(default)]
+    pub operations: Vec<Operation>,
+    pub reason: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskResolve {
+    pub task: String,
+    pub expansion: String,
+    pub approve: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskAttach {
+    pub task: String,
+    pub leases: Vec<LeaseGrant>,
 }
 
 #[derive(Debug, Clone, Serialize)]

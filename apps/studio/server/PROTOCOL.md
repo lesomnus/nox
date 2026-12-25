@@ -86,19 +86,28 @@ Reads (`state.read`, `document.read`) are always answered afresh.
 
 ### Operations
 
-| Operation        | Parameters                                    | Result                                                                             |
-| ---------------- | --------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `session.open`   | `kind`: `human` or `ai`, `label`              | `session`, `key`, `sessionTtlMs`                                                   |
-| `session.close`  | —                                             | —                                                                                  |
-| `state.read`     | —                                             | The state of a snapshot                                                            |
-| `document.open`  | `path`                                        | `document`: `id`, `path`, `revision`, `source`, `deleted` and the engine's `model` |
-| `document.read`  | `document`                                    | The same, after checking the disk                                                  |
-| `document.save`  | `document`, `token`, `baseRevision`, `source` | `document`, `revision`, `changed`. Replaces the whole text. Human sessions only.   |
-| `lease.acquire`  | `documents`, `ttlMs`?                         | `leases`, for all documents or none                                                |
-| `lease.renew`    | `leases`: `[{document, token}]`, `ttlMs`?     | `leases`                                                                           |
-| `lease.release`  | `leases`                                      | —                                                                                  |
-| `lease.delegate` | `leases`, `to` (AI session ID), `ttlMs`?      | `leases` with the new owner                                                        |
-| `lease.reclaim`  | `documents`                                   | `leases` that returned                                                             |
+| Operation        | Parameters                                                        | Result                                                                                                  |
+| ---------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `session.open`   | `kind`: `human` or `ai`, `label`                                  | `session`, `key`, `sessionTtlMs`                                                                        |
+| `session.close`  | —                                                                 | —                                                                                                       |
+| `state.read`     | —                                                                 | The state of a snapshot                                                                                 |
+| `document.open`  | `path`                                                            | `document`: `id`, `path`, `revision`, `source`, `deleted` and the engine's `model`                      |
+| `document.read`  | `document`                                                        | The same, after checking the disk                                                                       |
+| `document.save`  | `document`, `token`, `baseRevision`, `source`                     | `document`, `revision`, `changed`. Replaces the whole text. Human sessions only.                        |
+| `lease.acquire`  | `documents`, `ttlMs`?                                             | `leases`, for all documents or none                                                                     |
+| `lease.renew`    | `leases`: `[{document, token}]`, `ttlMs`?                         | `leases`                                                                                                |
+| `lease.release`  | `leases`                                                          | —                                                                                                       |
+| `lease.delegate` | `leases`, `to` (AI session ID), `ttlMs`?, `settle`?               | `leases` with the new owner                                                                             |
+| `lease.reclaim`  | `documents`                                                       | `leases` that returned                                                                                  |
+| `task.begin`     | `summary`, `actor`?, `targets`, `operations`, `leases`, `settle`? | `task`                                                                                                  |
+| `task.apply`     | `task`, `edit`                                                    | `task`, `files` that were edited, with the draft's `revision`, `source` and `model`                     |
+| `task.batch`     | `task`, `edits` (1 to 200)                                        | The same                                                                                                |
+| `task.preview`   | `task`                                                            | `task`, all `files` with `baseRevision`, `baseSource`, `revision`, `source` and `model`, and `commands` |
+| `task.commit`    | `task`, `step`                                                    | `task`, `changed`, `documents` with their new revisions                                                 |
+| `task.rollback`  | `task`                                                            | `task`                                                                                                  |
+| `task.expand`    | `task`, `targets`?, `operations`?, `reason`                       | `task` with the open `expansion`                                                                        |
+| `task.resolve`   | `task`, `expansion`, `approve`                                    | `task`                                                                                                  |
+| `task.attach`    | `task`, `leases`                                                  | `task`                                                                                                  |
 
 A session stays alive while it has an event stream, and otherwise for 5 minutes after its last request.
 
@@ -107,13 +116,14 @@ A session stays alive while it has an event stream, and otherwise for 5 minutes 
 The first message on a stream is a snapshot. Every later message is an event.
 
 ```json
-{ "type": "snapshot", "epoch": "…", "seq": 41, "state": { "sessions": [], "documents": [], "leases": [] } }
+{ "type": "snapshot", "epoch": "…", "seq": 41, "state": { "sessions": [], "documents": [], "leases": [], "tasks": [] } }
 { "type": "event", "epoch": "…", "seq": 42, "event": "document.changed", "data": {} }
 ```
 
 - Every client gets the same events in the same order. An event is issued after its change took effect.
 - The snapshot and the subscription are taken together, so the first event has the snapshot's `seq` plus 1.
 - **Reconnecting** starts from a new snapshot. The server does not replay missed events. Replace the local state with the snapshot instead of merging it.
+- `state.tasks` includes the `drafts` of open tasks and the last 100 ended tasks.
 - A client that reads too slowly gets a new snapshot in the middle of the stream. Handle a snapshot at any time.
 
 | Event              | Data                                                                                                                                                      |
@@ -122,9 +132,11 @@ The first message on a stream is a snapshot. Every later message is an event.
 | `session.changed`  | `session`. A stream connected or disconnected.                                                                                                            |
 | `session.closed`   | `session` (ID), `reason`: `closed` or `expired`                                                                                                           |
 | `document.opened`  | `document`: `id`, `path`, `revision`, `source`                                                                                                            |
-| `document.changed` | `document`, `previousRevision`, `origin`. `origin.kind` is `save` (with `session`) or `external`.                                                         |
+| `document.changed` | `document`, `previousRevision`, `origin`. `origin.kind` is `save` (with `session`), `commit` (with `session` and `task`) or `external`.                   |
 | `lease.changed`    | `document` (ID), `lease` or null, `reason`: `acquired`, `delegated`, `released`, `reclaimed`, `expired`, `session_closed`, `external_change` or `deleted` |
 | `document.deleted` | `document` (ID)                                                                                                                                           |
+| `task.changed`     | `task`. It began, changed state or scope, or has an open or answered expansion.                                                                           |
+| `task.draft`       | `task` (ID), `step`, `drafts`: the changed files with `document`, `revision` and `source`                                                                 |
 
 ## Leases
 
@@ -138,6 +150,67 @@ A lease has `document`, `token`, `owner`, `delegatedFrom` and `expiresInMs`. The
 - **Delegate** hands leases from a human session to an AI session in one step. There is no moment in which a third session could take them. A delegated lease cannot be delegated again.
 - **Return.** A delegated lease goes back to the original session when the AI releases it, when it expires, when the AI session ends, or when the original session **reclaims** it. If the original session no longer exists, the document becomes free. The original session does not need to renew anything meanwhile; it only has to stay open.
 - **External changes** give the lease a new token but keep the owner. That stops requests prepared for the old content. Read the document again before continuing. Deletion ends the lease.
+
+## Tasks
+
+A task records what was asked, who works on it, and what it may change. It is also the transaction: one drag or one prompt is one task. Until the commit, only a draft in the server's memory changes.
+
+```json
+{
+  "id": "t-1",
+  "summary": "Add a follow button",
+  "actor": "s-2",
+  "approver": "s-1",
+  "targets": [{ "document": "d-…", "components": ["ProfileCard"] }],
+  "attached": ["d-…"],
+  "operations": ["set", "insert", "move"],
+  "state": "editing",
+  "reason": null,
+  "step": 0,
+  "expansion": null,
+  "decisions": {}
+}
+```
+
+**Begin.** Only a human session begins a task. It names the scope and passes the current lease of every target. Without `actor` it works on the task itself. With an AI session as `actor`, the leases move to that session in the same step, and the caller stays the `approver`. `components` limits a target to named top-level components; `null` or omitted means the whole file. A document can be in one open task at a time (`document_busy`).
+
+**Settle.** Delegating a document first ends the caller's own open tasks on it. `settle: "commit"`, the default, saves them without a separate preview. `"rollback"` discards them. If the commit fails, nothing is delegated.
+
+**States.**
+
+| From                   | Request or cause                               | To            |
+| ---------------------- | ---------------------------------------------- | ------------- |
+| —                      | `task.begin`                                   | `editing`     |
+| `editing`, `previewed` | `task.apply`, `task.batch` that change a draft | `editing`     |
+| `editing`              | `task.preview` by the actor                    | `previewed`   |
+| `previewed`            | `task.commit` with the current `step`          | `committed`   |
+| `editing`, `previewed` | `task.rollback` by the actor or the approver   | `rolled_back` |
+| `editing`, `previewed` | A lease ends or a file changes outside         | `cancelled`   |
+
+The last three states are final; later requests fail with `task_closed`, whose `details` have the `state` and `reason`. The reason of a cancelled task is the lease reason: `external_change`, `deleted`, `expired`, `released`, `reclaimed` or `session_closed`.
+
+**Edits.** An edit is a catalog `Command` with the document it is for:
+
+```json
+{
+  "document": "d-…",
+  "revision": "…",
+  "type": "set",
+  "id": "n0",
+  "name": "gap",
+  "value": 12
+}
+```
+
+`revision` is the revision of the **draft** when the client prepared the request, which the node IDs refer to. All edits of a batch use the revision and IDs from before the batch. The engine follows nodes that move within it, and refuses if it cannot. A batch may span several files. The server checks each edit against the operations, targets, lease and revision, computes all of them, and only then replaces the drafts. A failure names the edit in `details.index` and leaves nothing behind. Each change adds 1 to `step`.
+
+**Commit.** The commit names the `step` that was previewed, so nothing is saved that was not shown. Any session may call `task.preview` to look at a draft; only the actor's call changes the state. When a task of an AI session ends for any reason, its leases return as described above.
+
+**Retrying.** A rejected edit or a failed write (`io_error`) leaves the task as it was. Send a new request to try again. After `task_closed`, read the documents and begin a new task. The server never merges a draft into newer content and never puts an older snapshot back over an external save.
+
+**Widening the scope.** The actor asks with `task.expand` and a reason; one request can be open at a time. The approver answers with `task.resolve`. A denial changes nothing. After an approval the actor still has to hold the lease of a new file and add it with `task.attach`. If the file is free, the actor acquires it. If the approver holds it, `lease.delegate` hands it over without a gap. Until then, edits to the file fail with `lease_required`. AI sessions can acquire only the documents their open tasks include.
+
+An AI session has to renew its leases while it works. Letting them expire cancels the task.
 
 ## Files
 
@@ -171,6 +244,14 @@ A lease has `document`, `token`, `owner`, `delegatedFrom` and `expiresInMs`. The
 | `lease_held`             | 409    | Another session holds it. `details` names the owner, or `conflicts`.        |
 | `lease_stale`            | 409    | This session holds it under a newer token                                   |
 | `delegation_invalid`     | 409    | Not a human session, not an AI target, or nothing delegated by this session |
+| `document_busy`          | 409    | An open task is changing this document                                      |
+| `task_not_found`         | 404    | No such task, or it ended long ago                                          |
+| `task_closed`            | 409    | The task has ended. `details` has its `state` and `reason`.                 |
+| `not_previewed`          | 409    | The current step was not previewed. `details` has the `step`.               |
+| `out_of_scope`           | 403    | The task does not include this document or component                        |
+| `operation_denied`       | 403    | The task does not allow this operation                                      |
+| `expansion_pending`      | 409    | An earlier scope request is still open                                      |
+| `expansion_not_found`    | 404    | The scope request was answered already or never existed                     |
 | `edit_rejected`          | 422    | The engine refused the command                                              |
 | `engine_failed`          | 500    | The engine crashed on this document                                         |
 | `io_error`               | 500    | Reading or writing failed                                                   |

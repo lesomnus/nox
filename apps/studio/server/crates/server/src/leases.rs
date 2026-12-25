@@ -129,7 +129,7 @@ impl Core {
         );
     }
 
-    fn ttl(&self, wanted: Option<u64>) -> Outcome<u64> {
+    pub(crate) fn ttl(&self, wanted: Option<u64>) -> Outcome<u64> {
         let ttl = wanted.unwrap_or(self.settings.lease_ttl);
         if !TTL_RANGE.contains(&ttl) {
             return Err(Failure::new(
@@ -147,6 +147,13 @@ impl Core {
         let ttl = self.ttl(params.ttl_ms)?;
         for document in &documents {
             self.sync(document)?;
+            if actor.kind == SessionKind::Ai && !self.tasks.targeted(&actor.id, document) {
+                return Err(Failure::new(
+                    Code::OutOfScope,
+                    "An AI session can only acquire documents its task includes.",
+                )
+                .with(json!({ "document": document })));
+            }
         }
         let conflicts: Vec<_> = documents
             .iter()
@@ -191,25 +198,35 @@ impl Core {
     }
 
     pub(crate) fn release(&mut self, actor: &Actor, params: LeaseRelease) -> Outcome<Value> {
-        let documents = grants(&params.leases)?;
+        grants(&params.leases)?;
         for grant in &params.leases {
             self.leases.check(&actor.id, grant)?;
         }
-        for document in &documents {
-            self.give_back(document, "released");
-        }
+        self.give_back(params.leases, "released");
         Ok(json!({}))
     }
 
     pub(crate) fn delegate(&mut self, actor: &Actor, params: LeaseDelegate) -> Outcome<Value> {
         let documents = grants(&params.leases)?;
-        let ttl = self.ttl(params.ttl_ms)?;
-        self.check_delegation(actor, &params.to, &params.leases)?;
-        self.transfer(actor, &params.to, &documents, ttl);
+        for document in &documents {
+            self.sync(document)?;
+        }
+        self.hand_over(
+            actor,
+            &params.to,
+            &params.leases,
+            params.ttl_ms,
+            params.settle,
+        )?;
         Ok(self.lease_views(&documents))
     }
 
-    fn check_delegation(&self, actor: &Actor, to: &str, leases: &[LeaseGrant]) -> Outcome<()> {
+    pub(crate) fn check_delegation(
+        &self,
+        actor: &Actor,
+        to: &str,
+        leases: &[LeaseGrant],
+    ) -> Outcome<()> {
         let invalid = |message| Err(Failure::new(Code::DelegationInvalid, message));
         if actor.kind != SessionKind::Human {
             return invalid("Only a human session can delegate its leases.");
@@ -228,7 +245,7 @@ impl Core {
     }
 
     /// Hands leases over without a moment in which they are free.
-    fn transfer(&mut self, from: &Actor, to: &str, documents: &[String], ttl: u64) {
+    pub(crate) fn transfer(&mut self, from: &Actor, to: &str, documents: &[String], ttl: u64) {
         let now = self.clock.now();
         for document in documents {
             self.leases
@@ -250,15 +267,43 @@ impl Core {
                 .with(json!({ "document": document })));
             }
         }
-        for document in &documents {
-            self.give_back(document, "reclaimed");
-        }
+        let held = self.held(|l| documents.contains(&l.document));
+        self.give_back(held, "reclaimed");
         Ok(self.lease_views(&documents))
     }
 
-    /// Ends the current holding. A delegated lease returns to its original session if that is
-    /// still open; otherwise the document becomes free.
-    pub(crate) fn give_back(&mut self, document: &str, reason: &str) {
+    fn held(&self, wanted: impl Fn(&Lease) -> bool) -> Vec<LeaseGrant> {
+        self.leases
+            .iter()
+            .filter(|l| wanted(l))
+            .map(|l| LeaseGrant {
+                document: l.document.clone(),
+                token: l.token,
+            })
+            .collect()
+    }
+
+    /// Ends holdings together with the tasks that depend on them.
+    fn give_back(&mut self, leases: Vec<LeaseGrant>, reason: &str) {
+        for lease in leases {
+            // Ending a task may already return this lease and others in the list.
+            if self
+                .leases
+                .get(&lease.document)
+                .is_some_and(|l| l.token == lease.token)
+            {
+                self.cancel_tasks_on(&lease.document, reason);
+                self.hand_back(&lease.document, lease.token, reason);
+            }
+        }
+    }
+
+    /// Ends the holding with this token, if it is still the current one. A delegated lease
+    /// returns to its original session if that is still open; otherwise the document is free.
+    pub(crate) fn hand_back(&mut self, document: &str, token: u64, reason: &str) {
+        if self.leases.get(document).is_none_or(|l| l.token != token) {
+            return;
+        }
         let Some(lease) = self.leases.held.remove(document) else {
             return;
         };
@@ -272,9 +317,10 @@ impl Core {
         self.announce_lease(document, reason);
     }
 
-    /// Fences requests prepared before the document changed outside the server. The holder
-    /// keeps the document but has to read it again to learn the new token.
+    /// Discards drafts and fences requests made before the document changed outside the server.
+    /// The holder keeps the document but has to read it again to learn the new token.
     pub(crate) fn fence(&mut self, document: &str) {
+        self.cancel_tasks_on(document, "external_change");
         let token = self.leases.token();
         if let Some(lease) = self.leases.held.get_mut(document) {
             lease.token = token;
@@ -283,6 +329,7 @@ impl Core {
     }
 
     pub(crate) fn drop_lease(&mut self, document: &str, reason: &str) {
+        self.cancel_tasks_on(document, reason);
         if self.leases.held.remove(document).is_some() {
             self.announce_lease(document, reason);
         }
@@ -290,27 +337,12 @@ impl Core {
 
     pub(crate) fn expire_leases(&mut self) {
         let now = self.clock.now();
-        let due = |l: &&Lease| l.expires_at <= now;
-        let documents: Vec<_> = self
-            .leases
-            .iter()
-            .filter(due)
-            .map(|l| l.document.clone())
-            .collect();
-        for document in documents {
-            self.give_back(&document, "expired");
-        }
+        let due = self.held(|l| l.expires_at <= now);
+        self.give_back(due, "expired");
     }
 
     pub(crate) fn release_session(&mut self, session: &str) {
-        let documents: Vec<_> = self
-            .leases
-            .iter()
-            .filter(|l| l.owner == session)
-            .map(|l| l.document.clone())
-            .collect();
-        for document in documents {
-            self.give_back(&document, "session_closed");
-        }
+        let held = self.held(|l| l.owner == session);
+        self.give_back(held, "session_closed");
     }
 }

@@ -434,3 +434,79 @@ impl Events {
 pub fn write(path: &Path, source: &str) {
     fs::write(path, source).unwrap();
 }
+
+/// Begins a task on whole documents with every operation allowed.
+pub async fn begin(caller: &Client, actor: &Client, documents: &[&Document]) -> String {
+    let mut leases = Vec::new();
+    for document in documents {
+        leases
+            .push(json!({ "document": document.id, "token": caller.acquire(&document.id).await }));
+    }
+    let targets: Vec<_> = documents
+        .iter()
+        .map(|d| json!({ "document": d.id }))
+        .collect();
+    let params = json!({
+        "summary": "test task",
+        "actor": actor.session,
+        "targets": targets,
+        "operations": ["set", "insert", "move"],
+        "leases": leases,
+    });
+    let result = caller.ok("task.begin", params).await;
+    result["task"]["id"].as_str().unwrap().to_owned()
+}
+
+/// Replaces one unique piece of text.
+pub fn set(document: &Document, from: &str, to: &str) -> Value {
+    json!({
+        "document": document.id,
+        "revision": document.revision,
+        "type": "set",
+        "id": from,
+        "name": "text",
+        "value": to,
+    })
+}
+
+impl Client {
+    /// Applies a batch and returns the drafts it produced.
+    pub async fn batch(&self, task: &str, edits: Value) -> Vec<Document> {
+        let result = self
+            .ok("task.batch", json!({ "task": task, "edits": edits }))
+            .await;
+        let files = result["files"].as_array().unwrap();
+        files
+            .iter()
+            .map(|file| {
+                let mut file = file.clone();
+                file["id"] = file["document"].clone();
+                Document::from(&file)
+            })
+            .collect()
+    }
+
+    pub async fn preview(&self, task: &str) -> Value {
+        self.ok("task.preview", json!({ "task": task })).await
+    }
+
+    pub async fn commit(&self, task: &str) -> Value {
+        let step = self.preview(task).await["task"]["step"].clone();
+        self.ok("task.commit", json!({ "task": task, "step": step }))
+            .await
+    }
+
+    /// The task as everybody sees it.
+    pub async fn task(&self, id: &str) -> Value {
+        let state = self.ok("state.read", json!({})).await;
+        let tasks = state["tasks"].as_array().unwrap();
+        tasks.iter().find(|t| t["id"] == id).unwrap().clone()
+    }
+
+    pub async fn owner(&self, document: &Document) -> Option<String> {
+        let state = self.ok("state.read", json!({})).await;
+        let leases = state["leases"].as_array().unwrap();
+        let lease = leases.iter().find(|l| l["document"] == document.id)?;
+        Some(lease["owner"].as_str().unwrap().to_owned())
+    }
+}

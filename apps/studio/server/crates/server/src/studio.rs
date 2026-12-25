@@ -16,9 +16,10 @@ use crate::engine_api::Engine;
 use crate::error::{Code, Failure, Outcome};
 use crate::leases::Leases;
 use crate::protocol::{
-    DocumentSave, Envelope, LeaseGrant, Reply, Request, SessionKind, SessionOpen,
+    DocumentSave, Envelope, LeaseGrant, Reply, Request, SessionKind, SessionOpen, TaskBatch,
 };
 use crate::sessions::{Replay, Replays, Sessions};
+use crate::tasks::Tasks;
 use crate::watch::Watcher;
 use crate::workspace::Workspace;
 
@@ -79,6 +80,7 @@ pub(crate) struct Core {
     pub replays: Replays,
     pub documents: Documents,
     pub leases: Leases,
+    pub tasks: Tasks,
     pub watcher: Watcher,
     polled: u64,
 }
@@ -112,6 +114,7 @@ impl Studio {
                 replays: Replays::default(),
                 documents: Documents::new(),
                 leases: Leases::default(),
+                tasks: Tasks::default(),
                 watcher,
                 polled: 0,
                 settings,
@@ -201,6 +204,7 @@ impl Core {
             "sessions": self.sessions.iter().map(|s| s.view()).collect::<Vec<_>>(),
             "documents": self.documents.values().map(|d| d.view()).collect::<Vec<_>>(),
             "leases": self.leases.iter().map(|l| self.lease_view(l)).collect::<Vec<_>>(),
+            "tasks": self.tasks.views(),
         })
     }
 
@@ -398,6 +402,21 @@ impl Core {
             Request::LeaseRelease(p) => self.release(actor, p),
             Request::LeaseDelegate(p) => self.delegate(actor, p),
             Request::LeaseReclaim(p) => self.reclaim(actor, p),
+            Request::TaskBegin(p) => self.begin(actor, p),
+            Request::TaskApply(p) => self.batch(
+                actor,
+                TaskBatch {
+                    task: p.task,
+                    edits: vec![p.edit],
+                },
+            ),
+            Request::TaskBatch(p) => self.batch(actor, p),
+            Request::TaskPreview(p) => self.preview(actor, p),
+            Request::TaskCommit(p) => self.commit(actor, p),
+            Request::TaskRollback(p) => self.rollback(actor, p),
+            Request::TaskExpand(p) => self.expand(actor, p),
+            Request::TaskResolve(p) => self.resolve(actor, p),
+            Request::TaskAttach(p) => self.attach(actor, p),
         }
     }
 
@@ -414,6 +433,7 @@ impl Core {
             token: params.token,
         };
         self.leases.check(&actor.id, &grant)?;
+        self.expect_idle(&params.document)?;
         let changed = self.write(
             vec![Change {
                 document: params.document.clone(),
