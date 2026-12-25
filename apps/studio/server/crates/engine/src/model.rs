@@ -105,9 +105,29 @@ pub enum Action {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         index: Option<usize>,
     },
+    /// Puts a new container around an element, or around it and its siblings up to `to`.
     Wrap {
         id: String,
         name: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to: Option<String>,
+    },
+    /// Removes a container and keeps what is inside.
+    Unwrap {
+        id: String,
+    },
+    /// Turns a container into another one, with the properties both of them have.
+    Retag {
+        id: String,
+        name: String,
+    },
+    /// Inserts elements written as JSX. They can only be catalog components, under their own
+    /// names, with literal properties.
+    Paste {
+        id: String,
+        source: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        index: Option<usize>,
     },
     Duplicate {
         id: String,

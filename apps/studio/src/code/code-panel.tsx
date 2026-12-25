@@ -52,6 +52,14 @@ export function CodePanel() {
   useLayoutEffect(() => {
     if (first) scrollTo(first);
   }, [first]);
+  useLayoutEffect(() => {
+    // The scrolling element belongs to ScrollArea. The keyboard needs to reach it.
+    const pane = viewport.current;
+    if (!pane) return;
+    pane.tabIndex = 0;
+    pane.setAttribute("role", "region");
+    pane.setAttribute("aria-label", "Source code");
+  }, []);
   useEffect(() => onShowCode((line) => scrollTo(line, true)), []);
   /** The innermost element that covers a line. */
   const layerAt = (line: number) =>

@@ -1,5 +1,5 @@
 import { getState, setState, type Rect, type View } from "../state/store";
-import { dom, nodeOf, rectOf } from "./dom";
+import { dom, framesShown, nodeOf, rectOf, union } from "./dom";
 
 export const minZoom = 0.1;
 export const maxZoom = 8;
@@ -64,30 +64,62 @@ function show(rect: Rect, limit: number, margin = 64) {
   };
   setState({ view, viewReady: true });
 }
-const frameRect = (): Rect => ({
-  x: 0,
-  y: 0,
-  width: getState().frameWidth,
-  height: dom.art?.offsetHeight ?? 0,
-});
-/** Fit the frame. Never enlarge a small screen beyond its real size. */
-export const zoomToFit = () => show(frameRect(), 1);
-/** Whether the whole width of the frame is in view in a canvas of this width. */
-export function frameFits(width: number) {
-  const { view, frameWidth } = getState();
-  return view.x >= 0 && view.x + frameWidth * view.zoom <= width;
+const FRAME_GAP = 80;
+/** Where each frame starts on the canvas. */
+export function frameStarts(frames: readonly number[]) {
+  let x = 0;
+  return frames.map((width) => {
+    const start = x;
+    x += width + FRAME_GAP;
+    return start;
+  });
 }
-/** Centers the frame in a narrower canvas, and makes it smaller only if it has to be. */
+/** The area with every frame. */
+function framesRect(): Rect {
+  const { frames } = getState();
+  const starts = frameStarts(frames);
+  const rects = framesShown().map((art, i) => ({
+    x: starts[i],
+    y: 0,
+    width: frames[i],
+    height: art.offsetHeight,
+  }));
+  return rects.length ? union(rects) : { x: 0, y: 0, width: 0, height: 0 };
+}
+/** Fit every frame. Never enlarge a small screen beyond its real size. */
+export const zoomToFit = () => show(framesRect(), 1);
+/** Whether the whole width of all frames is in view in a canvas of this width. */
+export function frameFits(width: number) {
+  const { view } = getState();
+  return view.x >= 0 && view.x + framesRect().width * view.zoom <= width;
+}
+/** Centers the frames in a narrower canvas, and makes them smaller only if it has to be. */
 export function bringBack(width: number) {
-  const { view, frameWidth } = getState();
-  const free = width - frameWidth * view.zoom;
+  const { view } = getState();
+  const free = width - framesRect().width * view.zoom;
   if (free < 32) zoomToFit();
   else setState({ view: { ...view, x: Math.round(free / 2) } });
 }
+/** The middle of all frames, in pixels from the corner of the canvas. */
+export function frameCenter() {
+  const { view } = getState();
+  const { width, height } = framesRect();
+  return {
+    x: view.x + (width / 2) * view.zoom,
+    y: view.y + (height / 2) * view.zoom,
+  };
+}
+/** Bounds of everything that is selected in the active frame. */
+export function selectionRect() {
+  const { selection, instance } = getState();
+  const nodes = selection.flatMap(
+    (id) => nodeOf(id, selection.length > 1 ? 0 : instance) ?? [],
+  );
+  return nodes.length ? union(nodes.map(rectOf)) : undefined;
+}
 export function zoomToSelection() {
-  const { selected, instance } = getState();
-  const node = nodeOf(selected, instance);
-  if (node) show(rectOf(node), 4, 96);
+  const rect = selectionRect();
+  if (rect) show(rect, 4, 96);
 }
 
 /** Pan just enough to bring a layer picked elsewhere into view. */

@@ -32,7 +32,7 @@
   width: 40px;
   padding-right: 14px;
   text-align: right;
-  color: var(--ui-shade-119);
+  color: var(--ui-muted);
   user-select: none;
 }
 :is(.code, .diff) [data-kind="comment"] {

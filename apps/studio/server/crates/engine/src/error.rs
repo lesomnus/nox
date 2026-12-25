@@ -12,6 +12,7 @@ pub enum EditError {
     RequiredProperty,
     InvalidValue,
     InvalidIndex,
+    InvalidSnippet,
     NotContainer,
     NotChild,
     SharedNode,
@@ -36,6 +37,7 @@ impl EditError {
             Self::RequiredProperty => "required_property",
             Self::InvalidValue => "invalid_value",
             Self::InvalidIndex => "invalid_index",
+            Self::InvalidSnippet => "invalid_snippet",
             Self::NotContainer => "not_container",
             Self::NotChild => "not_child",
             Self::SharedNode => "shared_node",
@@ -61,6 +63,9 @@ impl fmt::Display for EditError {
             Self::InvalidValue => "This value is not allowed for the property.",
             Self::RequiredProperty => "This component needs the property.",
             Self::InvalidIndex => "This position does not exist.",
+            Self::InvalidSnippet => {
+                "Only Nox components with fixed properties can be pasted."
+            }
             Self::NotContainer => "Choose a container.",
             Self::NotChild => "Code decides where this layer appears. Change it in the source.",
             Self::SharedNode => {

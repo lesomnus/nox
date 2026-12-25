@@ -8,24 +8,27 @@ Run `npm ci` and `npm run dev:studio` at the repository root. This also builds a
 
 ## Editing
 
-Press `?` for every shortcut.
+Press `?` for every shortcut, or Ctrl/Cmd+/ to find any command, component or screen by name.
 
-- **Canvas** — Scroll or hold Space and drag to pan. Ctrl/Cmd+scroll zooms at the pointer. Drag the frame's right edge or pick 320, 480 or 960 to test the screen at another width.
-- **Select** — Click an element, double-click to go inside it, press Esc for its parent and Tab for its next sibling. Ctrl/Cmd+click selects the innermost element. Hold Alt and hover to measure distances.
-- **Change** — Drag the selection's handles, the hatched gap and padding regions, or a property label. Arrow keys change a number by 1, or 10 with Shift. A token stays a token until you choose `px` or type a number, and a field also takes a token name or a CSS value such as `50%`. The running app follows a drag, but nothing is written until you release or press Enter, and Esc cancels. Clear a field, or use the `×` next to its label, to remove the property.
+- **Canvas** — Scroll or hold Space and drag to pan. Ctrl/Cmd+scroll zooms at the pointer. Drag the frame's right edge or pick 320, 480 or 960 to test the screen at another width. **Compare widths** shows all of them side by side. Each frame runs the same screen, with its own state, and you can select and edit in any of them. Rulers measure from the frame you work in and mark the selection. Shift+R hides them, and Ctrl/Cmd+\ hides everything but the canvas.
+- **Select** — Click an element, double-click to go inside it, press Esc for its parent and Tab for its next sibling. After the last sibling, Tab goes on to the next control of the page. Ctrl/Cmd+click selects the innermost element. Hold Alt and hover to measure distances. Shift+click adds an element, and so does dragging a rectangle from an empty part of the canvas. In Layers, Shift takes a range and Ctrl/Cmd a single row. Enter selects the children.
+- **Several layers** — The inspector shows the properties they share, with **Mixed** where they differ. A change, a drag, Delete, Duplicate or Shift+A applies to all of them as one step.
+- **Change** — Drag the selection's handles, the hatched gap and padding regions, or a property label. Arrow keys change a number by 1, or 10 with Shift. A token stays a token until you choose `px` or type a number, and a field also takes a token name, a CSS value such as `50%` or simple math such as `24*2`. Studio says why it does not take a value. The running app follows a drag, but nothing is written until you release or press Enter, and Esc cancels. Clear a field, or use the `×` next to its label, to remove the property.
+- **Snap** — A size snaps to the parent and to its siblings, and an offset to the edges and the middle of its Layer. Red lines show what it meets. Gaps and padding snap to the spacing tokens and to spacing elsewhere on the screen, which is marked while it is equal. A drag writes pixels, and holding Shift writes the token next to the pointer. A token stays a token. Ctrl/Cmd turns snapping off.
 - **Size** — Each axis is Fixed, Hug or Fill. Colors come from the theme or the picker. Less common properties are under **More**. Responsive `below` rules are summarized and link to their line.
-- **Arrange** — Drag an element on the canvas or in Layers to reorder it or to move it into another container. In Layers, the middle of a row means inside and its edges mean next to it. Drag from Components, or press `/`, to insert next to the selection. Shift+A wraps the selection in a Stack, Ctrl/Cmd+D duplicates it and Delete removes it. A container that cannot hold a component says why.
+- **Arrange** — Drag an element on the canvas or in Layers to reorder it or to move it into another container. In Layers, the middle of a row means inside and its edges mean next to it. Drag from Components, or press `/`, to insert next to the selection. The app shows the new layout before you release. The dots beside a selected container insert between its children, and an empty container offers **Add**. Shift+A wraps the selection in a Stack, Ctrl/Cmd+Backspace unwraps it, Ctrl/Cmd+D duplicates it and Delete removes it. **Change component** turns a Stack, Grid or Box into another and keeps the properties both have. A right click offers all of this. A container that cannot hold a component says why.
+- **Copy** — Ctrl/Cmd+C, X and V copy layers as TSX, so they can go to another screen or into an editor. Alt+drag places a copy. A copy on the same screen keeps its code. From elsewhere, only Nox components with fixed values are pasted, and other text becomes a Text.
 - **Check** — Issues in the status bar counts missing labels and alternative text, unconnected handlers, nesting problems and unused imports. Deleting the last use of a component leaves its import, which appears here.
 - **Use the app** — Hold Alt over the canvas to click and type in the app without leaving Design. Press P or Ctrl/Cmd+E for Preview, which hides the editor, and V to return. The app keeps its state while you edit, as with React Fast Refresh. It starts over if the file exports something besides components, or if the hooks of a component change.
 - **Problems** — If the file has a syntax error or the screen throws, the canvas keeps the last version that worked. The errors are listed with their lines, and a click opens the line in the Code panel.
 
-One drag is one undo step. If the file changes in another editor, Studio shows the new version, ends a drag and rejects an edit that started from the old one.
+One drag is one undo step. Undo waits for an edit that is still being saved. If the file changes in another editor, Studio shows the new version, ends a drag and rejects an edit that started from the old one.
 
 History in the status bar, or `H`, lists what was saved, newest first. A drag, an edit and a whole request to the assistant are one entry each. Open an entry for the changes per file and the code. Its Undo and Redo, like Ctrl/Cmd+Z and Shift+Ctrl/Cmd+Z, take back or repeat the entry with all its files. If a file is saved outside Studio, the entries that contain it cannot be undone any more and say so.
 
 One session edits a file at a time. A window has the file during a drag, until an edit is saved, and while an agent works on its request. In every other window the controls are disabled meanwhile, the toolbar says who is editing, and selecting, zooming and Preview still work.
 
-Zoom, frame width, panel sizes and the selection are kept in this browser's localStorage. They are never written to the product.
+Zoom, frame widths, panel sizes and the selection are kept in this browser's localStorage. They are never written to the product.
 
 ## The assistant
 
@@ -78,21 +81,22 @@ The editor is a dev-only Vite app. `server` holds the edit server, the only writ
 `vite` holds the Vite plugin. It starts the server and stops it with Vite, forwards the browser's requests to it, and serves the draft of an open task instead of the file, so that others see it before it is saved. `src/client` is the browser's side; its [README](src/client/README.md) explains how a page uses it.
 
 - Only one edit server can run per checkout. If another Studio is open, a second one exits and says so. `NOX_STUDIO_STATE_DIR` gives the second one a separate state directory. Use it only if the two do not edit the same files.
+- A server that crashes is started again, and the undo history is lost. If it crashes twice within a minute, Studio offers a button that starts it.
 - `NOX_STUDIO_SERVER` names a server that is already built. Cargo is not needed then.
 
-| Directory    | Contents                                                             |
-| ------------ | -------------------------------------------------------------------- |
-| `state/`     | The store, layer tree helpers, nesting and issue checks, persistence |
-| `canvas/`    | View, hit testing, overlays and the drag gestures                    |
-| `inspector/` | Property sections and fields, generated from `tooling/catalog`       |
-| `layers/`    | The layer tree                                                       |
-| `palette/`   | The Components panel and quick insert                                |
-| `code/`      | The read-only source panel                                           |
-| `panels/`    | The panel registry and the resizable areas                           |
-| `toolbar/`   | Toolbar, shortcuts, help and status bar                              |
-| `agent/`     | The assistant: requests, conversation, review cards                  |
-| `history/`   | Saved changes, current work and who edits which file                 |
-| `source/`    | The TypeScript edit engine, the reference for tests                  |
+| Directory    | Contents                                                        |
+| ------------ | --------------------------------------------------------------- |
+| `state/`     | The store, tree and clipboard helpers, nesting and issue checks |
+| `canvas/`    | View, frames, hit testing, overlays, rulers, snapping and drags |
+| `inspector/` | Property sections and fields, generated from `tooling/catalog`  |
+| `layers/`    | The layer tree                                                  |
+| `palette/`   | The Components panel, quick insert and quick actions            |
+| `code/`      | The read-only source panel                                      |
+| `panels/`    | The panel registry and the resizable areas                      |
+| `toolbar/`   | Toolbar, shortcuts, help and status bar                         |
+| `agent/`     | The assistant: requests, conversation, review cards             |
+| `history/`   | Saved changes, current work and who edits which file            |
+| `source/`    | The TypeScript edit engine, the reference for tests             |
 
 Overlays live in a separate layer above the screen. While designing, the screen is `inert` and hit testing uses element bounds, so Studio never adds elements between the screen's own.
 

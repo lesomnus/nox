@@ -15,9 +15,12 @@ import { EditError } from "./error";
 import {
   applyChanges,
   copy,
+  indentOf,
   insertion,
   isElement,
+  newlineOf,
   place,
+  reindent,
   relocate,
   removal,
   surround,
@@ -33,44 +36,17 @@ import {
   type Value,
 } from "./print";
 import { analyze, isIntrinsic } from "./scope";
+import { attributeLiteral, readSnippet, stringLiteral } from "./snippet";
 import {
   move,
   reference,
   reorderableChildren,
   type NoxImports,
 } from "./structure";
-import { illFormed, valid } from "./value";
+import { valid } from "./value";
 
 export const revision = (code: string) =>
   createHash("sha256").update(code).digest("hex");
-
-const entity = /&(#\d+|#[xX][\da-fA-F]+|[A-Za-z][A-Za-z\d]*);/;
-
-function stringLiteral(node: ts.Node | undefined) {
-  return node && ts.isStringLiteral(node) && !illFormed.test(node.text)
-    ? node.text
-    : undefined;
-}
-
-function literal(attr: ts.JsxAttribute) {
-  const init = attr.initializer;
-  if (!init) return true;
-  // Entities are decoded at runtime, so the raw text is not the value.
-  if (ts.isStringLiteral(init))
-    return entity.test(init.text) ? undefined : init.text;
-  const expr = ts.isJsxExpression(init) && init.expression;
-  if (!expr) return;
-  if (ts.isNumericLiteral(expr)) return Number(expr.text);
-  if (
-    ts.isPrefixUnaryExpression(expr) &&
-    expr.operator === ts.SyntaxKind.MinusToken &&
-    ts.isNumericLiteral(expr.operand)
-  )
-    return -Number(expr.operand.text);
-  if (expr.kind === ts.SyntaxKind.TrueKeyword) return true;
-  if (expr.kind === ts.SyntaxKind.FalseKeyword) return false;
-  return stringLiteral(expr);
-}
 
 function noxImports(ast: ts.SourceFile) {
   const imports: NoxImports = { names: new Map(), namespaces: new Set() };
@@ -157,7 +133,7 @@ export function inspect(source: string, file = "screen.tsx") {
               (a) => ts.isJsxAttribute(a) && a.name.getText(ast) === key,
             );
             if (attr && ts.isJsxAttribute(attr)) {
-              field.value = literal(attr);
+              field.value = attributeLiteral(attr);
               if (!valid(field, field.value))
                 field.locked = attr.initializer?.getText(ast) ?? "Expression";
             }
@@ -329,6 +305,11 @@ export function inspect(source: string, file = "screen.tsx") {
       imports,
       (local) => !!resolve(local, near.getStart(ast)),
     );
+  /** The layers directly inside an element, without those that code puts there. */
+  const inside = (node: Element) =>
+    ts.isJsxElement(node)
+      ? node.children.flatMap((n) => byElement.get(n as Element) ?? [])
+      : [];
   /** An element that can leave its place without changing the code around it. */
   function child(id: string) {
     const found = find(id);
@@ -442,15 +423,40 @@ export function inspect(source: string, file = "screen.tsx") {
         );
       return relocate(source, layer, target, verbatim);
     },
-    wrap(id: string, name: string): Edited {
+    wrap(id: string, name: string, to = id): Edited {
       const { layer, node } = find(id);
+      const { layer: last, node: other } = find(to);
       if (!fixedIds.has(id)) throw shared();
+      const run = [node];
+      if (other !== node) {
+        const children = ts.isJsxElement(node.parent)
+          ? node.parent.children.filter(
+              (n) => !ts.isJsxText(n) || n.text.trim(),
+            )
+          : [];
+        const ends = [children.indexOf(node), children.indexOf(other)];
+        const between = children.slice(
+          Math.min(...ends),
+          Math.max(...ends) + 1,
+        );
+        // Never take code along whose ownership is unclear.
+        if (ends.includes(-1) || !between.every(isElement))
+          throw new EditError(
+            "not_siblings",
+            "Only elements next to each other can be wrapped together.",
+          );
+        run.splice(0, 1, ...between);
+      }
       const item = paletteItem(name);
       const around = byElement.get(node.parent as Element);
+      const accepted = item ? available(item.component) : [];
       if (
         !item ||
         !containers.includes(item.component) ||
-        !available(item.component).includes(layer.name) ||
+        !run.every((n) => {
+          const inner = byElement.get(n);
+          return !inner || accepted.includes(inner.name);
+        }) ||
         (around && !available(around.name).includes(item.component))
       )
         throw unavailable();
@@ -459,14 +465,137 @@ export function inspect(source: string, file = "screen.tsx") {
       const close = `</${tag}>`;
       // Presets with content of their own have no place for the element.
       if (!snippet.endsWith(">" + close)) throw unavailable();
+      const range = {
+        start: Math.min(layer.start, last.start),
+        end: Math.max(layer.end, last.end),
+      };
       return applyChanges(source, [
         ...changes,
         ...surround(
           source,
-          layer,
+          range,
           snippet.slice(0, -close.length),
           close,
           verbatim,
+        ),
+      ]);
+    },
+    unwrap(id: string): Edited {
+      const { layer, node } = find(id);
+      if (!fixedIds.has(id)) throw shared();
+      if (!layer.container) throw notContainer();
+      const content = (node as ts.JsxElement).children.filter(
+        (n) => !ts.isJsxText(n) || n.text.trim(),
+      );
+      // Where code expects one value, one element has to remain.
+      if (
+        layer.index === undefined &&
+        !(content.length === 1 && isElement(content[0]))
+      )
+        throw new EditError(
+          "not_child",
+          "Code expects a single element here, so the container has to stay.",
+        );
+      const around = byElement.get(node.parent as Element);
+      if (
+        around &&
+        !inside(node).every((l) => available(around.name).includes(l.name))
+      )
+        throw unavailable();
+      if (!content.length)
+        return applyChanges(source, [removal(source, layer)]);
+      // White space next to the tags goes away with them.
+      const start = content[0].getStart(ast);
+      const tail = content.at(-1)!;
+      const blank = ts.isJsxText(tail) ? /\s*$/.exec(tail.text)![0].length : 0;
+      const end = tail.end - blank;
+      return applyChanges(source, [
+        { start: layer.start, end: start, text: "" },
+        ...reindent(
+          source,
+          { start, end },
+          indentOf(source, layer.start),
+          verbatim,
+        ),
+        { start: end, end: layer.end, text: "" },
+      ]);
+    },
+    retag(id: string, name: string): Edited {
+      const { layer, node, tag } = find(id);
+      if (!fixedIds.has(id)) throw shared();
+      if (!layer.container) throw notContainer();
+      if (!containers.includes(name as ComponentName)) throw unavailable();
+      const next = name as ComponentName;
+      if (next === layer.name) return unchanged(source);
+      const { children, closingElement } = node as ts.JsxElement;
+      const { props } = components[next];
+      const attrs = tag.attributes.properties;
+      const around = byElement.get(node.parent as Element);
+      const accepted = available(next);
+      if (
+        (around && !available(around.name).includes(next)) ||
+        !inside(node).every((l) => accepted.includes(l.name)) ||
+        (!holdsText(next) &&
+          children.some((n) => ts.isJsxText(n) && n.text.trim())) ||
+        Object.entries(props).some(
+          ([key, spec]) =>
+            spec.required && !attrs.some((a) => a.name?.getText(ast) === key),
+        )
+      )
+        throw unavailable();
+      const { tag: local, changes } = named(next, node);
+      const keeps = (field: Property) => {
+        const spec = Object.hasOwn(props, field.name)
+          ? props[field.name]
+          : undefined;
+        // Rules for other widths name properties of the old component.
+        if (!spec || spec.kind === "breakpoints") return false;
+        return field.locked
+          ? spec.kind === field.kind
+          : valid({ ...spec, name: field.name }, field.value);
+      };
+      attrs.forEach((attr, i) => {
+        const field = layer.fields.find(
+          (f) => f.name === attr.name?.getText(ast) && f.name !== "content",
+        );
+        if (!field || keeps(field)) return;
+        const start = attr.getStart(ast);
+        const previous = i ? attrs[i - 1].end : tag.attributes.pos;
+        const commented = source.slice(previous, start).trim();
+        changes.push({
+          start: commented ? start : previous,
+          end: attr.end,
+          text: "",
+        });
+      });
+      for (const { tagName } of [tag, closingElement])
+        changes.push({
+          start: tagName.getStart(ast),
+          end: tagName.end,
+          text: local,
+        });
+      return { ...applyChanges(source, changes), renamed: layer.start };
+    },
+    paste(id: string, text: string, index?: number): Edited {
+      const { layer, node } = find(id);
+      if (!layer.container) throw notContainer();
+      const snippet = readSnippet(text);
+      if (!snippet.roots.every((name) => available(layer.name).includes(name)))
+        throw unavailable();
+      const target = place(source, node as ts.JsxElement, index);
+      const changes: Change[] = [];
+      const tags = new Map(
+        snippet.names.map((name) => {
+          const local = named(name, node);
+          changes.push(...local.changes);
+          return [name, local.tag];
+        }),
+      );
+      return applyChanges(source, [
+        ...changes,
+        insertion(
+          target,
+          snippet.print(tags, target.indent, newlineOf(source)),
         ),
       ]);
     },

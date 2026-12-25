@@ -1,70 +1,234 @@
+import type { ActionMenuGroup, ActionMenuItem } from "@lesomnus/nox";
 import type { Layer } from "../../../../tooling/catalog";
-import type { ActionMenuItem } from "@lesomnus/nox";
+import { shiftSelection } from "../canvas/edits";
+import { reveal } from "../canvas/view";
+import { showCode } from "../code/reveal";
+import { areSiblings, shiftCommands } from "./arrange";
 import {
+  copyAsTsx,
+  copySelection,
+  cutSelection,
+  pasteFromMenu,
+  writeClipboard,
+} from "./clipboard";
+import { boxes, canBecome, componentOf, fits, refusal } from "./nesting";
+import {
+  duplicateLayers,
+  getState,
   isLocked,
   isLoose,
   layerById,
-  getState,
-  restructure,
-  wrapIn,
+  removeLayers,
+  retagLayers,
+  selectAll,
+  unwrapLayer,
+  wrapLayers,
+  type StudioState,
 } from "./store";
-import { componentOf, refusal } from "./nesting";
-import { parentOf } from "./tree";
+import { childrenOf, outermost, parentOf } from "./tree";
 
 const mac =
   typeof navigator !== "undefined" && /Mac|iP/.test(navigator.platform);
 export const mod = mac ? "⌘" : "Ctrl";
 
-/** Whether a new container can take a layer's place and hold it. */
-export function canWrap(layer: Layer, name: string) {
+const chosen = (state: StudioState = getState()) =>
+  outermost(state.model.layers, state.selection).flatMap(
+    (id) => layerById(state, id) ?? [],
+  );
+
+/** Whether a new container can take the place of some layers and hold them. */
+export function canWrap(targets: readonly Layer[], name: string) {
   const { layers } = getState().model;
-  const parent = parentOf(layers, layer.id);
+  if (!targets.length) return false;
+  const parent = parentOf(layers, targets[0].id);
+  if (
+    targets.length > 1 &&
+    !areSiblings(
+      layers,
+      targets.map((l) => l.id),
+    )
+  )
+    return false;
   const component = componentOf(name) as Layer["name"];
-  const box: Layer = { ...layer, name: component, container: true, fields: [] };
+  const box: Layer = {
+    ...targets[0],
+    name: component,
+    container: true,
+    fields: [],
+    depth: 0,
+  };
   return (
     (!parent || !refusal(layers, parent, component)) &&
-    !refusal([{ ...box, depth: 0 }], { ...box, depth: 0 }, layer.name)
+    targets.every((l) => !refusal([box], box, l.name))
   );
 }
-export const wrapSelection = (id: string, name = "Stack") => {
-  const layer = layerById(getState(), id);
-  if (layer && canWrap(layer, name)) return wrapIn(id, name);
-};
+export function wrapSelection(name = "Stack") {
+  const targets = chosen();
+  if (canWrap(targets, name))
+    return wrapLayers(
+      targets.map((l) => l.id),
+      name,
+    );
+}
+/** Whether the children of a container can take its place. */
+export function canUnwrap(layer: Layer) {
+  const { layers } = getState().model;
+  const parent = parentOf(layers, layer.id);
+  const children = childrenOf(layers, layer.id);
+  if (!layer.container || !children.length) return false;
+  if (children.some((c) => !isLoose(c))) return false;
+  return parent
+    ? isLoose(layer) && children.every((c) => fits(layers, parent, c.name))
+    : children.length === 1;
+}
+export function unwrapSelection() {
+  const [layer, ...more] = chosen();
+  if (layer && !more.length && canUnwrap(layer)) return unwrapLayer(layer.id);
+}
+export function selectChildren() {
+  const { layers } = getState().model;
+  const ids = chosen().flatMap((l) =>
+    childrenOf(layers, l.id).map((c) => c.id),
+  );
+  if (ids.length) selectAll(ids);
+  return ids.length > 0;
+}
+export function selectParent() {
+  const [layer] = chosen();
+  const parent = layer && parentOf(getState().model.layers, layer.id);
+  selectAll(parent ? [parent.id] : []);
+  if (parent) reveal(parent.id);
+}
 
-/** What can be done to one layer, for menus. */
-export function layerActions(layer: Layer): ActionMenuItem[] {
-  const locked = isLocked(getState());
-  const loose = isLoose(layer) && !locked;
-  const wraps = (name: string) => !locked && canWrap(layer, name);
+/** What can be done to the selection, for menus and the quick actions. */
+export function selectionActions(): ActionMenuGroup[] {
+  const state = getState();
+  const { layers } = state.model;
+  const targets = chosen(state);
+  // Somebody else has the file, so only what changes nothing is left.
+  const locked = isLocked(state);
+  const ids = targets.map((l) => l.id);
+  const loose = !locked && targets.length > 0 && targets.every(isLoose);
+  const [layer] = targets;
+  const single = targets.length === 1;
+  const movable = (by: 1 | -1) =>
+    !locked && shiftCommands(layers, ids, by).length > 0;
+  const wrap = (label: string, name: string, shortcut?: string[]) => ({
+    label: `Wrap in ${label}`,
+    shortcut,
+    disabled: locked || !canWrap(targets, name),
+    run: () => void wrapSelection(name),
+  });
+  const change = boxes
+    .filter(
+      (name) =>
+        !locked &&
+        targets.length &&
+        targets.every((l) => canBecome(layers, l, name)),
+    )
+    .map(
+      (name): ActionMenuItem => ({
+        label: `Change to ${name}`,
+        run: () => void retagLayers(ids, name),
+      }),
+    );
   return [
     {
-      label: "Wrap in Stack",
-      shortcut: ["Shift", "A"],
-      disabled: !wraps("Stack"),
-      run: () => void wrapSelection(layer.id, "Stack"),
+      label: "",
+      items: [
+        {
+          label: "Copy",
+          shortcut: [mod, "C"],
+          disabled: !layer,
+          run: () => void writeClipboard(copySelection()),
+        },
+        {
+          label: "Cut",
+          shortcut: [mod, "X"],
+          disabled: !loose,
+          run: () => void writeClipboard(cutSelection()),
+        },
+        {
+          label: "Paste",
+          shortcut: [mod, "V"],
+          disabled: locked,
+          run: () => void pasteFromMenu(),
+        },
+        {
+          label: "Duplicate",
+          shortcut: [mod, "D"],
+          disabled: !loose,
+          run: () => void duplicateLayers(ids),
+        },
+        {
+          label: "Delete",
+          shortcut: ["Del"],
+          disabled: !loose,
+          danger: true,
+          run: () => void removeLayers(ids),
+        },
+      ],
     },
     {
-      label: "Wrap in Row",
-      disabled: !wraps("Stack"),
-      run: () => void wrapSelection(layer.id, "nox.preset.row"),
+      label: "",
+      items: [
+        wrap("Stack", "Stack", ["Shift", "A"]),
+        wrap("Row", "nox.preset.row"),
+        wrap("Box", "Box"),
+        wrap("Grid", "Grid"),
+        {
+          label: "Unwrap",
+          shortcut: [mod, "⌫"],
+          disabled: locked || !single || !canUnwrap(layer),
+          run: () => void unwrapSelection(),
+        },
+        ...change,
+      ],
     },
     {
-      label: "Wrap in Box",
-      disabled: !wraps("Box"),
-      run: () => void wrapSelection(layer.id, "Box"),
+      label: "",
+      items: [
+        {
+          label: "Move up",
+          shortcut: [mod, "["],
+          disabled: !movable(-1),
+          run: () => shiftSelection(-1),
+        },
+        {
+          label: "Move down",
+          shortcut: [mod, "]"],
+          disabled: !movable(1),
+          run: () => shiftSelection(1),
+        },
+        {
+          label: "Select parent",
+          shortcut: ["Shift", "Enter"],
+          disabled: !layer || !parentOf(layers, layer.id),
+          run: selectParent,
+        },
+        {
+          label: "Select children",
+          shortcut: ["Enter"],
+          disabled: !targets.some((l) => childrenOf(layers, l.id).length),
+          run: selectChildren,
+        },
+        {
+          label: "Bring into view",
+          disabled: !layer,
+          run: () => reveal(state.selected),
+        },
+      ],
     },
     {
-      label: "Duplicate",
-      shortcut: [mod, "D"],
-      disabled: !loose,
-      run: () => void restructure("duplicate", layer.id),
-    },
-    {
-      label: "Delete",
-      shortcut: ["Del"],
-      disabled: !loose,
-      danger: true,
-      run: () => void restructure("remove", layer.id),
+      label: "",
+      items: [
+        { label: "Copy as TSX", disabled: !layer, run: () => void copyAsTsx() },
+        {
+          label: "Go to source line",
+          disabled: !single,
+          run: () => showCode(layer.line),
+        },
+      ],
     },
   ];
 }

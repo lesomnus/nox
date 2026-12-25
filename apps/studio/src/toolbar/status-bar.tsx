@@ -28,6 +28,7 @@ export function StatusBar() {
     if (holder?.task?.state === "submitted") return "submitted";
     return holder?.kind === "human" ? "Another session" : holder?.label;
   });
+  const deleted = useStudio((s) => s.edit.deleted);
   const dragging = useStudio((s) => !!s.drag);
   const { open, tab } = useStudio((s) => s.panels.bottom);
   useEffect(() => {
@@ -59,18 +60,18 @@ export function StatusBar() {
       <p
         className="save-state"
         data-busy={busy || !connected || !!holder}
-        data-broken={problems.length > 0}
+        data-broken={problems.length > 0 || deleted}
       >
         {!connected
           ? "Reconnecting to the edit server…"
-          : problems.length
-            ? `${file} has ${problems.length === 1 ? "a problem" : `${problems.length} problems`}`
-            : passing
-              ? "Using the running app while you hold Alt"
-              : !design
-                ? "Preview: using the running app"
-                : holder === "submitted"
-                  ? "Shows changes that are not saved yet"
+          : deleted
+            ? `${file} was deleted`
+            : problems.length
+              ? `${file} has ${problems.length === 1 ? "a problem" : `${problems.length} problems`}`
+              : passing
+                ? "Using the running app while you hold Alt"
+                : !design
+                  ? "Preview: using the running app"
                   : holder
                     ? `${holder} is changing ${file}`
                     : dragging

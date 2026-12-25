@@ -31,6 +31,13 @@ const Missing = () => {
 const nothing = () => null;
 export type ScreenModule = { default?: ComponentType };
 
+let arriving: (() => void) | undefined;
+/**
+ * Finishes showing a version that React has rendered, instead of in the next frame. Call it
+ * before measuring the screen, because edits on top of that version are not drawn until then.
+ */
+export const settleScreen = () => arriving?.();
+
 export type Follower = {
   /** For `import.meta.hot.accept("@screen", …)`, when the state cannot be kept. */
   replace(module: unknown): void;
@@ -71,9 +78,15 @@ export function followScreen(
     // React renders synchronously after this returns. A hidden page gets no animation frames.
     let done = false;
     const finish = () => {
-      if (!done) present(now);
+      if (done) return;
       done = true;
+      if (arriving === finish) arriving = undefined;
+      present(now);
     };
+    // Not before React had its turn.
+    queueMicrotask(() => {
+      if (!done) arriving = finish;
+    });
     requestAnimationFrame(finish);
     setTimeout(finish, 50);
   });
@@ -91,23 +104,35 @@ export function followScreen(
     const same = { default: component };
     runtime.validateRefreshBoundaryAndEnqueueUpdate("screen", same, same);
   };
-  hot?.on("vite:afterUpdate", async ({ updates }) => {
+  // Vite drops an update that comes before the module has subscribed, such as a save right after
+  // the page opened. A module that threw throws again here.
+  const catchUp = async (update: {
+    acceptedPath: string;
+    timestamp: number;
+  }) => {
+    const [path, query] = update.acceptedPath.split("?");
+    const version = `t=${update.timestamp}${query ? `&${query}` : ""}`;
+    try {
+      await import(/* @vite-ignore */ `${path}?${version}`);
+    } catch {
+      return threw();
+    }
+    const now = evaluated();
+    if (!now || now.count <= runs) return;
+    runs = now.count;
+    void refresh();
+  };
+  hot?.on("vite:afterUpdate", ({ updates }) => {
     const now = evaluated();
     const path = now && decodeURI(new URL(now.url).pathname);
-    const update = updates.find((u) => decodeURI(u.acceptedPath) === path);
-    if (path && !update) return;
+    const own = updates.find((u) => decodeURI(u.acceptedPath) === path);
+    if (path && !own) return;
     // Vite cannot update a module that never ran.
     if (!first) return location.reload();
-    // Vite skips an update that comes before the module subscribed. This runs it then, and gives
-    // the same error again if it threw.
-    if (update && now && now.count <= runs)
-      await import(
-        /* @vite-ignore */ `${update.acceptedPath}?t=${update.timestamp}`
-      ).catch(() => {});
-    if ((evaluated()?.count ?? 0) > runs) {
+    if (now && now.count > runs) {
       runs++;
       void refresh();
-    } else threw();
+    } else void catchUp(own ?? updates.at(-1)!);
   });
   return {
     replace(module) {

@@ -105,3 +105,24 @@ export function newLayer(
   while (head < before.length && same(before[head], after[head])) head++;
   return after[head]?.id ?? "";
 }
+/** Every outermost layer an edit added, such as the elements of one paste. */
+export function newLayers(
+  before: Layers,
+  after: Layers,
+  nodes: readonly { to: string | null }[],
+) {
+  const known = new Set(nodes.map((n) => n.to));
+  const added = after.filter((l) => !known.has(l.id)).map((l) => l.id);
+  return outermost(after, added.length ? added : [newLayer(before, after)]);
+}
+
+/** The given layers in document order, without those inside another one. */
+export function outermost(layers: Layers, ids: readonly string[]) {
+  const found: string[] = [];
+  for (let i = 0; i < layers.length; )
+    if (ids.includes(layers[i].id)) {
+      found.push(layers[i].id);
+      i = subtreeEnd(layers, i);
+    } else i++;
+  return found;
+}

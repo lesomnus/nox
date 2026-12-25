@@ -4,7 +4,7 @@ import {
   paletteItem,
   type Layer,
 } from "../../../../tooling/catalog";
-import { pathTo } from "./tree";
+import { childrenOf, parentOf, pathTo } from "./tree";
 
 const props = (layer: Layer) =>
   Object.fromEntries(
@@ -44,6 +44,23 @@ export function refusal(
   // Possible in code, but a designer adding text means a new line of it.
   if (isInline(parent) && (component === "Text" || parent.name === "Text"))
     return `${parent.name} holds a single line of text.`;
+}
+/** The plain containers, which can stand in for each other. */
+export const boxes = ["Stack", "Grid", "Box"] as const;
+/** Whether a container can become another kind where it is and with what it holds. */
+export function canBecome(
+  layers: readonly Layer[],
+  layer: Layer,
+  name: Layer["name"],
+) {
+  if (!boxes.some((b) => b === layer.name) || layer.name === name) return false;
+  const parent = parentOf(layers, layer.id);
+  const next = layers.map((l) => (l === layer ? { ...l, name } : l));
+  const self = next.find((l) => l.id === layer.id)!;
+  return (
+    (!parent || !refusal(layers, parent, name)) &&
+    childrenOf(layers, layer.id).every((c) => !refusal(next, self, c.name))
+  );
 }
 export const fits = (layers: readonly Layer[], parent: Layer, name: string) =>
   !refusal(layers, parent, name);

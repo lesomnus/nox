@@ -187,6 +187,9 @@
   margin: 0;
   color: var(--ui-muted);
 }
+.error-notice div > button:not(.icon-button) {
+  margin-top: 6px;
+}
 .help {
   width: min(680px, 92vw);
 }
@@ -248,7 +251,28 @@
   font-variant-numeric: tabular-nums;
 }
 .studio-top .screen-menu {
+  position: relative;
   max-width: 180px;
+}
+.studio-top .screen-menu > * {
+  min-width: 0;
+}
+.studio-top .screen-menu [role="combobox"] {
+  padding-right: 22px;
+}
+.screen-menu::after {
+  content: "";
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin-top: -5px;
+  border: solid currentColor;
+  border-width: 0 1.25px 1.25px 0;
+  rotate: 45deg;
+  opacity: 0.7;
+  pointer-events: none;
 }
 
 .open-hint {
@@ -296,7 +320,6 @@
   text-align: right;
   color: var(--ui-muted);
 }
-
 .editor-badge {
   display: flex;
   align-items: center;
@@ -326,4 +349,20 @@
 }
 .aside-toggle[aria-pressed="true"] .glyph {
   color: var(--studio-agent-text);
+}
+/* Menus are as dense as the panels, and tall enough to show every action of a layer. */
+.action-menu-popup.action-menu-popup {
+  --ui-action-menu-width: 236px;
+  --ui-menu-scroll-max-height: 720px;
+  --ui-menu-item-line-height: 16px;
+  --ui-menu-item-padding-block: 4px;
+  font-size: 12px;
+}
+.action-menu-popup.action-menu-popup
+  :is([role="menuitem"], [role="menuitemcheckbox"]) {
+  font-size: 12px;
+}
+.action-menu-popup.action-menu-popup kbd {
+  height: 16px;
+  font-size: 10px;
 }

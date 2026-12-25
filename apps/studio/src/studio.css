@@ -38,6 +38,9 @@
   color: var(--ui-shade-237);
   font: 13px/1.45 var(--ui-font-sans);
 }
+.studio[data-bare] {
+  grid-template-rows: minmax(0, 1fr);
+}
 .workspace {
   display: grid;
   min-height: 0;

@@ -21,7 +21,7 @@ export class Studio {
   constructor(
     readonly page: Page,
     readonly url: string,
-    private file: string,
+    readonly file: string,
   ) {}
   read = () => readFileSync(this.file, "utf8");
   write = (text: string) => writeFileSync(this.file, text);

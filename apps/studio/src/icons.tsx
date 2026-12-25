@@ -124,6 +124,7 @@ const paths = {
   hug: <path d="M2 8h4M10 8h4M4.5 6 6.5 8l-2 2M11.5 6l-2 2 2 2" />,
   fill: <path d="M2.5 8h11M4.5 6l-2 2 2 2M11.5 6l2 2-2 2" />,
   frame: <path d="M5 2.5v11M11 2.5v11M2.5 5h11M2.5 11h11" />,
+  frames: <path d="M2 4h3v8H2zM6.5 4h2.5v8H6.5zM10.5 4H14v8h-3.5z" />,
   chevron: <path d="m6.5 5 3 3-3 3" />,
   lock: (
     <>
@@ -146,6 +147,12 @@ const paths = {
     </>
   ),
   moon: <path d="M13 9.5A5.5 5.5 0 0 1 6.5 3 5.5 5.5 0 1 0 13 9.5z" />,
+  search: (
+    <>
+      <circle cx="7" cy="7" r="4" />
+      <path d="m10 10 3.5 3.5" />
+    </>
+  ),
   help: (
     <path d="M6 6a2 2 0 1 1 2.7 1.9c-.5.2-.7.6-.7 1.1v.5M8 12h0M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12z" />
   ),

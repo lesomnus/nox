@@ -4,6 +4,7 @@ import type { Layer } from "../../../../tooling/catalog";
 import { fieldOf } from "../canvas/edits";
 import { Glyph } from "../icons";
 import { setProps } from "../state/store";
+import { isMixed } from "./merge";
 import { Field, Row } from "./fields";
 
 const ends = ["start", "center", "end"] as const;
@@ -20,6 +21,8 @@ export function AutoLayout({ layer }: { layer: Layer }) {
   const row = (direction.value ?? "column") === "row";
   const alignment = String(align.value ?? "stretch");
   const distribution = String(justify.value ?? "start");
+  // No cell stands for layers that differ, but choosing one still aligns them all.
+  const mixed = isMixed(align) || isMixed(justify);
   const fixed = !!direction.locked || !!align.locked || !!justify.locked;
   const gaps = ["rowGap", "columnGap"].flatMap((name) => {
     const field = fieldOf(layer, name);
@@ -36,7 +39,7 @@ export function AutoLayout({ layer }: { layer: Layer }) {
   });
   const selected = (x: number, y: number) => {
     const cell = cellAt(x, y);
-    return cell.align === alignment && cell.justify === distribution;
+    return !mixed && cell.align === alignment && cell.justify === distribution;
   };
   const cells = [0, 1, 2].flatMap((y) => [0, 1, 2].map((x) => ({ x, y })));
   const active = cells.findIndex(({ x, y }) => selected(x, y));
@@ -51,7 +54,7 @@ export function AutoLayout({ layer }: { layer: Layer }) {
           <SegmentedControl
             label="direction"
             iconOnly
-            value={row ? "row" : "column"}
+            value={isMixed(direction) ? "" : row ? "row" : "column"}
             options={[
               {
                 value: "column",
@@ -99,6 +102,7 @@ export function AutoLayout({ layer }: { layer: Layer }) {
                 data-near={
                   // Stretch and space-between only fix one of the two axes.
                   active < 0 &&
+                  !mixed &&
                   (cellAt(x, y).align === alignment ||
                     alignment === "stretch" ||
                     alignment === "baseline") &&

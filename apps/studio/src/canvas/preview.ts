@@ -9,11 +9,12 @@ import {
 import {
   current,
   getState,
+  idsOf,
   layerById,
   type Rect,
   type Value,
 } from "../state/store";
-import { dom, nodeOf, rectOf, touchGeometry } from "./dom";
+import { framesShown, nodeOf, rectOf, touchGeometry, union } from "./dom";
 
 export const tokensOf = (kind?: ThemeTokenKind) =>
   kind ? Object.keys(themeTokens[kind]) : [];
@@ -183,8 +184,10 @@ const styleOf: StyleOf = (node, id, name, value) => {
 // What is typed or pointed at is only drawn here. A drag is drawn from `edit.overlay`, until the
 // app itself renders the draft.
 let local: NodeCommand[] = [];
-/** The element that follows the pointer, and where its top-left corner belongs. */
-let carried: { id: string; revision: string; x: number; y: number } | undefined;
+/** The elements that follow the pointer, and where their top-left corners belong. */
+let carried:
+  | { ids: readonly string[]; revision: string; to: { x: number; y: number }[] }
+  | undefined;
 let slot: Rect | undefined;
 let restore = () => {};
 
@@ -192,28 +195,45 @@ let restore = () => {};
 export function draw() {
   restore();
   slot = undefined;
-  if (!dom.art) return;
-  const { overlay } = getState().edit;
-  const undo = applyOverlay(dom.art, [...overlay, ...local], styleOf);
+  const arts = framesShown();
+  if (!arts.length) return;
+  const { edit, frame, instance } = getState();
+  // The same property can look different at another width.
+  const undos = arts.map((art, i) =>
+    applyOverlay(
+      art,
+      [...edit.overlay, ...local],
+      styleOf,
+      arts.length > 1 ? `.art[data-frame="${i}"] ` : "",
+    ),
+  );
   const lift = document.createElement("style");
   restore = () => {
     restore = () => {};
     lift.remove();
-    undo();
+    for (const undo of undos.reverse()) undo();
   };
-  const id = carried && current(carried.id, carried.revision);
-  const node = id && nodeOf(id, getState().instance);
-  if (carried && node) {
-    slot = rectOf(node);
-    const { x, y } = carried;
-    lift.textContent = `[data-nox-node="${CSS.escape(id)}"]{translate:${x - slot.x}px ${y - slot.y}px!important;opacity:.6!important}`;
+  if (carried) {
+    const { ids, revision, to } = carried;
+    const slots: Rect[] = [];
+    const rules = ids.map((old, i) => {
+      const id = current(old, revision);
+      const node = nodeOf(id, ids.length > 1 ? 0 : instance);
+      if (!node) return "";
+      const at = rectOf(node);
+      slots.push(at);
+      const move = `${to[i].x - at.x}px ${to[i].y - at.y}px`;
+      return `.art[data-frame="${frame}"] [data-nox-node="${CSS.escape(id)}"]{translate:${move}!important;opacity:.6!important}`;
+    });
+    if (slots.length) slot = union(slots);
+    lift.textContent = rules.join("");
     document.head.append(lift);
   }
   touchGeometry();
 }
 /** Leave the elements as React knows them, before it renders the next version. */
 export const undraw = () => restore();
-/** Where the carried element will be when it is let go. */
+/** Where the carried elements will be when they are let go. */
 export const carriedSlot = () => slot;
 
 export function clearPreview() {
@@ -221,23 +241,29 @@ export function clearPreview() {
   local = [];
   draw();
 }
-/** Put down the element of `carry`. */
+/** Put down the elements of `carry`. */
 export function putDown() {
   if (!carried) return;
   carried = undefined;
   draw();
 }
 export function previewProps(id: string, values: Record<string, Value>) {
-  local = Object.entries(values).map(([name, value]) => ({
-    type: "set",
-    id,
-    name,
-    value,
-  }));
+  local = idsOf(id).flatMap((id) =>
+    Object.entries(values).map(([name, value]) => ({
+      type: "set" as const,
+      id,
+      name,
+      value,
+    })),
+  );
   draw();
 }
-/** Let an element follow the pointer while its siblings make room. */
-export function carry(id: string, revision: string, x: number, y: number) {
-  carried = { id, revision, x, y };
+/** Let elements follow the pointer while the others make room. IDs belong to `revision`. */
+export function carry(
+  ids: readonly string[],
+  revision: string,
+  to: { x: number; y: number }[],
+) {
+  carried = { ids, revision, to };
   draw();
 }
