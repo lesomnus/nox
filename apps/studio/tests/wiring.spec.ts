@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { format } from "prettier";
 import { expect, test, type Studio } from "./studio";
 
 const screen = `import { Button, Dialog, FormField, Stack, Switch, Text } from "@lesomnus/nox";
@@ -15,6 +16,11 @@ export default function Settings() {
   );
 }
 `;
+/** Whether the formatter of the app would leave the file alone. */
+const formatted = async (studio: Studio) => {
+  const source = studio.read();
+  expect(await format(source, { parser: "typescript" })).toBe(source);
+};
 const layer = (studio: Studio, name: string) =>
   studio.layers().filter({ hasText: name }).first();
 const section = (page: Page, name: string) =>
@@ -42,7 +48,8 @@ test.describe("controls without a state", () => {
     );
     expect(studio.read()).toBe(before);
     await apply(page);
-    const saved = before
+    // Too long for one line, so it is what Prettier makes of it.
+    const joined = before
       .replace('nox";\n', 'nox";\nimport { useState } from "react";\n')
       .replace(
         "Settings() {\n",
@@ -52,6 +59,8 @@ test.describe("controls without a state", () => {
         "checked={false} onChange={() => {}}",
         "checked={weeklyDigest} onChange={setWeeklyDigest}",
       );
+    const saved = await format(joined, { parser: "typescript" });
+    expect(saved).not.toBe(joined);
     await studio.saved(saved);
     await expect(section(page, "State")).toHaveCount(0);
     await page.keyboard.press("Control+z");
@@ -84,6 +93,7 @@ test.describe("controls without a state", () => {
     await expect(
       page.getByRole("combobox", { name: "On click" }),
     ).toContainText("Open Dialog");
+    await formatted(studio);
     const after = studio.read();
     await page.getByRole("button", { name: "Undo" }).click();
     await studio.saved(before);
@@ -118,10 +128,24 @@ test.describe("controls without a state", () => {
     await expect
       .poll(studio.read)
       .toContain('onClick={() => window.location.assign("/orders")}');
+    await formatted(studio);
+
+    // One that has to be broken is still known as what it is.
+    const long = "/orders/of/this/month/and/of/the/one/before/with/all/details";
+    await address.fill(long);
+    await address.press("Enter");
+    await apply(page);
+    await expect.poll(studio.read).toContain(`assign(\n            "${long}",`);
+    await formatted(studio);
+    await expect(
+      page.getByRole("combobox", { name: "On click" }),
+    ).toContainText("Go to a page");
+    await expect(address).toHaveValue(long);
 
     await pick(page, "Nothing");
     await apply(page);
-    await expect.poll(studio.read).toContain('<Button type="button">Details');
+    await expect.poll(studio.read).not.toContain("onClick");
+    await expect.poll(studio.read).toContain('<Button type="button">');
   });
 
   test("Issues lists them with a fix", async ({ studio, page }) => {
