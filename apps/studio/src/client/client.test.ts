@@ -411,12 +411,43 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
     await until(
       () => edit.getState().model.layers[3].fields[0].value === "Four",
     );
-    // IDs of the old content mean nothing now.
-    const stale = await failure(edit.set("n0", "gap", 9, { at }));
+    // An edit of what the save changed would overwrite it.
+    const stale = await failure(edit.set("n3", "content", "Five", { at }));
     expect(stale.code).toBe("revision_conflict");
-    await edit.set("n0", "gap", 9);
+    // Everything else is as it was.
+    await edit.set("n0", "gap", 9, { at });
     expect(edit.getState().conflict).toBeNull();
     expect(read()).toBe(external.replace("gap={8}", "gap={9}"));
+  });
+
+  it("moves an edit to what somebody else saved a moment before", async () => {
+    const edit = await open();
+    const at = edit.getState().revision;
+    const above = SCREEN.replace(
+      "<Text>하나",
+      "<Text>New</Text>\n      <Text>하나",
+    );
+    // The client has not heard of it yet.
+    writeFileSync(join(root, file), above);
+    await edit.set("n2", "content", "Second");
+    expect(read()).toBe(above.replace("Two", "Second"));
+    // The version from the start is still good for what nobody touched.
+    await edit.set("n3", "content", "Third", { at });
+    expect(read()).toBe(
+      above.replace("Two", "Second").replace("Three", "Third"),
+    );
+  });
+
+  it("removes a layer once, however often it is asked to", async () => {
+    const edit = await open();
+    const at = edit.getState().revision;
+    await Promise.all([
+      edit.remove("n2", { at }),
+      edit.remove("n2", { at }),
+      edit.remove("n3", { at }),
+    ]);
+    expect(edit.getState()).toMatchObject({ error: null, conflict: null });
+    expect(read()).not.toMatch(/Two|Three/);
   });
 
   it("keeps the last good model while the file has syntax errors", async () => {
