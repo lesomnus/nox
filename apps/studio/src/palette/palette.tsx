@@ -11,6 +11,7 @@ import { Glyph } from "../icons";
 import {
   holderOf,
   isLocked,
+  lendOpened,
   notify,
   setMode,
   setState,
@@ -85,7 +86,10 @@ export function Palette() {
                         setMode("design");
                         setState({ drag: { kind: "insert", name } });
                       }}
-                      onDragEnd={() => setState({ drag: undefined })}
+                      onDragEnd={() => {
+                        setState({ drag: undefined });
+                        lendOpened();
+                      }}
                       onClick={() => {
                         if (problem) return notify(problem);
                         setMode("design");

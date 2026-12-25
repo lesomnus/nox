@@ -64,6 +64,8 @@ export class Mirror {
 
 /** The viewport of a frame. Pages that are taller make the frame grow. */
 export const VIEWPORT = 800;
+/** A page that is taller than any real one scrolls in a frame of this height. */
+export const TALLEST = 20_000;
 export type Height = {
   /** The height of the document in the frame, which `100vh` stands for. */
   viewport: number;
@@ -71,21 +73,30 @@ export type Height = {
   shown: number;
   /** How often in a row the page wanted more than it had just been given. */
   chases: number;
+  /**
+   * The page is as tall as its viewport, whatever that is. Its content may need less, which only
+   * a smaller viewport tells.
+   */
+  fluid?: boolean;
   /** The page scrolls in the frame. Its height then, and when that was found out. */
   capped?: { page: number; at: number };
 };
 export const newHeight: Height = { viewport: VIEWPORT, shown: 80, chases: 0 };
 const CHASES = 4;
 const RETRY_MS = 10_000;
+/** One pixel more than the page needs tells whether it takes whatever it gets. */
+const spare = (page: number) => Math.min(TALLEST, page + 1);
 /**
  * How tall a frame should be after a measurement. A page is shown as a whole. `100vh` would then
  * mean the height of the page, which makes a page with more than that grow without an end. Such
- * a page keeps the viewport of a device and scrolls in it.
+ * a page keeps the viewport of a device and scrolls in it. `changed` tells that the page may be
+ * another one since the last time.
  */
 export function heightFor(
   before: Height,
   { content, viewport, covered }: Snapshot,
   now: number,
+  changed = false,
 ): Height {
   // Measured before the last change of the height arrived.
   if (viewport !== before.viewport) return before;
@@ -99,7 +110,15 @@ export function heightFor(
   // An edit can have removed the reason.
   if (capped && (page === capped.page || now - capped.at < RETRY_MS))
     return { ...before, capped: { ...capped, page } };
-  if (page <= viewport) return { viewport: page, shown: page, chases: 0 };
+  if (page <= viewport) {
+    if (page < viewport)
+      return { viewport: spare(page), shown: page, chases: 0 };
+    // Start over with the viewport of a device. The canvas keeps its size until that is measured.
+    if (changed) return { viewport: VIEWPORT, shown: before.shown, chases: 0 };
+    return { viewport, shown: page, chases: 0, fluid: true };
+  }
+  if (page > TALLEST)
+    return { viewport: TALLEST, shown: TALLEST, chases: 0, fluid: true };
   if (!capped && chases >= CHASES)
     return {
       viewport: VIEWPORT,
@@ -107,5 +126,5 @@ export function heightFor(
       chases: 0,
       capped: { page: 0, at: now },
     };
-  return { viewport: page, shown: page, chases: chases + 1 };
+  return { viewport: spare(page), shown: page, chases: chases + 1 };
 }

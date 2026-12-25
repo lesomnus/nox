@@ -84,6 +84,8 @@ export type Gesture = {
   commit(): Promise<EditResult>;
   /** Restores the content from before the gesture. */
   cancel(): Promise<void>;
+  /** Whether the screen shows the last position. */
+  shown(): boolean;
 };
 
 type Pending = {
@@ -429,6 +431,7 @@ export class EditSession {
     };
     return {
       update,
+      shown: () => !dirty && !this.pending.includes(pending),
       commit: async () => {
         end("commit");
         return (await work) ?? { revision: base, nodes: [] };

@@ -144,7 +144,8 @@ test("delete, duplicate and wrap work on the group as one step", async ({
   await pick(studio, 2, 3);
   await page.keyboard.press("Delete");
   await studio.saved(board(line("Gamma")));
-  await expect(studio.layers().nth(1)).toHaveAttribute("aria-selected", "true");
+  // The focus was in Layers, so what comes next there is selected.
+  await expect(studio.layers().nth(2)).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Control+z");
   await studio.saved(board());
 

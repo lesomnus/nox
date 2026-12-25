@@ -5,7 +5,7 @@ import {
   layerById,
   select,
   setFrame,
-  setState,
+  startText,
 } from "../state/store";
 import { pathTo } from "../state/tree";
 import { artAt, dom, hitPath, identify, inside, pointIn, rectOf } from "./dom";
@@ -90,6 +90,6 @@ export function textNode(node: FrameNode, text: string) {
 /** Type into a layer. The property defaults to the first text it has. */
 export function editText(id: string, name = textFields(id)[0]?.name) {
   if (isLocked(getState())) return false;
-  if (name) setState({ editing: id, editingField: name });
+  if (name) startText(id, name);
   return !!name;
 }

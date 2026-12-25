@@ -10,7 +10,8 @@
   user-select: none;
   cursor: default;
 }
-.viewport:focus-visible::after {
+/* Only for somebody who looks for the focus. */
+.viewport[data-tabbed]::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -25,7 +26,10 @@
   user-select: text;
   box-shadow: inset 0 2px 0 var(--studio-live);
 }
-.viewport[data-hand] .overlay * {
+.viewport[data-tool] {
+  cursor: crosshair;
+}
+.viewport:is([data-hand], [data-tool]) .overlay * {
   pointer-events: none;
 }
 .world {
@@ -220,13 +224,15 @@
   bottom: calc(100% + 3px);
 }
 .size-badge {
+  /* Beyond the handles. */
+  --away: calc(100% + 11.5px - var(--in-y, 4.5px) + var(--clear, 0px));
   left: 50%;
-  top: calc(100% + 7px);
+  top: var(--away);
   translate: -50% 0;
 }
 .size-badge[data-side="above"] {
   top: auto;
-  bottom: calc(100% + 7px);
+  bottom: var(--away);
 }
 .size-badge[data-side="inside"] {
   top: auto;
@@ -259,17 +265,18 @@
   width: var(--size);
   cursor: ew-resize;
 }
+/* `--in-x` and `--in-y` tell how far they reach inside. See `reachInside`. */
 .handle[data-x="-1"] {
-  left: calc(var(--size) / -2);
+  left: calc(var(--in-x) - var(--size));
 }
 .handle[data-x="1"] {
-  right: calc(var(--size) / -2);
+  right: calc(var(--in-x) - var(--size));
 }
 .handle[data-y="-1"] {
-  top: calc(var(--size) / -2);
+  top: calc(var(--in-y) - var(--size));
 }
 .handle[data-y="1"] {
-  bottom: calc(var(--size) / -2);
+  bottom: calc(var(--in-y) - var(--size));
 }
 .handle[data-corner="true"] {
   width: var(--size);
@@ -316,6 +323,9 @@
     var(--ink) 0 1px,
     transparent 1px 5px
   );
+  opacity: 0;
+}
+.overlay .spacing[data-near="true"] {
   opacity: 0.45;
 }
 .overlay .spacing[data-kind="padding"] {
@@ -381,6 +391,23 @@
   outline: 1.5px dashed var(--studio-accent);
   background: color-mix(in srgb, var(--studio-accent) 12%, transparent);
 }
+.beside {
+  outline: 1px dashed var(--studio-accent);
+}
+.drawn {
+  outline: 1.5px solid var(--studio-accent);
+  background: color-mix(in srgb, var(--studio-accent) 12%, transparent);
+}
+.visitor {
+  outline: 1.5px solid var(--person);
+  outline-offset: 1px;
+}
+.visitor .name-tag {
+  left: auto;
+  right: -2px;
+  color: var(--studio-canvas);
+  background: var(--person);
+}
 .drop-line {
   border-radius: 1px;
   background: var(--studio-accent);
@@ -426,7 +453,12 @@
 .overlay .frame-label:is(:hover, [aria-pressed="true"]) {
   color: var(--studio-accent-text);
 }
+.frame-label .frame-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .frame-label .frame-size {
+  flex: none;
   font-variant-numeric: tabular-nums;
 }
 .frame-edge {
@@ -458,8 +490,40 @@
   overflow: hidden;
   margin: 0;
   border: 0;
-  padding-block: 0;
+  box-sizing: border-box;
   background: var(--studio-frame);
+  outline: 1.5px solid var(--studio-accent);
+}
+.overlay .text-editor[data-lost] {
+  outline-color: var(--ui-action-error-color);
+}
+.text-lost {
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: 420px;
+  padding: 6px 8px;
+  translate: 0 calc(-100% - 8px);
+  border: 1px solid var(--ui-action-error-color);
+  border-radius: 6px;
+  background: var(--studio-panel);
+  pointer-events: auto;
+  cursor: default;
+}
+.text-lost p {
+  margin: 0 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.overlay .text-lost button {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--ui-hover);
+  cursor: pointer;
+}
+.overlay .text-lost button:focus-visible {
   outline: 1.5px solid var(--studio-accent);
 }
 [data-studio-dragging],
@@ -507,13 +571,18 @@
   border-radius: 50%;
   background: var(--studio-accent);
   color: transparent;
+  opacity: 0;
   font: 600 13px/1 var(--ui-font-sans);
+}
+.insert-slot[data-near="true"] span {
+  opacity: 1;
 }
 .insert-slot:hover {
   --dot: 18px;
   z-index: 3;
 }
 .insert-slot:hover span {
+  opacity: 1;
   color: var(--studio-on-accent);
   background: var(--studio-accent-strong);
 }

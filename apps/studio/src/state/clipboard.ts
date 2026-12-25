@@ -7,6 +7,7 @@ import {
   copyInto,
   getSession,
   getState,
+  nameIn,
   notify,
   removeLayers,
   run,
@@ -15,7 +16,14 @@ import { indexOf, outermost, parentOf } from "./tree";
 
 /** What was copied last on this page. The system clipboard has the same as text. */
 let clip:
-  | { file: string; ids: string[]; revision: string; text: string }
+  | {
+      file: string;
+      ids: string[];
+      revision: string;
+      text: string;
+      /** The container it was cut from, where it goes back to if nothing is selected. */
+      from?: string;
+    }
   | undefined;
 
 const textOf = (ids: readonly string[]) => {
@@ -41,6 +49,9 @@ export function cutSelection() {
       "This layer uses code of the screen. Drag it, or copy and paste it, to keep that.",
     );
   const text = copySelection();
+  const { model } = getState();
+  const parent = parentOf(model.layers, ids[0])?.id;
+  if (clip) clip.from = parent;
   void removeLayers(ids);
   return text;
 }
@@ -56,7 +67,15 @@ function placeFor(
     !!l && names.every((name) => fits(layers, l, name));
   const ids = outermost(layers, selection);
   const last = layers[indexOf(layers, ids.at(-1) ?? "")] as Layer | undefined;
-  if (!last) return holds(layers[0]) ? { parent: layers[0].id } : undefined;
+  if (!last) {
+    const from =
+      clip?.from && clip.file === model.file
+        ? nameIn(clip.from, clip.revision, model.revision)
+        : "";
+    return [layers[indexOf(layers, from)], layers[0]]
+      .filter(holds)
+      .map((l) => ({ parent: l.id }))[0];
+  }
   if (ids.length === 1 && !copied.includes(last.id) && holds(last))
     return { parent: last.id };
   for (let child = last; ; ) {

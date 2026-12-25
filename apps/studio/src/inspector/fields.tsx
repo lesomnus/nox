@@ -138,15 +138,16 @@ export function useReason() {
 
 /**
  * Keep what was typed until the file has been written and the screen reloaded.
- * `base` is the revision the edit started from, so typing over an external
- * change is rejected instead of overwriting it.
+ * `base` is the revision the edit started from. If somebody changed the same
+ * layer since, the edit is rejected instead of overwriting that.
  */
 export function useDraft(layer: Layer, name: string) {
   const revision = useStudio((s) => s.model.revision);
   const [draft, setDraft] = useState<string>();
   // Otherwise undo is for the file, also while a value is being saved.
   const [typing, setTyping] = useState(false);
-  const base = useRef(revision);
+  /** The layer as it was when somebody started to type. */
+  const base = useRef({ id: layer.id, revision });
   const edits = useRef(0);
   const saving = useRef(false);
   const drag = useRef<PropsDrag>(undefined);
@@ -163,7 +164,8 @@ export function useDraft(layer: Layer, name: string) {
       drag.current.update({ [name]: value });
     },
     start(next: string) {
-      if (draft === undefined || saving.current) base.current = revision;
+      if (draft === undefined || saving.current)
+        base.current = { id: layer.id, revision };
       saving.current = false;
       edits.current++;
       setTyping(true);
@@ -184,8 +186,9 @@ export function useDraft(layer: Layer, name: string) {
       const edit = edits.current;
       const scrubbed = drag.current;
       drag.current = undefined;
-      await (scrubbed?.commit() ??
-        setProps(layer.id, { [name]: value }, base.current));
+      const { id, revision: at } =
+        draft === undefined ? { id: layer.id, revision } : base.current;
+      await (scrubbed?.commit() ?? setProps(id, { [name]: value }, at));
       saving.current = false;
       // Typing may have continued while the file was being written.
       if (edits.current === edit) setDraft(undefined);
@@ -300,8 +303,9 @@ export function NumberField({
   layer,
   field,
   prefix,
-  measured,
-}: FieldProps & { prefix?: string; measured?: number }) {
+  measured: size,
+}: FieldProps & { prefix?: string; measured?: number | "mixed" }) {
+  const measured = size === "mixed" ? undefined : size;
   const { name, value, tokens } = field;
   const least = "min" in field ? field.min : undefined;
   const min = field.signed ? -Infinity : (least ?? 0);
@@ -415,19 +419,20 @@ export function NumberField({
     });
   }
   const mixed = isMixed(field);
-  const placeholder = mixed
-    ? "Mixed"
-    : keyword
-      ? String(Math.round(measured ?? 0))
-      : fallback !== undefined
-        ? String(fallback)
-        : measured !== undefined
-          ? String(Math.round(measured))
-          : (field.kind === "space" && name !== "basis") || name === "radius"
-            ? "0"
-            : /^(min|max)[WH]/.test(name)
-              ? "None"
-              : "Auto";
+  const placeholder =
+    mixed || size === "mixed"
+      ? "Mixed"
+      : keyword
+        ? String(Math.round(measured ?? 0))
+        : fallback !== undefined
+          ? String(fallback)
+          : measured !== undefined
+            ? String(Math.round(measured))
+            : (field.kind === "space" && name !== "basis") || name === "radius"
+              ? "0"
+              : /^(min|max)[WH]/.test(name)
+                ? "None"
+                : "Auto";
   const plain = draft === undefined && !token;
   const control = (
     <div className="number" data-token={token && draft === undefined}>
@@ -619,7 +624,7 @@ function BreakpointsField({ layer, field }: FieldProps) {
   );
 }
 
-export function Field(props: FieldProps & { measured?: number }) {
+export function Field(props: FieldProps & { measured?: number | "mixed" }) {
   const { field } = props;
   if (field.kind === "breakpoints") return <BreakpointsField {...props} />;
   if (field.locked) return <LockedField {...props} />;

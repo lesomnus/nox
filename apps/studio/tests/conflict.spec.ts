@@ -50,3 +50,23 @@ test("the selection follows its element when lines are added above", async ({
   await expect(studio.layers().nth(4)).toHaveAttribute("aria-selected", "true");
   await expect(studio.layers().nth(4)).toContainText("Designer");
 });
+
+test("an edit goes through when somebody changed another layer meanwhile", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(0);
+  const gap = studio.field("gap");
+  await gap.fill("26");
+  // The IDs of the layers below change as well.
+  const outside = profile.replace(
+    '<Stack direction="row">',
+    '<Text>New</Text><Stack direction="row">',
+  );
+  studio.write(outside);
+  await expect(studio.layers()).toHaveCount(6);
+  await expect(gap).toHaveValue("26");
+  await gap.press("Enter");
+  await studio.saved(outside.replace("gap={16}", "gap={26}"));
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});

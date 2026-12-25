@@ -15,7 +15,8 @@ import {
   ScrollArea,
 } from "@lesomnus/nox";
 import type { Layer } from "../../../../tooling/catalog";
-import { nameOfGroup, shiftLayer } from "../canvas/edits";
+import { nameOfGroup } from "../canvas/edits";
+import { shift } from "../state/shift";
 import { reveal } from "../canvas/view";
 import { openable } from "../frame/protocol";
 import {
@@ -26,11 +27,14 @@ import {
   isLocked,
   isLoose,
   isSelected,
+  keepOpened,
   layerById,
   layersOf,
+  lendOpened,
   nameField,
   nameLayer,
   nameOfLayer,
+  neighborOf,
   notify,
   removeLayers,
   select,
@@ -239,6 +243,7 @@ export function Layers() {
         parent: parentOfDrop,
       },
     });
+    lendOpened(parentOfDrop, drag.revision);
   }, [drag, wanted, parentOfDrop]);
   /** Let go of the rows. Without a place under the pointer everything goes back. */
   function endMove(drop: boolean) {
@@ -246,8 +251,13 @@ export function Layers() {
     if (drop && commands.length) {
       // The pointer can be faster than the effect above.
       if (wanted !== drag.shown) drag.edit.update(commands);
+      lendOpened(parentOfDrop, drag.revision);
+      keepOpened();
       void drag.edit.commit();
-    } else drag.edit.cancel();
+    } else {
+      lendOpened();
+      drag.edit.cancel();
+    }
     setDrag(undefined);
     setOver(undefined);
     setNest(undefined);
@@ -301,6 +311,7 @@ export function Layers() {
       e.dataTransfer.dropEffect = "copy";
     }
     point(place);
+    lendOpened(place?.parent);
     if (place?.parent !== inserting!.parent)
       setState({
         drag: { kind: "insert", name: inserting!.name, parent: place?.parent },
@@ -368,6 +379,21 @@ export function Layers() {
   }
   const rowOf = (id: string) =>
     list.current?.querySelector<HTMLElement>(`[data-layer="${id}"]`);
+  // Rows are called like their layers, whose IDs change with the file. After an edit with the
+  // keyboard the focus goes with the layer.
+  const following = useRef(false);
+  useEffect(() => {
+    const stop = () => void (following.current = false);
+    window.addEventListener("pointerdown", stop, true);
+    return () => window.removeEventListener("pointerdown", stop, true);
+  }, []);
+  useLayoutEffect(() => {
+    if (!following.current || !selected) return;
+    const { activeElement: at } = document;
+    if (at === document.body || (at?.closest(".layer") && !renaming))
+      rowOf(selected)?.focus({ preventScroll: true });
+    else following.current = false;
+  }, [selected, layers]);
   /** Type a name in the row, if the name is not up to code. */
   function rename(id: string) {
     const layer = layerById(getState(), id);
@@ -390,7 +416,10 @@ export function Layers() {
     const open = !collapsed.has(layer.id);
     if (e.altKey) {
       if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-      shiftLayer(layer, e.key === "ArrowUp" ? -1 : 1);
+      const { revision } = getState().model;
+      const by = e.key === "ArrowUp" ? -1 : 1;
+      shift(isSelected(layer.id) ? selection : [layer.id], revision, by);
+      following.current = true;
     } else if (e.key === "ArrowDown") focus(rows[index + 1]);
     else if (e.key === "ArrowUp") focus(rows[index - 1]);
     else if (e.key === "Home") focus(rows[0]);
@@ -405,9 +434,16 @@ export function Layers() {
     } else if (e.key === "Enter" || e.key === " ") choose(layer.id);
     else if (e.key === "Escape") select("");
     else if (e.key === "F2") rename(layer.id);
-    else if (e.key === "Delete" || e.key === "Backspace")
-      void removeLayers(isSelected(layer.id) ? selection : [layer.id]);
-    else return;
+    else if (e.key === "Delete" || e.key === "Backspace") {
+      const ids = isSelected(layer.id) ? selection : [layer.id];
+      const next = neighborOf(ids);
+      void removeLayers(ids, next ? [next.id] : []);
+      following.current = true;
+      if (isSelected(next?.id ?? "")) {
+        flushSync(() => bringIntoView(rows.indexOf(next!)));
+        rowOf(next!.id)?.focus({ preventScroll: true });
+      }
+    } else return;
     e.preventDefault();
     e.stopPropagation();
   }
@@ -492,8 +528,10 @@ export function Layers() {
               return;
             setOver(undefined);
             setNest(undefined);
-            if (inserting)
+            if (inserting) {
               setState({ drag: { kind: "insert", name: inserting.name } });
+              lendOpened();
+            }
           }}
           onDragOver={locateDrop}
           onDragEnter={locateDrop}

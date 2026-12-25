@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { publishSelection, type Session } from "../client";
-import { getSession, getState, subscribe, useStudio } from "./store";
+import { getSession, getState, nameIn, subscribe, useStudio } from "./store";
 
 /** Another window or an AI agent that works on this workspace. */
 export type Other = Session & {
@@ -29,13 +29,13 @@ export function useOthers(): Other[] {
       .filter((s) => s.connected || s.id === owner)
       .map((session) => {
         const selection = selections?.[session.id];
-        const here =
-          selection?.document === document && selection.revision === revision;
+        const here = selection?.document === document && selection.node;
         const file = selection?.path.split("/").at(-1);
         return {
           ...session,
           holds: session.id === owner,
-          layer: (here && selection.node) || undefined,
+          layer:
+            (here && nameIn(here, selection.revision, revision)) || undefined,
           place: selection?.name ? `${selection.name} in ${file}` : file,
         };
       });

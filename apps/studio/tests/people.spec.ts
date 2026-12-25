@@ -148,3 +148,32 @@ test("each window undoes its own edits and asks before touching others", async (
   await expect(studio.button("Undo anyway")).toHaveCount(0);
   await other.page.context().close();
 });
+
+test("the canvas outlines what the others have selected", async ({
+  browser,
+  studio,
+}) => {
+  const other = await another(browser, studio);
+  await other.selectLayer(3);
+  const outline = studio.page.locator(".visitor");
+  await expect(outline).toHaveText("Window 2");
+  /** How far the outline is from the element that the layer has now. */
+  const off = async (index: number) => {
+    const [own, node] = await Promise.all([
+      outline.boundingBox(),
+      studio.box(studio.node(index)),
+    ]);
+    return Math.max(
+      Math.abs(own!.x - node.x),
+      Math.abs(own!.y - node.y),
+      Math.abs(own!.width - node.width),
+      Math.abs(own!.height - node.height),
+    );
+  };
+  await expect.poll(() => off(3)).toBeLessThan(1);
+  // It has the color of the person in the status bar.
+  const color = await outline.evaluate((n) => getComputedStyle(n).outlineColor);
+  expect(color).toMatch(/^rgb/);
+  await other.page.context().close();
+  await expect(outline).toHaveCount(0);
+});

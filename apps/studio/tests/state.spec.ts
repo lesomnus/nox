@@ -26,7 +26,7 @@ test("the app keeps its state while its source changes", async ({
   await expect(follow).toHaveText("Following");
 });
 
-test("Alt passes clicks to the app while designing", async ({
+test("Ctrl+Alt passes clicks to the app while designing", async ({
   studio,
   page,
 }) => {
@@ -34,12 +34,14 @@ test("Alt passes clicks to the app while designing", async ({
   const follow = studio.screen().locator("button");
   const { x, y } = await studio.center(follow);
   await page.mouse.move(x, y);
+  await page.keyboard.down("Control");
   await page.keyboard.down("Alt");
   await expect(page.locator(".viewport")).toHaveAttribute("data-passing");
   await expect(page.locator(".save-state")).toContainText("Using the running");
   await page.mouse.click(x, y);
   await expect(follow).toHaveText("Following");
   await page.keyboard.up("Alt");
+  await page.keyboard.up("Control");
   await expect(page.locator(".save-state")).toContainText("Saved to");
   await expect(page.getByRole("radio", { name: "Design" })).toBeChecked();
   // The selection did not move, and clicks select again.
@@ -71,12 +73,14 @@ test.describe("a form", () => {
     await input.scrollIntoViewIfNeeded();
     const { x, y } = await studio.center(input);
     await page.mouse.move(x, y);
+    await page.keyboard.down("Control");
     await page.keyboard.down("Alt");
     await expect(page.locator(".viewport")).toHaveAttribute("data-passing");
     await page.mouse.click(x, y);
     // The frame gets the click in its own process.
     await expect(input).toBeFocused();
     await page.keyboard.up("Alt");
+    await page.keyboard.up("Control");
     await page.keyboard.press("Control+a");
     await page.keyboard.type("Someone else");
     await expect(input).toHaveValue("Someone else");

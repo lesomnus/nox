@@ -2,6 +2,8 @@ type Press = Pick<
   KeyboardEvent,
   "key" | "code" | "ctrlKey" | "metaKey" | "altKey"
 >;
+/** Alt measures and copies, and together with one of the others it leads into the app. */
+export const modifiers = ["Alt", "Control", "Meta"];
 /** The shortcuts of Studio that also work while the app has the focus. */
 export function reservedKey(e: Press) {
   if (!e.ctrlKey && !e.metaKey) return;
