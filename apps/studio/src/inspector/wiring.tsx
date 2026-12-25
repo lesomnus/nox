@@ -4,7 +4,14 @@ import type { Layer } from "../../../../tooling/catalog";
 import type { OutlineSymbol } from "../client";
 import { CodeReview } from "../code/code-review";
 import { showCode } from "../code/reveal";
-import { getSession, layersOf, runCode, useStudio } from "../state/store";
+import {
+  getSession,
+  getState,
+  isLocked,
+  layersOf,
+  runCode,
+  useStudio,
+} from "../state/store";
 import {
   addState,
   disconnect,
@@ -26,7 +33,18 @@ export function Wiring({ layer }: { layer: Layer }) {
   return null;
 }
 
-const apply = ({ commands, summary }: Edit) => runCode(commands, summary);
+/** An edit for the version whose layers it names. */
+type Planned = Edit & { at: string };
+const planned = (edit: Edit): Planned => ({
+  ...edit,
+  at: getState().model.revision,
+});
+/** Tells whether it was sent. Otherwise somebody else has the file, and the plan stays. */
+function apply({ commands, summary, at }: Planned) {
+  const sent = !isLocked(getState());
+  void runCode(commands, summary, at);
+  return sent;
+}
 
 function State({ layer }: { layer: Layer }) {
   const source = useStudio((s) => s.source);
@@ -46,8 +64,7 @@ function State({ layer }: { layer: Layer }) {
           lines={edit.lines}
           onCancel={() => setOpen(false)}
           onApply={() => {
-            setOpen(false);
-            void apply(edit);
+            if (apply(planned(edit))) setOpen(false);
           }}
         />
       ) : (
@@ -84,7 +101,8 @@ function Interaction({ layer }: { layer: Layer }) {
   const layers = useStudio(layersOf);
   const source = useStudio((s) => s.source);
   const symbols = useOutline();
-  const [edit, setEdit] = useState<Edit>();
+  const [edit, plan] = useState<Planned>();
+  const setEdit = (next?: Edit) => plan(next && planned(next));
   const [typing, setTyping] = useState(false);
   const flags = flagsAround(symbols ?? [], source, layer);
   const now = interactionOf(layer, layers, flags);
@@ -144,7 +162,6 @@ function Interaction({ layer }: { layer: Layer }) {
       </Row>
       {(typing || now.kind === "navigate") && !edit && (
         <Address
-          key={href}
           href={href}
           onSubmit={(next) => setEdit(navigate(layer, next))}
         />
@@ -170,9 +187,9 @@ function Interaction({ layer }: { layer: Layer }) {
             setTyping(false);
           }}
           onApply={() => {
+            if (!apply(edit)) return;
             setEdit(undefined);
             setTyping(false);
-            void apply(edit);
           }}
         />
       )}
@@ -187,14 +204,18 @@ function Address({
   href: string;
   onSubmit: (href: string) => void;
 }) {
-  const [text, setText] = useState(href);
+  // What somebody else writes meanwhile does not replace what is being typed.
+  const [typed, setText] = useState<string>();
+  const text = typed ?? href;
   const [problem, setProblem] = useState<string>();
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const next = text.trim();
     const wrong = hrefProblem(next);
     setProblem(wrong);
-    if (!wrong && next !== href) onSubmit(next);
+    if (wrong) return;
+    if (next !== href) onSubmit(next);
+    setText(undefined);
   };
   return (
     <form onSubmit={submit} className="address">

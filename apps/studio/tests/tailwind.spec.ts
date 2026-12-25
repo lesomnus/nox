@@ -137,3 +137,42 @@ test("what counts at some widths only is shown and stays", async ({
   await studio.field("gap").press("Enter");
   await studio.saved(source.replace(" gap-2 ", " gap-5 "));
 });
+
+test("a class that is typed waits for another window and joins its classes", async ({
+  studio,
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const other = await studio.another();
+  await page.getByRole("treeitem").filter({ hasText: "h1" }).click();
+  const add = page.getByRole("textbox", { name: "Add class" });
+  await add.click();
+  await page.keyboard.type("font-bol");
+  await other.layers().filter({ hasText: "main" }).click();
+  await other.dragBy(other.button("Resize right"), 30, 0);
+  await expect(page.locator(".save-state")).toContainText("Window 2 is");
+  await expect(add).toBeFocused();
+  await page.keyboard.type("d");
+  await page.keyboard.press("Enter");
+  await expect(add).toHaveValue("font-bold");
+  await other.page.mouse.up();
+  await expect.poll(studio.read).toContain('className="text-sm font-bold"');
+  await expect(add).toHaveValue("");
+  await expect(add).toBeFocused();
+  // Somebody else changes the same classes, and both changes stay.
+  await page.keyboard.type("flex");
+  await other.layers().filter({ hasText: "h1" }).click();
+  const theirs = other.page.getByRole("textbox", { name: /class/i });
+  await theirs.fill(
+    (await theirs.inputValue()) ? "text-sm font-bold gap-2" : "gap-2",
+  );
+  await theirs.press("Enter");
+  await expect.poll(studio.read).toContain('"text-sm font-bold gap-2"');
+  await expect(page.getByRole("list", { name: "Classes" })).toContainText(
+    "gap-2",
+  );
+  await expect(add).toHaveValue("flex");
+  await page.keyboard.press("Enter");
+  await expect.poll(studio.read).toContain('"text-sm font-bold gap-2 flex"');
+  await other.page.context().close();
+});

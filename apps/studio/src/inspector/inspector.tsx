@@ -36,7 +36,7 @@ import { Wiring } from "./wiring";
 import { FrameWidth } from "../toolbar/frame-width";
 import { AutoLayout } from "./auto-layout";
 import { MixedContent } from "./content";
-import { Field, NumberField, usePreviewCleanup } from "./fields";
+import { Editable, Field, NumberField, usePreviewCleanup } from "./fields";
 import { hasSides, isPadding, Padding } from "./padding";
 import {
   isRare,
@@ -294,10 +294,14 @@ function Properties({
     <>
       <Title chosen={chosen} layers={layers} locked={locked} />
       {!several && <SharedBadge layer={chosen[0]} />}
-      {!several && !locked && <AppliesTo layer={chosen[0]} />}
-      {!several && !locked && <Wiring layer={chosen[0]} />}
+      {!several && (
+        <Editable className="inspector-fields">
+          <AppliesTo layer={chosen[0]} />
+          <Wiring layer={chosen[0]} />
+        </Editable>
+      )}
       {/* The values stay readable while somebody else has the file. */}
-      <fieldset className="inspector-fields" disabled={locked}>
+      <Editable className="inspector-fields">
         {sections.map((name) => {
           const own = layer.fields.filter(
             (f) =>
@@ -387,7 +391,7 @@ function Properties({
             </section>
           );
         })}
-      </fieldset>
+      </Editable>
       {!layer.fields.length && (
         <section className="inspector-section">
           <p className="inspector-hint">

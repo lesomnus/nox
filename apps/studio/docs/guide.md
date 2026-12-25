@@ -202,7 +202,7 @@ Several windows can have the same screen open, on this computer. Each has a colo
 
 ![A colored outline around the element that is selected in Window 2](images/windows.png)
 
-One window changes a file at a time. While somebody else drags or an assistant works, your controls are disabled for that moment, and the toolbar says who is editing. If a developer saves the file in an editor, you see the new version at once and keep your selection.
+One window changes a file at a time. While somebody else drags or an assistant works, your controls are disabled for that moment, and the toolbar says who is editing. A field that you are typing in stays open, and your value is saved when the other one is done. If a developer saves the file in an editor, you see the new version at once and keep your selection.
 
 ## When something is wrong
 

@@ -16,6 +16,7 @@ import {
   reset,
   Row,
   useDraft,
+  useLeaving,
   useReason,
   type FieldProps,
 } from "./fields";
@@ -124,6 +125,7 @@ export function ColorField({ layer, field }: FieldProps) {
       );
     if (leaving || !text) cancel();
   };
+  useLeaving(() => finish(true));
   return (
     <>
       <Row label={labelOf(name)} htmlFor={id} onReset={reset(layer, field)}>

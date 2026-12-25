@@ -63,7 +63,7 @@ import {
   subtreeEnd,
 } from "../state/tree";
 import { AddIcon } from "@lesomnus/nox/icons/semantic";
-import { labelOf, looks, Row, type RowHandlers } from "./row";
+import { forgetName, labelOf, looks, Row, type RowHandlers } from "./row";
 import { ROW, Space, useVisibleRows } from "./window";
 import "./layers.css";
 
@@ -136,6 +136,7 @@ export function Layers() {
   // A row that the search hides could not be renamed.
   useLayoutEffect(() => {
     if (renaming) setQuery("");
+    else forgetName();
   }, [renaming]);
   const filter = query.trim().toLowerCase();
   const rows = useMemo(() => {
@@ -510,6 +511,7 @@ export function Layers() {
     rename: (id) => startRename(id),
     renamed(id, name) {
       const { canvas } = getState().renaming ?? {};
+      forgetName();
       setState({ renaming: undefined });
       if (name !== undefined) nameLayer(id, name);
       requestAnimationFrame(() => {

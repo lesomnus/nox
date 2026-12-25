@@ -124,6 +124,39 @@ test.describe("controls without a state", () => {
     await expect.poll(studio.read).toContain('<Button type="button">Details');
   });
 
+  test("an address that is typed stays while another window has the file", async ({
+    studio,
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const other = await studio.another();
+    await layer(studio, "Details").click();
+    await pick(page, "Go to a page…");
+    const address = page.getByRole("textbox", { name: "Address" });
+    await address.click();
+    await page.keyboard.type("/ord");
+    // The switch above goes away afterwards, and the button has another ID.
+    await other.selectLayer(0);
+    await other.dragBy(other.button("Resize right"), 30, 0);
+    await expect(page.locator(".save-state")).toContainText("Window 2 is");
+    await expect(address).toBeFocused();
+    await page.keyboard.type("ers");
+    await page.keyboard.press("Enter");
+    await other.page.keyboard.press("Escape");
+    await other.page.mouse.up();
+    await expect(review(page)).toBeVisible();
+    await layer(other, "Switch").click();
+    await other.page.keyboard.press("Delete");
+    await expect.poll(studio.read).not.toContain("<Switch");
+    await expect(studio.layers()).toHaveCount(4);
+    await apply(page);
+    await expect
+      .poll(studio.read)
+      .toMatch(/<Button[^]*window\.location\.assign\("\/orders"\)[^]*Details/);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await other.page.context().close();
+  });
+
   test("Issues lists them with a fix", async ({ studio, page }) => {
     await page.getByRole("button", { name: "2 Issues" }).click();
     const fixes = page.getByRole("button", { name: /^Add state: / });

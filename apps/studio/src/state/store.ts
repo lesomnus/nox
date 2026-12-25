@@ -450,6 +450,50 @@ function denied() {
   return true;
 }
 
+const QUICK_MS = 300;
+/**
+ * Does something that a person typed as soon as nobody else has the file. An edit of another
+ * window takes a moment, and that of an agent can take minutes. `wanted` tells whether it still
+ * makes sense then.
+ */
+export async function whenFree(
+  act: () => Promise<boolean>,
+  wanted: () => boolean = () => true,
+): Promise<boolean> {
+  for (;;) {
+    const holder = holderOf(state);
+    if (holder) {
+      const until =
+        holder.task?.state === "submitted" && holder.mine
+          ? "you save or discard its changes"
+          : "it is done";
+      const text = `${holder.label} is editing this file. What you typed is saved when ${until}.`;
+      // The quick edit of another window is not worth a word.
+      const tell = setTimeout(
+        () => setState({ notice: { tone: "info", text, held: true } }),
+        QUICK_MS,
+      );
+      await new Promise<void>((resolve) => {
+        const stop = subscribe(() => {
+          if (holderOf(state)) return;
+          stop();
+          resolve();
+        });
+      });
+      clearTimeout(tell);
+      // The canvas can still show a draft, whose layers may not be those of the file.
+      const saved = () => state.model.revision === state.edit.savedRevision;
+      for (let i = 0; i < 100 && !saved() && !isLocked(state); i++)
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      if (!wanted()) return false;
+    }
+    if (await act()) return true;
+    // Somebody took the file at the same moment, or else the edit itself was refused.
+    if (!isLocked(state)) return false;
+    session.dismiss();
+  }
+}
+
 let session: EditSession;
 /** For what the state does not have, such as who else is connected. */
 export const getSession = () => session;
@@ -724,6 +768,7 @@ export function showScreen({ model: shown, source }: ScreenVersion) {
     staged: staging(edit, model),
     ...selecting(selection),
     ...(state.editing && { editing: followText(state.editing, model) }),
+    ...(state.renaming && { renaming: followName(state.renaming, model) }),
     hovered: same ? state.hovered : "",
     ...(!same && {
       opened: {
@@ -1417,14 +1462,19 @@ export function startRename(id: string, canvas = false) {
 /** Give a layer a name. Without one it is called like its component. */
 export function nameLayer(id: string, name: string) {
   const layer = layerById(state, id);
+  const { revision } = state.model;
   const next = name.trim().replace(/\s+/g, " ");
   if (!layer || next === (nameField(layer)?.value ?? "")) return;
   const own = next && next !== layer.name ? next : undefined;
   if (own === undefined && nameField(layer)?.value === undefined) return;
-  return run(command(id, nameAttribute, own), {
-    summary: own
-      ? `Rename ${calledLayer(id)} to ${short(own)}`
-      : `Remove the name ${calledLayer(id)}`,
+  const summary = own
+    ? `Rename ${calledLayer(id)} to ${short(own)}`
+    : `Remove the name ${calledLayer(id)}`;
+  return whenFree(async () => {
+    const now = nameIn(id, revision, state.model.revision);
+    if (now) return run(command(now, nameAttribute, own), { summary });
+    notify(`The layer is gone, so it is not called “${short(next)}”.`, "error");
+    return false;
   });
 }
 /** Layers that are being removed. The canvas shows them until that is saved. */
@@ -1500,6 +1550,15 @@ export function startText(id: string, field: string, draft?: string) {
   setState({
     editing: { key: ++editors, id, field, instance, value, draft },
   });
+}
+/** The name that is being typed belongs to the same layer in another version of the file. */
+function followName(
+  renaming: NonNullable<StudioState["renaming"]>,
+  model: Model,
+) {
+  const { revision } = state.model;
+  const id = nameIn(renaming.id, revision, model.revision, model);
+  return id === renaming.id ? renaming : id ? { ...renaming, id } : undefined;
 }
 /** What cannot be saved now stays until somebody decides about it. */
 const keptText = () => (state.editing?.lost ? state.editing : undefined);

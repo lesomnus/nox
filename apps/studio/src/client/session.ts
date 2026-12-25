@@ -122,6 +122,9 @@ type Shown = { revision: string; model: Model; diagnostics: Diagnostic[] };
 const REST_MS = 100;
 /** …or if the last one was sent so long ago, for whoever watches in another window. */
 const WATCHED_MS = 700;
+/** How long an edit waits for the quick one of somebody else, and how often it asks. */
+const HELD_MS = 1000;
+const HELD_PAUSE_MS = 60;
 const LEASE_MS = 60_000;
 /** Why a delegated lease goes back to the session that had it before. */
 const RETURNED: readonly string[] = [
@@ -887,6 +890,7 @@ export class EditSession {
     ),
   ): Promise<EditResult | undefined> {
     const { client, document } = this;
+    const patience = Date.now() + HELD_MS;
     for (let tries = 1; ; tries++) {
       const base = client.state?.documents[document]?.revision;
       if (!base) return undefined;
@@ -905,8 +909,15 @@ export class EditSession {
         this.left.delete(revision);
         return { revision, nodes };
       } catch (e) {
-        if ((e as StudioError).code !== "revision_conflict" || tries > 3)
-          throw e;
+        const { code } = e as StudioError;
+        if (code === "lease_held" || code === "document_busy") {
+          // Two windows saved at the same moment. The other one is done soon.
+          if (Date.now() > patience) throw e;
+          await new Promise((resolve) => setTimeout(resolve, HELD_PAUSE_MS));
+          tries--;
+          continue;
+        }
+        if (code !== "revision_conflict" || tries > 3) throw e;
         await this.refresh();
         if (client.state?.documents[document]?.revision === base) throw e;
       }

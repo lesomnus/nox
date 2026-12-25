@@ -1,9 +1,19 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import { appInfo } from "../state/app";
-import { setProps } from "../state/store";
+import {
+  getState,
+  idsOf,
+  layerById,
+  nameIn,
+  notify,
+  setEach,
+  setProps,
+  whenFree,
+  withPending,
+} from "../state/store";
 import { isVariant } from "../state/tailwind";
-import { reset, Row, type FieldProps } from "./fields";
+import { reset, Row, useLeaving, type FieldProps } from "./fields";
 import { isMixed } from "./merge";
 import { labelOf } from "./sections";
 
@@ -12,6 +22,37 @@ export const hasClasses = ({ field }: FieldProps) =>
   field.name === "className" && appInfo().tailwind && !isMixed(field);
 
 const split = (text: string) => text.split(/\s+/).filter(Boolean);
+
+/** Adds to what the layers have by now, which somebody else may have changed. */
+function addClasses(
+  ids: readonly string[],
+  revision: string,
+  names: readonly string[],
+) {
+  const state = getState();
+  const layers = ids.flatMap(
+    (id) => layerById(state, nameIn(id, revision, state.model.revision)) ?? [],
+  );
+  if (!layers.length) {
+    notify(
+      `The layer is gone, so “${names.join(" ")}” was not added.`,
+      "error",
+    );
+    return Promise.resolve(false);
+  }
+  return setEach(
+    layers.flatMap((layer) => {
+      const field = withPending(layer).fields.find(
+        (f) => f.name === "className",
+      );
+      const own = split(String(field?.value ?? ""));
+      const more = names.filter((name) => !own.includes(name));
+      return more.length
+        ? [[layer.id, { className: [...own, ...more].join(" ") }] as const]
+        : [];
+    }),
+  );
+}
 
 /** The classes of an element as chips. The class list keeps its order. */
 export function ClassesField({ layer, field }: FieldProps) {
@@ -22,11 +63,30 @@ export function ClassesField({ layer, field }: FieldProps) {
   const fixed = (name: string) => isVariant(name, utilities?.prefix);
   const save = (next: readonly string[]) =>
     void setProps(layer.id, { className: next.join(" ") || undefined });
-  const add = () => {
-    const more = split(draft).filter((name) => !classes.includes(name));
-    setDraft("");
-    if (more.length) save([...classes, ...more]);
+  /** What is being added, until somebody types on. */
+  const adding = useRef<string>(undefined);
+  const type = (text: string) => {
+    adding.current = undefined;
+    setDraft(text);
   };
+  const add = async () => {
+    const names = split(draft);
+    if (!names.length) return type("");
+    if (adding.current === draft) return;
+    adding.current = draft;
+    const wanted = () => adding.current === draft;
+    const { revision } = getState().model;
+    const write = async () => {
+      if (wanted()) setDraft("");
+      return addClasses(idsOf(layer.id), revision, names);
+    };
+    const added = await whenFree(write, wanted);
+    if (!wanted()) return;
+    // Nothing that was typed goes away with a refusal.
+    if (!added) setDraft(draft);
+    adding.current = undefined;
+  };
+  useLeaving(() => void add());
   return (
     <Row label={labelOf(field.name)} htmlFor={id} onReset={reset(layer, field)}>
       <div className="classes">
@@ -64,11 +124,12 @@ export function ClassesField({ layer, field }: FieldProps) {
           placeholder="Add class"
           spellCheck={false}
           autoCapitalize="off"
+          data-idle={!draft}
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => type(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") add();
-            if (e.key === "Escape") setDraft("");
+            if (e.key === "Enter") void add();
+            if (e.key === "Escape") type("");
             // Deletes the last class like the last letter before it.
             if (
               e.key === "Backspace" &&
@@ -78,7 +139,7 @@ export function ClassesField({ layer, field }: FieldProps) {
             )
               save(classes.slice(0, -1));
           }}
-          onBlur={add}
+          onBlur={() => void add()}
         />
       </div>
     </Row>

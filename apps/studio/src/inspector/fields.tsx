@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -37,9 +38,12 @@ import {
   dragProps,
   getState,
   idsOf,
+  isLocked,
   notify,
   setEach,
   setProps,
+  useStudio,
+  whenFree,
   type PropsDrag,
   type Value,
 } from "../state/store";
@@ -235,6 +239,8 @@ export function useDraft(layer: Layer, name: string) {
   /** The layer as it was when somebody started to type. */
   const base = useRef({ id: layer.id, revision: revisionNow() });
   const edits = useRef(0);
+  /** Which of them was saved last, or waits for that. */
+  const sent = useRef(-1);
   const saving = useRef(false);
   const drag = useRef<PropsDrag>(undefined);
   return {
@@ -266,22 +272,70 @@ export function useDraft(layer: Layer, name: string) {
       drag.current = undefined;
     },
     async save(value: Value | undefined) {
-      if (saving.current) return;
-      saving.current = true;
-      setTyping(false);
       const edit = edits.current;
+      if (sent.current === edit) return;
+      sent.current = edit;
       const scrubbed = drag.current;
       drag.current = undefined;
       const { id, revision: at } =
         draft === undefined
           ? { id: layer.id, revision: revisionNow() }
           : base.current;
-      await (scrubbed?.commit() ?? setProps(id, { [name]: value }, at));
-      saving.current = false;
+      const wanted = () => edits.current === edit;
+      const write = () => {
+        saving.current = true;
+        setTyping(false);
+        return setProps(id, { [name]: value }, at);
+      };
+      // Until somebody else is done with the file, it can still be changed or taken back.
+      await (scrubbed?.commit() ?? whenFree(write, wanted));
       // Typing may have continued while the file was being written.
-      if (edits.current === edit) setDraft(undefined);
+      if (!wanted()) return;
+      saving.current = false;
+      setDraft(undefined);
     },
   };
+}
+
+/**
+ * Saves what was typed when the field goes away without losing the focus first, for example
+ * because somebody else changed or removed the layer. The edit then goes through or says why not.
+ */
+export function useLeaving(finish: () => void) {
+  const latest = useRef(finish);
+  useLayoutEffect(() => {
+    latest.current = finish;
+  });
+  useEffect(() => () => latest.current(), []);
+}
+
+/**
+ * Properties that nobody can change while somebody else has the file. The field that has the focus
+ * stays as it is, because a disabled one would lose it, and the next keys would be shortcuts.
+ */
+export function Editable({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  const locked = useStudio(isLocked);
+  const [inside, setInside] = useState(false);
+  return (
+    <fieldset
+      className={className}
+      disabled={locked && !inside}
+      data-locked={locked || undefined}
+      onFocus={() => setInside(true)}
+      onBlur={(e) => {
+        // The window can lose the focus as well, and the field gets it back with it.
+        if (document.activeElement !== e.target) setInside(false);
+      }}
+    >
+      {children}
+    </fieldset>
+  );
 }
 
 /**
@@ -305,6 +359,10 @@ export function leaveField(
 export function TextField({ layer, field }: FieldProps) {
   const { draft, typing, start, cancel, save } = useDraft(layer, field.name);
   const id = useId();
+  const finish = () => {
+    if (draft !== undefined) void save(draft);
+  };
+  useLeaving(finish);
   return (
     <Row label={labelOf(field.name)} htmlFor={id} onReset={reset(layer, field)}>
       <input
@@ -325,13 +383,11 @@ export function TextField({ layer, field }: FieldProps) {
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             if (e.nativeEvent.isComposing) return;
-            if (draft !== undefined) void save(draft);
+            finish();
             e.currentTarget.select();
           } else if (e.key === "Escape") leaveField(e, typing, cancel);
         }}
-        onBlur={() => {
-          if (draft !== undefined) void save(draft);
-        }}
+        onBlur={finish}
       />
       {field.slot && !isMixed(field) && (
         <UseElement layer={layer} field={field} />
@@ -574,6 +630,7 @@ export const NumberField = memo(function NumberField({
     if (draft.trim()) explain(refused ? refused.message : objection(draft));
     if (leaving || !draft.trim()) cancel();
   }
+  useLeaving(() => finish(true));
   function step(direction: 1 | -1, large: boolean) {
     if (token && draft === undefined) {
       const next = names[names.indexOf(String(value)) + direction];
