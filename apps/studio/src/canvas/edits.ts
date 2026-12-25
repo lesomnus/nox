@@ -623,7 +623,7 @@ export function startMove(press: Press, layer: Layer) {
 /** Draw a container on the canvas. It goes where the press was, with the size of the rectangle. */
 export function startDraw(press: Press, name: Tool) {
   const origin = pointIn(press);
-  const place = locateInsert(press, name);
+  let place = locateInsert(press, name);
   const none = { ...origin, width: 0, height: 0 };
   let rect: Rect = none;
   const done = () => setState({ drag: undefined, tool: undefined });
@@ -631,6 +631,8 @@ export function startDraw(press: Press, name: Tool) {
     threshold: 3,
     cursor: "crosshair",
     move: (event) => {
+      // Right after another edit the canvas may not know its elements yet.
+      if (!place?.parent) place = locateInsert(press, name);
       const at = pointIn(event);
       let [dx, dy] = [at.x - origin.x, at.y - origin.y];
       if (event.shiftKey) {

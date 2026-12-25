@@ -403,6 +403,8 @@ export function Layers() {
     setRenaming(id);
   }
   function keys(e: React.KeyboardEvent, layer: Layer, index: number) {
+    // Shortcuts such as Duplicate select something else as well.
+    following.current = isSelected(layer.id);
     if (e.ctrlKey || e.metaKey) return;
     const focus = (next?: Layer) => {
       if (!next) return;
