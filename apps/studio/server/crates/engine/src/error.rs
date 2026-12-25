@@ -26,6 +26,8 @@ pub enum EditError {
     NotChild(String),
     /// Code renders the layer more than once.
     SharedNode(String),
+    /// Another element is the value of the property.
+    OccupiedSlot,
     OwnDescendant,
     DifferentScope,
     UnavailableComponent,
@@ -53,6 +55,7 @@ impl EditError {
             Self::NotContainer => "not_container",
             Self::NotChild(_) => "not_child",
             Self::SharedNode(_) => "shared_node",
+            Self::OccupiedSlot => "occupied_slot",
             Self::OwnDescendant => "own_descendant",
             Self::DifferentScope => "different_scope",
             Self::UnavailableComponent => "unavailable_component",
@@ -83,6 +86,9 @@ impl fmt::Display for EditError {
             Self::InvalidPath => "This part of the value does not exist.",
             Self::NotChild(reason) | Self::SharedNode(reason) => {
                 return write!(f, "{reason}. Change it in the source.");
+            }
+            Self::OccupiedSlot => {
+                "Something is in this place already. Remove or replace it first."
             }
             Self::OwnDescendant => "A layer cannot be moved into itself.",
             Self::DifferentScope => {

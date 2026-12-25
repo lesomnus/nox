@@ -68,6 +68,10 @@ pub struct Layer {
     /// cannot be moved.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub index: Option<usize>,
+    /// The property of the element around it that it is the value of, such as `icon`, if the whole
+    /// value shows this one element or nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prop: Option<String>,
     /// The code that decides where or when the element appears.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placement: Option<Placement>,
@@ -122,6 +126,8 @@ pub struct Scoped {
     pub scope: LayerScope,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub index: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prop: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reorder_group: Option<String>,
     #[serde(default, skip_serializing_if = "is_false")]
@@ -190,6 +196,8 @@ pub struct Property {
     pub signed: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub required: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub slot: bool,
 }
 
 /// One element of an array literal or one member of an object literal.
@@ -362,6 +370,8 @@ pub enum Action {
         index: Option<usize>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scope: Option<LayerScope>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        slot: Option<String>,
     },
     Move {
         id: String,
@@ -376,6 +386,8 @@ pub enum Action {
         index: Option<usize>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scope: Option<LayerScope>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        slot: Option<String>,
     },
     /// Puts a new container around an element, or around it and its siblings up to `to`. `source`
     /// is that container as JSX, without children, if it should not start like in the palette.
@@ -411,6 +423,8 @@ pub enum Action {
         index: Option<usize>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scope: Option<LayerScope>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        slot: Option<String>,
     },
     Duplicate {
         id: String,

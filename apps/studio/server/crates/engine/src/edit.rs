@@ -84,13 +84,19 @@ impl Edited {
         }
     }
 
-    /// Moves an element to a place outside itself, following the indentation there.
-    pub fn relocate(source: &str, range: Range, target: &Placement, verbatim: &[Range]) -> Self {
+    /// Moves an element to a place outside itself, following the indentation there. `cut` is what
+    /// goes away at the old place.
+    pub fn relocate(
+        source: &str,
+        range: Range,
+        target: &Placement,
+        verbatim: &[Range],
+        cut: Change,
+    ) -> Self {
         let inner = reindent(source, range, &target.indent, verbatim);
         let mut text = apply(source, &inner);
         let tail = source.len() - range.end;
         text = slice(&text, range.start, text.len() - tail).into();
-        let cut = removal(source, range);
         let shift = if cut.range.start < target.range.start {
             cut.range.len()
         } else {
@@ -290,7 +296,7 @@ pub struct Placement {
     pub range: Range,
     pub indent: String,
     pub before: String,
-    after: String,
+    pub after: String,
 }
 
 impl Placement {

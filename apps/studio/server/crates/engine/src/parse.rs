@@ -107,6 +107,20 @@ pub struct Slot {
     others: Vec<Range>,
 }
 
+/// A property whose value shows one element, or nothing, or one for every item of a list.
+#[derive(Debug, Clone)]
+pub struct Held {
+    /// The index of the attribute.
+    pub attribute: usize,
+    /// What is between the braces.
+    pub value: Range,
+    /// Nothing but the element is between the braces.
+    pub alone: bool,
+    /// Nothing but a condition is between the braces.
+    pub condition: bool,
+    pub shown: Slot,
+}
+
 #[derive(Debug)]
 pub struct Conditional {
     pub range: Range,
@@ -197,6 +211,8 @@ pub struct Element {
     pub outer: Range,
     pub context: Context,
     pub slots: Vec<Slot>,
+    /// The properties that have an element as their value.
+    pub held: Vec<Held>,
 }
 
 /// Code around an element.
@@ -320,6 +336,7 @@ pub fn parse(source: &str) -> Parsed {
     let mut names = Names::default();
     names.visit_program(&result.program);
     let mut reader = Reader {
+        source,
         parsed: Parsed {
             names: names.0,
             imports: result.program.body.iter().filter_map(import).collect(),
@@ -358,6 +375,9 @@ pub fn parse(source: &str) -> Parsed {
     for (index, slots) in slots.iter_mut().enumerate() {
         slots.retain(|slot| !slot.others.iter().any(|range| parsed.has_element(*range)));
         parsed.elements[index].slots = std::mem::take(slots);
+        let mut held = std::mem::take(&mut parsed.elements[index].held);
+        held.retain(|h| !(h.shown.others.iter()).any(|range| parsed.has_element(*range)));
+        parsed.elements[index].held = held;
     }
     parsed
 }
@@ -456,6 +476,44 @@ fn slots(children: &[JSXChild]) -> Vec<Slot> {
         shows.then_some(slot)
     };
     children.iter().filter_map(slot).collect()
+}
+
+/// The attributes that have an element as their value.
+fn held(items: &[JSXAttributeItem], source: &str) -> Vec<Held> {
+    let held = |(attribute, item): (usize, &JSXAttributeItem)| {
+        let JSXAttributeItem::Attribute(it) = item else {
+            return None;
+        };
+        let Some(JSXAttributeValue::ExpressionContainer(braces)) = &it.value else {
+            return None;
+        };
+        let expression = braces.expression.as_expression()?;
+        let (value, outer): (Range, Range) = (expression.span().into(), braces.span.into());
+        let mut slot = Slot {
+            range: it.span.into(),
+            element: value.start,
+            list: false,
+            others: Vec::new(),
+        };
+        let is_element = matches!(
+            expression,
+            Expression::JSXElement(_) | Expression::JSXFragment(_)
+        );
+        let blank = |start, end| crate::print::is_blank(Range { start, end }.of(source));
+        let is_only = blank(outer.start + 1, value.start) && blank(value.end, outer.end - 1);
+        let is_condition = matches!(
+            expression,
+            Expression::LogicalExpression(_) | Expression::ConditionalExpression(_)
+        );
+        shown(expression, &mut slot).then(|| Held {
+            attribute,
+            value,
+            alone: is_only && is_element,
+            condition: is_only && is_condition,
+            shown: slot,
+        })
+    };
+    items.iter().enumerate().filter_map(held).collect()
 }
 
 /// A branch of a condition without its parentheses.
@@ -679,6 +737,22 @@ fn spec(it: &TSType) -> Option<Spec> {
             signed: true,
             ..Spec::new(Kind::Number)
         }),
+        TSType::TSTypeReference(it) => {
+            let (name, is_member) = match &it.type_name {
+                TSTypeName::IdentifierReference(it) => (it.name.as_str(), false),
+                TSTypeName::QualifiedName(it) => (it.right.name.as_str(), true),
+                TSTypeName::ThisExpression(_) => return None,
+            };
+            match name {
+                "ReactNode" => Some(Spec {
+                    slot: true,
+                    ..Spec::new(Kind::Text)
+                }),
+                "ReactElement" => Some(Spec::new(Kind::Slot)),
+                "Element" if is_member => Some(Spec::new(Kind::Slot)),
+                _ => None,
+            }
+        }
         _ => option(it).map(|only| choice(vec![only])),
     }
 }
@@ -761,7 +835,8 @@ enum Node {
     Other,
 }
 
-struct Reader {
+struct Reader<'s> {
+    source: &'s str,
     parsed: Parsed,
     frames: Vec<Frame>,
     /// The number of enclosing conditions.
@@ -846,7 +921,7 @@ fn is_wrapper(callee: &Expression) -> bool {
         })
 }
 
-impl Reader {
+impl Reader<'_> {
     fn within(&mut self, span: Span, visit: impl FnOnce(&mut Self)) {
         self.scopes.push(span.into());
         self.parsed.regions.push(span.into());
@@ -969,7 +1044,7 @@ impl Reader {
     }
 }
 
-impl<'a> Visit<'a> for Reader {
+impl<'a> Visit<'a> for Reader<'_> {
     fn enter_node(&mut self, kind: AstKind<'a>) {
         let mut at = kind.span().start;
         let node = match kind {
@@ -1249,6 +1324,7 @@ impl<'a> Visit<'a> for Reader {
             outer,
             context,
             slots: slots(&it.children),
+            held: held(&opening.attributes, self.source),
         });
         walk::walk_jsx_element(self, it);
     }
@@ -1275,6 +1351,7 @@ impl<'a> Visit<'a> for Reader {
             outer,
             context,
             slots: slots(&it.children),
+            held: Vec::new(),
         });
         walk::walk_jsx_fragment(self, it);
     }

@@ -8,7 +8,7 @@ use crate::edit::{
     Change, after_on_line, apply, before_on_line, indent_of, newline, reindent, starts_line, step,
 };
 use crate::parse::{
-    Attribute, Branch, Child, Conditional, Context, Element, Initializer, Literal, Member, Parsed,
+    Attribute, Branch, Child, Conditional, Context, Element, Held, Initializer, Literal, Member, Parsed,
     Range,
 };
 use crate::print::is_space;
@@ -190,6 +190,29 @@ impl<'t> Tidy<'t> {
         }
     }
 
+    /// An element as the value of a property, with lines of its own if it has several.
+    fn held(&self, held: &Held, visits: Visits, indent: Option<&str>) -> Option<String> {
+        let start = held.shown.range.start;
+        let name = Range {
+            start,
+            end: held.value.start,
+        };
+        let name = name.of(self.source).trim_end_matches(is_space);
+        let print = |indent: &str, used: usize| {
+            (self.parsed.element_at(held.shown.element))
+                .filter(|_| held.alone)
+                .and_then(|element| self.element(element, indent, used, 0, visits))
+                .unwrap_or_else(|| self.moved(held.value, indent))
+        };
+        let Some(indent) = indent else {
+            let flat = print("", 0);
+            return (!has_break(&flat)).then(|| format!("{name}{flat}}}"));
+        };
+        let inner = format!("{indent}{}", step(indent));
+        let (text, newline) = (print(&inner, columns(&inner)), newline(self.source));
+        Some(format!("{name}{newline}{inner}{text}{newline}{indent}}}"))
+    }
+
     fn attribute(&self, attribute: &'t Attribute) -> Printed<'_> {
         if let Attribute::Named {
             range,
@@ -221,6 +244,7 @@ impl<'t> Tidy<'t> {
         indent: &str,
         used: usize,
         after: usize,
+        visits: Visits,
     ) -> Option<String> {
         let source = self.source;
         if node.fragment {
@@ -251,7 +275,19 @@ impl<'t> Tidy<'t> {
         if node.attributes.is_empty() {
             return Some(format!("{name}{last}"));
         }
-        let parts: Vec<Printed> = node.attributes.iter().map(|a| self.attribute(a)).collect();
+        let part = |(index, attribute): (usize, &'t Attribute)| {
+            let held = node.held.iter().find(|h| h.attribute == index && (h.alone || h.condition));
+            let Some(held) = held else {
+                return self.attribute(attribute);
+            };
+            Printed {
+                flat: self.held(held, visits, None),
+                broken: Box::new(move |indent| {
+                    self.held(held, visits, Some(indent)).unwrap_or_default()
+                }),
+            }
+        };
+        let parts: Vec<Printed> = node.attributes.iter().enumerate().map(part).collect();
         let is_string = matches!(
             node.attributes.as_slice(),
             [Attribute::Named {
@@ -386,7 +422,7 @@ impl<'t> Tidy<'t> {
             return Some(self.moved(node.range, indent));
         }
         let Some(closing) = node.closing else {
-            return self.opening(node, indent, used, after);
+            return self.opening(node, indent, used, after, visits);
         };
         let content = self.content(node);
         let close = Range {
@@ -398,12 +434,12 @@ impl<'t> Tidy<'t> {
             return None;
         }
         if matches!(content, Content::Nothing) {
-            let open = self.opening(node, indent, used, columns(close) + after)?;
+            let open = self.opening(node, indent, used, columns(close) + after, visits)?;
             return Some(open + close);
         }
         let newline = newline(source);
         let inner = format!("{indent}{}", step(indent));
-        let open = self.opening(node, indent, used, 0)?;
+        let open = self.opening(node, indent, used, 0, visits)?;
         let braces = |c: &&Child| matches!(c, Child::Empty | Child::Expression(..));
         let is_forced = has_break(&open)
             || node.attributes.len() > 1
@@ -579,6 +615,15 @@ impl<'t> Tidy<'t> {
             let text = self.element(index, inner, columns(inner), 0, visits)?;
             return Some(change(own, text));
         }
+        // The braces of a property get lines of their own first.
+        let mut holders = self.parsed.elements[..index].iter().rev();
+        let value = holders.find_map(|element| {
+            let mut held = element.held.iter();
+            held.find(|h| h.condition && h.shown.element == own.start)
+        });
+        if value.is_some_and(|held| !starts_line(source, held.value.start)) {
+            return None;
+        }
         // A callback in braces always has its element on lines of its own.
         if node.context != Context::Callback
             && let Some(flat) = self.element(index, indent, columns(before), after, visits)
@@ -593,6 +638,15 @@ impl<'t> Tidy<'t> {
             region,
             format!("({newline}{inner}{text}{newline}{indent})"),
         ))
+    }
+
+    /// The element that has another one as the whole value of a property.
+    fn owner(&self, index: usize) -> Option<usize> {
+        let at = self.start(index);
+        self.parsed.elements[..index].iter().rposition(|element| {
+            let mut held = element.held.iter();
+            held.any(|held| held.alone && held.value.start == at)
+        })
     }
 
     fn start(&self, index: usize) -> usize {
@@ -615,8 +669,13 @@ impl<'t> Tidy<'t> {
 
     /// Whether Prettier would leave an element as it is, apart from what is inside of it.
     pub fn is_tidy(&self, at: usize) -> bool {
-        (self.parsed.element_at(at))
-            .and_then(|index| self.lay(index, &|other| other == index))
+        let mut chain: Vec<usize> = self.parsed.element_at(at).into_iter().collect();
+        // The tag lays out the value of a property.
+        while let Some(owner) = chain.last().and_then(|index| self.owner(*index)) {
+            chain.push(owner);
+        }
+        (chain.last())
+            .and_then(|index| self.lay(*index, &|other| chain.contains(&other)))
             .is_some_and(|laid| laid.range.of(self.source) == laid.text)
     }
 
@@ -626,9 +685,14 @@ impl<'t> Tidy<'t> {
             return Vec::new();
         };
         let line = self.line(at);
+        // How a property breaks depends on the tag that has it.
+        let mut inner = at;
         (self.parsed.elements[..index].iter().rev())
-            .take_while(|e| e.range.start >= line)
             .filter(|e| e.range.contains(at))
+            .filter(|e| {
+                let is_held = e.opening.contains(std::mem::replace(&mut inner, e.range.start));
+                is_held || e.range.start >= line
+            })
             .map(|e| e.range.start)
             .collect()
     }
@@ -675,7 +739,7 @@ impl<'t> Tidy<'t> {
             let around = self.around(at).into_iter().rev();
             for start in around.chain([at]) {
                 let element = self.parsed.element_at(start);
-                if element.is_some_and(|element| add(element, &starts, &mut reached)) {
+                if element.is_some_and(|e| starts(e) && add(e, &starts, &mut reached)) {
                     break;
                 }
             }

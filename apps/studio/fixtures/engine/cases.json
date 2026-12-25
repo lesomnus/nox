@@ -3546,6 +3546,7 @@
           "end": 129,
           "openingEnd": 121,
           "depth": 1,
+          "prop": "title",
           "placement": {
             "by": "prop",
             "reason": "Passed as a prop",
@@ -4755,7 +4756,7 @@
     "name": "remove: rejects a slot",
     "source": "import { SectionHeading, Text } from \"@lesomnus/nox\";\nexport default () => <SectionHeading title={<Text>A</Text>} />;\n",
     "command": { "type": "remove", "id": "n1" },
-    "expect": { "error": true, "code": "not_child" }
+    "expect": { "error": true, "code": "required_property" }
   },
   {
     "name": "duplicate: on its own lines",
@@ -6654,6 +6655,7 @@
           "end": 331,
           "openingEnd": 323,
           "depth": 1,
+          "prop": "title",
           "placement": {
             "by": "prop",
             "reason": "Passed as a prop",
@@ -8074,129 +8076,6 @@
     "expect": {
       "output": "import { Stack, Text, Box, Grid, Button, Image, DialogTitle } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack\n    below={[\n      { width: 640, direction: \"column\", gap: \"sm\" }, // phone\n      { width: w, ...rest, gap: 4 },\n    ]}\n  >\n    <Grid columns={[\"1fr\", 200, size]} below={{ width: 640, columns: [\"2fr\"] }}>\n      <Text>A</Text>\n    </Grid>\n    <Grid columns={2}><Text>B</Text></Grid>\n  </Stack>\n);\n"
     }
-  },
-  {
-    "name": "slot: strings and elements",
-    "source": "import { SectionHeading, FormField } from \"@lesomnus/nox\";\nexport default () => <><SectionHeading title=\"None\" /><SectionHeading title={<b>x</b>} /><FormField label=\"Name\" required><FormField label={t(\"x\")} /></FormField></>;\n",
-    "expectModel": {
-      "layers": [
-        {
-          "id": "x0",
-          "name": "Fragment",
-          "fragment": true,
-          "line": 2,
-          "start": 80,
-          "end": 224,
-          "openingEnd": 82,
-          "depth": 0,
-          "placement": {
-            "by": "root",
-            "reason": "The outermost layer of its component (line 2)",
-            "line": 2
-          },
-          "container": true,
-          "fields": []
-        },
-        {
-          "id": "n0",
-          "name": "SectionHeading",
-          "line": 2,
-          "start": 82,
-          "end": 113,
-          "openingEnd": 113,
-          "depth": 1,
-          "index": 0,
-          "container": false,
-          "label": "None",
-          "fields": [{ "name": "title", "value": "None" }],
-          "reorderGroup": "x0"
-        },
-        {
-          "id": "n1",
-          "name": "SectionHeading",
-          "line": 2,
-          "start": 113,
-          "end": 148,
-          "openingEnd": 148,
-          "depth": 1,
-          "index": 1,
-          "container": false,
-          "fields": [{ "name": "title", "locked": "{<b>x</b>}", "line": 2 }],
-          "reorderGroup": "x0"
-        },
-        {
-          "id": "h0",
-          "name": "b",
-          "html": true,
-          "line": 2,
-          "start": 136,
-          "end": 144,
-          "openingEnd": 139,
-          "depth": 2,
-          "placement": {
-            "by": "prop",
-            "reason": "Passed as a prop",
-            "line": 2
-          },
-          "container": false,
-          "label": "x",
-          "fields": [{ "kind": "text", "name": "content", "value": "x" }]
-        },
-        {
-          "id": "n2",
-          "name": "FormField",
-          "line": 2,
-          "start": 148,
-          "end": 221,
-          "openingEnd": 181,
-          "depth": 1,
-          "index": 2,
-          "container": true,
-          "label": "Name",
-          "fields": [
-            { "name": "label", "value": "Name" },
-            { "name": "required", "value": true }
-          ],
-          "reorderGroup": "x0"
-        },
-        {
-          "id": "n3",
-          "name": "FormField",
-          "line": 2,
-          "start": 181,
-          "end": 209,
-          "openingEnd": 209,
-          "depth": 2,
-          "index": 0,
-          "container": true,
-          "fields": [{ "name": "label", "locked": "{t(\"x\")}", "line": 2 }]
-        }
-      ]
-    }
-  },
-  {
-    "name": "slot: changes a string",
-    "source": "import { SectionHeading, FormField } from \"@lesomnus/nox\";\nexport default () => <SectionHeading title=\"None\" />;\n",
-    "command": {
-      "type": "set",
-      "id": "n0",
-      "name": "title",
-      "value": "Nothing \"yet\""
-    },
-    "expect": {
-      "output": "import { SectionHeading, FormField } from \"@lesomnus/nox\";\nexport default () => <SectionHeading title='Nothing \"yet\"' />;\n"
-    }
-  },
-  {
-    "name": "slot: refuses an element",
-    "source": "import { SectionHeading, FormField } from \"@lesomnus/nox\";\nexport default () => <SectionHeading title={<b>x</b>} />;\n",
-    "command": {
-      "type": "set",
-      "id": "n0",
-      "name": "title",
-      "value": "Nothing"
-    },
-    "expect": { "error": true, "code": "locked_property" }
   },
   {
     "name": "list: inserts after a comment without a comma",
@@ -13263,6 +13142,920 @@
     },
     "expect": {
       "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Card title=\"Loud\" tone=\"loud\">\n      <p>Text</p>\n    </Card>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "slot: shows elements in properties",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "line": 3,
+          "start": 109,
+          "end": 436,
+          "openingEnd": 124,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 3)",
+            "line": 3
+          },
+          "container": true,
+          "fields": [{ "name": "gap", "value": 8 }]
+        },
+        {
+          "id": "n1",
+          "name": "PageToolbar",
+          "line": 4,
+          "start": 129,
+          "end": 232,
+          "openingEnd": 188,
+          "depth": 1,
+          "index": 0,
+          "container": true,
+          "fields": [
+            {
+              "name": "actions",
+              "locked": "{<Button type=\"button\">Save</Button>}",
+              "line": 4
+            }
+          ],
+          "reorderGroup": "n0"
+        },
+        {
+          "id": "n2",
+          "name": "Button",
+          "line": 4,
+          "start": 151,
+          "end": 186,
+          "openingEnd": 173,
+          "depth": 2,
+          "prop": "actions",
+          "placement": {
+            "by": "prop",
+            "reason": "Passed as a prop",
+            "line": 4
+          },
+          "container": true,
+          "label": "Save",
+          "fields": [
+            { "kind": "text", "name": "content", "value": "Save" },
+            { "name": "type", "value": "button" }
+          ]
+        },
+        {
+          "id": "n3",
+          "name": "Text",
+          "line": 5,
+          "start": 195,
+          "end": 213,
+          "openingEnd": 201,
+          "depth": 2,
+          "index": 0,
+          "container": true,
+          "label": "Title",
+          "fields": [{ "kind": "text", "name": "content", "value": "Title" }]
+        },
+        {
+          "id": "n4",
+          "name": "LinkButton",
+          "line": 7,
+          "start": 237,
+          "end": 315,
+          "openingEnd": 286,
+          "depth": 1,
+          "index": 1,
+          "container": true,
+          "label": "Home",
+          "fields": [
+            { "kind": "text", "name": "content", "value": "Home" },
+            { "name": "href", "value": "/" },
+            { "name": "icon", "locked": "{<Icon name=\"home\" />}", "line": 7 }
+          ],
+          "reorderGroup": "n0"
+        },
+        {
+          "id": "n5",
+          "name": "Icon",
+          "line": 7,
+          "start": 264,
+          "end": 284,
+          "openingEnd": 284,
+          "depth": 2,
+          "prop": "icon",
+          "placement": {
+            "by": "prop",
+            "reason": "Passed as a prop",
+            "line": 7
+          },
+          "container": false,
+          "label": "home",
+          "fields": [
+            { "name": "name", "value": "home", "locked": "\"home\"", "line": 7 }
+          ]
+        },
+        {
+          "id": "n6",
+          "name": "LinkButton",
+          "line": 10,
+          "start": 320,
+          "end": 425,
+          "openingEnd": 396,
+          "depth": 1,
+          "index": 2,
+          "container": true,
+          "label": "More",
+          "fields": [
+            { "kind": "text", "name": "content", "value": "More" },
+            { "name": "href", "value": "/more" },
+            {
+              "name": "trailing",
+              "locked": "{open && <Text>New</Text>}",
+              "line": 10
+            },
+            { "name": "leading", "locked": "{icon}", "line": 10 }
+          ],
+          "reorderGroup": "n0"
+        },
+        {
+          "id": "n7",
+          "name": "Text",
+          "line": 10,
+          "start": 363,
+          "end": 379,
+          "openingEnd": 369,
+          "depth": 2,
+          "prop": "trailing",
+          "placement": {
+            "by": "condition",
+            "reason": "Inside a condition (line 10)",
+            "line": 10
+          },
+          "container": true,
+          "label": "New",
+          "fields": [{ "kind": "text", "name": "content", "value": "New" }]
+        }
+      ]
+    }
+  },
+  {
+    "name": "slot: marks elements in properties",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "expectPreview": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack data-nox-node=\"n0\" gap={8}>\n    <PageToolbar data-nox-node=\"n1\" actions={<Button data-nox-node=\"n2\" type=\"button\">Save</Button>}>\n      <Text data-nox-node=\"n3\">Title</Text>\n    </PageToolbar>\n    <LinkButton data-nox-node=\"n4\" href=\"/\" icon={<Icon data-nox-node=\"n5\" name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton data-nox-node=\"n6\" href=\"/more\" trailing={open && <Text data-nox-node=\"n7\">New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n"
+  },
+  {
+    "name": "slot: inserts into an empty property",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": {
+      "type": "insert",
+      "id": "n1",
+      "name": "Text",
+      "slot": "center"
+    },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar\n      actions={<Button type=\"button\">Save</Button>}\n      center={<Text>Text</Text>}\n    >\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "slot: replaces what is in a property",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": {
+      "type": "insert",
+      "id": "n1",
+      "name": "Text",
+      "slot": "actions"
+    },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Text>Text</Text>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "slot: inserts a layout with content",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": {
+      "type": "insert",
+      "id": "n1",
+      "name": "Tabs",
+      "slot": "center"
+    },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button, Tabs } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar\n      actions={<Button type=\"button\">Save</Button>}\n      center={\n        <Tabs\n          aria-label=\"Views\"\n          value=\"one\"\n          items={[\n            { id: \"one\", label: \"One\" },\n            { id: \"two\", label: \"Two\" },\n          ]}\n          onValueChange={() => {}}\n        />\n      }\n    >\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "slot: refuses a property that is no slot",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": { "type": "insert", "id": "n0", "name": "Text", "slot": "gap" },
+    "expect": { "error": true, "code": "unknown_property" }
+  },
+  {
+    "name": "slot: refuses a slot that code fills",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": {
+      "type": "insert",
+      "id": "n6",
+      "name": "Text",
+      "slot": "leading"
+    },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "slot: refuses a component that does not fit",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": {
+      "type": "insert",
+      "id": "n4",
+      "name": "Stack",
+      "slot": "detail"
+    },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "slot: removes the property with its element",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": { "type": "remove", "id": "n2" },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "slot: removes a condition with its element",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": { "type": "remove", "id": "n7" },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "slot: moves an element out to the children",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": { "type": "reparent", "id": "n2", "parent": "n0", "index": 0 },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <Button type=\"button\">Save</Button>\n    <PageToolbar>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "slot: moves an element to the children of the same element",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": { "type": "reparent", "id": "n2", "parent": "n1" },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar>\n      <Text>Title</Text>\n      <Button type=\"button\">Save</Button>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "slot: moves a condition out",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": { "type": "reparent", "id": "n7", "parent": "n0" },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" leading={icon}>\n      More\n    </LinkButton>\n    {open && <Text>New</Text>}\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "slot: moves a child in",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": {
+      "type": "reparent",
+      "id": "n3",
+      "parent": "n1",
+      "slot": "center"
+    },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar\n      actions={<Button type=\"button\">Save</Button>}\n      center={<Text>Title</Text>}\n    ></PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "slot: moves between properties",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": {
+      "type": "reparent",
+      "id": "n2",
+      "parent": "n1",
+      "slot": "center"
+    },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar center={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "slot: moves a condition between elements",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": {
+      "type": "reparent",
+      "id": "n7",
+      "parent": "n1",
+      "slot": "center"
+    },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar\n      actions={<Button type=\"button\">Save</Button>}\n      center={open && <Text>New</Text>}\n    >\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "slot: refuses to move into a property that is taken",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": {
+      "type": "reparent",
+      "id": "n3",
+      "parent": "n1",
+      "slot": "actions"
+    },
+    "expect": { "error": true, "code": "occupied_slot" }
+  },
+  {
+    "name": "slot: leaves an element where it is",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": {
+      "type": "reparent",
+      "id": "n2",
+      "parent": "n1",
+      "slot": "actions"
+    },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "slot: refuses to move an element into itself",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": {
+      "type": "reparent",
+      "id": "n1",
+      "parent": "n1",
+      "slot": "center"
+    },
+    "expect": { "error": true, "code": "own_descendant" }
+  },
+  {
+    "name": "slot: pastes several elements as a fragment",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n1",
+      "slot": "center",
+      "source": "<Text>One</Text><Text>Two</Text>"
+    },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar\n      actions={<Button type=\"button\">Save</Button>}\n      center={\n        <>\n          <Text>One</Text>\n          <Text>Two</Text>\n        </>\n      }\n    >\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "slot: pastes one element",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n1",
+      "slot": "center",
+      "source": "<Text>One</Text>"
+    },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar\n      actions={<Button type=\"button\">Save</Button>}\n      center={<Text>One</Text>}\n    >\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "slot: does not duplicate a value",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": { "type": "duplicate", "id": "n2" },
+    "expect": { "error": true, "code": "not_child" }
+  },
+  {
+    "name": "slot: wraps a value",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": { "type": "wrap", "id": "n2", "name": "Stack" },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar\n      actions={\n        <Stack gap={8}>\n          <Button type=\"button\">Save</Button>\n        </Stack>\n      }\n    >\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "slot: edits an element in a property",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar actions={<Button type=\"button\">Save</Button>}>\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "n2",
+      "name": "content",
+      "value": "Save all of the changes that were made to this document"
+    },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <PageToolbar\n      actions={\n        <Button type=\"button\">\n          Save all of the changes that were made to this document\n        </Button>\n      }\n    >\n      <Text>Title</Text>\n    </PageToolbar>\n    <LinkButton href=\"/\" icon={<Icon name=\"home\" />}>\n      Home\n    </LinkButton>\n    <LinkButton href=\"/more\" trailing={open && <Text>New</Text>} leading={icon}>\n      More\n    </LinkButton>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "slot: unwraps a value",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <PageToolbar\n    actions={\n      <Stack>\n        <Button type=\"button\">Save</Button>\n      </Stack>\n    }\n  />\n);\n",
+    "command": { "type": "unwrap", "id": "n1" },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <PageToolbar actions={<Button type=\"button\">Save</Button>} />\n);\n"
+    }
+  },
+  {
+    "name": "slot: adds to a fragment in a property",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <PageToolbar\n    actions={\n      <>\n        <Button type=\"button\">Save</Button>\n        <Button type=\"button\">Close</Button>\n      </>\n    }\n  />\n);\n",
+    "command": { "type": "insert", "id": "x0", "name": "Text" },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <PageToolbar\n    actions={\n      <>\n        <Button type=\"button\">Save</Button>\n        <Button type=\"button\">Close</Button>\n        <Text>Text</Text>\n      </>\n    }\n  />\n);\n"
+    }
+  },
+  {
+    "name": "slot: moves a child in a condition in with its code",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <PageToolbar>\n    {open && <Button type=\"button\">Save</Button>}\n  </PageToolbar>\n);\n",
+    "command": {
+      "type": "reparent",
+      "id": "n1",
+      "parent": "n0",
+      "slot": "actions"
+    },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <PageToolbar actions={open && <Button type=\"button\">Save</Button>}>\n  </PageToolbar>\n);\n"
+    }
+  },
+  {
+    "name": "slot: replaces text",
+    "source": "import { SectionHeading, Text } from \"@lesomnus/nox\";\nexport default () => <SectionHeading title=\"Members\" actions={null} />;\n",
+    "command": {
+      "type": "insert",
+      "id": "n0",
+      "name": "Text",
+      "slot": "title"
+    },
+    "expect": {
+      "output": "import { SectionHeading, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <SectionHeading title={<Text>Text</Text>} actions={null} />\n);\n"
+    }
+  },
+  {
+    "name": "slot: replaces null",
+    "source": "import { SectionHeading, Text } from \"@lesomnus/nox\";\nexport default () => <SectionHeading title=\"Members\" actions={null} />;\n",
+    "command": {
+      "type": "insert",
+      "id": "n0",
+      "name": "Text",
+      "slot": "actions"
+    },
+    "expect": {
+      "output": "import { SectionHeading, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <SectionHeading title=\"Members\" actions={<Text>Text</Text>} />\n);\n"
+    }
+  },
+  {
+    "name": "slot: keeps a property that is needed",
+    "source": "import { SectionHeading, Text } from \"@lesomnus/nox\";\nexport default () => <SectionHeading title={<Text>Members</Text>} />;\n",
+    "command": { "type": "remove", "id": "n1" },
+    "expect": { "error": true, "code": "required_property" }
+  },
+  {
+    "name": "slot: refuses next to spread properties",
+    "source": "import { SectionHeading, Text } from \"@lesomnus/nox\";\nexport default (props) => <SectionHeading title=\"Members\" {...props} />;\n",
+    "command": {
+      "type": "insert",
+      "id": "n0",
+      "name": "Text",
+      "slot": "actions"
+    },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "slot: shows what repeated elements have",
+    "source": "import { PageToolbar, Text } from \"@lesomnus/nox\";\nexport default () => items.map((item) => <PageToolbar key={item.id} actions={<Text>One</Text>} />);\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "PageToolbar",
+          "line": 2,
+          "start": 92,
+          "end": 148,
+          "openingEnd": 148,
+          "depth": 0,
+          "placement": {
+            "by": "repeat",
+            "reason": "Repeated by .map (line 2)",
+            "line": 2
+          },
+          "container": false,
+          "locked": "Shared expression",
+          "scope": "template",
+          "repeated": true,
+          "scoped": { "scope": "template", "container": true },
+          "fields": [
+            { "name": "actions", "locked": "{<Text>One</Text>}", "line": 2 }
+          ]
+        },
+        {
+          "id": "n1",
+          "name": "Text",
+          "line": 2,
+          "start": 128,
+          "end": 144,
+          "openingEnd": 134,
+          "depth": 1,
+          "placement": {
+            "by": "repeat",
+            "reason": "Repeated by .map (line 2)",
+            "line": 2
+          },
+          "container": false,
+          "label": "One",
+          "locked": "Shared expression",
+          "scope": "template",
+          "repeated": true,
+          "scoped": {
+            "scope": "template",
+            "prop": "actions",
+            "container": true
+          },
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "value": "One",
+              "locked": "Shared expression",
+              "unlock": "template"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "slot: refuses to edit one of many",
+    "source": "import { PageToolbar, Text } from \"@lesomnus/nox\";\nexport default () => items.map((item) => <PageToolbar key={item.id} actions={<Text>One</Text>} />);\n",
+    "command": { "type": "remove", "id": "n1" },
+    "expect": { "error": true, "code": "shared_node" }
+  },
+  {
+    "name": "slot: edits all copies",
+    "source": "import { PageToolbar, Text } from \"@lesomnus/nox\";\nexport default () => items.map((item) => <PageToolbar key={item.id} actions={<Text>One</Text>} />);\n",
+    "command": { "type": "remove", "id": "n1", "scope": "template" },
+    "expect": {
+      "output": "import { PageToolbar, Text } from \"@lesomnus/nox\";\nexport default () => items.map((item) => <PageToolbar key={item.id} />);\n"
+    }
+  },
+  {
+    "name": "slot: inserts into all copies",
+    "source": "import { PageToolbar, Text } from \"@lesomnus/nox\";\nexport default () => items.map((item) => <PageToolbar key={item.id} actions={<Text>One</Text>} />);\n",
+    "command": {
+      "type": "insert",
+      "id": "n0",
+      "name": "Text",
+      "slot": "center",
+      "scope": "template"
+    },
+    "expect": {
+      "output": "import { PageToolbar, Text } from \"@lesomnus/nox\";\nexport default () => items.map((item) => (\n  <PageToolbar\n    key={item.id}\n    actions={<Text>One</Text>}\n    center={<Text>Text</Text>}\n  />\n));\n"
+    }
+  },
+  {
+    "name": "slot: reads the slots of a component of the file",
+    "source": "import { Text } from \"@lesomnus/nox\";\nimport type { ReactElement, ReactNode } from \"react\";\nfunction Card({ header, icon }: { header?: ReactNode; icon: ReactElement; view?: React.JSX.Element; not?: Element }) {\n  return <section>{icon}{header}</section>;\n}\nexport default () => (\n  <main>\n    <Card icon={<Text>!</Text>} />\n    <p>Text</p>\n  </main>\n);\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "h0",
+          "name": "section",
+          "html": true,
+          "line": 4,
+          "start": 220,
+          "end": 253,
+          "openingEnd": 229,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 4)",
+            "line": 4
+          },
+          "container": true,
+          "label": "{icon}{header}",
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "locked": "{icon}{header}",
+              "line": 4
+            }
+          ]
+        },
+        {
+          "id": "h1",
+          "name": "main",
+          "html": true,
+          "line": 7,
+          "start": 282,
+          "end": 349,
+          "openingEnd": 288,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 7)",
+            "line": 7
+          },
+          "container": true,
+          "fields": []
+        },
+        {
+          "id": "x0",
+          "name": "Card",
+          "local": true,
+          "definition": { "line": 3, "start": 101 },
+          "line": 8,
+          "start": 293,
+          "end": 323,
+          "openingEnd": 323,
+          "depth": 1,
+          "index": 0,
+          "container": false,
+          "fields": [
+            { "kind": "text", "slot": true, "name": "header" },
+            {
+              "kind": "slot",
+              "required": true,
+              "name": "icon",
+              "locked": "{<Text>!</Text>}",
+              "line": 8
+            },
+            { "kind": "slot", "name": "view" }
+          ],
+          "reorderGroup": "h1"
+        },
+        {
+          "id": "n0",
+          "name": "Text",
+          "line": 8,
+          "start": 305,
+          "end": 319,
+          "openingEnd": 311,
+          "depth": 2,
+          "prop": "icon",
+          "placement": {
+            "by": "prop",
+            "reason": "Passed as a prop",
+            "line": 8
+          },
+          "container": true,
+          "label": "!",
+          "fields": [{ "kind": "text", "name": "content", "value": "!" }]
+        },
+        {
+          "id": "h2",
+          "name": "p",
+          "html": true,
+          "line": 9,
+          "start": 328,
+          "end": 339,
+          "openingEnd": 331,
+          "depth": 1,
+          "index": 1,
+          "container": false,
+          "label": "Text",
+          "fields": [{ "kind": "text", "name": "content", "value": "Text" }],
+          "reorderGroup": "h1"
+        }
+      ]
+    }
+  },
+  {
+    "name": "slot: fills the slot of a component of the file",
+    "source": "import { Text } from \"@lesomnus/nox\";\nimport type { ReactElement, ReactNode } from \"react\";\nfunction Card({ header, icon }: { header?: ReactNode; icon: ReactElement; view?: React.JSX.Element; not?: Element }) {\n  return <section>{icon}{header}</section>;\n}\nexport default () => (\n  <main>\n    <Card icon={<Text>!</Text>} />\n    <p>Text</p>\n  </main>\n);\n",
+    "command": {
+      "type": "insert",
+      "id": "x0",
+      "name": "Text",
+      "slot": "header"
+    },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nimport type { ReactElement, ReactNode } from \"react\";\nfunction Card({ header, icon }: { header?: ReactNode; icon: ReactElement; view?: React.JSX.Element; not?: Element }) {\n  return <section>{icon}{header}</section>;\n}\nexport default () => (\n  <main>\n    <Card icon={<Text>!</Text>} header={<Text>Text</Text>} />\n    <p>Text</p>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "slot: moves HTML into a slot",
+    "source": "import { Text } from \"@lesomnus/nox\";\nimport type { ReactElement, ReactNode } from \"react\";\nfunction Card({ header, icon }: { header?: ReactNode; icon: ReactElement; view?: React.JSX.Element; not?: Element }) {\n  return <section>{icon}{header}</section>;\n}\nexport default () => (\n  <main>\n    <Card icon={<Text>!</Text>} />\n    <p>Text</p>\n  </main>\n);\n",
+    "command": {
+      "type": "reparent",
+      "id": "h2",
+      "parent": "x0",
+      "slot": "view"
+    },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nimport type { ReactElement, ReactNode } from \"react\";\nfunction Card({ header, icon }: { header?: ReactNode; icon: ReactElement; view?: React.JSX.Element; not?: Element }) {\n  return <section>{icon}{header}</section>;\n}\nexport default () => (\n  <main>\n    <Card icon={<Text>!</Text>} view={<p>Text</p>} />\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "slot: replaces an element that is needed",
+    "source": "import { Text } from \"@lesomnus/nox\";\nimport type { ReactElement, ReactNode } from \"react\";\nfunction Card({ header, icon }: { header?: ReactNode; icon: ReactElement; view?: React.JSX.Element; not?: Element }) {\n  return <section>{icon}{header}</section>;\n}\nexport default () => (\n  <main>\n    <Card icon={<Text>!</Text>} />\n    <p>Text</p>\n  </main>\n);\n",
+    "command": {
+      "type": "insert",
+      "id": "x0",
+      "name": "Divider",
+      "slot": "icon"
+    },
+    "expect": {
+      "output": "import { Text, Divider } from \"@lesomnus/nox\";\nimport type { ReactElement, ReactNode } from \"react\";\nfunction Card({ header, icon }: { header?: ReactNode; icon: ReactElement; view?: React.JSX.Element; not?: Element }) {\n  return <section>{icon}{header}</section>;\n}\nexport default () => (\n  <main>\n    <Card icon={<Divider />} />\n    <p>Text</p>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "slot: reads the slots of a component of the app",
+    "source": "import { Card } from \"../ui/card\";\nexport default () => (\n  <main>\n    <Card header=\"Title\" icon={<i />} onClose={() => {}}></Card>\n  </main>\n);\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card"],
+            "container": false,
+            "text": false,
+            "from": "/src/ui/card",
+            "template": "<{tag} />",
+            "fields": [
+              { "name": "header", "kind": "text", "slot": true },
+              { "name": "icon", "kind": "slot", "required": true },
+              { "name": "onClose", "kind": "function" },
+              { "name": "items", "kind": "list", "item": { "kind": "text" } }
+            ]
+          },
+          {
+            "id": "/src/ui/dot#Dot",
+            "name": "Dot",
+            "export": "Dot",
+            "modules": ["/src/ui/dot"],
+            "container": false,
+            "text": false,
+            "from": "/src/ui/dot",
+            "template": "<{tag} />",
+            "fields": []
+          }
+        ]
+      }
+    },
+    "expectModel": {
+      "layers": [
+        {
+          "id": "h0",
+          "name": "main",
+          "html": true,
+          "line": 3,
+          "start": 60,
+          "end": 141,
+          "openingEnd": 66,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 3)",
+            "line": 3
+          },
+          "container": true,
+          "fields": []
+        },
+        {
+          "id": "x0",
+          "name": "Card",
+          "external": true,
+          "module": "../ui/card",
+          "project": "/src/ui/card#Card",
+          "line": 4,
+          "start": 71,
+          "end": 131,
+          "openingEnd": 124,
+          "depth": 1,
+          "index": 0,
+          "container": false,
+          "fields": [
+            {
+              "kind": "text",
+              "slot": true,
+              "name": "header",
+              "value": "Title"
+            },
+            {
+              "kind": "slot",
+              "required": true,
+              "name": "icon",
+              "locked": "{<i />}",
+              "line": 4
+            },
+            {
+              "kind": "function",
+              "name": "onClose",
+              "locked": "{() => {}}",
+              "line": 4
+            },
+            { "kind": "list", "name": "items" }
+          ]
+        },
+        {
+          "id": "h1",
+          "name": "i",
+          "html": true,
+          "line": 4,
+          "start": 98,
+          "end": 103,
+          "openingEnd": 103,
+          "depth": 2,
+          "prop": "icon",
+          "placement": {
+            "by": "prop",
+            "reason": "Passed as a prop",
+            "line": 4
+          },
+          "container": false,
+          "fields": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "slot: puts a component of the app into a slot",
+    "source": "import { Card } from \"../ui/card\";\nexport default () => (\n  <main>\n    <Card header=\"Title\" icon={<i />} onClose={() => {}}></Card>\n  </main>\n);\n",
+    "command": {
+      "type": "insert",
+      "id": "x0",
+      "name": "/src/ui/dot#Dot",
+      "slot": "icon"
+    },
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card"],
+            "container": false,
+            "text": false,
+            "from": "/src/ui/card",
+            "template": "<{tag} />",
+            "fields": [
+              { "name": "header", "kind": "text", "slot": true },
+              { "name": "icon", "kind": "slot", "required": true },
+              { "name": "onClose", "kind": "function" },
+              { "name": "items", "kind": "list", "item": { "kind": "text" } }
+            ]
+          },
+          {
+            "id": "/src/ui/dot#Dot",
+            "name": "Dot",
+            "export": "Dot",
+            "modules": ["/src/ui/dot"],
+            "container": false,
+            "text": false,
+            "from": "/src/ui/dot",
+            "template": "<{tag} />",
+            "fields": []
+          }
+        ]
+      }
+    },
+    "expect": {
+      "output": "import { Card } from \"../ui/card\";\nimport { Dot } from \"../ui/dot\";\nexport default () => (\n  <main>\n    <Card header=\"Title\" icon={<Dot />} onClose={() => {}}></Card>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "slot: gives a long property lines of its own",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <PageToolbar actions={<Button type=\"button\">Save the document</Button>}>\n    <Text>Title</Text>\n  </PageToolbar>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "n1",
+      "name": "aria-label",
+      "value": "Save the document"
+    },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <PageToolbar\n    actions={\n      <Button type=\"button\" aria-label=\"Save the document\">\n        Save the document\n      </Button>\n    }\n  >\n    <Text>Title</Text>\n  </PageToolbar>\n);\n"
+    }
+  },
+  {
+    "name": "slot: joins the lines of a short property",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <PageToolbar\n    actions={\n      <Button type=\"button\" aria-label=\"Save\">\n        Save the whole document\n      </Button>\n    }\n  />\n);\n",
+    "command": { "type": "set", "id": "n1", "name": "content", "value": "OK" },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <PageToolbar\n    actions={\n      <Button type=\"button\" aria-label=\"Save\">\n        OK\n      </Button>\n    }\n  />\n);\n"
+    }
+  },
+  {
+    "name": "slot: gives a condition in a property lines of its own",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <PageToolbar aria-label=\"Tools for the page\">\n      <Text>Title</Text>\n    </PageToolbar>\n    {open && (\n      <Stack gap={16}>\n        <Text>Some text that needs a line of its own, since it is rather long</Text>\n      </Stack>\n    )}\n  </Stack>\n);\n",
+    "command": {
+      "type": "reparent",
+      "id": "n3",
+      "parent": "n1",
+      "slot": "actions"
+    },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <PageToolbar\n      aria-label=\"Tools for the page\"\n      actions={\n        open && (\n          <Stack gap={16}>\n            <Text>Some text that needs a line of its own, since it is rather long</Text>\n          </Stack>\n        )\n      }\n    >\n      <Text>Title</Text>\n    </PageToolbar>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "slot: breaks a condition that gets too long",
+    "source": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <PageToolbar actions={open && <Text variant=\"muted\">One</Text>}>\n    <Text>Title</Text>\n  </PageToolbar>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "n1",
+      "name": "content",
+      "value": "A longer text that has no room on the line"
+    },
+    "expect": {
+      "output": "import { LinkButton, PageToolbar, Icon, Stack, Text, Button } from \"@lesomnus/nox\";\nexport default () => (\n  <PageToolbar\n    actions={\n      open && (\n        <Text variant=\"muted\">A longer text that has no room on the line</Text>\n      )\n    }\n  >\n    <Text>Title</Text>\n  </PageToolbar>\n);\n"
     }
   }
 ]

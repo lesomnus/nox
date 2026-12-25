@@ -33,11 +33,23 @@ function perform({ operations }: Inspected, command: NodeCommand) {
     case "list":
       return operations.list(id, command.name, command, command);
     case "insert":
-      return operations.insert(id, command.name, command.index, scope);
+      return operations.insert(
+        id,
+        command.name,
+        command.index,
+        scope,
+        command.slot,
+      );
     case "move":
       return operations.move(id, command.to, scope);
     case "reparent":
-      return operations.reparent(id, command.parent, command.index, scope);
+      return operations.reparent(
+        id,
+        command.parent,
+        command.index,
+        scope,
+        command.slot,
+      );
     case "wrap":
       return operations.wrap(
         id,
@@ -51,7 +63,13 @@ function perform({ operations }: Inspected, command: NodeCommand) {
     case "retag":
       return operations.retag(id, command.name, scope);
     case "paste":
-      return operations.paste(id, command.source, command.index, scope);
+      return operations.paste(
+        id,
+        command.source,
+        command.index,
+        scope,
+        command.slot,
+      );
     case "duplicate":
       return operations.duplicate(id, scope);
     case "remove":

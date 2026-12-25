@@ -48,6 +48,12 @@ pub struct Component {
     /// Whether a literal between its tags is allowed. It is edited as `content`.
     #[serde(default)]
     pub text: bool,
+    /// The only components that can directly contain it.
+    #[serde(default)]
+    pub parents: Option<Vec<String>>,
+    /// Takes input, so it cannot contain another one that does.
+    #[serde(default)]
+    pub interactive: bool,
     pub fields: Vec<Field>,
 }
 
@@ -113,6 +119,12 @@ pub struct Spec {
     pub signed: bool,
     #[serde(default)]
     pub required: bool,
+    /// Text that can also be elements.
+    #[serde(default)]
+    pub slot: bool,
+    /// The only components that fit into a slot.
+    #[serde(default)]
+    pub accepts: Option<Vec<String>>,
     #[serde(default)]
     pub min: Option<f64>,
     /// Such as `px`. The numbers of a component of the app have none.
@@ -153,6 +165,8 @@ impl Spec {
             tracks: false,
             signed: false,
             required: false,
+            slot: false,
+            accepts: None,
             min: None,
             unit: None,
             fields: Vec::new(),
@@ -190,6 +204,11 @@ impl Spec {
             Syntax::Length
         };
         self.css.then(|| self.syntax.unwrap_or(fallback))
+    }
+
+    /// Whether elements can be the value.
+    pub(crate) fn takes_elements(&self) -> bool {
+        self.kind == Kind::Slot || (self.kind == Kind::Text && self.slot)
     }
 
     /// Whether the property takes a literal. The TypeScript engine has the same rules.
@@ -365,6 +384,27 @@ impl Catalog {
             (Some(parent), None) => self.component(parent).is_some_and(|c| c.open),
             (None, None) => true,
         }
+    }
+
+    /// Whether a component can be the value of a property of `parent`. What the catalog does not
+    /// know can be an icon as well as anything else.
+    pub(crate) fn fits_slot(&self, parent: Option<&str>, prop: &str, child: Option<&str>) -> bool {
+        let Some(child) = child.and_then(|name| self.component(name)) else {
+            return true;
+        };
+        let holds = |names: &[String], name: &str| names.iter().any(|n| n == name);
+        if (child.parents.as_deref()).is_some_and(|p| !holds(p, parent.unwrap_or_default())) {
+            return false;
+        }
+        let Some(parent) = parent.and_then(|name| self.component(name)) else {
+            return true;
+        };
+        let accepts = (parent.fields.iter())
+            .find(|field| field.name == prop && field.spec.takes_elements())
+            .is_some_and(|field| {
+                (field.spec.accepts.as_deref()).is_none_or(|names| holds(names, &child.name))
+            });
+        accepts && !(parent.interactive && child.interactive)
     }
 
     pub(crate) fn has_token(&self, kind: &str, name: &str) -> bool {

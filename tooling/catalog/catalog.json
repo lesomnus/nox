@@ -309,6 +309,7 @@
       "container": true,
       "open": true,
       "text": true,
+      "parents": ["Layer"],
       "fields": [
         {
           "name": "anchor",
@@ -1389,6 +1390,7 @@
       "container": true,
       "open": true,
       "text": true,
+      "parents": ["Grid"],
       "fields": [
         {
           "name": "span",
@@ -1531,6 +1533,7 @@
       "container": false,
       "open": false,
       "text": false,
+      "parents": ["Stack"],
       "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
     {
@@ -1734,6 +1737,7 @@
       "container": true,
       "open": false,
       "text": true,
+      "interactive": true,
       "fields": [
         {
           "name": "variant",
@@ -1765,6 +1769,7 @@
       "container": true,
       "open": false,
       "text": true,
+      "interactive": true,
       "fields": [
         { "name": "href", "kind": "text", "required": true },
         {
@@ -1774,10 +1779,30 @@
           "default": "inline"
         },
         { "name": "inactive", "kind": "boolean", "default": false },
-        { "name": "detail", "kind": "text", "slot": true },
+        {
+          "name": "detail",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
         { "name": "aria-label", "kind": "text" },
         { "name": "target", "kind": "text" },
-        { "name": "data-nox-name", "kind": "text" }
+        { "name": "data-nox-name", "kind": "text" },
+        {
+          "name": "trailing",
+          "kind": "slot",
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "icon",
+          "kind": "slot",
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "leading",
+          "kind": "slot",
+          "accepts": ["Text", "Icon", "Skeleton"]
+        }
       ]
     },
     {
@@ -1785,6 +1810,7 @@
       "container": false,
       "open": false,
       "text": false,
+      "interactive": true,
       "fields": [
         { "name": "aria-label", "kind": "text" },
         { "name": "defaultChecked", "kind": "boolean", "default": false },
@@ -1801,6 +1827,7 @@
       "container": false,
       "open": false,
       "text": false,
+      "interactive": true,
       "fields": [
         { "name": "aria-label", "kind": "text" },
         { "name": "defaultChecked", "kind": "boolean", "default": false },
@@ -1816,6 +1843,7 @@
       "container": false,
       "open": false,
       "text": false,
+      "interactive": true,
       "fields": [
         { "name": "label", "kind": "text", "required": true },
         {
@@ -1835,6 +1863,7 @@
       "container": false,
       "open": false,
       "text": false,
+      "interactive": true,
       "fields": [
         { "name": "label", "kind": "text", "required": true },
         {
@@ -1854,6 +1883,7 @@
       "container": false,
       "open": false,
       "text": false,
+      "interactive": true,
       "fields": [
         { "name": "label", "kind": "text", "required": true },
         {
@@ -1893,7 +1923,14 @@
         { "name": "searchError", "kind": "text" },
         { "name": "dirty", "kind": "boolean", "default": false },
         { "name": "searchLoading", "kind": "boolean", "default": false },
-        { "name": "data-nox-name", "kind": "text" }
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "header", "kind": "slot" },
+        { "name": "footer", "kind": "slot" },
+        {
+          "name": "valueIcon",
+          "kind": "slot",
+          "accepts": ["Text", "Icon", "Skeleton"]
+        }
       ]
     },
     {
@@ -1901,6 +1938,7 @@
       "container": false,
       "open": false,
       "text": false,
+      "interactive": true,
       "fields": [
         { "name": "label", "kind": "text", "required": true },
         { "name": "placeholder", "kind": "text" },
@@ -1977,7 +2015,8 @@
         { "name": "aria-label", "kind": "text" },
         { "name": "aria-labelledby", "kind": "text" },
         { "name": "open", "kind": "boolean", "required": true },
-        { "name": "data-nox-name", "kind": "text" }
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "decoration", "kind": "slot" }
       ]
     },
     {
@@ -1985,6 +2024,7 @@
       "container": true,
       "open": true,
       "text": true,
+      "parents": ["Dialog"],
       "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
     {
@@ -1992,6 +2032,7 @@
       "container": true,
       "open": false,
       "text": true,
+      "parents": ["Dialog", "DialogHeader", "DialogBody"],
       "fields": [
         { "name": "id", "kind": "text" },
         { "name": "data-nox-name", "kind": "text" }
@@ -2002,6 +2043,7 @@
       "container": true,
       "open": false,
       "text": true,
+      "parents": ["Dialog", "DialogHeader", "DialogBody"],
       "fields": [
         { "name": "id", "kind": "text" },
         { "name": "data-nox-name", "kind": "text" }
@@ -2012,6 +2054,7 @@
       "container": true,
       "open": true,
       "text": true,
+      "parents": ["Dialog"],
       "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
     {
@@ -2019,6 +2062,7 @@
       "container": true,
       "open": true,
       "text": true,
+      "parents": ["Dialog"],
       "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
     {
@@ -2062,6 +2106,7 @@
       "container": false,
       "open": false,
       "text": false,
+      "interactive": true,
       "fields": [
         { "name": "aria-label", "kind": "text" },
         {
@@ -2087,20 +2132,28 @@
       "container": true,
       "open": true,
       "text": true,
-      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+      "fields": [
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "navigation", "kind": "slot" }
+      ]
     },
     {
       "name": "PageToolbar",
       "container": true,
       "open": true,
       "text": true,
-      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+      "fields": [
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "center", "kind": "slot" },
+        { "name": "actions", "kind": "slot" }
+      ]
     },
     {
       "name": "PageSearch",
       "container": false,
       "open": false,
       "text": false,
+      "interactive": true,
       "fields": [
         { "name": "aria-label", "kind": "text" },
         { "name": "placeholder", "kind": "text" },
@@ -2118,7 +2171,10 @@
       "container": true,
       "open": true,
       "text": true,
-      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+      "fields": [
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "toolbar", "kind": "slot", "accepts": ["PageToolbar"] }
+      ]
     },
     {
       "name": "DetailPage",
@@ -2127,7 +2183,8 @@
       "text": true,
       "fields": [
         { "name": "scrollbarLabel", "kind": "text" },
-        { "name": "data-nox-name", "kind": "text" }
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "toolbar", "kind": "slot", "accepts": ["PageToolbar"] }
       ]
     },
     {
@@ -2176,8 +2233,15 @@
       "container": false,
       "open": false,
       "text": false,
+      "parents": ["Section", "TableSection"],
       "fields": [
-        { "name": "title", "kind": "text", "slot": true, "required": true },
+        {
+          "name": "title",
+          "kind": "text",
+          "slot": true,
+          "required": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
         {
           "name": "titleAs",
           "kind": "choice",
@@ -2185,7 +2249,8 @@
           "default": "h2"
         },
         { "name": "titleId", "kind": "text" },
-        { "name": "data-nox-name", "kind": "text" }
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "actions", "kind": "slot" }
       ]
     },
     {
@@ -2193,6 +2258,7 @@
       "container": true,
       "open": true,
       "text": true,
+      "parents": ["Section"],
       "fields": [
         { "name": "scrollbarLabel", "kind": "text", "default": "Scroll" },
         {
@@ -2297,6 +2363,7 @@
       "container": true,
       "open": false,
       "text": true,
+      "parents": ["Table"],
       "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
     {
@@ -2304,6 +2371,7 @@
       "container": true,
       "open": false,
       "text": false,
+      "parents": ["Table"],
       "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
     {
@@ -2311,6 +2379,7 @@
       "container": true,
       "open": false,
       "text": false,
+      "parents": ["Table"],
       "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
     {
@@ -2318,6 +2387,7 @@
       "container": true,
       "open": false,
       "text": false,
+      "parents": ["Table"],
       "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
     {
@@ -2325,6 +2395,7 @@
       "container": true,
       "open": false,
       "text": false,
+      "parents": ["TableHeader", "TableBody", "TableFooter", "ResourceTable"],
       "fields": [
         { "name": "selected", "kind": "boolean", "default": false },
         { "name": "data-nox-name", "kind": "text" }
@@ -2335,6 +2406,7 @@
       "container": true,
       "open": true,
       "text": true,
+      "parents": ["TableRow"],
       "fields": [
         {
           "name": "scope",
@@ -2364,6 +2436,7 @@
       "container": true,
       "open": true,
       "text": true,
+      "parents": ["TableRow"],
       "fields": [
         {
           "name": "colSpan",
@@ -2400,6 +2473,7 @@
       "container": true,
       "open": false,
       "text": true,
+      "interactive": true,
       "fields": [
         { "name": "href", "kind": "text", "required": true },
         {
@@ -2409,10 +2483,30 @@
           "default": "right"
         },
         { "name": "inactive", "kind": "boolean", "default": false },
-        { "name": "detail", "kind": "text", "slot": true },
+        {
+          "name": "detail",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
         { "name": "aria-label", "kind": "text" },
         { "name": "target", "kind": "text" },
-        { "name": "data-nox-name", "kind": "text" }
+        { "name": "data-nox-name", "kind": "text" },
+        {
+          "name": "icon",
+          "kind": "slot",
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "leading",
+          "kind": "slot",
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "trailing",
+          "kind": "slot",
+          "accepts": ["Text", "Icon", "Skeleton"]
+        }
       ]
     },
     {

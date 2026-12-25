@@ -47,11 +47,29 @@ const attributes: Record<string, readonly string[]> = {
     'rows="auto 1fr"',
     'aria-label="Records of every month"',
   ],
+  PageToolbar: [
+    'aria-label="Tools for the page"',
+    "actions={<Text>One</Text>}",
+    'center={<Stack gap={8}><Text variant="muted">Between</Text><Text>Two</Text></Stack>}',
+  ],
+  SectionHeading: [
+    "title={<Text>A title that is quite long for a heading of this size</Text>}",
+    "actions={<PageToolbar center={<Text>Inner</Text>} />}",
+  ],
   Image: ["alt=\"A 'quoted' name\"", "src={url}", "width={96}"],
 };
 function element(r: Random, depth: number): string {
   const name = depth
-    ? r.pick(["Stack", "Stack", "Grid", "Text", "Text", "Image"])
+    ? r.pick([
+        "Stack",
+        "Stack",
+        "Grid",
+        "Text",
+        "Text",
+        "Image",
+        "PageToolbar",
+        "SectionHeading",
+      ])
     : "Stack";
   const attrs = attributes[name].filter(() => !r.below(3));
   const seen = new Set<string>();
@@ -62,7 +80,7 @@ function element(r: Random, depth: number): string {
       return !seen.has(key) && seen.add(key);
     }),
   ].join(" ");
-  if (name === "Image") return `<${open} />`;
+  if (name === "Image" || name === "SectionHeading") return `<${open} />`;
   const text = Array.from({ length: 1 + r.below(r.pick([3, 30])) }, () =>
     r.pick(words),
   ).join(" ");
@@ -139,6 +157,27 @@ function command(r: Random, source: string): SourceCommand {
       index,
       scope,
     },
+    {
+      type: "insert",
+      id,
+      name: r.pick(["Text", "Tabs", "Grid"]),
+      slot: r.pick(["actions", "center", "title"]),
+      scope,
+    },
+    {
+      type: "reparent",
+      id,
+      parent: other,
+      slot: r.pick(["actions", "center"]),
+      scope,
+    },
+    {
+      type: "paste",
+      id,
+      slot: "center",
+      source: "<Text>One</Text><Text>Two</Text>",
+      scope,
+    },
     { type: "remove", id, scope },
     { type: "duplicate", id, scope },
     { type: "reparent", id, parent: other, index, scope },
@@ -157,7 +196,7 @@ function command(r: Random, source: string): SourceCommand {
 }
 
 const imports =
-  'import { Stack, Text, Grid, Image, Box } from "@lesomnus/nox";\n';
+  'import { Stack, Text, Grid, Image, Box, PageToolbar, SectionHeading } from "@lesomnus/nox";\n';
 async function check(seed: number) {
   const r = random(seed * 7919);
   const width = r.pick([80, 80, 100]);
@@ -169,8 +208,9 @@ async function check(seed: number) {
   if (
     (["insert", "paste", "unwrap"].includes(step.type) &&
       "id" in step &&
+      !("slot" in step) &&
       nameOf(step.id) === "Text") ||
-    (step.type === "reparent" && nameOf(step.parent) === "Text")
+    (step.type === "reparent" && !step.slot && nameOf(step.parent) === "Text")
   )
     return false;
   let output: string;

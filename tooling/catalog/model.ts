@@ -52,6 +52,7 @@ export type WireProperty = {
   options?: readonly string[];
   signed?: boolean;
   required?: boolean;
+  slot?: boolean;
 };
 
 /** Why code decides where an element appears. */
@@ -93,6 +94,11 @@ export type WireLayer = {
    * code decides where the element appears, so it cannot be moved.
    */
   index?: number;
+  /**
+   * The property of the element around it that it is the value of, such as `icon`, if the whole
+   * value shows this one element or nothing.
+   */
+  prop?: string;
   /** The code that decides where or when the element appears. */
   placement?: Placement;
   /**
@@ -104,6 +110,7 @@ export type WireLayer = {
   scoped?: {
     scope: LayerScope;
     index?: number;
+    prop?: string;
     reorderGroup?: string;
     container?: boolean;
     removable?: boolean;
@@ -211,12 +218,16 @@ export type NodeCommand =
       path?: Path;
       scope?: LayerScope;
     }
-  /** `name` is a component or the id of a palette item. */
+  /**
+   * `name` is a component or the id of a palette item. With `slot` it becomes the value of that
+   * property, instead of what is there.
+   */
   | {
       type: "insert";
       id: string;
       name: string;
       index?: number;
+      slot?: string;
       scope?: LayerScope;
     }
   | { type: "move"; id: string; to: string; scope?: LayerScope }
@@ -225,6 +236,8 @@ export type NodeCommand =
       id: string;
       parent: string;
       index?: number;
+      /** The property to put it into, which has to be empty. */
+      slot?: string;
       scope?: LayerScope;
     }
   /**
@@ -252,6 +265,8 @@ export type NodeCommand =
       id: string;
       source: string;
       index?: number;
+      /** Several elements become one fragment. */
+      slot?: string;
       scope?: LayerScope;
     }
   | { type: "duplicate"; id: string; scope?: LayerScope }

@@ -4,6 +4,7 @@ import {
   components,
   containers,
   expand,
+  fieldsOf,
   htmlInfo,
   holdsText,
   infoOf,
@@ -26,6 +27,7 @@ import {
 import { lastOf } from "./array";
 import {
   addAttribute,
+  addText,
   attributeName,
   attributesNamed,
   changeAttribute,
@@ -77,11 +79,13 @@ import { readSnippet } from "./snippet";
 import {
   branchOf,
   extendImport,
+  heldBy,
   move,
   newImport,
   reference,
   reorderableChildren,
   slotsOf,
+  type Held,
   type NoxImports,
   type Slot,
 } from "./structure";
@@ -141,10 +145,25 @@ type Info = {
   scope?: LayerScope;
   /** The child of another element that it is, or the braces around it. */
   slot?: Slot & { parent: Pair; index: number };
+  /** The value of a property of another element that it is. */
+  held?: Held & { parent: Element };
   /** Whether its children can be edited, one by one or in all copies. */
   container: boolean;
 };
 type Options = { path?: Path; scope?: LayerScope };
+const tagOf = (node: Exclude<Element, ts.JsxFragment>) =>
+  ts.isJsxElement(node) ? node.openingElement : node;
+/** What an engine says about a property that the catalog does not have. */
+const brief = (spec: PropField): Partial<WireProperty> => ({
+  kind: spec.kind,
+  ...(spec.kind === "choice" && { options: spec.options }),
+  ...(spec.signed && { signed: true }),
+  ...(spec.required && { required: true }),
+  ...(spec.slot && { slot: true }),
+});
+/** Whether elements can be the value of a property. */
+const takesElements = (spec: PropField) =>
+  spec.kind === "slot" || !!(spec.kind === "text" && spec.slot);
 
 /** The properties that tell one layer from another, the most telling first. */
 const telling = ["title", "label", "aria-label", "alt", "placeholder", "name"];
@@ -243,7 +262,7 @@ export function inspect(
     if (kind.fragment) return new Map<string, PropField>();
     if (!kind.html && !kind.local && !kind.external)
       return new Map(
-        Object.entries(components[kind.name as ComponentName].props),
+        Object.entries(fieldsOf(components[kind.name as ComponentName])),
       );
     const specs = kind.declaration
       ? declaredProps(ast, kind.declaration)
@@ -350,10 +369,11 @@ export function inspect(
         field.locked = "Duplicate attribute";
         field.line = lineOf(second.getStart(ast));
       }
-      fields.push(lock({ ...(alien && spec), ...field }, true));
+      fields.push(lock({ ...(alien && brief(spec)), ...field }, true));
     }
     const label = labelOf(content?.label, fields);
     const slot = slots.get(node);
+    const held = holders.get(node);
     const children = isPair(node) ? node.children : [];
     const container =
       (!!kind.fragment ||
@@ -365,8 +385,9 @@ export function inspect(
       !attrs.some(
         (a) => ts.isJsxSpreadAttribute(a) || attributeName(a) === "children",
       );
-    const removable = !slot && !!branchOf(node);
+    const removable = !slot && !held && !!branchOf(node);
     const placed = {
+      ...(held && { prop: held.prop }),
       ...(slot && { index: slot.index }),
       ...(removable && { removable }),
     };
@@ -402,22 +423,26 @@ export function inspect(
       ...(scope && !spread && !kind.fragment && { scope }),
       ...(repeated && { repeated }),
       ...(scope &&
-        (slot || removable || container) && {
+        (slot || held || removable || container) && {
           scoped: {
             scope,
             ...placed,
             ...(container && { container }),
-            ...(slot?.list && { list: true }),
+            ...((slot ?? held)?.list && { list: true }),
           },
         }),
       fields,
     };
-    const info = { layer, node, tag, specs, fixed, scope, slot, container };
+    const info: Info = {
+      ...{ layer, node, tag, specs, fixed, scope },
+      ...{ slot, held, container },
+    };
     infos.push(info);
     byId.set(id, info);
     byElement.set(node, info);
   }
   const slots = new Map<Element, NonNullable<Info["slot"]>>();
+  const holders = new Map<Element, NonNullable<Info["held"]>>();
   function visit(node: ts.Node, depth = 0, repeated = false) {
     if (ts.isStringLiteral(node) || ts.isTemplateLiteralToken(node))
       verbatim.push({ start: node.getStart(ast), end: node.end });
@@ -426,6 +451,11 @@ export function inspect(
         slotsOf(node).forEach((slot, index) =>
           slots.set(slot.element, { ...slot, parent: node, index }),
         );
+      if (!ts.isJsxFragment(node))
+        for (const attr of tagOf(node).attributes.properties) {
+          const held = heldBy(attr);
+          if (held) holders.set(held.element, { ...held, parent: node });
+        }
       const kind = kindOf(node);
       if (kind) add(node, kind, depth++, repeated);
     }
@@ -657,6 +687,38 @@ export function inspect(
     if (!isOpen(found, scope)) throw shared(found.layer);
     return found;
   }
+  /** What moves with an element that can leave its place, and what goes away there. */
+  function movable(id: string, scope?: LayerScope) {
+    const { slot, held, layer, tag } = open(id, scope);
+    if (!slot && !held) throw new EditError("not_child", because(layer));
+    if (!held)
+      return {
+        layer,
+        tag,
+        parent: slot!.parent as Element,
+        range: { start: slot!.start, end: slot!.end },
+        cut: removal(source, slot!),
+        braces: !isElement(slot!.node),
+        slot,
+      };
+    const owner = tagOf(held.parent as ts.JsxElement);
+    const spec = byElement.get(held.parent)?.specs.get(held.prop);
+    if (spec?.required) throw refuse("required_property");
+    const attr = owner.attributes.properties.find(
+      (a) => a.getStart(ast) === held.range.start,
+    )!;
+    return {
+      layer,
+      tag,
+      parent: held.parent,
+      range: held.value,
+      cut: attributeRemoval(owner, attr),
+      braces: false,
+      // Between tags, code needs the braces that a property has anyway.
+      code: !held.alone,
+      slot,
+    };
+  }
   /** An element that can leave its place without changing the code around it. */
   function child(id: string, scope?: LayerScope) {
     const { slot, ...found } = open(id, scope);
@@ -674,9 +736,54 @@ export function inspect(
       ? ""
       : layer.name;
   /** Whether a layer can hold a component. A fragment holds what the layer around it does. */
-  function fits(parent: Info | undefined, name: string): boolean {
-    if (parent?.layer.fragment) return fits(aroundOf(parent), name);
-    return !nestingProblem(name, [known(parent?.layer)]);
+  function fits(
+    parent: Info | undefined,
+    name: string,
+    slot?: string,
+  ): boolean {
+    if (!slot && parent?.layer.fragment) return stays(parent, name, true);
+    // What the catalog does not know can be an icon as well as anything else.
+    if (slot && !name) return true;
+    return !nestingProblem(name, [known(parent?.layer)], slot);
+  }
+  /** Whether a component can be where a layer is. `always` also where code decides that. */
+  function stays({ slot, held }: Info, name: string, always = false): boolean {
+    const parent = slot ?? held;
+    if (!parent) return !always || fits(undefined, name);
+    const around = byElement.get(parent.parent);
+    return !around && !always ? true : fits(around, name, held?.prop);
+  }
+  /** Where a property of a layer can take an element, and the change that puts it there. */
+  function opening(id: string, name: string, scope?: LayerScope) {
+    const info = open(id, scope);
+    const { tag, specs, layer } = info;
+    const spec = specs.get(name);
+    if (!tag || layer.html || !spec) throw refuse("unknown_property");
+    const [attr, second] = attributesNamed(tag, name);
+    const inside = attr && heldBy(attr);
+    if (!takesElements(spec) && !inside) throw refuse("unknown_property");
+    const spread = tag.attributes.properties.some(ts.isJsxSpreadAttribute);
+    if (spread || second) throw refuse("locked_property");
+    const value = attr && literalOf(attr);
+    const nothing =
+      !!attr &&
+      ["null", "undefined", "false"].includes(
+        expressionOf(attr)?.getText(ast) ?? "",
+      );
+    if (attr && !inside && !nothing && typeof value !== "string")
+      throw refuse("locked_property");
+    const mark = "\0";
+    const { start, end, text } = attr
+      ? {
+          start: attr.name.end,
+          end: attr.end,
+          text: `={${mark}}`,
+        }
+      : addText(source, tag, name, `${name}={${mark}}`, []);
+    const [before, after] = text.split(mark);
+    const indent = indentOf(source, start);
+    const target: Placement = { start, end, indent, before, after };
+    return { info, target, empty: !attr || nothing };
   }
   const operations = {
     set(id: string, key: string, value: AnyValue, options: Options = {}) {
@@ -793,22 +900,26 @@ export function inspect(
       name: string,
       index?: number,
       scope?: LayerScope,
+      slot?: string,
     ): Edited {
-      const info = container(id, scope);
+      const opened = slot === undefined ? undefined : opening(id, slot, scope);
+      const info = opened?.info ?? container(id, scope);
+      const targeted = () =>
+        opened?.target ?? place(source, info.node, slotsOf(info.node), index);
       const preset = (c: ProjectComponent) =>
         c.presets?.find((p) => p.id === name);
       const own = project.components.find((c) => c.id === name || preset(c));
       if (own) {
         if (own.parents && !own.parents.includes(info.layer.name))
           throw unavailable();
-        const target = place(source, info.node, slotsOf(info.node), index);
+        const target = targeted();
         const { tag, changes } = namedOwn(own, info.node);
         const code = (preset(own) ?? own).template.replaceAll("{tag}", tag);
         return put(info.node, target, code, changes);
       }
       const item = paletteItem(name);
-      if (!item || !fits(info, item.component)) throw unavailable();
-      const target = place(source, info.node, slotsOf(info.node), index);
+      if (!item || !fits(info, item.component, slot)) throw unavailable();
+      const target = targeted();
       const starter = item.starter ? readSnippet(item.starter) : undefined;
       const names = [item.component, ...(starter?.names ?? [])];
       const { tags, changes } = named(names, info.node);
@@ -839,30 +950,51 @@ export function inspect(
       to: string,
       index?: number,
       scope?: LayerScope,
+      into?: string,
     ): Edited {
-      const { layer, slot } = child(id, scope);
-      const parent = container(to, scope);
+      const moving = movable(id, scope);
+      const { layer, slot, range } = moving;
+      const opened = into === undefined ? undefined : opening(to, into, scope);
+      const parent = opened?.info ?? container(to, scope);
       const at = parent.layer.start;
-      if (at >= slot.start && at < slot.end)
+      if (at >= range.start && at < range.end)
         throw new EditError(
           "own_descendant",
           "A layer cannot be moved into itself.",
         );
       const siblings = slotsOf(parent.node);
-      const target = place(source, parent.node, siblings, index);
-      if (parent.node === slot.parent) {
+      const target =
+        opened?.target ?? place(source, parent.node, siblings, index);
+      if (opened) {
+        if (moving.parent === parent.node && layer.prop === into)
+          return unchanged(source);
+        if (!opened.empty)
+          throw new EditError(
+            "occupied_slot",
+            "Something is in this place already. Remove or replace it first.",
+          );
+        if (!fits(parent, known(layer), into)) throw unavailable();
+      } else if (slot && parent.node === slot.parent) {
         const to = index ?? siblings.length;
         if (to === slot.index || to === slot.index + 1)
           return unchanged(source);
       } else if (!fits(parent, known(layer))) throw unavailable();
-      if (!isSameScope(slot.start, at))
+      if (!isSameScope(range.start, at))
         throw new EditError(
           "different_scope",
           "This layer may use values that do not exist there. Move it in the source.",
         );
+      if (opened && moving.braces) {
+        // The braces around the code become those of the property.
+        target.before = target.before.slice(0, -1);
+        target.after = target.after.slice(1);
+      } else if (!opened && moving.code) {
+        target.before += "{";
+        target.after = "}" + target.after;
+      }
       return {
-        ...relocate(source, slot, target, verbatim),
-        touched: [slot.parent.getStart(ast), at, ...startsIn(slot)],
+        ...relocate(source, range, target, verbatim, moving.cut),
+        touched: [moving.parent.getStart(ast), at, ...startsIn(range)],
       };
     },
     wrap(
@@ -893,7 +1025,6 @@ export function inspect(
         run.splice(0, 1, ...between);
       }
       const item = paletteItem(name);
-      const around = aroundOf(info);
       if (
         !item ||
         !containers.includes(item.component) ||
@@ -903,7 +1034,7 @@ export function inspect(
             !inner || !nestingProblem(known(inner.layer), [item.component])
           );
         }) ||
-        (around && !fits(around, item.component))
+        !stays(info, item.component)
       )
         throw unavailable();
       const { tags, changes } = named([item.component], node);
@@ -960,11 +1091,7 @@ export function inspect(
           "not_child",
           "Code expects a single element here. Change it in the source.",
         );
-      const around = aroundOf(info);
-      if (
-        around &&
-        !inside(node).every(({ layer }) => fits(around, known(layer)))
-      )
+      if (!inside(node).every(({ layer }) => stays(info, known(layer))))
         throw unavailable();
       const touched = [
         ...(direct ? [slot!.parent.getStart(ast)] : []),
@@ -1024,9 +1151,8 @@ export function inspect(
         : [[], []];
       const { props } = components[next];
       const attrs = tag.attributes.properties;
-      const around = aroundOf(info);
       if (
-        (around && !fits(around, next)) ||
+        !stays(info, next) ||
         !inside(node).every((l) => !nestingProblem(known(l.layer), [next])) ||
         (!holdsText(next) &&
           children.some((n) => ts.isJsxText(n) && n.text.trim())) ||
@@ -1079,19 +1205,25 @@ export function inspect(
       text: string,
       index?: number,
       scope?: LayerScope,
+      slot?: string,
     ): Edited {
-      const info = container(id, scope);
+      const opened = slot === undefined ? undefined : opening(id, slot, scope);
+      const info = opened?.info ?? container(id, scope);
       const { node } = info;
       const snippet = readSnippet(text);
-      if (!snippet.roots.every((name) => fits(info, name))) throw unavailable();
-      const target = place(source, node, slotsOf(node), index);
+      if (!snippet.roots.every((name) => fits(info, name, slot)))
+        throw unavailable();
+      const target =
+        opened?.target ?? place(source, node, slotsOf(node), index);
+
       const { tags, changes } = named(snippet.names, node);
       const code = snippet.print(
         new Map(snippet.names.map((name, i) => [name, tags[i]])),
         target.indent,
         newlineOf(source),
       );
-      return put(node, target, code, changes);
+      const single = !opened || snippet.roots.length === 1;
+      return put(node, target, single ? code : `<>${code}</>`, changes);
     },
     duplicate(id: string, scope?: LayerScope): Edited {
       const { slot } = child(id, scope);
@@ -1109,7 +1241,14 @@ export function inspect(
       return changes.length ? applyChanges(source, changes) : unchanged(source);
     },
     remove(id: string, scope?: LayerScope): Edited {
-      const { layer, node, slot } = open(id, scope);
+      const { layer, node, slot, held } = open(id, scope);
+      if (held) {
+        const { cut, parent } = movable(id, scope);
+        return {
+          ...applyChanges(source, [cut]),
+          touched: [parent.getStart(ast)],
+        };
+      }
       const branch = slot ? undefined : branchOf(node);
       if (branch) return applyChanges(source, [{ ...branch, text: "null" }]);
       if (!slot) throw new EditError("not_child", because(layer));
@@ -1124,25 +1263,28 @@ export function inspect(
     tag: ts.JsxOpeningLikeElement,
     attr: ts.JsxAttribute,
   ): Edited {
+    return apply(node, attributeRemoval(tag, attr));
+  }
+  function attributeRemoval(
+    tag: ts.JsxOpeningLikeElement,
+    attr: ts.JsxAttributeLike,
+  ): Change {
     const attrs = tag.attributes.properties;
     const at = attrs.indexOf(attr);
     const range = { start: attr.getStart(ast), end: attr.end };
     const previous = at ? attrs[at - 1].end : tag.attributes.pos;
     // A comment in front of the property stays where it is.
     const commented = source.slice(previous, range.start).trim();
-    return apply(
-      node,
-      commented
-        ? removal(source, range)
-        : { start: previous, end: range.end, text: "" },
-    );
+    return commented
+      ? removal(source, range)
+      : { start: previous, end: range.end, text: "" };
   }
   return {
     source,
     /** What the engines send. */
     wire,
     /** The same with everything the catalog and the source say about it. */
-    model: expand(wire, source, { lockParts: false }),
+    model: expand(wire, source, { lockParts: false, project }),
     preview,
     broken,
     tidy,

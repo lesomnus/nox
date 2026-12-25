@@ -241,12 +241,16 @@ export function copy(
   };
 }
 
-/** Move an element to a place outside itself, following the indentation there. */
+/**
+ * Move an element to a place outside itself, following the indentation there. `cut` is what
+ * goes away at the old place.
+ */
 export function relocate(
   source: string,
   range: Range,
   target: Placement,
   verbatim: readonly Range[],
+  cut: Change = removal(source, range),
 ): Edited {
   const inner = applyChanges(
     source,
@@ -254,7 +258,6 @@ export function relocate(
   );
   const grown = inner.source.length - source.length;
   const text = inner.source.slice(range.start, range.end + grown);
-  const cut = removal(source, range);
   const edited = applyChanges(source, [cut, insertion(target, text)]);
   const start =
     target.start +

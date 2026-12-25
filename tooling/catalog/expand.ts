@@ -1,6 +1,7 @@
 import type { PropField } from "./fields";
 import { htmlInfo } from "./html";
-import { infoOf } from "./index";
+import { fieldsOf, infoOf } from "./index";
+import type { Project } from "./project";
 import type {
   Layer,
   Model,
@@ -15,7 +16,10 @@ export function expand(
   model: WireModel,
   source: string,
   // An editor that shows `parts` can turn this off.
-  { lockParts = true }: { lockParts?: boolean } = {},
+  {
+    lockParts = true,
+    project,
+  }: { lockParts?: boolean; project?: Project } = {},
 ): Model {
   const property = (
     field: WireProperty | undefined,
@@ -33,8 +37,16 @@ export function expand(
     return full;
   };
   const layers = model.layers.map((layer): Layer => {
-    const props = (layer.html ? htmlInfo : infoOf)(layer.name)?.props;
+    const info = infoOf(layer.name);
+    const props = layer.html
+      ? htmlInfo(layer.name)?.props
+      : info && fieldsOf(info);
     const known = layer.local || layer.external || layer.fragment ? {} : props;
+    const own =
+      layer.project && project?.components.find((c) => c.id === layer.project);
+    const described = own
+      ? new Map(own.fields.map((f) => [f.name, f]))
+      : undefined;
     const present = new Map(layer.fields.map((f) => [f.name, f]));
     return {
       ...layer,
@@ -42,7 +54,7 @@ export function expand(
       fields: [
         ...layer.fields
           .filter((f) => !known || !Object.hasOwn(known, f.name))
-          .map((f) => property(f, undefined, f.name, layer)),
+          .map((f) => property(f, described?.get(f.name), f.name, layer)),
         ...Object.entries(known ?? {}).map(([name, spec]) =>
           property(present.get(name), spec, name, layer),
         ),

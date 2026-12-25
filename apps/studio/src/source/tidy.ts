@@ -16,6 +16,7 @@ import {
   type Range,
 } from "./layout";
 import { isCondition } from "./placement";
+import { heldBy } from "./structure";
 import { columns } from "./text";
 
 // Lays out elements the way Prettier does, as far as an edit can change them. Code it does not know stays as it is.
@@ -205,7 +206,24 @@ export function tidier(
     };
   }
 
-  function attribute(attr: ts.JsxAttributeLike): Printed {
+  function attribute(attr: ts.JsxAttributeLike, visits: Visits): Printed {
+    const held = heldBy(attr);
+    if (held?.alone || held?.condition) {
+      const { element: node } = held;
+      const name = source.slice(held.range.start, held.value.start);
+      const print = (indent: string, used: number) =>
+        (held.alone ? element(node, indent, used, 0, visits) : undefined) ??
+        moved(held.value, indent);
+      const flat = print("", 0);
+      return {
+        flat: hasBreak(flat) ? undefined : `${name.trimEnd()}${flat}}`,
+        broken(indent) {
+          const inner = indent + stepOf(indent);
+          const text = print(inner, columns(inner));
+          return `${name.trimEnd()}${newline}${inner}${text}${newline}${indent}}`;
+        },
+      };
+    }
     const init = ts.isJsxAttribute(attr) ? attr.initializer : undefined;
     const expr = init && ts.isJsxExpression(init) ? init.expression : undefined;
     if (
@@ -226,7 +244,13 @@ export function tidier(
   }
 
   /** The opening tag, or nothing if it has comments. `after` are the columns that follow. */
-  function opening(node: Element, indent: string, used: number, after: number) {
+  function opening(
+    node: Element,
+    indent: string,
+    used: number,
+    after: number,
+    visits: Visits,
+  ) {
     if (ts.isJsxFragment(node)) return node.openingFragment.getText(ast);
     const tag = ts.isJsxElement(node) ? node.openingElement : node;
     const attrs = tag.attributes.properties;
@@ -240,7 +264,7 @@ export function tidier(
     }
     if (!isBlank(source.slice(end, tag.end - close.length))) return;
     if (!attrs.length) return name + (close === ">" ? ">" : " />");
-    const parts = attrs.map(attribute);
+    const parts = attrs.map((a) => attribute(a, visits));
     const flats = parts.flatMap((p) => p.flat ?? []);
     const flat = `${[name, ...flats].join(" ")}${close === ">" ? ">" : " />"}`;
     const [first] = attrs;
@@ -275,16 +299,16 @@ export function tidier(
     visits: Visits,
   ): string | undefined {
     if (!visits(node)) return moved(range(node), indent);
-    if (!isPair(node)) return opening(node, indent, used, after);
+    if (!isPair(node)) return opening(node, indent, used, after, visits);
     const content = contentOf(node);
     const close = closingOf(node).getText(ast);
     if (hasBreak(close)) return;
     if (content.kind === "nothing") {
-      const open = opening(node, indent, used, columns(close) + after);
+      const open = opening(node, indent, used, columns(close) + after, visits);
       return open && open + close;
     }
     const inner = indent + stepOf(indent);
-    const open = opening(node, indent, used, 0);
+    const open = opening(node, indent, used, 0, visits);
     if (open === undefined) return;
     const attrs = ts.isJsxElement(node)
       ? node.openingElement.attributes.properties.length
@@ -456,6 +480,9 @@ export function tidier(
       const inner = indentOf(source, own.start);
       return at(own, element(node, inner, columns(inner), 0, visits));
     }
+    // The braces of a property get lines of their own first.
+    const value = isBody ? undefined : valueOf(node);
+    if (value && !startsLine(source, value.start)) return;
     const flat = always
       ? undefined
       : element(node, indent, columns(before), columns(after), visits);
@@ -465,6 +492,26 @@ export function tidier(
     return at(region, text && `(${newline}${inner}${text}${newline}${indent})`);
   }
 
+  /** The value of a property that shows an element under a condition. */
+  function valueOf(node: Element) {
+    let outer: ts.Node = node;
+    while (
+      outer.parent &&
+      !ts.isJsxExpression(outer.parent) &&
+      !isElement(outer.parent)
+    )
+      outer = outer.parent;
+    const attr = outer.parent?.parent;
+    const held = attr && ts.isJsxAttribute(attr) ? heldBy(attr) : undefined;
+    return held?.condition && held.element === node ? held.value : undefined;
+  }
+  /** The element that has another one as the whole value of a property. */
+  function ownerOf(node: Element): Element | undefined {
+    const attr = node.parent.parent;
+    if (!attr || !ts.isJsxAttribute(attr) || !heldBy(attr)?.alone) return;
+    const tag = attr.parent.parent;
+    return ts.isJsxSelfClosingElement(tag) ? tag : (tag.parent as Element);
+  }
   const elements = new Map<number, Element>();
   (function visit(node: ts.Node) {
     if (isElement(node)) elements.set(node.getStart(ast), node);
@@ -476,8 +523,12 @@ export function tidier(
   const isLong = (at: number) => columns(lineOf(at)) > width;
   /** Whether Prettier would leave an element as it is, apart from what is inside of it. */
   function isTidy(at: number) {
-    const node = elements.get(at);
-    const laid = node && lay(node, (n) => n === node);
+    let node = elements.get(at);
+    const chain = [node];
+    // The tag lays out the value of a property.
+    for (let owner = node && ownerOf(node); owner; owner = ownerOf(owner))
+      chain.push((node = owner));
+    const laid = node && lay(node, (n) => chain.includes(n));
     return !!laid && laid.text === source.slice(laid.start, laid.end);
   }
 
@@ -485,8 +536,14 @@ export function tidier(
   function around(at: number) {
     const found: number[] = [];
     const line = at - beforeOnLine(source, at).length;
-    for (let p = elements.get(at)?.parent; p; p = p.parent)
-      if (isElement(p) && p.getStart(ast) >= line) found.push(p.getStart(ast));
+    // How a property breaks depends on the tag that has it.
+    let held = false;
+    for (let p = elements.get(at)?.parent; p; p = p.parent) {
+      if (isElement(p) && (held || p.getStart(ast) >= line))
+        found.push(p.getStart(ast));
+      if (isElement(p)) held = false;
+      if (ts.isJsxAttribute(p)) held = true;
+    }
     return found;
   }
 
@@ -526,8 +583,10 @@ export function tidier(
         return start - beforeOnLine(source, start).length === line;
       };
       // The outermost element on the line that can be laid out.
-      for (const start of [...around(at).reverse(), at])
-        if (add(elements.get(start)!, starts)) break;
+      for (const start of [...around(at).reverse(), at]) {
+        const outer = elements.get(start)!;
+        if (starts(outer) && add(outer, starts)) break;
+      }
     }
     return changes;
   }
