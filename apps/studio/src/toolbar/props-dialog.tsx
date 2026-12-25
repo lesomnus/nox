@@ -3,7 +3,6 @@ import {
   Button,
   Dialog,
   DialogBody,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -68,13 +67,13 @@ export function PropsDialog() {
     >
       <DialogHeader>
         <DialogTitle>Preview props</DialogTitle>
-        <DialogDescription>
+      </DialogHeader>
+      <DialogBody>
+        <p>
           What the canvas passes to {nameOf(file)}, as JSON. It stays on this
           machine and never gets into the file. Functions and other values that
           JSON does not have belong in the setup module.
-        </DialogDescription>
-      </DialogHeader>
-      <DialogBody>
+        </p>
         {wanted.length > 0 && (
           <ul aria-label="Properties of the screen">
             {wanted.map(({ name, type, optional }) => (

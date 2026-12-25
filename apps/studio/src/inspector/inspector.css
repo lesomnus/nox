@@ -599,6 +599,9 @@
   gap: 6px;
   margin-top: 7px;
 }
+.shared-actions button {
+  white-space: nowrap;
+}
 .shared-dialog p {
   margin: 0;
   font-size: 13px;
@@ -628,7 +631,7 @@
   gap: 4px;
   padding: 3px;
   border-radius: 6px;
-  background: var(--ui-shade-108);
+  background: var(--ui-shade-16);
 }
 .classes ul {
   display: contents;
@@ -638,7 +641,7 @@
   align-items: center;
   max-width: 100%;
   border-radius: 4px;
-  background: var(--ui-shade-120);
+  background: var(--ui-shade-44);
 }
 .classes code {
   overflow: hidden;
@@ -661,7 +664,7 @@
 .classes button:hover {
   color: inherit;
 }
-.classes input {
+.inspector .classes input[type="text"] {
   flex: 1;
   min-width: 72px;
   height: 20px;
@@ -673,5 +676,5 @@
   font: 11px/20px var(--ui-font-mono);
 }
 .classes:focus-within {
-  outline: 1px solid var(--ui-focus-ring, var(--ui-accent));
+  outline: 1px solid var(--studio-accent);
 }
