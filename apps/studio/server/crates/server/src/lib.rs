@@ -9,4 +9,5 @@ pub mod http;
 pub mod protocol;
 mod sessions;
 pub mod studio;
+mod watch;
 pub mod workspace;

@@ -1,15 +1,15 @@
 //! File primitives. A trait so that tests can fail a chosen write.
 
-use std::fs::{self, File};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub trait Disk: Send + Sync {
     fn read(&self, path: &Path) -> io::Result<Vec<u8>>;
 
-    /// Writes durable content next to `target` with the target's permissions, without touching
-    /// the target. The result is on the same file system, so `publish` is a plain rename.
-    fn stage(&self, target: &Path, bytes: &[u8]) -> io::Result<PathBuf>;
+    /// Writes durable content to `staged`, a new file next to `target` that gets the target's
+    /// permissions. The target is not touched.
+    fn stage(&self, target: &Path, staged: &Path, bytes: &[u8]) -> io::Result<()>;
 
     /// Atomically replaces `target` with a staged file.
     fn publish(&self, staged: &Path, target: &Path) -> io::Result<()>;
@@ -36,17 +36,16 @@ impl Disk for RealDisk {
         fs::read(path)
     }
 
-    fn stage(&self, target: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
+    fn stage(&self, target: &Path, staged: &Path, bytes: &[u8]) -> io::Result<()> {
         let permissions = fs::metadata(target)?.permissions();
-        let mut file = tempfile::Builder::new()
-            .prefix(".nox-")
-            .suffix(".tmp")
-            .tempfile_in(directory(target)?)?;
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let mut file = options.open(staged)?;
         file.write_all(bytes)?;
-        file.as_file().set_permissions(permissions)?;
-        file.as_file().sync_all()?;
-        let (_, path) = file.keep().map_err(|e| e.error)?;
-        Ok(path)
+        file.set_permissions(permissions)?;
+        file.sync_all()
     }
 
     fn publish(&self, staged: &Path, target: &Path) -> io::Result<()> {

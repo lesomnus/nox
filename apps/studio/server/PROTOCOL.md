@@ -40,6 +40,8 @@ Requests use HTTP because each one needs exactly one answer, a retry and a statu
 
 Paths are relative to the workspace root. The server resolves aliases and symbolic links and refuses a result outside the root. It opens existing `.tsx` files only, and none in `.git`, `node_modules` or `.nox-studio`.
 
+A document is the canonical file, so every alias opens the same document. Hard links have no canonical name; the server refuses a file with more than one (`hard_linked`). It checks both again before each write, because a directory can turn into a symbolic link after a document was opened.
+
 ## Identifiers
 
 | Name        | Form and lifetime                                                                                          |
@@ -84,14 +86,14 @@ Reads (`state.read`, `document.read`) are always answered afresh.
 
 ### Operations
 
-| Operation       | Parameters                           | Result                                                                  |
-| --------------- | ------------------------------------ | ----------------------------------------------------------------------- |
-| `session.open`  | `kind`: `human` or `ai`, `label`     | `session`, `key`, `sessionTtlMs`                                        |
-| `session.close` | —                                    | —                                                                       |
-| `state.read`    | —                                    | The state of a snapshot                                                 |
-| `document.open` | `path`                               | `document`: `id`, `path`, `revision`, `source` and the engine's `model` |
-| `document.read` | `document`                           | The same, after checking the disk                                       |
-| `document.save` | `document`, `baseRevision`, `source` | `document`, `revision`. Replaces the whole text. Human sessions only.   |
+| Operation       | Parameters                           | Result                                                                             |
+| --------------- | ------------------------------------ | ---------------------------------------------------------------------------------- |
+| `session.open`  | `kind`: `human` or `ai`, `label`     | `session`, `key`, `sessionTtlMs`                                                   |
+| `session.close` | —                                    | —                                                                                  |
+| `state.read`    | —                                    | The state of a snapshot                                                            |
+| `document.open` | `path`                               | `document`: `id`, `path`, `revision`, `source`, `deleted` and the engine's `model` |
+| `document.read` | `document`                           | The same, after checking the disk                                                  |
+| `document.save` | `document`, `baseRevision`, `source` | `document`, `revision`, `changed`. Replaces the whole text. Human sessions only.   |
 
 A session stays alive while it has an event stream, and otherwise for 5 minutes after its last request.
 
@@ -116,6 +118,17 @@ The first message on a stream is a snapshot. Every later message is an event.
 | `session.closed`   | `session` (ID), `reason`: `closed` or `expired`                                                   |
 | `document.opened`  | `document`: `id`, `path`, `revision`, `source`                                                    |
 | `document.changed` | `document`, `previousRevision`, `origin`. `origin.kind` is `save` (with `session`) or `external`. |
+| `document.deleted` | `document` (ID)                                                                                   |
+
+## Files
+
+**Writing.** Requests are handled one at a time, which also serializes the writes to a document. Before writing, the server compares the disk with the revision the request names. It writes the new content to a temporary file `.nox-<random>.tmp` in the same directory, copies the permissions, flushes it, compares the disk once more, and renames it over the target. Content that equals the file is not written.
+
+**External changes.** The server watches the directories of open documents and also compares them with the disk every 2 seconds and whenever a request uses them. Only a difference in content counts, so the server's own saves and touched files cause no event. An atomic replacement by an IDE and a save in place are both reported as `document.changed` with the origin `external`. An in-place save can appear as two changes, because truncating and writing are two steps.
+
+**Deletion.** A file that disappears makes requests fail with `document_missing`. If it is still gone after 300 ms, `document.deleted` follows. If it returns later, `document.changed` announces it with the same document ID.
+
+**Limits.** App locks do not bind programs that write files directly, such as an IDE or a shell. The server detects their saves; it cannot prevent them. Between the last comparison and the rename there is a gap of microseconds in which such a save would be lost. File systems offer no portable way to close it.
 
 ## Error codes
 
@@ -129,6 +142,7 @@ The first message on a stream is a snapshot. Every later message is an event.
 | `path_outside_workspace` | 403    | The path leads outside the root                                             |
 | `invalid_request`        | 400    | Malformed JSON, unknown operation or field, or invalid value                |
 | `unsupported_file`       | 400    | Not an editable TSX file                                                    |
+| `hard_linked`            | 400    | The file has more than one hard link                                        |
 | `payload_too_large`      | 413    | The request exceeds 5 MiB or the source exceeds 2 MiB                       |
 | `document_not_found`     | 404    | The document ID was not opened in this epoch                                |
 | `document_missing`       | 404    | The file does not exist                                                     |

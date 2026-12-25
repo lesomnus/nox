@@ -108,15 +108,13 @@ async fn run(options: Options) -> Result<(), String> {
     if token_user == token_agent {
         return Err("the two run tokens must differ".into());
     }
-    let studio = Arc::new(
-        Studio::new(
-            Settings::new(options.root),
-            Arc::new(NoEngine),
-            Arc::new(RealDisk),
-            Arc::new(SystemClock::default()),
-        )
-        .map_err(text)?,
-    );
+    let studio = Studio::new(
+        Settings::new(options.root),
+        Arc::new(NoEngine),
+        Arc::new(RealDisk),
+        Arc::new(SystemClock::default()),
+    )
+    .map_err(text)?;
     let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, options.port)))
         .await
         .map_err(|e| format!("could not listen on port {}: {e}", options.port))?;

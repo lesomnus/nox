@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 
 use crate::engine_api::guarded;
 use crate::error::{Code, Failure, Outcome};
-use crate::studio::Core;
+use crate::studio::{Core, secret};
 use crate::workspace::{Location, revision};
 
 /// The largest source a document may have, in bytes.
@@ -21,6 +21,18 @@ pub struct Document {
     /// The last content seen on disk.
     pub source: String,
     pub revision: String,
+    pub presence: Presence,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Presence {
+    Present,
+    /// Not there at this time. Some programs save by removing and recreating the file, so it
+    /// only counts as deleted after a grace period.
+    Missing {
+        since: u64,
+    },
+    Deleted,
 }
 
 impl Document {
@@ -30,6 +42,7 @@ impl Document {
             "path": self.relative,
             "revision": self.revision,
             "source": self.source,
+            "deleted": self.presence == Presence::Deleted,
         })
     }
 }
@@ -85,9 +98,14 @@ impl Core {
                 path: location.path,
                 relative: location.relative,
                 source,
+                presence: Presence::Present,
             };
+            let directory = document.path.parent().map(PathBuf::from);
             self.emit("document.opened", json!({ "document": document.view() }));
             self.documents.insert(id.clone(), document);
+            if let Some(directory) = directory {
+                self.watcher.watch(directory);
+            }
         }
         self.read_document(&id)
     }
@@ -108,17 +126,74 @@ impl Core {
     }
 
     /// Compares the document with the disk and adopts whatever was saved outside the server.
+    ///
+    /// Only content decides what counts as an external change. The server's own saves and
+    /// touched files read back as the known revision, whoever caused the notification.
     pub(crate) fn sync(&mut self, id: &str) -> Outcome<()> {
         let document = self.document(id)?;
         let location = Location {
             path: document.path.clone(),
             relative: document.relative.clone(),
         };
-        let source = self.load(&location)?;
-        if source != document.source {
-            self.adopt(id, source, json!({ "kind": "external" }));
+        let presence = document.presence;
+        let loaded = self
+            .workspace
+            .verify(&location.path)
+            .and_then(|()| self.load(&location));
+        let source = match loaded {
+            Ok(source) => source,
+            Err(failure) => {
+                if failure.code == Code::DocumentMissing {
+                    self.missing(id);
+                }
+                return Err(failure);
+            }
+        };
+        let restored = presence == Presence::Deleted;
+        if let Some(document) = self.documents.get_mut(id) {
+            document.presence = Presence::Present;
+            if restored || source != document.source {
+                self.adopt(id, source, json!({ "kind": "external" }));
+            }
         }
         Ok(())
+    }
+
+    fn missing(&mut self, id: &str) {
+        let now = self.clock.now();
+        let grace = self.settings.missing_grace;
+        let Some(document) = self.documents.get_mut(id) else {
+            return;
+        };
+        match document.presence {
+            Presence::Present => document.presence = Presence::Missing { since: now },
+            Presence::Missing { since } if now.saturating_sub(since) >= grace => {
+                document.presence = Presence::Deleted;
+                self.emit("document.deleted", json!({ "document": id }));
+            }
+            Presence::Missing { .. } | Presence::Deleted => {}
+        }
+    }
+
+    /// Reads documents again after a notification from the file system.
+    pub(crate) fn refresh(&mut self) {
+        for id in self.documents.keys().cloned().collect::<Vec<_>>() {
+            // A document that cannot be read now fails again when it is used.
+            let _ = self.sync(&id);
+        }
+    }
+
+    pub(crate) fn settle_missing(&mut self) {
+        let waiting = |d: &&Document| matches!(d.presence, Presence::Missing { .. });
+        let ids: Vec<_> = self
+            .documents
+            .values()
+            .filter(waiting)
+            .map(|d| d.id.clone())
+            .collect();
+        for id in ids {
+            let _ = self.sync(&id);
+        }
     }
 
     /// Records new content and announces it.
@@ -136,34 +211,68 @@ impl Core {
         self.emit("document.changed", data);
     }
 
-    /// Checks every base revision against the disk, then writes.
-    pub(crate) fn write(&mut self, changes: Vec<Change>, origin: Value) -> Outcome<()> {
+    /// Checks every base revision against the disk, then writes. Returns whether anything
+    /// had to be written.
+    pub(crate) fn write(&mut self, changes: Vec<Change>, origin: Value) -> Outcome<bool> {
         for change in &changes {
             check_size(change.after.len())?;
             self.sync(&change.document)?;
-            let current = &self.document(&change.document)?.revision;
-            if *current != change.base_revision {
-                return Err(Failure::new(
-                    Code::RevisionConflict,
-                    "The source changed. Review the latest version before editing.",
-                )
-                .with(json!({ "document": change.document, "revision": current })));
-            }
+            self.expect(&change.document, &change.base_revision)?;
         }
+        let mut written = false;
         for change in changes {
-            let path = self.document(&change.document)?.path.clone();
-            let staged = self
+            let document = self.document(&change.document)?;
+            if document.source == change.after {
+                continue;
+            }
+            let (path, before) = (document.path.clone(), document.source.clone());
+            let staged = path.with_file_name(staged_name()?);
+            let result = self
                 .disk
-                .stage(&path, change.after.as_bytes())
-                .map_err(|e| Failure::io("prepare the file", &e))?;
-            if let Err(e) = self.disk.publish(&staged, &path) {
+                .stage(&path, &staged, change.after.as_bytes())
+                .map_err(|e| Failure::io("prepare the file", &e))
+                .and_then(|()| {
+                    // The last moment to notice an external save.
+                    let current = self.disk.read(&path);
+                    if !current.is_ok_and(|bytes| bytes == before.as_bytes()) {
+                        return Err(conflict(&change.document, &change.base_revision));
+                    }
+                    self.disk
+                        .publish(&staged, &path)
+                        .map_err(|e| Failure::io("replace the file", &e))
+                });
+            if let Err(failure) = result {
                 let _ = self.disk.discard(&staged);
-                return Err(Failure::io("replace the file", &e));
+                self.sync(&change.document)?;
+                self.expect(&change.document, &change.base_revision)?;
+                return Err(failure);
             }
             self.adopt(&change.document, change.after, origin.clone());
+            written = true;
+        }
+        Ok(written)
+    }
+
+    pub(crate) fn expect(&self, id: &str, base: &str) -> Outcome<()> {
+        let current = &self.document(id)?.revision;
+        if current != base {
+            return Err(conflict(id, current));
         }
         Ok(())
     }
+}
+
+fn conflict(document: &str, revision: &str) -> Failure {
+    Failure::new(
+        Code::RevisionConflict,
+        "The source changed. Review the latest version before editing.",
+    )
+    .with(json!({ "document": document, "revision": revision }))
+}
+
+fn staged_name() -> Outcome<String> {
+    let unique = secret().map_err(|e| Failure::io("name a temporary file", &e))?;
+    Ok(format!(".nox-{unique}.tmp"))
 }
 
 pub(crate) fn check_size(length: usize) -> Outcome<()> {

@@ -95,9 +95,36 @@ impl Workspace {
                 "Only TSX files can be opened.",
             ));
         }
-        Ok(Location {
+        let location = Location {
             relative: parts.join("/"),
             path,
-        })
+        };
+        self.verify(&location.path)?;
+        Ok(location)
+    }
+
+    /// Checks that an opened path still leads to that very file and to no other name.
+    ///
+    /// A directory on the way may have become a symbolic link. A second hard link would be the
+    /// same file under another document ID, and replacing the file would break the link.
+    pub fn verify(&self, path: &Path) -> Outcome<()> {
+        let same = path.canonicalize().is_ok_and(|now| now == path);
+        let metadata = path.metadata().ok().filter(|m| same && m.is_file());
+        let Some(metadata) = metadata else {
+            return Err(Failure::new(
+                Code::DocumentMissing,
+                "The file does not exist.",
+            ));
+        };
+        #[cfg(unix)]
+        if std::os::unix::fs::MetadataExt::nlink(&metadata) > 1 {
+            return Err(Failure::new(
+                Code::HardLinked,
+                "The file has more than one hard link and cannot be edited safely.",
+            ));
+        }
+        #[cfg(not(unix))]
+        let _ = metadata;
+        Ok(())
     }
 }

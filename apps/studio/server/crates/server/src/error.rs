@@ -17,6 +17,7 @@ pub enum Code {
     Forbidden,
     PathOutsideWorkspace,
     UnsupportedFile,
+    HardLinked,
     DocumentNotFound,
     DocumentMissing,
     RevisionConflict,
@@ -34,7 +35,9 @@ impl Code {
             | Code::ForbiddenOrigin
             | Code::Forbidden
             | Code::PathOutsideWorkspace => StatusCode::FORBIDDEN,
-            Code::InvalidRequest | Code::UnsupportedFile => StatusCode::BAD_REQUEST,
+            Code::InvalidRequest | Code::UnsupportedFile | Code::HardLinked => {
+                StatusCode::BAD_REQUEST
+            }
             Code::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Code::DocumentNotFound | Code::DocumentMissing => StatusCode::NOT_FOUND,
             Code::RequestIdReused | Code::RevisionConflict => StatusCode::CONFLICT,

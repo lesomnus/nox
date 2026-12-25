@@ -1,7 +1,8 @@
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use futures_util::StreamExt;
@@ -103,6 +104,60 @@ impl Engine for TextEngine {
     }
 }
 
+/// The real disk, except that the publish with the given number fails. A failure can also cut
+/// the power: nothing after it reaches the disk either.
+#[derive(Default)]
+pub struct BrokenDisk {
+    pub fail_publish: AtomicU64,
+    pub power_cut: bool,
+    published: AtomicU64,
+    off: AtomicBool,
+}
+
+impl BrokenDisk {
+    pub fn failing(publish: u64, power_cut: bool) -> Arc<Self> {
+        Arc::new(Self {
+            fail_publish: AtomicU64::new(publish),
+            power_cut,
+            ..Self::default()
+        })
+    }
+
+    fn powered(&self) -> io::Result<()> {
+        if self.off.load(Ordering::SeqCst) {
+            return Err(io::Error::other("the power is off"));
+        }
+        Ok(())
+    }
+}
+
+impl Disk for BrokenDisk {
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        self.powered()?;
+        RealDisk.read(path)
+    }
+
+    fn stage(&self, target: &Path, staged: &Path, bytes: &[u8]) -> io::Result<()> {
+        self.powered()?;
+        RealDisk.stage(target, staged, bytes)
+    }
+
+    fn publish(&self, staged: &Path, target: &Path) -> io::Result<()> {
+        self.powered()?;
+        let count = self.published.fetch_add(1, Ordering::SeqCst) + 1;
+        if count == self.fail_publish.load(Ordering::SeqCst) {
+            self.off.store(self.power_cut, Ordering::SeqCst);
+            return Err(io::Error::other("no space left"));
+        }
+        RealDisk.publish(staged, target)
+    }
+
+    fn discard(&self, staged: &Path) -> io::Result<()> {
+        self.powered()?;
+        RealDisk.discard(staged)
+    }
+}
+
 pub struct Server {
     pub dir: TempDir,
     pub clock: Arc<FakeClock>,
@@ -140,8 +195,7 @@ impl Server {
         let clock = Arc::new(FakeClock::default());
         let mut settings = Settings::new(dir.path());
         configure(&mut settings);
-        let studio =
-            Arc::new(Studio::new(settings, Arc::new(TextEngine), disk, clock.clone()).unwrap());
+        let studio = Studio::new(settings, Arc::new(TextEngine), disk, clock.clone()).unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap().to_string();
         let access = Access {

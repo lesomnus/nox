@@ -16,6 +16,7 @@ use crate::engine_api::Engine;
 use crate::error::{Code, Failure, Outcome};
 use crate::protocol::{DocumentSave, Envelope, Reply, Request, SessionKind, SessionOpen};
 use crate::sessions::{Replay, Replays, Sessions};
+use crate::watch::Watcher;
 use crate::workspace::Workspace;
 
 #[derive(Debug, Clone)]
@@ -23,6 +24,11 @@ pub struct Settings {
     pub root: PathBuf,
     /// How long a session without an event stream may stay silent.
     pub session_ttl: u64,
+    /// How long a file may be gone before it counts as deleted.
+    pub missing_grace: u64,
+    /// How often to compare open documents with the disk in case the file system lost a
+    /// notification.
+    pub poll_every: u64,
 }
 
 impl Settings {
@@ -30,6 +36,8 @@ impl Settings {
         Self {
             root: root.into(),
             session_ttl: 5 * 60_000,
+            missing_grace: 300,
+            poll_every: 2_000,
         }
     }
 }
@@ -64,6 +72,8 @@ pub(crate) struct Core {
     pub sessions: Sessions,
     pub replays: Replays,
     pub documents: Documents,
+    pub watcher: Watcher,
+    polled: u64,
 }
 
 /// 128 random bits, hex encoded.
@@ -79,9 +89,10 @@ impl Studio {
         engine: Arc<dyn Engine>,
         disk: Arc<dyn Disk>,
         clock: Arc<dyn Clock>,
-    ) -> std::io::Result<Self> {
+    ) -> std::io::Result<Arc<Self>> {
         let workspace = Workspace::new(&settings.root)?;
-        Ok(Self {
+        let (watcher, watching) = Watcher::new();
+        let studio = Arc::new(Self {
             core: Mutex::new(Core {
                 epoch: secret()?,
                 seq: 0,
@@ -93,9 +104,13 @@ impl Studio {
                 sessions: Sessions::default(),
                 replays: Replays::default(),
                 documents: Documents::new(),
+                watcher,
+                polled: 0,
                 settings,
             }),
-        })
+        });
+        watching.start(Arc::downgrade(&studio))?;
+        Ok(studio)
     }
 
     pub(crate) fn lock(&self) -> MutexGuard<'_, Core> {
@@ -104,7 +119,18 @@ impl Studio {
 
     /// Expires whatever is due. The server calls this periodically; every request also does.
     pub fn tick(&self) {
-        self.lock().expire();
+        let mut core = self.lock();
+        core.expire();
+        let now = core.clock.now();
+        if now.saturating_sub(core.polled) >= core.settings.poll_every {
+            core.polled = now;
+            core.refresh();
+        }
+    }
+
+    /// Compares every open document with the disk now.
+    pub fn refresh(&self) {
+        self.lock().refresh();
     }
 
     /// Handles one request body. Blocking: it may read and write files.
@@ -196,6 +222,7 @@ impl Core {
         for id in self.sessions.lapsed(now, self.settings.session_ttl) {
             self.end_session(&id, "expired");
         }
+        self.settle_missing();
     }
 
     fn end_session(&mut self, id: &str, reason: &str) {
@@ -365,7 +392,7 @@ impl Core {
                 "AI sessions edit through a task.",
             ));
         }
-        self.write(
+        let changed = self.write(
             vec![Change {
                 document: params.document.clone(),
                 base_revision: params.base_revision,
@@ -374,6 +401,6 @@ impl Core {
             json!({ "kind": "save", "session": actor.id }),
         )?;
         let revision = &self.document(&params.document)?.revision;
-        Ok(json!({ "document": params.document, "revision": revision }))
+        Ok(json!({ "document": params.document, "revision": revision, "changed": changed }))
     }
 }
