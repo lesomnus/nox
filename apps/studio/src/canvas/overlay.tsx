@@ -6,7 +6,7 @@ import {
   type PointerEvent,
 } from "react";
 import type { Layer } from "../../../../tooling/catalog";
-import { useMarks } from "../state/marks";
+import { useMarks, useMarksShown } from "../state/marks";
 import { colorOf, useOthers } from "../state/others";
 import { search } from "../palette/components";
 import { fits, isInline } from "../state/nesting";
@@ -663,6 +663,7 @@ function placeLine(drag: Drag | undefined): Rect | undefined {
 /** What the agent changed so far, to see where it works. */
 function Marks() {
   const marks = useMarks();
+  if (!useMarksShown()) return null;
   return [...marks].flatMap(([id, mark]) =>
     nodesOf(id).map((node, index) => (
       <Placed

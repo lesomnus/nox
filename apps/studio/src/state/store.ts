@@ -19,6 +19,7 @@ import type {
   NodeCommand,
   Session,
   Task,
+  AnyCommand,
 } from "../client";
 import { matchLayers, type Matches } from "../client/match";
 import { knownVersion, type ScreenVersion } from "../client/version";
@@ -181,7 +182,7 @@ export type StudioState = {
   panels: Record<PanelSlot, PanelState>;
   /** The assistant gets its own column next to the properties, where there is room. */
   split: boolean;
-  dialog?: "help" | "insert" | "open" | "actions" | "shared" | "props";
+  dialog?: "help" | "insert" | "open" | "new" | "actions" | "shared" | "props";
   /** What somebody has to agree to, because an edit of this layer changes more than one element. */
   asking?: { layer: string; consent: readonly Consent[]; place: boolean };
   /** Where the insert dialog adds a component, unless it follows the selection. */
@@ -876,6 +877,17 @@ export function run(
   return finish(session.apply(scoped, { at, summary }), { layers, at }, follow);
 }
 
+/** Write code that Studio made up from a choice in the interface. */
+export function runCode(
+  commands: readonly AnyCommand[],
+  summary: string,
+  at = state.model.revision,
+) {
+  const { layers } = session.modelOf(at) ?? state.model;
+  if (denied()) return Promise.resolve(false);
+  return finish(session.applyCode(commands, { at, summary }), { layers, at });
+}
+
 let unsent: () => Promise<unknown> | undefined = () => undefined;
 /** Tells about edits that were asked for and not sent yet, which undo has to wait for. */
 export const beforeUndo = (wait: typeof unsent) => void (unsent = wait);
@@ -1030,11 +1042,22 @@ export function setEach(
     const pending =
       at === state.model.revision ? pendingValues(state.edit.overlay, id) : {};
     const shown = layer && layerNow(layer);
-    const changed = Object.entries(values).filter(([name, value]) => {
+    const changed = Object.entries(values).flatMap(([name, chosen]) => {
       const field = partOf(shown, name);
+      // Choosing what applies anyway leaves nothing in the code, unless it undoes something else.
+      const usual =
+        state.below === undefined &&
+        // In a rule it overrides what the element has otherwise.
+        !splitName(name).path.length &&
+        (field?.kind === "choice" || field?.kind === "boolean") &&
+        field.default !== undefined &&
+        chosen === field.default;
+      const value = usual ? undefined : chosen;
       const given = sourceName(layer, name);
       const before = given in pending ? pending[given] : field?.value;
-      return field && !field.locked && (before !== value || field.parts);
+      return field && !field.locked && (before !== value || field.parts)
+        ? [[name, value] as const]
+        : [];
     });
     return changed.length
       ? propCommands(id, Object.fromEntries(changed), layer)

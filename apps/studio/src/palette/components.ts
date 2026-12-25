@@ -61,10 +61,14 @@ const words: Record<string, string> = {
   "nox.preset.column": "vertical vstack",
   "nox.preset.wrap": "flow tags chips",
   "nox.preset.center": "middle",
-  "nox.preset.sized-box": "fixed size square",
-  "nox.preset.expanded": "fill grow flex",
+  "nox.preset.sized-box": "SizedBox square width height",
+  "nox.preset.expanded": "Expanded grow flex stretch",
+  "nox.preset.flexible": "Flexible hug grow flex",
+  "nox.preset.title": "h1 heading page headline",
+  "nox.preset.heading": "h2 title section headline subtitle",
   "nox.preset.split": "sidebar two columns responsive",
   "nox.preset.text-field": "input textbox textfield textinput entry email",
+  "nox.preset.text-area": "textarea multiline input notes message comment",
 };
 export type Item = {
   /** What an `insert` command calls it. */

@@ -132,6 +132,7 @@ export default () => (
     await expect.poll(studio.read).not.toContain("<Grid");
     await expect(studio.layers()).toHaveCount(1);
     await page.keyboard.press("Control+v");
-    await studio.saved(before);
+    // The import went and came back with the Grid.
+    await studio.saved(before.replace("Grid, Stack", "Stack, Grid"));
   });
 });

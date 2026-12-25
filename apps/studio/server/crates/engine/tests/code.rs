@@ -575,7 +575,7 @@ fn every_design_command_can_join_a_batch() {
     .unwrap();
     let expected = "import { Stack, Text, Box } from \"@lesomnus/nox\";\n\
         export function Card() {\n  return (\n    <Stack>\n      <Text>Text</Text>\n      \
-        <Stack>\n        <Text>a</Text>\n        <Box padding={12}>\n          \
+        <Stack>\n        <Text>a</Text>\n        <Box padding=\"md\">\n          \
         <Text onClick={() => {}}>b</Text>\n        </Box>\n      </Stack>\n    </Stack>\n  );\n}\n";
     assert_eq!(edited.source, expected);
     let to: Vec<_> = edited.nodes.iter().map(|n| n.to.as_deref()).collect();

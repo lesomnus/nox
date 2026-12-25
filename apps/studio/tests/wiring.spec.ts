@@ -1,0 +1,238 @@
+import type { Page } from "@playwright/test";
+import { expect, test, type Studio } from "./studio";
+
+const screen = `import { Button, Dialog, FormField, Stack, Switch, Text } from "@lesomnus/nox";
+
+export default function Settings() {
+  return (
+    <Stack gap="md" padding="lg">
+      <Switch label="Weekly digest" checked={false} onChange={() => {}} />
+      <Button type="button">Details</Button>
+      <Dialog open={false} onClose={() => {}}>
+        <Text>All about it</Text>
+      </Dialog>
+    </Stack>
+  );
+}
+`;
+const layer = (studio: Studio, name: string) =>
+  studio.layers().filter({ hasText: name }).first();
+const section = (page: Page, name: string) =>
+  page.getByRole("region", { name, exact: true });
+const review = (page: Page) => page.getByRole("group", { name: "Code to add" });
+const apply = (page: Page) =>
+  review(page).getByRole("button", { name: "Apply" }).click();
+const pick = async (page: Page, option: string | RegExp) => {
+  await page.getByRole("combobox", { name: "On click" }).click();
+  await page.getByRole("option", { name: option }).click();
+};
+
+test.describe("controls without a state", () => {
+  test.use({ source: screen.replace("Dialog, FormField,", "Dialog,") });
+
+  test("get one after a look at the code, and work in Preview", async ({
+    studio,
+    page,
+  }) => {
+    const before = studio.read();
+    await layer(studio, "Switch").click();
+    await section(page, "State").getByRole("button").click();
+    await expect(review(page)).toContainText(
+      "const [weeklyDigest, setWeeklyDigest] = useState(false);",
+    );
+    expect(studio.read()).toBe(before);
+    await apply(page);
+    const saved = before
+      .replace('nox";\n', 'nox";\nimport { useState } from "react";\n')
+      .replace(
+        "Settings() {\n",
+        "Settings() {\n  const [weeklyDigest, setWeeklyDigest] = useState(false);\n",
+      )
+      .replace(
+        "checked={false} onChange={() => {}}",
+        "checked={weeklyDigest} onChange={setWeeklyDigest}",
+      );
+    await studio.saved(saved);
+    await expect(section(page, "State")).toHaveCount(0);
+    await page.keyboard.press("Control+z");
+    await studio.saved(before);
+    await page.keyboard.press("Control+Shift+z");
+    await studio.saved(saved);
+
+    await page.keyboard.press("p");
+    const control = studio.screen().getByRole("switch");
+    await expect(control).not.toBeChecked();
+    await control.click();
+    await expect(control).toBeChecked();
+  });
+
+  test("a button opens a dialog, and that is one step", async ({
+    studio,
+    page,
+  }) => {
+    const before = studio.read();
+    await layer(studio, "Details").click();
+    await pick(page, /^Open Dialog/);
+    await expect(review(page)).toContainText("setDialogOpen(true)");
+    await apply(page);
+    await expect
+      .poll(studio.read)
+      .toContain("onClick={() => setDialogOpen(true)}");
+    expect(studio.read()).toContain(
+      "<Dialog open={dialogOpen} onClose={() => setDialogOpen(false)}>",
+    );
+    await expect(
+      page.getByRole("combobox", { name: "On click" }),
+    ).toContainText("Open Dialog");
+    const after = studio.read();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await studio.saved(before);
+    await page.getByRole("button", { name: "Redo" }).click();
+    await studio.saved(after);
+    await page.keyboard.press("p");
+    await studio.screen().getByRole("button", { name: "Details" }).click();
+    await expect(studio.screen().getByRole("dialog")).toContainText(
+      "All about it",
+    );
+  });
+
+  test("a button toggles a control, goes to a page and stops again", async ({
+    studio,
+    page,
+  }) => {
+    await layer(studio, "Details").click();
+    await pick(page, /^Toggle Switch/);
+    await apply(page);
+    await expect
+      .poll(studio.read)
+      .toContain("onClick={() => setWeeklyDigest((value) => !value)}");
+
+    await pick(page, "Go to a page…");
+    const address = page.getByRole("textbox", { name: "Address" });
+    await address.fill("javascript:alert(1)");
+    await address.press("Enter");
+    await expect(section(page, "Interaction").getByRole("alert")).toBeVisible();
+    await address.fill("/orders");
+    await address.press("Enter");
+    await apply(page);
+    await expect
+      .poll(studio.read)
+      .toContain('onClick={() => window.location.assign("/orders")}');
+
+    await pick(page, "Nothing");
+    await apply(page);
+    await expect.poll(studio.read).toContain('<Button type="button">Details');
+  });
+
+  test("Issues lists them with a fix", async ({ studio, page }) => {
+    await page.getByRole("button", { name: "2 Issues" }).click();
+    const fixes = page.getByRole("button", { name: /^Add state: / });
+    await expect(fixes).toHaveCount(2);
+    await fixes.first().click();
+    await apply(page);
+    await expect.poll(studio.read).toContain("checked={weeklyDigest}");
+    await expect(fixes).toHaveCount(1);
+  });
+});
+
+test.describe("controls in a list", () => {
+  test.use({
+    source: `import { Stack, Switch } from "@lesomnus/nox";
+
+export default function List() {
+  return (
+    <Stack>
+      {["a", "b"].map((name) => (
+        <Switch key={name} label={name} checked={false} onChange={() => {}} />
+      ))}
+    </Stack>
+  );
+}
+`,
+  });
+  test("say why one state would not do", async ({ studio, page }) => {
+    const before = studio.read();
+    await layer(studio, "Switch").click();
+    await section(page, "State").getByRole("button").click();
+    await apply(page);
+    await expect(page.getByText(/This is repeated/).first()).toBeVisible();
+    expect(studio.read()).toBe(before);
+  });
+});
+
+test.describe("other issues", () => {
+  test.use({
+    source: `import { Box, FormField, Stack, Text } from "@lesomnus/nox";
+
+export default function Page() {
+  return (
+    <Stack>
+      <Text variant="title">Orders</Text>
+      <FormField label="Email">
+        <input aria-label="Label" />
+      </FormField>
+    </Stack>
+  );
+}
+`,
+  });
+  test("are fixed with one click each", async ({ studio, page }) => {
+    await expect(studio.screen().getByLabel("Email")).toHaveCount(0);
+    await page.getByRole("button", { name: "3 Issues" }).click();
+    await page.getByRole("button", { name: /^Use the label/ }).click();
+    await expect.poll(studio.read).toContain("<input />");
+    await expect(studio.screen().getByLabel("Email")).toBeVisible();
+    await page.getByRole("button", { name: /^Make it the h1/ }).click();
+    await expect.poll(studio.read).toContain('variant="title" as="h1"');
+    await page.getByRole("button", { name: /^Remove unused import/ }).click();
+    await expect
+      .poll(studio.read)
+      .toContain('import { FormField, Stack, Text } from "@lesomnus/nox";');
+    await expect(page.getByText("No issues.")).toBeVisible();
+  });
+});
+
+test.describe("fields side by side", () => {
+  test.use({
+    source: `import { Stack } from "@lesomnus/nox";
+
+export default function Page() {
+  return <Stack direction="row" gap="sm" width={400}></Stack>;
+}
+`,
+  });
+  test("have a label of their own and can share the space", async ({
+    studio,
+    page,
+  }) => {
+    for (const name of ["Text field", "Text area"]) {
+      await studio.selectLayer(0);
+      await page.keyboard.press("/");
+      const find = page.getByRole("combobox", { name: "Find a component" });
+      await find.fill(name === "Text area" ? "textarea" : name);
+      await expect(page.getByRole("option").first()).toHaveAccessibleName(name);
+      await find.press("Enter");
+      await expect
+        .poll(studio.read)
+        .toContain(
+          name === "Text area" ? "<textarea rows={3} />" : "<input />",
+        );
+      await page
+        .getByRole("radiogroup", { name: "width sizing" })
+        .getByRole("radio", { name: "Fill" })
+        .check({ force: true });
+      await expect
+        .poll(() => studio.read().match(/width="fill"/g)?.length)
+        .toBe(name === "Text area" ? 2 : 1);
+    }
+    expect(studio.read()).not.toContain("aria-label");
+    const fields = studio.screen().getByLabel("Label");
+    await expect(fields).toHaveCount(2);
+    const [one, two] = [
+      (await fields.first().boundingBox())!,
+      (await fields.last().boundingBox())!,
+    ];
+    expect(one.y).toBeCloseTo(two.y, 0);
+    expect(one.width).toBeCloseTo(two.width, 0);
+  });
+});

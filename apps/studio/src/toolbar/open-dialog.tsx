@@ -54,7 +54,21 @@ export function OpenDialog() {
   }
 
   const { files = [], truncated = false } = listing ?? {};
-  function find(query: string): Finding[] {
+  const create: Finding = {
+    key: "\0new",
+    label: "New screen…",
+    icon: <Glyph name="add" size={14} />,
+    detail: "Start from a template",
+    run: () => setState({ dialog: "new" }),
+  };
+  const find = (query: string): Finding[] => {
+    const found = findFiles(query);
+    // Last, so that Enter opens what somebody looked for.
+    return query.trim() && !/new|screen|create/i.test(query)
+      ? found
+      : [...found, { ...create, group: "Create" }];
+  };
+  function findFiles(query: string): Finding[] {
     const typed = query.trim();
     const item = (f: Candidate, group?: string): Finding => ({
       key: f.path,

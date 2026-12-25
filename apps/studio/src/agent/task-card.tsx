@@ -133,6 +133,7 @@ export function TaskCard({
         version={task.step}
         show={show}
         read={() => textsOf(task)}
+        drawn={task.execution !== "pending" && task.execution !== "denied"}
       />
       {review && !isMine(task) && <Elsewhere />}
     </Card>

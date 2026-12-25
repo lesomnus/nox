@@ -90,7 +90,8 @@ test("deleting a row says that it deletes the list", async ({
   await agree(page, /Change all/);
   const start = source.indexOf("      {people.map");
   const end = source.indexOf("      {open &&");
-  await studio.saved(source.slice(0, start) + source.slice(end));
+  const left = source.slice(0, start) + source.slice(end);
+  await studio.saved(left.replace("{ Button, ", "{ "));
   await page.keyboard.press("Control+z");
   await studio.saved(source);
 });

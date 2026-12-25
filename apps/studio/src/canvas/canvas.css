@@ -73,6 +73,71 @@
 .viewport[data-passing] .overlay * {
   pointer-events: none;
 }
+.empty-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.empty-screen > div {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  box-sizing: border-box;
+  width: min(320px, calc(100% - 32px));
+  padding: 20px;
+  border: 1px solid var(--studio-line-strong);
+  border-radius: 12px;
+  background: var(--studio-panel);
+  font-size: 12px;
+  line-height: 17px;
+  text-align: center;
+  cursor: default;
+  pointer-events: auto;
+}
+.empty-screen strong {
+  font-size: 14px;
+}
+.empty-screen p {
+  margin: 0;
+  color: var(--ui-muted);
+  text-wrap: balance;
+}
+.empty-screen [role="group"] {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+.empty-screen [role="group"] button,
+.empty-screen-more {
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.empty-screen [role="group"] button {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  padding: 10px 4px;
+  border: 1px solid var(--studio-line-strong);
+  border-radius: 8px;
+}
+.empty-screen [role="group"] button:hover {
+  background: var(--ui-shade-40);
+}
+.empty-screen .empty-screen-more {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--ui-muted);
+}
+.empty-screen-more:hover {
+  background: var(--ui-shade-40);
+}
 .problem-notice,
 .away-notice {
   position: absolute;
@@ -198,7 +263,21 @@
   border-radius: 2px;
   outline: 1.5px solid var(--studio-agent);
   outline-offset: 1px;
-  background: color-mix(in srgb, var(--studio-agent) 9%, transparent);
+}
+/* A badge on the corner, which leaves the colors of the design as they are. */
+.agent-mark::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--studio-agent);
+  box-shadow: 0 0 0 1.5px var(--studio-frame);
+}
+.agent-mark[data-mark="added"]::after {
+  border-radius: 2px;
 }
 .twin,
 .selection[data-locked="true"] {

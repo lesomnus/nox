@@ -15,6 +15,9 @@ pub trait Disk: Send + Sync {
     fn publish(&self, staged: &Path, target: &Path) -> io::Result<()>;
 
     fn discard(&self, staged: &Path) -> io::Result<()>;
+
+    /// Writes a file that must not exist yet.
+    fn create(&self, target: &Path, bytes: &[u8]) -> io::Result<()>;
 }
 
 pub struct RealDisk;
@@ -60,5 +63,19 @@ impl Disk for RealDisk {
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
             other => other,
         }
+    }
+
+    fn create(&self, target: &Path, bytes: &[u8]) -> io::Result<()> {
+        // Never follows a link and never replaces anything, even one made a moment ago.
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(target)?;
+        if let Err(error) = file.write_all(bytes).and_then(|()| file.sync_all()) {
+            let _ = fs::remove_file(target);
+            return Err(error);
+        }
+        let _ = directory(target).and_then(sync_directory);
+        Ok(())
     }
 }

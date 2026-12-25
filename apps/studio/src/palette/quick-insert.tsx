@@ -8,7 +8,7 @@ import {
   useStudio,
 } from "../state/store";
 import { pathTo } from "../state/tree";
-import { fits, homeless } from "../state/nesting";
+import { fits, fitsRoot, homeless } from "../state/nesting";
 import { insertShown } from "../state/overlays";
 import { search } from "./components";
 import { Finder } from "./finder";
@@ -36,7 +36,9 @@ export function QuickInsert() {
         search(query)
           .map((item) => ({
             ...item,
-            fits: around.some((l) => fits(layers, l, item.name)),
+            fits:
+              fitsRoot(layers, item.name) ||
+              around.some((l) => fits(layers, l, item.name)),
           }))
           // Somebody who looks for one by name should learn why it cannot be here.
           .filter((item) => item.fits || query.trim())

@@ -20,6 +20,8 @@ export type ClientOptions = {
   label: string;
   kind?: SessionKind;
   store?: KeyStore;
+  /** Lets the server end the session when it has no task and sends nothing for this long. */
+  idleMs?: number;
   fetch?: typeof fetch;
 };
 
@@ -203,8 +205,12 @@ export class StudioClient {
         this.key = null;
       }
     }
-    const { kind = "human", label, store } = this.options;
-    const { session, key } = await this.call("session.open", { kind, label });
+    const { kind = "human", label, store, idleMs } = this.options;
+    const { session, key } = await this.call("session.open", {
+      kind,
+      label,
+      ...(idleMs && { idleMs }),
+    });
     this.session = session.id;
     this.key = key;
     store?.save(`${session.id} ${key}`);

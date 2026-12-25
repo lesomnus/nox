@@ -32,10 +32,26 @@ const misplaced = (page: Page) =>
     return found;
   });
 
+/** Notes how wide the canvas is in every frame that is drawn. Returns the least so far. */
+async function watchCanvas(page: Page) {
+  const least = await page.evaluateHandle(() => {
+    const seen = { width: Infinity };
+    const look = () => {
+      const canvas = document.querySelector(".canvas-area")!;
+      seen.width = Math.min(seen.width, canvas.getBoundingClientRect().width);
+      requestAnimationFrame(look);
+    };
+    look();
+    return seen;
+  });
+  return () => least.evaluate(({ width }) => width);
+}
+
 test("everything stays reachable from 800 pixels on", async ({
   studio,
   page,
 }) => {
+  const least = await watchCanvas(page);
   await page.getByRole("button", { name: "Assistant" }).click();
   await expect(page.getByRole("textbox", { name: "Request" })).toBeVisible();
   for (const [width, height] of [
@@ -51,13 +67,14 @@ test("everything stays reachable from 800 pixels on", async ({
     [940, 600],
     [800, 560],
   ]) {
-    await page.setViewportSize({ width, height });
+    await studio.resize(width, height);
     expect(await misplaced(page), `${width} × ${height}`).toEqual([]);
     const canvas = page.getByRole("region", { name: "Canvas" });
     const box = (await canvas.boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(319);
     expect(box.height).toBeGreaterThanOrEqual(300);
   }
+  expect(await least()).toBeGreaterThanOrEqual(319);
   // What left the toolbar is in a menu.
   await page.getByRole("button", { name: "More tools" }).click();
   await page.getByRole("menuitemcheckbox", { name: "320 px" }).click();

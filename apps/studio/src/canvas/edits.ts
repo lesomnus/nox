@@ -1,7 +1,7 @@
 import type { Layer, NodeCommand } from "../../../../tooling/catalog";
 import { copyCommands, moveCommands } from "../state/arrange";
 import { shift } from "../state/shift";
-import { fits, homeless, refusal } from "../state/nesting";
+import { fits, fitsRoot, homeless, refusal, ROOT } from "../state/nesting";
 import {
   areLoose,
   cancelling,
@@ -719,7 +719,7 @@ export function startDraw(press: Press, name: Tool) {
       const [width, height] = moved
         ? [size(rect.width), size(rect.height)]
         : [100, 100];
-      const own = name === "Stack" ? "gap={8}" : `background="${drawn}"`;
+      const own = name === "Stack" ? 'gap="sm"' : `background="${drawn}"`;
       const source = `<${name} width={${width}} height={${height}} ${own} />`;
       const { parent, index } = place;
       void run(
@@ -923,6 +923,7 @@ export function locateInsert(
   | { parent?: undefined; refused: string; reason: string }
   | undefined {
   const { layers } = getState().model;
+  if (fitsRoot(layers, name)) return { parent: ROOT };
   let refusedBy: { refused: string; reason: string } | undefined;
   for (const node of hitPath(press).reverse()) {
     const layer = layers.find((l) => l.id === node.id);
@@ -945,6 +946,7 @@ export function insertTarget(name = "Text") {
 }
 /** Insert next to the selection. */
 export function insertAtSelection(name: string) {
+  if (fitsRoot(getState().model.layers, name)) return insertShown(ROOT, name);
   const target = insertTarget(name);
   if (!target) {
     const { layers, selected } = { ...getState(), ...getState().model };
