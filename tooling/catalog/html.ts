@@ -112,6 +112,8 @@ export type HtmlInfo = {
   interactive?: boolean;
   /** It has nothing to edit. */
   still?: boolean;
+  /** JSX that an `insert` of the tag writes. Without it, the tag cannot be inserted. */
+  template?: string;
   props: Readonly<Record<string, PropField>>;
 };
 type Category = "flow" | "phrasing";
@@ -140,6 +142,43 @@ const field = {
 const cell = { colSpan: count, rowSpan: count };
 const all = (names: string, tag: Tag) =>
   names.split(" ").map((name) => [name, tag] as const);
+
+const cells = (tag: string, texts: readonly string[]) =>
+  `<tr>${texts.map((text) => `<${tag}>${text}</${tag}>`).join("")}</tr>`;
+/** What a new element holds, where an empty one would show nothing. Never code. */
+const templates: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(
+    "div section article aside header footer main nav thead tbody tfoot tr br hr"
+      .split(" ")
+      .map((name) => [name, `<${name} />`]),
+  ),
+  ...Object.fromEntries(
+    ["h1", "h2", "h3", "h4", "h5", "h6"].map((name) => [
+      name,
+      `<${name}>Heading</${name}>`,
+    ]),
+  ),
+  p: "<p>Text</p>",
+  span: "<span>Text</span>",
+  a: '<a href="#">Link</a>',
+  ul: "<ul><li>One</li><li>Two</li><li>Three</li></ul>",
+  ol: "<ol><li>One</li><li>Two</li><li>Three</li></ol>",
+  li: "<li>Item</li>",
+  img: '<img alt="" width={96} height={96} />',
+  button: '<button type="button">Button</button>',
+  input: '<input aria-label="Label" />',
+  label: "<label>Label</label>",
+  table: `<table><thead>${cells("th", ["Name", "Owner", "Status"])}</thead><tbody>${[
+    ["Atlas", "Lin Park", "Active"],
+    ["Beacon", "Noor Aziz", "Active"],
+    ["Cinder", "Sam Rivera", "Archived"],
+  ]
+    .map((texts) => cells("td", texts))
+    .join("")}</tbody></table>`,
+  caption: "<caption>Records</caption>",
+  th: "<th>Name</th>",
+  td: "<td>Value</td>",
+};
 
 /** The elements of HTML that a designer arranges. Others stay part of the code around them. */
 export const tags: Readonly<Record<string, Tag>> = Object.fromEntries([
@@ -266,11 +305,14 @@ const infos = new Map(
     name,
     {
       ...tag,
+      ...(templates[name] && { template: templates[name] }),
       props: tag.still ? {} : { ...own, ...common },
     } satisfies HtmlInfo,
   ]),
 );
 export const htmlInfo = (tag: string): HtmlInfo | undefined => infos.get(tag);
+/** The tags that can be inserted, in the order a person looks for them. */
+export const insertable: string[] = Object.keys(templates);
 /** The tags that can stand in for one, which is not among them. */
 export function swapsOf(name: string) {
   const swap = htmlInfo(name)?.swap;
@@ -317,6 +359,7 @@ export const htmlData = () => ({
   tags: Object.entries(tags).map(([name, { own, ...tag }]) => ({
     name,
     ...tag,
+    ...(templates[name] && { template: templates[name] }),
     fields: listed(own ?? {}),
   })),
 });

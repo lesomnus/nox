@@ -43,6 +43,12 @@ pub struct ProjectPreset {
     pub template: String,
 }
 
+/// The extension of a module of code.
+fn code_ending(module: &str) -> Option<&'static str> {
+    let endings = [".tsx", ".ts", ".jsx", ".js"];
+    endings.into_iter().find(|end| module.ends_with(end))
+}
+
 impl ProjectComponent {
     /// The template that an `insert` command names.
     pub fn template(&self, name: &str) -> Option<&str> {
@@ -80,10 +86,7 @@ impl Project {
             });
             alias.unwrap_or_else(|| specifier.into())
         };
-        let bare = [".ts", ".tsx", ".js", ".jsx"]
-            .iter()
-            .find_map(|end| path.strip_suffix(end))
-            .unwrap_or(&path);
+        let bare = &path[..path.len() - code_ending(&path).map_or(0, str::len)];
         match bare.strip_suffix("/index") {
             Some(directory) if !directory.is_empty() => directory.into(),
             _ => bare.into(),
@@ -107,11 +110,43 @@ impl Project {
         self.components.iter().any(|c| c.modules.contains(&path))
     }
 
+    /// The module with an extension if the file writes those, whatever the rest of the app does.
+    fn ending(&self, module: &str, used: &[&str]) -> String {
+        let is_own = |u: &&str| {
+            u.starts_with("./")
+                || u.starts_with("../")
+                || self.aliases.iter().any(|(name, _)| u.starts_with(name))
+        };
+        // A style sheet or a picture always has one.
+        let is_other = |u: &str| {
+            let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+            code_ending(u).is_none()
+                && (u.rsplit_once('.'))
+                    .is_some_and(|(_, end)| !end.is_empty() && end.chars().all(word))
+        };
+        let own: Vec<&str> = used.iter().copied().filter(is_own).collect();
+        let own: Vec<&str> = own.into_iter().filter(|u| !is_other(u)).collect();
+        if own.is_empty() {
+            return module.into();
+        }
+        let ending = code_ending(module);
+        if own.iter().any(|u| code_ending(u).is_none()) {
+            return module[..module.len() - ending.map_or(0, str::len)].into();
+        }
+        let sources = |u: &&str| matches!(code_ending(u), Some(".ts" | ".tsx"));
+        if ending.is_some() || own.iter().any(sources) {
+            return module.into();
+        }
+        format!("{module}.js")
+    }
+
     /// How a file imports a module: like its other imports, or relative to itself.
     pub fn specifier_of(&self, file: &str, module: &str, used: &[&str]) -> String {
-        let Some(path) = module.strip_prefix('/') else {
+        if !module.starts_with('/') {
             return module.into();
-        };
+        }
+        let module = &self.ending(module, used);
+        let path = &module[1..];
         for (name, target) in &self.aliases {
             if let Some(rest) = module.strip_prefix(target.as_str())
                 && used.iter().any(|u| u.starts_with(name.as_str()))

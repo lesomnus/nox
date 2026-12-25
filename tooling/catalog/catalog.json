@@ -2837,6 +2837,7 @@
         "is": ["flow"],
         "holds": ["flow"],
         "swap": "section",
+        "template": "<div />",
         "fields": []
       },
       {
@@ -2846,6 +2847,7 @@
         "is": ["flow"],
         "holds": ["flow"],
         "swap": "section",
+        "template": "<section />",
         "fields": []
       },
       {
@@ -2855,6 +2857,7 @@
         "is": ["flow"],
         "holds": ["flow"],
         "swap": "section",
+        "template": "<article />",
         "fields": []
       },
       {
@@ -2864,6 +2867,7 @@
         "is": ["flow"],
         "holds": ["flow"],
         "swap": "section",
+        "template": "<main />",
         "fields": []
       },
       {
@@ -2873,6 +2877,7 @@
         "is": ["flow"],
         "holds": ["flow"],
         "swap": "section",
+        "template": "<aside />",
         "fields": []
       },
       {
@@ -2882,6 +2887,7 @@
         "is": ["flow"],
         "holds": ["flow"],
         "swap": "section",
+        "template": "<header />",
         "fields": []
       },
       {
@@ -2891,6 +2897,7 @@
         "is": ["flow"],
         "holds": ["flow"],
         "swap": "section",
+        "template": "<footer />",
         "fields": []
       },
       {
@@ -2900,6 +2907,7 @@
         "is": ["flow"],
         "holds": ["flow"],
         "swap": "section",
+        "template": "<nav />",
         "fields": []
       },
       {
@@ -2957,6 +2965,7 @@
         "is": ["flow"],
         "holds": ["li"],
         "swap": "list",
+        "template": "<ul><li>One</li><li>Two</li><li>Three</li></ul>",
         "fields": []
       },
       {
@@ -2966,6 +2975,7 @@
         "is": ["flow"],
         "holds": ["li"],
         "swap": "list",
+        "template": "<ol><li>One</li><li>Two</li><li>Three</li></ol>",
         "fields": []
       },
       {
@@ -2974,6 +2984,7 @@
         "text": true,
         "is": [],
         "holds": ["flow"],
+        "template": "<li>Item</li>",
         "fields": []
       },
       {
@@ -3009,6 +3020,7 @@
         "is": ["flow"],
         "holds": ["phrasing"],
         "swap": "text",
+        "template": "<p>Text</p>",
         "fields": []
       },
       {
@@ -3018,6 +3030,7 @@
         "is": ["flow"],
         "holds": ["phrasing"],
         "swap": "text",
+        "template": "<h1>Heading</h1>",
         "fields": []
       },
       {
@@ -3027,6 +3040,7 @@
         "is": ["flow"],
         "holds": ["phrasing"],
         "swap": "text",
+        "template": "<h2>Heading</h2>",
         "fields": []
       },
       {
@@ -3036,6 +3050,7 @@
         "is": ["flow"],
         "holds": ["phrasing"],
         "swap": "text",
+        "template": "<h3>Heading</h3>",
         "fields": []
       },
       {
@@ -3045,6 +3060,7 @@
         "is": ["flow"],
         "holds": ["phrasing"],
         "swap": "text",
+        "template": "<h4>Heading</h4>",
         "fields": []
       },
       {
@@ -3054,6 +3070,7 @@
         "is": ["flow"],
         "holds": ["phrasing"],
         "swap": "text",
+        "template": "<h5>Heading</h5>",
         "fields": []
       },
       {
@@ -3063,6 +3080,7 @@
         "is": ["flow"],
         "holds": ["phrasing"],
         "swap": "text",
+        "template": "<h6>Heading</h6>",
         "fields": []
       },
       {
@@ -3080,6 +3098,7 @@
         "is": ["flow", "phrasing"],
         "holds": ["phrasing"],
         "swap": "text",
+        "template": "<span>Text</span>",
         "fields": []
       },
       {
@@ -3185,6 +3204,7 @@
         "text": true,
         "is": [],
         "holds": ["flow"],
+        "template": "<caption>Records</caption>",
         "fields": []
       },
       {
@@ -3205,6 +3225,7 @@
         "is": ["flow", "phrasing"],
         "holds": ["flow"],
         "interactive": true,
+        "template": "<a href=\"#\">Link</a>",
         "fields": [
           { "name": "href", "kind": "text" },
           {
@@ -3222,6 +3243,7 @@
         "is": ["flow", "phrasing"],
         "holds": ["phrasing"],
         "interactive": true,
+        "template": "<button type=\"button\">Button</button>",
         "fields": [
           {
             "name": "type",
@@ -3239,6 +3261,7 @@
         "text": true,
         "is": ["flow", "phrasing"],
         "holds": ["phrasing"],
+        "template": "<label>Label</label>",
         "fields": [{ "name": "htmlFor", "kind": "text" }]
       },
       {
@@ -3247,6 +3270,7 @@
         "text": false,
         "is": ["flow", "phrasing"],
         "holds": [],
+        "template": "<img alt=\"\" width={96} height={96} />",
         "fields": [
           { "name": "src", "kind": "text" },
           { "name": "alt", "kind": "text" },
@@ -3262,6 +3286,7 @@
         "is": ["flow", "phrasing"],
         "holds": [],
         "interactive": true,
+        "template": "<input aria-label=\"Label\" />",
         "fields": [
           {
             "name": "type",
@@ -3331,6 +3356,7 @@
         "text": false,
         "is": ["flow"],
         "holds": [],
+        "template": "<hr />",
         "fields": []
       },
       {
@@ -3340,6 +3366,7 @@
         "is": ["flow", "phrasing"],
         "holds": [],
         "still": true,
+        "template": "<br />",
         "fields": []
       },
       {
@@ -3373,6 +3400,7 @@
         "text": false,
         "is": ["flow"],
         "holds": ["caption", "thead", "tbody", "tfoot"],
+        "template": "<table><thead><tr><th>Name</th><th>Owner</th><th>Status</th></tr></thead><tbody><tr><td>Atlas</td><td>Lin Park</td><td>Active</td></tr><tr><td>Beacon</td><td>Noor Aziz</td><td>Active</td></tr><tr><td>Cinder</td><td>Sam Rivera</td><td>Archived</td></tr></tbody></table>",
         "fields": []
       },
       {
@@ -3382,6 +3410,7 @@
         "is": [],
         "holds": ["tr"],
         "swap": "rows",
+        "template": "<thead />",
         "fields": []
       },
       {
@@ -3391,6 +3420,7 @@
         "is": [],
         "holds": ["tr"],
         "swap": "rows",
+        "template": "<tbody />",
         "fields": []
       },
       {
@@ -3400,6 +3430,7 @@
         "is": [],
         "holds": ["tr"],
         "swap": "rows",
+        "template": "<tfoot />",
         "fields": []
       },
       {
@@ -3408,6 +3439,7 @@
         "text": false,
         "is": [],
         "holds": ["th", "td"],
+        "template": "<tr />",
         "fields": []
       },
       {
@@ -3417,6 +3449,7 @@
         "is": [],
         "holds": ["flow"],
         "swap": "cell",
+        "template": "<th>Name</th>",
         "fields": [
           { "name": "colSpan", "kind": "number", "unit": "count", "min": 1 },
           { "name": "rowSpan", "kind": "number", "unit": "count", "min": 1 }
@@ -3429,6 +3462,7 @@
         "is": [],
         "holds": ["flow"],
         "swap": "cell",
+        "template": "<td>Value</td>",
         "fields": [
           { "name": "colSpan", "kind": "number", "unit": "count", "min": 1 },
           { "name": "rowSpan", "kind": "number", "unit": "count", "min": 1 }
@@ -5036,6 +5070,7 @@
       "id": "nox.table",
       "name": "Table",
       "template": "<{tag} aria-label=\"Records\" />",
+      "starter": "<TableHeader>\n  <TableRow>\n    <TableHead>Name</TableHead>\n    <TableHead>Owner</TableHead>\n    <TableHead>Status</TableHead>\n  </TableRow>\n</TableHeader>\n<TableBody>\n  <TableRow>\n    <TableCell>Atlas</TableCell>\n    <TableCell>Lin Park</TableCell>\n    <TableCell>Active</TableCell>\n  </TableRow>\n  <TableRow>\n    <TableCell>Beacon</TableCell>\n    <TableCell>Noor Aziz</TableCell>\n    <TableCell>Active</TableCell>\n  </TableRow>\n  <TableRow>\n    <TableCell>Cinder</TableCell>\n    <TableCell>Sam Rivera</TableCell>\n    <TableCell>Archived</TableCell>\n  </TableRow>\n</TableBody>",
       "parents": [
         "Layer",
         "LayerItem",

@@ -12,7 +12,13 @@ export type {
   EventBinding,
   Slot,
 } from "./component";
-export { htmlInfo, styleFields, swapsOf, type HtmlInfo } from "./html";
+export {
+  htmlInfo,
+  insertable,
+  styleFields,
+  swapsOf,
+  type HtmlInfo,
+} from "./html";
 export {
   moduleOf,
   noProject,

@@ -1096,6 +1096,15 @@ impl<'a> Document<'a> {
         }
     }
 
+    /// Whether a layer is a line of text that something new can be in, such as a line break.
+    fn is_line_for(&self, id: &str, scope: Option<LayerScope>, names: &[&str]) -> bool {
+        let Ok(index) = self.position(id) else {
+            return false;
+        };
+        self.access[index].is_open(scope)
+            && (self.known(index)).is_some_and(|line| self.catalog.is_line_for(line, names))
+    }
+
     fn because(&self, layer: usize) -> String {
         let placement = self.model.layers[layer].placement.as_ref();
         placement.map_or("Code renders this layer more than once".into(), |p| {
@@ -1491,7 +1500,12 @@ impl<'a> Document<'a> {
             Ok((self.placement(element, index)?, Some(element)))
         };
         if id != ROOT {
-            return inside(self.elements[self.container(id, scope)?]);
+            let layer = if self.is_line_for(id, scope, names) {
+                self.position(id)?
+            } else {
+                self.container(id, scope)?
+            };
+            return inside(self.elements[layer]);
         }
         self.check_syntax()?;
         let blank = match self.parsed.root.ok_or(EditError::NoRoot)? {
@@ -1744,12 +1758,29 @@ impl<'a> Document<'a> {
             return Ok(self.put(element, &target, &code, Vec::from_iter(import)));
         }
         // Snippets are selected by name, never supplied as code by the client.
-        let Some(preset) = self.catalog.preset(name) else {
+        let preset = self.catalog.preset(name);
+        let plain = self.catalog.template(name).filter(|_| preset.is_none());
+        let Some(component) = preset.map(Preset::component).or(plain.map(|_| name)) else {
             self.reach(id, scope, slot)?;
             return Err(EditError::UnavailableComponent);
         };
-        let (target, element) = self.place(id, index, scope, slot, &[preset.component()])?;
+        let (target, element) = self.place(id, index, scope, slot, &[component])?;
         let at = element.map_or(target.range.start, |element| element.range.start);
+        let section = element.filter(|_| slot.is_none());
+        let cells = section.map_or(Vec::new(), |section| self.cells_for(component, section));
+        let Some(preset) = preset else {
+            let cells = cells.iter().filter_map(|cell| self.catalog.template(cell));
+            let cells: String = cells.collect();
+            let code = if cells.is_empty() {
+                plain.unwrap_or_default().to_owned()
+            } else {
+                format!("<tr>{cells}</tr>")
+            };
+            return Ok(self.put(element, &target, &code, Vec::new()));
+        };
+        if !cells.is_empty() {
+            return self.insert_row(preset, &cells, element, &target);
+        }
         let Some(starter) = &preset.starter else {
             let (snippet, _, import) = self.snippet(preset, at)?;
             return Ok(self.put(element, &target, &snippet, Vec::from_iter(import)));
@@ -1765,6 +1796,100 @@ impl<'a> Document<'a> {
         let code = format!("{open}>{newline}{inner}{content}{newline}{outer}</{tag}>");
         let import = Vec::from_iter(self.import(&missing));
         Ok(self.put(element, &target, &code, import))
+    }
+
+    /// The cells of a new row, as many as another row of the same table has.
+    fn cells_for(&self, row: &str, section: &Element) -> Vec<&'static str> {
+        let kinds = match row {
+            "TableRow" => ["TableHead", "TableCell"],
+            "tr" => ["th", "td"],
+            _ => return Vec::new(),
+        };
+        let name = |element: usize| {
+            let layer = self.layers[element]?;
+            self.known(layer)
+        };
+        let children = |element: usize| {
+            let slots = self.parsed.elements[element].slots.iter();
+            slots.filter_map(|slot| self.parsed.element_at(slot.element))
+        };
+        let Some(section) = self.parsed.element_at(section.range.start) else {
+            return Vec::new();
+        };
+        let rows_in = |section: usize| children(section).filter(|e| name(*e) == Some(row));
+        let own: Vec<usize> = rows_in(section).collect();
+        let table = self.parents[section].map(|(table, _)| table);
+        let table = table.filter(|table| matches!(name(*table), Some("Table" | "table")));
+        let others = table.into_iter().flat_map(children).flat_map(rows_in);
+        let usual = match name(section) {
+            Some("TableHeader" | "thead") => kinds[0],
+            _ => kinds[1],
+        };
+        for (index, other) in own.iter().copied().chain(others).enumerate() {
+            let element = &self.parsed.elements[other];
+            if element.slots.is_empty() {
+                continue;
+            }
+            // Code decides how many there are.
+            let is_open = element.slots.iter().any(|slot| slot.list);
+            if is_open || self.visible(element).len() > element.slots.len() {
+                return Vec::new();
+            }
+            let cells = element.slots.iter().flat_map(|slot| {
+                let cell = self.parsed.element_at(slot.element);
+                let written = cell.and_then(name);
+                let kind = kinds.into_iter().find(|kind| written == Some(kind));
+                let kind = kind.filter(|_| index < own.len()).unwrap_or(usual);
+                let layer = cell.and_then(|cell| self.layers[cell]);
+                let count = layer.map_or(1, |layer| self.span(layer));
+                std::iter::repeat_n(kind, count)
+            });
+            return cells.collect();
+        }
+        Vec::new()
+    }
+
+    /// How many columns a cell takes.
+    fn span(&self, layer: usize) -> usize {
+        let fields = &self.model.layers[layer].fields;
+        let value = fields.iter().find(|f| f.name == "colSpan");
+        match value.and_then(|field| field.value.as_ref()) {
+            #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            Some(Value::Number(count)) => count.clamp(1.0, 100.0) as usize,
+            _ => 1,
+        }
+    }
+
+    fn insert_row(
+        &self,
+        preset: &Preset,
+        cells: &[&'static str],
+        element: Option<&Element>,
+        target: &Placement,
+    ) -> Result<Edited, EditError> {
+        let at = element.map_or(target.range.start, |element| element.range.start);
+        let (tag, is_missing) = self.reference(preset.component(), at)?;
+        let mut missing = Vec::from_iter(is_missing.then(|| preset.component()));
+        let mut tags: Vec<(&str, String)> = Vec::new();
+        for cell in cells {
+            if tags.iter().any(|(name, _)| name == cell) {
+                continue;
+            }
+            let (tag, is_missing) = self.reference(cell, at)?;
+            missing.extend(is_missing.then_some(*cell));
+            tags.push((cell, tag));
+        }
+        let code = preset.template.replace("{tag}", &tag);
+        let mut code = format!("{}>", code.strip_suffix(" />").unwrap_or(&code));
+        for cell in cells {
+            let tag = tags.iter().find(|(name, _)| name == cell);
+            if let (Some((_, tag)), Some(cell)) = (tag, self.catalog.preset(cell)) {
+                code += &cell.template.replace("{tag}", tag);
+            }
+        }
+        code += &format!("</{tag}>");
+        let import = Vec::from_iter(self.import(&missing));
+        Ok(self.put(element, target, &code, import))
     }
 
     fn reparent(
@@ -1984,7 +2109,13 @@ impl<'a> Document<'a> {
         let content = self.visible(element);
         // Where code expects one value, one element has to remain.
         let is_direct = element.context == Context::Element;
-        if !is_direct && !matches!(content[..], [(Child::Element(_), _)]) {
+        let held = self.held(self.elements[position]);
+        let is_whole = matches!(content[..], [(Child::Element(_), _)]);
+        // The value of a property can be a fragment, which has no place for the key of a list.
+        let is_free = held.is_some_and(|(_, held)| !held.shown.list)
+            && !content.is_empty()
+            && !self.model.layers[position].fragment;
+        if !is_direct && !is_whole && !is_free {
             return Err(EditError::NotChild(
                 "Code expects a single element here".into(),
             ));
@@ -1999,6 +2130,26 @@ impl<'a> Document<'a> {
             touched.extend(parent.map(|(parent, _)| self.parsed.elements[parent].range.start));
         }
         touched.extend(self.starts_in(outer).skip(1));
+        touched.extend(held.map(|(parent, _)| parent.range.start));
+        if !is_direct
+            && !is_whole
+            && let Some(closing) = element.closing
+        {
+            let tag = |start, end, text: &str| Change {
+                range: Range { start, end },
+                text: text.into(),
+            };
+            let changes = vec![
+                tag(outer.start, element.opening.end, "<>"),
+                tag(closing, outer.end, "</>"),
+            ];
+            let mut edited = Edited::new(&self.source, changes).touching(touched);
+            edited.fresh = Some(Range {
+                start: outer.start,
+                end: outer.start + 1,
+            });
+            return Ok(edited);
+        }
         let (Some((_, first)), Some((_, last))) = (content.first(), content.last()) else {
             let edited = self.edited(Some(removal(&self.source, outer)));
             return Ok(edited.touching(touched));

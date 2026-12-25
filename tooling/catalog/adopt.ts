@@ -5,6 +5,7 @@ import {
   componentNames,
   components,
   containers,
+  insertable,
   palette,
   type ComponentName,
 } from "./index";
@@ -64,4 +65,12 @@ export function adoptCatalog(data: CatalogData) {
       known.has(id) || (known.has(component) && all[component]?.id === id),
   );
   items.splice(0, items.length, ...offered);
+  const tags = new Set(
+    (data.html?.tags ?? []).flatMap((t) => (t.template ? [t.name] : [])),
+  );
+  insertable.splice(
+    0,
+    insertable.length,
+    ...insertable.filter((tag) => tags.has(tag)),
+  );
 }

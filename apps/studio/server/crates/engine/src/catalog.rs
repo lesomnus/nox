@@ -79,6 +79,9 @@ pub struct Content {
     /// It has nothing to edit.
     #[serde(default)]
     pub still: bool,
+    /// The JSX of a new one, if it can be inserted.
+    #[serde(default)]
+    pub template: Option<String>,
 }
 
 /// Matches `htmlData` in `tooling/catalog/html.ts`.
@@ -430,6 +433,21 @@ impl Catalog {
 
     pub(crate) fn tag(&self, name: &str) -> Option<usize> {
         self.html.tags.iter().position(|tag| tag.name == name)
+    }
+
+    /// Whether a tag is a line of text that the others can be in.
+    pub(crate) fn is_line_for(&self, line: &str, tags: &[&str]) -> bool {
+        let is_word = |tag: &&str| {
+            let tag = self.html(Some(tag));
+            tag.is_some_and(|tag| tag.content.is.iter().any(|is| is == "phrasing"))
+        };
+        let line = self.html(Some(line));
+        line.is_some_and(|line| line.text && !line.container) && tags.iter().all(is_word)
+    }
+
+    /// The JSX that an `insert` of a tag writes.
+    pub(crate) fn template(&self, tag: &str) -> Option<&str> {
+        self.html(Some(tag))?.content.template.as_deref()
     }
 
     pub(crate) fn component(&self, name: &str) -> Option<&Component> {

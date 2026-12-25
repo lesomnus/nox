@@ -51,6 +51,8 @@ export class Style {
       this.jsxQuote = jsxSingleQuote ? "'" : '"';
   }
 
+  /** A string in code. */
+  quoted = (text: string) => `${this.quote ?? '"'}${text}${this.quote ?? '"'}`;
   step = (indent: string) => this.unit ?? stepOf(indent);
   /** The same, where the outermost line does not tell how the file indents. */
   deeper = (indent: string, source: string) =>

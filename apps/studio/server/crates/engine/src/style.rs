@@ -103,6 +103,12 @@ impl Style {
         }
     }
 
+    /// A space as code in JSX.
+    pub fn space(&self) -> String {
+        let quote = self.quote.unwrap_or('"');
+        format!("{{{quote} {quote}}}")
+    }
+
     pub fn step(&self, indent: &str) -> &'static str {
         self.unit.unwrap_or(step(indent))
     }
