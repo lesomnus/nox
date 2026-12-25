@@ -41,7 +41,7 @@ test("finished chats leave the status bar and the layout stays as wide as the wi
   }
   await expect(people(page)).toHaveCount(0);
   for (const width of [1024, 1440]) {
-    await page.setViewportSize({ width, height: 720 });
+    await studio.resize(width, 720);
     expect(await wider(page)).toBeLessThanOrEqual(0);
   }
 
@@ -72,7 +72,7 @@ test("many people collapse into a number", async ({ studio, page }) => {
   await expect(rest.getByRole("listitem")).toHaveCount(4);
   await expect(rest).toContainText("Agent 5: make the first section");
   for (const width of [800, 1024, 1440]) {
-    await page.setViewportSize({ width, height: 720 });
+    await studio.resize(width, 720);
     expect(await wider(page)).toBeLessThanOrEqual(0);
     const state = page.locator(".save-state");
     const box = (await state.boundingBox())!;
