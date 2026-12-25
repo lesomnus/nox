@@ -1,5 +1,5 @@
 import { useId, useRef, useState, useEffect } from "react";
-import type { Property } from "../../../tooling/catalog";
+import type { Property } from "../../../../tooling/catalog";
 import {
   Button,
   Checkbox,

@@ -1,0 +1,15 @@
+export const glyph: Record<string, string> = {
+  Layer: "▱",
+  LayerItem: "▰",
+  Image: "◩",
+  AspectRatio: "▭",
+  Stack: "☰",
+  Box: "□",
+  Text: "T",
+  Grid: "⊞",
+  GridItem: "□",
+  Button: "▭",
+  Divider: "—",
+  Spacer: "↔",
+  Section: "▤",
+};

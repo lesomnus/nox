@@ -24,14 +24,14 @@ export default function Profile(){
   process.env.NOX_SCREEN = file;
   const server = await createServer({
     configFile: resolve(root, "vite.config.ts"),
-    server: { port: 6011, strictPort: true },
+    server: { port: 0 },
   });
   try {
     await server.listen();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.setDefaultTimeout(5000);
-    await page.goto("/");
+    await page.goto(server.resolvedUrls!.local[0]);
     const choose = async (name: string, value: string) => {
       await page.getByRole("combobox", { name, exact: true }).click();
       await page.getByRole("option", { name: value, exact: true }).click();
