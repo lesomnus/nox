@@ -1,0 +1,7 @@
+/* Page defaults only. The screens bring no layout styles of their own. */
+body {
+  margin: 0;
+  background: var(--ui-shade-20);
+  color: var(--ui-shade-237);
+  font: 14px/1.4 var(--ui-font-sans);
+}
