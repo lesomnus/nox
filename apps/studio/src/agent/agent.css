@@ -774,7 +774,8 @@ p.card-hint.card-hint {
   position: absolute;
   z-index: 3;
   left: 50%;
-  top: 12px;
+  /* Below the ruler. */
+  top: 32px;
   translate: -50% 0;
   display: flex;
   align-items: center;

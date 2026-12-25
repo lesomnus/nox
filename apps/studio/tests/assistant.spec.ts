@@ -103,6 +103,9 @@ test("a request is delegated, reviewed, saved, and undone and redone as one step
 
   const review = page.getByRole("region", { name: "Ready for you to review" });
   await expect(review).toContainText("Added ProfileCard.toggleFollow");
+  await expect(page.locator(".save-state")).toHaveText(
+    "Shows changes that are not saved yet",
+  );
   await review.getByRole("button", { name: "Show code" }).click();
   await expect(review.getByRole("figure")).toContainText("const toggleFollow");
   await review.getByRole("button", { name: "Save" }).click();

@@ -72,13 +72,15 @@ export function StatusBar() {
                 ? "Using the running app while you hold Alt"
                 : !design
                   ? "Preview: using the running app"
-                  : holder
-                    ? `${holder} is changing ${file}`
-                    : dragging
-                      ? "Release to save, Esc to cancel"
-                      : busy
-                        ? "Saving…"
-                        : `Saved to ${file}`}
+                  : holder === "submitted"
+                    ? "Shows changes that are not saved yet"
+                    : holder
+                      ? `${holder} is changing ${file}`
+                      : dragging
+                        ? "Release to save, Esc to cancel"
+                        : busy
+                          ? "Saving…"
+                          : `Saved to ${file}`}
       </p>
     </footer>
   );

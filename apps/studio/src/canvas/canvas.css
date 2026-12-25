@@ -61,7 +61,7 @@
   position: absolute;
   z-index: 3;
   left: 50%;
-  top: 16px;
+  top: 32px;
   translate: -50% 0;
   display: flex;
   gap: 10px;
