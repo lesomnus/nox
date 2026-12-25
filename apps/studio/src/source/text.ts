@@ -1,6 +1,7 @@
 import { entities } from "./entities";
-import { indentOf, isBlock, newlineOf, stepOf, type Range } from "./layout";
+import { indentOf, isBlock, newlineOf, type Range } from "./layout";
 import { printExpression } from "./print";
+import type { Style } from "./style";
 
 /** One character of the text and where the source has it. */
 type Atom = Range & { char: string };
@@ -119,26 +120,8 @@ export function rewriteAttribute(raw: string, value: string) {
   return next && attributeOf(next.text) === value ? next.text : undefined;
 }
 
-const wide = (code: number) =>
-  (code >= 0x1100 && code <= 0x115f) ||
-  (code >= 0x2e80 && code <= 0xa4cf && code !== 0x303f) ||
-  (code >= 0xac00 && code <= 0xd7a3) ||
-  (code >= 0xf900 && code <= 0xfaff) ||
-  (code >= 0xfe30 && code <= 0xfe6f) ||
-  (code >= 0xff00 && code <= 0xff60) ||
-  (code >= 0xffe0 && code <= 0xffe6) ||
-  (code >= 0x1f300 && code <= 0x1f64f) ||
-  (code >= 0x1f900 && code <= 0x1f9ff) ||
-  (code >= 0x20000 && code <= 0x3fffd);
-/** Columns, the way Prettier counts them. */
-export function columns(text: string) {
-  let count = 0;
-  for (const char of text)
-    count += char === "\t" || wide(char.codePointAt(0)!) ? 2 : 1;
-  return count;
-}
 /** As many words as fit, but at least one. */
-function fill(text: string, room: number, after: number) {
+function fill({ columns }: Style, text: string, room: number, after: number) {
   if (columns(text) + after <= room) return [text, ""];
   let best = -1;
   for (let at = text.indexOf(" "); at >= 0; at = text.indexOf(" ", at + 1)) {
@@ -161,8 +144,9 @@ function wrap(
   old: string,
   text: string,
   at: number,
-  limit: number,
+  style: Style,
 ) {
+  const { columns, width: limit } = style;
   const newline = newlineOf(source);
   const line = source.lastIndexOf("\n", range.start - 1) + 1;
   const before = source.slice(line, range.start);
@@ -181,7 +165,7 @@ function wrap(
     return text;
   const margin = /^[ \t]*/.exec(lines[index || 1] ?? "")![0];
   const own = indentOf(source, range.start);
-  const indent = index || margin ? margin : own + stepOf(own);
+  const indent = index || margin ? margin : own + style.step(own);
   /** The words of a line. The last one ends where the closing tag starts. */
   const words = (i: number) =>
     i < lines.length - 1 ? bare(lines[i]) : lines[i];
@@ -192,6 +176,7 @@ function wrap(
     const inside = wrapped.length || index;
     const last = next === lines.length;
     const [head, tail] = fill(
+      style,
       rest,
       limit - columns(inside ? indent : before),
       last ? columns(after) : 0,
@@ -212,13 +197,18 @@ function wrap(
 }
 
 /** Gives long text in an element that has its lines to itself lines of its own. */
-function open(source: string, element: Range, text: string, width: number) {
+function open(source: string, element: Range, text: string, style: Style) {
   const newline = newlineOf(source);
   const indent = indentOf(source, element.start);
-  const inner = indent + stepOf(indent);
+  const inner = indent + style.step(indent);
   const lines: string[] = [];
   for (let rest = text; rest; ) {
-    const [head, tail] = fill(rest, width - columns(inner), 0);
+    const [head, tail] = fill(
+      style,
+      rest,
+      style.width - style.columns(inner),
+      0,
+    );
     lines.push(newline + inner + head);
     rest = tail;
   }
@@ -233,9 +223,10 @@ export function rewriteText(
   source: string,
   range: Range,
   value: string,
-  width: number,
+  style: Style,
   element?: Range,
 ): string {
+  const { columns, width } = style;
   const raw = source.slice(range.start, range.end);
   const old = readText(raw);
   const quoted = () => {
@@ -271,7 +262,7 @@ export function rewriteText(
   let result = next.text;
   const line = source.lastIndexOf("\n", range.start - 1) + 1;
   const single = !raw.includes("\n");
-  if (!single) result = wrap(source, range, raw, result, next.at, width);
+  if (!single) result = wrap(source, range, raw, result, next.at, style);
   else if (
     element &&
     result.trim() === result &&
@@ -282,7 +273,7 @@ export function rewriteText(
     const before = columns(source.slice(line, range.start)) + columns(rest);
     const length = before + columns(result);
     if (length > width && length > before + columns(raw))
-      result = open(source, element, result, width);
+      result = open(source, element, result, style);
   }
   if (textOf(result) !== text) return quoted();
   if (!lead && !trail) return result;

@@ -23,8 +23,14 @@ type Details = {
   /** Can be overridden in the component's `below` rules. */
   responsive?: boolean;
   required?: boolean;
-  /** Also accepts elements. Only a string can be edited here. */
+  /** Also accepts elements. */
   slot?: boolean;
+  /** The only components of the catalog that fit into a slot. */
+  accepts?: readonly string[];
+  /** What the comment in the source says about it. */
+  description?: string;
+  /** Not to be used any more, and why. */
+  deprecated?: string | true;
 };
 export type CssSyntax =
   | "length"
@@ -37,7 +43,15 @@ export type CssSyntax =
 export type Field = Details &
   (
     | { kind: "text" }
-    | { kind: "number" | "space"; min?: number }
+    | {
+        kind: "number" | "space";
+        /** For whole numbers. */
+        min?: number;
+        /** Bounds for any number. */
+        limits?: { min?: number; max?: number };
+        /** The only numbers it takes. */
+        allowed?: readonly number[];
+      }
     | { kind: "choice"; options: readonly string[] }
     | { kind: "boolean" }
   );
@@ -58,6 +72,19 @@ export type RichField = Details &
         fields: Readonly<Record<string, Field>>;
         min?: undefined;
       }
+    | {
+        /** An object that the file holds as a literal. */
+        kind: "object";
+        fields: Readonly<Record<string, PropField>>;
+        /** Something it needs can only come from code. */
+        partial?: boolean;
+        min?: undefined;
+      }
+    | { kind: "list"; item: PropField; min?: undefined }
+    /** Takes elements and no text. */
+    | { kind: "slot"; min?: undefined }
+    /** A function, which only code can give. */
+    | { kind: "function"; min?: undefined }
   );
 export type PropField = Field | RichField;
 

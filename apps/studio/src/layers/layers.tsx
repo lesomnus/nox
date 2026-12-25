@@ -26,6 +26,8 @@ import {
   hover,
   isLocked,
   isLoose,
+  isMovable,
+  openInsert,
   isSelected,
   keepOpened,
   layerById,
@@ -50,6 +52,7 @@ import type { NodeCommand } from "../../../../tooling/catalog";
 import { toggleShown } from "../state/actions";
 import { moveCommands } from "../state/arrange";
 import { fits } from "../state/nesting";
+import { emptySlots } from "../state/slots";
 import {
   childrenOf,
   holdsLayers,
@@ -59,16 +62,33 @@ import {
   pathTo,
   subtreeEnd,
 } from "../state/tree";
+import { AddIcon } from "@lesomnus/nox/icons/semantic";
 import { labelOf, looks, Row, type RowHandlers } from "./row";
 import { ROW, Space, useVisibleRows } from "./window";
 import "./layers.css";
 
 /** A place between or inside rows, for an element that changes its container. */
+/** The parts of a drawing are many and seldom wanted, so it is closed until somebody opens it. */
+const isDrawing = (layer: Layer) =>
+  !!layer.html && !layer.drawing && layer.name === "svg";
+type Ids = ReadonlySet<string>;
+/** The set has the layers that somebody closed, and the drawings that somebody opened. */
+const isClosed = (ids: Ids, layer: Layer) =>
+  ids.has(layer.id) !== isDrawing(layer);
+const flipped = (ids: Ids, { id }: Layer): Ids =>
+  ids.has(id)
+    ? new Set([...ids].filter((i) => i !== id))
+    : new Set(ids).add(id);
+const withOpen = (ids: Ids, layer: Layer) =>
+  isClosed(ids, layer) ? flipped(ids, layer) : ids;
+const withClosed = (ids: Ids, layer: Layer) =>
+  isClosed(ids, layer) ? ids : flipped(ids, layer);
 type Nest = {
   parent: string;
   index?: number;
   row: string;
   edge: "inside" | "before" | "after";
+  slot?: string;
 };
 
 /** A drag of rows. The canvas shows its result while the tree keeps the order from the start. */
@@ -80,6 +100,8 @@ type RowDrag = {
   revision: string;
   edit: ReturnType<typeof dragEdit>;
   shown: string;
+  /** The layer whose empty slots were in the tree when it began. */
+  holder: string;
 };
 
 export function Layers() {
@@ -93,6 +115,8 @@ export function Layers() {
   const hovered = useStudio((s) => s.hovered);
   const design = useStudio((s) => s.mode === "design");
   const locked = useStudio(isLocked);
+  // Taking hold of a row selects it, and the places it could go to have to stay.
+  const holder = drag ? drag.holder : selection.length === 1 ? selected : "";
   const marks = useMarks();
   const staged = useStudio((s) => !!s.staged);
   const inserting = useStudio((s) =>
@@ -129,7 +153,7 @@ export function Layers() {
     const visible: Layer[] = [];
     for (let i = 0; i < layers.length; ) {
       visible.push(layers[i]);
-      i = collapsed.has(layers[i].id) ? subtreeEnd(layers, i) : i + 1;
+      i = isClosed(collapsed, layers[i]) ? subtreeEnd(layers, i) : i + 1;
     }
     return visible;
   }, [layers, collapsed, filter]);
@@ -137,13 +161,7 @@ export function Layers() {
   // A layer picked on the canvas opens its ancestors and scrolls into view.
   useLayoutEffect(() => {
     const ancestors = pathTo(layersOf(getState()), selected).slice(0, -1);
-    setCollapsed((before) =>
-      ancestors.some((l) => before.has(l.id))
-        ? new Set(
-            [...before].filter((id) => !ancestors.some((l) => l.id === id)),
-          )
-        : before,
-    );
+    setCollapsed((before) => ancestors.reduce(withOpen, before));
   }, [selected]);
   /** Scrolls as far as needed to show a row, which may not exist yet. */
   const bringIntoView = (index: number) => {
@@ -164,10 +182,11 @@ export function Layers() {
 
   const toggle = (id: string, open?: boolean) =>
     setCollapsed((before) => {
-      const next = new Set(before);
-      if (open ?? before.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
+      const layer = layerById(getState(), id);
+      if (!layer) return before;
+      return (open ?? isClosed(before, layer))
+        ? withOpen(before, layer)
+        : withClosed(before, layer);
     });
   const pivot = useRef("");
   const choose = (id: string) => {
@@ -273,7 +292,16 @@ export function Layers() {
     );
   /** Where a component could go at the pointer, other than among its siblings. */
   function locateNest(e: React.DragEvent, name: string): Nest | undefined {
-    const row = (e.target as Element).closest<HTMLElement>("[data-layer]");
+    const target = e.target as Element;
+    const slot = target.closest<HTMLElement>("[data-into]")?.dataset.into;
+    if (slot !== undefined) {
+      const into = rows.find((l) => l.id === holder);
+      if (!into || !fits(layers, into, name, slot)) return;
+      const around = pathTo(layers, into.id);
+      if (around.some((l) => drag?.ids.includes(l.id))) return;
+      return { parent: into.id, slot, row: "", edge: "inside" };
+    }
+    const row = target.closest<HTMLElement>("[data-layer]");
     const index = rows.findIndex((l) => l.id === row?.dataset.layer);
     const layer = rows[index];
     if (!row || !layer) return;
@@ -287,7 +315,7 @@ export function Layers() {
     if (canDrop(index)) return;
     // Below an open container is the start of its children.
     const open =
-      childrenOf(layers, layer.id).length && !collapsed.has(layer.id);
+      childrenOf(layers, layer.id).length && !isClosed(collapsed, layer);
     if (holds && place >= 0.75 && open)
       return { parent: layer.id, index: 0, row: layer.id, edge: "after" };
     if (parent && isLoose(layer) && fits(layers, parent, name)) {
@@ -326,7 +354,7 @@ export function Layers() {
     if (inserting) return void locateInsert(e);
     if (!moving) return;
     const movers = layers.filter((l) => drag!.ids.includes(l.id));
-    const places = movers.every(isLoose)
+    const places = movers.every(isMovable)
       ? movers.map((l) => locateNest(e, l.name))
       : [];
     const same = new Set(places.map((p) => JSON.stringify(p))).size === 1;
@@ -374,12 +402,21 @@ export function Layers() {
     setRowHeight(e.currentTarget.getBoundingClientRect().height);
     motion.current = { y: e.clientY, direction: 0 };
     const { layers, revision } = getState().model;
+    const { selection: before } = getState();
     if (!isSelected(id)) select(id);
     const ids = outermost(layers, getState().selection);
     const edit = dragEdit(
       `Move ${nameOfGroup(layers.filter((l) => ids.includes(l.id)))}`,
     );
-    setDrag({ id, ids, layers, revision, edit, shown: "[]" });
+    setDrag({
+      id,
+      ids,
+      layers,
+      revision,
+      edit,
+      shown: "[]",
+      holder: before.length === 1 ? before[0] : "",
+    });
   }
   const rowOf = (id: string) =>
     list.current?.querySelector<HTMLElement>(`[data-layer="${id}"]`);
@@ -411,7 +448,7 @@ export function Layers() {
       rowOf(next.id)?.focus({ preventScroll: true });
     };
     const children = childrenOf(layers, layer.id);
-    const open = !collapsed.has(layer.id);
+    const open = !isClosed(collapsed, layer);
     if (e.altKey) {
       if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
       const { revision } = getState().model;
@@ -545,7 +582,12 @@ export function Layers() {
               setState({ drag: undefined });
               setNest(undefined);
               if (place)
-                void insertShown(place.parent, inserting.name, place.index);
+                void insertShown(
+                  place.parent,
+                  inserting.name,
+                  place.index,
+                  place.slot,
+                );
               return;
             }
             if (!dropped) return;
@@ -565,7 +607,7 @@ export function Layers() {
                 <Row
                   {...looks(l)}
                   parent={parent}
-                  open={!!filter || !collapsed.has(l.id)}
+                  open={!!filter || !isClosed(collapsed, l)}
                   moving={drag?.ids.includes(l.id) ?? false}
                   hovered={hovered === l.id}
                   // The tree shows the order from before the drag.
@@ -578,7 +620,7 @@ export function Layers() {
                     design &&
                     !locked &&
                     !filter &&
-                    (!!l.reorderGroup || isLoose(l))
+                    (!!l.reorderGroup || isMovable(l))
                   }
                   renaming={renaming === l.id}
                   exposed={
@@ -592,6 +634,31 @@ export function Layers() {
                   dropHeight={dropping ? rowHeight : 0}
                   handlers={handlers}
                 />
+                {holder === l.id &&
+                  design &&
+                  !locked &&
+                  !filter &&
+                  emptySlots(l).map(({ name }) => (
+                    <div
+                      key={name}
+                      role="presentation"
+                      className="layer-empty"
+                      data-into={name}
+                      data-nest={nest?.slot === name ? "inside" : undefined}
+                      style={{ "--depth": l.depth + 1 } as React.CSSProperties}
+                    >
+                      <button
+                        type="button"
+                        aria-label={`Insert into ${name} of ${nameOfLayer(l)}`}
+                        title={`${name} is empty. Drop something here, or click to choose.`}
+                        onClick={() => openInsert({ parent: l.id, slot: name })}
+                      >
+                        <span className="layer-prop">{name}</span>
+                        <span className="layer-text">Empty</span>
+                        <AddIcon size={12} />
+                      </button>
+                    </div>
+                  ))}
               </Fragment>
             );
           })}

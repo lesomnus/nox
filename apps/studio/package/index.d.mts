@@ -60,8 +60,14 @@ export type ScreenSetup = {
   export?: string;
   /** Values for the properties that the app passes to it. */
   props?: Readonly<Record<string, unknown>>;
-  /** Renders `Screen` in its place, for properties that need hooks. */
-  render?: ComponentType<{ Screen: ComponentType<any> }>;
+  /**
+   * Renders `Screen` in its place, for properties that need hooks. `props` are those above with the
+   * ones of the preview state. The latter reach `Screen` in any case, and win over what it gets here.
+   */
+  render?: ComponentType<{
+    Screen: ComponentType<any>;
+    props: Readonly<Record<string, unknown>>;
+  }>;
 };
 
 export type StudioSetup = {

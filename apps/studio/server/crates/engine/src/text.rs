@@ -5,9 +5,10 @@ use std::borrow::Cow;
 
 use oxc::syntax::xml_entities::XML_ENTITIES;
 
-use crate::edit::{BLANKS, indent_of, is_block, newline, step};
+use crate::edit::{BLANKS, indent_of, is_block, newline};
 use crate::parse::Range;
 use crate::print::{self, is_control, is_space};
+use crate::style::Style;
 
 /// One character of the text and where the source has it.
 struct Atom {
@@ -175,7 +176,7 @@ pub fn rewrite_attribute(raw: &str, value: &str) -> Option<String> {
     (attribute_of(&text) == value).then_some(text)
 }
 
-fn is_wide(char: char) -> bool {
+pub fn is_wide(char: char) -> bool {
     matches!(u32::from(char),
         0x1100..=0x115f
         | 0x2e80..=0x303e
@@ -190,14 +191,9 @@ fn is_wide(char: char) -> bool {
         | 0x20000..=0x3fffd)
 }
 
-/// Columns, the way Prettier counts them.
-pub fn columns(text: &str) -> usize {
-    let width = |c| if c == '\t' || is_wide(c) { 2 } else { 1 };
-    text.chars().map(width).sum()
-}
-
 /// As many words as fit, but at least one, and the rest.
-fn fill(text: &str, room: usize, after: usize) -> (&str, &str) {
+fn fill<'t>(style: &Style, text: &'t str, room: usize, after: usize) -> (&'t str, &'t str) {
+    let columns = |text: &str| style.columns(text);
     if columns(text) + after <= room {
         return (text, "");
     }
@@ -229,7 +225,8 @@ fn margin(line: &str) -> &str {
 
 /// Breaks the changed line where it became too long. What does not fit moves to the start of the
 /// next line, until a line has room for it.
-fn wrap(source: &str, range: Range, old: &str, text: String, at: usize, limit: usize) -> String {
+fn wrap(source: &str, range: Range, old: &str, text: String, at: usize, style: &Style) -> String {
+    let (columns, limit) = (|text: &str| style.columns(text), style.width);
     let newline = newline(source);
     let line = source[..range.start].rfind('\n').map_or(0, |i| i + 1);
     let before = &source[line..range.start];
@@ -255,7 +252,7 @@ fn wrap(source: &str, range: Range, old: &str, text: String, at: usize, limit: u
     let indent = if index > 0 || !found.is_empty() {
         found.to_string()
     } else {
-        format!("{own}{}", step(own))
+        format!("{own}{}", style.step(own))
     };
     // The words of a line. The last one ends where the closing tag starts.
     let words = |i: usize| {
@@ -276,7 +273,7 @@ fn wrap(source: &str, range: Range, old: &str, text: String, at: usize, limit: u
         let last = next == lines.len();
         let taken = columns(if inside { &indent } else { before });
         let after = if last { columns(after) } else { 0 };
-        let (head, tail) = fill(&rest, limit.saturating_sub(taken), after);
+        let (head, tail) = fill(style, &rest, limit.saturating_sub(taken), after);
         wrapped.push(format!("{}{head}", if inside { &indent } else { "" }));
         rest = tail.to_string();
         if rest.is_empty() || last || print::is_blank(lines[next]) {
@@ -299,15 +296,16 @@ fn wrap(source: &str, range: Range, old: &str, text: String, at: usize, limit: u
 }
 
 /// Gives long text in an element that has its lines to itself lines of its own.
-fn open(source: &str, element: Range, text: &str, width: usize) -> String {
+fn open(source: &str, element: Range, text: &str, style: &Style) -> String {
+    let (columns, width) = (|text: &str| style.columns(text), style.width);
     let newline = newline(source);
     let indent = indent_of(source, element.start);
-    let inner = format!("{indent}{}", step(indent));
+    let inner = format!("{indent}{}", style.step(indent));
     let room = width.saturating_sub(columns(&inner));
     let mut result = String::new();
     let mut rest = text;
     while !rest.is_empty() {
-        let (head, tail) = fill(rest, room, 0);
+        let (head, tail) = fill(style, rest, room, 0);
         result += newline;
         result += &inner;
         result += head;
@@ -322,9 +320,10 @@ pub fn rewrite_text(
     source: &str,
     range: Range,
     value: &str,
-    limit: usize,
+    style: &Style,
     element: Option<Range>,
 ) -> String {
+    let (columns, limit) = (|text: &str| style.columns(text), style.width);
     let raw = range.of(source);
     let old = read_text(raw);
     let first = old.first().map_or(0, |a| a.start);
@@ -367,7 +366,7 @@ pub fn rewrite_text(
         return quoted();
     };
     if raw.contains('\n') {
-        result = wrap(source, range, raw, result, at, limit);
+        result = wrap(source, range, raw, result, at, style);
     } else if let Some(element) = element
         && !result.starts_with(is_space)
         && !result.ends_with(is_space)
@@ -378,7 +377,7 @@ pub fn rewrite_text(
         let around = columns(&source[line..range.start]) + columns(rest_of_line(source, range.end));
         let width = around + columns(&result);
         if width > limit && width > around + columns(raw) {
-            result = open(source, element, &result, limit);
+            result = open(source, element, &result, style);
         }
     }
     if text_of(&result).as_deref() != Some(text) {

@@ -1,12 +1,14 @@
 import { format } from "prettier";
-import { describe, expect, it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { afterAll, describe, expect, it } from "vitest";
 import { applyBatch, type SourceCommand } from "./commands";
 import { EditError } from "./error";
+import type { Format } from "./style";
 import { inspect } from "./tsx";
 
 // An edit of formatted source leaves formatted source. Prettier is the judge.
-const pretty = (source: string, printWidth = 80) =>
-  format(source, { parser: "typescript", printWidth });
+const pretty = (source: string, settings: Format) =>
+  format(source, { parser: "typescript", ...settings });
 
 /** The same numbers every time. */
 function random(seed: number) {
@@ -47,11 +49,29 @@ const attributes: Record<string, readonly string[]> = {
     'rows="auto 1fr"',
     'aria-label="Records of every month"',
   ],
+  PageToolbar: [
+    'aria-label="Tools for the page"',
+    "actions={<Text>One</Text>}",
+    'center={<Stack gap={8}><Text variant="muted">Between</Text><Text>Two</Text></Stack>}',
+  ],
+  SectionHeading: [
+    "title={<Text>A title that is quite long for a heading of this size</Text>}",
+    "actions={<PageToolbar center={<Text>Inner</Text>} />}",
+  ],
   Image: ["alt=\"A 'quoted' name\"", "src={url}", "width={96}"],
 };
 function element(r: Random, depth: number): string {
   const name = depth
-    ? r.pick(["Stack", "Stack", "Grid", "Text", "Text", "Image"])
+    ? r.pick([
+        "Stack",
+        "Stack",
+        "Grid",
+        "Text",
+        "Text",
+        "Image",
+        "PageToolbar",
+        "SectionHeading",
+      ])
     : "Stack";
   const attrs = attributes[name].filter(() => !r.below(3));
   const seen = new Set<string>();
@@ -62,7 +82,7 @@ function element(r: Random, depth: number): string {
       return !seen.has(key) && seen.add(key);
     }),
   ].join(" ");
-  if (name === "Image") return `<${open} />`;
+  if (name === "Image" || name === "SectionHeading") return `<${open} />`;
   const text = Array.from({ length: 1 + r.below(r.pick([3, 30])) }, () =>
     r.pick(words),
   ).join(" ");
@@ -139,6 +159,27 @@ function command(r: Random, source: string): SourceCommand {
       index,
       scope,
     },
+    {
+      type: "insert",
+      id,
+      name: r.pick(["Text", "Tabs", "Grid"]),
+      slot: r.pick(["actions", "center", "title"]),
+      scope,
+    },
+    {
+      type: "reparent",
+      id,
+      parent: other,
+      slot: r.pick(["actions", "center"]),
+      scope,
+    },
+    {
+      type: "paste",
+      id,
+      slot: "center",
+      source: "<Text>One</Text><Text>Two</Text>",
+      scope,
+    },
     { type: "remove", id, scope },
     { type: "duplicate", id, scope },
     { type: "reparent", id, parent: other, index, scope },
@@ -157,11 +198,12 @@ function command(r: Random, source: string): SourceCommand {
 }
 
 const imports =
-  'import { Stack, Text, Grid, Image, Box } from "@lesomnus/nox";\n';
-async function check(seed: number) {
+  'import { Stack, Text, Grid, Image, Box, PageToolbar, SectionHeading } from "@lesomnus/nox";\n';
+async function check(seed: number, given?: Format) {
   const r = random(seed * 7919);
   const width = r.pick([80, 80, 100]);
-  const source = await pretty(imports + r.pick(around)(element(r, 0)), width);
+  const format = given ?? { printWidth: width };
+  const source = await pretty(imports + r.pick(around)(element(r, 0)), format);
   const step = command(r, source);
   // Elements next to text keep their lines, where Prettier would fill them.
   const { layers } = inspect(source).model;
@@ -169,24 +211,75 @@ async function check(seed: number) {
   if (
     (["insert", "paste", "unwrap"].includes(step.type) &&
       "id" in step &&
+      !("slot" in step) &&
       nameOf(step.id) === "Text") ||
-    (step.type === "reparent" && nameOf(step.parent) === "Text")
+    (step.type === "reparent" && !step.slot && nameOf(step.parent) === "Text")
   )
     return false;
   let output: string;
+  const dump = (expect: unknown) =>
+    dumped.push({
+      name: `${seed} ${JSON.stringify(format)}`,
+      source,
+      options: { format },
+      command: step,
+      expect,
+    });
   try {
-    ({ source: output } = applyBatch(source, [step], { width }));
+    ({ source: output } = applyBatch(source, [step], { format }));
   } catch (e) {
-    if (e instanceof EditError) return false;
+    if (e instanceof EditError) {
+      dump({ error: true, code: e.code });
+      return false;
+    }
     throw e;
   }
-  expect(output, `${seed} ${JSON.stringify(step)}\n${source}`).toBe(
-    await pretty(output, width),
+  dump({ output });
+  expect(output, `${seed} ${JSON.stringify([format, step])}\n${source}`).toBe(
+    await pretty(output, format),
   );
   return output !== source;
 }
 
+// `DUMP=<file>` keeps every edit as a case for the conformance test of the Rust engine, which
+// reads another file with `NOX_ENGINE_CASES`.
+const dumped: unknown[] = [];
+afterAll(() => {
+  if (process.env.DUMP) writeFileSync(process.env.DUMP, JSON.stringify(dumped));
+});
+
+/** Any combination of the settings that Studio follows. */
+function settings(seed: number): Format {
+  const r = random(seed * 104729);
+  return {
+    printWidth: r.pick([60, 80, 80, 100, 120]),
+    tabWidth: r.pick([2, 2, 4, 3]),
+    useTabs: r.pick([true, false, false]),
+    semi: r.pick([true, false]),
+    singleQuote: r.pick([true, false]),
+    jsxSingleQuote: r.pick([true, false, false]),
+    trailingComma: r.pick(["all", "es5", "none"] as const),
+    bracketSpacing: r.pick([true, true, false]),
+    bracketSameLine: r.pick([true, false]),
+    singleAttributePerLine: r.pick([true, false, false]),
+  };
+}
+
 describe("layout", () => {
+  it("follows the settings of the project", async () => {
+    let edits = 0;
+    const from = Number(process.env.SEED ?? 0);
+    const failed: string[] = [];
+    for (let i = 0; i < Number(process.env.EDITS ?? 400); i++)
+      try {
+        if (await check(from + i, settings(from + i))) edits++;
+      } catch (e) {
+        failed.push((e as Error).message);
+      }
+    expect(failed.length, failed.slice(0, 3).join("\n\n")).toBe(0);
+    expect(edits).toBeGreaterThan(100);
+  }, 600_000);
+
   it("leaves formatted source formatted", async () => {
     let edits = 0;
     const from = Number(process.env.SEED ?? 0);

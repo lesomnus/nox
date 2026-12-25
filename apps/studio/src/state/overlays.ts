@@ -11,10 +11,11 @@ export async function insertShown(
   parent: string,
   name: string,
   index?: number,
+  slot?: string,
 ) {
   const component = paletteItem(name)?.component ?? name;
   const before = getState().model.revision;
-  const done = await insert(parent, name, index);
+  const done = await insert(parent, name, index, slot);
   if (!done || !overlays.has(component)) return done;
   // The canvas shows the new version a moment after it is saved.
   const show = () => {

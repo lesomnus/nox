@@ -33,7 +33,7 @@ import {
 } from "./arrange";
 import { ownItem } from "./app";
 import { isRun, keepEdges } from "./runs";
-import { sourceName } from "./html";
+import { isUtility, liftUtilities, sourceName, withUtilities } from "./html";
 import {
   layerBelow,
   partName,
@@ -189,7 +189,7 @@ export type StudioState = {
   panels: Record<PanelSlot, PanelState>;
   /** The assistant gets its own column next to the properties, where there is room. */
   split: boolean;
-  dialog?: "help" | "insert" | "open" | "new" | "actions" | "shared" | "props";
+  dialog?: "help" | "insert" | "open" | "new" | "actions" | "shared" | "states";
   /** What somebody has to agree to, because an edit of this layer changes more than one element. */
   asking?: { layer: string; consent: readonly Consent[]; place: boolean };
   /** Where the insert dialog adds a component, unless it follows the selection. */
@@ -207,8 +207,12 @@ export type StudioState = {
   drag?: Drag;
   /** A sibling move that the canvas does not show yet. */
   staged?: StagedMove;
-  /** What the canvas passes to each screen, by path. Typed in Studio, and in no file of the app. */
-  previewProps: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  /** What the canvas can pass to each screen, by path. Typed in Studio, and in no file of the app. */
+  previewStates: Readonly<Record<string, readonly PreviewState[]>>;
+  /** The name of the one that is shown. Empty: only what the setup gives. Default: the first. */
+  shownState?: string;
+  /** The one of every frame, while they show several. */
+  frameStates?: readonly string[];
   notice?: {
     tone: "error" | "info";
     text: string;
@@ -226,6 +230,23 @@ export type StudioState = {
   away?: { url: string; newTab: boolean };
 };
 
+/** What the app would pass to a screen in one situation. */
+export type PreviewState = {
+  name: string;
+  props: Readonly<Record<string, unknown>>;
+};
+/** What a frame passes to the screen. */
+export function shownPreview(
+  s: StudioState,
+  frame = s.frame,
+): PreviewState | undefined {
+  const states = s.previewStates[s.model.file] ?? [];
+  const name = s.frameStates?.[frame] ?? s.shownState;
+  return name === ""
+    ? undefined
+    : (states.find((state) => state.name === name) ?? states[0]);
+}
+
 let state: StudioState;
 const listeners = new Set<() => void>();
 export const getState = () => state;
@@ -234,11 +255,16 @@ export function setState(patch: Partial<StudioState>) {
   state = { ...state, ...patch };
   if (patch.frameWidth && !patch.frames) {
     const width = patch.frameWidth;
-    state.frames = state.frames.map((w, i) => (i === state.frame ? width : w));
+    // Several states are easier to compare at one width.
+    state.frames = state.frames.map((w, i) =>
+      state.frameStates || i === state.frame ? width : w,
+    );
   }
   if (
     patch.view ||
     patch.frameWidth ||
+    "shownState" in patch ||
+    "frameStates" in patch ||
     patch.rulers !== undefined ||
     "screenTheme" in patch ||
     patch.panels ||
@@ -314,7 +340,8 @@ export function withPending(
         parts: withPart(fields[index].parts, path, value),
       };
   }
-  return { ...layer, fields };
+  const next = { ...layer, fields };
+  return "className" in values ? liftUtilities(next) : next;
 }
 
 type SavedScreen = {
@@ -322,6 +349,8 @@ type SavedScreen = {
   frameWidth: number;
   frames: number[];
   frame: number;
+  shownState: string;
+  frameStates: string[];
   selected: string;
   name: string;
 };
@@ -332,11 +361,14 @@ function persist(before: StudioState) {
   if (rulers !== before.rulers || screenTheme !== before.screenTheme)
     save("canvas", { rulers, screenTheme });
   const { view, viewReady, frameWidth, frames, frame, selected } = state;
+  const { shownState, frameStates } = state;
   save("screen:" + state.model.file, {
     view: viewReady ? view : undefined,
     frameWidth,
     frames,
     frame,
+    shownState,
+    frameStates,
     selected,
     name: activeLayer(state)?.name,
   });
@@ -633,7 +665,12 @@ export function showScreen({ model: shown, source }: ScreenVersion) {
       instance: 0,
       hovered: "",
       pick: 0,
-      previewProps: {},
+      previewStates: {},
+      shownState: saved.shownState,
+      frameStates:
+        several && saved.frameStates?.length === frames.length
+          ? saved.frameStates
+          : undefined,
       mode: "design",
       passing: false,
       view: restored ? saved.view! : { x: 0, y: 0, zoom: 1 },
@@ -737,7 +774,11 @@ export function setFrame(frame: number) {
     });
 }
 /** Show the screen at several widths. The frame closest to the current width stays active. */
-export function setFrames(frames: readonly number[], frame?: number) {
+export function setFrames(
+  frames: readonly number[],
+  frame?: number,
+  frameStates?: readonly string[],
+) {
   const { frameWidth } = state;
   const nearest = frames.reduce(
     (best, width, i) =>
@@ -747,7 +788,13 @@ export function setFrames(frames: readonly number[], frame?: number) {
     0,
   );
   const next = frame ?? nearest;
-  setState({ below: undefined, frames, frame: next, frameWidth: frames[next] });
+  setState({
+    below: undefined,
+    frames,
+    frame: next,
+    frameWidth: frames[next],
+    frameStates,
+  });
 }
 export const hover = (hovered: string) => {
   if (hovered !== state.hovered) setState({ hovered });
@@ -971,9 +1018,22 @@ export function propCommands(
   const own = all.filter(
     ([name]) => below !== undefined && Object.hasOwn(known, name),
   );
-  const rest = all
+  const named = all.filter(([name]) => !isUtility(layer, name));
+  const said = all.filter((entry) => !named.includes(entry));
+  const rest = named
     .filter((entry) => !own.includes(entry))
     .map(([name, value]) => command(id, sourceName(layer, name), value));
+  if (layer && said.length)
+    rest.push(
+      command(
+        id,
+        "className",
+        withUtilities(
+          withPending(layer),
+          Object.fromEntries(said) as Record<string, Value | undefined>,
+        ),
+      ),
+    );
   if (!own.length || !field) return rest;
   const { name } = field;
   const rule = rulesOf(layer).find((r) => r.width === below);
@@ -1061,7 +1121,12 @@ export function setEach(
         chosen === field.default;
       const value = usual ? undefined : chosen;
       const given = sourceName(layer, name);
-      const before = given in pending ? pending[given] : field?.value;
+      const before =
+        given in pending
+          ? pending[given]
+          : isUtility(layer, name)
+            ? partOf(layer && withPending(layer), name)?.value
+            : field?.value;
       return field && !field.locked && (before !== value || field.parts)
         ? [[name, value] as const]
         : [];
@@ -1225,23 +1290,38 @@ export const copyInto = (ids: readonly string[], place: Place) =>
   });
 
 /** Add a palette item to a container and select it. A closed dialog opens to show it. */
-export function insert(parent: string, name: string, index?: number) {
+export function insert(
+  parent: string,
+  name: string,
+  index?: number,
+  slot?: string,
+) {
   if (!isLocked(state)) {
     lendOpened(parent);
     keepOpened();
   }
-  return run({ type: "insert", id: parent, name, index }, { follow: "new" });
+  return run(
+    { type: "insert", id: parent, name, index, slot },
+    { follow: "new" },
+  );
 }
 
 /** Whether an element can be removed or moved without changing other code. */
 export const isLoose = (layer: Layer | undefined) => layer?.index !== undefined;
 /** Whether it can be deleted, which also works for one of the two branches of a condition. */
 export const isRemovable = (layer: Layer | undefined) =>
-  isLoose(layer) || !!layer?.removable;
+  isLoose(layer) || !!layer?.removable || layer?.prop !== undefined;
+/** Whether it can move to another container, which also works for the value of a property. */
+export const isMovable = (layer: Layer | undefined) =>
+  isLoose(layer) || layer?.prop !== undefined;
 
 /** Why a layer cannot be moved, copied or deleted. */
 export function whyFixed(layer: Layer | undefined) {
   const { by, reason } = layer?.placement ?? {};
+  if (layer?.prop !== undefined)
+    return `It is the ${layer.prop} of the layer around it, which holds one element. Drag it to another container in Layers first.`;
+  if (by === "drawing")
+    return "This is a part of a drawing. Select the drawing to change its size and colors, and the source to change its shapes.";
   if (by === "root")
     return `This is ${reason![0].toLowerCase()}${reason!.slice(1)}, so it stays where it is.`;
   return `Code decides where this layer appears${reason ? `: ${reason[0].toLowerCase()}${reason.slice(1)}` : ""}. Change it in the source instead.`;

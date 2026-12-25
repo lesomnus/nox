@@ -6,12 +6,13 @@ import { AGENT_PREFIX, handleAgent } from "../agent/http";
 import { AgentRunner } from "../agent/runner";
 import { StudioClient } from "../src/client/client";
 import type { ExecutionPolicy } from "../src/client/protocol";
-import { noApp, writeCatalog, type AppInfo } from "./app";
 import { useEditServer } from "./edit-server";
 import { findImporter } from "./links";
+import { infoOf, type LiveApp } from "./live-app";
 import { separateOrigins } from "./origins";
+import { APP_EVENT } from "../src/client/version";
 import { JSX_SOURCE, WorkingFiles } from "./preview";
-import { PreviewProps } from "./preview-props";
+import { PreviewStates } from "./preview-states";
 import { isOwnPage, PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
 import { Screens } from "./screens";
 
@@ -25,9 +26,7 @@ export type StudioOptions = {
   /** A module that default-exports a `StudioSetup`. */
   setup?: string;
   /** What is known about the app that the workspace belongs to. */
-  app?: AppInfo;
-  /** For files that are made at every start. Default: the state directory. */
-  cacheDir?: string;
+  app?: LiveApp;
   /** Where the edit server keeps its journal. Default: `.nox-studio` in the workspace. */
   stateDir?: string;
   /** When code of an AI session may run before it is committed. Default: `ask`. */
@@ -54,8 +53,7 @@ export function noxStudio({
   screens: patterns = [],
   setup,
   stateDir,
-  app = noApp,
-  cacheDir,
+  app,
   executionPolicy,
 }: StudioOptions): Plugin[] {
   let files: WorkingFiles | undefined;
@@ -76,11 +74,7 @@ export function noxStudio({
       own,
       stateDir,
       executionPolicy,
-      catalog: await writeCatalog(
-        app,
-        cacheDir ?? stateDir ?? join(root, ".nox-studio"),
-      ),
-      printWidth: app.printWidth,
+      catalog: app?.catalog,
       log,
     });
     const client = new StudioClient({
@@ -91,6 +85,7 @@ export function noxStudio({
       label: "Vite",
     });
     close = async () => {
+      await app?.close();
       files?.close();
       await runner?.close();
       await client.close({ end: true });
@@ -106,6 +101,14 @@ export function noxStudio({
         server,
         stateDir: stateDir ? resolve(stateDir) : join(root, ".nox-studio"),
         log,
+      });
+      const shown = files;
+      app?.include(path);
+      app?.follow(vite, log, async (info) => {
+        await client.call("catalog.reload", {});
+        await shown.refresh();
+        // Last, because a page asks for the version on the canvas again.
+        vite.ws.send({ type: "custom", event: APP_EVENT, data: info });
       });
       return { server, files, screens };
     } catch (e) {
@@ -193,17 +196,17 @@ export function noxStudio({
           })
           .end(JSON.stringify(found ?? null));
       });
-      const props = new PreviewProps(
+      const states = new PreviewStates(
         resolve(stateDir ?? join(workspace, ".nox-studio")),
       );
       vite.middlewares.use(
-        "/__nox/preview-props",
-        (req, res) => void props.handle(req, res),
+        "/__nox/preview-states",
+        (req, res) => void states.handle(req, res),
       );
       vite.middlewares.use("/__nox/app", (_, res) =>
         res
           .writeHead(200, { "content-type": "application/json" })
-          .end(JSON.stringify(app)),
+          .end(JSON.stringify(infoOf(app))),
       );
       vite.middlewares.use("/__nox/screen", (_, res) =>
         res.writeHead(200, { "content-type": "application/json" }).end(
@@ -230,6 +233,7 @@ export function noxStudio({
         "/__nox/screens",
         (req, res) =>
           void screens.handle(req, res, async () => {
+            app?.include(screens.current.path);
             await files.show(screens.current);
             // Every page imports the screen under the same name.
             vite.moduleGraph.invalidateAll();

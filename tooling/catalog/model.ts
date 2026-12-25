@@ -52,6 +52,7 @@ export type WireProperty = {
   options?: readonly string[];
   signed?: boolean;
   required?: boolean;
+  slot?: boolean;
 };
 
 /** Why code decides where an element appears. */
@@ -63,6 +64,7 @@ export type Placement = {
     | "call"
     | "loop"
     | "prop"
+    | "drawing"
     | "variable"
     | "expression"
     | "root";
@@ -93,6 +95,11 @@ export type WireLayer = {
    * code decides where the element appears, so it cannot be moved.
    */
   index?: number;
+  /**
+   * The property of the element around it that it is the value of, such as `icon`, if the whole
+   * value shows this one element or nothing.
+   */
+  prop?: string;
   /** The code that decides where or when the element appears. */
   placement?: Placement;
   /**
@@ -104,6 +111,7 @@ export type WireLayer = {
   scoped?: {
     scope: LayerScope;
     index?: number;
+    prop?: string;
     reorderGroup?: string;
     container?: boolean;
     removable?: boolean;
@@ -130,6 +138,8 @@ export type WireLayer = {
   project?: string;
   /** An element of HTML. Its `name` is the tag. */
   html?: boolean;
+  /** A part of an `<svg>`. It can be selected, and only the source changes it. */
+  drawing?: boolean;
   /** Has no element of its own on the screen. */
   fragment?: boolean;
   /** Properties that are present in the source. All of them if the catalog does not know the component. */
@@ -153,7 +163,15 @@ export type WireModel = {
   problems?: SourceProblem[];
 };
 
-export type Property = PropField & Omit<WireProperty, keyof PropField>;
+export type Property = PropField &
+  Omit<WireProperty, keyof PropField> & {
+    /** The layer that is the value of the property. */
+    filled?: string;
+    /** The class that says the value, instead of the property itself. */
+    utility?: string;
+    /** What the names of colors stand for. */
+    palette?: Readonly<Record<string, string>>;
+  };
 export type Layer = Omit<WireLayer, "fields"> & {
   /** The opening tag. */
   opening: string;
@@ -192,7 +210,7 @@ export type NodeCommand =
       scope?: LayerScope;
     }
   /**
-   * Add or remove a `below` rule or a grid track. `path` leads to a list inside
+   * Add or remove a `below` rule, a grid track or an item of a list. `path` leads to a list inside
    * the property, such as the columns of a rule.
    */
   | {
@@ -214,12 +232,27 @@ export type NodeCommand =
       path?: Path;
       scope?: LayerScope;
     }
-  /** `name` is a component or the id of a palette item. */
+  /** Put the item at `index` where the one at `to` is now. */
+  | {
+      type: "list";
+      id: string;
+      name: string;
+      op: "move";
+      index: number;
+      to: number;
+      path?: Path;
+      scope?: LayerScope;
+    }
+  /**
+   * `name` is a component or the id of a palette item. With `slot` it becomes the value of that
+   * property, instead of what is there.
+   */
   | {
       type: "insert";
       id: string;
       name: string;
       index?: number;
+      slot?: string;
       scope?: LayerScope;
     }
   | { type: "move"; id: string; to: string; scope?: LayerScope }
@@ -228,6 +261,8 @@ export type NodeCommand =
       id: string;
       parent: string;
       index?: number;
+      /** The property to put it into, which has to be empty. */
+      slot?: string;
       scope?: LayerScope;
     }
   /**
@@ -255,6 +290,8 @@ export type NodeCommand =
       id: string;
       source: string;
       index?: number;
+      /** Several elements become one fragment. */
+      slot?: string;
       scope?: LayerScope;
     }
   | { type: "duplicate"; id: string; scope?: LayerScope }

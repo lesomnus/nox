@@ -22,6 +22,7 @@ mod project;
 mod root;
 mod scope;
 mod snippet;
+mod style;
 mod text;
 mod tidy;
 
@@ -42,6 +43,7 @@ pub use model::{
     Placement, Problem, Property, Step, Value,
 };
 pub use project::{Project, ProjectComponent};
+pub use style::{Format, Formats};
 
 use document::{Document, Tracker};
 
@@ -51,25 +53,15 @@ static DEFAULT: LazyLock<Engine> = LazyLock::new(|| Engine::new(Catalog::default
 #[derive(Debug, Clone)]
 pub struct Engine {
     catalog: Catalog,
-    width: usize,
 }
 
 impl Engine {
     pub fn new(catalog: Catalog) -> Self {
-        Self {
-            catalog,
-            width: document::WIDTH,
-        }
-    }
-
-    /// The columns of a line, from the settings of the formatter. It is 80 without them.
-    pub fn with_width(mut self, width: usize) -> Self {
-        self.width = width;
-        self
+        Self { catalog }
     }
 
     fn document<'a>(&'a self, source: impl Into<Cow<'a, str>>, file: &str) -> Document<'a> {
-        Document::new(source, file, &self.catalog, self.width)
+        Document::new(source, file, &self.catalog)
     }
 
     /// See [`inspect`].

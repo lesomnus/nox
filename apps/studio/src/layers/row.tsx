@@ -3,6 +3,7 @@ import type { Layer } from "../../../../tooling/catalog";
 import { Glyph } from "../icons";
 import { isRun } from "../state/runs";
 import { scopeOf } from "../state/shared";
+import { propOf } from "../state/slots";
 import type { Mark } from "../state/marks";
 import { colorOf, type Other } from "../state/others";
 import { nameField, nameOfLayer } from "../state/store";
@@ -31,6 +32,8 @@ type Looks = {
   /** What code decides about the layer. */
   code: string;
   repeated: boolean;
+  /** The property of its parent that it is the value of. */
+  prop: string;
 };
 /** What a row shows of its layer. Every version has new layers, which mostly look the same. */
 export function looks(layer: Layer): Looks {
@@ -52,6 +55,7 @@ export function looks(layer: Layer): Looks {
         ? `Set in code: ${locked.map((f) => f.name).join(", ")}`
         : "",
     repeated: !!scope,
+    prop: propOf(layer) ?? "",
   };
 }
 
@@ -147,6 +151,7 @@ export const Row = memo(
     depth,
     code,
     repeated,
+    prop,
     parent,
     open,
     moving,
@@ -206,6 +211,11 @@ export const Row = memo(
             {parent && <Glyph name="chevron" size={12} />}
           </button>
           <Glyph name={icon} size={14} />
+          {prop && (
+            <span className="layer-prop" title={`The ${prop} of its parent`}>
+              {prop}
+            </span>
+          )}
           {renaming ? (
             <NameInput
               id={id}

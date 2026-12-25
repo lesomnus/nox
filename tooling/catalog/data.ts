@@ -7,6 +7,7 @@ import {
   componentNames,
   components,
   containers,
+  fieldsOf,
   holdsText,
   palette,
 } from "./index";
@@ -30,7 +31,9 @@ export const catalogData = () => ({
     open: components[name].slots.children?.accepts === "any",
     // A single literal between the tags can be edited as the `content` property.
     text: holdsText(name),
-    fields: Object.entries(components[name].props).map(([key, field]) => ({
+    ...(components[name].parents && { parents: components[name].parents }),
+    ...(components[name].interactive && { interactive: true }),
+    fields: Object.entries(fieldsOf(components[name])).map(([key, field]) => ({
       name: key,
       ...field,
     })),

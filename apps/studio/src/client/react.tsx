@@ -14,7 +14,7 @@ import type { StudioClient } from "./client";
 import { applyOverlay, type StyleOf } from "./overlay";
 import { evaluated, type RunningScreen, type ScreenHost } from "./screen";
 import type { EditSession } from "./session";
-import { setupOf, wrapper } from "./setup";
+import { setupOf, withGiven, wrapper } from "./setup";
 
 export const useEditState = (edit: EditSession) =>
   useSyncExternalStore(edit.subscribe, edit.getState);
@@ -61,6 +61,8 @@ type Props = {
   onShow?: (screen: RunningScreen) => void;
   /** Renders the screen again when it is another object. See `giveProps`. */
   props?: object;
+  /** Another one starts the screen anew, because it may have kept what it got before. */
+  situation?: string;
 };
 type State = { screen: RunningScreen; failed: boolean };
 
@@ -92,7 +94,11 @@ function Prepared({ screen, ...watching }: Prepared) {
   const Render = own?.render;
   const shown = (
     <Watch {...watching}>
-      {Render ? <Render Screen={Screen} /> : <Screen {...own?.props} />}
+      {Render ? (
+        <Render Screen={withGiven(Screen)} props={own?.props ?? {}} />
+      ) : (
+        <Screen {...own?.props} />
+      )}
     </Watch>
   );
   return Wrapper ? <Wrapper>{shown}</Wrapper> : shown;
@@ -153,13 +159,22 @@ export class ScreenBoundary extends Component<Props, State> {
     if (!this.state.failed) {
       // React has rendered a new version of the same component when `screen` names it. The same
       // element keeps it from doing all of that again.
-      const { props } = this.props;
-      if (this.running?.of !== screen.component || this.running.props !== props)
+      const { props, situation } = this.props;
+      if (
+        this.running?.of !== screen.component ||
+        this.running.props !== props ||
+        this.running.element.key !== (situation ?? null)
+      )
         this.running = {
           of: screen.component,
           props,
           element: (
-            <Prepared screen={screen} onLeave={this.keep} onError={this.fail} />
+            <Prepared
+              key={this.props.situation}
+              screen={screen}
+              onLeave={this.keep}
+              onError={this.fail}
+            />
           ),
         };
       return this.running.element;

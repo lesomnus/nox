@@ -5,10 +5,10 @@ use oxc::ast_visit::{Visit, walk};
 use oxc::span::GetSpan;
 use std::collections::HashSet;
 
-use crate::edit::{Change, after_on_line, before_on_line, newline, starts_line, unit_of};
+use crate::edit::{Change, after_on_line, before_on_line, newline, starts_line};
 use crate::parse::{Import, Range};
 use crate::print::is_blank;
-use crate::text::columns;
+use crate::style::Style;
 
 /// Every name that the code outside of the imports uses.
 #[derive(Default)]
@@ -58,14 +58,16 @@ impl Head {
 }
 
 /// The names in braces, one per line.
-fn spread(source: &str, names: &[&str]) -> String {
-    let (newline, unit) = (newline(source), unit_of(source));
-    let lines = names.iter().map(|name| format!("{newline}{unit}{name},"));
-    format!("{{{}{newline}}}", lines.collect::<String>())
+fn spread(source: &str, names: &[&str], style: &Style) -> String {
+    let (newline, unit) = (newline(source), style.deeper("", source));
+    let lines: Vec<_> = (names.iter())
+        .map(|name| format!("{newline}{unit}{name}"))
+        .collect();
+    format!("{{{}{}{newline}}}", lines.join(","), style.comma)
 }
 
-fn joined(names: &[&str]) -> String {
-    format!("{{ {} }}", names.join(", "))
+fn joined(names: &[&str], style: &Style) -> String {
+    format!("{{{0}{1}{0}}}", style.pad, names.join(", "))
 }
 
 /// Where the braces of an import are.
@@ -78,10 +80,10 @@ fn list_of(source: &str, import: &Import) -> Option<Range> {
 }
 
 /// The columns of the line of an import with something else in place of its names.
-fn line_with(source: &str, list: Range, text: &str) -> usize {
+fn line_with(source: &str, list: Range, text: &str, style: &Style) -> usize {
     let tail = after_on_line(source, list.end);
     let head = before_on_line(source, list.start);
-    columns(&format!(
+    style.columns(&format!(
         "{head}{text}{}",
         tail.strip_suffix('\r').unwrap_or(tail)
     ))
@@ -89,7 +91,7 @@ fn line_with(source: &str, list: Range, text: &str) -> usize {
 
 /// Adds names after the last one, repeating the spacing in front of it so that one name per line
 /// stays that way. They get lines of their own if one line has no room for them.
-pub fn extend(source: &str, import: &Import, names: &[&str], width: usize) -> Option<Change> {
+pub fn extend(source: &str, import: &Import, names: &[&str], style: &Style) -> Option<Change> {
     let last = import.names.last()?.range;
     let before = source.get(..last.start)?;
     let space = &before[before.trim_end_matches(crate::print::is_space).len()..];
@@ -107,16 +109,19 @@ pub fn extend(source: &str, import: &Import, names: &[&str], width: usize) -> Op
     let added = Change::insert(last.end, text);
     let list = list_of(source, import)?;
     let text = list.of(source);
-    let old = line_with(source, list, text);
+    let old = line_with(source, list, text, style);
     let is_plain = !text.contains(['\n']) && !text.contains("//") && !text.contains("/*");
-    if !is_plain || old > width || old.saturating_add(columns(&added.text)) <= width {
+    if !is_plain
+        || old > style.width
+        || old.saturating_add(style.columns(&added.text)) <= style.width
+    {
         return Some(added);
     }
     let mut all: Vec<&str> = import.names.iter().map(|n| n.range.of(source)).collect();
     all.extend(names);
     Some(Change {
         range: list,
-        text: spread(source, &all),
+        text: spread(source, &all, style),
     })
 }
 
@@ -154,7 +159,7 @@ pub enum Clause<'a> {
 }
 
 /// An import of its own, for a file without one that could take the names.
-pub fn create(source: &str, head: &Head, module: &str, clause: Clause, width: usize) -> Change {
+pub fn create(source: &str, head: &Head, module: &str, clause: Clause, style: &Style) -> Change {
     let newline = newline(source);
     let last = head.import;
     let like = match (last, head.directive) {
@@ -165,11 +170,13 @@ pub fn create(source: &str, head: &Head, module: &str, clause: Clause, width: us
     let quote = if like.starts_with('\'') { '\'' } else { '"' };
     let ends = match last {
         Some((range, _)) => range.of(source).ends_with(';'),
-        None => source.split('\n').any(|line| {
-            line.strip_suffix('\r')
-                .unwrap_or(line)
-                .trim_end_matches([' ', '\t'])
-                .ends_with(';')
+        None => style.semi.unwrap_or_else(|| {
+            source.split('\n').any(|line| {
+                line.strip_suffix('\r')
+                    .unwrap_or(line)
+                    .trim_end_matches([' ', '\t'])
+                    .ends_with(';')
+            })
         }),
     };
     let end = if ends { ";" } else { "" };
@@ -177,9 +184,9 @@ pub fn create(source: &str, head: &Head, module: &str, clause: Clause, width: us
     let code = match clause {
         Clause::Default(name) => line(name.into()),
         Clause::Names(names) => {
-            let short = line(joined(names));
-            if columns(&short) > width && names.len() > 1 {
-                line(spread(source, names))
+            let short = line(joined(names, style));
+            if style.columns(&short) > style.width && names.len() > 1 {
+                line(spread(source, names, style))
             } else {
                 short
             }
@@ -202,7 +209,7 @@ pub fn create(source: &str, head: &Head, module: &str, clause: Clause, width: us
 }
 
 /// Takes a name out of an import, and the import with its last name.
-pub fn remove(source: &str, import: &Import, index: usize, width: usize) -> Option<Change> {
+pub fn remove(source: &str, import: &Import, index: usize, style: &Style) -> Option<Change> {
     let list = list_of(source, import)?;
     let cut = |start, end| Change {
         range: Range { start, end },
@@ -232,12 +239,13 @@ pub fn remove(source: &str, import: &Import, index: usize, width: usize) -> Opti
     let names: Vec<&str> = import.names.iter().map(|n| n.range.of(source)).collect();
     let mut left = names.clone();
     left.remove(index);
-    let fits = |names: &[&str]| line_with(source, list, &joined(names)) <= width;
+    let fits =
+        |names: &[&str]| line_with(source, list, &joined(names, style), style) <= style.width;
     // One name per line, because one line had no room for them.
-    if list.of(source) == spread(source, &names) && !fits(&names) && fits(&left) {
+    if list.of(source) == spread(source, &names, style) && !fits(&names) && fits(&left) {
         return Some(Change {
             range: list,
-            text: joined(&left),
+            text: joined(&left, style),
         });
     }
     let own = import.names.get(index)?.range;

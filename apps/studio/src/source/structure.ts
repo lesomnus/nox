@@ -69,6 +69,42 @@ function shown(expr: ts.Node): Pick<Slot, "element" | "list"> | undefined {
   const found = value && shown(value);
   return found && { ...found, list: true };
 }
+/** A property whose value shows one element, or nothing, or one for every item of a list. */
+export type Held = {
+  /** The attribute. */
+  range: Range;
+  prop: string;
+  /** What is between the braces. */
+  value: Range;
+  element: Element;
+  /** Nothing else is between the braces. */
+  alone: boolean;
+  /** A condition is between the braces, and nothing else. */
+  condition: boolean;
+  list: boolean;
+};
+/** The element that is the value of a property. */
+export function heldBy(attr: ts.JsxAttributeLike): Held | undefined {
+  if (!ts.isJsxAttribute(attr)) return;
+  const init = attr.initializer;
+  if (!init || !ts.isJsxExpression(init) || !init.expression) return;
+  const { expression } = init;
+  const found = shown(expression);
+  if (!found) return;
+  const { text } = attr.getSourceFile();
+  const value = { start: expression.getStart(), end: expression.end };
+  const only =
+    !text.slice(init.getStart() + 1, value.start).trim() &&
+    !text.slice(value.end, init.end - 1).trim();
+  return {
+    ...found,
+    range: { start: attr.getStart(), end: attr.end },
+    prop: attr.name.getText(),
+    value,
+    alone: only && found.element === expression,
+    condition: only && isCondition(expression),
+  };
+}
 /** The children that can change places, in order. */
 export function slotsOf(parent: ts.Node): Slot[] {
   if (!isPair(parent)) return [];

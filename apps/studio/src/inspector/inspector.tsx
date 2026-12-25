@@ -21,13 +21,15 @@ import {
   select,
   setMode,
   setState,
+  shownPreview,
   useStudio,
   whyFixed,
   withPending,
 } from "../state/store";
 import { ownOf } from "../state/app";
+import { statesOf } from "../state/preview-states";
 import { isRun, runsOf } from "../state/runs";
-import { boxes, canBecome } from "../state/nesting";
+import { canBecome, kindsFor } from "../state/nesting";
 import { isMixed, mergeLayers } from "./merge";
 import { pathTo } from "../state/tree";
 import { Wiring } from "./wiring";
@@ -95,7 +97,8 @@ export function Inspector() {
 
 function ScreenProperties() {
   const { file, layers } = useStudio((s) => s.model);
-  const given = useStudio((s) => s.previewProps[s.model.file]);
+  const states = useStudio(statesOf);
+  const shown = useStudio(shownPreview);
   return (
     <>
       <header className="inspector-title">
@@ -113,19 +116,19 @@ function ScreenProperties() {
           screen responds. The file stays the same.
         </p>
       </section>
-      <section className="inspector-section" aria-label="Preview props">
-        <h3>Preview props</h3>
+      <section className="inspector-section" aria-label="Preview states">
+        <h3>Preview states</h3>
         <Button
           type="button"
           variant="outline"
-          onClick={() => setState({ dialog: "props" })}
+          onClick={() => setState({ dialog: "states" })}
         >
-          {given ? "Edit preview props…" : "Add preview props…"}
+          {states.length ? "Edit preview states…" : "Add a preview state…"}
         </Button>
         <p className="inspector-hint">
-          {given
-            ? `The canvas passes ${Object.keys(given).join(", ")} to this screen.`
-            : "Values for a screen that gets its data as properties. They never get into the file."}
+          {shown
+            ? `The canvas shows “${shown.name}” and passes ${Object.keys(shown.props).join(", ") || "nothing more"} to this screen.`
+            : "What a screen gets as properties when it is empty, loads or has an error. It never gets into the file."}
         </p>
       </section>
       <section className="inspector-section" aria-label="Getting started">
@@ -154,7 +157,7 @@ function useLive(chosen: readonly Layer[]) {
 /** Turn a container into another kind without losing what it holds. */
 function ChangeComponent({ chosen }: { chosen: readonly Layer[] }) {
   const layers = useStudio(layersOf);
-  const options = boxes.filter((name) =>
+  const options = kindsFor(chosen[0]).filter((name) =>
     chosen.every((l) => canBecome(layers, l, name)),
   );
   if (!options.length) return null;
@@ -165,7 +168,7 @@ function ChangeComponent({ chosen }: { chosen: readonly Layer[] }) {
       triggerContent={<Glyph name="repeat" />}
       items={options.map((name) => ({
         label: `Change to ${name}`,
-        icon: <Glyph name={name} />,
+        icon: <Glyph name={iconOf({ ...chosen[0], name })} />,
         run: () =>
           void retagLayers(
             chosen.map((l) => l.id),

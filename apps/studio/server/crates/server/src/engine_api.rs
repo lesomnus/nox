@@ -5,6 +5,7 @@
 //! itself. See `tsx.rs` for the engine the binary uses.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::Arc;
 
 use serde::{Deserialize, Deserializer, Serialize, de::Error};
 
@@ -90,6 +91,11 @@ pub struct Diagnostic {
 
 pub trait Engine: Send + Sync {
     fn inspect(&self, source: &str, file: &str) -> Model;
+
+    /// The same engine for another catalog, which is JSON.
+    fn with_catalog(&self, _catalog: &str) -> Result<Arc<dyn Engine>, String> {
+        Err("This engine has no catalog.".into())
+    }
 
     /// Applies all commands or none. Node IDs and range handles refer to `source`, the text
     /// before the first command. An engine that cannot follow nodes across its own edits has to

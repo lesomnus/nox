@@ -13,7 +13,7 @@ use crate::captures::Captures;
 use crate::clock::Clock;
 use crate::disk::Disk;
 use crate::documents::{Change, Documents, Models};
-use crate::engine_api::Engine;
+use crate::engine_api::{Engine, guarded};
 use crate::error::{Code, Failure, Outcome};
 use crate::history::{self, Direction, History};
 use crate::journal::{Journal, Record, Recovery};
@@ -51,6 +51,8 @@ pub struct Settings {
     pub history_entries: usize,
     pub history_bytes: usize,
     pub execution: ExecutionPolicy,
+    /// The file with what can be edited, which `catalog.reload` reads again.
+    pub catalog: Option<PathBuf>,
 }
 
 /// When code that an AI session wrote may run in a preview before it is committed.
@@ -81,6 +83,7 @@ impl Settings {
             history_entries: 80,
             history_bytes: 64 * 1024 * 1024,
             execution: ExecutionPolicy::Ask,
+            catalog: None,
         }
     }
 }
@@ -507,6 +510,7 @@ impl Core {
                 let (files, truncated) = self.workspace.list();
                 Ok(json!({ "files": files, "truncated": truncated }))
             }
+            Request::CatalogReload(_) => self.reload_catalog(actor),
             Request::DocumentOpen(p) => self.open_document(&p.path),
             Request::DocumentCreate(p) => self.create_document(actor, &p),
             Request::DocumentRead(p) => self.read_document(&p.document),
@@ -549,6 +553,27 @@ impl Core {
             Request::HistoryUndo(p) => self.travel(actor, p, Direction::Undo),
             Request::HistoryRedo(p) => self.travel(actor, p, Direction::Redo),
         }
+    }
+
+    /// Takes over a new version of the catalog. The IDs of nodes do not depend on it, so edits that
+    /// are on their way still mean the same nodes.
+    fn reload_catalog(&mut self, actor: &Actor) -> Outcome<Value> {
+        if actor.kind != SessionKind::Tool {
+            return Err(Failure::new(
+                Code::Forbidden,
+                "Only the development server replaces the catalog.",
+            ));
+        }
+        let invalid = |message: String| Failure::new(Code::InvalidRequest, message);
+        let path = (self.settings.catalog.as_ref())
+            .ok_or_else(|| invalid("The server was started without a catalog.".into()))?;
+        let text =
+            std::fs::read_to_string(path).map_err(|e| Failure::io("read the catalog", &e))?;
+        let engine = guarded(|| self.engine.with_catalog(&text))?.map_err(invalid)?;
+        self.engine = engine;
+        self.models = Models::default();
+        self.emit("catalog.changed", json!({}));
+        Ok(json!({}))
     }
 
     fn save(&mut self, actor: &Actor, params: DocumentSave) -> Outcome<Value> {

@@ -25,6 +25,8 @@ pub enum Request {
     StateRead(Empty),
     #[serde(rename = "workspace.list")]
     WorkspaceList(Empty),
+    #[serde(rename = "catalog.reload")]
+    CatalogReload(Empty),
     #[serde(rename = "document.open")]
     DocumentOpen(DocumentOpen),
     #[serde(rename = "document.create")]

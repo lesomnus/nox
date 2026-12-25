@@ -102,12 +102,32 @@ export type HtmlInfo = {
   container: boolean;
   /** Whether a literal between the tags is edited as `content`. */
   text: boolean;
+  /** Its content categories. Without any, it belongs only where `holds` names it. */
+  is: readonly Category[];
+  /** The categories and the tags that it takes as children. */
+  holds: readonly string[];
+  /** Those with the same word can stand in for each other. */
+  swap?: string;
+  /** Takes input, so it cannot contain another one that does. */
+  interactive?: boolean;
+  /** It has nothing to edit. */
+  still?: boolean;
   props: Readonly<Record<string, PropField>>;
 };
+type Category = "flow" | "phrasing";
 type Tag = Omit<HtmlInfo, "props"> & { own?: Record<string, PropField> };
-const box = { container: true, text: true };
+const flow = { is: ["flow"], holds: ["flow"] } as const;
+const phrasing = { is: ["flow", "phrasing"], holds: ["phrasing"] } as const;
+const box = { container: true, text: true, ...flow };
 const words = { container: false, text: true };
-const single = { container: false, text: false };
+const single = {
+  ...{ container: false, text: false },
+  ...{ is: phrasing.is, holds: [] },
+};
+const control = { ...single, interactive: true };
+/** Belongs to the element that names it, such as an item to its list. */
+const part = { ...box, is: [] };
+const structure = { container: true, text: false };
 const field = {
   name: text,
   value: text,
@@ -123,26 +143,42 @@ const all = (names: string, tag: Tag) =>
 
 /** The elements of HTML that a designer arranges. Others stay part of the code around them. */
 export const tags: Readonly<Record<string, Tag>> = Object.fromEntries([
-  ...all(
-    "div section main article aside header footer nav figure figcaption address blockquote ul ol li dl dt dd fieldset details",
-    box,
-  ),
-  ...all(
-    "p h1 h2 h3 h4 h5 h6 span strong b em i u s small mark code pre legend summary caption",
-    words,
-  ),
+  ...all("div section article main aside header footer nav", {
+    ...box,
+    swap: "section",
+  }),
+  ...all("address blockquote figure", box),
+  ["fieldset", { ...box, holds: ["legend", "flow"] }],
+  ["details", { ...box, holds: ["summary", "flow"] }],
+  ["figcaption", part],
+  ...all("ul ol", { ...box, holds: ["li"], swap: "list" }),
+  ["li", part],
+  ["dl", { ...box, holds: ["dt", "dd", "div"] }],
+  ...all("dt dd", { ...part, swap: "term" }),
+  ...all("p h1 h2 h3 h4 h5 h6", {
+    ...words,
+    ...{ is: flow.is, holds: phrasing.holds, swap: "text" },
+  }),
+  ["pre", { ...words, is: flow.is, holds: phrasing.holds }],
+  ...all("span strong em b i u s small mark code", {
+    ...words,
+    ...phrasing,
+    swap: "text",
+  }),
+  ...all("legend summary", { ...words, is: [], holds: phrasing.holds }),
+  ["caption", { ...words, is: [], holds: flow.holds }],
   ["form", { ...box, own: { action: text, name: text } }],
   [
     "a",
     {
-      ...box,
+      ...{ ...box, is: phrasing.is, interactive: true },
       own: { href: text, target: choice("_self", "_blank"), rel: text },
     },
   ],
   [
     "button",
     {
-      ...box,
+      ...{ ...box, ...phrasing, interactive: true },
       own: {
         type: choice("button", "submit", "reset"),
         name: text,
@@ -151,7 +187,7 @@ export const tags: Readonly<Record<string, Tag>> = Object.fromEntries([
       },
     },
   ],
-  ["label", { ...box, own: { htmlFor: text } }],
+  ["label", { ...box, ...phrasing, own: { htmlFor: text } }],
   [
     "img",
     {
@@ -168,7 +204,7 @@ export const tags: Readonly<Record<string, Tag>> = Object.fromEntries([
   [
     "input",
     {
-      ...single,
+      ...control,
       own: {
         type: choice(
           "text",
@@ -193,35 +229,94 @@ export const tags: Readonly<Record<string, Tag>> = Object.fromEntries([
       },
     },
   ],
-  ["textarea", { ...single, own: { ...field, rows: count } }],
-  ["select", { ...single, own: { name: text, disabled: flag } }],
-  ["hr", single],
-  ["table", single],
-  ["thead", single],
-  ["tbody", single],
-  ["tfoot", single],
-  ["tr", single],
-  ["th", { ...box, own: cell }],
-  ["td", { ...box, own: cell }],
+  ["textarea", { ...control, own: { ...field, rows: count } }],
+  ["select", { ...control, own: { name: text, disabled: flag } }],
+  ["hr", { ...single, is: flow.is }],
+  ["br", { ...single, still: true }],
+  [
+    "svg",
+    {
+      ...single,
+      own: {
+        width: length,
+        height: length,
+        viewBox: text,
+        fill: { ...color, keywords: ["none"] },
+        stroke: { ...color, keywords: ["none"] },
+        strokeWidth: ratio,
+      },
+    },
+  ],
+  [
+    "table",
+    {
+      ...{ ...structure, is: flow.is },
+      holds: ["caption", "thead", "tbody", "tfoot"],
+    },
+  ],
+  ...all("thead tbody tfoot", {
+    ...{ ...structure, is: [], holds: ["tr"], swap: "rows" },
+  }),
+  ["tr", { ...structure, is: [], holds: ["th", "td"] }],
+  ...all("th td", { ...part, own: cell, swap: "cell" }),
 ]);
 
 const infos = new Map(
-  Object.entries(tags).map(([name, { container, text, own }]) => [
+  Object.entries(tags).map(([name, { own, ...tag }]) => [
     name,
-    { container, text, props: { ...own, ...common } } satisfies HtmlInfo,
+    {
+      ...tag,
+      props: tag.still ? {} : { ...own, ...common },
+    } satisfies HtmlInfo,
   ]),
 );
 export const htmlInfo = (tag: string): HtmlInfo | undefined => infos.get(tag);
+/** The tags that can stand in for one, which is not among them. */
+export function swapsOf(name: string) {
+  const swap = htmlInfo(name)?.swap;
+  return [...infos.keys()].filter(
+    (other) => swap && other !== name && infos.get(other)!.swap === swap,
+  );
+}
+
+const several = (names: readonly string[]) =>
+  names.length > 1
+    ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`
+    : names[0];
+/**
+ * Why HTML does not allow a tag directly inside another, or undefined. A component of Nox goes
+ * wherever content does. What any other component shows is unknown, so it can be anywhere.
+ */
+export function contentProblem(child: string, parent: string, nox: boolean) {
+  const inner = htmlInfo(child);
+  const outer = htmlInfo(parent);
+  if (!inner && !nox) return;
+  if (!outer && (!inner || inner.is.length || !parent)) return;
+  if (outer) {
+    const wanted: readonly string[] = inner
+      ? [child, ...inner.is]
+      : ["flow", "phrasing"];
+    if (wanted.some((c) => outer.holds.includes(c))) return;
+  }
+  if (inner && !inner.is.length) {
+    const homes = [...infos].filter(([, tag]) => tag.holds.includes(child));
+    return `${child} belongs directly inside ${several(homes.map(([name]) => name))}.`;
+  }
+  const { holds } = outer!;
+  if (!holds.length) return `${parent} holds nothing else.`;
+  return holds.includes("phrasing")
+    ? `${parent} holds only text and what goes on a line of text, and ${child} is a block.`
+    : `${parent} holds only ${several(holds)}.`;
+}
 
 const listed = (props: Readonly<Record<string, PropField>>) =>
   Object.entries(props).map(([name, spec]) => ({ name, ...spec }));
 /** For the engine that cannot run TypeScript. */
 export const htmlData = () => ({
   common: listed(common),
-  tags: Object.entries(tags).map(([name, { container, text, own }]) => ({
+  tags: Object.entries(tags).map(([name, { own, ...tag }]) => ({
     name,
-    container,
-    text,
+    ...tag,
     fields: listed(own ?? {}),
   })),
 });

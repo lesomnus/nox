@@ -411,12 +411,24 @@ const FrameChrome = memo(function FrameChrome({
   const file = useStudio((s) => s.model.file);
   const none = useStudio((s) => !s.selected);
   const height = useMeasured(() => dom.links[index]?.height.shown ?? 0);
-  const which = several ? ` at ${width}` : "";
+  const state = useStudio((s) => s.frameStates?.[index]);
+  const title =
+    state === undefined
+      ? nameOf(file).replace(/\.tsx$/, "")
+      : state || "As set up";
+  // Frames with states have the same width.
+  const which = !several
+    ? ""
+    : state === undefined
+      ? ` at ${width}`
+      : ` of ${title}`;
   const resize = (next: number) => {
     const width = Math.max(160, Math.min(2560, Math.round(next)));
+    const { frames, frameStates } = getState();
     setFrames(
-      getState().frames.map((w, i) => (i === index ? width : w)),
+      frames.map((w, i) => (frameStates || i === index ? width : w)),
       index,
+      frameStates,
     );
   };
   return (
@@ -429,7 +441,7 @@ const FrameChrome = memo(function FrameChrome({
         <button
           type="button"
           className="frame-label"
-          aria-label={`${nameOf(file).replace(/\.tsx$/, "")} ${width} × ${height}, select frame`}
+          aria-label={`${title} ${width} × ${height}, select frame`}
           aria-pressed={none && active}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => {
@@ -438,9 +450,7 @@ const FrameChrome = memo(function FrameChrome({
           }}
         >
           {(!room || room >= 160) && (
-            <span className="frame-name">
-              {nameOf(file).replace(/\.tsx$/, "")}
-            </span>
+            <span className="frame-name">{title}</span>
           )}
           {/* All of it or only the width, because a part of a number is a wrong number. */}
           <span className="frame-size">
@@ -451,14 +461,15 @@ const FrameChrome = memo(function FrameChrome({
           <button
             type="button"
             className="frame-close"
-            aria-label={`Close frame at ${width}`}
+            aria-label={`Close frame${which}`}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => {
-              const { frames, frame } = getState();
+              const { frames, frame, frameStates } = getState();
               const next = frames.filter((_, i) => i !== index);
               setFrames(
                 next,
                 Math.min(frame - (index < frame ? 1 : 0), next.length - 1),
+                frameStates?.filter((_, i) => i !== index),
               );
             }}
           >

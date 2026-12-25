@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import { createElement, type ComponentType } from "react";
 import type { ScreenSetup, StudioSetup } from "../../package/index.mjs";
 
 let setup: StudioSetup = {};
@@ -22,6 +22,30 @@ export const giveProps = (props: typeof given) => void (given = props);
 export function setupOf(path: string): ScreenSetup | undefined {
   const own = setup.screens?.[path];
   return given ? { ...own, props: { ...own?.props, ...given } } : own;
+}
+
+let passing:
+  | {
+      screen: ComponentType<any>;
+      given: typeof given;
+      component: ComponentType;
+    }
+  | undefined;
+/**
+ * The screen for a setup that renders it on its own. The values that somebody typed win over what
+ * it passes there. The same screen with the same values is the same component, so it keeps its state.
+ */
+export function withGiven(screen: ComponentType<any>): ComponentType<any> {
+  if (!given) return screen;
+  if (passing?.screen !== screen || passing.given !== given) {
+    const props = given;
+    passing = {
+      screen,
+      given,
+      component: (own: object) => createElement(screen, { ...own, ...props }),
+    };
+  }
+  return passing.component;
 }
 
 export type ScreenModule = Readonly<Record<string, unknown>>;

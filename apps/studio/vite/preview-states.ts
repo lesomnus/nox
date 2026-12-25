@@ -4,33 +4,50 @@ import { join } from "node:path";
 import { isOwnPage } from "./proxy";
 
 type Props = Record<string, unknown>;
+/** What the app would pass to a screen in one situation, such as "Empty" or "Loading". */
+type PreviewState = { name: string; props: Props };
 const LIMIT = 256 * 1024;
 const isObject = (value: unknown): value is Props =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isState = (value: unknown): value is PreviewState =>
+  isObject(value) &&
+  typeof value.name === "string" &&
+  !!value.name.trim() &&
+  isObject(value.props);
+/** Two states with one name could not be told apart. */
+const areStates = (value: unknown): value is PreviewState[] =>
+  Array.isArray(value) &&
+  value.every(isState) &&
+  new Set(value.map((s) => s.name)).size === value.length;
 
 /**
  * What the app would pass to its screens, as somebody typed it in Studio. It stays on this
  * machine, next to the journal of the edit server, and never gets into the app.
  */
-export class PreviewProps {
+export class PreviewStates {
   private readonly path: string;
   private writing: Promise<void> = Promise.resolve();
   constructor(private readonly directory: string) {
-    this.path = join(directory, "preview-props.json");
+    this.path = join(directory, "preview-states.json");
   }
 
-  private async read(): Promise<Record<string, Props>> {
+  private async read(): Promise<Record<string, PreviewState[]>> {
     try {
-      const all = JSON.parse(await readFile(this.path, "utf8"));
-      return isObject(all) ? (all as Record<string, Props>) : {};
+      const all: unknown = JSON.parse(await readFile(this.path, "utf8"));
+      return Object.fromEntries(
+        Object.entries(isObject(all) ? all : {}).filter(
+          (entry): entry is [string, PreviewState[]] => areStates(entry[1]),
+        ),
+      );
     } catch {
       return {};
     }
   }
 
-  private async write(path: string, props: Props | null) {
+  private async write(path: string, states: PreviewState[]) {
     const all = new Map(Object.entries(await this.read()));
-    if (props) all.set(path, props);
+    if (states.length) all.set(path, states);
     else all.delete(path);
     await mkdir(this.directory, { recursive: true });
     const content = JSON.stringify(Object.fromEntries(all), null, 2);
@@ -38,7 +55,7 @@ export class PreviewProps {
     await rename(this.path + ".new", this.path);
   }
 
-  /** `GET` returns those of all screens. `POST {path, props}` replaces or removes some. */
+  /** `GET` returns those of all screens. `POST {path, states}` replaces those of one. */
   async handle(req: IncomingMessage, res: ServerResponse) {
     if (req.method === "GET")
       return void res
@@ -61,10 +78,12 @@ export class PreviewProps {
         if (size > LIMIT) throw new Error("These properties are too large.");
         parts.push(part);
       }
-      const { path, props } = JSON.parse(Buffer.concat(parts).toString("utf8"));
-      if (typeof path !== "string" || !(props === null || isObject(props)))
+      const { path, states } = JSON.parse(
+        Buffer.concat(parts).toString("utf8"),
+      );
+      if (typeof path !== "string" || !areStates(states))
         throw new Error("Invalid request");
-      const next = this.writing.then(() => this.write(path, props));
+      const next = this.writing.then(() => this.write(path, states));
       this.writing = next.catch(() => {});
       await next;
       res.writeHead(204).end();

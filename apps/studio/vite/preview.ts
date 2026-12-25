@@ -149,6 +149,13 @@ export class WorkingFiles {
     }
   }
 
+  /** Asks for the screen again, whose layers mean more since the catalog changed. */
+  async refresh() {
+    this.versions.clear();
+    this.tried.delete(this.screenId);
+    await this.update();
+  }
+
   /** Tries failed versions again, since another file changed that they may import. */
   retry() {
     if (!this.failing.size) return;
@@ -210,6 +217,8 @@ export class WorkingFiles {
       await this.report(document, next.revision, problems);
     if (!problems.length) {
       this.failing.delete(id);
+      // The code can be the same and its layers still tell more.
+      if (same) this.files.set(id, next);
       this.publish(next);
       // Browsers already have a version that came back.
       return !same;

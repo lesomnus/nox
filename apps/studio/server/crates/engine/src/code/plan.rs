@@ -13,6 +13,7 @@ use crate::edit::Change;
 use crate::imports;
 use crate::parse::{self, Range};
 use crate::print::is_blank;
+use crate::style::Style;
 
 type Plan = Result<Option<Change>, CodeError>;
 
@@ -546,7 +547,7 @@ impl<'a> File<'a> {
             namespace: None,
             names: import.names.iter().map(copy).collect(),
         };
-        imports::extend(self.source, &import, &[name], usize::MAX)
+        imports::extend(self.source, &import, &[name], &Style::unlimited())
     }
 
     fn new_import(&self, last: Option<Range>, code: String) -> Change {

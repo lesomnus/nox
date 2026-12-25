@@ -1,8 +1,15 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { aliasesOf, findComponents } from "./components";
+import { aliasesOf, keepFound, readFound } from "./components";
+import { findComponents, Scanner } from "./scan";
 
 // Reading the types of a project takes a few seconds on a busy machine.
 vi.setConfig({ testTimeout: 60_000 });
@@ -18,10 +25,19 @@ export type ReactNode = Element | string | number | boolean | null | undefined;
 `,
   "src/ui/card.tsx": `import type { Element, ReactNode } from "../react";
 export type Tone = "calm" | "loud";
+type Leaf = { label: string; inner?: Leaf[] };
 export function Card(props: {
+  /** Shown in bold.
+   * @default 'Card' */
   title: string; tone?: Tone; level?: number; open: boolean; icon?: ReactNode;
   onClose: () => void; save: () => Promise<void>; rows: string[];
-  at: { x: number; name: string }; children?: ReactNode; "data-id"?: string;
+  at: { x: number; name: string }; tree?: Leaf; since?: Date;
+  /** @min 0
+   * @max 5.5
+   * @deprecated Use level. */
+  stars?: number;
+  size?: 1 | 2 | "auto"; footer?: Element; links?: { href: string; run: () => void }[];
+  children?: ReactNode; "data-id"?: string;
 }): Element { return props as never; }
 export function helper(a: string) { return a; }
 export const Context = { Provider: 1 };
@@ -68,11 +84,63 @@ it("tells from the types what the components of the app take", async () => {
     group: "This project",
   });
   expect(card.fields).toEqual([
-    { name: "title", kind: "text", required: true },
+    {
+      name: "title",
+      kind: "text",
+      required: true,
+      description: "Shown in bold.",
+      default: "Card",
+    },
     { name: "tone", kind: "choice", options: ["calm", "loud"] },
     { name: "level", kind: "number", signed: true },
     { name: "open", kind: "boolean", required: true },
     { name: "icon", kind: "text", slot: true },
+    { name: "onClose", kind: "function", required: true },
+    { name: "save", kind: "function", required: true },
+    { name: "rows", kind: "list", item: { kind: "text" }, required: true },
+    {
+      name: "at",
+      kind: "object",
+      required: true,
+      fields: {
+        x: { kind: "number", signed: true, required: true },
+        name: { kind: "text", required: true },
+      },
+    },
+    {
+      name: "tree",
+      kind: "object",
+      // It holds itself, so there is an end to what is described.
+      fields: { label: { kind: "text", required: true } },
+    },
+    {
+      name: "stars",
+      kind: "number",
+      signed: true,
+      limits: { min: 0, max: 5.5 },
+      deprecated: "Use level.",
+    },
+    {
+      name: "size",
+      kind: "number",
+      signed: true,
+      keywords: ["auto"],
+      allowed: [1, 2],
+    },
+    { name: "footer", kind: "slot" },
+    {
+      name: "links",
+      kind: "list",
+      item: {
+        kind: "object",
+        // An editor cannot make up what `run` does.
+        partial: true,
+        fields: {
+          href: { kind: "text", required: true },
+          run: { kind: "function", required: true },
+        },
+      },
+    },
     { name: "data-id", kind: "text" },
   ]);
   expect(card.template).toBe(
@@ -128,19 +196,35 @@ it("takes the configuration into account", async () => {
 
 it("says what a screen takes, and keeps the answer until a file changes", async () => {
   const cache = join(root, "cache");
-  const first = await findComponents({ root, screens }, cache);
+  const request = { root, screens };
+  expect(await readFound(cache, request)).toBeUndefined();
+  const scanner = new Scanner(root);
+  const scanned = scanner.scan(request);
+  const { found: first } = scanned;
+  await keepFound(cache, request, scanned);
   expect(first.screenProps["src/screens/home.tsx"]).toEqual([
     { name: "user", type: "{ name: string; }", optional: false },
     { name: "note", type: "string | undefined", optional: true },
   ]);
-  const started = performance.now();
-  expect(await findComponents({ root, screens }, cache)).toEqual(first);
-  expect(performance.now() - started).toBeLessThan(200);
+  expect(await readFound(cache, request)).toMatchObject({
+    found: first,
+    fresh: true,
+  });
+  // Touching a file is no change.
+  utimesSync(join(root, "src/ui/card.tsx"), new Date(), new Date());
+  expect(await readFound(cache, request)).toMatchObject({ fresh: true });
+  const more = { root, screens: [...screens, "src/new.tsx"] };
+  expect(await readFound(cache, more)).toMatchObject({ fresh: false });
   writeFileSync(
     join(root, "src/ui/tag.tsx"),
     files["src/ui/tag.tsx"].replace("children: string", "wide: boolean"),
   );
-  const next = await findComponents({ root, screens }, cache);
+  // The old answer does until there is another one, which is quick to find.
+  expect(await readFound(cache, request)).toMatchObject({
+    found: first,
+    fresh: false,
+  });
+  const next = scanner.scan(request, false).found;
   expect(next.project.components[1].fields).toEqual([
     { name: "wide", kind: "boolean", required: true },
   ]);

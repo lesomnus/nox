@@ -1,0 +1,202 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@lesomnus/nox";
+import { appInfo } from "../state/app";
+import {
+  savePreviewStates,
+  showPreview,
+  statesOf,
+} from "../state/preview-states";
+import {
+  getState,
+  nameOf,
+  setState,
+  shownPreview,
+  useStudio,
+  type PreviewState,
+} from "../state/store";
+
+/** The object that the text describes, or why it does not. */
+function parse(text: string): Record<string, unknown> | string {
+  if (!text.trim()) return {};
+  try {
+    const value = JSON.parse(text);
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+      ? value
+      : 'Write an object, such as { "name": "Lin" }.';
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+}
+
+type Draft = { name: string; text: string };
+const usual = ["Default", "Empty", "Loading", "Error"];
+const isFree = (drafts: readonly Draft[]) => (name: string) =>
+  !drafts.some((d) => d.name.trim() === name);
+function freeName(drafts: readonly Draft[]) {
+  const counted = drafts.map((_, i) => `State ${i + 1}`);
+  const names = [...usual, ...counted, `State ${drafts.length + 1}`];
+  return names.find(isFree(drafts))!;
+}
+const written = (props: object) =>
+  Object.keys(props).length ? JSON.stringify(props, null, 2) : "{\n  \n}";
+
+/** What the canvas passes to the screen. The app and its files do not hear of it. */
+export function StatesDialog() {
+  const open = useStudio((s) => s.dialog === "states");
+  const file = useStudio((s) => s.model.file);
+  const [drafts, setDrafts] = useState<readonly Draft[]>([]);
+  const [chosen, setChosen] = useState(0);
+  const [problem, setProblem] = useState<string>();
+  const field = useRef<HTMLTextAreaElement>(null);
+  const wanted = appInfo().screenProps?.[file] ?? [];
+  // Something to fill in, rather than an empty field.
+  const needed = wanted.filter((p) => !p.optional);
+  const start = written(
+    Object.fromEntries(needed.map(({ name }) => [name, null])),
+  );
+  useEffect(() => {
+    if (!open) return;
+    const saved = statesOf(getState());
+    setProblem(undefined);
+    setDrafts(
+      saved.length
+        ? saved.map(({ name, props }) => ({ name, text: written(props) }))
+        : [{ name: usual[0], text: start }],
+    );
+    setChosen(Math.max(0, saved.indexOf(shownPreview(getState())!)));
+  }, [open]);
+  const draft = drafts[chosen] as Draft | undefined;
+  const change = (patch: Partial<Draft>) => {
+    setDrafts(drafts.map((d, i) => (i === chosen ? { ...d, ...patch } : d)));
+    setProblem(undefined);
+  };
+  const close = () => setState({ dialog: undefined });
+  async function submit() {
+    const states: PreviewState[] = [];
+    for (const [i, { name, text }] of drafts.entries()) {
+      const props = parse(text);
+      const wrong = !name.trim()
+        ? "A state needs a name."
+        : !isFree(drafts.slice(0, i))(name.trim())
+          ? `Two states have the name “${name.trim()}”.`
+          : typeof props === "string" && props;
+      if (wrong || typeof props === "string") {
+        setChosen(i);
+        return setProblem(wrong || undefined);
+      }
+      states.push({ name: name.trim(), props });
+    }
+    try {
+      await savePreviewStates(file, states);
+      if (states[chosen]) showPreview(states[chosen].name);
+      close();
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : String(e));
+    }
+  }
+  return (
+    <Dialog
+      open={open}
+      onClose={close}
+      initialFocus={field}
+      className="states-dialog"
+    >
+      <DialogHeader>
+        <DialogTitle>Preview states</DialogTitle>
+      </DialogHeader>
+      <DialogBody>
+        <p>
+          What the canvas passes to {nameOf(file)} in different situations, as
+          JSON. It stays on this machine and never gets into the file. Functions
+          and other values that JSON does not have belong in the setup module.
+        </p>
+        <div className="states-list" role="group" aria-label="States">
+          {drafts.map(({ name }, i) => (
+            <Button
+              key={i}
+              type="button"
+              variant="outline"
+              aria-pressed={i === chosen}
+              onClick={() => setChosen(i)}
+            >
+              {name || "No name"}
+            </Button>
+          ))}
+          <Button
+            type="button"
+            onClick={() => {
+              const text = draft?.text ?? start;
+              setDrafts([...drafts, { name: freeName(drafts), text }]);
+              setChosen(drafts.length);
+              setProblem(undefined);
+            }}
+          >
+            Add state
+          </Button>
+        </div>
+        {draft && (
+          <>
+            <div className="states-name">
+              <input
+                aria-label="Name of the state"
+                value={draft.name}
+                onChange={(e) => change({ name: e.target.value })}
+              />
+              <Button
+                type="button"
+                onClick={() => {
+                  setDrafts(drafts.filter((_, i) => i !== chosen));
+                  setChosen(Math.max(0, chosen - 1));
+                  setProblem(undefined);
+                }}
+              >
+                Remove state
+              </Button>
+            </div>
+            {wanted.length > 0 && (
+              <ul aria-label="Properties of the screen">
+                {wanted.map(({ name, type, optional }) => (
+                  <li key={name}>
+                    <code>
+                      {name}
+                      {optional ? "?" : ""}: {type}
+                    </code>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <textarea
+              ref={field}
+              aria-label="Props as JSON"
+              aria-invalid={!!problem || undefined}
+              spellCheck={false}
+              rows={10}
+              value={draft.text}
+              onChange={(e) => change({ text: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.ctrlKey || e.metaKey))
+                  void submit();
+              }}
+            />
+          </>
+        )}
+        {problem && <p role="alert">{problem}</p>}
+      </DialogBody>
+      <DialogFooter>
+        <Button type="button" onClick={close}>
+          Cancel
+        </Button>
+        <Button type="button" variant="solid" onClick={() => void submit()}>
+          Apply
+        </Button>
+      </DialogFooter>
+    </Dialog>
+  );
+}

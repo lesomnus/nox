@@ -8,6 +8,7 @@ use crate::error::EditError;
 use crate::model::{Property, Value};
 use crate::parse::{Child, Element, Literal, Parsed, Range};
 use crate::print::{self, is_blank, is_space};
+use crate::style::Style;
 use crate::text::{excerpt, rewrite_text, text_of};
 
 /// A child that says something. White space and comments between the others do not.
@@ -164,7 +165,7 @@ impl<'d> Content<'d> {
     }
 
     /// Replaces the text of a content field that is not locked.
-    pub fn change(&self, name: &str, value: &str, width: usize) -> Result<Change, EditError> {
+    pub fn change(&self, name: &str, value: &str, style: &Style) -> Result<Change, EditError> {
         let inner = self.inner.ok_or(EditError::LockedProperty)?;
         if self.pieces.is_empty() {
             return Ok(Change {
@@ -172,7 +173,7 @@ impl<'d> Content<'d> {
                 text: if is_blank(value) {
                     print::expression(value)
                 } else {
-                    rewrite_text(self.source, inner, value, width, Some(self.element))
+                    rewrite_text(self.source, inner, value, style, Some(self.element))
                 },
             });
         }
@@ -198,7 +199,7 @@ impl<'d> Content<'d> {
                 let element = is_alone.then_some(self.element);
                 Ok(Change {
                     range: piece.range,
-                    text: rewrite_text(self.source, piece.range, value, width, element),
+                    text: rewrite_text(self.source, piece.range, value, style, element),
                 })
             }
             _ => Err(EditError::LockedProperty),

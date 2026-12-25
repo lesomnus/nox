@@ -72,6 +72,10 @@ pub struct Layer {
     /// cannot be moved.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub index: Option<usize>,
+    /// The property of the element around it that it is the value of, such as `icon`, if the whole
+    /// value shows this one element or nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prop: Option<String>,
     /// The code that decides where or when the element appears.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placement: Option<Placement>,
@@ -112,6 +116,9 @@ pub struct Layer {
     /// An element of HTML. Its `name` is the tag.
     #[serde(default, skip_serializing_if = "is_false")]
     pub html: bool,
+    /// A part of an `<svg>`. It can be selected, and only the source changes it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub drawing: bool,
     /// Has no element of its own on the screen.
     #[serde(default, skip_serializing_if = "is_false")]
     pub fragment: bool,
@@ -126,6 +133,8 @@ pub struct Scoped {
     pub scope: LayerScope,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub index: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prop: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reorder_group: Option<String>,
     #[serde(default, skip_serializing_if = "is_false")]
@@ -194,6 +203,8 @@ pub struct Property {
     pub signed: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub required: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub slot: bool,
 }
 
 /// One element of an array literal or one member of an object literal.
@@ -316,6 +327,8 @@ pub struct Command {
 pub enum ListChange {
     Insert,
     Remove,
+    /// Puts the item at `index` where the one at `to` is.
+    Move,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -350,6 +363,8 @@ pub enum Action {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         index: Option<usize>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        to: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         value: Option<Value>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         path: Vec<Step>,
@@ -366,6 +381,8 @@ pub enum Action {
         index: Option<usize>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scope: Option<LayerScope>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        slot: Option<String>,
     },
     Move {
         id: String,
@@ -380,6 +397,8 @@ pub enum Action {
         index: Option<usize>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scope: Option<LayerScope>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        slot: Option<String>,
     },
     /// Puts a new container around an element, or around it and its siblings up to `to`. `source`
     /// is that container as JSX, without children, if it should not start like in the palette.
@@ -415,6 +434,8 @@ pub enum Action {
         index: Option<usize>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scope: Option<LayerScope>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        slot: Option<String>,
     },
     Duplicate {
         id: String,

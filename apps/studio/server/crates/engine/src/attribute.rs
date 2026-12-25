@@ -37,6 +37,11 @@ pub fn add(source: &str, element: &Element, name: &str, value: &Value, order: &[
         Value::Boolean(true) => name.into(),
         _ => format!("{name}={}", print::attribute(value, None)),
     };
+    add_text(source, element, name, &text, order)
+}
+
+/// The same for an attribute that is printed already.
+pub fn add_text(source: &str, element: &Element, name: &str, text: &str, order: &[&str]) -> Change {
     let attributes = &element.attributes;
     let place = |a: &&Attribute| {
         a.name()

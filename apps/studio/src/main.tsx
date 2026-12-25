@@ -9,8 +9,9 @@ import { connectStudio } from "./client";
 import { fetchVersion } from "./client/version";
 import { watchHistory } from "./history/lost";
 import "./panels/builtin";
+import { followApp } from "./state/follow-app";
 import { loadApp } from "./state/app";
-import { loadPreviewProps } from "./state/preview-props";
+import { loadPreviewStates } from "./state/preview-states";
 import { connect, showScreen } from "./state/store";
 import "./studio.css";
 
@@ -22,7 +23,7 @@ try {
   const { client, edit } = await connectStudio();
   connect(edit);
   showScreen((await fetchVersion()) ?? edit.getState());
-  await loadPreviewProps();
+  await loadPreviewStates();
   root.render(
     <ThemeProvider>
       <Studio />
@@ -30,6 +31,7 @@ try {
   );
   answerCaptures(client);
   watchHistory(client);
+  followApp();
   void startAssistant();
 } catch (e) {
   root.render(

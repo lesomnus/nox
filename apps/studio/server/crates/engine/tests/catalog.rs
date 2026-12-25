@@ -26,6 +26,7 @@ fn edits_with_a_catalog_supplied_at_runtime() {
         name: "Rule".into(),
         index: None,
         scope: None,
+        slot: None,
     };
     let (output, _) = engine
         .apply_batch(source, "", &[set.into(), insert.into()])

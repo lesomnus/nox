@@ -19,9 +19,19 @@ export function mergeLayers(layers: readonly Layer[]): Layer {
   const fields = first.fields.flatMap((field): Merged[] => {
     const others = rest.map((l) => l.fields.find((f) => f.name === field.name));
     const all = [field, ...others];
-    if (all.some((f) => !f || f.locked || f.parts || !alike(field, f)))
+    if (
+      all.some(
+        (f) =>
+          !f ||
+          f.locked ||
+          f.parts ||
+          f.filled ||
+          f.kind === "slot" ||
+          !alike(field, f),
+      )
+    )
       return [];
-    if (field.kind === "breakpoints") return [];
+    if (["breakpoints", "object", "list"].includes(field.kind)) return [];
     // Clearing it has to be possible for every one of them.
     const required = all.some((f) => f!.required);
     const same = all.every((f) => f!.value === field.value);

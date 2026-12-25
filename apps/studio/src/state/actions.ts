@@ -13,7 +13,7 @@ import {
   pasteFromMenu,
   writeClipboard,
 } from "./clipboard";
-import { boxes, canBecome, componentOf, fits, refusal } from "./nesting";
+import { canBecome, componentOf, fits, kindsFor, refusal } from "./nesting";
 import {
   consented,
   duplicateLayers,
@@ -148,7 +148,7 @@ export function selectionActions(): ActionMenuGroup[] {
     disabled: locked || !canWrap(targets, name ?? "Stack"),
     run: () => void wrapSelection(name),
   });
-  const change = boxes
+  const change = (layer ? kindsFor(layer) : [])
     .filter(
       (name) =>
         !locked &&
