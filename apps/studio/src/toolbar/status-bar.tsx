@@ -29,6 +29,7 @@ export function StatusBar() {
     return holder?.kind === "human" ? "Another session" : holder?.label;
   });
   const deleted = useStudio((s) => s.edit.deleted);
+  const behind = useStudio((s) => s.model.revision !== s.edit.revision);
   const dragging = useStudio((s) => !!s.drag);
   const { open, tab } = useStudio((s) => s.panels.bottom);
   useEffect(() => {
@@ -61,6 +62,8 @@ export function StatusBar() {
         className="save-state"
         data-busy={busy || !connected || !!holder}
         data-broken={problems.length > 0 || deleted}
+        // The frame shows a new version a moment after it is saved.
+        data-behind={behind || undefined}
       >
         {!connected
           ? "Reconnecting to the edit server…"

@@ -37,10 +37,11 @@ export class Studio {
   ) {}
   read = () => readFileSync(this.file, "utf8");
   write = (text: string) => writeFileSync(this.file, text);
-  /** Wait until the file has exactly this content and Studio is idle again. */
+  /** Wait until the file has exactly this content, Studio is idle and the canvas shows it. */
   async saved(text: string) {
     await expect.poll(this.read).toBe(text);
-    await expect(this.page.locator(".save-state")).toContainText("Saved to");
+    const state = this.page.locator(".save-state:not([data-behind])");
+    await expect(state).toContainText("Saved to");
   }
   layers = () => this.page.getByRole("treeitem");
   /** The document in a frame. Without a number, the frame that is being edited. */
