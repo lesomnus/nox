@@ -24,6 +24,12 @@ test("the frame stays in view when it gets another width", async ({
     await expect(page.locator(".frame-size")).toContainText(value);
     await expect.poll(seen).toBe(true);
   }
+  // A wide frame makes the canvas smaller only for as long as it needs that.
+  const zoom = page.locator(".zoom");
+  await expect(zoom).not.toHaveText("100%");
+  await width.getByRole("radio", { name: "320", exact: true }).click();
+  await expect(zoom).toHaveText("100%");
+  await width.getByRole("radio", { name: "960", exact: true }).click();
   // Panels that take space away.
   await page.keyboard.press("Control+j");
   await expect.poll(seen).toBe(true);

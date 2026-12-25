@@ -93,6 +93,14 @@ test("help lists the shortcuts and the theme applies to the screen", async ({
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await studio.button("Use light theme").click();
+  await studio.button("Theme").click();
+  await page
+    .getByRole("group", { name: "Studio theme" })
+    .getByRole("menuitemcheckbox", { name: "Light" })
+    .click();
   await expect(page.locator("html")).toHaveAttribute("data-ui-theme", "light");
+  await expect(studio.screen().locator("html")).toHaveAttribute(
+    "data-ui-theme",
+    "light",
+  );
 });

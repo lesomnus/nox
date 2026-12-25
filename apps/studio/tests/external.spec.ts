@@ -237,14 +237,13 @@ test("the editing flow keeps data, session and event code", async ({
   await page.keyboard.press("Shift+A");
   const button =
     '<Button type="button" loading={saving} onClick={() => void save()}>Save</Button>';
-  await expect
-    .poll(app.diff)
-    .toEqual([
-      `-\t\t\t\t\t${button}`,
-      "+\t\t\t\t\t<Stack gap={8}>",
-      `+\t\t\t\t\t\t${button}`,
-      "+\t\t\t\t\t</Stack>",
-    ]);
+  await expect.poll(app.diff).toEqual([
+    `-\t\t\t\t\t${button}`,
+    // It leaves the button where it is, with the gap of the row around it.
+    '+\t\t\t\t\t<Stack direction="row" gap="sm">',
+    `+\t\t\t\t\t\t${button}`,
+    "+\t\t\t\t\t</Stack>",
+  ]);
   await undo();
   await studio.button("Redo").click();
   await expect.poll(() => app.diff().length).toBe(4);
