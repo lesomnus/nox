@@ -6,6 +6,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -61,7 +62,9 @@ class App {
       "--no-audit",
       "--no-fund",
       "--ignore-scripts",
-      `./packages/lesomnus-nox-${version}.tgz`,
+      process.env.NOX_VERSION
+        ? `@lesomnus/nox@${process.env.NOX_VERSION}`
+        : `./packages/lesomnus-nox-${version}.tgz`,
       `./packages/lesomnus-nox-studio-${version}.tgz`,
       `${mcp}@${devDependencies[mcp]}`,
     );
@@ -464,6 +467,78 @@ test("a screen that needs properties gets them from Studio, and not from its fil
     timeout: 60_000,
   });
   expect(app.git("status", "--porcelain")).toBe("");
+});
+
+test("another version of Nox is offered as it is, and the difference is explained", async ({
+  app,
+  page,
+}) => {
+  test.skip(!!process.env.NOX_VERSION, "It changes the files of this Nox.");
+  const nox = join(app.root, "node_modules/@lesomnus/nox/dist");
+  const shipped = join(nox, "catalog.json");
+  const [catalog, code] = [shipped, join(nox, "index.js")].map((file) =>
+    readFileSync(file, "utf8"),
+  );
+  const server = process.env.NOX_STUDIO_SERVER ?? built("nox-studio-server");
+  const show = async () => {
+    const { url, stop } = await app.start(server);
+    await page.goto(url);
+    await expect(page.getByRole("treeitem").first()).toBeVisible({
+      timeout: 60_000,
+    });
+    await page.getByRole("tab", { name: "Components" }).click();
+    return stop;
+  };
+  const insert = (name: string) =>
+    page.getByRole("button", { name: `Insert ${name}`, exact: true });
+  try {
+    // It brings a catalog without one component, and with a property that this Studio never saw.
+    const theirs = JSON.parse(catalog);
+    const not = (name: string) => (c: { name: string }) => c.name !== name;
+    theirs.components = theirs.components.filter(not("SplitLayout"));
+    theirs.presets = theirs.presets.filter(not("SplitLayout"));
+    theirs.components
+      .find((c: { name: string }) => c.name === "Text")
+      .fields.push({ name: "rotate", kind: "number", signed: true });
+    writeFileSync(shipped, JSON.stringify(theirs));
+    let stop = await show();
+    await expect(insert("Button")).toBeVisible();
+    await expect(insert("Split layout")).toHaveCount(0);
+    await page
+      .getByRole("treeitem")
+      .filter({ hasText: /^Text/ })
+      .first()
+      .click();
+    const more = page.getByRole("button", { name: "More behavior properties" });
+    await more.click();
+    await page.getByRole("spinbutton", { name: "rotate" }).fill("3");
+    await page.getByRole("spinbutton", { name: "rotate" }).press("Enter");
+    await expect.poll(() => app.diff().join()).toContain("rotate={3}");
+    await stop();
+    app.git("checkout", "--quiet", ".");
+
+    // An older one has no catalog, and lacks a component.
+    rmSync(shipped);
+    const without = code.replace(/[\w$]+ as SplitLayout,/, "");
+    expect(without).not.toBe(code);
+    writeFileSync(join(nox, "index.js"), without);
+    stop = await show();
+    await expect(insert("Split layout")).toHaveCount(0);
+    await page
+      .getByRole("button", { name: /issues?/i })
+      .first()
+      .click();
+    await expect(
+      page.getByText(
+        /of this app lacks SplitLayout\. Studio does not offer it\./,
+      ),
+    ).toBeVisible();
+    await stop();
+  } finally {
+    writeFileSync(shipped, catalog);
+    writeFileSync(join(nox, "index.js"), code);
+    app.git("checkout", "--quiet", ".");
+  }
 });
 
 test("another agent finds the Studio of the app from any of its directories", async ({

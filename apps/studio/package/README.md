@@ -12,7 +12,7 @@ npm install --save-dev ./lesomnus-nox-studio-0.1.0.tgz
 npx nox-studio
 ```
 
-- Studio and Nox have to come from the same version. Studio does not start if the app's Nox lacks a component that it offers.
+- Use the Studio of the same version as Nox where you can. With another version, Studio offers what the catalog of the app's Nox lists (`@lesomnus/nox/catalog.json`), or leaves out what an older one lacks. It says so in the terminal and in Issues. It starts with every Nox that has the components Studio itself is made of, and otherwise names what is missing.
 - The app needs Vite 7 or later, `@vitejs/plugin-react` and React 19.
 - The first start compiles the edit server, which needs [Rust](https://rustup.rs). `NOX_STUDIO_SERVER` names a server that is already built.
 - Studio keeps the journal of unfinished edits in `.nox-studio`, which git ignores by itself.
@@ -30,15 +30,16 @@ export default defineConfig({
 });
 ```
 
-| Option     | Meaning                                                                        |
-| ---------- | ------------------------------------------------------------------------------ |
-| `root`     | Only files below it can be opened. Default: the directory of the configuration |
-| `screens`  | Patterns for the menu of screens. Default: every TSX file                      |
-| `screen`   | The screen to start with. `npx nox-studio <file>` does the same                |
-| `setup`    | The module described below                                                     |
-| `vite`     | Another Vite configuration, as a path or an object. `false` for none           |
-| `port`     | Default: 6010, or the next free port. Also `--port`                            |
-| `stateDir` | Default: `.nox-studio` in `root`                                               |
+| Option       | Meaning                                                                        |
+| ------------ | ------------------------------------------------------------------------------ |
+| `root`       | Only files below it can be opened. Default: the directory of the configuration |
+| `screens`    | Patterns for the menu of screens. Default: every TSX file                      |
+| `screen`     | The screen to start with. `npx nox-studio <file>` does the same                |
+| `setup`      | The module described below                                                     |
+| `vite`       | Another Vite configuration, as a path or an object. `false` for none           |
+| `port`       | Default: 6010, or the next free port. Also `--port`                            |
+| `stateDir`   | Default: `.nox-studio` in `root`                                               |
+| `components` | What to say about components of the app. See below                             |
 
 The setup module runs in the browser, together with the screen. It gives screens what the app has around them: global styles, a session, a router, a theme and data.
 
@@ -58,7 +59,73 @@ export default defineSetup({
 });
 ```
 
+### Screens that need something
+
+A screen that throws because the app passes it something can be fixed in two ways:
+
+- **In Studio** — **Preview props…** in the error, or in the inspector while nothing is selected, takes JSON. The dialog lists the properties with their types. The values are kept in `preview-props.json` in the state directory, for this machine only. They win over those of the setup, and do not reach a screen with `render`.
+- **In the setup module** — For everybody who works on the app, and for values that JSON does not have.
+
+Replace providers that load data with ones that hold an example. A session, a router and a query cache look like this:
+
+```tsx
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
+
+const queries = new QueryClient({
+  defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+});
+queries.setQueryData(["orders"], [{ id: 1, name: "Paper" }]);
+
+export default defineSetup({
+  wrapper: ({ children }) => (
+    <QueryClientProvider client={queries}>
+      <MemoryRouter initialEntries={["/orders"]}>
+        <SessionProvider session={{ user: "Ada", call: async () => {} }}>
+          {children}
+        </SessionProvider>
+      </MemoryRouter>
+    </QueryClientProvider>
+  ),
+});
+```
+
 Use `render` in place of `props` for properties that need hooks. **Preview** runs the app's event code, so give the setup example data and not a real account.
+
+## The app's own components
+
+Studio reads the types of every component that a screen imports, with the TypeScript of the app. They are in Components under **This project** and have an inspector: strings, numbers, booleans and unions of strings become fields, and `children` decides whether something can be put inside. Studio makes up what is required, such as `title="Title"` or `onClose={() => {}}`. If it cannot, the component says what is missing. The first start takes some seconds in a large app. Later ones use the answer until a file changes. A component that you add while Studio runs is there after the next start.
+
+`components` in the configuration adds what types do not tell, and components that no screen imports yet:
+
+```ts
+export default defineConfig({
+  components: {
+    "src/ui/card.tsx#Card": {
+      label: "Card",
+      group: "Cards",
+      props: { title: "New card" },
+      parents: ["Stack", "Grid", "main"],
+      hidden: ["testId"],
+      presets: [{ label: "Loud card", props: { title: "Look", tone: "loud" } }],
+    },
+    // The default export of a module.
+    "src/ui/tag.tsx": { children: "text" },
+    "@acme/ui#Badge": { insert: false },
+  },
+});
+```
+
+| Entry      | Meaning                                                                                       |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| `label`    | Its name in Components                                                                        |
+| `group`    | Its section there. Default: This project                                                      |
+| `props`    | Properties of a new one                                                                       |
+| `children` | What can be put inside: `any`, `text` or `none`. Default: what the type of `children` says    |
+| `parents`  | The only layers it can be put into, by name                                                   |
+| `hidden`   | Properties that the inspector leaves out                                                      |
+| `insert`   | `false` leaves it out of Components                                                           |
+| `presets`  | More entries, with a `label` and `props`, `content` or `jsx` with `<{tag}>` for the component |
 
 ## Ask an AI agent
 
@@ -74,6 +141,8 @@ An agent that you already use can connect instead. `npx nox-studio mcp --config`
 ## Limits
 
 - Studio shows one component of a file: the one in `export`, or else the default export, the one named like the file, or the first one.
-- Only Nox components can be selected and changed. HTML elements and the app's own components are drawn, but are not in Layers, the palette or the inspector.
+- Properties that are objects, arrays or functions are not in the inspector. An element that a component gets in a property other than `children` can be changed, but not added.
+- Studio does not read style sheets. A class list is text, or chips if the project uses Tailwind.
+- Layout follows `printWidth` of Prettier and the indentation of the file. Other settings, such as `jsxSingleQuote` or `singleAttributePerLine`, are not followed for new code.
 - A value that code decides is locked and names its line.
 - Lists of `screens` are read again when the menu is loaded, but new dependencies can make the page start over once.

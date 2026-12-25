@@ -15,7 +15,7 @@ Version `nox-studio.v1`. The server is the only writer of the product's TSX file
 }
 ```
 
-`--port 0` picks a free port. `--allow-origin` and `--allow-host` extend the allowlists. `--own <dir>`, which can be repeated, names a directory with sources of Studio itself; `document.open` refuses its files. `--state-dir` moves the directory for the write journal. `--execution-policy` is `ask` (default), `trusted-session` or `never`; see [Running code](#running-code). `--exit-with-stdin` stops the server when its parent goes away. `NOX_STUDIO_TOKEN` and `NOX_STUDIO_AGENT_TOKEN` fix the run tokens; without them every run creates new ones.
+`--port 0` picks a free port. `--allow-origin` and `--allow-host` extend the allowlists. `--own <dir>`, which can be repeated, names a directory with sources of Studio itself; `document.open` refuses its files. `--state-dir` moves the directory for the write journal. `--execution-policy` is `ask` (default), `trusted-session` or `never`; see [Running code](#running-code). `--catalog <file>` replaces the catalog of components, and `--print-width <n>` is the width of a line in the project (default 80). `--exit-with-stdin` stops the server when its parent goes away. `NOX_STUDIO_TOKEN` and `NOX_STUDIO_AGENT_TOKEN` fix the run tokens; without them every run creates new ones.
 
 ## Transport
 
@@ -214,14 +214,14 @@ A task records what was asked, who works on it, and what it may change. It is al
 
 **Scope.** A task without permission for a change cannot make it, whichever command it uses.
 
-| Field                  | Allows                                                                                                                                               |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `targets[].components` | These top-level components, with everything inside them                                                                                              |
-| `targets[].functions`  | These functions, or handlers by their path, such as `ProfileCard.toggleFollow`                                                                       |
-| `targets[].jsx`        | The JSX of these components and nothing else of them                                                                                                 |
-| `operations`           | Design commands by `type`: `set` (also for `list`), `unset`, `insert`, `move`, `reparent`, `wrap`, `unwrap`, `retag`, `paste`, `duplicate`, `remove` |
-| `code`                 | `jsx`: elements, attributes and the expressions in them. `logic`: state, handlers and other code of a component.                                     |
-| `imports`              | Modules whose imports may change, by exact specifier. `*` allows every module.                                                                       |
+| Field                  | Allows                                                                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `targets[].components` | These top-level components, with everything inside them                                                                                                             |
+| `targets[].functions`  | These functions, or handlers by their path, such as `ProfileCard.toggleFollow`                                                                                      |
+| `targets[].jsx`        | The JSX of these components and nothing else of them                                                                                                                |
+| `operations`           | Design commands by `type`: `set` (also for `list` and `renumber`), `unset`, `insert`, `move`, `reparent`, `wrap`, `unwrap`, `retag`, `paste`, `duplicate`, `remove` |
+| `code`                 | `jsx`: elements, attributes and the expressions in them. `logic`: state, handlers and other code of a component.                                                    |
+| `imports`              | Modules whose imports may change, by exact specifier. `*` allows every module.                                                                                      |
 
 A target without `components`, `functions` and `jsx` is the whole file, and a task shows `components: null` for it. The server refuses a command whose type is not allowed. The engine then compares the file before and after each command, so a `replace_body` that also changes the JSX needs the permission for JSX. Importing a Nox component that a design command inserts needs no permission of its own. Design commands do not lend their permission to code: without `code: ["jsx"]`, send them in a batch of their own.
 

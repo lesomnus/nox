@@ -41,6 +41,17 @@ const words = (name: string) =>
     .replace(/^./, (first) => first.toUpperCase())
     .replace(/ ([A-Z])(?=[a-z])/g, (part) => part.toLowerCase());
 
+/** `plan-badge` becomes `PlanBadge`. */
+const moduleName = (path: string) =>
+  path
+    .split("/")
+    .at(-1)!
+    .replace(/(^|[^a-z\d]+)([a-z\d])/gi, (_, __, c: string) => c.toUpperCase())
+    .replace(/\W/g, "");
+/** What a default export is called in its module. */
+const ownName = ({ declarations }: TS.Symbol) =>
+  (declarations?.[0] as { name?: { text?: string } } | undefined)?.name?.text;
+
 /** Attributes of HTML worth showing when a component takes everything that its element does. */
 const COMMON = new Set([
   "id",
@@ -377,7 +388,9 @@ async function scan(request: Request): Promise<Found & { files: string[] }> {
     if (!props) return;
     const shown =
       name === "default"
-        ? [target.name, local].find((n) => /^[A-Z]/.test(n))
+        ? [ownName(target), target.name, local, moduleName(module)].find((n) =>
+            /^[A-Z]/.test(n ?? ""),
+          )
         : name;
     if (!shown || !/^[A-Z]/.test(shown)) return;
     const fields: Field[] = [];
@@ -497,7 +510,7 @@ async function scan(request: Request): Promise<Found & { files: string[] }> {
         const symbol = checker.getSymbolAtLocation(id);
         const added =
           symbol &&
-          add(symbol, id, path, specifier, name, id.text, configured[key]);
+          add(symbol, id, path, specifier, name, "", configured[key]);
         if (!added)
           notices.push(
             `The configuration names ${key}, which Studio did not find or which is no component.`,

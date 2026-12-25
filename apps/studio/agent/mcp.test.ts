@@ -253,7 +253,7 @@ describe("MCP adapter", options, () => {
 
   it("edits parts of a property, lists and shared elements", async () => {
     const source = `import { Grid, Stack, Text } from "@lesomnus/nox";
-export function Rows() {
+export function ProfileCard() {
   return (
     <Stack below={{ width: 480, gap: 4 }}>
       <Grid columns={["1fr", 80, 90]} />
