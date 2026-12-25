@@ -107,6 +107,17 @@ test("open file", async ({ studio, page }) => {
   await shoot(page, "open-file");
 });
 
+test("new screen", async ({ studio, page }) => {
+  await expect(studio.layers().first()).toBeVisible();
+  await page.keyboard.press("Control+o");
+  await page.getByRole("option", { name: /New screen/ }).click();
+  const dialog = page.getByRole("dialog", { name: "New screen" });
+  await dialog.getByRole("textbox", { name: "Name" }).fill("order-list");
+  await dialog.getByRole("combobox", { name: "Folder" }).fill("src/screens");
+  await dialog.getByRole("radio", { name: "List" }).check();
+  await shoot(page, "new-screen");
+});
+
 test("assistant and history", async ({ studio, page }) => {
   const input = page.getByRole("textbox", { name: "Request" });
   await studio.selectLayer(0);

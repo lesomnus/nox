@@ -10,6 +10,7 @@ This guide uses `Ctrl`. On a Mac, press ⌘ instead. Press `?` in Studio for the
 
 - [Start](#start)
 - [Open a screen](#open-a-screen)
+- [Make a new screen](#make-a-new-screen)
 - [Move around](#move-around)
 - [Select](#select)
 - [Change something](#change-something)
@@ -17,6 +18,7 @@ This guide uses `Ctrl`. On a Mac, press ⌘ instead. Press `?` in Studio for the
 - [Texts](#texts)
 - [Narrow and wide screens](#narrow-and-wide-screens)
 - [Components of the app](#components-of-the-app)
+- [Make it do something](#make-it-do-something)
 - [Try the screen](#try-the-screen)
 - [Ask the assistant](#ask-the-assistant)
 - [Take something back](#take-something-back)
@@ -46,7 +48,17 @@ For your own app, a developer [sets Studio up once](../package/README.md). After
 
 ![The dialog that finds a file by parts of its name](images/open-file.png)
 
-To start a new screen, copy the file of one that is similar, open the copy, and delete what you do not need. If a screen needs data that the app normally gives it, use **Preview props…**, or ask a developer to add an example to the [setup of Studio](../package/README.md#screens-that-need-something).
+If a screen needs data that the app normally gives it, use **Preview props…**, or ask a developer to add an example to the [setup of Studio](../package/README.md#screens-that-need-something).
+
+## Make a new screen
+
+![The dialog for a new screen, with a name, a folder and four templates](images/new-screen.png)
+
+1. Choose **New screen…** in the list of screens, or in the dialog of `Ctrl+O`.
+2. Give it a name, and check the folder.
+3. Start with **Blank**, **Form**, **List** or **Dashboard**, and press **Create screen**.
+
+Studio writes the file and opens it. A developer still has to connect the screen to the app, for example with a route.
 
 ## Move around
 
@@ -143,7 +155,15 @@ If you work in a narrow frame of **Compare widths**, **Applies to** at the top o
 
 - **Repeated** at the top of the properties means that the element is in a list. **Component used** means that it is part of a component that appears several times. A change shows in every copy, so Studio asks first.
 - A Dialog, a Drawer or a menu is closed while you design. The eye in its row in Layers opens it so that you can edit what is inside. This does not change the file.
-- What a button does is decided in code. Ask the assistant or a developer.
+
+## Make it do something
+
+A new Switch or Dialog does nothing yet, because the app has to remember whether it is on or open. Simple cases need no developer:
+
+- **Something that turns on and off** — Select it and choose **Add state** in its properties.
+- **A button** — Choose under **Interaction** what happens **On click**: open a dialog of this screen, turn something on or off, or go to an address.
+
+Studio first shows the code that it would add. **Apply** writes it, and `Ctrl+Z` takes it back. Try the result in Preview. For anything else, such as saving data, ask the assistant or a developer.
 
 ## Try the screen
 
@@ -196,7 +216,7 @@ One window changes a file at a time. While somebody else drags or an assistant w
 | A component cannot be put somewhere    | Studio says why. A Text, for example, holds no other components                                                       |
 | “Your change was not saved”            | Somebody changed the same element. Look at the new version and make the change again                                  |
 | Everything is disabled                 | Look at the toolbar for who is editing. A draft of the assistant may wait for **Save** or **Discard**                 |
-| Issues has a number                    | Open it. It lists missing labels, buttons without an action and similar things, and leads to each                     |
+| Issues has a number                    | Open it. It lists missing labels, buttons without an action and similar things. Most have a button that fixes them    |
 | Studio is disconnected                 | Check the terminal where it was started. Start it again if it has ended. Saved changes are in the file                |
 | It says that another Studio is running | Only one can run for a project. Use the one that is open, or end it                                                   |
 | A frame says that it cannot be reached | The browser does not open `screen.localhost`. Try Chrome                                                              |
