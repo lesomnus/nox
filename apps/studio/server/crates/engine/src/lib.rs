@@ -4,27 +4,37 @@
 //! `apps/studio/src/source` implements the same behavior in TypeScript. Both satisfy
 //! `apps/studio/fixtures/engine/cases.json`.
 
+mod attribute;
 mod catalog;
 mod code;
+mod content;
+mod css;
 mod document;
 mod edit;
 mod error;
+mod ids;
+mod literal;
 mod model;
 mod parse;
 mod print;
 mod scope;
+mod text;
 
 use std::sync::LazyLock;
 
-pub use catalog::{Catalog, CatalogError, Component, Field, Preset};
+pub use catalog::{Catalog, CatalogError, Component, Field, Kind, Preset, Spec};
 pub use code::{
     Allow, BatchError, ByteRange, ChangeKind, ChangeSummary, CodeAction, CodeCommand, CodeError,
     EditCommand, Edited, ImportRef, Outline, RangeHandle, RangeKind, Scope, Symbol, SymbolChange,
     SymbolKind, Target, edit_batch, edit_code, outline, ranges, replace, summarize,
 };
+pub use css::Syntax;
 pub use document::revision;
 pub use error::EditError;
-pub use model::{Action, Command, Layer, Model, NodeRemap, Property, Value};
+pub use model::{
+    Action, Command, Definition, Layer, LayerScope, ListChange, Members, Model, NodeRemap, Part,
+    Placement, Problem, Property, Step, Value,
+};
 
 use document::{Document, Tracker};
 
@@ -63,24 +73,23 @@ impl Engine {
         source: &str,
         commands: &[Command],
     ) -> Result<(String, Vec<NodeRemap>), EditError> {
-        let mut code = source.to_string();
+        let mut document = Document::new(source, "", &self.catalog);
         let mut steps = Vec::new();
-        let model = {
-            let document = Document::new(source, "", &self.catalog);
-            let expected = &document.model.revision;
-            flatten(commands, expected, &mut steps)?;
-            document.check_syntax()?;
-            document.model
-        };
-        let mut tracker = Tracker::new(&model);
+        flatten(commands, &document.model.revision, &mut steps)?;
+        document.check_syntax()?;
+        let mut tracker = Tracker::new(&document.model);
         for action in steps {
-            let before = Document::new(&code, "", &self.catalog);
-            let edited = before.perform(&tracker.translate(action)?)?;
-            let after = Document::new(&edited.source, "", &self.catalog);
-            tracker.follow(before.remap(&edited, &after));
-            code = edited.source;
+            let edited = document.perform(&tracker.translate(action)?)?;
+            if edited.source == document.source() {
+                // Two equal siblings can still have changed places.
+                tracker.follow(document.remap(&edited, &document));
+                continue;
+            }
+            let after = Document::new(edited.source.clone(), "", &self.catalog);
+            tracker.follow(document.remap(&edited, &after));
+            document = after;
         }
-        Ok((code, tracker.finish()))
+        Ok((document.source().into(), tracker.finish()))
     }
 }
 
@@ -107,7 +116,8 @@ pub fn inspect(source: &str, file: &str) -> Model {
     DEFAULT.inspect(source, file)
 }
 
-/// The source with a `data-nox-node` attribute on every component and the model as `__nox`.
+/// The source with a `data-nox-node` attribute on every component of the catalog and a
+/// `data-nox-instance` attribute on the others.
 /// Only for the development server. Never write it to disk.
 pub fn preview(source: &str, file: &str) -> String {
     DEFAULT.preview(source, file)

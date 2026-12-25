@@ -39,6 +39,7 @@ export const catalogData = () => ({
     );
     const own = id === components[component].id;
     return {
+      id,
       name: own ? component : id,
       ...(!own && { component }),
       template: snippet("{tag}"),

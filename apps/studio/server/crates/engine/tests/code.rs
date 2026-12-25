@@ -419,7 +419,9 @@ fn element_ranges_have_the_ids_of_inspect() {
                 continue;
             };
             let text = &source[range.start..range.end];
-            assert!(text.starts_with(&layer.opening), "{} {text}", layer.id);
+            assert!(text.starts_with('<'), "{} {text}", layer.id);
+            let length = text.encode_utf16().count();
+            assert_eq!(length, layer.end - layer.start, "{} {text}", layer.id);
             compared += 1;
         }
     }

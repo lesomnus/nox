@@ -18,6 +18,8 @@ fn edits_with_a_catalog_supplied_at_runtime() {
         id: "n0".into(),
         name: "gap".into(),
         value: Value::Text("tight".into()),
+        path: Vec::new(),
+        scope: None,
     };
     let insert = Action::Insert {
         id: "n0".into(),
@@ -34,7 +36,8 @@ fn edits_with_a_catalog_supplied_at_runtime() {
     assert!(
         nox_studio_engine::inspect(source, "row.tsx")
             .layers
-            .is_empty()
+            .iter()
+            .all(|layer| layer.external)
     );
 }
 

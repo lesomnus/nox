@@ -4,6 +4,8 @@ import { lastOf } from "./array";
 type Declaration = {
   node: ts.Node;
   name: string;
+  /** Where the name is. */
+  at: number;
   start: number;
   end: number;
   scope: { start: number; end: number };
@@ -93,6 +95,7 @@ export function analyze(ast: ts.SourceFile) {
       declarations.push({
         node,
         name: node.name.text,
+        at: node.name.getStart(ast),
         start: node.getStart(ast),
         end: node.end,
         scope,

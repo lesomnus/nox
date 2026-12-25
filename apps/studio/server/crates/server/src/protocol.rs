@@ -343,7 +343,7 @@ impl Operation {
     /// What a command does, or none for one that is not an edit by itself.
     fn of(action: &Action) -> Option<Self> {
         Some(match action {
-            Action::Set { .. } => Self::Set,
+            Action::Set { .. } | Action::List { .. } => Self::Set,
             Action::Unset { .. } => Self::Unset,
             Action::Insert { .. } => Self::Insert,
             Action::Move { .. } => Self::Move,

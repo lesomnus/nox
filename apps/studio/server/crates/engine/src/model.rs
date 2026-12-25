@@ -1,49 +1,202 @@
-use serde::{Deserialize, Serialize, Serializer};
-use serde_json::{Map, Value as Json};
+use std::fmt;
 
-use crate::catalog::Catalog;
-use crate::print::{is_control, is_space};
+use serde::de::{MapAccess, Visitor};
+use serde::ser::SerializeMap;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// What the editor shows about a source file. Matches `Model` in `tooling/catalog/index.ts`.
+use crate::catalog::Kind;
+
+fn is_false(flag: &bool) -> bool {
+    !flag
+}
+
+/// What the editor needs to know about a source file. Matches `WireModel` in
+/// `tooling/catalog/model.ts`. Clients add what the source and the catalog already say.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Model {
+    /// The version of this format.
+    #[serde(default)]
+    pub version: u32,
     pub revision: String,
-    pub layers: Vec<Layer>,
     pub file: String,
+    pub layers: Vec<Layer>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub problems: Vec<Problem>,
+}
+
+impl Default for Model {
+    fn default() -> Self {
+        Self {
+            version: 2,
+            revision: String::new(),
+            file: String::new(),
+            layers: Vec::new(),
+            problems: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Problem {
+    /// Such as `duplicate_id`.
+    pub code: String,
+    pub message: String,
+    pub line: usize,
+    /// The closest layer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layer: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Layer {
-    /// Valid for one revision only. See [`crate::apply_batch`].
+    /// Valid for one revision only. See [`crate::apply_batch`]. `n` and a number for components of
+    /// the catalog, `x` and a number for the others.
     pub id: String,
+    /// The catalog name, or the tag for a layer that is not in the catalog.
     pub name: String,
-    pub container: bool,
     pub line: usize,
-    /// Position in the source in UTF-16 units, as JavaScript counts. `opening` starts at `start`.
+    /// Position in the source in UTF-16 units, as JavaScript counts.
     pub start: usize,
     pub end: usize,
+    /// Where the opening tag ends.
+    pub opening_end: usize,
     pub depth: usize,
     /// Place among the JSX elements of the element around it. Absent when code decides where the
     /// element appears, so it cannot be moved or removed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub index: Option<usize>,
-    pub opening: String,
-    pub fields: Vec<Property>,
+    /// Why there is no `index`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placement: Option<Placement>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reorder_group: Option<String>,
+    pub container: bool,
+    /// The text or the most telling property, cut to 40 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// Applies to every property, also to those that `fields` leaves out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locked: Option<String>,
+    /// Opts in to editing all copies of a layer that is locked for that reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<LayerScope>,
+    /// A call such as `.map` renders this element any number of times.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub repeated: bool,
+    /// An instance of a component of this file, declared at `definition`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub local: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub definition: Option<Definition>,
+    /// An instance of a component from `module`, which the catalog does not know.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub external: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub module: Option<String>,
+    /// Has no element of its own on the screen.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub fragment: bool,
+    /// Properties that are present in the source. All of them if the catalog does not know the
+    /// component.
+    pub fields: Vec<Property>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Definition {
+    pub line: usize,
+    pub start: usize,
+}
+
+/// Why code decides where an element appears.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Placement {
+    /// Such as `condition`, `repeat` or `component`.
+    pub by: String,
+    /// Such as "Inside a condition (line 12)".
+    pub reason: String,
+    pub line: usize,
+}
+
+/// Edits that change every copy of an element: one that a call such as `.map` repeats, or one
+/// inside a component that the file uses more than once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LayerScope {
+    Template,
+    Definition,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Property {
-    /// The kind and constraints from the catalog, such as `kind`, `options` and `min`.
-    #[serde(flatten)]
-    pub spec: Map<String, Json>,
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<Value>,
+    /// Why the property cannot be set: its source, or a reason in words.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locked: Option<String>,
+    /// Where the source in `locked` is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<usize>,
+    /// The property can be set anyway by a command with this scope.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unlock: Option<LayerScope>,
+    /// What a static `below`, `columns` or `rows` literal consists of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parts: Option<Vec<Part>>,
+    /// The source of the literal with `parts`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    /// `parts` has one rule that is written without an array around it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub single: bool,
+    /// Only for a component that the catalog does not know.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<Kind>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub signed: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub required: bool,
+}
+
+/// One element of an array literal or one member of an object literal.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Part {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parts: Option<Vec<Part>>,
+    /// The source of a part that code computes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locked: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<usize>,
+}
+
+impl Part {
+    pub(crate) fn has_lock(&self) -> bool {
+        self.locked.is_some() || self.parts.iter().flatten().any(Self::has_lock)
+    }
+
+    /// The whole value of a part without locks.
+    pub(crate) fn whole(&self) -> Option<Value> {
+        if self.value.is_some() {
+            return self.value.clone();
+        }
+        let parts = self.parts.as_ref()?;
+        Some(if parts.iter().any(|p| p.name.is_some()) {
+            let members = parts
+                .iter()
+                .filter_map(|p| Some((p.name.clone()?, p.whole()?)));
+            Value::Record(Members(members.collect()))
+        } else {
+            Value::List(parts.iter().filter_map(Self::whole).collect())
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -53,6 +206,47 @@ pub enum Value {
     #[serde(serialize_with = "serialize_number")]
     Number(f64),
     Text(String),
+    List(Vec<Value>),
+    Record(Members),
+}
+
+/// The members of an object in the order they are written.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Members(pub Vec<(String, Value)>);
+
+impl Serialize for Members {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(Some(self.0.len()))?;
+        for (name, value) in &self.0 {
+            map.serialize_entry(name, value)?;
+        }
+        map.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for Members {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Reader;
+        impl<'de> Visitor<'de> for Reader {
+            type Value = Members;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("an object")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Members, A::Error> {
+                let mut members: Vec<(String, Value)> = Vec::new();
+                while let Some((name, value)) = map.next_entry::<String, Value>()? {
+                    match members.iter_mut().find(|(n, _)| *n == name) {
+                        Some(member) => member.1 = value,
+                        None => members.push((name, value)),
+                    }
+                }
+                Ok(Members(members))
+            }
+        }
+        deserializer.deserialize_map(Reader)
+    }
 }
 
 /// JavaScript has one number type, so 8.0 is written as 8.
@@ -65,13 +259,28 @@ fn serialize_number<S: Serializer>(value: &f64, serializer: S) -> Result<S::Ok, 
     }
 }
 
-/// Matches `Command` in `tooling/catalog/index.ts`. A present revision must match the source.
+/// A step from the outside in: an index into an array or the name of a member.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Step {
+    Index(usize),
+    Name(String),
+}
+
+/// Matches `Command` in `tooling/catalog/model.ts`. A present revision must match the source.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Command {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revision: Option<String>,
     #[serde(flatten)]
     pub action: Action,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ListChange {
+    Insert,
+    Remove,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -81,11 +290,36 @@ pub enum Action {
         id: String,
         name: String,
         value: Value,
+        /// A part of an array or object literal.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        path: Vec<Step>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scope: Option<LayerScope>,
     },
-    /// Returns a property to its default.
+    /// Returns a property to its default, or removes a member of a `below` rule.
     Unset {
         id: String,
         name: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        path: Vec<Step>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scope: Option<LayerScope>,
+    },
+    /// Adds or removes a `below` rule or a grid track. `path` leads to a list inside the property,
+    /// such as the columns of a rule. Only `insert` has a `value`, and it means the end when it has
+    /// no `index`.
+    List {
+        id: String,
+        name: String,
+        op: ListChange,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        index: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        value: Option<Value>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        path: Vec<Step>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scope: Option<LayerScope>,
     },
     /// `name` is a component or the id of a palette item. `index` counts the JSX elements directly
     /// inside the container before the edit, and means the end when omitted.
@@ -138,98 +372,4 @@ impl From<Action> for Command {
 pub struct NodeRemap {
     pub from: String,
     pub to: Option<String>,
-}
-
-impl Property {
-    pub fn kind(&self) -> &str {
-        self.spec.get("kind").and_then(Json::as_str).unwrap_or("")
-    }
-
-    pub(crate) fn has(&self, flag: &str) -> bool {
-        self.spec.get(flag).and_then(Json::as_bool).unwrap_or(false)
-    }
-
-    fn lists(&self, key: &str, text: &str) -> bool {
-        self.spec
-            .get(key)
-            .and_then(Json::as_array)
-            .is_some_and(|values| values.iter().any(|v| v.as_str() == Some(text)))
-    }
-
-    /// Whether the property takes a literal. The TypeScript engine has the same rules.
-    pub(crate) fn accepts(&self, value: &Value, catalog: &Catalog) -> bool {
-        let kind = self.kind();
-        match value {
-            Value::Boolean(_) => kind == "boolean",
-            Value::Text(text) => match kind {
-                "text" => text.encode_utf16().count() <= 512,
-                "boolean" | "breakpoints" => false,
-                _ => {
-                    let tokens = self.spec.get("tokens").and_then(Json::as_str);
-                    (kind == "choice" && self.lists("options", text))
-                        || self.lists("keywords", text)
-                        || tokens.is_some_and(|kind| catalog.has_token(kind, text))
-                        || (kind == "space" && catalog.spacing.contains_key(text))
-                        || (self.has("css") && is_css(text, kind == "color"))
-                }
-            },
-            Value::Number(number) => {
-                let min = self.spec.get("min").and_then(Json::as_f64);
-                matches!(kind, "number" | "space")
-                    && number.is_finite()
-                    && (self.has("signed") || *number >= min.unwrap_or(0.0))
-                    && (min.is_none() || number.fract() == 0.0)
-            }
-        }
-    }
-}
-
-const CSS_WORDS: [&str; 8] = [
-    "auto",
-    "none",
-    "min-content",
-    "max-content",
-    "fit-content",
-    "inherit",
-    "initial",
-    "unset",
-];
-
-const UNITS: &str = "px rem em ch ex lh rlh vw vh vi vb vmin vmax svw svh lvw lvh dvw dvh cqw cqh cqi cqb fr pt pc in cm mm";
-
-/// Text that could be one CSS value. A single word such as `medium` or `2xl` is usually a
-/// mistyped token, so only color names, common sizes and known units pass.
-fn is_css(text: &str, color: bool) -> bool {
-    let unsafe_char = |c: char| is_control(c) || matches!(c, ';' | '{' | '}' | '<' | '>' | '\\');
-    let word = text.chars().all(|c| c.is_ascii_alphabetic() || c == '-');
-    !text.is_empty()
-        && !text.starts_with(is_space)
-        && !text.ends_with(is_space)
-        && text.encode_utf16().count() <= 256
-        && !text.contains(unsafe_char)
-        && number_suffix(text).is_none_or(|unit| {
-            // A length without a unit is a number, not text.
-            !unit.is_empty()
-                && (!unit.chars().all(|c| c.is_ascii_alphabetic())
-                    || UNITS.split(' ').any(|u| u == unit))
-        })
-        && (color || !word || CSS_WORDS.contains(&text))
-}
-
-/// What follows a decimal number at the start of the text.
-fn number_suffix(text: &str) -> Option<&str> {
-    let unsigned = text.strip_prefix(['+', '-']).unwrap_or(text);
-    let digits = |s: &str| s.len() - s.trim_start_matches(|c: char| c.is_ascii_digit()).len();
-    let whole = digits(unsigned);
-    let mut rest = &unsigned[whole..];
-    if let Some(fraction) = rest.strip_prefix('.') {
-        let length = digits(fraction);
-        if whole + length == 0 {
-            return None;
-        }
-        rest = &fraction[length..];
-    } else if whole == 0 {
-        return None;
-    }
-    Some(rest)
 }

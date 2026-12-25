@@ -1,13 +1,15 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use oxc::allocator::Allocator;
-use oxc::ast::ast::*;
+use oxc::ast::AstKind;
+use oxc::ast::ast::{self, *};
 use oxc::ast_visit::{Visit, walk};
 use oxc::parser::Parser;
 use oxc::span::{GetSpan, SourceType, Span};
 use oxc::syntax::operator::UnaryOperator;
 use oxc::syntax::scope::ScopeFlags;
 
+use crate::catalog::{Kind, Spec};
 use crate::scope::{Declaration, Reference};
 
 /// Byte offsets into the source.
@@ -40,12 +42,17 @@ impl From<Span> for Range {
     }
 }
 
+/// Properties with what they take.
+pub type Fields = Vec<(String, Spec)>;
+
 /// The parts of a file the engine needs, copied out of the arena.
 #[derive(Debug, Default)]
 pub struct Parsed {
     /// The parser recovers from errors, but positions in a broken file cannot be trusted.
     pub broken: bool,
     pub imports: Vec<Import>,
+    /// The local names of default imports and their modules.
+    pub defaults: Vec<(String, String)>,
     pub declarations: Vec<Declaration>,
     pub references: Vec<Reference>,
     /// Every name that is bound or read, including types.
@@ -54,8 +61,36 @@ pub struct Parsed {
     pub regions: Vec<Range>,
     /// Strings and templates, whose line breaks are part of the value.
     pub verbatim: Vec<Range>,
-    /// Every JSX element in source order.
+    /// Every JSX element and fragment in source order.
     pub elements: Vec<Element>,
+    /// The members of the object types that the file declares, by name.
+    pub types: HashMap<String, Option<Fields>>,
+}
+
+impl Parsed {
+    /// The element that starts at a position.
+    pub fn element_at(&self, start: usize) -> Option<usize> {
+        self.elements
+            .binary_search_by_key(&start, |e| e.range.start)
+            .ok()
+    }
+
+    /// Whether an element starts inside a range.
+    pub fn has_element(&self, range: Range) -> bool {
+        let next = self
+            .elements
+            .partition_point(|e| e.range.start < range.start);
+        self.elements
+            .get(next)
+            .is_some_and(|e| e.range.start < range.end)
+    }
+}
+
+/// The type of the props of a component.
+#[derive(Debug)]
+pub enum Props {
+    Members(Fields),
+    Named(String),
 }
 
 /// A value import. Type-only names are kept because they take part in the formatting.
@@ -78,6 +113,8 @@ pub struct ImportedName {
 pub struct Element {
     pub range: Range,
     pub tag: Tag,
+    /// `<>…</>`, which has no tag.
+    pub fragment: bool,
     pub opening: Range,
     /// The end of the tag name and its type arguments.
     pub name_end: usize,
@@ -87,6 +124,31 @@ pub struct Element {
     pub closing: Option<usize>,
     /// Inside a function call.
     pub repeated: bool,
+    /// Not every render has it.
+    pub conditional: bool,
+    /// The closest call around it.
+    pub call: Option<Place>,
+    /// What decides where it appears. None if it is a child of another element.
+    pub place: Option<Place>,
+}
+
+/// Code around an element.
+#[derive(Debug, Clone)]
+pub struct Place {
+    pub by: Around,
+    pub at: usize,
+}
+
+#[derive(Debug, Clone)]
+pub enum Around {
+    Condition,
+    Loop,
+    /// With the name of the function.
+    Call(String),
+    Prop,
+    Expression,
+    Root,
+    Variable(String),
 }
 
 impl Element {
@@ -96,6 +158,12 @@ impl Element {
             Child::Element(range) => Some(*range),
             _ => None,
         })
+    }
+
+    pub fn has_spread(&self) -> bool {
+        self.attributes
+            .iter()
+            .any(|a| matches!(a, Attribute::Spread(_)))
     }
 }
 
@@ -112,6 +180,7 @@ pub enum Attribute {
     Named {
         name: String,
         range: Range,
+        name_end: usize,
         value: Option<(Range, Initializer)>,
     },
 }
@@ -120,6 +189,13 @@ impl Attribute {
     pub fn range(&self) -> Range {
         match self {
             Self::Spread(range) | Self::Named { range, .. } => *range,
+        }
+    }
+
+    pub fn name(&self) -> Option<&str> {
+        match self {
+            Self::Spread(_) => None,
+            Self::Named { name, .. } => Some(name),
         }
     }
 }
@@ -137,15 +213,29 @@ pub enum Literal {
     Boolean(bool),
     Number(f64),
     Text(String),
+    List(Vec<(Range, Literal)>),
+    Object(Vec<Member>),
     Other,
+}
+
+/// A member of an object literal.
+#[derive(Debug)]
+pub struct Member {
+    pub range: Range,
+    /// None if it is computed or a number.
+    pub name: Option<String>,
+    /// None for methods, shorthands and spreads.
+    pub value: Option<(Range, Literal)>,
 }
 
 #[derive(Debug)]
 pub enum Child {
     Text(Range),
     Element(Range),
-    Expression(Range, Literal),
-    Other,
+    /// Braces around a comment or nothing.
+    Empty,
+    /// Braces around an expression.
+    Expression(Range, Range, Literal),
 }
 
 pub fn parse(source: &str) -> Parsed {
@@ -163,8 +253,20 @@ pub fn parse(source: &str) -> Parsed {
         parsed: Parsed {
             names: names.0,
             imports: result.program.body.iter().filter_map(import).collect(),
+            defaults: (result.program.body.iter())
+                .filter_map(default_import)
+                .collect(),
+            types: result
+                .program
+                .body
+                .iter()
+                .rev()
+                .filter_map(object_type)
+                .collect(),
             ..Parsed::default()
         },
+        frames: Vec::new(),
+        conditions: 0,
         scopes: Vec::new(),
         calls: 0,
         ignored: HashSet::new(),
@@ -172,6 +274,22 @@ pub fn parse(source: &str) -> Parsed {
     };
     reader.visit_program(&result.program);
     reader.parsed
+}
+
+/// The local name of a default import and its module.
+fn default_import(statement: &Statement) -> Option<(String, String)> {
+    let Statement::ImportDeclaration(import) = statement else {
+        return None;
+    };
+    let mut specifiers = import.specifiers.iter().flatten();
+    let local = specifiers.find_map(|specifier| match specifier {
+        ImportDeclarationSpecifier::ImportDefaultSpecifier(s) => Some(s.local.name.to_string()),
+        _ => None,
+    });
+    let module = import.source.value.as_str()?;
+    local
+        .filter(|_| !import.import_kind.is_type())
+        .map(|local| (local, module.into()))
 }
 
 fn import(statement: &Statement) -> Option<Import> {
@@ -190,7 +308,7 @@ fn import(statement: &Statement) -> Option<Import> {
         match specifier {
             ImportDeclarationSpecifier::ImportSpecifier(s) => result.names.push(ImportedName {
                 range: s.span.into(),
-                imported: s.imported.to_string(),
+                imported: s.imported.name().to_string(),
                 local: s.local.name.to_string(),
                 is_type: s.import_kind.is_type(),
             }),
@@ -219,8 +337,171 @@ impl<'a> Visit<'a> for Names {
     fn visit_export_specifier(&mut self, _: &ExportSpecifier<'a>) {}
 }
 
+/// A type or an interface with a name, and its members if it is an object.
+fn object_type(statement: &Statement) -> Option<(String, Option<Fields>)> {
+    fn alias(it: &TSTypeAliasDeclaration) -> (String, Option<Fields>) {
+        let members = match &it.type_annotation {
+            TSType::TSTypeLiteral(it) => Some(props(&it.members)),
+            _ => None,
+        };
+        (it.id.name.to_string(), members)
+    }
+    fn interface(it: &TSInterfaceDeclaration) -> (String, Option<Fields>) {
+        (it.id.name.to_string(), Some(props(&it.body.body)))
+    }
+    match statement {
+        Statement::TSTypeAliasDeclaration(it) => Some(alias(it)),
+        Statement::TSInterfaceDeclaration(it) => Some(interface(it)),
+        Statement::ExportDeclaration(it) => match &it.declaration {
+            ast::Declaration::TSTypeAliasDeclaration(it) => Some(alias(it)),
+            ast::Declaration::TSInterfaceDeclaration(it) => Some(interface(it)),
+            _ => None,
+        },
+        Statement::ExportDefaultDeclaration(it) => match &it.declaration {
+            ExportDefaultDeclarationKind::TSInterfaceDeclaration(it) => Some(interface(it)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Names that are no properties a designer sets.
+pub fn is_reserved(name: &str) -> bool {
+    matches!(name, "key" | "ref" | "children")
+}
+
+/// The props with a type that an editor can offer.
+fn props(members: &[TSSignature]) -> Fields {
+    let mut found: Fields = Vec::new();
+    for member in members {
+        let TSSignature::TSPropertySignature(it) = member else {
+            continue;
+        };
+        let Some(name) = key(&it.key) else { continue };
+        let spec = it
+            .type_annotation
+            .as_ref()
+            .and_then(|t| spec(&t.type_annotation));
+        let Some(mut spec) = spec.filter(|_| !is_reserved(&name)) else {
+            continue;
+        };
+        spec.required = !it.optional;
+        match found.iter_mut().find(|(n, _)| *n == name) {
+            Some(known) => known.1 = spec,
+            None => found.push((name, spec)),
+        }
+    }
+    found
+}
+
+/// A name that is written as it is or in quotes.
+fn key(key: &PropertyKey) -> Option<String> {
+    match key {
+        PropertyKey::StaticIdentifier(it) => Some(it.name.to_string()),
+        PropertyKey::StaticStringLiteral(it) => Some(it.value.as_str()?.into()),
+        _ => None,
+    }
+}
+
+/// The kind of editor a type needs, if it is one of the simple ones.
+fn spec(it: &TSType) -> Option<Spec> {
+    fn option(it: &TSType) -> Option<String> {
+        match it {
+            TSType::TSLiteralType(it) => match &it.literal {
+                TSLiteral::StringLiteral(it) => Some(it.value.as_str()?.into()),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+    let choice = |options| Spec {
+        options: Some(options),
+        ..Spec::new(Kind::Choice)
+    };
+    match it {
+        TSType::TSUnionType(it) => {
+            let is_empty =
+                |t: &&TSType| matches!(t, TSType::TSUndefinedKeyword(_) | TSType::TSNullKeyword(_));
+            let types: Vec<&TSType> = it.types.iter().filter(|t| !is_empty(t)).collect();
+            match types.as_slice() {
+                [] => None,
+                [only] => spec(only),
+                types => types
+                    .iter()
+                    .map(|t| option(t))
+                    .collect::<Option<_>>()
+                    .map(choice),
+            }
+        }
+        TSType::TSStringKeyword(_) => Some(Spec::new(Kind::Text)),
+        TSType::TSBooleanKeyword(_) => Some(Spec::new(Kind::Boolean)),
+        TSType::TSNumberKeyword(_) => Some(Spec {
+            signed: true,
+            ..Spec::new(Kind::Number)
+        }),
+        _ => option(it).map(|only| choice(vec![only])),
+    }
+}
+
+fn props_type(it: &TSType) -> Option<Props> {
+    match it {
+        TSType::TSTypeLiteral(it) => Some(Props::Members(props(&it.members))),
+        TSType::TSTypeReference(it) => match &it.type_name {
+            TSTypeName::IdentifierReference(it) => Some(Props::Named(it.name.to_string())),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn parameter(it: &FormalParameters) -> Option<Props> {
+    props_type(&it.items.first()?.type_annotation.as_ref()?.type_annotation)
+}
+
+/// The type of the props of a component in a variable.
+fn variable_props(it: &VariableDeclarator) -> Option<Props> {
+    // const Card: FC<Props> = …
+    if let Some(annotation) = &it.type_annotation {
+        let TSType::TSTypeReference(it) = &annotation.type_annotation else {
+            return None;
+        };
+        return props_type(it.type_arguments.as_ref()?.params.first()?);
+    }
+    let mut value = it.init.as_ref()?;
+    // memo(function Card(props: Props) {})
+    while let Expression::CallExpression(call) = value
+        && let Some(first) = call.arguments.first()
+    {
+        value = first.as_expression()?;
+    }
+    match value {
+        Expression::ArrowFunctionExpression(it) => parameter(&it.params),
+        Expression::FunctionExpression(it) => parameter(&it.params),
+        _ => None,
+    }
+}
+
+/// A node around the current one.
+struct Frame {
+    node: Node,
+    at: usize,
+}
+
+enum Node {
+    Around(Around),
+    Element,
+    Function,
+    /// Braces around the value of an attribute.
+    Braces,
+    Parentheses,
+    Other,
+}
+
 struct Reader {
     parsed: Parsed,
+    frames: Vec<Frame>,
+    /// The number of enclosing conditions.
+    conditions: usize,
     scopes: Vec<Range>,
     /// The number of enclosing calls.
     calls: usize,
@@ -230,8 +511,35 @@ struct Reader {
     called: HashSet<u32>,
 }
 
+fn member(it: &ObjectPropertyKind) -> Member {
+    let (name, value) = match it {
+        ObjectPropertyKind::ObjectProperty(it) => (
+            key(&it.key),
+            (!it.shorthand).then(|| (it.value.span().into(), literal(&it.value))),
+        ),
+        ObjectPropertyKind::MethodProperty(it) => (key(&it.key), None),
+        ObjectPropertyKind::SpreadProperty(_) => (None, None),
+    };
+    Member {
+        range: it.span().into(),
+        name,
+        value,
+    }
+}
+
 fn literal(expression: &Expression) -> Literal {
     match expression {
+        Expression::ArrayExpression(it) => Literal::List(
+            (it.elements.iter())
+                .map(|item| {
+                    let value = item.as_expression().map_or(Literal::Other, literal);
+                    (item.span().into(), value)
+                })
+                .collect(),
+        ),
+        Expression::ObjectExpression(it) => {
+            Literal::Object(it.properties.iter().map(member).collect())
+        }
         Expression::BooleanLiteral(it) => Literal::Boolean(it.value),
         Expression::NumericLiteral(it) => Literal::Number(it.value),
         Expression::UnaryExpression(it) if it.operator == UnaryOperator::UnaryNegation => {
@@ -287,12 +595,71 @@ impl Reader {
         self.calls -= 1;
     }
 
-    fn declare(&mut self, name: &BindingIdentifier, span: Span) {
+    /// The closest call around the current node.
+    fn call(&self) -> Option<Place> {
+        self.frames
+            .iter()
+            .rev()
+            .find_map(|frame| match &frame.node {
+                Node::Around(by @ Around::Call(_)) => Some(Place {
+                    by: by.clone(),
+                    at: frame.at,
+                }),
+                _ => None,
+            })
+    }
+
+    /// What decides that a node at `at` appears where it does.
+    fn place(&self, at: usize) -> Place {
+        for (index, frame) in self.frames.iter().enumerate().rev() {
+            match &frame.node {
+                Node::Around(by) => {
+                    return Place {
+                        by: by.clone(),
+                        at: frame.at,
+                    };
+                }
+                Node::Function => {
+                    let outer = self.frames[..index]
+                        .iter()
+                        .rfind(|f| !matches!(f.node, Node::Parentheses));
+                    // A callback or a render prop.
+                    let is_passed = outer.is_some_and(|f| {
+                        matches!(
+                            f.node,
+                            Node::Braces | Node::Around(Around::Call(_) | Around::Expression)
+                        )
+                    });
+                    if !is_passed {
+                        return Place {
+                            by: Around::Root,
+                            at,
+                        };
+                    }
+                }
+                Node::Element | Node::Braces | Node::Parentheses | Node::Other => {}
+            }
+        }
+        Place {
+            by: Around::Expression,
+            at,
+        }
+    }
+
+    /// The same for an element, unless it is a child of another one.
+    fn outside(&self, span: Span) -> Option<Place> {
+        let is_child = matches!(self.frames.last().map(|f| &f.node), Some(Node::Element));
+        (!is_child).then(|| self.place(span.start as usize))
+    }
+
+    fn declare(&mut self, name: &BindingIdentifier, span: Span, props: Option<Props>) {
         if let Some(scope) = self.scopes.last() {
             self.parsed.declarations.push(Declaration {
                 name: name.name.to_string(),
+                at: name.span.start as usize,
                 range: span.into(),
                 scope: *scope,
+                props,
             });
         }
     }
@@ -305,6 +672,72 @@ impl Reader {
 }
 
 impl<'a> Visit<'a> for Reader {
+    fn enter_node(&mut self, kind: AstKind<'a>) {
+        let mut at = kind.span().start;
+        let node = match kind {
+            AstKind::ConditionalExpression(_)
+            | AstKind::IfStatement(_)
+            | AstKind::SwitchStatement(_)
+            | AstKind::LogicalExpression(_) => {
+                self.conditions += 1;
+                Node::Around(Around::Condition)
+            }
+            AstKind::ForStatement(_)
+            | AstKind::ForInStatement(_)
+            | AstKind::ForOfStatement(_)
+            | AstKind::WhileStatement(_)
+            | AstKind::DoWhileStatement(_) => Node::Around(Around::Loop),
+            AstKind::CallExpression(it) => {
+                let (name, span) = match &it.callee {
+                    Expression::Identifier(it) => (it.name.to_string(), it.span),
+                    Expression::StaticMemberExpression(it) => {
+                        (it.property.name.to_string(), it.property.span)
+                    }
+                    Expression::PrivateFieldExpression(it) => {
+                        (format!("#{}", it.field.name), it.field.span)
+                    }
+                    callee => (String::new(), callee.span()),
+                };
+                at = span.start;
+                Node::Around(Around::Call(name))
+            }
+            AstKind::ImportExpression(_) => Node::Around(Around::Call(String::new())),
+            AstKind::JSXAttribute(_) => Node::Around(Around::Prop),
+            AstKind::JSXExpressionContainer(_) | AstKind::JSXSpreadChild(_) => {
+                let around = self.frames.last().map(|f| &f.node);
+                // The attribute around braces says more than they do.
+                match around {
+                    Some(Node::Around(Around::Prop)) => Node::Braces,
+                    _ => Node::Around(Around::Expression),
+                }
+            }
+            AstKind::VariableDeclarator(it) => match &it.id {
+                BindingPattern::BindingIdentifier(id) => {
+                    Node::Around(Around::Variable(id.name.to_string()))
+                }
+                _ => Node::Other,
+            },
+            AstKind::Function(_)
+            | AstKind::ArrowFunctionExpression(_)
+            | AstKind::StaticBlock(_) => Node::Function,
+            AstKind::ParenthesizedExpression(_) => Node::Parentheses,
+            AstKind::JSXElement(_) | AstKind::JSXFragment(_) => Node::Element,
+            _ => Node::Other,
+        };
+        self.frames.push(Frame {
+            node,
+            at: at as usize,
+        });
+    }
+
+    fn leave_node(&mut self, _: AstKind<'a>) {
+        if let Some(frame) = self.frames.pop()
+            && matches!(frame.node, Node::Around(Around::Condition))
+        {
+            self.conditions -= 1;
+        }
+    }
+
     fn visit_program(&mut self, it: &Program<'a>) {
         self.within(it.span, |v| walk::walk_program(v, it));
     }
@@ -346,7 +779,7 @@ impl<'a> Visit<'a> for Reader {
             && it.body.is_some()
             && let Some(id) = &it.id
         {
-            self.declare(id, it.span);
+            self.declare(id, it.span, parameter(&it.params));
         }
         self.parsed.regions.push(it.span.into());
         walk::walk_function(self, it, flags);
@@ -369,7 +802,7 @@ impl<'a> Visit<'a> for Reader {
         if it.r#type == ClassType::ClassDeclaration
             && let Some(id) = &it.id
         {
-            self.declare(id, it.span);
+            self.declare(id, it.span, None);
         }
         if let Some(heritage) = &it.heritage {
             self.ignore(&heritage.expression);
@@ -381,7 +814,7 @@ impl<'a> Visit<'a> for Reader {
         if it.init.is_some()
             && let BindingPattern::BindingIdentifier(id) = &it.id
         {
-            self.declare(id, it.span);
+            self.declare(id, it.span, variable_props(it));
         }
         walk::walk_variable_declarator(self, it);
     }
@@ -468,14 +901,37 @@ impl<'a> Visit<'a> for Reader {
         self.parsed.elements.push(Element {
             range: it.span.into(),
             tag,
+            fragment: false,
             opening: opening.span.into(),
             name_end: name_end.end as usize,
             attributes: opening.attributes.iter().map(attribute).collect(),
             children: it.children.iter().map(child).collect(),
             closing: it.closing_element.as_ref().map(|c| c.span.start as usize),
             repeated: self.calls > 0,
+            conditional: self.conditions > 0,
+            call: self.call(),
+            place: self.outside(it.span),
         });
         walk::walk_jsx_element(self, it);
+    }
+
+    fn visit_jsx_fragment(&mut self, it: &JSXFragment<'a>) {
+        let opening: Range = it.opening_fragment.span.into();
+        self.parsed.elements.push(Element {
+            range: it.span.into(),
+            tag: Tag::Other,
+            fragment: true,
+            opening,
+            name_end: opening.end,
+            attributes: Vec::new(),
+            children: it.children.iter().map(child).collect(),
+            closing: Some(it.closing_fragment.span.start as usize),
+            repeated: self.calls > 0,
+            conditional: self.conditions > 0,
+            call: self.call(),
+            place: self.outside(it.span),
+        });
+        walk::walk_jsx_fragment(self, it);
     }
 }
 
@@ -492,6 +948,7 @@ fn attribute(item: &JSXAttributeItem) -> Attribute {
             }
         },
         range: it.span.into(),
+        name_end: it.name.span().end as usize,
         value: it.value.as_ref().map(|value| {
             let initializer = match value {
                 JSXAttributeValue::StringLiteral(_) => Initializer::Quoted,
@@ -510,10 +967,16 @@ fn child(child: &JSXChild) -> Child {
     match child {
         JSXChild::Text(it) => Child::Text(it.span.into()),
         JSXChild::Element(it) => Child::Element(it.span.into()),
-        JSXChild::ExpressionContainer(it) => {
-            let (range, literal) = contained(it);
-            Child::Expression(range, literal)
+        JSXChild::Fragment(it) => Child::Element(it.span.into()),
+        JSXChild::ExpressionContainer(it) => match &it.expression {
+            JSXExpression::EmptyExpression(_) => Child::Empty,
+            _ => {
+                let (range, literal) = contained(it);
+                Child::Expression(it.span.into(), range, literal)
+            }
+        },
+        JSXChild::Spread(it) => {
+            Child::Expression(it.span.into(), it.expression.span().into(), Literal::Other)
         }
-        _ => Child::Other,
     }
 }

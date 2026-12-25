@@ -1,8 +1,12 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json};
+
+use crate::css::{Syntax, is_css};
+use crate::model::Value;
+use crate::print::{is_control, is_space};
 
 /// The components, properties and presets the engine may edit.
 ///
@@ -16,8 +20,14 @@ pub struct Catalog {
     /// Token names by kind, such as `color`. A field names the kind it accepts.
     #[serde(default)]
     pub tokens: HashMap<String, Vec<String>>,
+    /// The names CSS has for colors, in lower case.
+    #[serde(default)]
+    pub colors: Vec<String>,
     pub components: Vec<Component>,
     pub presets: Vec<Preset>,
+    /// The index of every component by its name.
+    #[serde(skip)]
+    by_name: HashMap<String, usize>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -25,22 +35,182 @@ pub struct Component {
     pub name: String,
     /// Whether its children can be edited.
     pub container: bool,
+    /// Whether any element can be a child, also one the catalog does not know.
+    #[serde(default)]
+    pub open: bool,
     /// Whether a literal between its tags is allowed. It is edited as `content`.
     #[serde(default)]
     pub text: bool,
     pub fields: Vec<Field>,
 }
 
-/// An editable property. Constraints keep their catalog order so that a model prints the same everywhere.
+/// An editable property.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Field {
     pub name: String,
     #[serde(flatten)]
-    pub spec: Map<String, Json>,
+    pub spec: Spec,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Text,
+    Number,
+    Space,
+    Choice,
+    Boolean,
+    Color,
+    /// One rule or an array of `{ width, ...overrides }`.
+    Breakpoints,
+}
+
+/// What a property takes. Matches `PropField` in `tooling/catalog/fields.ts`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Spec {
+    pub kind: Kind,
+    #[serde(default)]
+    pub options: Option<Vec<String>>,
+    #[serde(default)]
+    pub keywords: Vec<String>,
+    #[serde(default)]
+    pub tokens: Option<String>,
+    #[serde(default)]
+    pub css: bool,
+    #[serde(default)]
+    pub syntax: Option<Syntax>,
+    /// The most lengths a shorthand takes.
+    #[serde(default)]
+    pub values: Option<usize>,
+    #[serde(default)]
+    pub tracks: bool,
+    #[serde(default)]
+    pub signed: bool,
+    #[serde(default)]
+    pub required: bool,
+    #[serde(default)]
+    pub min: Option<f64>,
+    /// The properties a breakpoint can change.
+    #[serde(default, deserialize_with = "members")]
+    pub fields: Vec<(String, Spec)>,
+}
+
+fn members<'de, D: serde::Deserializer<'de>>(json: D) -> Result<Vec<(String, Spec)>, D::Error> {
+    Map::deserialize(json)?
+        .into_iter()
+        .map(|(name, spec)| Ok((name, serde_json::from_value(spec)?)))
+        .collect::<Result<_, _>>()
+        .map_err(|e: serde_json::Error| serde::de::Error::custom(e))
+}
+
+/// Why a property does not take a value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Refusal {
+    Value,
+    Css(Syntax),
+}
+
+impl Spec {
+    pub(crate) const fn new(kind: Kind) -> Self {
+        Self {
+            kind,
+            options: None,
+            keywords: Vec::new(),
+            tokens: None,
+            css: false,
+            syntax: None,
+            values: None,
+            tracks: false,
+            signed: false,
+            required: false,
+            min: None,
+            fields: Vec::new(),
+        }
+    }
+
+    pub(crate) const fn signed(mut self) -> Self {
+        self.signed = true;
+        self
+    }
+
+    pub(crate) const fn required(mut self) -> Self {
+        self.required = true;
+        self
+    }
+
+    pub(crate) const fn tracks(mut self) -> Self {
+        self.tracks = true;
+        self
+    }
+
+    /// The CSS the property takes as a string, if any.
+    fn css_syntax(&self) -> Option<Syntax> {
+        if self.tracks {
+            return Some(Syntax::Tracks);
+        }
+        let fallback = if self.kind == Kind::Color {
+            Syntax::Color
+        } else {
+            Syntax::Length
+        };
+        self.css.then(|| self.syntax.unwrap_or(fallback))
+    }
+
+    /// Whether the property takes a literal. The TypeScript engine has the same rules.
+    pub(crate) fn accepts(&self, value: &Value, catalog: &Catalog) -> bool {
+        match value {
+            Value::Boolean(_) => self.kind == Kind::Boolean,
+            Value::Text(text) => match self.kind {
+                Kind::Text => text.encode_utf16().count() <= 512,
+                Kind::Boolean | Kind::Breakpoints => false,
+                kind => {
+                    let has = |names: &[String]| names.iter().any(|n| n == text);
+                    (kind == Kind::Choice && self.options.as_deref().is_some_and(has))
+                        || has(&self.keywords)
+                        || (self.tokens.as_ref()).is_some_and(|kind| catalog.has_token(kind, text))
+                        || (kind == Kind::Space && catalog.spacing.contains_key(text))
+                        || self.accepts_css(text, catalog)
+                }
+            },
+            Value::Number(number) => {
+                matches!(self.kind, Kind::Number | Kind::Space)
+                    && number.is_finite()
+                    && (self.signed || *number >= self.min.unwrap_or(0.0))
+                    && (self.min.is_none() || number.fract() == 0.0)
+            }
+            Value::List(_) | Value::Record(_) => false,
+        }
+    }
+
+    /// Text that is one CSS value of the right type. A mistyped token such as `2xl` is not.
+    fn accepts_css(&self, text: &str, catalog: &Catalog) -> bool {
+        let is_unsafe = |c| is_control(c) || matches!(c, ';' | '{' | '}' | '<' | '>' | '\\');
+        self.css_syntax().is_some_and(|syntax| {
+            !text.is_empty()
+                && !text.starts_with(is_space)
+                && !text.ends_with(is_space)
+                && text.encode_utf16().count() <= 256
+                && !text.contains(is_unsafe)
+                && is_css(text, syntax, self.values.unwrap_or(1), &catalog.colors)
+        })
+    }
+
+    pub(crate) fn check(&self, value: &Value, catalog: &Catalog) -> Result<(), Refusal> {
+        if self.accepts(value, catalog) {
+            return Ok(());
+        }
+        Err(match (value, self.css_syntax()) {
+            (Value::Text(_), Some(syntax)) => Refusal::Css(syntax),
+            _ => Refusal::Value,
+        })
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Preset {
+    /// Another name for it, which every palette item has.
+    #[serde(default)]
+    pub id: String,
     /// A component, or the id of an arrangement of one.
     pub name: String,
     /// The component of an arrangement.
@@ -50,6 +220,9 @@ pub struct Preset {
     pub template: String,
     /// The components that accept it. Every container does when omitted.
     pub parents: Option<Vec<String>>,
+    /// Elements that are not in the catalog do not accept it.
+    #[serde(default)]
+    pub bound: bool,
 }
 
 impl Preset {
@@ -57,10 +230,13 @@ impl Preset {
         self.component.as_deref().unwrap_or(&self.name)
     }
 
-    pub(crate) fn fits(&self, parent: &str) -> bool {
-        self.parents
-            .as_ref()
-            .is_none_or(|parents| parents.iter().any(|p| p == parent))
+    /// `parent` is missing when it is not in the catalog.
+    pub(crate) fn fits(&self, parent: Option<&str>) -> bool {
+        match (parent, &self.parents) {
+            (Some(parent), Some(parents)) => parents.iter().any(|p| p == parent),
+            (Some(_), None) => true,
+            (None, _) => !self.bound,
+        }
     }
 }
 
@@ -77,34 +253,43 @@ impl std::error::Error for CatalogError {}
 
 impl Catalog {
     pub fn from_json(json: &str) -> Result<Self, CatalogError> {
-        let catalog: Self = serde_json::from_str(json).map_err(|e| CatalogError(e.to_string()))?;
+        let mut catalog: Self =
+            serde_json::from_str(json).map_err(|e| CatalogError(e.to_string()))?;
         for component in &catalog.components {
             for field in &component.fields {
-                let options = field.spec.get("options").and_then(Json::as_array);
-                let valid = match field.spec.get("kind").and_then(Json::as_str) {
-                    Some("choice") => options.is_some_and(|o| o.iter().all(Json::is_string)),
-                    kind => kind.is_some(),
-                };
-                if !valid {
+                if field.spec.kind == Kind::Choice && field.spec.options.is_none() {
                     let name = format!("{}.{}", component.name, field.name);
                     return Err(CatalogError(format!("{name} has no usable kind")));
                 }
             }
         }
+        catalog.by_name = (catalog.components.iter().enumerate())
+            .map(|(index, component)| (component.name.clone(), index))
+            .collect();
         Ok(catalog)
     }
 
+    pub(crate) fn index_of(&self, name: &str) -> Option<usize> {
+        self.by_name.get(name).copied()
+    }
+
     pub(crate) fn component(&self, name: &str) -> Option<&Component> {
-        self.components.iter().find(|c| c.name == name)
+        self.index_of(name).map(|index| &self.components[index])
     }
 
     pub(crate) fn preset(&self, name: &str) -> Option<&Preset> {
-        self.presets.iter().find(|preset| preset.name == name)
+        let by_id = self.presets.iter().find(|preset| preset.id == name);
+        by_id.or_else(|| self.presets.iter().find(|preset| preset.name == name))
     }
 
-    /// Whether `parent` can directly contain `name`.
-    pub(crate) fn accepts(&self, parent: &str, name: &str) -> bool {
-        self.preset(name).is_some_and(|preset| preset.fits(parent))
+    /// Whether `parent` can directly contain `child`. Either is missing when it is not in the
+    /// catalog.
+    pub(crate) fn accepts(&self, parent: Option<&str>, child: Option<&str>) -> bool {
+        match (parent, child) {
+            (_, Some(child)) => self.preset(child).is_some_and(|preset| preset.fits(parent)),
+            (Some(parent), None) => self.component(parent).is_some_and(|c| c.open),
+            (None, None) => true,
+        }
     }
 
     pub(crate) fn has_token(&self, kind: &str, name: &str) -> bool {

@@ -29,20 +29,11 @@ fn error(e: EditError) -> Json {
     json!({ "error": true, "code": e.code() })
 }
 
-/// Fields without a value or a lock only repeat the catalog.
 fn summary(model: &Model) -> Json {
-    let mut model = serde_json::to_value(&model.layers).expect("layers serialize");
-    for layer in model.as_array_mut().into_iter().flatten() {
-        let layer = layer.as_object_mut().expect("a layer is an object");
-        layer.remove("opening");
-        let fields = layer["fields"].as_array_mut().expect("fields is an array");
-        fields.retain(|f| f.get("value").is_some() || f.get("locked").is_some());
-        for field in fields {
-            let field = field.as_object_mut().expect("a field is an object");
-            field.retain(|key, _| matches!(key.as_str(), "name" | "value" | "locked"));
-        }
-    }
-    json!({ "layers": model })
+    let mut model = serde_json::to_value(model).expect("a model serializes");
+    let model = model.as_object_mut().expect("a model is an object");
+    model.retain(|key, _| matches!(key.as_str(), "layers" | "problems"));
+    Json::from(model.clone())
 }
 
 #[test]
@@ -82,7 +73,7 @@ fn matches_the_typescript_engine() {
         };
         if actual != expected {
             failures.push(format!(
-                "{}\n  expected {expected}\n  actual   {actual}",
+                "## {}\n  expected {expected}\n  actual   {actual}",
                 case.name
             ));
         }
@@ -118,8 +109,7 @@ fn preview_annotations_never_reach_the_output() {
     for case in cases() {
         let commands = case.commands.or(case.command.map(|c| vec![c]));
         if let Ok((source, _)) = apply_batch(&case.source, &commands.unwrap_or_default()) {
-            assert!(!source.contains("data-nox-node"), "{}", case.name);
-            assert!(!source.contains("__nox"), "{}", case.name);
+            assert!(!source.contains("data-nox-"), "{}", case.name);
         }
     }
 }

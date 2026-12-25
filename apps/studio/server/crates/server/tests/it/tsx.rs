@@ -58,7 +58,7 @@ async fn set_insert_and_move_change_only_their_part_of_the_file() {
     let set = json!([{ "type": "set", "id": "n0", "name": "gap", "value": 12.5 }]);
     let file = change(&human, &card, set).await;
     assert_eq!(server.text(path), expected);
-    assert_eq!(file["model"]["layers"][0]["fields"][1]["value"], 12.5);
+    assert_eq!(file["model"]["layers"][0]["fields"][0]["value"], 12.5);
     card = human.read(&card.id).await;
 
     expected = expected.replace("안녕하세요 👋", "반가워요 🎉");
@@ -202,7 +202,7 @@ async fn the_preview_is_the_working_document() {
     assert_eq!(shown["task"], Value::Null);
     let code = shown["code"].as_str().unwrap();
     assert!(code.contains("<Stack data-nox-node=\"n0\" gap={8}>"));
-    assert!(code.contains("export const __nox="));
+    assert!(!code.contains("__nox"));
 
     let task = begin(&human, &human, &[&card]).await;
     let command = json!({ "type": "set", "id": "n0", "name": "gap", "value": 20 });

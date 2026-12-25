@@ -46,7 +46,8 @@ fn large_screens() {
         let inspecting = time(|| inspect(&source, "screen.tsx"));
         let serializing = time(|| serde_json::to_value(inspect(&source, "screen.tsx")));
         let marking = time(|| preview(&source, "screen.tsx"));
-        let editing = time(|| apply_batch(&source, std::slice::from_ref(&command)).expect("it applies"));
+        let editing =
+            time(|| apply_batch(&source, std::slice::from_ref(&command)).expect("it applies"));
         println!(
             "{elements} elements, {} KB of source: inspect {inspecting:?}, inspect and serialize {serializing:?}, preview {marking:?}, set {editing:?}, model {} KB, preview {} KB",
             source.len() / 1024,

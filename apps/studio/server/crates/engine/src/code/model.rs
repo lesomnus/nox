@@ -225,6 +225,7 @@ impl<'de> Deserialize<'de> for EditCommand {
             json.get("type").and_then(Json::as_str),
             Some(
                 "set"
+                    | "list"
                     | "unset"
                     | "insert"
                     | "move"

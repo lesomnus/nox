@@ -165,9 +165,9 @@ pub fn extend_import(source: &str, import: &Import, name: &str) -> Option<Change
     Some(Change::insert(last.end, format!(",{separator}{name}")))
 }
 
-const BLANKS: [char; 2] = [' ', '\t'];
+pub const BLANKS: [char; 2] = [' ', '\t'];
 
-fn newline(source: &str) -> &'static str {
+pub fn newline(source: &str) -> &'static str {
     if source.contains("\r\n") {
         "\r\n"
     } else {
@@ -175,7 +175,7 @@ fn newline(source: &str) -> &'static str {
     }
 }
 
-fn step(indent: &str) -> &'static str {
+pub fn step(indent: &str) -> &'static str {
     if indent.contains('\t') { "\t" } else { "  " }
 }
 
@@ -184,22 +184,22 @@ fn before_on_line(source: &str, at: usize) -> &str {
     &before[before.rfind('\n').map_or(0, |i| i + 1)..]
 }
 
-fn after_on_line(source: &str, at: usize) -> &str {
+pub fn after_on_line(source: &str, at: usize) -> &str {
     let after = slice(source, at, source.len());
     &after[..after.find('\n').unwrap_or(after.len())]
 }
 
-fn indent_of(source: &str, at: usize) -> &str {
+pub fn indent_of(source: &str, at: usize) -> &str {
     let line = before_on_line(source, at);
     &line[..line.len() - line.trim_start_matches(BLANKS).len()]
 }
 
-fn starts_line(source: &str, at: usize) -> bool {
+pub fn starts_line(source: &str, at: usize) -> bool {
     is_blank(before_on_line(source, at))
 }
 
 /// The element has its lines to itself.
-fn is_block(source: &str, range: Range) -> bool {
+pub fn is_block(source: &str, range: Range) -> bool {
     starts_line(source, range.start) && is_blank(after_on_line(source, range.end))
 }
 
@@ -323,8 +323,10 @@ pub fn removal(source: &str, range: Range) -> Change {
     }
 }
 
-pub fn copy(source: &str, range: Range) -> Change {
-    let text = range.of(source);
+/// `renamed` are changes inside the copy.
+pub fn copy(source: &str, range: Range, renamed: &[Change]) -> Change {
+    let text = apply(&source[..range.end], renamed);
+    let text = &text[range.start..];
     Change::insert(
         range.end,
         if is_block(source, range) {

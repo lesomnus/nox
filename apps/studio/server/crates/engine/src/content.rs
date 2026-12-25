@@ -1,0 +1,208 @@
+//! The text between the tags of an element. The TypeScript engine has the same rules in
+//! `content.ts`.
+
+use crate::catalog::Kind;
+use crate::document::Lines;
+use crate::edit::Change;
+use crate::error::EditError;
+use crate::model::{Property, Value};
+use crate::parse::{Child, Element, Literal, Parsed, Range};
+use crate::print::{self, is_blank, is_space};
+use crate::text::{excerpt, rewrite_text, text_of};
+
+/// A child that says something. White space and comments between the others do not.
+struct Piece {
+    range: Range,
+    kind: PieceKind,
+}
+
+enum PieceKind {
+    Text(String),
+    /// `{"text"}`, with the range of the string.
+    Quoted(String, Range),
+    Code,
+    Element,
+    /// Code with elements in it.
+    Elements,
+}
+
+impl Piece {
+    fn value(&self) -> Option<&str> {
+        match &self.kind {
+            PieceKind::Text(value) | PieceKind::Quoted(value, _) => Some(value),
+            _ => None,
+        }
+    }
+
+    fn written(&self) -> Option<&str> {
+        self.value().filter(|value| !is_blank(value))
+    }
+}
+
+pub struct Content<'d> {
+    source: &'d str,
+    element: Range,
+    /// Between the tags. None without a closing tag.
+    inner: Option<Range>,
+    pieces: Vec<Piece>,
+    /// Including white space and comments.
+    count: usize,
+}
+
+fn field(name: String) -> Property {
+    Property {
+        name,
+        kind: Some(Kind::Text),
+        ..Property::default()
+    }
+}
+
+impl<'d> Content<'d> {
+    pub fn read(source: &'d str, parsed: &Parsed, element: &Element) -> Self {
+        let piece = |child: &Child| {
+            let (range, kind) = match child {
+                Child::Empty => return None,
+                Child::Element(range) => (*range, PieceKind::Element),
+                Child::Text(range) => match text_of(range.of(source)) {
+                    Some(text) if text.is_empty() => return None,
+                    Some(text) => (*range, PieceKind::Text(text)),
+                    None => (*range, PieceKind::Code),
+                },
+                Child::Expression(range, inner, Literal::Text(text)) => {
+                    (*range, PieceKind::Quoted(text.clone(), *inner))
+                }
+                Child::Expression(range, ..) if parsed.has_element(*range) => {
+                    (*range, PieceKind::Elements)
+                }
+                Child::Expression(range, ..) => (*range, PieceKind::Code),
+            };
+            Some(Piece { range, kind })
+        };
+        Self {
+            source,
+            element: element.range,
+            inner: element.closing.map(|closing| Range {
+                start: element.opening.end,
+                end: closing,
+            }),
+            pieces: element.children.iter().filter_map(piece).collect(),
+            count: element.children.len(),
+        }
+    }
+
+    /// The text as `content`, and what tells the layer from others. Text next to expressions or
+    /// elements is locked as a whole, and its literal parts are `content.0` and so on. `only` says
+    /// that the component holds nothing but text and small elements. Children that are layers by
+    /// themselves are not repeated as text.
+    pub fn describe(
+        &self,
+        only: bool,
+        is_layer: impl Fn(Range) -> bool,
+        lines: &Lines,
+    ) -> (Vec<Property>, Option<String>) {
+        let nothing = (Vec::new(), None);
+        let Some(inner) = self.inner else {
+            return nothing;
+        };
+        let text = |name: String, value: &str| Property {
+            value: Some(Value::Text(value.into())),
+            ..field(name)
+        };
+        let all = &self.pieces;
+        match all.as_slice() {
+            [] if only && is_blank(inner.of(self.source)) => {
+                return (vec![text("content".into(), "")], None);
+            }
+            [] => return nothing,
+            [piece] => {
+                if let Some(value) = piece.value() {
+                    if is_blank(value) && !matches!(piece.kind, PieceKind::Quoted(..)) {
+                        return nothing;
+                    }
+                    return (vec![text("content".into(), value)], Some(value.into()));
+                }
+            }
+            _ => {}
+        }
+        let is_layer = |p: &&Piece| matches!(p.kind, PieceKind::Element) && is_layer(p.range);
+        let layers = all.iter().filter(is_layer).count();
+        let says = |p: &Piece| p.written().is_some() || matches!(p.kind, PieceKind::Code);
+        if layers == all.len() || (!only && !all.iter().any(says)) {
+            return nothing;
+        }
+        let lock = |name: String, range: Range| {
+            let text = range.of(self.source);
+            let blank = text.len() - text.trim_start_matches(is_space).len();
+            Property {
+                locked: Some(excerpt(text, 200)),
+                line: Some(lines.at(range.start + blank)),
+                ..field(name)
+            }
+        };
+        let mut fields = vec![lock("content".into(), inner)];
+        if all.len() > 1 && all.iter().any(|p| p.written().is_some()) {
+            for (index, piece) in all.iter().enumerate() {
+                let name = format!("content.{index}");
+                match (piece.written(), piece.value()) {
+                    (Some(value), _) => fields.push(text(name, value)),
+                    (None, Some(_)) => {}
+                    (None, None) => fields.push(lock(name, piece.range)),
+                }
+            }
+        }
+        // The source of other layers says little about this one.
+        let hides = layers > 0 || all.iter().any(|p| matches!(p.kind, PieceKind::Elements));
+        let label = if hides {
+            all.iter()
+                .find_map(Piece::written)
+                .filter(|_| all.len() > 1)
+                .map(Into::into)
+        } else {
+            fields[0].locked.clone()
+        };
+        (fields, label)
+    }
+
+    /// Replaces the text of a content field that is not locked.
+    pub fn change(&self, name: &str, value: &str) -> Result<Change, EditError> {
+        let inner = self.inner.ok_or(EditError::LockedProperty)?;
+        let quoted = || print::json(&Value::Text(value.into()));
+        if self.pieces.is_empty() {
+            return Ok(Change {
+                range: inner,
+                text: if is_blank(value) {
+                    format!("{{{}}}", quoted())
+                } else {
+                    rewrite_text(self.source, inner, value, Some(self.element))
+                },
+            });
+        }
+        let part = name.strip_prefix("content.");
+        let index = part.map_or(Some(0), |index| index.parse().ok());
+        let piece = index.and_then(|index: usize| self.pieces.get(index));
+        let piece = piece.ok_or(EditError::UnknownProperty)?;
+        match &piece.kind {
+            PieceKind::Quoted(_, range) => {
+                let quote = if range.of(self.source).starts_with('\'') {
+                    '\''
+                } else {
+                    '"'
+                };
+                Ok(Change {
+                    range: *range,
+                    text: print::literal(&Value::Text(value.into()), quote),
+                })
+            }
+            PieceKind::Text(_) => {
+                // A comment next to the text is not white space, so the text is not alone.
+                let is_alone = part.is_none() && self.count == 1;
+                let element = is_alone.then_some(self.element);
+                Ok(Change {
+                    range: piece.range,
+                    text: rewrite_text(self.source, piece.range, value, element),
+                })
+            }
+            _ => Err(EditError::LockedProperty),
+        }
+    }
+}

@@ -2228,6 +2228,7 @@
   ],
   "presets": [
     {
+      "id": "nox.preset.row",
       "name": "nox.preset.row",
       "component": "Stack",
       "template": "<{tag} direction=\"row\" align=\"center\" gap=\"sm\"></{tag}>",
@@ -2260,6 +2261,7 @@
       ]
     },
     {
+      "id": "nox.preset.column",
       "name": "nox.preset.column",
       "component": "Stack",
       "template": "<{tag} direction=\"column\" gap=\"sm\"></{tag}>",
@@ -2292,6 +2294,7 @@
       ]
     },
     {
+      "id": "nox.preset.wrap",
       "name": "nox.preset.wrap",
       "component": "Stack",
       "template": "<{tag} direction=\"row\" wrap rowGap=\"sm\" columnGap=\"xs\"></{tag}>",
@@ -2324,6 +2327,7 @@
       ]
     },
     {
+      "id": "nox.preset.center",
       "name": "nox.preset.center",
       "component": "Stack",
       "template": "<{tag} align=\"center\" justify=\"center\" height={160}></{tag}>",
@@ -2356,6 +2360,7 @@
       ]
     },
     {
+      "id": "nox.preset.align",
       "name": "nox.preset.align",
       "component": "Stack",
       "template": "<{tag} direction=\"row\" align=\"start\" justify=\"end\"></{tag}>",
@@ -2388,6 +2393,7 @@
       ]
     },
     {
+      "id": "nox.preset.padding",
       "name": "nox.preset.padding",
       "component": "Box",
       "template": "<{tag} padding=\"md\"></{tag}>",
@@ -2420,6 +2426,7 @@
       ]
     },
     {
+      "id": "nox.preset.sized-box",
       "name": "nox.preset.sized-box",
       "component": "Box",
       "template": "<{tag} width={96} height={96}></{tag}>",
@@ -2452,6 +2459,7 @@
       ]
     },
     {
+      "id": "nox.preset.expanded",
       "name": "nox.preset.expanded",
       "component": "Box",
       "template": "<{tag} width=\"fill\" grow={1}></{tag}>",
@@ -2484,6 +2492,7 @@
       ]
     },
     {
+      "id": "nox.preset.flexible",
       "name": "nox.preset.flexible",
       "component": "Box",
       "template": "<{tag} shrink={1} minWidth={0}></{tag}>",
@@ -2516,6 +2525,7 @@
       ]
     },
     {
+      "id": "nox.preset.split",
       "name": "nox.preset.split",
       "component": "Grid",
       "template": "<{tag} columns={[\"1fr\", \"2fr\"]} gap=\"md\" below={{ width: 480, columns: 1 }}></{tag}>",
@@ -2547,6 +2557,7 @@
       ]
     },
     {
+      "id": "nox.preset.text-field",
       "name": "nox.preset.text-field",
       "component": "FormField",
       "template": "<{tag} label=\"Label\"><input aria-label=\"Label\" /></{tag}>",
@@ -2578,6 +2589,7 @@
       ]
     },
     {
+      "id": "nox.layer",
       "name": "Layer",
       "template": "<{tag} height={120}></{tag}>",
       "parents": [
@@ -2608,12 +2620,14 @@
       ]
     },
     {
+      "id": "nox.layer-item",
       "name": "LayerItem",
       "template": "<{tag} anchor=\"top-right\" padding={8}></{tag}>",
       "parents": ["Layer"],
       "bound": true
     },
     {
+      "id": "nox.aspect-ratio",
       "name": "AspectRatio",
       "template": "<{tag} ratio=\"16 / 9\"></{tag}>",
       "parents": [
@@ -2644,6 +2658,7 @@
       ]
     },
     {
+      "id": "nox.image",
       "name": "Image",
       "template": "<{tag} alt=\"\" width={96} height={96} />",
       "parents": [
@@ -2674,6 +2689,7 @@
       ]
     },
     {
+      "id": "nox.stack",
       "name": "Stack",
       "template": "<{tag} gap={8}></{tag}>",
       "parents": [
@@ -2705,6 +2721,7 @@
       ]
     },
     {
+      "id": "nox.box",
       "name": "Box",
       "template": "<{tag} padding={12}></{tag}>",
       "parents": [
@@ -2736,6 +2753,7 @@
       ]
     },
     {
+      "id": "nox.text",
       "name": "Text",
       "template": "<{tag}>Text</{tag}>",
       "parents": [
@@ -2774,6 +2792,7 @@
       ]
     },
     {
+      "id": "nox.grid",
       "name": "Grid",
       "template": "<{tag} columns={2} gap={8}></{tag}>",
       "parents": [
@@ -2804,18 +2823,21 @@
       ]
     },
     {
+      "id": "nox.grid-item",
       "name": "GridItem",
       "template": "<{tag}></{tag}>",
       "parents": ["Grid"],
       "bound": true
     },
     {
+      "id": "nox.spacer",
       "name": "Spacer",
       "template": "<{tag} />",
       "parents": ["Stack"],
       "bound": true
     },
     {
+      "id": "nox.divider",
       "name": "Divider",
       "template": "<{tag} />",
       "parents": [
@@ -2846,6 +2868,7 @@
       ]
     },
     {
+      "id": "nox.icon",
       "name": "Icon",
       "template": "<{tag} name=\"add\" />",
       "parents": [
@@ -2883,6 +2906,7 @@
       ]
     },
     {
+      "id": "nox.container",
       "name": "Container",
       "template": "<{tag} maxWidth={720}></{tag}>",
       "parents": [
@@ -2913,6 +2937,7 @@
       ]
     },
     {
+      "id": "nox.button",
       "name": "Button",
       "template": "<{tag} type=\"button\">Button</{tag}>",
       "parents": [
@@ -2943,6 +2968,7 @@
       ]
     },
     {
+      "id": "nox.link-button",
       "name": "LinkButton",
       "template": "<{tag} href=\"#\">Link</{tag}>",
       "parents": [
@@ -2974,6 +3000,7 @@
       ]
     },
     {
+      "id": "nox.checkbox",
       "name": "Checkbox",
       "template": "<{tag} aria-label=\"Option\" />",
       "parents": [
@@ -3005,6 +3032,7 @@
       ]
     },
     {
+      "id": "nox.radio",
       "name": "Radio",
       "template": "<{tag} aria-label=\"Option\" />",
       "parents": [
@@ -3036,6 +3064,7 @@
       ]
     },
     {
+      "id": "nox.switch",
       "name": "Switch",
       "template": "<{tag} label=\"Setting\" checked={false} onChange={() => {}} />",
       "parents": [
@@ -3067,6 +3096,7 @@
       ]
     },
     {
+      "id": "nox.segmented-control",
       "name": "SegmentedControl",
       "template": "<{tag} label=\"View\" value=\"one\" options={[{ value: \"one\", label: \"One\" }, { value: \"two\", label: \"Two\" }]} onChange={() => {}} />",
       "parents": [
@@ -3098,6 +3128,7 @@
       ]
     },
     {
+      "id": "nox.value-menu",
       "name": "ValueMenu",
       "template": "<{tag} label=\"Option\" value=\"one\" options={[{ value: \"one\", label: \"One\" }, { value: \"two\", label: \"Two\" }]} choose={() => {}} />",
       "parents": [
@@ -3129,6 +3160,7 @@
       ]
     },
     {
+      "id": "nox.date-picker",
       "name": "DatePicker",
       "template": "<{tag} label=\"Date\" placeholder=\"Choose a date\" />",
       "parents": [
@@ -3160,6 +3192,7 @@
       ]
     },
     {
+      "id": "nox.form",
       "name": "Form",
       "template": "<{tag} columns={2}></{tag}>",
       "parents": [
@@ -3190,6 +3223,7 @@
       ]
     },
     {
+      "id": "nox.form-field",
       "name": "FormField",
       "template": "<{tag} label=\"Label\"><input aria-label=\"Label\" /></{tag}>",
       "parents": [
@@ -3220,6 +3254,7 @@
       ]
     },
     {
+      "id": "nox.dialog",
       "name": "Dialog",
       "template": "<{tag} open={false} onClose={() => {}}></{tag}>",
       "parents": [
@@ -3250,36 +3285,42 @@
       ]
     },
     {
+      "id": "nox.dialog-header",
       "name": "DialogHeader",
       "template": "<{tag}></{tag}>",
       "parents": ["Dialog"],
       "bound": true
     },
     {
+      "id": "nox.dialog-title",
       "name": "DialogTitle",
       "template": "<{tag}>Title</{tag}>",
       "parents": ["Dialog", "DialogHeader", "DialogBody"],
       "bound": true
     },
     {
+      "id": "nox.dialog-description",
       "name": "DialogDescription",
       "template": "<{tag}>Description</{tag}>",
       "parents": ["Dialog", "DialogHeader", "DialogBody"],
       "bound": true
     },
     {
+      "id": "nox.dialog-body",
       "name": "DialogBody",
       "template": "<{tag}></{tag}>",
       "parents": ["Dialog"],
       "bound": true
     },
     {
+      "id": "nox.dialog-footer",
       "name": "DialogFooter",
       "template": "<{tag}></{tag}>",
       "parents": ["Dialog"],
       "bound": true
     },
     {
+      "id": "nox.drawer",
       "name": "Drawer",
       "template": "<{tag} open={false} onClose={() => {}}></{tag}>",
       "parents": [
@@ -3310,6 +3351,7 @@
       ]
     },
     {
+      "id": "nox.tabs",
       "name": "Tabs",
       "template": "<{tag} aria-label=\"Views\" value=\"one\" items={[{ id: \"one\", label: \"One\" }, { id: \"two\", label: \"Two\" }]} onValueChange={() => {}} />",
       "parents": [
@@ -3340,6 +3382,7 @@
       ]
     },
     {
+      "id": "nox.app-shell",
       "name": "AppShell",
       "template": "<{tag}></{tag}>",
       "parents": [
@@ -3370,6 +3413,7 @@
       ]
     },
     {
+      "id": "nox.page-toolbar",
       "name": "PageToolbar",
       "template": "<{tag}>Title</{tag}>",
       "parents": [
@@ -3400,6 +3444,7 @@
       ]
     },
     {
+      "id": "nox.page-search",
       "name": "PageSearch",
       "template": "<{tag} aria-label=\"Search\" />",
       "parents": [
@@ -3430,6 +3475,7 @@
       ]
     },
     {
+      "id": "nox.list-page",
       "name": "ListPage",
       "template": "<{tag}></{tag}>",
       "parents": [
@@ -3460,6 +3506,7 @@
       ]
     },
     {
+      "id": "nox.detail-page",
       "name": "DetailPage",
       "template": "<{tag}></{tag}>",
       "parents": [
@@ -3490,6 +3537,7 @@
       ]
     },
     {
+      "id": "nox.section-layout",
       "name": "SectionLayout",
       "template": "<{tag}></{tag}>",
       "parents": [
@@ -3520,6 +3568,7 @@
       ]
     },
     {
+      "id": "nox.section-group",
       "name": "SectionGroup",
       "template": "<{tag}></{tag}>",
       "parents": [
@@ -3550,6 +3599,7 @@
       ]
     },
     {
+      "id": "nox.section",
       "name": "Section",
       "template": "<{tag} aria-label=\"Section\"></{tag}>",
       "parents": [
@@ -3581,18 +3631,21 @@
       ]
     },
     {
+      "id": "nox.section-heading",
       "name": "SectionHeading",
       "template": "<{tag} title=\"Section\" />",
       "parents": ["Section", "TableSection"],
       "bound": true
     },
     {
+      "id": "nox.section-scroll-area",
       "name": "SectionScrollArea",
       "template": "<{tag} scrollbarLabel=\"Scroll section\">Content</{tag}>",
       "parents": ["Section"],
       "bound": true
     },
     {
+      "id": "nox.table-section",
       "name": "TableSection",
       "template": "<{tag} aria-label=\"Records\"></{tag}>",
       "parents": [
@@ -3624,6 +3677,7 @@
       ]
     },
     {
+      "id": "nox.table-scroll-area",
       "name": "TableScrollArea",
       "template": "<{tag} scrollbarLabel=\"Scroll records\">{null}</{tag}>",
       "parents": [
@@ -3655,6 +3709,7 @@
       ]
     },
     {
+      "id": "nox.table",
       "name": "Table",
       "template": "<{tag} aria-label=\"Records\"></{tag}>",
       "parents": [
@@ -3687,48 +3742,56 @@
       ]
     },
     {
+      "id": "nox.table-caption",
       "name": "TableCaption",
       "template": "<{tag}>Records</{tag}>",
       "parents": ["Table"],
       "bound": true
     },
     {
+      "id": "nox.table-header",
       "name": "TableHeader",
       "template": "<{tag}></{tag}>",
       "parents": ["Table"],
       "bound": true
     },
     {
+      "id": "nox.table-body",
       "name": "TableBody",
       "template": "<{tag}></{tag}>",
       "parents": ["Table"],
       "bound": true
     },
     {
+      "id": "nox.table-footer",
       "name": "TableFooter",
       "template": "<{tag}></{tag}>",
       "parents": ["Table"],
       "bound": true
     },
     {
+      "id": "nox.table-row",
       "name": "TableRow",
       "template": "<{tag}></{tag}>",
       "parents": ["TableHeader", "TableBody", "TableFooter", "ResourceTable"],
       "bound": true
     },
     {
+      "id": "nox.table-head",
       "name": "TableHead",
       "template": "<{tag}>Name</{tag}>",
       "parents": ["TableRow"],
       "bound": true
     },
     {
+      "id": "nox.table-cell",
       "name": "TableCell",
       "template": "<{tag}>Value</{tag}>",
       "parents": ["TableRow"],
       "bound": true
     },
     {
+      "id": "nox.resource-table",
       "name": "ResourceTable",
       "template": "<{tag} label=\"Records\" columns={[{ key: \"name\", header: \"Name\", width: 200, grow: true }]}></{tag}>",
       "parents": [
@@ -3759,6 +3822,7 @@
       ]
     },
     {
+      "id": "nox.resource-link",
       "name": "ResourceLink",
       "template": "<{tag} href=\"#\">Record</{tag}>",
       "parents": [
@@ -3789,6 +3853,7 @@
       ]
     },
     {
+      "id": "nox.scroll-area",
       "name": "ScrollArea",
       "template": "<{tag} scrollbarLabel=\"Scroll content\">Content</{tag}>",
       "parents": [
@@ -3819,6 +3884,7 @@
       ]
     },
     {
+      "id": "nox.split-layout",
       "name": "SplitLayout",
       "template": "<{tag} node={{ kind: \"pane\", id: \"main\" }} renderPane={(id) => id} onResize={() => {}} />",
       "parents": [
@@ -3849,6 +3915,7 @@
       ]
     },
     {
+      "id": "nox.skeleton",
       "name": "Skeleton",
       "template": "<{tag} width=\"60%\" />",
       "parents": [
@@ -3885,6 +3952,7 @@
       ]
     },
     {
+      "id": "nox.progress",
       "name": "Progress",
       "template": "<{tag} aria-label=\"Progress\" value={40} />",
       "parents": [

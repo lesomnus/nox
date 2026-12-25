@@ -1,8 +1,4 @@
-use std::io;
-
-use serde::Serialize;
-
-use crate::model::{Model, Value};
+use crate::model::{Members, Value};
 
 /// The characters `String.prototype.trim` removes, which differ from Unicode white space in Rust.
 pub fn is_space(c: char) -> bool {
@@ -22,11 +18,21 @@ pub fn is_control(c: char) -> bool {
     matches!(c, '\0'..='\u{1f}' | '\u{7f}' | '\u{2028}' | '\u{2029}')
 }
 
-fn json(value: &Value) -> String {
+/// A literal on one line. Arrays and objects have spaces the way Prettier puts them.
+pub fn json(value: &Value) -> String {
     match value {
         Value::Boolean(value) => value.to_string(),
         Value::Number(value) => number(*value),
         Value::Text(text) => serde_json::Value::from(text.as_str()).to_string(),
+        Value::List(items) => {
+            let items: Vec<String> = items.iter().map(json).collect();
+            format!("[{}]", items.join(", "))
+        }
+        Value::Record(Members(members)) => {
+            let member = |(name, value): &(String, Value)| format!("{name}: {}", json(value));
+            let members: Vec<String> = members.iter().map(member).collect();
+            format!("{{ {} }}", members.join(", "))
+        }
     }
 }
 
@@ -35,19 +41,6 @@ fn number(value: f64) -> String {
         return "0".into();
     }
     ryu_js::Buffer::new().format(value).into()
-}
-
-/// Literal JSX text, or an expression when JSX would read it differently.
-pub fn content(text: &str) -> String {
-    let plain = !text.is_empty()
-        && !text.starts_with(is_space)
-        && !text.ends_with(is_space)
-        && !text.contains(|c| is_control(c) || matches!(c, '{' | '}' | '<' | '>' | '&'));
-    if plain {
-        text.into()
-    } else {
-        format!("{{{}}}", json(&Value::Text(text.into())))
-    }
 }
 
 /// A whole attribute initializer, such as `"md"` or `{8}`. The current quote style wins when it can hold the value.
@@ -69,21 +62,4 @@ pub fn literal(value: &Value, quote: char) -> String {
         }
         _ => json(value),
     }
-}
-
-/// Prints like `JSON.stringify`.
-struct JavaScript;
-
-impl serde_json::ser::Formatter for JavaScript {
-    fn write_f64<W: ?Sized + io::Write>(&mut self, writer: &mut W, value: f64) -> io::Result<()> {
-        writer.write_all(number(value).as_bytes())
-    }
-}
-
-pub fn model(model: &Model) -> String {
-    let mut out = Vec::new();
-    let mut serializer = serde_json::Serializer::with_formatter(&mut out, JavaScript);
-    // Writing strings and numbers to memory has no way to fail.
-    let _ = model.serialize(&mut serializer);
-    String::from_utf8(out).unwrap_or_default()
 }

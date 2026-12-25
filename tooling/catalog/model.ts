@@ -103,7 +103,7 @@ export type WireLayer = {
   scope?: LayerScope;
   /** A call such as `.map` renders this element any number of times. */
   repeated?: boolean;
-  /** An instance of a component of this file, declared at `definition`. */
+  /** An instance of a component of this file, whose name is declared at `definition`. */
   local?: boolean;
   definition?: { line: number; start: number };
   /** An instance of a component from `module`, which the catalog does not know. */

@@ -171,7 +171,7 @@ export function inspect(source: string, file = "screen.tsx") {
         : {
             name: object.text,
             local: true,
-            definition: { line: lineOf(declared.start), start: declared.start },
+            definition: { line: lineOf(declared.at), start: declared.at },
             declaration: declared.node,
           };
     const source = imported.get(object.text);
@@ -274,7 +274,7 @@ export function inspect(source: string, file = "screen.tsx") {
     };
     const fields: WireProperty[] = [];
     const content =
-      tag && (foreign || holdsText(name))
+      tag && !kind.fragment && (foreign || holdsText(name))
         ? contentOf(
             source,
             node,
@@ -318,8 +318,8 @@ export function inspect(source: string, file = "screen.tsx") {
             placement: shared
               ? {
                   by: "component",
-                  reason: `Inside ${shared.name}, which is used more than once (line ${lineOf(shared.start)})`,
-                  line: lineOf(shared.start),
+                  reason: `Inside ${shared.name}, which is used more than once (line ${lineOf(shared.at)})`,
+                  line: lineOf(shared.at),
                 }
               : repeated
                 ? callAround(node)
@@ -479,11 +479,14 @@ export function inspect(source: string, file = "screen.tsx") {
       throw new EditError("not_child", because(found.layer));
     return found;
   }
+  /** The catalog name of a layer. The name of any other component means nothing to the catalog. */
+  const known = (layer: WireLayer | undefined) =>
+    !layer || layer.local || layer.external || layer.fragment ? "" : layer.name;
   /** Whether a layer can hold a component. A fragment holds what the layer around it does. */
   function fits(parent: Info | undefined, name: string): boolean {
     if (parent?.layer.fragment)
       return fits(byElement.get(parent.node.parent), name);
-    return !nestingProblem(name, [parent?.layer.name ?? "Fragment"]);
+    return !nestingProblem(name, [known(parent?.layer)]);
   }
   const operations = {
     set(id: string, key: string, value: AnyValue, options: Options = {}) {
@@ -598,7 +601,7 @@ export function inspect(source: string, file = "screen.tsx") {
         const from = siblings.indexOf(node);
         const slot = index ?? siblings.length;
         if (slot === from || slot === from + 1) return unchanged(source);
-      } else if (!fits(parent, layer.name)) throw unavailable();
+      } else if (!fits(parent, known(layer))) throw unavailable();
       if (!isSameScope(layer.start, parent.layer.start))
         throw new EditError(
           "different_scope",
@@ -614,7 +617,7 @@ export function inspect(source: string, file = "screen.tsx") {
       if (
         !item ||
         !containers.includes(item.component) ||
-        nestingProblem(layer.name, [item.component]) ||
+        nestingProblem(known(layer), [item.component]) ||
         (around && !fits(around, item.component))
       )
         throw unavailable();

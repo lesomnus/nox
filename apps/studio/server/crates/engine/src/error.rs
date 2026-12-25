@@ -1,5 +1,7 @@
 use std::fmt;
 
+use crate::css::Syntax;
+
 /// Why an edit was refused. [`EditError::code`] is stable and shared with the TypeScript engine.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EditError {
@@ -11,10 +13,16 @@ pub enum EditError {
     LockedProperty,
     RequiredProperty,
     InvalidValue,
+    /// The text is not the CSS that the property takes.
+    InvalidCss(Syntax),
+    /// The property has no such part.
+    InvalidPath,
     InvalidIndex,
     NotContainer,
-    NotChild,
-    SharedNode,
+    /// Code decides where the layer appears. With the reason, such as "Inside a condition (line 3)".
+    NotChild(String),
+    /// Code renders the layer more than once.
+    SharedNode(String),
     OwnDescendant,
     DifferentScope,
     UnavailableComponent,
@@ -35,10 +43,12 @@ impl EditError {
             Self::LockedProperty => "locked_property",
             Self::RequiredProperty => "required_property",
             Self::InvalidValue => "invalid_value",
+            Self::InvalidCss(_) => "invalid_css",
+            Self::InvalidPath => "invalid_path",
             Self::InvalidIndex => "invalid_index",
             Self::NotContainer => "not_container",
-            Self::NotChild => "not_child",
-            Self::SharedNode => "shared_node",
+            Self::NotChild(_) => "not_child",
+            Self::SharedNode(_) => "shared_node",
             Self::OwnDescendant => "own_descendant",
             Self::DifferentScope => "different_scope",
             Self::UnavailableComponent => "unavailable_component",
@@ -62,9 +72,10 @@ impl fmt::Display for EditError {
             Self::RequiredProperty => "This component needs the property.",
             Self::InvalidIndex => "This position does not exist.",
             Self::NotContainer => "Choose a container.",
-            Self::NotChild => "Code decides where this layer appears. Change it in the source.",
-            Self::SharedNode => {
-                "Code renders this layer more than once. Change it in the source."
+            Self::InvalidCss(syntax) => syntax.hint(),
+            Self::InvalidPath => "This part of the value does not exist.",
+            Self::NotChild(reason) | Self::SharedNode(reason) => {
+                return write!(f, "{reason}. Change it in the source.");
             }
             Self::OwnDescendant => "A layer cannot be moved into itself.",
             Self::DifferentScope => {
