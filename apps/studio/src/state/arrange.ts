@@ -75,9 +75,12 @@ export function wrapCommands(
   layers: Layers,
   given: readonly string[],
   name: string,
+  /** The container as JSX, if it should not start like in the palette. */
+  source?: string,
 ): NodeCommand[] | undefined {
   const ids = outermost(layers, given);
-  if (ids.length === 1) return [{ type: "wrap", id: ids[0], name }];
+  const wrap = { type: "wrap" as const, id: ids[0], name, source };
+  if (ids.length === 1) return [wrap];
   const own = placesIn(layers, ids);
   if (!own) return;
   const [first] = own.places;
@@ -86,7 +89,7 @@ export function wrapCommands(
       ? []
       : [{ type: "reparent", id, parent: own.parent, index: first + i }],
   );
-  return [...gather, { type: "wrap", id: ids[0], name, to: ids.at(-1)! }];
+  return [...gather, { ...wrap, to: ids.at(-1)! }];
 }
 
 /** Moves siblings some places towards the start or the end of their parent, as far as it goes. */

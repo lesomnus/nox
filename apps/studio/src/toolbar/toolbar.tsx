@@ -3,7 +3,6 @@ import {
   Button,
   PageToolbar,
   SegmentedControl,
-  useTheme,
 } from "@lesomnus/nox";
 import { AddIcon } from "@lesomnus/nox/icons/semantic";
 import { zoomStep, zoomTo, zoomToFit, zoomToSelection } from "../canvas/view";
@@ -28,6 +27,7 @@ import { useWindowWidth } from "../panels/width";
 import { useDisconnected } from "./connection";
 import { FrameWidth, presets, toggleCompare } from "./frame-width";
 import { ScreenMenu } from "./screen-menu";
+import { ThemeMenu, useThemeGroups } from "./theme-menu";
 import { mod } from "./shortcuts";
 import "./toolbar.css";
 
@@ -89,7 +89,7 @@ function ZoomMenu() {
 function MoreMenu({ widths }: { widths: boolean }) {
   const width = useStudio((s) => s.frameWidth);
   const several = useStudio((s) => s.frames.length > 1);
-  const { theme, setPreference } = useTheme();
+  const themes = useThemeGroups();
   return (
     <ActionMenu
       label="More tools"
@@ -123,17 +123,13 @@ function MoreMenu({ widths }: { widths: boolean }) {
               run: () => setState({ dialog: "actions" }),
             },
             {
-              label: theme === "dark" ? "Use light theme" : "Use dark theme",
-              run: () =>
-                void setPreference(theme === "dark" ? "light" : "dark"),
-            },
-            {
               label: "Keyboard shortcuts",
               shortcut: "?",
               run: () => setState({ dialog: "help" }),
             },
           ],
         },
+        ...themes,
       ]}
     />
   );
@@ -150,7 +146,6 @@ export function Toolbar() {
   const undoable = useStudio(canUndo) && !locked;
   const redoable = useStudio(canRedo) && !locked;
   const aside = useStudio((s) => s.panels.aside.open);
-  const { theme, setPreference } = useTheme();
   const assistants = panelsIn("aside");
   const design = mode === "design";
   const passing = useStudio((s) => s.passing);
@@ -200,13 +195,7 @@ export function Toolbar() {
           {!roomy && <MoreMenu widths />}
           {roomy && (
             <>
-              <IconButton
-                icon={theme === "dark" ? "sun" : "moon"}
-                label={theme === "dark" ? "Use light theme" : "Use dark theme"}
-                onClick={() =>
-                  void setPreference(theme === "dark" ? "light" : "dark")
-                }
-              />
+              <ThemeMenu />
               <IconButton
                 icon="search"
                 label="Quick actions"

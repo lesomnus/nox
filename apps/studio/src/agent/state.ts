@@ -27,6 +27,7 @@ import {
   getState,
   setPanel,
   subscribe as onStudio,
+  nameOfLayer,
 } from "../state/store";
 
 /** What the person lets the agent change with the next request. */
@@ -360,7 +361,12 @@ function others(): Mention[] {
     .flatMap((id) => {
       const layer = layers.find((l) => l.id === id);
       return layer
-        ? { kind: "layer" as const, path: file, node: id, name: layer.name }
+        ? {
+            kind: "layer" as const,
+            path: file,
+            node: id,
+            name: nameOfLayer(layer),
+          }
         : [];
     });
 }

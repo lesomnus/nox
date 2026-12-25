@@ -44,6 +44,7 @@ import {
 } from "./tree";
 
 export type Mode = "design" | "preview";
+export type Theme = "light" | "dark";
 export type View = { x: number; y: number; zoom: number };
 export type Rect = { x: number; y: number; width: number; height: number };
 export type Value = string | number | boolean;
@@ -81,7 +82,12 @@ export type Drag =
       /** The canvas shows the arrangement at once and not with the next version. */
       instant?: boolean;
       /** The container it goes next to instead of inside. */
-      beside?: { id: string; text: string };
+      beside?: {
+        id: string;
+        text: string;
+        /** Holding still leads inside, and counts since then. */
+        since?: number;
+      };
     }
   /** Drawing a container. `parent` takes it, at the line. */
   | {
@@ -148,6 +154,8 @@ export type StudioState = {
   /** Which frame is being edited. */
   frame: number;
   rulers: boolean;
+  /** The theme of the screen, unless it is the one of Studio. */
+  screenTheme?: Theme;
   /** Only the canvas is shown. */
   bare: boolean;
   panels: Record<PanelSlot, PanelState>;
@@ -156,6 +164,8 @@ export type StudioState = {
   dialog?: "help" | "insert" | "open" | "actions";
   /** Where the insert dialog adds a component, unless it follows the selection. */
   insertAt?: Place;
+  /** The layer whose name is being typed in Layers. The canvas gets the focus back if it had it. */
+  renaming?: { id: string; canvas?: boolean };
   /** The menu for the selection, at this point of the page. */
   menu?: { x: number; y: number };
   /** The text that is being edited on the canvas. */
@@ -167,7 +177,12 @@ export type StudioState = {
   drag?: Drag;
   /** A sibling move that the canvas does not show yet. */
   staged?: StagedMove;
-  notice?: { tone: "error" | "info"; text: string };
+  notice?: {
+    tone: "error" | "info";
+    text: string;
+    /** It tells that somebody else has the file, so it goes away when they are done. */
+    held?: boolean;
+  };
   /** Dialogs, drawers and menus that are shown open while designing. The source says nothing of it. */
   opened: {
     ids: readonly string[];
@@ -193,6 +208,7 @@ export function setState(patch: Partial<StudioState>) {
     patch.view ||
     patch.frameWidth ||
     patch.rulers !== undefined ||
+    "screenTheme" in patch ||
     patch.panels ||
     patch.split !== undefined ||
     patch.selected !== undefined
@@ -261,7 +277,9 @@ type SavedScreen = {
 function persist(before: StudioState) {
   if (state.panels !== before.panels) save("panels", state.panels);
   if (state.split !== before.split) save("dock", { split: state.split });
-  if (state.rulers !== before.rulers) save("canvas", { rulers: state.rulers });
+  const { rulers, screenTheme } = state;
+  if (rulers !== before.rulers || screenTheme !== before.screenTheme)
+    save("canvas", { rulers, screenTheme });
   const { view, viewReady, frameWidth, frames, frame, selected } = state;
   save("screen:" + state.model.file, {
     view: viewReady ? view : undefined,
@@ -332,11 +350,11 @@ function denied() {
   const holder = holderOf(state);
   if (!holder) return false;
   const who = holder.label;
-  notify(
+  const text =
     holder.task?.state === "submitted" && holder.mine
       ? `Save or discard the changes of ${who} first.`
-      : `${who} is editing this file. ${holder.mine ? "Stop it to take over." : "You can edit when it is done."}`,
-  );
+      : `${who} is editing this file. ${holder.mine ? "Stop it to take over." : "You can edit when it is done."}`;
+  setState({ notice: { tone: "info", text, held: true } });
   return true;
 }
 
@@ -401,6 +419,7 @@ export function connect(edit: EditSession) {
       staged: staging(next, state.model),
       ...settled(next),
     });
+    if (state.notice?.held && !holderOf(state)) setState({ notice: undefined });
     forgetRefusal(next);
   });
   let epoch = client.state?.epoch;
@@ -500,6 +519,7 @@ export function showScreen({ model, source }: ScreenVersion) {
     const frame = Math.max(0, number(saved.frame, 0));
     const frames = (saved.frames ?? []).filter(Number.isFinite);
     const several = frames[frame] === frameWidth;
+    const canvas = load<{ rulers: boolean; screenTheme: Theme }>("canvas");
     state = {
       model,
       source,
@@ -515,7 +535,10 @@ export function showScreen({ model, source }: ScreenVersion) {
       frameWidth,
       frames: several ? frames : [frameWidth],
       frame: several ? frame : 0,
-      rulers: load<{ rulers: boolean }>("canvas").rulers ?? true,
+      rulers: canvas.rulers ?? true,
+      screenTheme: (["light", "dark"] as const).find(
+        (theme) => theme === canvas.screenTheme,
+      ),
       bare: false,
       panels: restorePanels(),
       opened: { ids: [], lent: [], revision: model.revision },
@@ -758,7 +781,24 @@ export async function undo() {
   await unsent();
   // So is what still waits for its selection.
   await waiting;
-  if (canUndo(state) && !denied()) await finish(session.undo(), here());
+  if (canUndo(state) && !denied())
+    await finish(elsewhere("Undid", session.undo()), here());
+}
+/** Tells about a step in files that the canvas does not show. */
+function elsewhere(what: string, going: Promise<EditResult>) {
+  going.then(
+    ({ entry }) => {
+      const others = entry?.documents.filter(
+        (d) => d.document !== session.document,
+      );
+      if (!others?.length) return;
+      const files = others.map((d) => nameOf(d.path)).join(", ");
+      const here = others.length < entry!.documents.length;
+      notify(`${what} “${entry!.summary}” ${here ? "also " : ""}in ${files}.`);
+    },
+    () => {},
+  );
+  return going;
 }
 /** Do what the edit server refused because somebody else changed the same layers since. */
 export function undoAnyway() {
@@ -771,7 +811,7 @@ export function undoAnyway() {
 }
 export const redo = () =>
   (canRedo(state) || state.edit.busy) && !denied()
-    ? finish(session.redo(), here())
+    ? finish(elsewhere("Redid", session.redo()), here())
     : undefined;
 /** Undo or redo one entry of the history with everything it changed. */
 export function travel(entry: HistoryEntry) {
@@ -903,7 +943,7 @@ export function dragEdit(summary?: string) {
   shows = () => gesture?.shown() ?? true;
   return {
     update(commands: NodeCommand[]) {
-      gesture ??= session.gesture({ at: before.at, summary });
+      gesture ??= session.gesture({ at: before.at, summary, drawn: true });
       gesture.update(commands);
     },
     commit: () =>
@@ -968,8 +1008,14 @@ export function keepOpened() {
   if (state.opened.lent.length)
     setState({ opened: { ...state.opened, lent: [] } });
 }
-const summaryOf = (what: string, { length }: readonly string[]) =>
-  length > 1 ? `${what} ${length} layers` : `${what} a layer`;
+/** A name as part of a line in the history. */
+const short = (name: string) => name.slice(0, 60);
+const calledLayer = (id: string) => {
+  const layer = layerById(state, id);
+  return layer ? short(nameOfLayer(layer)) : "a layer";
+};
+const summaryOf = (what: string, ids: readonly string[]) =>
+  `${what} ${ids.length > 1 ? `${ids.length} layers` : calledLayer(ids[0])}`;
 /** Move layers into a container. */
 export function moveInto(ids: readonly string[], place: Place) {
   const commands = moveCommands(state.model.layers, ids, place);
@@ -1004,6 +1050,23 @@ export function areLoose(ids: readonly string[]) {
   );
   return false;
 }
+/** Type a name in Layers, if the name is not up to code. */
+export function startRename(id: string, canvas = false) {
+  const layer = layerById(state, id);
+  if (!layer || state.mode !== "design" || denied()) return;
+  if (nameField(layer)?.locked)
+    return notify("Code decides this layer's properties, so it has no name.");
+  const { left } = state.panels;
+  if (!left.open || left.tab !== "layers" || state.bare)
+    setState({
+      bare: false,
+      panels: {
+        ...state.panels,
+        left: { ...left, open: true, tab: "layers" },
+      },
+    });
+  setState({ renaming: { id, canvas } });
+}
 /** Give a layer a name. Without one it is called like its component. */
 export function nameLayer(id: string, name: string) {
   const layer = layerById(state, id);
@@ -1012,7 +1075,9 @@ export function nameLayer(id: string, name: string) {
   const own = next && next !== layer.name ? next : undefined;
   if (own === undefined && nameField(layer)?.value === undefined) return;
   return run(command(id, nameAttribute, own), {
-    summary: own ? `Name a layer ${own.slice(0, 60)}` : "Remove a layer name",
+    summary: own
+      ? `Rename ${calledLayer(id)} to ${short(own)}`
+      : `Remove the name ${calledLayer(id)}`,
   });
 }
 /** Layers that are being removed. The canvas shows them until that is saved. */
@@ -1138,12 +1203,16 @@ export function duplicateLayers(given: readonly string[]) {
   );
 }
 /** Put a new container around layers of one parent. */
-export function wrapLayers(ids: readonly string[], name: string) {
-  const commands = wrapCommands(state.model.layers, ids, name);
+export function wrapLayers(
+  ids: readonly string[],
+  name: string,
+  source?: string,
+) {
+  const commands = wrapCommands(state.model.layers, ids, name, source);
   if (commands)
     return run(commands, {
       follow: "new",
-      summary: `Wrap in ${labelOfItem(name)}`,
+      summary: `${summaryOf("Wrap", ids)} in ${labelOfItem(name)}`,
     });
 }
 /** Remove a container and leave its children in its place. */
@@ -1152,7 +1221,7 @@ export function unwrapLayer(id: string) {
     { type: "unwrap", id },
     {
       follow: childrenOf(state.model.layers, id).map((l) => l.id),
-      summary: `Unwrap ${layerById(state, id)?.name ?? "a layer"}`,
+      summary: `Unwrap ${calledLayer(id)}`,
     },
   );
 }
@@ -1160,7 +1229,7 @@ export function unwrapLayer(id: string) {
 export const retagLayers = (ids: readonly string[], name: string) =>
   run(
     ids.map((id) => ({ type: "retag", id, name })),
-    { summary: `Change to ${name}` },
+    { summary: `${summaryOf("Change", ids)} to ${name}` },
   );
 export const labelOfItem = (name: string) => paletteItem(name)?.label ?? name;
 type Recent = { files: string[] };

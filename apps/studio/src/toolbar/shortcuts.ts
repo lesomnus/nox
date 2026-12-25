@@ -1,4 +1,4 @@
-import { isTextField, reservedKey } from "../frame/keys";
+import { isTextField, reservedKey, typesText } from "../frame/keys";
 import { toggleAssistant } from "../agent/state";
 import { gestureActive } from "../canvas/gesture";
 import { insertText, nudge, shiftSelection } from "../canvas/edits";
@@ -24,6 +24,7 @@ import {
 } from "../state/store";
 import {
   mod,
+  renameSelected,
   selectChildren,
   selectParent,
   unwrapSelection,
@@ -92,7 +93,10 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [["Arrows"], "Reorder among siblings, or offset a LayerItem"],
       [[mod, "[ ]"], "Move towards the start or the end"],
       [["Alt", "↑ ↓"], "Reorder in Layers"],
-      [["Drag"], "Reorder, or hold still over a container to go inside"],
+      [
+        ["Drag"],
+        "Reorder, or hold still over a container for a second to go inside",
+      ],
       [[mod, "Drag"], "Move into a container at once"],
       [["Alt", "Drag"], "Drag a copy of the selection"],
       [[mod, "Drag"], "Resize or space without snapping"],
@@ -103,6 +107,8 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [[mod, "⌫"], "Unwrap a container"],
       [[mod, "C / X / V"], "Copy, cut and paste"],
       [[mod, "D"], "Duplicate"],
+      [["F2"], "Rename"],
+      [[mod, "R"], "Rename"],
       [["Del"], "Delete"],
       [["↑ ↓"], "Change a number by 1"],
       [["Shift", "↑ ↓"], "Change a number by 10"],
@@ -143,7 +149,7 @@ export function handleShortcut(e: KeyboardEvent) {
   // A property field that is not being edited has nothing of its own to undo.
   const idle =
     target.dataset?.idle === "true" && command && (key === "z" || key === "y");
-  if (isTextField(target) && !idle) return;
+  if (typesText(e) && !idle) return;
   if (target.closest?.("[role=menu],[role=listbox],dialog")) return;
   const run = (action: () => unknown) => {
     e.preventDefault();
@@ -160,6 +166,8 @@ export function handleShortcut(e: KeyboardEvent) {
     if (state.mode !== "design") return;
     if (!state.selected && !selectionArrives()) return;
     const { layers } = state.model;
+    // The browser would load the page again.
+    if (key === "r" && !e.shiftKey) return later(() => renameSelected());
     if (key === "d") return later(() => duplicateLayers(getState().selection));
     if (e.code === "BracketLeft") return run(() => shiftSelection(-1));
     if (e.code === "BracketRight") return run(() => shiftSelection(1));
@@ -207,6 +215,10 @@ export function handleShortcut(e: KeyboardEvent) {
     return later(() => wrapSelection());
   if (e.shiftKey && key === "r")
     return run(() => setState({ rulers: !state.rulers }));
+
+  // Also on a handle, which has the focus after it was dragged.
+  if (e.key === "F2" && (state.selected || selectionArrives()))
+    return later(renameSelected);
 
   // The remaining keys act on the selection while the canvas has focus.
   const onCanvas =

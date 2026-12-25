@@ -180,6 +180,7 @@ export const Row = memo(
           onPointerEnter={() => handlers.hover(id)}
           onClick={(e) => handlers.click(e, id)}
           onKeyDown={(e) => handlers.keys(e, id)}
+          onDoubleClick={() => handlers.rename(id)}
         >
           <button
             type="button"
@@ -210,16 +211,10 @@ export const Row = memo(
               <span
                 className="layer-name"
                 data-named={name !== component || undefined}
-                onDoubleClick={() => handlers.rename(id)}
               >
                 {name}
               </span>
-              <span
-                className="layer-text"
-                onDoubleClick={() => handlers.rename(id)}
-              >
-                {text}
-              </span>
+              <span className="layer-text">{text}</span>
             </>
           )}
           {mark && (

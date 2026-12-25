@@ -298,6 +298,7 @@ export class AgentRunner {
           path: selected.path,
           node: selected.node,
           name: selected.name,
+          ...(selected.label && { label: selected.label }),
           component: selected.component,
         }
       : null;

@@ -3,7 +3,7 @@ import { ActivityDots, Button, ScrollArea, ValueMenu } from "@lesomnus/nox";
 import { AddIcon } from "@lesomnus/nox/icons/semantic";
 import { aiSessions } from "../client";
 import { Glyph } from "../icons";
-import { useStudio } from "../state/store";
+import { nameOfLayer, useStudio } from "../state/store";
 import { useDisconnected } from "../toolbar/connection";
 import { ChatComposer, Composer } from "./composer";
 import { Conversation, ExternalThread, OtherTasks } from "./conversation";
@@ -181,7 +181,8 @@ function Empty() {
       selection.flatMap((id) => model.layers.find((l) => l.id === id) ?? []),
     [model, selection],
   );
-  const name = selected.at(-1)?.name;
+  const last = selected.at(-1);
+  const name = last && nameOfLayer(last);
   return (
     <ScrollArea scrollbarLabel="Scroll suggestions" className="thread">
       <div className="empty">

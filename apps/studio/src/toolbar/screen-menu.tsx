@@ -15,20 +15,23 @@ const other = "\0open";
 /** Switch to another screen the dev server offers, or open any other file. */
 export function ScreenMenu() {
   const [list, setList] = useState<Screens>();
-  useEffect(() => {
-    let active = true;
-    fetch("/__nox/screens")
+  const update = () =>
+    void fetch("/__nox/screens")
       .then((response) => (response.ok ? response.json() : undefined))
-      .then((next?: Screens) => active && next?.screens && setList(next))
+      .then((next?: Screens) => next?.screens && setList(next))
       .catch(() => {});
-    return () => void (active = false);
-  }, []);
+  useEffect(update, []);
   if (!list) return null;
   const paths = [...new Set([...list.screens, ...recentFiles()])];
   const twice = (path: string) =>
     paths.filter((p) => labelOf(p) === labelOf(path)).length > 1;
   return (
-    <div className="screen-menu">
+    // Files come and go while Studio is open.
+    <div
+      className="screen-menu"
+      onPointerDownCapture={update}
+      onFocusCapture={update}
+    >
       <ValueMenu
         label="Screen"
         variant="compact"

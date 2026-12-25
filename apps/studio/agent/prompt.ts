@@ -76,8 +76,9 @@ export function buildPrompt(
       "The person may have saved, changed or discarded earlier results. Read the current state.",
     );
   if (selection) {
-    const { path, node, name, component } = selection;
-    const what = node ? `${name} (node ${node})` : "the whole screen";
+    const { path, node, name, label, component } = selection;
+    const called = label ? `${name} “${label}”` : name;
+    const what = node ? `${called} (node ${node})` : "the whole screen";
     const where = component ? ` in ${component}` : "";
     parts.push(`Selected in Studio: ${what}${where} of ${path}.`);
   }

@@ -36,7 +36,9 @@ export function useOthers(): Other[] {
           holds: session.id === owner,
           layer:
             (here && nameIn(here, selection.revision, revision)) || undefined,
-          place: selection?.name ? `${selection.name} in ${file}` : file,
+          place: selection?.name
+            ? `${selection.label ?? selection.name} in ${file}`
+            : file,
         };
       });
   }, [sessions, selections, leases, revision]);

@@ -1,8 +1,7 @@
 import type { ActionMenuGroup, ActionMenuItem } from "@lesomnus/nox";
 import type { Layer } from "../../../../tooling/catalog";
 import { shiftSelection } from "../canvas/edits";
-import { nodeOf } from "../canvas/dom";
-import { flowAxis } from "../canvas/spacing";
+import { stackAround } from "../canvas/around";
 import { reveal, revealWhenShown } from "../canvas/view";
 import { openable } from "../frame/protocol";
 import { showCode } from "../code/reveal";
@@ -21,9 +20,11 @@ import {
   isLocked,
   isLoose,
   layerById,
+  notify,
   removeLayers,
   retagLayers,
   selectAll,
+  startRename,
   toggleOpened,
   unwrapLayer,
   wrapLayers,
@@ -66,17 +67,23 @@ export function canWrap(targets: readonly Layer[], name: string) {
     targets.every((l) => !refusal([box], box, l.name))
   );
 }
-/** Without a name, a Stack in the direction the layers have now. */
-export function wrapSelection(given?: string) {
+/** Without a name, a Stack that leaves the layers where they are now. */
+export function wrapSelection(name?: string) {
   const targets = chosen();
-  const around = targets.length > 1 && nodeOf(targets[0].id)?.parent;
-  const row = around && flowAxis(around) === "x";
-  const name = given ?? (row ? "nox.preset.row" : "Stack");
-  if (canWrap(targets, name))
-    return wrapLayers(
-      targets.map((l) => l.id),
-      name,
-    );
+  if (!canWrap(targets, name ?? "Stack")) return;
+  const parent = parentOf(getState().model.layers, targets[0].id);
+  return wrapLayers(
+    targets.map((l) => l.id),
+    name ?? "Stack",
+    name ? undefined : stackAround(targets, parent),
+  );
+}
+/** Type a name for the one layer that is selected. */
+export function renameSelected() {
+  const [layer, ...more] = chosen();
+  if (!layer) return;
+  if (more.length) return notify("Select one layer to rename it.");
+  startRename(layer.id, true);
 }
 /** Whether the children of a container can take its place. */
 export function canUnwrap(layer: Layer) {
@@ -126,10 +133,10 @@ export function selectionActions(): ActionMenuGroup[] {
   const single = targets.length === 1;
   const movable = (by: 1 | -1) =>
     !locked && shiftCommands(layers, ids, by).length > 0;
-  const wrap = (label: string, name: string, shortcut?: string[]) => ({
+  const wrap = (label: string, name?: string, shortcut?: string[]) => ({
     label: `Wrap in ${label}`,
     shortcut,
-    disabled: locked || !canWrap(targets, name),
+    disabled: locked || !canWrap(targets, name ?? "Stack"),
     run: () => void wrapSelection(name),
   });
   const change = boxes
@@ -174,6 +181,13 @@ export function selectionActions(): ActionMenuGroup[] {
           run: () => void duplicateLayers(ids),
         },
         {
+          label: "Rename",
+          shortcut: ["F2"],
+          disabled: locked || !single,
+          // After the menu gave the focus back.
+          run: () => void setTimeout(renameSelected),
+        },
+        {
           label: "Delete",
           shortcut: ["Del"],
           disabled: !loose,
@@ -185,7 +199,7 @@ export function selectionActions(): ActionMenuGroup[] {
     {
       label: "",
       items: [
-        wrap("Stack", "Stack", ["Shift", "A"]),
+        wrap("Stack", undefined, ["Shift", "A"]),
         wrap("Row", "nox.preset.row"),
         wrap("Box", "Box"),
         wrap("Grid", "Grid"),
