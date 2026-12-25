@@ -8,7 +8,8 @@
   background: var(--ui-shade-16);
   color: var(--ui-shade-237);
   font-size: 14px;
-  line-height: 1.45;
+  /* As in Storybook and `examples/consumer`. */
+  line-height: 1.4;
 }
 :where(#root) {
   display: flow-root;

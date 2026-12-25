@@ -1,5 +1,5 @@
 import { defineSetup } from '@lesomnus/nox-studio'
-import { SessionProvider } from '#app/session'
+import { SessionProvider } from '#app/session.js'
 import '#app/app.css'
 
 // Somebody to be signed in as, and a store that only this page has.

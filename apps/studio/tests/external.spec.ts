@@ -126,6 +126,7 @@ const test = base.extend<{ studio: Studio }, { app: App }>({
       const studio = new Studio(page, url, file);
       await expect(studio.layers().first()).toBeVisible({ timeout: 60_000 });
       await studio.loaded();
+      page.setDefaultTimeout(10_000);
       await use(studio);
       expect(errors).toEqual([]);
     } finally {
@@ -134,8 +135,9 @@ const test = base.extend<{ studio: Studio }, { app: App }>({
   },
 });
 
-const layer = (studio: Studio, name: string | RegExp) =>
-  studio.page.getByRole("treeitem", { name }).first();
+/** The first layer with this name, or with this text beside it. */
+const layer = (studio: Studio, hasText: string) =>
+  studio.layers().filter({ hasText }).first();
 async function open(studio: Studio, name: string) {
   await studio.page.getByRole("combobox", { name: "Screen" }).click();
   await studio.page.getByRole("option", { name, exact: true }).click();
@@ -167,16 +169,16 @@ test("edits touch only their own characters, and undo restores the file", async 
 }) => {
   const { page } = studio;
   const before = studio.read();
-  await layer(studio, /^Stack/).click();
-  await studio.field("Gap").fill("20");
-  await studio.field("Gap").press("Enter");
+  await layer(studio, "Stack").click();
+  await studio.field("gap").fill("20");
+  await studio.field("gap").press("Enter");
   await expect
     .poll(app.diff)
     .toEqual([
       "-\t\t\t<Stack gap={16} padding={8}   width={360}>",
       "+\t\t\t<Stack gap={20} padding={8}   width={360}>",
     ]);
-  await layer(studio, /Save/).click();
+  await layer(studio, "Save").click();
   await page.getByRole("textbox", { name: "Content" }).fill("Save changes");
   await page.keyboard.press("Enter");
   await expect
@@ -192,4 +194,85 @@ test("edits touch only their own characters, and undo restores the file", async 
   await studio.button("Undo").click();
   await expect.poll(studio.read).toBe(before);
   expect(app.git("status", "--porcelain")).toBe("");
+});
+
+test("the editing flow keeps data, session and event code", async ({
+  app,
+  studio,
+}) => {
+  const { page } = studio;
+  const before = studio.read();
+  await layer(studio, "Account").click();
+  await page.keyboard.press("Control+d");
+  await expect.poll(app.diff).toHaveLength(1);
+  await studio.button("Undo").click();
+  await expect.poll(studio.read).toBe(before);
+
+  await layer(studio, "Save").click();
+  await page.keyboard.press("Shift+A");
+  const button =
+    '<Button type="button" loading={saving} onClick={() => void save()}>Save</Button>';
+  await expect
+    .poll(app.diff)
+    .toEqual([
+      `-\t\t\t\t\t${button}`,
+      "+\t\t\t\t\t<Stack gap={8}>",
+      `+\t\t\t\t\t\t${button}`,
+      "+\t\t\t\t\t</Stack>",
+    ]);
+  await studio.button("Undo").click();
+  await expect.poll(studio.read).toBe(before);
+  await studio.button("Redo").click();
+  await expect.poll(() => app.diff().length).toBe(4);
+  await studio.button("Undo").click();
+  await expect.poll(studio.read).toBe(before);
+
+  // A new component joins the import of the file, in its style.
+  await layer(studio, "Account").click();
+  await page.keyboard.press("/");
+  await page.getByRole("combobox", { name: "Find a component" }).fill("divid");
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(app.diff)
+    .toEqual([
+      "-import { Button, Dialog, Section, Stack, Text } from '@lesomnus/nox'",
+      "+import { Button, Dialog, Section, Stack, Text, Divider } from '@lesomnus/nox'",
+      "+\t\t\t\t<Divider />",
+    ]);
+  await page.keyboard.press("Control+[");
+  await expect
+    .poll(studio.read)
+    .toContain("\t\t\t\t<Divider />\n\t\t\t\t<Text as='h1'");
+
+  // Somebody else saves the file, and editing goes on from there.
+  studio.write(studio.read().replace("padding={8}", "padding={10}"));
+  await layer(studio, "Stack").click();
+  await expect(studio.field("padding")).toHaveValue("10");
+  await studio.field("gap").fill("20");
+  await studio.field("gap").press("Enter");
+  await expect
+    .poll(studio.read)
+    .toContain("<Stack gap={20} padding={10}   width={360}>");
+
+  // The result is still the app's own code.
+  app.run("npx", "--no-install", "tsc");
+  app.run("npx", "--no-install", "vite", "build");
+  const bundle = app.run("node", "-e", BUNDLE);
+  expect(bundle).toContain("account.save");
+  expect(bundle).not.toMatch(/nox-studio|data-nox-node|__noxScreen/);
+});
+
+/** Prints all scripts of the built app. */
+const BUNDLE = `const fs = require("node:fs");
+for (const name of fs.readdirSync("dist/assets"))
+  if (name.endsWith(".js")) console.log(fs.readFileSync("dist/assets/" + name, "utf8"));`;
+
+test("values from code are locked and say why", async ({ studio }) => {
+  const { page } = studio;
+  await layer(studio, "Stack").click();
+  await expect(studio.field("gap")).toHaveValue("16");
+  await page.getByRole("treeitem", { name: "Set in code: gap" }).click();
+  await expect(
+    page.getByRole("button", { name: /^gap is set in code, line \d+$/ }),
+  ).toContainText("{gap}");
 });

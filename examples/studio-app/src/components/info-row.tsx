@@ -15,7 +15,7 @@ export function InfoRow({
 		<Stack direction="row" align="center" gap="sm" className="info-row">
 			<Text color="muted">{label}</Text>
 			<Spacer />
-			<Text weight={strong ? 600 : 400}>{children}</Text>
+			<Text weight={strong ? 'semibold' : 'regular'}>{children}</Text>
 		</Stack>
 	)
 }

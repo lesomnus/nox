@@ -1,5 +1,5 @@
 import * as Nox from '@lesomnus/nox'
-import { useSession } from '#app/session'
+import { useSession } from '#app/session.js'
 
 const orders = [
 	{ id: 1, name: 'Paper' },
