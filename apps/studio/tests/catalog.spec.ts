@@ -3,7 +3,7 @@ import {
   presets,
   type ComponentName,
 } from "../../../tooling/catalog";
-import { expect, test } from "./studio";
+import { expect, test, type Studio } from "./studio";
 
 /** The starting points of these components in one screen, each with a ref. */
 const screen = (names: readonly ComponentName[]) => {
@@ -26,7 +26,7 @@ const portals: ComponentName[] = ["Dialog", "Drawer"];
 const inline = componentNames.filter((name) => !portals.includes(name));
 
 /** Names without an element that carries their mark, and names whose ref is another element. */
-const problems = (names: readonly ComponentName[]) => {
+const problems = (_: Element, names: readonly ComponentName[]) => {
   const { seenRefs = {} } = globalThis as unknown as {
     seenRefs?: Record<string, Element>;
   };
@@ -36,12 +36,14 @@ const problems = (names: readonly ComponentName[]) => {
     return seenRefs[name] === node ? [] : [`${name} has its ref elsewhere`];
   });
 };
+const problemsIn = (studio: Studio, names: readonly ComponentName[]) =>
+  studio.screen().locator("body").evaluate(problems, names);
 
 test.describe("every component", () => {
   test.use({ source: screen(inline) });
   test("can be found on the canvas and passes its ref", async ({ studio }) => {
     await expect(studio.layers()).toHaveCount(inline.length);
-    expect(await studio.page.evaluate(problems, inline)).toEqual([]);
+    expect(await problemsIn(studio, inline)).toEqual([]);
     for (const name of ["Switch", "SegmentedControl", "ValueMenu"] as const) {
       await studio.selectLayer(inline.indexOf(name));
       await expect(studio.selection()).toBeVisible();
@@ -53,8 +55,6 @@ for (const name of portals)
   test.describe(name, () => {
     test.use({ source: screen([name]) });
     test("passes its mark and its ref to what it opens", async ({ studio }) => {
-      await expect
-        .poll(() => studio.page.evaluate(problems, [name]))
-        .toEqual([]);
+      await expect.poll(() => problemsIn(studio, [name])).toEqual([]);
     });
   });
