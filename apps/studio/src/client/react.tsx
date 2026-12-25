@@ -1,16 +1,32 @@
 import {
   Component,
+  useCallback,
   useLayoutEffect,
   useRef,
   useSyncExternalStore,
   type RefObject,
 } from "react";
+import type { Chat } from "./chat";
+import type { StudioClient } from "./client";
 import { applyOverlay, type StyleOf } from "./overlay";
 import { evaluated, type RunningScreen } from "./screen";
 import type { EditSession } from "./session";
 
 export const useEditState = (edit: EditSession) =>
   useSyncExternalStore(edit.subscribe, edit.getState);
+
+/** The messages and the progress of a conversation. */
+export const useChat = (chat: Chat) =>
+  useSyncExternalStore(chat.subscribe, chat.getState);
+
+/** The live state of the edit server: tasks, sessions, history, selections. */
+export function useServerState(client: StudioClient) {
+  const subscribe = useCallback(
+    (changed: () => void) => client.listen(changed),
+    [client],
+  );
+  return useSyncExternalStore(subscribe, () => client.state);
+}
 
 /**
  * Draws edits the screen does not show yet. `root` contains the `ScreenBoundary`. Call the result

@@ -4016,6 +4016,28 @@
       }
     },
     {
+      "name": "batch: equal siblings change places before code reaches one",
+      "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Text>A</Text></Stack>;\n",
+      "scope": "file",
+      "commands": [
+        { "type": "move", "id": "n1", "to": "n2" },
+        {
+          "type": "set_attribute",
+          "id": "n1",
+          "name": "hidden",
+          "code": "true"
+        }
+      ],
+      "expect": {
+        "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text><Text hidden={true}>A</Text></Stack>;\n",
+        "summary": {
+          "symbolsChanged": [{ "name": "default.jsx", "change": "modified" }],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 14
+        }
+      }
+    },
+    {
       "name": "batch: a revision that is not the original",
       "source": "card",
       "scope": "card",

@@ -4,7 +4,7 @@ Studio shows a running React screen on a canvas and writes what you change into 
 
 ![The Studio canvas with a selected Stack, the layer tree and its properties](docs/studio.png)
 
-Run `npm ci` and `npm run dev:studio` at the repository root. Open the local URL printed by Vite (normally http://127.0.0.1:6010). The example edits **apps/studio/fixtures/profile.tsx on disk**. Use a clean working tree or a copy of the file when experimenting.
+Run `npm ci` and `npm run dev:studio` at the repository root. This also builds and starts the edit server, which needs [Rust](https://rustup.rs). The first build takes a few minutes. Open the local URL printed by Vite (normally http://127.0.0.1:6010). The example edits **apps/studio/fixtures/profile.tsx on disk**. Use a clean working tree or a copy of the file when experimenting.
 
 ## Editing
 
@@ -82,3 +82,7 @@ Register before the app renders, for example in `panels/builtin.tsx`. `aside` is
 Run `npm run check`, `npm test`, and `npm run test:studio` (Playwright Chromium). Each browser test edits a temporary copy on its own port and compares the exact file text. Set `NOX_CHROMIUM` for a local Chromium executable.
 
 The tests build the edit server first; `NOX_SKIP_STUDIO_SERVER=1 npm test` leaves out the tests that need it.
+
+## AI agents
+
+An AI agent can edit the open screen in the same tasks as the UI: from a chat in Studio, or as an MCP client you already use. It works on a draft inside a scope you choose, its code runs only after you allow it, and one undo takes back a whole request. See [agent/README.md](agent/README.md).

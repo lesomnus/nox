@@ -1,0 +1,131 @@
+//! What an agent can read without a running server.
+
+use serde_json::{Value, json};
+
+const GUIDE: &str = include_str!("guide.md");
+const CATALOG: &str = include_str!("../../../../../../tooling/catalog/catalog.json");
+const COMPOSITION: &str = include_str!("../../../../../../docs/component-composition.md");
+const CODE_API: &str = include_str!("../../engine/CODE_API.md");
+
+pub const INSTRUCTIONS: &str = "Edits React screens built with @lesomnus/nox through Nox Studio. A person delegates a task to you in Studio; studio_task shows it. Read before you edit, stay inside the scope of the task, and end it with studio_commit or studio_cancel. The resource nox://guide explains the workflow, the edit commands and how to compose components.";
+
+struct Resource {
+    uri: &'static str,
+    name: &'static str,
+    description: &'static str,
+    mime: &'static str,
+    text: &'static str,
+}
+
+const RESOURCES: [Resource; 4] = [
+    Resource {
+        uri: "nox://guide",
+        name: "How to edit a Nox screen",
+        description: "The workflow, the edit commands and the composition rules. Read this first.",
+        mime: "text/markdown",
+        text: GUIDE,
+    },
+    Resource {
+        uri: "nox://catalog",
+        name: "Component catalog",
+        description: "Every component with its properties, the design tokens and the presets. studio_catalog returns parts of it.",
+        mime: "application/json",
+        text: CATALOG,
+    },
+    Resource {
+        uri: "nox://docs/component-composition",
+        name: "Composable components",
+        description: "The parts of the larger components and how to arrange them.",
+        mime: "text/markdown",
+        text: COMPOSITION,
+    },
+    Resource {
+        uri: "nox://docs/code-api",
+        name: "Code and Source API",
+        description: "Every code command in detail, with the reasons for refusals.",
+        mime: "text/markdown",
+        text: CODE_API,
+    },
+];
+
+pub fn resources() -> Vec<Value> {
+    let view = |r: &Resource| {
+        json!({
+            "uri": r.uri,
+            "name": r.name,
+            "description": r.description,
+            "mimeType": r.mime,
+            "size": r.text.len(),
+        })
+    };
+    RESOURCES.iter().map(view).collect()
+}
+
+pub fn read(uri: &str) -> Option<Value> {
+    let found = RESOURCES.iter().find(|r| r.uri == uri)?;
+    Some(json!({ "uri": uri, "mimeType": found.mime, "text": found.text }))
+}
+
+pub fn prompts() -> Vec<Value> {
+    vec![json!({
+        "name": "edit_nox_screen",
+        "title": "Edit a Nox screen",
+        "description": "Works on the task that was delegated in Nox Studio.",
+        "arguments": [{
+            "name": "request",
+            "description": "What to change. Omit it to take the summary of the task.",
+            "required": false,
+        }],
+    })]
+}
+
+pub fn prompt(params: &Value) -> Option<Value> {
+    if params["name"] != "edit_nox_screen" {
+        return None;
+    }
+    let request = params["arguments"]["request"]
+        .as_str()
+        .unwrap_or("Do what the summary of my current Nox Studio task says.");
+    Some(json!({
+        "description": "Works on the task that was delegated in Nox Studio.",
+        "messages": [{
+            "role": "user",
+            "content": { "type": "text", "text": format!("{GUIDE}\n## Request\n\n{request}\n") },
+        }],
+    }))
+}
+
+/// Names of all components, or the full entries of some.
+pub fn catalog(names: &[&str]) -> Result<Value, String> {
+    let mut catalog: Value = serde_json::from_str(CATALOG).map_err(|e| e.to_string())?;
+    let components = catalog["components"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    if names.is_empty() {
+        let brief = |c: &Value| {
+            let fields = c["fields"].as_array().cloned().unwrap_or_default();
+            let properties: Vec<_> = fields.iter().map(|f| f["name"].clone()).collect();
+            json!({ "name": c["name"], "container": c["container"], "properties": properties })
+        };
+        let preset = |p: &Value| json!({ "name": p["name"], "component": p["component"] });
+        let presets = catalog["presets"].as_array().cloned().unwrap_or_default();
+        let presets: Vec<_> = presets.iter().map(preset).collect();
+        return Ok(json!({
+            "module": catalog["module"],
+            "tokens": catalog["tokens"].take(),
+            "components": components.iter().map(brief).collect::<Vec<_>>(),
+            "presets": presets,
+        }));
+    }
+    let mut found = Vec::new();
+    for name in names {
+        let component = components.iter().find(|c| c["name"] == *name);
+        found.push(
+            component
+                .ok_or_else(|| format!("The catalog has no {name}."))?
+                .clone(),
+        );
+    }
+    Ok(json!({ "tokens": catalog["tokens"].take(), "components": found }))
+}

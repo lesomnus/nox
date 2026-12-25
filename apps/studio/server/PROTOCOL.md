@@ -15,7 +15,7 @@ Version `nox-studio.v1`. The server is the only writer of the product's TSX file
 }
 ```
 
-`--port 0` picks a free port. `--allow-origin` and `--allow-host` extend the allowlists. `--state-dir` moves the directory for the write journal. `--exit-with-stdin` stops the server when its parent goes away. `NOX_STUDIO_TOKEN` and `NOX_STUDIO_AGENT_TOKEN` fix the run tokens; without them every run creates new ones.
+`--port 0` picks a free port. `--allow-origin` and `--allow-host` extend the allowlists. `--state-dir` moves the directory for the write journal. `--execution-policy` is `ask` (default), `trusted-session` or `never`; see [Running code](#running-code). `--exit-with-stdin` stops the server when its parent goes away. `NOX_STUDIO_TOKEN` and `NOX_STUDIO_AGENT_TOKEN` fix the run tokens; without them every run creates new ones.
 
 ## Transport
 
@@ -32,7 +32,7 @@ Requests use HTTP because each one needs exactly one answer, a retry and a statu
 - The server binds to a loopback address and refuses any other.
 - `Host` must be in the allowlist (`127.0.0.1:<port>` and `localhost:<port>` by default). This stops DNS rebinding.
 - If `Origin` is present it must be in the allowlist (`http://127.0.0.1:6010` and `http://localhost:6010` by default). Allowed origins get CORS headers.
-- Every route except health needs a run token: `Authorization: Bearer <token>`. The **agent token** can open and use AI sessions only. Give it to AI processes, and keep the other token from them; otherwise an agent could approve its own requests as a human.
+- Every route except health needs a run token: `Authorization: Bearer <token>`. The **agent token** can open and use AI sessions only. Give it to AI processes, and keep the other token from them; otherwise an agent could approve its own requests as a human. While it runs, the server keeps its address and the agent token in `agent.json` in the state directory, readable by its owner only, where the MCP adapter finds them. The user's token is never written.
 - Requests other than `session.open` need the session key: `X-Nox-Session: <key>`.
 - A browser cannot set headers on a WebSocket. It offers subprotocols instead, and the server selects the first: `new WebSocket(url, ["nox-studio.v1", "token.<token>", "session.<key>"])`.
 
@@ -83,37 +83,43 @@ The server stores the answer to every request that is not a read, successful or 
 - The last 256 answers per session are kept. A later copy of an older request is treated as new. It still cannot do harm, since each write names the revision it was made for.
 - IDs of `session.open` are shared by all holders of the same run token. A UUID keeps two clients from receiving one session.
 
-Reads (`state.read`, `document.read`, `document.preview`, `history.read`) are always answered afresh.
+Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `document.ranges`, `task.read`, `history.read`) are always answered afresh.
 
 ### Operations
 
-| Operation          | Parameters                                                              | Result                                                                                                  |
-| ------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `session.open`     | `kind`: `human` or `ai`, `label`                                        | `session`, `key`, `sessionTtlMs`                                                                        |
-| `session.close`    | —                                                                       | —                                                                                                       |
-| `state.read`       | —                                                                       | The state of a snapshot                                                                                 |
-| `document.open`    | `path`                                                                  | `document`: `id`, `path`, `revision`, `source`, `deleted` and the engine's `model`                      |
-| `document.read`    | `document`                                                              | The same, after checking the disk                                                                       |
-| `document.preview` | `document`, `revision`?                                                 | The [working content](#working-content) as the development server should run it                         |
-| `document.save`    | `document`, `token`, `baseRevision`, `source`                           | `document`, `revision`, `changed`, `entry`. Replaces the whole text. Human sessions only.               |
-| `lease.acquire`    | `documents`, `ttlMs`?                                                   | `leases`, for all documents or none                                                                     |
-| `lease.renew`      | `leases`: `[{document, token}]`, `ttlMs`?                               | `leases`                                                                                                |
-| `lease.release`    | `leases`                                                                | —                                                                                                       |
-| `lease.delegate`   | `leases`, `to` (AI session ID), `ttlMs`?, `settle`?                     | `leases` with the new owner                                                                             |
-| `lease.reclaim`    | `documents`                                                             | `leases` that returned                                                                                  |
-| `task.begin`       | `summary`, `actor`?, `targets`, `operations`, `leases`, `settle`?       | `task`                                                                                                  |
-| `task.apply`       | `task`, `edit`                                                          | `task`, `files` that were edited, with the draft's `revision`, `source`, `model` and `nodes`            |
-| `task.batch`       | `task`, `edits` (1 to 200), `fromBase`?                                 | The same                                                                                                |
-| `task.preview`     | `task`                                                                  | `task`, all `files` with `baseRevision`, `baseSource`, `revision`, `source` and `model`, and `commands` |
-| `task.commit`      | `task`, `step`                                                          | `task`, `entry` (history entry ID, or null if nothing changed), `documents` with their revisions        |
-| `task.rollback`    | `task`                                                                  | `task`                                                                                                  |
-| `task.expand`      | `task`, `targets`?, `operations`?, `reason`                             | `task` with the open `expansion`                                                                        |
-| `task.resolve`     | `task`, `expansion`, `approve`                                          | `task`                                                                                                  |
-| `task.attach`      | `task`, `leases`                                                        | `task`                                                                                                  |
-| `preview.report`   | `document`, `revision`, `stage`: `transform` or `render`, `diagnostics` | —                                                                                                       |
-| `history.undo`     | `leases`, `document`?, `entry`?                                         | `entry`, `documents` with their revisions                                                               |
-| `history.redo`     | The same                                                                | The same                                                                                                |
-| `history.read`     | `entry`                                                                 | `entry` with `commands` and `files`: `document`, `path`, `before`, `after`                              |
+| Operation                | Parameters                                                                                         | Result                                                                                                                     |
+| ------------------------ | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `session.open`           | `kind`: `human` or `ai`, `label`                                                                   | `session`, `key`, `sessionTtlMs`                                                                                           |
+| `session.close`          | —                                                                                                  | —                                                                                                                          |
+| `state.read`             | —                                                                                                  | The state of a snapshot                                                                                                    |
+| `document.open`          | `path`                                                                                             | `document`: `id`, `path`, `revision`, `source`, `deleted` and the engine's `model`                                         |
+| `document.read`          | `document`                                                                                         | The same, after checking the disk                                                                                          |
+| `document.preview`       | `document`, `revision`?                                                                            | The [working content](#working-content) as the development server should run it                                            |
+| `document.outline`       | `document`, `task`?                                                                                | `outline`: the declarations and their parts, in the draft of the task or the working content                               |
+| `document.ranges`        | `document`, `task`                                                                                 | `revision` and the `ranges` the task may replace: `id`, `kind`, `symbol`, `node`, `range` and `text`                       |
+| `document.save`          | `document`, `token`, `baseRevision`, `source`                                                      | `document`, `revision`, `changed`, `entry`. Replaces the whole text. Human sessions only.                                  |
+| `lease.acquire`          | `documents`, `ttlMs`?                                                                              | `leases`, for all documents or none                                                                                        |
+| `lease.renew`            | `leases`: `[{document, token}]`, `ttlMs`?                                                          | `leases`                                                                                                                   |
+| `lease.release`          | `leases`                                                                                           | —                                                                                                                          |
+| `lease.delegate`         | `leases`, `to` (AI session ID), `ttlMs`?, `settle`?                                                | `leases` with the new owner                                                                                                |
+| `lease.reclaim`          | `documents`                                                                                        | `leases` that returned                                                                                                     |
+| `task.begin`             | `summary`, `actor`?, `targets`, `operations`?, `code`?, `imports`?, `review`?, `leases`, `settle`? | `task`                                                                                                                     |
+| `task.read`              | `task`                                                                                             | What `task.preview` returns, without changing the state                                                                    |
+| `task.apply`             | `task`, `edit`                                                                                     | `task`, `applied`, and the `files` that were edited, with the draft's `revision`, `source`, `model`, `nodes` and `summary` |
+| `task.batch`             | `task`, `edits` (1 to 200), `fromBase`?, `dryRun`?                                                 | The same                                                                                                                   |
+| `task.preview`           | `task`                                                                                             | `task`, all `files` with `path`, `baseRevision`, `baseSource`, `revision`, `source`, `model` and `summary`, and `commands` |
+| `task.submit`            | `task`, `step`, `note`?                                                                            | `task`, which now waits for its approver                                                                                   |
+| `task.execution.resolve` | `task`, `step`, `approve`                                                                          | `task`. The approver lets the code of this step run, or refuses.                                                           |
+| `task.commit`            | `task`, `step`                                                                                     | `task`, `entry` (history entry ID, or null if nothing changed), `documents` with their revisions                           |
+| `task.rollback`          | `task`                                                                                             | `task`                                                                                                                     |
+| `task.expand`            | `task`, `targets`?, `operations`?, `code`?, `imports`?, `reason`                                   | `task` with the open `expansion`                                                                                           |
+| `task.resolve`           | `task`, `expansion`, `approve`, `leases`?                                                          | `task`                                                                                                                     |
+| `task.attach`            | `task`, `leases`                                                                                   | `task`                                                                                                                     |
+| `preview.report`         | `document`, `revision`, `stage`: `transform` or `render`, `diagnostics`                            | —                                                                                                                          |
+| `selection.publish`      | `selection`: null or `document`, `revision`, `node`?                                               | `selection` with `path`, `name`, `component`, `line` and `range`. Human sessions only.                                     |
+| `history.undo`           | `leases`, `document`?, `entry`?                                                                    | `entry`, `documents` with their revisions                                                                                  |
+| `history.redo`           | The same                                                                                           | The same                                                                                                                   |
+| `history.read`           | `entry`                                                                                            | `entry` with `commands` and `files`: `document`, `path`, `before`, `after`, `changes`                                      |
 
 A session stays alive while it has an event stream, and otherwise for 5 minutes after its last request.
 
@@ -122,7 +128,7 @@ A session stays alive while it has an event stream, and otherwise for 5 minutes 
 The first message on a stream is a snapshot. Every later message is an event.
 
 ```json
-{ "type": "snapshot", "epoch": "…", "seq": 41, "state": { "sessions": [], "documents": [], "leases": [], "tasks": [], "history": {}, "diagnostics": [], "recovery": null } }
+{ "type": "snapshot", "epoch": "…", "seq": 41, "state": { "sessions": [], "documents": [], "leases": [], "tasks": [], "history": {}, "diagnostics": [], "selections": [], "policy": { "execution": "ask" }, "recovery": null } }
 { "type": "event", "epoch": "…", "seq": 42, "event": "document.changed", "data": {} }
 ```
 
@@ -142,7 +148,8 @@ The first message on a stream is a snapshot. Every later message is an event.
 | `lease.changed`     | `document` (ID), `lease` or null, `reason`: `acquired`, `delegated`, `released`, `reclaimed`, `expired`, `session_closed`, `external_change` or `deleted`                               |
 | `document.deleted`  | `document` (ID)                                                                                                                                                                         |
 | `task.changed`      | `task`. It began, changed state or scope, or has an open or answered expansion.                                                                                                         |
-| `task.draft`        | `task` (ID), `step`, `drafts`: the changed files with `document`, `revision` and `source`                                                                                               |
+| `task.draft`        | `task` (ID), `step`, `state`, `execution`, `changes`, `drafts`: the changed files with `document`, `baseRevision`, `revision`, `source` and `preview`. Also sent when code may run.     |
+| `selection.changed` | `session`, `selection` or null. A closed session loses its selection without an event.                                                                                                  |
 | `preview.reported`  | `document`, `revision`, `session`, `stage`, `diagnostics`. Empty `diagnostics` withdraw an earlier report.                                                                              |
 | `history.changed`   | `history`: `entries`, `undo`, `redo`                                                                                                                                                    |
 | `recovery.finished` | `files`: `path`, `result`. An interrupted write was put right.                                                                                                                          |
@@ -173,32 +180,55 @@ A task records what was asked, who works on it, and what it may change. It is al
   "targets": [{ "document": "d-…", "components": ["ProfileCard"] }],
   "attached": ["d-…"],
   "operations": ["set", "unset", "insert", "move"],
+  "code": ["jsx", "logic"],
+  "imports": ["react", "@lesomnus/nox"],
+  "review": true,
   "state": "editing",
   "reason": null,
+  "note": "",
   "step": 0,
+  "execution": "not_needed",
+  "changes": [],
   "expansion": null,
   "decisions": {}
 }
 ```
 
-**Begin.** Only a human session begins a task. It names the scope and passes the current lease of every target. Without `actor` it works on the task itself. With an AI session as `actor`, the leases move to that session in the same step, and the caller stays the `approver`. `operations` lists the allowed command types: `set`, `unset`, `insert`, `move`, `reparent`, `wrap`, `duplicate` and `remove`. `components` limits a target to named top-level components; `null` or omitted means the whole file. A document can be in one open task at a time (`document_busy`).
+**Begin.** Only a human session begins a task. It names the scope and passes the current lease of every target. Without `actor` it works on the task itself. With an AI session as `actor`, the leases move to that session in the same step, and the caller stays the `approver`. A document can be in one open task at a time (`document_busy`).
+
+**Scope.** A task without permission for a change cannot make it, whichever command it uses.
+
+| Field                  | Allows                                                                                                           |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `targets[].components` | These top-level components, with everything inside them                                                          |
+| `targets[].functions`  | These functions, or handlers by their path, such as `ProfileCard.toggleFollow`                                   |
+| `targets[].jsx`        | The JSX of these components and nothing else of them                                                             |
+| `operations`           | Design commands by `type`: `set`, `unset`, `insert`, `move`, `reparent`, `wrap`, `duplicate`, `remove`           |
+| `code`                 | `jsx`: elements, attributes and the expressions in them. `logic`: state, handlers and other code of a component. |
+| `imports`              | Modules whose imports may change, by exact specifier. `*` allows every module.                                   |
+
+A target without `components`, `functions` and `jsx` is the whole file, and a task shows `components: null` for it. The server refuses a command whose type is not allowed. The engine then compares the file before and after each command, so a `replace_body` that also changes the JSX needs the permission for JSX. Importing a Nox component that a design command inserts needs no permission of its own. Design commands do not lend their permission to code: without `code: ["jsx"]`, send them in a batch of their own.
 
 **Settle.** Delegating a document first ends the caller's own open tasks on it. `settle: "commit"`, the default, saves them without a separate preview. `"rollback"` discards them. If the commit fails, nothing is delegated.
 
 **States.**
 
-| From                   | Request or cause                               | To            |
-| ---------------------- | ---------------------------------------------- | ------------- |
-| —                      | `task.begin`                                   | `editing`     |
-| `editing`, `previewed` | `task.apply`, `task.batch` that change a draft | `editing`     |
-| `editing`              | `task.preview` by the actor                    | `previewed`   |
-| `previewed`            | `task.commit` with the current `step`          | `committed`   |
-| `editing`, `previewed` | `task.rollback` by the actor or the approver   | `rolled_back` |
-| `editing`, `previewed` | A lease ends or a file changes outside         | `cancelled`   |
+| From                                | Request or cause                                                   | To            |
+| ----------------------------------- | ------------------------------------------------------------------ | ------------- |
+| —                                   | `task.begin`                                                       | `editing`     |
+| `editing`, `previewed`, `submitted` | `task.apply`, `task.batch` that change a draft                     | `editing`     |
+| `editing`                           | `task.preview` by the actor                                        | `previewed`   |
+| `editing`, `previewed`              | `task.submit` by the actor with the current `step`                 | `submitted`   |
+| `previewed`                         | `task.commit` by the actor with the current `step`                 | `committed`   |
+| `submitted`                         | `task.commit` by the approver or the actor with the current `step` | `committed`   |
+| Any of the three                    | `task.rollback` by the actor or the approver                       | `rolled_back` |
+| Any of the three                    | A lease ends or a file changes outside                             | `cancelled`   |
 
 The last three states are final; later requests fail with `task_closed`, whose `details` have the `state` and `reason`. The reason of a cancelled task is the lease reason: `external_change`, `deleted`, `expired`, `released`, `reclaimed` or `session_closed`.
 
-**Edits.** An edit is a catalog `Command` with the document it is for:
+**Review.** With `review: true` only the approver commits. The AI session ends its work with `task.submit`, and its `note` tells the approver what it did. A submitted task waits: its leases do not expire, and they stay with it if the AI session ends. If the approver's session ends there is nobody to wait for, and the task is cancelled. The approver commits, rolls back, or reclaims the files; the AI session can also go on editing, which takes the task back and restarts the time of its leases. Submitting withdraws an open `expansion`. A task without `review` can be submitted as well.
+
+**Edits.** An edit is a design command of the catalog or a code command, with the document it is for. A batch may mix both. [CODE_API.md](crates/engine/CODE_API.md) lists the code commands.
 
 ```json
 {
@@ -215,25 +245,52 @@ The other types are listed in `tooling/catalog/index.ts`. A `batch` holds `comma
 
 `revision` is the revision of the **draft** when the client prepared the request, which the node IDs refer to. All edits of a batch use the revision and IDs from before the batch. The engine follows nodes that move within it, and refuses if it cannot. A batch may span several files. The server checks each edit against the operations, targets, lease and revision, computes all of them, and only then replaces the drafts. A failure names the edit in `details.index` and leaves nothing behind. Each change adds 1 to `step`.
 
+`files[].summary` tells what the batch changed: `symbolsChanged`, `importsAdded`, `importsRemoved`, `jsxNodesChanged` and `bytesChanged`. `task.changes` sums up the whole task in the same form, one item per changed document. History entries keep it as `documents[].changes`, or null if a version could not be read. `dryRun: true` checks a batch and returns what it would do, with `applied: false`. Nothing changes.
+
 `files[].nodes` lists what every node of the source before the batch is called afterwards: `{ "from": "n2", "to": "n1" }`, or `"to": null` if it is gone. Nodes that are not listed were inserted. A client uses it to keep a selection.
 
 **Dragging and scrubbing.** With `fromBase: true` the edits start again from the content the task began with, and replace what the task did to their documents so far. Their `revision` and node IDs are those of that content, so a client can send the current position of a drag without knowing the drafts in between. The history entry then lists only the last commands.
 
-**Refusals.** `edit_rejected` has the engine's reason in `details.reason`: `syntax`, `unknown_node`, `stale_node`, `unknown_property`, `locked_property`, `required_property`, `invalid_value`, `invalid_index`, `not_container`, `not_child`, `shared_node`, `own_descendant`, `different_scope`, `unavailable_component`, `name_conflict`, `missing_import` or `not_siblings`.
+**Refusals.** `out_of_scope`, `operation_denied` and `import_denied` mean that the task may not do this. `edit_rejected` means that the edit is wrong, with the engine's reason in `details.reason`. The design reasons are `syntax`, `unknown_node`, `stale_node`, `unknown_property`, `locked_property`, `required_property`, `invalid_value`, `invalid_index`, `not_container`, `not_child`, `shared_node`, `own_descendant`, `different_scope`, `unavailable_component`, `name_conflict`, `missing_import` and `not_siblings`. Code has reasons such as `invalid_snippet`, `stale_range` or `unknown_symbol`. CODE_API.md explains them all.
 
 **Commit.** The commit names the `step` that was previewed, so nothing is saved that was not shown. Any session may call `task.preview` to look at a draft; only the actor's call changes the state. When a task of an AI session ends for any reason, its leases return as described above.
 
 **Retrying.** A rejected edit or a failed write (`io_error`) leaves the task as it was. Send a new request to try again. After `task_closed`, read the documents and begin a new task. The server never merges a draft into newer content and never puts an older snapshot back over an external save.
 
-**Widening the scope.** The actor asks with `task.expand` and a reason; one request can be open at a time. The approver answers with `task.resolve`. A denial changes nothing. After an approval the actor still has to hold the lease of a new file and add it with `task.attach`. If the file is free, the actor acquires it. If the approver holds it, `lease.delegate` hands it over without a gap. Until then, edits to the file fail with `lease_required`. AI sessions can acquire only the documents their open tasks include.
+**Widening the scope.** The actor asks with `task.expand` and a reason; one request can be open at a time. The approver answers with `task.resolve`. A denial changes nothing. After an approval the actor still has to hold the lease of a new file and add it with `task.attach`. If the file is free, the actor acquires it. If the approver holds it, passing `leases` to `task.resolve` hands it over and attaches it in the same step. Until then, edits to the file fail with `lease_required`. AI sessions can acquire only the documents their open tasks include.
 
 An AI session has to renew its leases while it works. Letting them expire cancels the task.
 
+## Running code
+
+Permission to write code is not permission to run it. The preview is the real app in the person's own browser, so code in a draft would run with everything that page can do.
+
+The server tracks this for the drafts of AI sessions. `task.execution` is
+
+- `not_needed` while the drafts contain only design edits. Those write values that the catalog allows, never code.
+- `pending` as soon as a code command changed a draft. The [working content](#working-content) stays at the last version that was allowed to run, so neither Vite nor a browser gets the new one. `drafts[].preview` is that version, and `document.preview` names the one kept back in `withheld`.
+- `approved` after the approver answered `task.execution.resolve` with `approve: true`, or at once with the policy `trusted-session`.
+- `denied` after the opposite answer.
+
+An answer is for the `step` it names. Later design edits keep it. Another code command asks again, and until then the version that was approved stays on the screen.
+
+**Commit.** The development server runs what is on disk, so saving is running. The approver's `task.commit` of a submitted step counts as the permission. The AI session's own commit fails with `execution_pending` or `review_required`, and it submits the task instead. Nobody can commit while the answer is `denied`; the approver can still change it to approved.
+
+| `--execution-policy` | A draft with code of an AI session runs                                             |
+| -------------------- | ----------------------------------------------------------------------------------- |
+| `ask`                | After the approver allowed this version                                             |
+| `trusted-session`    | At once, in every task a person delegated. The person started the server like this. |
+| `never`              | Not before the approver committed it. `task.execution.resolve` cannot approve.      |
+
+So nothing an AI session wrote runs in the page before a person said yes, unless they chose the trusted mode for this run. Neither an AI session nor its token can answer or change the policy.
+
+**This is not a sandbox.** The checks of the engine compare syntax trees. They tell which symbols, elements and imports a change touches, and not what the code does: a permitted handler can call `fetch`, read `sessionStorage` or loop forever. Approved code runs with the full rights of the Studio page, including the session of the person who approved it. Read the code before you approve it.
+
 ## Working content
 
-The working content of a document is the draft of the open task on it, or else the content on disk. A document is in one open task at most, so there is one working content for everybody.
+The working content of a document is the draft of the open task on it, or else the content on disk. If the draft may not [run](#running-code) yet, it is the last version that may. A document is in one open task at most, so there is one working content for everybody.
 
-`document.preview` returns `document`, `path`, `revision`, `savedRevision` (on disk), `task` and `step` (null without a draft), `source`, `model`, `diagnostics` and `code`. `code` is the source with a `data-nox-node` attribute on every editable component and the model exported as `__nox`. The development server runs it; nobody writes it to disk. `diagnostics` are the syntax errors, as `{ "message": "…", "line": 3, "column": 7 }`. Line and column start at 1, and columns count UTF-16 units. With `revision` the request fails with `revision_conflict` if the working content is another one.
+`document.preview` returns `document`, `path`, `revision`, `savedRevision` (on disk), `task` and `step` (null without a draft), `withheld` (null, or the `revision` that may not run and its `execution`), `source`, `model`, `diagnostics` and `code`. `code` is the source with a `data-nox-node` attribute on every editable component and the model exported as `__nox`. The development server runs it; nobody writes it to disk. `diagnostics` are the syntax errors, as `{ "message": "…", "line": 3, "column": 7 }`. Line and column start at 1, and columns count UTF-16 units. With `revision` the request fails with `revision_conflict` if the working content is another one.
 
 Whoever runs the working content tells what went wrong with `preview.report`: the development server for the stage `transform`, a browser for `render`. Everyone gets `preview.reported`, including an AI session that made the edit. A report belongs to a revision. When the working content changes it no longer appears in `state.diagnostics`, and a report about an older revision fails with `revision_conflict`. The session withdraws its report with empty `diagnostics`, which also happens when it ends.
 
@@ -241,7 +298,7 @@ Whoever runs the working content tells what went wrong with `preview.report`: th
 
 The server keeps one history for the workspace. A committed task is one entry with all its files, whether it was a drag or an AI prompt over several files. A `document.save` is an entry as well. Rolled back and cancelled tasks, and commits that change nothing, are not recorded.
 
-An entry has `id` (`h-1`), `summary`, `task`, `actor`, `at` (Unix milliseconds), `undone` and `documents`. `state.history` and `history.changed` list all `entries`, oldest first, and name the next one to `undo` and to `redo`.
+An entry has `id` (`h-1`), `summary`, `task`, `actor`, `by` (`kind` and `label` of that session), `at` (Unix milliseconds), `undone` and `documents`. `state.history` and `history.changed` list all `entries`, oldest first, and name the next one to `undo` and to `redo`.
 
 - **Choosing an entry.** Without parameters, undo takes the latest entry that is not undone, and redo the one undone last. `document` limits the choice to entries that changed that document, which suits a view of one screen. `entry` names one.
 - **Permission.** Only human sessions undo and redo. They pass the current lease of every document of the entry; `lease_required` lists them in `details.documents`. A document in an open task cannot be changed (`document_busy`).
@@ -271,46 +328,51 @@ Only one server can run per workspace. A second one exits with an error, because
 
 **Deletion.** A file that disappears makes requests fail with `document_missing`. If it is still gone after 300 ms, `document.deleted` follows. If it returns later, `document.changed` announces it with the same document ID.
 
-**Limits.** App locks do not bind programs that write files directly, such as an IDE or a shell. The server detects their saves; it cannot prevent them. Between the last comparison and the rename there is a gap of microseconds in which such a save would be lost. File systems offer no portable way to close it.
+**Limits.** App locks do not bind programs that write files directly, such as an IDE or a shell. That includes an AI agent with its own file or shell tools: scopes, reviews and the permission to run code hold only for what goes through this server. The server detects their saves; it cannot prevent them. Between the last comparison and the rename there is a gap of microseconds in which such a save would be lost. File systems offer no portable way to close it.
 
 ## Error codes
 
-| Code                     | Status | Meaning                                                                     |
-| ------------------------ | ------ | --------------------------------------------------------------------------- |
-| `unauthorized`           | 401    | The run token is missing or wrong                                           |
-| `session_invalid`        | 401    | The session key is unknown or expired. Open a new session.                  |
-| `forbidden_host`         | 403    | `Host` is not in the allowlist                                              |
-| `forbidden_origin`       | 403    | `Origin` is not in the allowlist                                            |
-| `forbidden`              | 403    | This session may not do this                                                |
-| `path_outside_workspace` | 403    | The path leads outside the root                                             |
-| `invalid_request`        | 400    | Malformed JSON, unknown operation or field, or invalid value                |
-| `unsupported_file`       | 400    | Not an editable TSX file                                                    |
-| `hard_linked`            | 400    | The file has more than one hard link                                        |
-| `payload_too_large`      | 413    | The request exceeds 5 MiB or the source exceeds 2 MiB                       |
-| `document_not_found`     | 404    | The document ID was not opened in this epoch                                |
-| `document_missing`       | 404    | The file does not exist                                                     |
-| `request_id_reused`      | 409    | The request ID belongs to a different request                               |
-| `revision_conflict`      | 409    | The content changed. `details` has the document and its current `revision`. |
-| `lease_required`         | 409    | Nobody holds the lease of this document                                     |
-| `lease_held`             | 409    | Another session holds it. `details` names the owner, or `conflicts`.        |
-| `lease_stale`            | 409    | This session holds it under a newer token                                   |
-| `delegation_invalid`     | 409    | Not a human session, not an AI target, or nothing delegated by this session |
-| `document_busy`          | 409    | An open task is changing this document                                      |
-| `task_not_found`         | 404    | No such task, or it ended long ago                                          |
-| `task_closed`            | 409    | The task has ended. `details` has its `state` and `reason`.                 |
-| `not_previewed`          | 409    | The current step was not previewed. `details` has the `step`.               |
-| `out_of_scope`           | 403    | The task does not include this document or component                        |
-| `operation_denied`       | 403    | The task does not allow this operation                                      |
-| `expansion_pending`      | 409    | An earlier scope request is still open                                      |
-| `expansion_not_found`    | 404    | The scope request was answered already or never existed                     |
-| `history_empty`          | 409    | There is nothing to undo or redo                                            |
-| `history_not_found`      | 404    | The entry is no longer kept                                                 |
-| `history_blocked`        | 409    | Another entry with the same file comes first. `details.blockedBy` names it. |
-| `recovery_pending`       | 503    | An interrupted write could not be undone yet                                |
-| `edit_rejected`          | 422    | The engine refused the command                                              |
-| `engine_failed`          | 500    | The engine crashed on this document                                         |
-| `io_error`               | 500    | Reading or writing failed                                                   |
-| `internal`               | 500    | A server bug                                                                |
+| Code                     | Status | Meaning                                                                                  |
+| ------------------------ | ------ | ---------------------------------------------------------------------------------------- |
+| `unauthorized`           | 401    | The run token is missing or wrong                                                        |
+| `session_invalid`        | 401    | The session key is unknown or expired. Open a new session.                               |
+| `forbidden_host`         | 403    | `Host` is not in the allowlist                                                           |
+| `forbidden_origin`       | 403    | `Origin` is not in the allowlist                                                         |
+| `forbidden`              | 403    | This session may not do this                                                             |
+| `path_outside_workspace` | 403    | The path leads outside the root                                                          |
+| `invalid_request`        | 400    | Malformed JSON, unknown operation or field, or invalid value                             |
+| `unsupported_file`       | 400    | Not an editable TSX file                                                                 |
+| `hard_linked`            | 400    | The file has more than one hard link                                                     |
+| `payload_too_large`      | 413    | The request exceeds 5 MiB or the source exceeds 2 MiB                                    |
+| `document_not_found`     | 404    | The document ID was not opened in this epoch                                             |
+| `document_missing`       | 404    | The file does not exist                                                                  |
+| `request_id_reused`      | 409    | The request ID belongs to a different request                                            |
+| `revision_conflict`      | 409    | The content changed. `details` has the document and its current `revision`.              |
+| `lease_required`         | 409    | Nobody holds the lease of this document                                                  |
+| `lease_held`             | 409    | Another session holds it. `details` names the owner, or `conflicts`.                     |
+| `lease_stale`            | 409    | This session holds it under a newer token                                                |
+| `delegation_invalid`     | 409    | Not a human session, not an AI target, or nothing delegated by this session              |
+| `document_busy`          | 409    | An open task is changing this document                                                   |
+| `task_not_found`         | 404    | No such task, or it ended long ago                                                       |
+| `task_closed`            | 409    | The task has ended. `details` has its `state` and `reason`.                              |
+| `not_previewed`          | 409    | The current step was not previewed or submitted. `details` has the `step`.               |
+| `out_of_scope`           | 403    | The task does not include this document or component                                     |
+| `operation_denied`       | 403    | The task does not allow this operation                                                   |
+| `import_denied`          | 403    | The task may not change what is loaded from this module                                  |
+| `execution_denied`       | 403    | The approver or the policy refuses to run this code                                      |
+| `execution_pending`      | 409    | Saving would run code the approver has not allowed yet. Submit the task.                 |
+| `execution_not_pending`  | 409    | This step does not wait for permission to run. `details` has the `step` and `execution`. |
+| `review_required`        | 409    | The approver commits this task. Submit it.                                               |
+| `expansion_pending`      | 409    | An earlier scope request is still open                                                   |
+| `expansion_not_found`    | 404    | The scope request was answered already or never existed                                  |
+| `history_empty`          | 409    | There is nothing to undo or redo                                                         |
+| `history_not_found`      | 404    | The entry is no longer kept                                                              |
+| `history_blocked`        | 409    | Another entry with the same file comes first. `details.blockedBy` names it.              |
+| `recovery_pending`       | 503    | An interrupted write could not be undone yet                                             |
+| `edit_rejected`          | 422    | The engine refused the command                                                           |
+| `engine_failed`          | 500    | The engine crashed on this document                                                      |
+| `io_error`               | 500    | Reading or writing failed                                                                |
+| `internal`               | 500    | A server bug                                                                             |
 
 ## Connecting Studio through Vite
 

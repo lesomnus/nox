@@ -1,5 +1,6 @@
 //! End-to-end tests over the real HTTP and WebSocket surface.
 
+mod code;
 mod documents;
 mod history;
 mod leases;

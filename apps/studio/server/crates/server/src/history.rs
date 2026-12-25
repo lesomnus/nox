@@ -10,6 +10,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde_json::{Value, json};
 
 use crate::documents::Change;
+use crate::engine_api::{ChangeSummary, guarded};
 use crate::error::{Code, Failure, Outcome};
 use crate::protocol::{HistoryRead, HistoryStep, SessionKind};
 use crate::studio::{Actor, Core};
@@ -20,13 +21,15 @@ pub struct FileChange {
     pub path: String,
     pub before: String,
     pub after: String,
+    /// What changed by symbol, unless one of the versions cannot be read.
+    pub changes: Option<ChangeSummary>,
 }
 
 pub struct Entry {
     id: u64,
     summary: String,
     task: Option<String>,
-    actor: String,
+    actor: Actor,
     at: u64,
     commands: Vec<Value>,
     files: Vec<FileChange>,
@@ -38,7 +41,7 @@ impl Entry {
     pub fn new(
         summary: String,
         task: Option<String>,
-        actor: String,
+        actor: Actor,
         commands: Vec<Value>,
         files: Vec<FileChange>,
     ) -> Self {
@@ -81,12 +84,15 @@ impl Entry {
             "id": self.name(),
             "summary": self.summary,
             "task": self.task,
-            "actor": self.actor,
+            "actor": self.actor.id,
+            // The session itself may be gone by now.
+            "by": { "kind": self.actor.kind, "label": self.actor.label },
             "at": self.at,
             "undone": self.undone.is_some(),
             "documents": self.files.iter().map(|f| json!({
                 "document": f.document,
                 "path": f.path,
+                "changes": f.changes,
             })).collect::<Vec<_>>(),
         })
     }
@@ -201,9 +207,14 @@ impl History {
 
 impl Core {
     /// Records changes that were just written. Returns the ID of the entry, if there is one.
-    pub(crate) fn remember(&mut self, entry: Entry) -> Option<String> {
+    pub(crate) fn remember(&mut self, mut entry: Entry) -> Option<String> {
         if entry.files.is_empty() {
             return None;
+        }
+        for file in &mut entry.files {
+            // An entry without a summary is better than a save that fails after it was written.
+            let summary = || self.engine.summarize(&file.before, &file.after, &file.path);
+            file.changes = guarded(summary).ok().flatten();
         }
         let (entries, bytes) = (self.settings.history_entries, self.settings.history_bytes);
         self.history.record(entry, entries, bytes);

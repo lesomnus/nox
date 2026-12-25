@@ -2,7 +2,7 @@ import type { Layer, Model } from "../../../../tooling/catalog";
 import type { ClientMessage, StudioClient } from "./client";
 import { Links } from "./links";
 import {
-  operations,
+  OPERATIONS,
   StudioError,
   type Diagnostic,
   type DraftFile,
@@ -507,7 +507,7 @@ export class EditSession {
           const begun = await client.call("task.begin", {
             summary: gesture.summary ?? summarize(next),
             targets: [{ document }],
-            operations,
+            operations: OPERATIONS,
             leases,
           });
           await client.reached(begun.seq);

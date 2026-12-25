@@ -1,0 +1,14 @@
+[package]
+name = "nox-studio-mcp"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "MCP adapter that lets AI agents work through the Nox Studio edit server"
+
+[dependencies]
+getrandom = "0.4.4"
+hex = "0.4.3"
+reqwest = { version = "0.13.5", default-features = false, features = ["json"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+sha2 = "0.11.3"
+tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "io-std", "io-util", "sync", "time"] }
