@@ -245,12 +245,14 @@ function spacingElsewhere(id: string, name: "gap" | "padding") {
  * Drag a gap or a padding region. It snaps to the spacing tokens and to spacing elsewhere on the
  * screen. A token stays a token, and Shift turns pixels into one.
  */
-export function startSpacing(
+export const startSpacing = (
   press: Press,
   layer: Layer,
-  region: { gap: Axis } | { padding: Side },
+  region: Region,
   click: () => void,
-) {
+) => onceBack(press, layer, (layer) => space(press, layer, region, click));
+type Region = { gap: Axis } | { padding: Side };
+function space(press: Press, layer: Layer, region: Region, click: () => void) {
   const name =
     "gap" in region ? "gap" : paddingOf(withPending(layer), region.padding);
   const part = "gap" in region ? "gap" : region.padding;
@@ -534,7 +536,9 @@ const stays = (id: string): NodeCommand[] => [{ type: "move", id, to: id }];
  * Drag the selected layers to another place in the running app, or offset a LayerItem. With Alt
  * copies are dragged. Nothing is written before the release.
  */
-export function startMove(press: Press, layer: Layer) {
+export const startMove = (press: Press, layer: Layer) =>
+  onceBack(press, layer, (layer) => move(press, layer));
+function move(press: Press, layer: Layer) {
   const { view, model, instance, selection } = getState();
   const { layers, revision } = model;
   const ids = selection.includes(layer.id)

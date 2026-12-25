@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { board } from "./board";
 import { expect, test } from "./studio";
 
@@ -14,6 +15,97 @@ export default () => (
   </Stack>
 );
 `;
+
+/** Cancels a drag and starts another one before the canvas can show that the first is over. */
+const cancelAndDrag = (
+  page: Page,
+  from: { x: number; y: number },
+  by: { x: number; y: number },
+) =>
+  page.evaluate(
+    ([from, by]) => {
+      const send = (target: Element, type: string, x: number, y: number) =>
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            clientX: x,
+            clientY: y,
+            ctrlKey: type === "pointermove",
+            bubbles: true,
+          }),
+        );
+      const target = document.elementFromPoint(from.x, from.y)!;
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      send(target, "pointerdown", from.x, from.y);
+      send(document.body, "pointermove", from.x + by.x, from.y + by.y);
+    },
+    [from, by],
+  );
+
+test.describe("after a cancelled drag", () => {
+  test.describe("an offset", () => {
+    test.use({ source });
+    test("starts from the restored one", async ({ studio, page }) => {
+      await page.keyboard.press("Control+0");
+      await studio.selectLayer(4);
+      const item = studio.node(4);
+      const place = await studio.center(item);
+      // Ctrl before the press would take the element inside.
+      await studio.dragBy(item, 10, 10);
+      await page.keyboard.down("Control");
+      await page.mouse.move(place.x + 60, place.y + 20);
+      await expect(studio.field("x")).toHaveValue("70");
+      await page.keyboard.up("Control");
+      await cancelAndDrag(
+        page,
+        { x: place.x + 60, y: place.y + 20 },
+        { x: 25, y: 5 },
+      );
+      await expect(studio.field("x")).toHaveValue("35");
+      await page.mouse.up();
+      await studio.saved(source.replace("x={10} y={10}", "x={35} y={15}"));
+    });
+  });
+  test.describe("spacing and places", () => {
+    test.use({ source: board() });
+    test("spacing starts from the restored one", async ({ studio, page }) => {
+      await page.keyboard.press("Control+0");
+      await studio.selectLayer(0);
+      const gap = studio.button("Gap 1");
+      const { x, y } = await studio.center(gap);
+      await page.keyboard.down("Control");
+      await studio.dragBy(gap, 0, 40);
+      await expect(studio.field("gap")).toHaveValue("60");
+      // By then the app has run a version with it, which the layers are from.
+      await page.waitForTimeout(1000);
+      await page.keyboard.up("Control");
+      await cancelAndDrag(page, { x, y }, { x: 0, y: 10 });
+      await expect(studio.field("gap")).toHaveValue("30");
+      await page.mouse.up();
+      await studio.saved(board().replace("gap={20}", "gap={30}"));
+    });
+    test("a layer goes to a place among the restored ones", async ({
+      studio,
+      page,
+    }) => {
+      await page.keyboard.press("Control+0");
+      await studio.selectLayer(2);
+      const first = await studio.center(studio.node(2));
+      const last = await studio.box(studio.node(4));
+      const bottom = last.y + last.height - 2;
+      await studio.dragBy(studio.node(2), 0, bottom - first.y);
+      await expect(studio.node(1)).toHaveText("BetaGammaAlpha");
+      // Beta is where Alpha was, until the first drag is taken back.
+      await cancelAndDrag(
+        page,
+        { x: first.x, y: first.y },
+        { x: 0, y: bottom - first.y },
+      );
+      await expect(studio.node(1)).toHaveText("AlphaGammaBeta");
+      await page.mouse.up();
+      await expect.poll(studio.read).toMatch(/Alpha[^]*Gamma[^]*Beta[^]*Delta/);
+    });
+  });
+});
 
 test.describe("sizes and offsets", () => {
   test.use({ source });
