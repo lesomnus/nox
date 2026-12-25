@@ -41,7 +41,7 @@ const hex = ({
 export function ColorField({ layer, field }: FieldProps) {
   const { name, value } = field;
   const [open, setOpen] = useState(false);
-  const { draft, start, scrub, cancel, save } = useDraft(layer, name);
+  const { draft, typing, start, scrub, cancel, save } = useDraft(layer, name);
   const cancelled = useRef(false);
   const { explain, reason } = useReason();
   const id = useId();
@@ -87,7 +87,7 @@ export function ColorField({ layer, field }: FieldProps) {
             placeholder={
               isMixed(field) ? "Mixed" : name === "color" ? "Inherit" : "None"
             }
-            data-idle={draft === undefined}
+            data-idle={!typing}
             aria-invalid={
               (!!draft?.trim() && !allowed(draft.trim())) || undefined
             }

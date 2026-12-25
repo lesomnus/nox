@@ -58,4 +58,22 @@ test.describe("undo", () => {
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(studio.button("Undo")).toBeDisabled();
   });
+
+  test("reaches a value that was scrubbed and is being saved", async ({
+    studio,
+    page,
+  }) => {
+    await studio.selectLayer(1);
+    await page.route("**/__nox/server/v1/rpc", async (route) => {
+      await new Promise((done) => setTimeout(done, 300));
+      await route.continue();
+    });
+    await studio.dragBy(page.getByText("Gap", { exact: true }), 9, 0);
+    await page.mouse.up();
+    // The click at the end moved the focus to the field.
+    await expect(studio.field("gap")).toBeFocused();
+    await page.keyboard.press("Control+z");
+    await expect(studio.button("Redo")).toBeEnabled({ timeout: 15_000 });
+    await studio.saved(board());
+  });
 });

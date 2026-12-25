@@ -144,14 +144,19 @@ export function useReason() {
 export function useDraft(layer: Layer, name: string) {
   const revision = useStudio((s) => s.model.revision);
   const [draft, setDraft] = useState<string>();
+  // Otherwise undo is for the file, also while a value is being saved.
+  const [typing, setTyping] = useState(false);
   const base = useRef(revision);
   const edits = useRef(0);
   const saving = useRef(false);
   const drag = useRef<PropsDrag>(undefined);
   return {
     draft,
+    /** Whether the text is being typed, and not just shown until it is saved. */
+    typing,
     /** Show one of many values, such as while scrubbing. `save` or `cancel` ends it. */
     scrub(shown: string, value: Value) {
+      setTyping(false);
       edits.current++;
       setDraft(shown);
       drag.current ??= dragProps(layer.id, `Set ${name}`);
@@ -161,9 +166,11 @@ export function useDraft(layer: Layer, name: string) {
       if (draft === undefined || saving.current) base.current = revision;
       saving.current = false;
       edits.current++;
+      setTyping(true);
       setDraft(next);
     },
     cancel() {
+      setTyping(false);
       edits.current++;
       setDraft(undefined);
       clearPreview();
@@ -173,6 +180,7 @@ export function useDraft(layer: Layer, name: string) {
     async save(value: Value | undefined) {
       if (saving.current) return;
       saving.current = true;
+      setTyping(false);
       const edit = edits.current;
       const scrubbed = drag.current;
       drag.current = undefined;
@@ -186,7 +194,7 @@ export function useDraft(layer: Layer, name: string) {
 }
 
 export function TextField({ layer, field }: FieldProps) {
-  const { draft, start, cancel, save } = useDraft(layer, field.name);
+  const { draft, typing, start, cancel, save } = useDraft(layer, field.name);
   const id = useId();
   const cancelled = useRef(false);
   return (
@@ -203,7 +211,7 @@ export function TextField({ layer, field }: FieldProps) {
               ? ""
               : String(field.default)
         }
-        data-idle={draft === undefined}
+        data-idle={!typing}
         value={draft ?? String(field.value ?? "")}
         onChange={(e) => start(e.target.value)}
         onKeyDown={(e) => {
@@ -304,7 +312,14 @@ export function NumberField({
   const token = isToken(value, tokens);
   const sized = !!field.keywords;
   const keyword = sized && field.keywords!.includes(String(value));
-  const { draft, start, scrub: drag, cancel, save } = useDraft(layer, name);
+  const {
+    draft,
+    typing,
+    start,
+    scrub: drag,
+    cancel,
+    save,
+  } = useDraft(layer, name);
   const { explain, reason } = useReason();
   const input = useRef<HTMLInputElement>(null);
   const cancelled = useRef(false);
@@ -443,7 +458,7 @@ export function NumberField({
         }
         placeholder={placeholder}
         value={shown}
-        data-idle={draft === undefined}
+        data-idle={!typing}
         onChange={(e) => change(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "ArrowUp" || e.key === "ArrowDown") {
