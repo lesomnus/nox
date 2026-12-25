@@ -1,8 +1,17 @@
 import {
+  cloneElement,
   createElement,
+  isValidElement,
+  useId,
   type ComponentPropsWithRef,
   type CSSProperties,
+  type ReactNode,
 } from "react";
+import {
+  LayoutStyle,
+  splitItem,
+  type LayoutItemProps,
+} from "../../primitives/layout-props";
 import layout from "../field-layout/field-layout.module.css";
 import styles from "./form.module.css";
 
@@ -35,16 +44,30 @@ export function Form({
   });
 }
 
-export type FormFieldProps = ComponentPropsWithRef<"div"> & {
-  label: string;
-  /** Associate the label with a native input's id. Custom controls own their label. */
-  htmlFor?: string;
-  fullWidth?: boolean;
-  /** Display the required-field marker next to the label. */
-  required?: boolean;
-  /** The caller compares the draft with its last saved value. */
-  dirty?: boolean;
-};
+/** `width="fill"` lets fields in a row share its space. */
+export type FormFieldProps = ComponentPropsWithRef<"div"> &
+  LayoutItemProps & {
+    label: string;
+    /**
+     * Associate the label with a native input's id. A native control that is the only child needs
+     * none, unless it has a name of its own. Custom controls own their label.
+     */
+    htmlFor?: string;
+    fullWidth?: boolean;
+    /** Display the required-field marker next to the label. */
+    required?: boolean;
+    /** The caller compares the draft with its last saved value. */
+    dirty?: boolean;
+  };
+
+/** The native control that a field is about, if it is alone and has no name yet. */
+function onlyControl(children: ReactNode) {
+  if (!isValidElement<Record<string, unknown>>(children)) return undefined;
+  const { type, props } = children;
+  const native = type === "input" || type === "textarea" || type === "select";
+  const named = props["aria-label"] || props["aria-labelledby"];
+  return native && !named && props.type !== "hidden" ? children : undefined;
+}
 
 export function FormField({
   label,
@@ -53,9 +76,15 @@ export function FormField({
   required = false,
   dirty = false,
   className = "",
+  style,
   children,
   ...props
 }: FormFieldProps) {
+  const ownId = useId();
+  const [item, rest] = splitItem(props);
+  const placed = new LayoutStyle().item(item);
+  const control = htmlFor ? undefined : onlyControl(children);
+  const id = control ? ((control.props.id as string) ?? ownId) : htmlFor;
   const content = required ? (
     <span>
       {label}
@@ -74,13 +103,14 @@ export function FormField({
   );
   return (
     <div
-      {...props}
-      className={`${layout.row} ${styles.field} ${className}`}
+      {...rest}
+      className={placed.className(`${layout.row} ${styles.field} ${className}`)}
+      style={placed.style(style)}
       data-full-width={fullWidth || undefined}
       data-dirty={dirty || undefined}
     >
-      {htmlFor ? (
-        <label className={layout.term} htmlFor={htmlFor}>
+      {id ? (
+        <label className={layout.term} htmlFor={id}>
           {content}
         </label>
       ) : (
@@ -90,7 +120,7 @@ export function FormField({
         data-nox-form-control=""
         className={`${layout.details} ${styles.control}`}
       >
-        {children}
+        {control ? cloneElement(control, { id }) : children}
       </div>
     </div>
   );
