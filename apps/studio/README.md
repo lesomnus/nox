@@ -32,7 +32,12 @@ The screen must default-export a component runnable without props. Import editab
 
 ## Development
 
-The editor is a dev-only Vite app. The server maps JSX source ranges and adds selection attributes to the preview. It validates a revision and a typed command before changing the corresponding source range. No editing metadata is written to the component.
+The editor is a dev-only Vite app. `server` holds the edit server, the only writer of the files. It maps JSX source ranges and validates a revision and a typed command before it changes the corresponding range. [PROTOCOL.md](server/PROTOCOL.md) specifies it. No editing metadata is written to the component.
+
+`vite` holds the Vite plugin. It starts the server and stops it with Vite, forwards the browser's requests to it, and serves the draft of an open task instead of the file, so that others see it before it is saved. `src/client` is the browser's side; its [README](src/client/README.md) explains how a page uses it. `/__nox/edit` is an older endpoint on top of the same server.
+
+- Only one edit server can run per checkout. If another Studio is open, a second one exits and says so. `NOX_STUDIO_STATE_DIR` gives the second one a separate state directory. Use it only if the two do not edit the same files.
+- `NOX_STUDIO_SERVER` names a server that is already built. Cargo is not needed then.
 
 | Directory    | Contents                                                                             |
 | ------------ | ------------------------------------------------------------------------------------ |
@@ -74,3 +79,5 @@ Register before the app renders, for example in `panels/builtin.tsx`. `aside` is
 ### Tests
 
 Run `npm run check`, `npm test`, and `npm run test:studio` (Playwright Chromium). Each browser test edits a temporary copy on its own port and compares the exact file text. Set `NOX_CHROMIUM` for a local Chromium executable.
+
+The tests build the edit server first; `NOX_SKIP_STUDIO_SERVER=1 npm test` leaves out the tests that need it.

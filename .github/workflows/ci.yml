@@ -24,7 +24,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      # The studio job tests the client against the edit server.
       - run: npm test
+        env:
+          NOX_SKIP_STUDIO_SERVER: 1
       - run: npm run build
       - run: npm run test:package
       - run: npm run example:build:source
@@ -58,8 +61,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:studio
-        if: matrix.shard == 1
       - uses: actions/download-artifact@v4
         with:
           name: storybook-static
@@ -69,6 +70,29 @@ jobs:
         if: failure()
         with:
           name: browser-results-${{ matrix.shard }}
+          path: test-results/
+
+  studio:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/studio/server
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build:studio:server
+      - run: npx vitest run apps/studio
+      - run: npm run test:studio
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: studio-results
           path: test-results/
 
   studio-server:

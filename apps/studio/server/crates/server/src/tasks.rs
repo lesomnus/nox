@@ -13,6 +13,7 @@ use crate::engine_api::{DesignCommand, guarded};
 use crate::error::{Code, Failure, Outcome};
 use crate::history::Entry;
 use crate::leases::grants;
+use crate::preview::Working;
 use crate::protocol::{
     Edit, LeaseGrant, Operation, SessionKind, Settle, Target, TaskAttach, TaskBatch, TaskBegin,
     TaskCommit, TaskExpand, TaskPreview, TaskResolve, TaskRollback,
@@ -31,6 +32,17 @@ pub enum State {
     Committed,
     RolledBack,
     Cancelled,
+}
+
+impl Draft {
+    /// The revision and text the next edits are made for.
+    fn start(&self, from_base: bool) -> (&str, &str) {
+        if from_base {
+            (&self.base_revision, &self.base)
+        } else {
+            (&self.revision, &self.source)
+        }
+    }
 }
 
 impl State {
@@ -117,6 +129,19 @@ impl Tasks {
         self.all
             .values()
             .filter(move |t| t.state.active() && t.drafts.contains_key(document))
+    }
+
+    /// The draft of the document, if a task has one.
+    pub fn working(&self, document: &str) -> Option<Working<'_>> {
+        let mut active = self.all.values().filter(|t| t.state.active());
+        active.find_map(|task| {
+            let draft = task.drafts.get(document)?;
+            Some(Working {
+                revision: &draft.revision,
+                source: &draft.source,
+                task: Some((&task.id, task.step)),
+            })
+        })
     }
 
     pub fn views(&self) -> Vec<Value> {
@@ -384,7 +409,7 @@ impl Core {
     }
 
     /// Checks one edit against the scope and the draft it was made for.
-    fn permit(&self, task: &Task, edit: &Edit) -> Outcome<()> {
+    fn permit(&self, task: &Task, edit: &Edit, from_base: bool) -> Outcome<()> {
         let details = json!({ "document": edit.document });
         let operation = operation(&edit.command);
         if !task.operations.contains(&operation) {
@@ -407,15 +432,16 @@ impl Core {
             )
             .with(details));
         };
-        if draft.revision != edit.revision {
+        let (revision, source) = draft.start(from_base);
+        if revision != edit.revision {
             return Err(Failure::new(
                 Code::RevisionConflict,
                 "The edit was made for another version of the draft.",
             )
-            .with(json!({ "document": edit.document, "revision": draft.revision })));
+            .with(json!({ "document": edit.document, "revision": revision })));
         }
         if let Some(allowed) = components {
-            let changed = guarded(|| self.engine.components(&draft.source, &edit.command))?
+            let changed = guarded(|| self.engine.components(source, &edit.command))?
                 .map_err(|e| Failure::new(Code::OutOfScope, e.to_string()))?;
             if changed.is_empty() || !changed.iter().all(|name| allowed.contains(name)) {
                 return Err(Failure::new(
@@ -437,7 +463,8 @@ impl Core {
         let task = self.tasks.get(&params.task)?;
         let mut grouped: BTreeMap<&str, (Vec<usize>, Vec<DesignCommand>)> = BTreeMap::new();
         for (index, edit) in params.edits.iter().enumerate() {
-            self.permit(task, edit).map_err(|f| at(f, index))?;
+            self.permit(task, edit, params.from_base)
+                .map_err(|f| at(f, index))?;
             let (indices, commands) = grouped.entry(&edit.document).or_default();
             indices.push(index);
             commands.push(edit.command.clone());
@@ -447,31 +474,30 @@ impl Core {
             let Some(draft) = task.drafts.get(*document) else {
                 continue;
             };
-            let source = guarded(|| self.engine.apply_batch(&draft.source, commands))?.map_err(
-                |failed| {
+            let (_, start) = draft.start(params.from_base);
+            let batch =
+                guarded(|| self.engine.apply_batch(start, commands))?.map_err(|failed| {
                     let index = indices.get(failed.index).copied().unwrap_or(indices[0]);
-                    at(
-                        Failure::new(Code::EditRejected, failed.error.to_string()),
-                        index,
-                    )
-                },
-            )?;
-            check_size(source.len())?;
+                    let reason = json!({ "document": document, "reason": failed.error.code });
+                    let failure = Failure::new(Code::EditRejected, failed.error.message);
+                    at(failure.with(reason), index)
+                })?;
+            check_size(batch.source.len())?;
             let path = &self.document(document)?.relative;
-            let model = self.model(&source, path)?;
-            results.push(((*document).to_owned(), source, model));
+            let model = self.model(&batch.source, path)?;
+            results.push(((*document).to_owned(), batch, model));
         }
 
         let mut files = Vec::new();
         let mut changed = BTreeSet::new();
         if let Some(task) = self.tasks.get_mut(&params.task) {
-            for (document, source, model) in results {
+            for (document, batch, model) in results {
                 let Some(draft) = task.drafts.get_mut(&document) else {
                     continue;
                 };
-                if draft.source != source {
-                    draft.revision = crate::workspace::revision(&source);
-                    draft.source = source;
+                if draft.source != batch.source {
+                    draft.revision = crate::workspace::revision(&batch.source);
+                    draft.source = batch.source;
                     changed.insert(document.clone());
                 }
                 files.push(json!({
@@ -479,11 +505,17 @@ impl Core {
                     "revision": draft.revision,
                     "source": draft.source,
                     "model": model,
+                    "nodes": batch.nodes,
                 }));
             }
             if !changed.is_empty() {
                 task.step += 1;
                 task.state = State::Editing;
+                if params.from_base {
+                    let replaced =
+                        |c: &Value| params.edits.iter().any(|e| c["document"] == e.document);
+                    task.commands.retain(|c| !replaced(c));
+                }
                 task.commands.extend(params.edits.iter().map(|e| json!(e)));
             }
         }

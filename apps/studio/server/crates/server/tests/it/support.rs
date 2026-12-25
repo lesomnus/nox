@@ -11,6 +11,7 @@ use nox_studio_server::disk::{Disk, RealDisk};
 use nox_studio_server::engine_api::{DesignCommand, EditError, Engine, Model, Scalar};
 use nox_studio_server::http::{Access, serve};
 use nox_studio_server::studio::{Settings, Studio};
+use nox_studio_server::tsx::TsxEngine;
 use nox_studio_server::workspace::revision;
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -66,7 +67,7 @@ impl Engine for TextEngine {
                     Scalar::Text(text) if text == "panic" => panic!("engine bug"),
                     Scalar::Text(text) => text.clone(),
                     Scalar::Number(number) => number.to_string(),
-                    Scalar::Bool(flag) => flag.to_string(),
+                    Scalar::Boolean(flag) => flag.to_string(),
                 };
                 Ok(source[..at].to_owned() + &value + &source[at + id.len()..])
             }
@@ -196,7 +197,32 @@ impl Server {
         let clock = Arc::new(FakeClock::default());
         let mut settings = Settings::new(dir.path());
         configure(&mut settings);
-        let studio = Studio::new(settings, Arc::new(TextEngine), disk, clock.clone()).unwrap();
+        Self::run(dir, Arc::new(TextEngine), disk, settings, clock).await
+    }
+
+    /// A server with the engine of the binary.
+    pub async fn tsx(files: &[(&str, &str)]) -> Self {
+        let dir = workspace(files);
+        let settings = Settings::new(dir.path());
+        let engine = Arc::new(TsxEngine::default());
+        Self::run(
+            dir.into(),
+            engine,
+            Arc::new(RealDisk),
+            settings,
+            Arc::default(),
+        )
+        .await
+    }
+
+    async fn run(
+        dir: Arc<TempDir>,
+        engine: Arc<dyn Engine>,
+        disk: Arc<dyn Disk>,
+        settings: Settings,
+        clock: Arc<FakeClock>,
+    ) -> Self {
+        let studio = Studio::new(settings, engine, disk, clock.clone()).unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap().to_string();
         let access = Access {
