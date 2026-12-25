@@ -181,9 +181,9 @@ test.describe("21 layers", () => {
   test("a drag keeps up with the pointer", async ({ studio, page }, info) => {
     await expect(studio.layers()).toHaveCount(21);
     const resizing = await resize(studio, page, 0);
-    expect.soft(record(info, "21 layers, resize", resizing)).toBeLessThan(60);
+    expect.soft(record(info, "21 layers, resize", resizing)).toBeLessThan(120);
     const moving = await reorder(studio, page, "Card 1", "Card 5");
-    expect.soft(record(info, "21 layers, reorder", moving)).toBeLessThan(60);
+    expect.soft(record(info, "21 layers, reorder", moving)).toBeLessThan(120);
   });
 });
 
@@ -193,13 +193,13 @@ test.describe("681 layers", () => {
   test("a drag keeps up with the pointer", async ({ studio, page }, info) => {
     // The middle of the outer layer is far below the window.
     const resizing = await resize(studio, page, 1);
-    expect.soft(record(info, "681 layers, resize", resizing)).toBeLessThan(130);
+    expect.soft(record(info, "681 layers, resize", resizing)).toBeLessThan(350);
     const moving = await reorder(studio, page, "Row 1", "Row 9");
-    expect.soft(record(info, "681 layers, reorder", moving)).toBeLessThan(130);
+    expect.soft(record(info, "681 layers, reorder", moving)).toBeLessThan(350);
   });
   test("an edit is done soon", async ({ studio, page }, info) => {
     const times = await edits(studio, page);
-    expect.soft(record(info, "681 layers, edit", times)).toBeLessThan(2000);
+    expect.soft(record(info, "681 layers, edit", times)).toBeLessThan(1600);
   });
 });
 

@@ -43,6 +43,10 @@ const PATIENCE_MS = 1000;
 const CAPTURE_MS = 15_000;
 type CapturedMessage = Extract<FromFrame, { type: "captured" }>;
 
+/** Every element has a box, and so have the texts next to something else. */
+const boxCount = ({ nodes }: Page) =>
+  nodes.reduce((sum, { spots = 0 }) => sum + 1 + spots, 0);
+
 /** The connection to the document in one frame. */
 export class FrameLink {
   mirror: Mirror | undefined;
@@ -197,7 +201,7 @@ export class FrameLink {
   private take(sent: SentSnapshot, done = () => {}) {
     const page = (this.page = sent.page ?? this.page);
     // It never told about them, so it is not a frame of Studio that speaks.
-    if (!page || sent.boxes?.length !== page.nodes.length * 4) return done();
+    if (!page || sent.boxes?.length !== boxCount(page) * 4) return done();
     const snapshot: Snapshot = { ...sent, page };
     const { revision } = snapshot;
     const version = knownVersion(revision);

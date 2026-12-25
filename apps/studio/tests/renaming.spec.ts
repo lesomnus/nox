@@ -185,7 +185,8 @@ test("no letter typed into any field is a shortcut", async ({
     const find = page.getByRole("combobox", { name });
     await types(studio, find, true);
     await page.keyboard.press("Escape");
-    await expect(find).toBeHidden();
+    // It keeps the keyboard until it has faded out.
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
   }
 
   await page.getByRole("tab", { name: "Components" }).click();

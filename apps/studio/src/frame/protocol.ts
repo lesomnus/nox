@@ -62,7 +62,7 @@ export type Snapshot = {
   /** The version rendered without an error. */
   rendered: boolean;
   page: Page;
-  /** The bounds of each element of the page: x, y, width and height, one after another. */
+  /** The bounds of each element of the page and then of each of the `spots`: x, y, width, height. */
   boxes: Float64Array;
   /** The height of the page without what is fixed to the viewport. */
   content: number;
