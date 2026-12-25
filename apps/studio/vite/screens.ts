@@ -1,8 +1,19 @@
-import { readdirSync } from "node:fs";
+import { globSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { relative, resolve, sep } from "node:path";
+import { sep } from "node:path";
 import type { StudioClient } from "../src/client/client";
 import { isOwnPage } from "./proxy";
+
+const SKIPPED = new Set(["node_modules", "dist", "build"]);
+/** The TSX files that match, as paths from the root. */
+export const findScreens = (root: string, patterns: readonly string[]) =>
+  globSync([...patterns], {
+    cwd: root,
+    exclude: (name) => SKIPPED.has(name) || /^\.[^./]/.test(name),
+  })
+    .filter((file) => file.endsWith(".tsx"))
+    .map((file) => file.split(sep).join("/"))
+    .sort();
 
 export type Screen = { document: string; path: string };
 
@@ -11,7 +22,7 @@ export class Screens {
   private constructor(
     private client: StudioClient,
     private root: string,
-    private examples: string | undefined,
+    private patterns: readonly string[],
     private initial: string,
     public current: Screen,
   ) {}
@@ -20,22 +31,15 @@ export class Screens {
     client: StudioClient,
     root: string,
     path: string,
-    examples?: string,
+    patterns: readonly string[],
   ) {
     const { document } = await client.call("document.open", { path });
     const screen = { document: document.id, path: document.path };
-    return new Screens(client, root, examples, document.path, screen);
+    return new Screens(client, root, patterns, document.path, screen);
   }
 
   private list() {
-    const { examples, root } = this;
-    const files = examples
-      ? readdirSync(examples)
-          .filter((file) => file.endsWith(".tsx"))
-          .map((file) =>
-            relative(root, resolve(examples, file)).split(sep).join("/"),
-          )
-      : [];
+    const files = findScreens(this.root, this.patterns);
     return [...new Set([this.initial, ...files, this.current.path])];
   }
 

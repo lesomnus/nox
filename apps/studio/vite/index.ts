@@ -1,6 +1,7 @@
 import { realpathSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
-import type { Plugin, ViteDevServer } from "vite";
+import { fileURLToPath } from "node:url";
+import { normalizePath, type Plugin, type ViteDevServer } from "vite";
 import { AGENT_PREFIX, handleAgent } from "../agent/http";
 import { AgentRunner } from "../agent/runner";
 import { StudioClient } from "../src/client/client";
@@ -15,19 +16,26 @@ export type StudioOptions = {
   workspace: string;
   /** The screen to start with. */
   screen: string;
-  /** A directory of screens to offer in addition. */
-  examples?: string;
+  /** Patterns for the screens to offer in addition, from the workspace. */
+  screens?: readonly string[];
+  /** A module that default-exports a `StudioSetup`. */
+  setup?: string;
   /** Where the edit server keeps its journal. Default: `.nox-studio` in the workspace. */
   stateDir?: string;
   /** When code of an AI session may run before it is committed. Default: `ask`. */
   executionPolicy?: ExecutionPolicy;
 };
 
+const noSetup = fileURLToPath(
+  new URL("../src/client/no-setup.ts", import.meta.url),
+);
+
 /** Runs the edit server next to Vite and previews its working documents. */
 export function noxStudio({
   workspace,
   screen,
-  examples,
+  screens: patterns = [],
+  setup,
   stateDir,
   executionPolicy,
 }: StudioOptions): Plugin {
@@ -64,8 +72,7 @@ export function noxStudio({
     };
     try {
       await client.connect();
-      const list = examples && realpathSync(examples);
-      screens = await Screens.open(client, root, path, list);
+      screens = await Screens.open(client, root, path, patterns);
       files = new WorkingFiles(vite, client, root, screens.current);
       await files.update();
       // Starts nothing before somebody chats.
@@ -87,6 +94,7 @@ export function noxStudio({
     apply: "serve",
     resolveId(id) {
       if (id === "@screen") return files?.screenId;
+      if (id === "@studio-setup") return normalizePath(setup ?? noSetup);
     },
     load(id) {
       return files?.load(id);

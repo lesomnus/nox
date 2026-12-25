@@ -5,6 +5,7 @@ import { startAssistant } from "./agent/state";
 import { Studio } from "./app";
 import { undraw } from "./canvas/preview";
 import { connectStudio, followScreen, keepFresh } from "./client";
+import { applySetup } from "./client/setup";
 import { watchHistory } from "./history/lost";
 import "./panels/builtin";
 import { connect, getState, showScreen } from "./state/store";
@@ -13,6 +14,7 @@ import "./studio.css";
 const root = createRoot(document.getElementById("root")!);
 try {
   const { client, edit } = await connectStudio();
+  applySetup((await import("@studio-setup")).default);
   // A screen that throws while it loads must not keep Studio from opening.
   const first = await import("@screen").catch(() => undefined);
   connect(edit);

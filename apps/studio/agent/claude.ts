@@ -71,7 +71,7 @@ export class Claude implements Provider {
       await import("@anthropic-ai/claude-agent-sdk");
     } catch {
       const reason =
-        "The Claude Agent SDK is not installed. Run npm install in the Nox checkout.";
+        "The Claude Agent SDK is not installed. Add @anthropic-ai/claude-agent-sdk to the project.";
       return { model, available: false, reason };
     }
     const reason = missingAccess();
