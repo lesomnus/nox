@@ -96,7 +96,7 @@ function noxImports(ast: ts.SourceFile) {
       imports.namespaces.add(bindings.name.text);
       continue;
     }
-    imports.extendable ??= bindings;
+    if (bindings.elements.length) imports.extendable ??= bindings;
     for (const spec of bindings.elements) {
       if (spec.isTypeOnly) continue;
       const name = (spec.propertyName ?? spec.name).text;
@@ -346,7 +346,10 @@ export function inspect(source: string, file = "screen.tsx") {
       const { node } = find(id);
       const { node: destination } = find(to);
       if (!byElement.get(node.parent as Element)?.container)
-        throw new EditError("not_siblings", "Choose siblings in a container.");
+        throw new EditError(
+          "not_siblings",
+          "Only direct siblings in a container can be reordered.",
+        );
       return move(source, node, destination);
     },
   };

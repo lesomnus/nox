@@ -32,7 +32,7 @@ export function applyChanges(source: string, changes: Change[]): Edited {
 export type NoxImports = {
   names: Map<string, ComponentName>;
   namespaces: Set<string>;
-  // The first value import whose braces can take another name.
+  // The first value import with names in braces, which can take another one.
   extendable?: ts.NamedImports;
 };
 
@@ -54,7 +54,7 @@ export function move(source: string, node: Element, to: Element): Edited {
   if (!group.includes(to))
     throw new EditError(
       "not_siblings",
-      "Only direct siblings can be reordered.",
+      "Only direct siblings in a container can be reordered.",
     );
   const ordered = [...group];
   ordered.splice(group.indexOf(node), 1);
@@ -87,12 +87,7 @@ function extendImport(
   name: string,
 ): Change {
   const { elements } = imports;
-  const last = elements.at(-1);
-  if (!last) {
-    const start = imports.getStart() + 1;
-    const blank = !source.slice(start, imports.end - 1).trim();
-    return { start, end: blank ? imports.end - 1 : start, text: ` ${name} ` };
-  }
+  const last = elements.at(-1)!;
   // Repeat the spacing in front of the last name so that one name per line stays that way.
   const space = /\s*$/.exec(source.slice(0, last.getStart()))![0];
   const line = /\r?\n[^\n]*$/.exec(space)?.[0];
