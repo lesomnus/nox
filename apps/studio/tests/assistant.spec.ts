@@ -204,7 +204,7 @@ test("stopping brings back the screen, the file and the controls", async ({
   page,
 }) => {
   const { banner, badge, gap, chat, art } = parts(page);
-  process.env.NOX_STUDIO_SCRIPTED_PACE = "20000";
+  process.env.NOX_STUDIO_SCRIPTED_PACE = "90000";
   try {
     await studio.selectLayer(0);
     await ask(page, "Make this section more compact");
