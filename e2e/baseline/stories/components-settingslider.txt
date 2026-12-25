@@ -1,0 +1,157 @@
+s0 box-sizing: border-box; margin-top: 322px; margin-right: 202px; margin-bottom: 322px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s2 display: grid; box-sizing: border-box; margin-right: 0px; margin-left: 0px; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; align-items: center; row-gap: 0px; column-gap: 0px
+s3 display: block; cursor: pointer; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; background-color: rgba(0, 0, 0, 0); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-x: visible; overflow-y: visible
+s4 position: relative; box-sizing: border-box; margin-right: 6px; margin-left: 6px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 10px; line-height: 14px
+s5 display: block; position: absolute; box-sizing: border-box; border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: rgb(40, 40, 40); color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 10px; line-height: 14px
+s6 display: grid; position: absolute; box-sizing: border-box; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 10px; line-height: 14px; text-wrap: nowrap; align-items: center; justify-items: center
+s7 display: grid; position: relative; cursor: pointer; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: rgba(0, 0, 0, 0); color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 10px; line-height: 14px; text-wrap: nowrap; align-items: center; justify-items: center
+s8 font-family: "Geist Variable", system-ui, sans-serif
+s9 position: relative; box-sizing: border-box; margin-right: 12px; margin-left: 6px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 10px; line-height: 14px
+s10 display: block; padding-top: 0px; padding-right: 4px; padding-bottom: 0px; padding-left: 4px; border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: rgba(0, 0, 0, 0); color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 10px; font-variant-numeric: tabular-nums; line-height: 14px; text-align: center; text-wrap: nowrap
+s11 display: block; opacity: 0.4; cursor: default; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; background-color: rgba(0, 0, 0, 0); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-x: visible; overflow-y: visible
+s12 display: grid; position: relative; opacity: 0.4; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: rgba(0, 0, 0, 0); color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 10px; line-height: 14px; text-wrap: nowrap; align-items: center; justify-items: center
+
+# components-settingslider--default (system font, sizes are not compared)
+div 202 322 572 76 s0
+  div 218 338 540 44 s1
+    div 218 338 280 44 s1
+      fieldset 218 338 280 44 s2
+        input 218 338 280 20 s3
+        div 224 358 268 24 s4
+          span 346 358 24 24 s5
+          span 212 358 24 24 s6
+            button 212 358 24 24 s7
+          span 245.5 358 24 24 s6
+            button 245.5 358 24 24 s7
+          span 279 358 24 24 s6
+            button 279 358 24 24 s7
+          span 312.5 358 24 24 s6
+            button 312.5 358 24 24 s7
+          span 346 358 24 24 s6
+            button 346 358 24 24 s7
+          span 379.5 358 24 24 s6
+            button 379.5 358 24 24 s7
+          span 413 358 24 24 s6
+            button 413 358 24 24 s7
+          span 446.5 358 24 24 s6
+            button 446.5 358 24 24 s7
+          span 480 358 24 24 s6
+            button 480 358 24 24 s7
+div 976 360 0 0 s8
+
+# components-settingslider--inherited (system font, sizes are not compared)
+div 202 322 572 76 s0
+  div 218 338 540 44 s1
+    div 218 338 280 44 s1
+      fieldset 218 338 280 44 s2
+        input 218 338 280 20 s3
+        div 224 358 268 24 s4
+          span 212 358 24 24 s5
+          span 212 358 24 24 s6
+            button 212 358 24 24 s7
+          span 245.5 358 24 24 s6
+            button 245.5 358 24 24 s7
+          span 279 358 24 24 s6
+            button 279 358 24 24 s7
+          span 312.5 358 24 24 s6
+            button 312.5 358 24 24 s7
+          span 346 358 24 24 s6
+            button 346 358 24 24 s7
+          span 379.5 358 24 24 s6
+            button 379.5 358 24 24 s7
+          span 413 358 24 24 s6
+            button 413 358 24 24 s7
+          span 446.5 358 24 24 s6
+            button 446.5 358 24 24 s7
+          span 480 358 24 24 s6
+            button 480 358 24 24 s7
+div 976 360 0 0 s8
+
+# components-settingslider--above-range (system font, sizes are not compared)
+div 202 322 572 76 s0
+  div 218 338 540 44 s1
+    div 218 338 280 44 s1
+      fieldset 218 338 280 44 s2
+        input 218 338 274 20 s3
+        div 224 358 262 24 s9
+          span 474 358 24 24 s5
+          span 212 358 24 24 s6
+            button 212 358 24 24 s7
+          span 241.1 358 24 24 s6
+            button 241.1 358 24 24 s7
+          span 270.2 358 24 24 s6
+            button 270.2 358 24 24 s7
+          span 299.3 358 24 24 s6
+            button 299.3 358 24 24 s7
+          span 328.4 358 24 24 s6
+            button 328.4 358 24 24 s7
+          span 357.5 358 24 24 s6
+            button 357.5 358 24 24 s7
+          span 386.7 358 24 24 s6
+            button 386.7 358 24 24 s7
+          span 415.8 358 24 24 s6
+            button 415.8 358 24 24 s7
+          span 444.9 358 24 24 s6
+            button 444.9 358 24 24 s7
+          span 474 358 24 24 s6
+            input 474 358 24 24 s10
+div 976 360 0 0 s8
+
+# components-settingslider--custom-value (system font, sizes are not compared)
+div 202 322 572 76 s0
+  div 218 338 540 44 s1
+    div 218 338 280 44 s1
+      fieldset 218 338 280 44 s2
+        input 218 338 274 20 s3
+        div 224 358 262 24 s9
+          span 474 358 24 24 s5
+          span 212 358 24 24 s6
+            button 212 358 24 24 s7
+          span 241.1 358 24 24 s6
+            button 241.1 358 24 24 s7
+          span 270.2 358 24 24 s6
+            button 270.2 358 24 24 s7
+          span 299.3 358 24 24 s6
+            button 299.3 358 24 24 s7
+          span 328.4 358 24 24 s6
+            button 328.4 358 24 24 s7
+          span 357.5 358 24 24 s6
+            button 357.5 358 24 24 s7
+          span 386.7 358 24 24 s6
+            button 386.7 358 24 24 s7
+          span 415.8 358 24 24 s6
+            button 415.8 358 24 24 s7
+          span 444.9 358 24 24 s6
+            button 444.9 358 24 24 s7
+          span 474 358 24 24 s6
+            input 474 358 24 24 s10
+div 976 360 0 0 s8
+
+# components-settingslider--disabled (system font, sizes are not compared)
+div 202 322 572 76 s0
+  div 218 338 540 44 s1
+    div 218 338 280 44 s1
+      fieldset 218 338 280 44 s2
+        input 218 338 280 20 s11
+        div 224 358 268 24 s4
+          span 346 358 24 24 s5
+          span 212 358 24 24 s6
+            button 212 358 24 24 s12
+          span 245.5 358 24 24 s6
+            button 245.5 358 24 24 s12
+          span 279 358 24 24 s6
+            button 279 358 24 24 s12
+          span 312.5 358 24 24 s6
+            button 312.5 358 24 24 s12
+          span 346 358 24 24 s6
+            button 346 358 24 24 s12
+          span 379.5 358 24 24 s6
+            button 379.5 358 24 24 s12
+          span 413 358 24 24 s6
+            button 413 358 24 24 s12
+          span 446.5 358 24 24 s6
+            button 446.5 358 24 24 s12
+          span 480 358 24 24 s6
+            button 480 358 24 24 s12
+div 976 360 0 0 s8

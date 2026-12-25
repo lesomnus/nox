@@ -1,0 +1,124 @@
+s0 box-sizing: border-box; margin-top: 254px; margin-right: 202px; margin-bottom: 254px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s2 border-top-left-radius: 16px; border-top-right-radius: 16px; border-bottom-right-radius: 16px; border-bottom-left-radius: 16px; background-color: rgb(32, 33, 36); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden
+s3 display: block; pointer-events: none; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s4 font-family: "Geist Variable", system-ui, sans-serif
+s5 box-sizing: border-box; margin-top: 136.41px; margin-right: 202px; margin-bottom: 136.41px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s6 display: grid; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 16px; column-gap: 16px
+s7 box-sizing: border-box; margin-top: 117.91px; margin-right: 202px; margin-bottom: 117.91px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s8 display: block
+s9 box-sizing: border-box; margin-top: 217.7px; margin-right: 202px; margin-bottom: 217.7px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s10 display: block; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s11 box-sizing: border-box; margin-top: 308.2px; margin-right: 202px; margin-bottom: 308.2px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s12 display: grid; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; justify-items: start; row-gap: 12px; column-gap: 12px
+s13 display: block; position: relative; cursor: pointer; padding-top: 6px; padding-right: 10px; padding-bottom: 6px; padding-left: 10px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-bottom-left-radius: 6px; background-color: rgb(43, 43, 43); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s14 display: flex; position: relative; box-sizing: border-box; z-index: 1; cursor: pointer; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; text-align: center; align-items: center; justify-content: center; row-gap: 4px; column-gap: 4px
+s15 margin-top: 0px; margin-bottom: 0px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s16 border-top-left-radius: 16px; border-top-right-radius: 16px; border-bottom-right-radius: 16px; border-bottom-left-radius: 16px; background-color: rgb(204, 204, 204); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden
+
+# effects-inksparkle--original
+div 202 254 572 212 s0
+  div 218 270 540 180 s1
+    div 218 270 320 180 s2
+      canvas 218 270 320 180 s3
+div 976 360 0 0 s4
+
+# effects-inksparkle--soft-sparkles
+div 202 254 572 212 s0
+  div 218 270 540 180 s1
+    div 218 270 320 180 s2
+      canvas 218 270 320 180 s3
+div 976 360 0 0 s4
+
+# effects-inksparkle--tinted-sparkles
+div 202 254 572 212 s0
+  div 218 270 540 180 s1
+    div 218 270 320 180 s2
+      canvas 218 270 320 180 s3
+div 976 360 0 0 s4
+
+# effects-inksparkle--sparkle-colors
+div 202 136.4 572 447.2 s5
+  div 218 152.4 540 415.2 s1
+    div 218 152.4 540 415.2 s6
+      div 218 152.4 262 199.6 s1
+        div 218 152.4 262 19.6 s1
+        div 218 172 262 180 s2
+          canvas 218 172 262 180 s3
+      div 496 152.4 262 199.6 s1
+        div 496 152.4 262 19.6 s1
+        div 496 172 262 180 s2
+          canvas 496 172 262 180 s3
+      div 218 368 262 199.6 s1
+        div 218 368 262 19.6 s1
+        div 218 387.6 262 180 s2
+          canvas 218 387.6 262 180 s3
+      div 496 368 262 199.6 s1
+        div 496 368 262 19.6 s1
+        div 496 387.6 262 180 s2
+          canvas 496 387.6 262 180 s3
+div 976 360 0 0 s4
+
+# effects-inksparkle--slow
+div 202 254 572 212 s0
+  div 218 270 540 180 s1
+    div 218 270 320 180 s2
+      canvas 218 270 320 180 s3
+div 976 360 0 0 s4
+
+# effects-inksparkle--outside-center
+div 202 254 572 212 s0
+  div 218 270 540 180 s1
+    div 218 270 320 180 s2
+      canvas 218 270 320 180 s3
+div 976 360 0 0 s4
+
+# effects-inksparkle--speed-comparison (system font, sizes are not compared)
+div 202 117.9 572 484.2 s7
+  div 218 133.9 540 452.2 s1
+    div 218 133.9 540 452.2 s6
+      button 218 133.9 540 21 s8
+      div 218 170.9 540 199.6 s1
+        div 218 170.9 540 19.6 s1
+        div 218 190.5 320 180 s2
+          canvas 218 190.5 320 180 s3
+      div 218 386.5 540 199.6 s1
+        div 218 386.5 540 19.6 s1
+        div 218 406.1 320 180 s2
+          canvas 218 406.1 320 180 s3
+div 976 360 0 0 s4
+
+# effects-inksparkle--single-burst (system font, sizes are not compared)
+div 202 217.7 572 284.6 s9
+  div 218 233.7 540 252.6 s1
+    div 218 233.7 540 252.6 s6
+      button 218 233.7 540 21 s8
+      output 218 270.7 540 19.6 s10
+      div 218 306.3 320 180 s2
+        canvas 218 306.3 320 180 s3
+div 976 360 0 0 s4
+
+# effects-inksparkle--button-click
+div 202 308.2 572 103.6 s11
+  div 218 324.2 540 71.6 s1
+    div 218 324.2 540 71.6 s12
+      button 218 324.2 200 40 s13
+        span 228 334.4 180 19.6 s14
+      p 218 376.2 359 19.6 s15
+div 976 360 0 0 s4
+
+# effects-inksparkle--button-tone
+div 202 308.2 572 103.6 s11
+  div 218 324.2 540 71.6 s1
+    div 218 324.2 540 71.6 s12
+      button 218 324.2 200 40 s13
+        span 228 334.4 180 19.6 s14
+      p 218 376.2 359 19.6 s15
+div 976 360 0 0 s4
+
+# effects-inksparkle--dark-ink
+div 202 254 572 212 s0
+  div 218 270 540 180 s1
+    div 218 270 320 180 s16
+      canvas 218 270 320 180 s3
+div 976 360 0 0 s4

@@ -21,7 +21,7 @@ export default defineConfig({
     },
   },
   webServer: {
-    command: `vite preview --outDir storybook-static --host 127.0.0.1 --port ${port} --strictPort`,
+    command: `vite preview --outDir ${process.env.NOX_STORYBOOK ?? "storybook-static"} --host 127.0.0.1 --port ${port} --strictPort`,
     url: `http://127.0.0.1:${port}/iframe.html`,
     timeout: 30000,
   },

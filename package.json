@@ -87,7 +87,10 @@
     "example:build:dist": "vite build --config examples/consumer/vite.config.ts --mode dist",
     "format": "prettier --write src apps tooling .storybook e2e scripts examples docs *.ts *.json README.md",
     "format:check": "prettier --check src apps tooling .storybook e2e scripts examples docs *.ts *.json README.md",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "api:update": "vitest run tooling/api --update",
+    "baseline:record": "node scripts/record-baseline.mjs",
+    "test:studio:browsers": "playwright test --config apps/studio/playwright.browsers.config.ts"
   },
   "peerDependencies": {
     "monaco-editor": "^0.55.0",

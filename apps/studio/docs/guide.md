@@ -1,0 +1,302 @@
+# Nox Studio guide
+
+Studio shows a screen of your app as it really runs. You select what you see and change it, and Studio writes the change into the React file of that screen. Developers go on with the same file, so nothing has to be handed over or drawn again.
+
+![Studio with a screen on the canvas, its layers on the left and the properties of the selected Stack on the right](images/overview.png)
+
+On the left are **Layers** and **Components**, in the middle the canvas, and on the right **Properties** and **Assistant**. The bar at the bottom has **Code**, **Issues** and **History**, and says on the right whether your change is saved.
+
+This guide uses `Ctrl`. On a Mac, press ⌘ instead. Press `?` in Studio for the list of [all shortcuts](#shortcuts).
+
+- [Start](#start)
+- [Open a screen](#open-a-screen)
+- [Make a new screen](#make-a-new-screen)
+- [Move around](#move-around)
+- [Select](#select)
+- [Change something](#change-something)
+- [Add and arrange](#add-and-arrange)
+- [Texts](#texts)
+- [Narrow and wide screens](#narrow-and-wide-screens)
+- [Components of the app](#components-of-the-app)
+- [Make it do something](#make-it-do-something)
+- [Try the screen](#try-the-screen)
+- [Ask the assistant](#ask-the-assistant)
+- [Take something back](#take-something-back)
+- [Work with others](#work-with-others)
+- [When something is wrong](#when-something-is-wrong)
+- [Shortcuts](#shortcuts)
+
+## Start
+
+In the Nox repository, you need [Node](https://nodejs.org) 22.12 or later and [Rust](https://rustup.rs). Then run:
+
+```sh
+npm ci
+npm run dev:studio
+```
+
+The first start takes a few minutes. Open the address that it prints, which is normally <http://127.0.0.1:6010>, in Chrome or another browser based on Chromium, where all of Studio is tested. The basics also work in Firefox. In Safari, some changes that the app makes by itself can be missed, so use another browser for now.
+
+For your own app, a developer [sets Studio up once](../package/README.md). After that, `npx nox-studio` starts it.
+
+**Studio saves every change to the file at once.** There is no separate save button. Commit your work in Git before you try things out, or work on a copy of a screen.
+
+## Open a screen
+
+- **From the menu** — The name next to **Studio** at the top opens the list of screens.
+- **By name** — `Ctrl+O` finds any screen file of the project. Type parts of its name, such as `fixt gal` for `fixtures/gallery.tsx`, and press Enter. Files that cannot be shown say why.
+
+![The dialog that finds a file by parts of its name](images/open-file.png)
+
+If a screen needs data that the app normally gives it, use **Preview props…**, or ask a developer to add an example to the [setup of Studio](../package/README.md#screens-that-need-something).
+
+## Make a new screen
+
+![The dialog for a new screen, with a name, a folder and four templates](images/new-screen.png)
+
+1. Choose **New screen…** in the list of screens, or in the dialog of `Ctrl+O`.
+2. Give it a name, and check the folder.
+3. Start with **Blank**, **Form**, **List** or **Dashboard**, and press **Create screen**.
+
+Studio writes the file and opens it. A developer still has to connect the screen to the app, for example with a route.
+
+## Move around
+
+- Scroll to pan, or hold Space and drag. Hold `Ctrl` and scroll to zoom at the pointer.
+- `Shift+1` shows everything, `Shift+2` the selection, and `Ctrl+0` the real size.
+- The moon or the sun in the toolbar switches between dark and light, for Studio and for the screen separately.
+- Drag the inner edge of a side panel to resize it. The button in its corner hides it. `Ctrl+\` hides everything except the canvas.
+
+## Select
+
+- **Click** an element on the canvas. **Double-click** to go inside it, and press `Esc` for the one around it.
+- `Ctrl+Click` selects the innermost element at once.
+- `Shift+Click` adds an element or takes it out. Dragging a rectangle from an empty part of the canvas selects what it touches.
+- `Tab` goes to the next element beside this one, and `Shift+Tab` back.
+- In **Layers**, click a row. You can search there by name, too.
+- Hold `Alt` and point at another element to see how far apart the two are.
+
+Double-click a row in Layers or press `F2` to give a layer a name. It appears in Layers, in History and for the assistant.
+
+## Change something
+
+Select an element. Its properties are on the right.
+
+- **Numbers** — Type a value, press the arrow keys for 1 or with Shift for 10, or drag the label of the property. A field also takes `24*2`, a CSS value such as `50%`, or the name of a token such as `sm`. Enter saves it.
+- **Tokens** — `sm`, `md` and the others are sizes of the design system. Keep them where you can, because they stay the same on every screen. The unit at the end of a field switches between a token and pixels.
+- **Size** — The three buttons beside **Width** and **Height** are Fixed, Hug and Fill. Fixed keeps the size. Hug follows the content. Fill takes the space that is left.
+- **On the canvas** — Drag the handles of the selection to resize it, and the hatched areas to change padding and gaps. Red lines show what a size is equal to. Hold `Ctrl` to turn snapping off, and Shift to write the nearest token.
+- **Padding** — The buttons beside **Sides** choose one value for all sides, one for each axis, or one for each side. There is no margin. Use the gap of the container to put space between elements.
+- **Remove a property** — Click the × next to its label. The element then has its default again.
+- **Less common properties** are behind **More** in each section.
+
+A drag is saved when you release it. `Esc` cancels it. A field that is grey and shows code is decided by a developer, and Studio says on which line.
+
+With several elements selected, you change all of them. **Mixed** marks what differs.
+
+## Add and arrange
+
+![The search for a component. What does not fit at this place is grey](images/insert.png)
+
+- **Insert** — Press `/`, type a name and press Enter. You can also drag from **Components**.
+- **Text** — `T` inserts a text, and you can type at once.
+- **Containers** — `F` and then a drag on the canvas makes a Stack, and `R` a Box. A Stack puts its children in a row or a column. A Box is one area with a background or padding.
+- **Reorder** — Drag an element, or press the arrow keys. A line shows where it will be.
+- **Move into a container** — Drag onto the container and hold still until the bar in the label is full, or hold `Ctrl`. Moving across a container never goes inside.
+- **Group** — `Shift+A` or `Ctrl+G` puts a Stack around the selection. `Ctrl+Shift+G` takes it away again.
+- **Copy** — `Ctrl+D` duplicates. Copy and paste work between screens, too.
+- **Delete** — `Del`.
+
+A right click on an element has all of this in a menu.
+
+**Which one do I need?**
+
+| You want                                    | Use                                                          |
+| ------------------------------------------- | ------------------------------------------------------------ |
+| Things side by side, or below each other    | Row or Column, which are both a Stack                        |
+| Tags that continue on a new line            | Wrap                                                         |
+| A title with a button at the end of the row | A Row. Set the width of the title to Fill                    |
+| Columns that line up over several rows      | Grid                                                         |
+| One third and two thirds                    | Split 1:2                                                    |
+| A badge on a photo                          | A Layer with the photo, and a LayerItem with an anchor in it |
+| A page that does not get too wide           | Container                                                    |
+
+[Layout primitives](../../../docs/primitives.md) describes each one.
+
+## Texts
+
+![A text while it is edited on the canvas](images/text.png)
+
+Double-click a text on the canvas, or select it there and press `Enter`. Type, then press Enter or click elsewhere to save.
+
+**Variant** decides how a text looks, and **Element** what it means, such as a heading for screen readers. **Truncate** keeps it on one line and ends it with “…”. **Lines**, under **More**, sets how many lines it may have.
+
+A text such as `{name}` comes from the app. You can change how it looks but not what it says.
+
+## Narrow and wide screens
+
+Choose 320, 480 or 960 in the toolbar, or drag the right edge of the frame. The button beside the widths, **Compare widths**, shows all three next to each other. You can edit in each.
+
+![The same screen in three widths, with a Grid selected that becomes one column in narrow ones](images/responsive.png)
+
+To change a layout only where it is narrow:
+
+1. Select a Stack or a Grid.
+2. Choose **Add breakpoint**. The rule applies while **this element** is narrower than the width that you enter, wherever it is on the page.
+3. Add what changes to the rule, such as fewer columns or a smaller gap.
+
+If you work in a narrow frame of **Compare widths**, **Applies to** at the top of the properties decides whether your next change is for all widths or only below that one.
+
+## Components of the app
+
+![The Components panel](images/components.png)
+
+**Components** has everything that Nox offers. If the screen uses components of the app itself, they are listed under **This project**. Studio knows their properties from the code. A developer can [describe them better](../package/README.md#the-apps-own-components).
+
+- **Repeated** at the top of the properties means that the element is in a list. **Component used** means that it is part of a component that appears several times. A change shows in every copy, so Studio asks first.
+- A Dialog, a Drawer or a menu is closed while you design. The eye in its row in Layers opens it so that you can edit what is inside. This does not change the file.
+
+## Make it do something
+
+A new Switch or Dialog does nothing yet, because the app has to remember whether it is on or open. Simple cases need no developer:
+
+- **Something that turns on and off** — Select it and choose **Add state** in its properties.
+- **A button** — Choose under **Interaction** what happens **On click**: open a dialog of this screen, turn something on or off, or go to an address.
+
+Studio first shows the code that it would add. **Apply** writes it, and `Ctrl+Z` takes it back. Try the result in Preview. For anything else, such as saving data, ask the assistant or a developer.
+
+## Try the screen
+
+`P` starts **Preview**, where the screen works as in the app. You can click, type and use the keyboard. `Ctrl+E` goes back to Design. It works everywhere, while `V` belongs to the app once you have clicked in it.
+
+To use the app for a moment without leaving Design, hold `Ctrl` and `Alt` and click.
+
+Preview runs the code of the app. If the screen is connected to a real account, what you do there is real.
+
+## Ask the assistant
+
+`Ctrl+J` opens the assistant. A developer has to [turn it on](../README.md#set-it-up) first.
+
+1. Select what you mean. “This” in your request is the selected element.
+2. Write what should change, and check the switches below the request. They say what the assistant may do.
+3. Watch the draft on the canvas. New code runs only after you choose **Run code**.
+4. **Save** writes the result to the file. **Discard** leaves the file as it was. Or write another message to go on.
+
+![A finished draft with its summary, which waits for Save or Discard](images/assistant.png)
+
+You can type `@` to mention a layer or a file, and paste a picture. While the assistant works, and until you decide about its draft, you cannot edit the file yourself.
+
+## Take something back
+
+`Ctrl+Z` takes back your last change, and `Ctrl+Shift+Z` repeats it. One drag is one step, and so is a whole request to the assistant.
+
+`H` opens **History** with everything that was saved while Studio is running. Click an entry to see what it changed. Its **Undo** takes back that entry.
+
+![History with a request to the assistant, and what it changed](images/history.png)
+
+Undo takes back only what you did in this window. History ends when Studio is restarted. Older versions are in Git.
+
+## Work with others
+
+Several windows can have the same screen open, on this computer. Each has a color, and you see what the others have selected.
+
+![A colored outline around the element that is selected in Window 2](images/windows.png)
+
+One window changes a file at a time. While somebody else drags or an assistant works, your controls are disabled for that moment, and the toolbar says who is editing. If a developer saves the file in an editor, you see the new version at once and keep your selection.
+
+## When something is wrong
+
+![A screen that has an error. The last version that worked stays on the canvas](images/problem.png)
+
+| What you see                           | What to do                                                                                                            |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| The canvas has an error                | The last version that worked stays visible. Click the error to see the line in **Code**. `Ctrl+Z` helps if it was you |
+| The screen needs properties            | Choose **Preview props…** and give it example values                                                                  |
+| A property cannot be changed           | Code decides it. The field names the line                                                                             |
+| A component cannot be put somewhere    | Studio says why. A Text, for example, holds no other components                                                       |
+| “Your change was not saved”            | Somebody changed the same element. Look at the new version and make the change again                                  |
+| Everything is disabled                 | Look at the toolbar for who is editing. A draft of the assistant may wait for **Save** or **Discard**                 |
+| Issues has a number                    | Open it. It lists missing labels, buttons without an action and similar things. Most have a button that fixes them    |
+| Studio is disconnected                 | Check the terminal where it was started. Start it again if it has ended. Saved changes are in the file                |
+| It says that another Studio is running | Only one can run for a project. Use the one that is open, or end it                                                   |
+| A frame says that it cannot be reached | The browser does not open `screen.localhost`. Try Chrome                                                              |
+
+## Shortcuts
+
+`?` shows this list in Studio. Single letters work while no field is being edited.
+
+### Tools
+
+| Keys           | Action                                                 |
+| -------------- | ------------------------------------------------------ |
+| `V`            | Design, unless the app has the keyboard                |
+| `P`            | Preview the running screen                             |
+| `Ctrl+E`       | Switch between Design and Preview, also inside the app |
+| `T`            | Insert a text and type                                 |
+| `F`            | Draw a Stack                                           |
+| `R`            | Draw a Box                                             |
+| `/`            | Insert a component                                     |
+| `Ctrl+/`       | Find any command, component or screen                  |
+| `C`            | Show or hide code                                      |
+| `H`            | Show or hide history                                   |
+| `Ctrl+J`       | Ask the assistant                                      |
+| `Ctrl+O`       | Open a file                                            |
+| `Ctrl+Z`       | Undo                                                   |
+| `Ctrl+Shift+Z` | Redo                                                   |
+
+### View
+
+| Keys                 | Action                     |
+| -------------------- | -------------------------- |
+| `Scroll`             | Pan                        |
+| `Space+Drag`         | Pan                        |
+| `Middle button+Drag` | Pan                        |
+| `Ctrl+Scroll`        | Zoom at the pointer        |
+| `Ctrl+0`             | Zoom to 100%               |
+| `Shift+1`            | Zoom to fit                |
+| `Shift+2`            | Zoom to selection          |
+| `Shift+R`            | Show or hide rulers        |
+| `Ctrl+\`             | Show or hide the interface |
+
+### Selection
+
+| Keys                   | Action                                                |
+| ---------------------- | ----------------------------------------------------- |
+| `Double-click`         | Go inside, or edit text                               |
+| `Ctrl+Click`           | Select the innermost element                          |
+| `Shift+Click`          | Add to the selection, or take out                     |
+| `Drag on empty canvas` | Select everything in an area                          |
+| `Ctrl+A`               | Select all siblings                                   |
+| `Enter`                | Select the children, or edit text                     |
+| `Shift+Enter`          | Select the parent                                     |
+| `Esc`                  | Select the parent                                     |
+| `Tab`                  | Next sibling, and after the last one the next control |
+| `Shift+Tab`            | Previous sibling                                      |
+| `Alt+Hover`            | Measure distances                                     |
+| `Ctrl+Alt+Click`       | Use the app without leaving Design                    |
+
+### Edit
+
+| Keys             | Action                                                            |
+| ---------------- | ----------------------------------------------------------------- |
+| `Arrows`         | Reorder among siblings, or offset a LayerItem                     |
+| `Ctrl+[ ]`       | Move towards the start or the end                                 |
+| `Alt+↑ ↓`        | Reorder in Layers                                                 |
+| `Drag`           | Reorder, or hold still over a container for a second to go inside |
+| `Ctrl+Drag`      | Move into a container at once                                     |
+| `Alt+Drag`       | Drag a copy of the selection                                      |
+| `Ctrl+Drag`      | Resize or space without snapping                                  |
+| `Shift+Drag`     | Turn dragged spacing into a token                                 |
+| `Shift+A`        | Wrap in a Stack                                                   |
+| `Ctrl+G`         | Group in a Stack                                                  |
+| `Ctrl+Shift+G`   | Ungroup                                                           |
+| `Ctrl+⌫`         | Unwrap a container                                                |
+| `Ctrl+C / X / V` | Copy, cut and paste                                               |
+| `Ctrl+D`         | Duplicate                                                         |
+| `F2`             | Rename                                                            |
+| `Ctrl+R`         | Rename                                                            |
+| `Del`            | Delete                                                            |
+| `↑ ↓`            | Change a number by 1                                              |
+| `Shift+↑ ↓`      | Change a number by 10                                             |
+| `Enter / Esc`    | Finish typing on the canvas, which saves the text                 |
+| `Esc`            | Cancel a drag, or what was typed in a field                       |

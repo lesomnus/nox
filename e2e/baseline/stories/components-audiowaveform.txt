@@ -1,0 +1,34 @@
+s0 box-sizing: border-box; margin-top: 292.2px; margin-right: 202px; margin-bottom: 292.2px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s2 padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; background-color: rgb(27, 27, 27); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s3 box-sizing: content-box; cursor: default; margin-top: 2px; margin-right: 2px; margin-bottom: 2px; margin-left: 2px; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; color: rgb(157, 150, 142); overflow-x: visible; overflow-y: visible
+s4 display: block; pointer-events: none; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s5 font-family: "Geist Variable", system-ui, sans-serif
+s6 display: block; opacity: 0; pointer-events: none; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+
+# components-audiowaveform--listening
+div 202 292.2 572 135.6 s0
+  div 218 308.2 540 103.6 s1
+    div 218 308.2 632 103.6 s2
+      label 234 328.2 185 18 s1
+        input 288 326.2 129 16 s3
+      canvas 234 347.8 600 48 s4
+div 976 360 0 0 s5
+
+# components-audiowaveform--stopped
+div 202 292.2 572 135.6 s0
+  div 218 308.2 540 103.6 s1
+    div 218 308.2 632 103.6 s2
+      label 234 328.2 185 18 s1
+        input 288 326.2 129 16 s3
+      canvas 234 347.8 600 48 s6
+div 976 360 0 0 s5
+
+# components-audiowaveform--upward
+div 202 292.2 572 135.6 s0
+  div 218 308.2 540 103.6 s1
+    div 218 308.2 632 103.6 s2
+      label 234 328.2 185 18 s1
+        input 288 326.2 129 16 s3
+      canvas 234 347.8 600 48 s4
+div 976 360 0 0 s5
