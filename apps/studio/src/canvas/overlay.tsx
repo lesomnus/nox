@@ -1,0 +1,339 @@
+import type { PointerEvent } from "react";
+import type { Layer } from "../../../../tooling/catalog";
+import {
+  layerById,
+  select,
+  setState,
+  useStudio,
+  type Rect,
+} from "../state/store";
+import {
+  bottom,
+  contains,
+  dom,
+  nodeOf,
+  nodesOf,
+  rectOf,
+  right,
+  useGeometry,
+} from "./dom";
+import {
+  editable,
+  fieldOf,
+  startResize,
+  startSpacing,
+  type Edge,
+} from "./edits";
+import { startGesture } from "./gesture";
+import { pickAt } from "./pick";
+import { spacingRegions } from "./spacing";
+import { TextEditor } from "./text-editor";
+
+/** Overlays are laid out in screen pixels so strokes stay sharp at any zoom. */
+function useScreenRect() {
+  const { x, y, zoom } = useStudio((s) => s.view);
+  return (r: Rect) => ({
+    left: x + r.x * zoom,
+    top: y + r.y * zoom,
+    width: r.width * zoom,
+    height: r.height * zoom,
+  });
+}
+const round = (n: number) => Math.round(n * 10) / 10;
+
+const edges: { name: string; edge: Edge }[] = [
+  { name: "top", edge: { x: 0, y: -1 } },
+  { name: "right", edge: { x: 1, y: 0 } },
+  { name: "bottom", edge: { x: 0, y: 1 } },
+  { name: "left", edge: { x: -1, y: 0 } },
+  { name: "top left", edge: { x: -1, y: -1 } },
+  { name: "top right", edge: { x: 1, y: -1 } },
+  { name: "bottom right", edge: { x: 1, y: 1 } },
+  { name: "bottom left", edge: { x: -1, y: 1 } },
+];
+function Handles({ layer }: { layer: Layer }) {
+  const width = editable(layer, "width");
+  const height = editable(layer, "height");
+  return edges.map(({ name, edge }) => {
+    // A corner is only useful when both dimensions can change.
+    if ((edge.x && !width) || (edge.y && !height)) return null;
+    return (
+      <button
+        key={name}
+        type="button"
+        tabIndex={-1}
+        className="handle"
+        data-corner={!!edge.x && !!edge.y}
+        data-x={edge.x}
+        data-y={edge.y}
+        aria-label={`Resize ${name}`}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          e.stopPropagation();
+          startResize(e, layer, edge);
+        }}
+      />
+    );
+  });
+}
+
+function Spacing({ layer, node }: { layer: Layer; node: HTMLElement }) {
+  const place = useScreenRect();
+  const zoom = useStudio((s) => s.view.zoom);
+  const drag = useStudio((s) => s.drag);
+  const part = drag?.kind === "value" ? drag.part : undefined;
+  if (part === "size" || part === "offset") return null;
+  const { padding, gaps } = spacingRegions(node);
+  const press =
+    (region: Parameters<typeof startSpacing>[2]) =>
+    (e: PointerEvent<HTMLElement>) => {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      const point = { clientX: e.clientX, clientY: e.clientY };
+      startSpacing(point, layer, region, () => {
+        const hit = pickAt(point);
+        if (hit) select(hit.id, hit.instance);
+      });
+    };
+  return (
+    <>
+      {editable(layer, "padding") &&
+        padding.map(({ side, rect }) => {
+          const r = place(rect);
+          if (Math.min(r.width, r.height) < 1) return null;
+          return (
+            <button
+              key={side}
+              type="button"
+              tabIndex={-1}
+              className="spacing"
+              data-kind="padding"
+              data-axis={side === "left" || side === "right" ? "x" : "y"}
+              data-active={part === side}
+              aria-label={`Padding ${side}`}
+              title={`Padding ${round(side === "left" || side === "right" ? rect.width : rect.height)}`}
+              style={r}
+              onPointerDown={press({ padding: side })}
+            />
+          );
+        })}
+      {fieldOf(layer, "gap") &&
+        gaps.map(({ axis, rect }, index) => {
+          const size = axis === "x" ? rect.width : rect.height;
+          // Keep a closed gap grabbable without covering small neighbors.
+          const grab = Math.max(0, 6 - size * zoom) / 2;
+          const r = place(rect);
+          return (
+            <button
+              key={index}
+              type="button"
+              tabIndex={-1}
+              className="spacing"
+              data-kind="gap"
+              data-axis={axis}
+              data-active={part === "gap"}
+              data-locked={!editable(layer, "gap")}
+              aria-label={`Gap ${index + 1}`}
+              title={`Gap ${round(size)}`}
+              style={
+                axis === "x"
+                  ? { ...r, left: r.left - grab, width: r.width + 2 * grab }
+                  : { ...r, top: r.top - grab, height: r.height + 2 * grab }
+              }
+              onPointerDown={press({ gap: axis })}
+            />
+          );
+        })}
+    </>
+  );
+}
+
+/** Distances from the selection to the hovered element, as in Figma. */
+function Distances({ from, to }: { from: Rect; to: Rect }) {
+  const place = useScreenRect();
+  const lines: { axis: "x" | "y"; at: number; start: number; end: number }[] =
+    [];
+  const line = (axis: "x" | "y", at: number, start: number, end: number) => {
+    if (end - start > 0.5) lines.push({ axis, at, start, end });
+  };
+  const cx = from.x + from.width / 2;
+  const cy = from.y + from.height / 2;
+  if (contains(to, from) || contains(from, to)) {
+    const [outer, inner] = contains(to, from) ? [to, from] : [from, to];
+    const x = inner.x + inner.width / 2;
+    const y = inner.y + inner.height / 2;
+    line("x", y, outer.x, inner.x);
+    line("x", y, right(inner), right(outer));
+    line("y", x, outer.y, inner.y);
+    line("y", x, bottom(inner), bottom(outer));
+  } else {
+    if (to.x >= right(from)) line("x", cy, right(from), to.x);
+    else if (right(to) <= from.x) line("x", cy, right(to), from.x);
+    if (to.y >= bottom(from)) line("y", cx, bottom(from), to.y);
+    else if (bottom(to) <= from.y) line("y", cx, bottom(to), from.y);
+  }
+  return (
+    <>
+      <div className="measured" style={place(to)} />
+      {lines.map(({ axis, at, start, end }, index) => (
+        <div
+          key={index}
+          className="distance"
+          data-axis={axis}
+          style={place(
+            axis === "x"
+              ? { x: start, y: at, width: end - start, height: 0 }
+              : { x: at, y: start, width: 0, height: end - start },
+          )}
+        >
+          <span>{Math.round(end - start)}</span>
+        </div>
+      ))}
+    </>
+  );
+}
+
+function FrameChrome() {
+  const { x, y, zoom } = useStudio((s) => s.view);
+  const width = useStudio((s) => s.frameWidth);
+  const file = useStudio((s) => s.model.file);
+  const none = useStudio((s) => !s.selected);
+  const height = dom.art?.offsetHeight ?? 0;
+  const resize = (next: number) =>
+    setState({ frameWidth: Math.max(160, Math.min(2560, Math.round(next))) });
+  return (
+    <>
+      <button
+        type="button"
+        className="frame-label"
+        aria-label={`Select frame ${file}`}
+        aria-pressed={none}
+        style={{ left: x, top: y - 26, maxWidth: Math.max(80, width * zoom) }}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={() => select("")}
+      >
+        <span>{file.replace(/\.tsx$/, "")}</span>
+        <span className="frame-size">
+          {width} × {height}
+        </span>
+      </button>
+      <div
+        role="separator"
+        tabIndex={0}
+        aria-orientation="vertical"
+        aria-label="Resize frame"
+        aria-valuemin={160}
+        aria-valuemax={2560}
+        aria-valuenow={width}
+        className="frame-edge"
+        style={{ left: x + width * zoom, top: y, height: height * zoom }}
+        onKeyDown={(e) => {
+          const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+          if (!step) return;
+          e.preventDefault();
+          e.stopPropagation();
+          resize(width + step * (e.shiftKey ? 10 : 1));
+        }}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          e.stopPropagation();
+          startGesture(e, {
+            cursor: "ew-resize",
+            move: (_, dx) => resize(width + dx / zoom),
+            end: () => {},
+            cancel: () => setState({ frameWidth: width }),
+          });
+        }}
+      />
+    </>
+  );
+}
+
+export function Overlay({ alt }: { alt: boolean }) {
+  useGeometry();
+  const place = useScreenRect();
+  const design = useStudio((s) => s.mode === "design");
+  const selected = useStudio((s) => layerById(s, s.selected));
+  const instance = useStudio((s) => s.instance);
+  const hovered = useStudio((s) => layerById(s, s.hovered));
+  const drag = useStudio((s) => s.drag);
+  const editing = useStudio((s) => s.editing);
+  // New screens arrive with new elements.
+  useStudio((s) => s.Screen);
+  const copies = selected ? nodesOf(selected.id) : [];
+  const node = copies[instance] ?? copies[0];
+  const box = node && rectOf(node);
+  const over =
+    hovered && hovered !== selected && !drag ? nodeOf(hovered.id) : undefined;
+  const target = drag?.kind === "insert" ? drag.parent : undefined;
+  const parent = useStudio((s) => (target ? layerById(s, target) : undefined));
+  const container = target ? nodeOf(target) : undefined;
+  const moving = drag?.kind === "move";
+  const line = drag && drag.kind !== "value" ? drag.line : undefined;
+  return (
+    <div className="overlay">
+      <FrameChrome />
+      {design && (
+        <>
+          {selected && node && box && !moving && editing !== selected.id && (
+            <>
+              {copies
+                .filter((copy) => copy !== node)
+                .map((copy, index) => (
+                  <div
+                    key={index}
+                    className="twin"
+                    style={place(rectOf(copy))}
+                  />
+                ))}
+              {!alt && drag?.kind !== "insert" && (
+                <Spacing layer={selected} node={node} />
+              )}
+              <div
+                className="selection"
+                data-layer={selected.name}
+                data-locked={selected.fields.some(
+                  (f) => f.locked === "Shared expression",
+                )}
+                style={place(box)}
+              >
+                <Handles layer={selected} />
+                {!(alt && over) && (
+                  <span className="size-badge">
+                    {Math.round(box.width)} × {Math.round(box.height)}
+                  </span>
+                )}
+              </div>
+            </>
+          )}
+          {over && hovered && alt && box ? (
+            <Distances from={box} to={rectOf(over)} />
+          ) : (
+            over &&
+            hovered && (
+              <div className="hover" style={place(rectOf(over))}>
+                <span className="name-tag">{hovered.name}</span>
+              </div>
+            )
+          )}
+          {container && (
+            <div className="drop-target" style={place(rectOf(container))}>
+              <span className="name-tag">
+                {drag?.kind === "insert" ? drag.name + " → " : ""}
+                {parent?.name}
+              </span>
+            </div>
+          )}
+          {line && (
+            <div
+              className="drop-line"
+              data-axis={line.width ? "y" : "x"}
+              style={place(line)}
+            />
+          )}
+          {editing && <TextEditor key={editing} id={editing} />}
+        </>
+      )}
+    </div>
+  );
+}

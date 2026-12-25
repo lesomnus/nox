@@ -1,157 +1,268 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
-import { Box, Button, ScrollArea } from "@lesomnus/nox";
-import { activeLayer, select, send, useStudio } from "../state/store";
-import { clearPreview, findNode, preview } from "./preview";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  getState,
+  hover,
+  insert,
+  layerById,
+  notify,
+  select,
+  setState,
+  useStudio,
+} from "../state/store";
+import { dom } from "./dom";
+import { locateInsert, startMove } from "./edits";
+import { cancelGesture, gestureActive, startGesture } from "./gesture";
+import { Overlay } from "./overlay";
+import { drillInto, hoverAt, pickAt } from "./pick";
+import { Artboard } from "./screen";
+import { panBy, zoomBy, zoomToFit } from "./view";
+import { isTextField } from "../toolbar/shortcuts";
+import "./canvas.css";
+
+/** Track Alt for distances and Space for the hand tool. */
+function useModifiers() {
+  const [held, setHeld] = useState({ alt: false, space: false });
+  const over = useRef(false);
+  useEffect(() => {
+    const change = (e: KeyboardEvent) => {
+      const down = e.type === "keydown";
+      if (e.key === "Alt") {
+        if (over.current) e.preventDefault();
+        setHeld((h) => ({ ...h, alt: down }));
+      }
+      if (e.code !== "Space") return;
+      const target = e.target as HTMLElement;
+      const free =
+        over.current &&
+        getState().mode === "design" &&
+        !isTextField(target) &&
+        !target.closest(
+          "button,[role=menuitem],[role=option],[role=combobox],dialog",
+        );
+      if (down && free) e.preventDefault();
+      if (!down || free) setHeld((h) => ({ ...h, space: down }));
+    };
+    const reset = () => setHeld({ alt: false, space: false });
+    window.addEventListener("keydown", change);
+    window.addEventListener("keyup", change);
+    window.addEventListener("blur", reset);
+    return () => {
+      window.removeEventListener("keydown", change);
+      window.removeEventListener("keyup", change);
+      window.removeEventListener("blur", reset);
+    };
+  }, []);
+  return { ...held, over };
+}
+
+/** Whether something under the pointer can scroll in the wheel direction. */
+function scrolls(target: EventTarget | null, dx: number, dy: number) {
+  for (
+    let node = target instanceof Element ? target : null;
+    node && node !== dom.art;
+    node = node.parentElement
+  ) {
+    const { overflowX, overflowY } = getComputedStyle(node);
+    const free = (value: string) => value === "auto" || value === "scroll";
+    if (dy && free(overflowY) && node.scrollHeight > node.clientHeight)
+      return true;
+    if (dx && free(overflowX) && node.scrollWidth > node.clientWidth)
+      return true;
+  }
+  return false;
+}
 
 export function Canvas() {
-  const Screen = useStudio((s) => s.Screen);
-  const staged = useStudio((s) => s.staged);
-  const active = useStudio(activeLayer);
-  const revision = useStudio((s) => s.model.revision);
   const design = useStudio((s) => s.mode === "design");
-  const stage = useRef<HTMLDivElement>(null);
-  const art = useRef<HTMLDivElement>(null);
-  const frame = useRef<HTMLDivElement>(null);
-  const drag = useRef<{
-    x: number;
-    width: number;
-    revision: string;
-    id: string;
-    scale: number;
-  } | null>(null);
-  const resized = (d: { x: number; width: number; scale: number }, x: number) =>
-    Math.max(1, Math.round(d.width + d.scale * (x - d.x)));
+  const view = useStudio((s) => s.view);
+  const revision = useStudio((s) => s.model.revision);
+  const viewport = useRef<HTMLDivElement>(null);
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const { alt, space, over } = useModifiers();
 
   useLayoutEffect(() => {
-    if (!staged) return;
-    const node = findNode(staged.from);
-    const to = findNode(staged.to);
-    const parent = node?.parentNode;
-    if (!node || !to || !parent || parent !== to.parentNode) return;
-    const originalNext = node.nextSibling;
-    parent.insertBefore(node, staged.after ? to.nextSibling : to);
-    return () => {
-      if (
-        node.parentNode === parent &&
-        (!originalNext || originalNext.parentNode === parent)
-      )
-        parent.insertBefore(node, originalNext);
-    };
-  }, [staged]);
-
-  useLayoutEffect(() => {
-    const el = active && findNode(active.id),
-      parent = stage.current,
-      outline = frame.current;
-    if (!outline) return;
-    outline.hidden = !el;
-    if (!el || !parent || !design) return;
-    const reposition = () => {
-      const r = el.getBoundingClientRect(),
-        p = parent.getBoundingClientRect();
-      Object.assign(outline.style, {
-        left: r.left - p.left + parent.scrollLeft + "px",
-        top: r.top - p.top + parent.scrollTop + "px",
-        width: r.width + "px",
-        height: r.height + "px",
-      });
-      outline.dataset.size = Math.round(r.width) + " × " + Math.round(r.height);
-    };
-    reposition();
-    const observer = new ResizeObserver(reposition);
-    observer.observe(parent);
-    art.current
-      ?.querySelectorAll("[data-nox-node]")
-      .forEach((n) => observer.observe(n));
-    return () => {
-      observer.disconnect();
-      clearPreview();
-    };
-  }, [active, design, Screen, staged]);
-
-  useEffect(() => {
-    const cancel = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || !drag.current) return;
-      drag.current = null;
-      clearPreview();
-    };
-    window.addEventListener("keydown", cancel);
-    return () => window.removeEventListener("keydown", cancel);
+    if (!getState().viewReady) zoomToFit();
   }, []);
+  useEffect(() => {
+    const node = viewport.current;
+    const wheel = (e: WheelEvent) => {
+      const zooming = e.ctrlKey || e.metaKey;
+      if (!zooming && !design && scrolls(e.target, e.deltaX, e.deltaY)) return;
+      e.preventDefault();
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+      if (zooming) {
+        const step = Math.max(-25, Math.min(25, e.deltaY * unit));
+        return zoomBy(Math.exp(-step * 0.01), e);
+      }
+      const sideways = e.shiftKey && !e.deltaX;
+      panBy(
+        -(sideways ? e.deltaY : e.deltaX) * unit,
+        sideways ? 0 : -e.deltaY * unit,
+      );
+    };
+    // React registers wheel listeners as passive, which cannot stop page zoom.
+    node?.addEventListener("wheel", wheel, { passive: false });
+    return () => node?.removeEventListener("wheel", wheel);
+  }, [design]);
+  // A drag measured the previous version of the screen.
+  useLayoutEffect(() => {
+    if (!gestureActive()) return;
+    cancelGesture();
+    notify("The file changed during the drag, so it was cancelled.");
+  }, [revision]);
 
-  const width = active?.fields.find((f) => f.name === "width");
+  const pan = (e: React.PointerEvent) => {
+    let last = { x: 0, y: 0 };
+    startGesture(e, {
+      cursor: "grabbing",
+      threshold: 0,
+      move: (_, dx, dy) => {
+        panBy(dx - last.x, dy - last.y);
+        last = { x: dx, y: dy };
+      },
+      end: () => {},
+      cancel: () => {},
+    });
+  };
+  const pinch = (e: React.PointerEvent) => {
+    const { current } = touches;
+    const previous = current.get(e.pointerId);
+    if (!previous || current.size !== 2) return;
+    const other = [...current].find(([id]) => id !== e.pointerId)![1];
+    const next = { x: e.clientX, y: e.clientY };
+    current.set(e.pointerId, next);
+    const spread = (p: typeof next) => Math.hypot(p.x - other.x, p.y - other.y);
+    panBy((next.x - previous.x) / 2, (next.y - previous.y) / 2);
+    zoomBy(spread(next) / Math.max(1, spread(previous)), {
+      clientX: (next.x + other.x) / 2,
+      clientY: (next.y + other.y) / 2,
+    });
+  };
+  const release = (e: React.PointerEvent) =>
+    touches.current.delete(e.pointerId);
   return (
-    <ScrollArea
-      role="main"
-      className="studio-canvas"
-      horizontalScrollbar
-      scrollbarLabel="Scroll canvas"
-      horizontalScrollbarLabel="Scroll canvas horizontally"
-      contentClassName="canvas-content"
-    >
-      <Box ref={stage} className="stage" padding={48}>
-        <div
-          ref={art}
-          className="art"
-          onClickCapture={(e) => {
-            if (!design) return;
-            e.preventDefault();
+    <div
+      ref={(node) => {
+        viewport.current = node;
+        dom.viewport = node;
+      }}
+      role="region"
+      aria-label="Canvas"
+      className="viewport"
+      data-mode={design ? "design" : "preview"}
+      data-hand={space || undefined}
+      tabIndex={0}
+      onPointerEnter={() => {
+        over.current = true;
+      }}
+      onPointerLeave={() => {
+        over.current = false;
+        hover("");
+      }}
+      onPointerDownCapture={(e) => {
+        if (e.pointerType === "touch" && design) {
+          touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (touches.current.size === 2) {
+            cancelGesture();
             e.stopPropagation();
-            const id = (e.target as Element).closest<HTMLElement>(
-              "[data-nox-node]",
-            )?.dataset.noxNode;
-            if (id) select(id);
-          }}
-        >
-          <Screen />
-        </div>
-        {design && active && (
-          <div className="outline" ref={frame} data-label={active.name}>
-            {width && !width.locked && (
-              <Button
-                type="button"
-                effect="none"
-                className="handle"
-                aria-label="Resize width"
-                onPointerDown={(e) => {
-                  const element = findNode(active.id);
-                  if (!element) return;
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                  drag.current = {
-                    id: active.id,
-                    x: e.clientX,
-                    width: element.getBoundingClientRect().width,
-                    revision,
-                    scale: element.parentElement === art.current ? 2 : 1,
-                  };
-                }}
-                onPointerMove={(e) => {
-                  const d = drag.current;
-                  if (d && d.revision === revision)
-                    preview(active.id, "width", resized(d, e.clientX));
-                }}
-                onPointerUp={(e) => {
-                  const d = drag.current;
-                  drag.current = null;
-                  clearPreview();
-                  if (d && d.id === active.id && d.x !== e.clientX)
-                    void send({
-                      type: "set",
-                      id: d.id,
-                      name: "width",
-                      value: resized(d, e.clientX),
-                      revision: d.revision,
-                    });
-                }}
-                onPointerCancel={() => {
-                  drag.current = null;
-                  clearPreview();
-                }}
-              />
-            )}
-          </div>
-        )}
-      </Box>
-    </ScrollArea>
+            return;
+          }
+        }
+        if (e.button !== 1 && !space) return;
+        // The hand works over handles and running controls too.
+        e.preventDefault();
+        e.stopPropagation();
+        pan(e);
+      }}
+      onPointerMove={(e) => {
+        if (touches.current.size === 2) return pinch(e);
+        if (!design || gestureActive() || space) return;
+        // Handles and gap regions explain themselves.
+        if ((e.target as Element).closest(".handle,.frame-edge,.frame-label"))
+          return hover("");
+        hoverAt(e, e.ctrlKey || e.metaKey);
+      }}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onPointerDown={(e) => {
+        if (!design || e.button !== 0) return;
+        const hit = pickAt(e, e.ctrlKey || e.metaKey);
+        if (!hit) {
+          select("");
+          return;
+        }
+        select(hit.id, hit.instance);
+        const layer = layerById(getState(), hit.id);
+        if (layer) startMove(e, layer);
+      }}
+      onDoubleClick={(e) => {
+        if (design && !(e.target as Element).closest(".handle")) drillInto(e);
+      }}
+      onDragOver={(e) => {
+        const { drag } = getState();
+        if (drag?.kind !== "insert") return;
+        const place = locateInsert(e, drag.name);
+        if (place) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+        }
+        if (place?.parent !== drag.parent || place?.line?.x !== drag.line?.x)
+          setState({
+            drag: { ...drag, parent: place?.parent, line: place?.line },
+          });
+      }}
+      onDragLeave={(e) => {
+        const { drag } = getState();
+        if (
+          drag?.kind === "insert" &&
+          !(
+            e.relatedTarget instanceof Node &&
+            e.currentTarget.contains(e.relatedTarget)
+          )
+        )
+          setState({ drag: { kind: "insert", name: drag.name } });
+      }}
+      onDrop={(e) => {
+        const { drag } = getState();
+        if (drag?.kind !== "insert") return;
+        e.preventDefault();
+        const place = locateInsert(e, drag.name);
+        setState({ drag: undefined });
+        if (place) void insert(place.parent, drag.name, place.index);
+      }}
+    >
+      <div
+        className="world"
+        style={{
+          transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,
+        }}
+      >
+        <Artboard />
+      </div>
+      <Overlay alt={alt} />
+      <PointerBadge />
+    </div>
+  );
+}
+
+/** The value being dragged, next to the pointer. */
+function PointerBadge() {
+  const label = useStudio((s) =>
+    s.drag?.kind === "value" ? s.drag.label : "",
+  );
+  const badge = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const follow = (e: PointerEvent) => {
+      const box = dom.viewport?.getBoundingClientRect();
+      if (box && badge.current)
+        badge.current.style.transform = `translate(${e.clientX - box.x + 14}px, ${e.clientY - box.y + 14}px)`;
+    };
+    window.addEventListener("pointermove", follow, true);
+    return () => window.removeEventListener("pointermove", follow, true);
+  }, []);
+  return (
+    <div ref={badge} className="pointer-badge" hidden={!label} role="status">
+      {label}
+    </div>
   );
 }

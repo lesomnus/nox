@@ -1,39 +1,91 @@
 import { useEffect } from "react";
-import { Grid } from "@lesomnus/nox";
+import { ResizeHandle } from "@lesomnus/nox";
 import { Canvas } from "./canvas/canvas";
-import { Inspector } from "./inspector/inspector";
-import { Layers } from "./layers/layers";
-import { redo, undo } from "./state/store";
-import { StatusBar } from "./toolbar/status-bar";
+import { QuickInsert } from "./palette/quick-insert";
+import { panelsIn, type PanelSlot } from "./panels/registry";
+import { Slot } from "./panels/slot";
+import { setPanel, useStudio } from "./state/store";
+import { HelpDialog } from "./toolbar/help-dialog";
+import { handleShortcut } from "./toolbar/shortcuts";
+import { ErrorNotice, StatusBar } from "./toolbar/status-bar";
 import { Toolbar } from "./toolbar/toolbar";
 
-export function Studio() {
-  useEffect(() => {
-    const shortcut = (e: KeyboardEvent) => {
-      if (
-        !(e.ctrlKey || e.metaKey) ||
-        e.key.toLowerCase() !== "z" ||
-        e.target instanceof HTMLInputElement
-      )
-        return;
-      e.preventDefault();
-      void (e.shiftKey ? redo() : undo());
-    };
-    window.addEventListener("keydown", shortcut);
-    return () => window.removeEventListener("keydown", shortcut);
-  }, []);
+const limits: Record<PanelSlot, { min: number; max: number; size: number }> = {
+  left: { min: 200, max: 420, size: 248 },
+  right: { min: 240, max: 440, size: 272 },
+  bottom: { min: 120, max: 560, size: 220 },
+  aside: { min: 260, max: 560, size: 320 },
+};
+/** The handle sits on the inner edge, so right and bottom panels grow backwards. */
+function PanelHandle({ slot, label }: { slot: PanelSlot; label: string }) {
+  const { size } = useStudio((s) => s.panels[slot]);
+  const { min, max, size: initial } = limits[slot];
+  const flip = slot === "left" ? 1 : -1;
   return (
-    <Grid
-      className="studio"
-      columns="224px minmax(0,1fr) 264px"
-      height="100dvh"
-      minWidth={720}
-    >
+    <ResizeHandle
+      axis={slot === "bottom" ? "vertical" : "horizontal"}
+      label={label}
+      value={flip * size}
+      min={Math.min(flip * min, flip * max)}
+      max={Math.max(flip * min, flip * max)}
+      onChange={(value) => setPanel(slot, { size: Math.round(flip * value) })}
+      onReset={() => setPanel(slot, { size: initial })}
+    />
+  );
+}
+
+export function Studio() {
+  const panels = useStudio((s) => s.panels);
+  const preview = useStudio((s) => s.mode === "preview");
+  const bottom = panels.bottom.open && panelsIn("bottom").length > 0;
+  const aside = panels.aside.open && panelsIn("aside").length > 0;
+  useEffect(() => {
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
+  const line = "var(--ui-resize-handle-size)";
+  return (
+    <div className="studio" data-mode={preview ? "preview" : "design"}>
       <Toolbar />
-      <Layers />
-      <Canvas />
-      <Inspector />
+      <div
+        className="workspace"
+        style={{
+          gridTemplateColumns: `${panels.left.size}px ${line} minmax(240px, 1fr) ${line} ${panels.right.size}px${aside ? ` ${line} ${panels.aside.size}px` : ""}`,
+        }}
+      >
+        <Slot slot="left" label="Layers and components" />
+        <PanelHandle slot="left" label="Resize left panel" />
+        <main
+          className="center"
+          style={{
+            gridTemplateRows: bottom
+              ? `minmax(120px, 1fr) ${line} ${panels.bottom.size}px`
+              : "minmax(0, 1fr)",
+          }}
+        >
+          <div className="canvas-area">
+            <Canvas />
+            <ErrorNotice />
+          </div>
+          {bottom && (
+            <>
+              <PanelHandle slot="bottom" label="Resize bottom panel" />
+              <Slot slot="bottom" label="Bottom panel" />
+            </>
+          )}
+        </main>
+        <PanelHandle slot="right" label="Resize right panel" />
+        <Slot slot="right" label="Properties" />
+        {aside && (
+          <>
+            <PanelHandle slot="aside" label="Resize assistant panel" />
+            <Slot slot="aside" label="Assistant" />
+          </>
+        )}
+      </div>
       <StatusBar />
-    </Grid>
+      <HelpDialog />
+      <QuickInsert />
+    </div>
   );
 }

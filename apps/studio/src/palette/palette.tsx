@@ -1,0 +1,94 @@
+import { useState } from "react";
+import {
+  FindBar,
+  FindBarControls,
+  FindBarIcon,
+  FindBarInput,
+  ScrollArea,
+} from "@lesomnus/nox";
+import { available } from "../../../../tooling/catalog";
+import { insertAtSelection, insertTarget } from "../canvas/edits";
+import { Glyph } from "../icons";
+import { setMode, setState, useStudio } from "../state/store";
+import { search } from "./components";
+import "./palette.css";
+
+/** Components to drag onto the canvas or the layer tree. */
+export function Palette() {
+  const [query, setQuery] = useState("");
+  const target = useStudio(() => insertTarget());
+  const layers = useStudio((s) => s.model.layers);
+  const found = search(query);
+  const groups = [...new Set(found.map((item) => item.group))];
+  // An item without any valid parent on this screen cannot be dropped yet.
+  const usable = (name: string) =>
+    layers.some((l) => l.container && available(l.name).includes(name));
+  return (
+    <div className="palette">
+      <FindBar className="panel-search">
+        <FindBarControls>
+          <FindBarIcon />
+          <FindBarInput
+            type="search"
+            aria-label="Search components"
+            placeholder="Search components"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setQuery("");
+            }}
+          />
+        </FindBarControls>
+      </FindBar>
+      <ScrollArea scrollbarLabel="Scroll components">
+        <p className="palette-hint">
+          Drag onto the canvas, or click to add to{" "}
+          <strong>{target?.name ?? "a container"}</strong>.
+        </p>
+        {groups.map((group) => (
+          <section key={group} className="palette-group" aria-label={group}>
+            <h3>{group}</h3>
+            <div>
+              {found
+                .filter((item) => item.group === group)
+                .map(({ name, hint }) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className="palette-item"
+                    data-nox-focus-ring=""
+                    aria-label={`Insert ${name}`}
+                    title={
+                      usable(name)
+                        ? hint
+                        : `${hint}. Add its container to the screen first.`
+                    }
+                    disabled={!usable(name)}
+                    draggable={usable(name)}
+                    onDragStart={(e) => {
+                      e.dataTransfer.effectAllowed = "copy";
+                      e.dataTransfer.setData(
+                        "application/x-nox-component",
+                        name,
+                      );
+                      setMode("design");
+                      setState({ drag: { kind: "insert", name } });
+                    }}
+                    onDragEnd={() => setState({ drag: undefined })}
+                    onClick={() => {
+                      setMode("design");
+                      insertAtSelection(name);
+                    }}
+                  >
+                    <Glyph name={name} size={18} />
+                    <span>{name}</span>
+                  </button>
+                ))}
+            </div>
+          </section>
+        ))}
+        {!found.length && <p className="panel-empty">No components match.</p>}
+      </ScrollArea>
+    </div>
+  );
+}

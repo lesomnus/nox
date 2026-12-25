@@ -1,193 +1,346 @@
-import { useId, useRef, useState, useEffect } from "react";
-import type { Property } from "../../../../tooling/catalog";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Checkbox, ValueMenu, spacing } from "@lesomnus/nox";
+import type { Layer, Property } from "../../../../tooling/catalog";
+import { startGesture } from "../canvas/gesture";
 import {
-  Button,
-  Checkbox,
-  FormField,
-  Text,
-  ValueMenu,
-  spacing,
-} from "@lesomnus/nox";
+  clearPreview,
+  isToken,
+  nearestToken,
+  previewProps,
+  toPixels,
+} from "../canvas/preview";
+import { showCode } from "../code/reveal";
+import { Glyph } from "../icons";
+import { setProps, useStudio, type Value } from "../state/store";
+import { attributeLine } from "../state/source";
+import { fallbackOf, labelOf } from "./sections";
 
-const defaults: Record<string, string> = {
-  align: "stretch",
-  direction: "column",
-  justify: "start",
-  variant: "default",
-  anchor: "top-left",
-  fit: "cover",
-};
-type Value = NonNullable<Property["value"]>;
-export type EditorActions = {
-  save: (name: string, value: Value, revision: string) => void;
-  preview: (name: string, value: number | null) => void;
-};
+export type FieldProps = { layer: Layer; field: Property };
 
-export function Control({
-  field,
-  revision,
-  save,
-  preview,
-}: EditorActions & { field: Property; revision: string }) {
-  const { name, value, locked } = field;
-  const [draft, setDraft] = useState<string | null>(null);
-  const base = useRef(revision);
-  const input = useRef<HTMLInputElement>(null);
-  const token = field.kind === "space" && typeof value === "string";
-  const [pixels, setPixels] = useState(false);
-  useEffect(() => {
-    setPixels(false);
-  }, [revision]);
-  const id = useId();
-  const label = name[0].toUpperCase() + name.slice(1);
-  const row = { label, className: "studio-field" };
-  if (locked)
-    return (
-      <FormField {...row} title={locked}>
-        <Text as="code" variant="muted" truncate>
-          {locked}
-        </Text>
-      </FormField>
-    );
-  if (field.kind === "text")
-    return (
-      <FormField {...row} htmlFor={id}>
-        <input
-          id={id}
-          aria-label={name}
-          type="text"
-          maxLength={512}
-          value={draft ?? String(value ?? "")}
-          onChange={(e) => {
-            if (draft === null) base.current = revision;
-            setDraft(e.target.value);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
-            if (e.key === "Escape") setDraft(null);
-          }}
-          onBlur={() => {
-            if (draft !== null) save(name, draft, base.current);
-            setDraft(null);
-          }}
-        />
-      </FormField>
-    );
-  if (field.kind === "choice") {
-    const fallback =
-      name === "variant" && field.options.includes("body")
-        ? "body"
-        : defaults[name];
-    return (
-      <FormField {...row}>
-        <ValueMenu
-          label={name}
-          value={String(value ?? fallback ?? "")}
-          options={field.options.map((value) => ({ value, label: value }))}
-          choose={(next) => save(name, next, revision)}
-        />
-      </FormField>
-    );
-  }
-  if (field.kind === "boolean")
-    return (
-      <FormField {...row} htmlFor={id}>
-        <Checkbox
-          id={id}
-          aria-label={name}
-          checked={!!value}
-          onChange={(e) => save(name, e.target.checked, revision)}
-        />
-      </FormField>
-    );
-  const initial = token ? spacing[value as keyof typeof spacing] * 4 : value;
-  function cancel() {
-    setDraft(null);
-    setPixels(false);
-    preview(name, null);
-  }
-  function commit() {
-    if (draft !== null && draft !== "" && input.current?.checkValidity())
-      save(name, Number(draft), base.current);
-    cancel();
-  }
+export function Row({
+  label,
+  htmlFor,
+  onPointerDown,
+  children,
+}: {
+  label: string;
+  htmlFor?: string;
+  onPointerDown?: (e: React.PointerEvent) => void;
+  children: ReactNode;
+}) {
   return (
-    <FormField
-      {...row}
-      htmlFor={id}
-      className={"studio-field " + (field.kind === "space" ? "unit-field" : "")}
-    >
-      {token && !pixels ? (
-        <Button
-          id={id}
-          type="button"
-          className="token"
-          title="Convert to pixels"
-          onClick={() => setPixels(true)}
+    <div className="field">
+      {htmlFor ? (
+        <label
+          htmlFor={htmlFor}
+          data-scrub={!!onPointerDown}
+          title={onPointerDown && "Drag to change"}
+          onPointerDown={onPointerDown}
         >
-          {initial}px
-        </Button>
+          {label}
+        </label>
       ) : (
-        <input
-          id={id}
-          ref={input}
-          aria-label={name}
-          type="number"
-          min={field.min ?? 0}
-          step={field.min === undefined ? "any" : 1}
-          placeholder={
-            name === "width" || name === "height"
-              ? "Auto"
-              : name === "columns" || name === "span" || name === "rowSpan"
-                ? "1"
-                : "0"
-          }
-          value={draft ?? String(initial ?? "")}
-          onChange={(e) => {
-            if (draft === null) base.current = revision;
-            setDraft(e.target.value);
-            preview(
-              name,
-              e.target.value && e.target.validity.valid
-                ? e.target.valueAsNumber
-                : null,
-            );
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
-            if (e.key === "Escape") {
-              cancel();
-              requestAnimationFrame(() => input.current?.blur());
-            }
-          }}
-          onBlur={commit}
-        />
+        <span>{label}</span>
       )}
-      {field.kind === "space" ? (
+      <div className="field-control">{children}</div>
+    </div>
+  );
+}
+
+const reasons: Record<string, string> = {
+  "Shared expression": "Repeated in code",
+  "Spread props": "Set by spread props",
+  "Duplicate attribute": "Set more than once",
+};
+/** A value the application computes. Show where to change it. */
+export function LockedField({ layer, field }: FieldProps) {
+  const reason = reasons[field.locked!];
+  const line = attributeLine(layer, field.name);
+  return (
+    <Row label={labelOf(field.name)}>
+      <button
+        type="button"
+        className="locked"
+        data-nox-focus-ring=""
+        aria-label={`${field.name} is set in code, line ${line}`}
+        title={`Set in code: ${reason ?? field.locked}. Open line ${line}.`}
+        onClick={() => showCode(line)}
+      >
+        <Glyph name="lock" size={12} />
+        {reason ? <span>{reason}</span> : <code>{field.locked}</code>}
+        <small>line {line}</small>
+      </button>
+    </Row>
+  );
+}
+
+/**
+ * Keep what was typed until the file has been written and the screen reloaded.
+ * `base` is the revision the edit started from, so typing over an external
+ * change is rejected instead of overwriting it.
+ */
+function useDraft(layer: Layer, name: string) {
+  const revision = useStudio((s) => s.model.revision);
+  const [draft, setDraft] = useState<string>();
+  const base = useRef(revision);
+  const edits = useRef(0);
+  const saving = useRef(false);
+  return {
+    draft,
+    start(next: string) {
+      if (draft === undefined || saving.current) base.current = revision;
+      saving.current = false;
+      edits.current++;
+      setDraft(next);
+    },
+    cancel() {
+      edits.current++;
+      setDraft(undefined);
+      clearPreview();
+    },
+    async save(value: Value) {
+      if (saving.current) return;
+      saving.current = true;
+      const edit = edits.current;
+      await setProps(layer.id, { [name]: value }, base.current);
+      saving.current = false;
+      // Typing may have continued while the file was being written.
+      if (edits.current === edit) setDraft(undefined);
+    },
+  };
+}
+
+export function TextField({ layer, field }: FieldProps) {
+  const { draft, start, cancel, save } = useDraft(layer, field.name);
+  const id = useId();
+  const cancelled = useRef(false);
+  return (
+    <Row label={labelOf(field.name)} htmlFor={id}>
+      <input
+        id={id}
+        aria-label={field.name}
+        type="text"
+        maxLength={512}
+        data-idle={draft === undefined}
+        value={draft ?? String(field.value ?? "")}
+        onChange={(e) => start(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            cancelled.current = true;
+            cancel();
+          }
+          if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
+        }}
+        onBlur={() => {
+          if (draft !== undefined && !cancelled.current) void save(draft);
+          cancelled.current = false;
+        }}
+      />
+    </Row>
+  );
+}
+
+export function ChoiceField({ layer, field }: FieldProps) {
+  if (field.kind !== "choice") return null;
+  return (
+    <Row label={labelOf(field.name)}>
+      <ValueMenu
+        label={field.name}
+        value={String(field.value ?? fallbackOf(field))}
+        options={field.options.map((value) => ({ value, label: value }))}
+        choose={(value) => setProps(layer.id, { [field.name]: value })}
+      />
+    </Row>
+  );
+}
+
+export function BooleanField({ layer, field }: FieldProps) {
+  const id = useId();
+  return (
+    <Row label={labelOf(field.name)} htmlFor={id}>
+      <Checkbox
+        id={id}
+        aria-label={field.name}
+        checked={!!field.value}
+        onChange={(e) =>
+          void setProps(layer.id, { [field.name]: e.target.checked })
+        }
+      />
+    </Row>
+  );
+}
+
+const tokens = Object.keys(spacing);
+
+/**
+ * A number with Figma's shortcuts: arrows step by 1, Shift by 10, and the label
+ * scrubs. A spacing token stays a token until a pixel value is chosen.
+ */
+export function NumberField({
+  layer,
+  field,
+  prefix,
+  measured,
+}: FieldProps & { prefix?: string; measured?: number }) {
+  const { name, value } = field;
+  const min =
+    field.kind === "text" ? 0 : ((field as { min?: number }).min ?? 0);
+  const integer = field.kind === "number" && field.min !== undefined;
+  const space = field.kind === "space";
+  const token = space && isToken(value);
+  const { draft, start, cancel, save } = useDraft(layer, name);
+  const input = useRef<HTMLInputElement>(null);
+  const cancelled = useRef(false);
+  const id = useId();
+  const current = value === undefined ? "" : String(toPixels(value));
+  const shown = draft ?? current;
+  const parse = (text: string) => {
+    const number = Number(text);
+    return text.trim() !== "" &&
+      Number.isFinite(number) &&
+      number >= min &&
+      (!integer || Number.isInteger(number))
+      ? number
+      : undefined;
+  };
+  const change = (text: string) => {
+    start(text);
+    const number = parse(text);
+    if (number === undefined) clearPreview();
+    else previewProps(layer.id, { [name]: number });
+  };
+  function step(direction: 1 | -1, large: boolean) {
+    if (token && draft === undefined) {
+      const next = tokens[tokens.indexOf(String(value)) + direction];
+      if (next) void setProps(layer.id, { [name]: next });
+      return;
+    }
+    const from = parse(shown) ?? measured ?? min;
+    change(
+      String(Math.max(min, Math.round(from) + direction * (large ? 10 : 1))),
+    );
+  }
+  function scrub(e: React.PointerEvent) {
+    if (e.button !== 0) return;
+    const from = parse(current) ?? Math.round(measured ?? min);
+    let next: Value = from;
+    startGesture(e, {
+      cursor: "ew-resize",
+      move: (event, dx) => {
+        const number = Math.max(
+          min,
+          Math.round(from + dx * (event.shiftKey ? 10 : 1)),
+        );
+        next = token ? nearestToken(number) : number;
+        start(String(toPixels(next)));
+        previewProps(layer.id, { [name]: next });
+      },
+      end: (moved) => {
+        if (moved) void save(next);
+        else input.current?.select();
+      },
+      cancel,
+    });
+  }
+  const auto = name === "width" || name === "height";
+  const control = (
+    <div className="number" data-token={token && draft === undefined}>
+      {prefix && (
+        <label
+          htmlFor={id}
+          className="number-prefix"
+          title={`${labelOf(name)}. Drag to change`}
+          onPointerDown={scrub}
+        >
+          {prefix}
+        </label>
+      )}
+      <input
+        id={id}
+        ref={input}
+        aria-label={name}
+        type="number"
+        min={min}
+        step={integer ? 1 : "any"}
+        placeholder={auto ? "Auto" : integer ? "1" : "0"}
+        value={shown}
+        data-idle={draft === undefined}
+        onChange={(e) => change(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+            e.preventDefault();
+            step(e.key === "ArrowUp" ? 1 : -1, e.shiftKey);
+          } else if (e.key === "Enter") e.currentTarget.blur();
+          else if (e.key === "Escape") {
+            cancelled.current = true;
+            cancel();
+            e.currentTarget.blur();
+          }
+        }}
+        onBlur={() => {
+          if (cancelled.current || draft === undefined) {
+            cancelled.current = false;
+            return;
+          }
+          const number = parse(draft);
+          if (number === undefined) cancel();
+          else void save(number);
+        }}
+      />
+      {space ? (
         <ValueMenu
           label={name + " unit"}
           variant="compact"
-          minMenuWidth={84}
-          value={token && !pixels ? String(value) : "px"}
-          options={["px", ...Object.keys(spacing)].map((unit) => ({
-            value: unit,
-            label: unit,
-          }))}
+          minMenuWidth={112}
+          value={token && draft === undefined ? String(value) : "px"}
+          options={[
+            { value: "px", label: "px" },
+            ...tokens.map((unit) => ({
+              value: unit,
+              label: unit,
+              trailing: <small>{toPixels(unit)}</small>,
+            })),
+          ]}
           choose={(unit) => {
-            if (unit === "px") setPixels(true);
-            else {
-              cancel();
-              save(name, unit, revision);
-            }
+            if (unit !== "px") return setProps(layer.id, { [name]: unit });
+            if (token) return setProps(layer.id, { [name]: toPixels(value) });
           }}
         />
       ) : (
-        field.min === undefined && (
-          <Text as="small" variant="muted" className="px">
-            px
-          </Text>
-        )
+        <span className="number-unit">
+          {auto && shown === ""
+            ? measured !== undefined && Math.round(measured)
+            : !integer && "px"}
+        </span>
       )}
-    </FormField>
+    </div>
   );
+  return prefix ? (
+    control
+  ) : (
+    <Row label={labelOf(name)} htmlFor={id} onPointerDown={scrub}>
+      {control}
+    </Row>
+  );
+}
+
+export function Field(props: FieldProps) {
+  const { field } = props;
+  if (field.locked) return <LockedField {...props} />;
+  switch (field.kind) {
+    case "text":
+      return <TextField {...props} />;
+    case "choice":
+      return <ChoiceField {...props} />;
+    case "boolean":
+      return <BooleanField {...props} />;
+    case "number":
+    case "space":
+      return <NumberField {...props} />;
+  }
+}
+
+/** Forget a half-typed value when another element is selected. */
+export function usePreviewCleanup() {
+  useEffect(() => clearPreview, []);
 }
