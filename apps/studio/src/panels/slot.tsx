@@ -27,6 +27,7 @@ function Area({
   children?: ReactNode;
 }) {
   const Panel = active.component;
+  const file = useStudio((s) => s.model.file);
   const several = panels.length > 1;
   return (
     <section className="slot" data-slot={name} aria-label={label}>
@@ -56,7 +57,7 @@ function Area({
         role={several ? "tabpanel" : undefined}
         aria-label={several ? active.title : undefined}
       >
-        <Panel />
+        <Panel key={active.perScreen ? `${active.id} ${file}` : active.id} />
       </div>
     </section>
   );

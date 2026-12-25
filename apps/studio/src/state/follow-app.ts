@@ -1,4 +1,5 @@
 import { gestureActive } from "../canvas/gesture";
+import { hot } from "../client/hot";
 import { forgetModels } from "../client/models";
 import { APP_EVENT, fetchVersion, forgetVersions } from "../client/version";
 import type { AppInfo } from "../../vite/app";
@@ -26,7 +27,7 @@ async function adopt() {
 }
 
 export function followApp() {
-  import.meta.hot?.on(APP_EVENT, (info: AppInfo) => {
+  hot?.on(APP_EVENT, (info: AppInfo) => {
     next = info;
     void adopt().catch(() => {});
   });

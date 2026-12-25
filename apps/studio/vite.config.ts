@@ -36,6 +36,7 @@ export default defineConfig({
         process.env.NOX_SCREEN ?? "apps/studio/fixtures/profile.tsx",
       ),
       screens: ["apps/studio/fixtures/*.tsx"],
+      ownNox: true,
       stateDir: process.env.NOX_STUDIO_STATE_DIR,
       executionPolicy: executionPolicy(process.env.NOX_STUDIO_EXECUTION_POLICY),
     }),

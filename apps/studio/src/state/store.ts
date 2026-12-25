@@ -48,6 +48,7 @@ import { load, save } from "./persist";
 import { textTaken } from "./guard";
 import {
   allow,
+  forgetConsent,
   missingConsent,
   openModel,
   potentialModel,
@@ -534,11 +535,16 @@ function forgetRefusal({ conflict, error, savedRevision, busy }: EditState) {
   else refused.revision = savedRevision;
 }
 
-/** Follow the edit server. Call it before the first `showScreen`. */
+let disconnect = () => {};
+/**
+ * Follow the edits of one file. Call it before the first `showScreen`, and before `replaceScreen`
+ * with the session of the next screen.
+ */
 export function connect(edit: EditSession) {
+  disconnect();
   session = edit;
   const { client } = edit;
-  edit.subscribe(() => {
+  const unsubscribe = edit.subscribe(() => {
     if (!state) return;
     const { conflict, error } = edit.getState();
     // The person holds the pointer, so tell them why the drag stops, not that a save failed.
@@ -558,7 +564,7 @@ export function connect(edit: EditSession) {
     forgetRefusal(next);
   });
   let epoch = client.state?.epoch;
-  client.listen((message) => {
+  const forget = client.listen((message) => {
     if (!state) return;
     if (client.state && client.state.epoch !== epoch) {
       if (epoch)
@@ -592,6 +598,10 @@ export function connect(edit: EditSession) {
       },
     });
   });
+  disconnect = () => {
+    unsubscribe();
+    forget();
+  };
 }
 
 /** What the selected layers are called in the version on the canvas. */
@@ -639,52 +649,90 @@ function settled({ busy }: EditState) {
   if (!busy) anchor = { ids: state.selection, revision };
 }
 
+/** What belongs to one screen, as somebody left it the last time. */
+function stateOf(model: Model, source: string) {
+  const saved = load<SavedScreen>("screen:" + model.file);
+  const selected = model.layers.find(
+    (l) => l.id === saved.selected && l.name === saved.name,
+  );
+  const { x, y, zoom } = saved.view ?? {};
+  const restored = [x, y, zoom].every(Number.isFinite) && !!zoom;
+  anchor = { ids: selected ? [selected.id] : [], revision: model.revision };
+  const frameWidth = number(saved.frameWidth, 480);
+  const frame = Math.max(0, number(saved.frame, 0));
+  const frames = (saved.frames ?? []).filter(Number.isFinite);
+  const several = frames[frame] === frameWidth;
+  return {
+    model,
+    source,
+    edit: session.getState(),
+    ...selecting(anchor.ids),
+    instance: 0,
+    hovered: "",
+    shownState: saved.shownState,
+    frameStates:
+      several && saved.frameStates?.length === frames.length
+        ? saved.frameStates
+        : undefined,
+    passing: false,
+    view: restored ? saved.view! : { x: 0, y: 0, zoom: 1 },
+    viewReady: restored,
+    frameWidth,
+    frames: several ? frames : [frameWidth],
+    frame: several ? frame : 0,
+    opened: { ids: [], lent: [], revision: model.revision },
+  } satisfies Partial<StudioState>;
+}
+/**
+ * Goes on with another screen. The window stays as it is, and everything about the screen before
+ * goes away. Call it after `connect`, which has to have the session of the new one.
+ */
+export function replaceScreen({ model: shown, source }: ScreenVersion) {
+  answer?.(false);
+  answer = undefined;
+  forgetConsent();
+  plain = shown;
+  doomed = [];
+  refused = undefined;
+  picks++;
+  state = {
+    ...state,
+    ...stateOf(shown, source),
+    pick: state.pick + 1,
+    below: undefined,
+    dialog: undefined,
+    asking: undefined,
+    insertAt: undefined,
+    renaming: undefined,
+    menu: undefined,
+    editing: undefined,
+    tool: undefined,
+    drag: undefined,
+    staged: undefined,
+    notice: undefined,
+    away: undefined,
+  };
+  for (const notify of listeners) notify();
+}
+
 /** Show a version of the screen that is about to be, or already is, on the canvas. */
 export function showScreen({ model: shown, source }: ScreenVersion) {
   plain = shown;
   const model = openModel(shown);
   const edit = session.getState();
   if (!state) {
-    const saved = load<SavedScreen>("screen:" + model.file);
-    const selected = model.layers.find(
-      (l) => l.id === saved.selected && l.name === saved.name,
-    );
-    const { x, y, zoom } = saved.view ?? {};
-    const restored = [x, y, zoom].every(Number.isFinite) && !!zoom;
-    anchor = { ids: selected ? [selected.id] : [], revision: model.revision };
-    const frameWidth = number(saved.frameWidth, 480);
-    const frame = Math.max(0, number(saved.frame, 0));
-    const frames = (saved.frames ?? []).filter(Number.isFinite);
-    const several = frames[frame] === frameWidth;
     const canvas = load<{ rulers: boolean; screenTheme: Theme }>("canvas");
     state = {
-      model,
-      source,
-      edit,
-      ...selecting(anchor.ids),
-      instance: 0,
-      hovered: "",
+      ...stateOf(model, source),
       pick: 0,
       previewStates: {},
-      shownState: saved.shownState,
-      frameStates:
-        several && saved.frameStates?.length === frames.length
-          ? saved.frameStates
-          : undefined,
       mode: "design",
-      passing: false,
-      view: restored ? saved.view! : { x: 0, y: 0, zoom: 1 },
-      viewReady: restored,
-      frameWidth,
-      frames: several ? frames : [frameWidth],
-      frame: several ? frame : 0,
       rulers: canvas.rulers ?? true,
       screenTheme: (["light", "dark"] as const).find(
         (theme) => theme === canvas.screenTheme,
       ),
       bare: false,
       panels: restorePanels(),
-      opened: { ids: [], lent: [], revision: model.revision },
       split: load<{ split: boolean }>("dock").split === true,
     };
     return;
@@ -720,7 +768,7 @@ export function showScreen({ model: shown, source }: ScreenVersion) {
  * A field saves what was typed when it loses the focus. That has to happen before the selection
  * or the mode changes, because the field goes away with them.
  */
-function settleInput() {
+export function settleInput() {
   const { activeElement: input } = document;
   if (input instanceof HTMLElement && input.dataset.idle === "false")
     input.blur();
@@ -1556,19 +1604,3 @@ export const labelOfItem = (name: string) => {
     own?.presetLabels[preset] ?? own?.label ?? paletteItem(name)?.label ?? name
   );
 };
-type Recent = { files: string[] };
-export const recentFiles = () => load<Recent>("recent").files ?? [];
-/** Open another TSX file of the workspace. The dev server reloads every Studio page then. */
-export async function openScreen(path: string) {
-  const response = await fetch("/__nox/screens", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ path }),
-  });
-  if (!response.ok) throw new Error(await response.text());
-  const { current }: { current: string } = await response.json();
-  const before = [state.model.file, ...recentFiles()];
-  const files = [...new Set([current, ...before])];
-  save("recent", { files: files.slice(0, 8) });
-  return current;
-}

@@ -211,6 +211,7 @@ export function draw() {
     });
     const preview = shownPreview(state, index);
     link.show({
+      file: model.file,
       theme: themeNow(),
       design,
       passing,
@@ -233,6 +234,12 @@ export function carriedSlot(): Rect | undefined {
   );
 }
 
+/** Forgets what is drawn on a screen that is not open any more. */
+export function leavePreview() {
+  local = { commands: [], revision: "" };
+  carried = undefined;
+  Object.assign(built, { revision: "", classes: new Set(), fresh: new Set() });
+}
 export function clearPreview() {
   if (!local.commands.length) return;
   local = { commands: [], revision: "" };

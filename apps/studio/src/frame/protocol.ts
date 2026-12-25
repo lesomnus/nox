@@ -12,6 +12,9 @@ export const SCREEN_HOST = "screen.localhost";
 export const screenOrigin = ({ port }: { port: string }) =>
   `http://${SCREEN_HOST}${port && `:${port}`}`;
 
+/** Modules with this name and the path of a screen load that screen. See `vite/screen-module.ts`. */
+export const SCREEN_MODULE = "@nox-studio/open/";
+
 export type Box = { x: number; y: number; width: number; height: number };
 type Sides<T> = { top: T; right: T; bottom: T; left: T };
 
@@ -103,6 +106,8 @@ export type Plan = {
   opened: string[];
 };
 export type FrameState = {
+  /** The screen, by its path in the workspace. Another one is loaded into the same document. */
+  file: string;
   theme: "light" | "dark";
   design: boolean;
   /** Clicks reach the app while designing. */

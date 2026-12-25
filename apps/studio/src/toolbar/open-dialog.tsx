@@ -2,14 +2,8 @@ import { useEffect, useState } from "react";
 import type { Candidate } from "../client";
 import { Glyph } from "../icons";
 import { Finder, type Finding } from "../palette/finder";
-import {
-  getSession,
-  nameOf,
-  openScreen,
-  recentFiles,
-  setState,
-  useStudio,
-} from "../state/store";
+import { getSession, nameOf, setState, useStudio } from "../state/store";
+import { openScreen, recentFiles } from "../state/screens";
 import { matching } from "./match";
 
 /** More rows help nobody, and take long to draw. */
@@ -44,8 +38,8 @@ export function OpenDialog() {
     setProblem(undefined);
     setOpening(path);
     try {
-      // The page reloads with the new screen.
-      if ((await openScreen(path)) === file) close();
+      await openScreen(path);
+      close();
     } catch (e) {
       setProblem(e instanceof Error ? e.message : String(e));
     } finally {

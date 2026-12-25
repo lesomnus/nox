@@ -40,6 +40,8 @@ const isDocument = ({ headers }: IncomingMessage) =>
  */
 export async function separateOrigins(
   vite: ViteDevServer,
+  /** The screen to begin with. */
+  screen: string,
   req: IncomingMessage,
   res: ServerResponse,
   next: (error?: unknown) => void,
@@ -69,7 +71,9 @@ export async function separateOrigins(
   try {
     const html = await vite.transformIndexHtml(
       "/src/frame/frame.html",
-      await readFile(page, "utf8"),
+      (await readFile(page, "utf8")).replace("%SCREEN%", () =>
+        encodeURIComponent(screen),
+      ),
     );
     res
       .writeHead(200, {

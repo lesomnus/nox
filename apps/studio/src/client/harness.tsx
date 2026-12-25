@@ -58,5 +58,5 @@ export function Harness() {
 createRoot(document.getElementById("root")!).render(<Harness />);
 if (import.meta.hot) {
   import.meta.hot.accept("@screen", (next) => follower.replace(next));
-  void keepFresh(() => screen.model.revision);
+  void keepFresh(() => screen.model);
 }

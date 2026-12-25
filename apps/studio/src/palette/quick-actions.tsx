@@ -11,8 +11,6 @@ import {
   layersOf,
   nameOf,
   notify,
-  openScreen,
-  recentFiles,
   redo,
   setMode,
   setPanel,
@@ -20,6 +18,7 @@ import {
   undo,
   useStudio,
 } from "../state/store";
+import { openScreen, recentFiles } from "../state/screens";
 import { pathTo } from "../state/tree";
 import { toggleCompare } from "../toolbar/frame-width";
 import { toggleCompareStates } from "../toolbar/state-menu";

@@ -2,6 +2,7 @@
 // session and the files are out of its reach. See `protocol.ts`.
 import { loaded } from "../client/light-react";
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
   ThemeProvider,
@@ -10,16 +11,17 @@ import {
 } from "@lesomnus/nox";
 import "@lesomnus/nox/styles.css";
 import type { Layer } from "../../../../tooling/catalog";
-import { keepFresh } from "../client/fresh";
+import { keepFresh, screenNow } from "../client/fresh";
 import { ScreenBoundary } from "../client/react";
 import {
   evaluatedModel,
   followScreen,
   settleScreen,
+  type Follower,
   type RunningScreen,
   type ScreenHost,
 } from "../client/screen";
-import { giveProps, loadSetup } from "../client/setup";
+import { giveProps, loadSetup, type ScreenModule } from "../client/setup";
 import { isInline } from "../state/nesting";
 import { followLayer } from "../state/tree";
 import { draw, tryOut, undraw } from "./draw";
@@ -36,14 +38,16 @@ import {
   takeSnapshot,
 } from "./measure";
 import { holdMenus, keepOpen, openedNow } from "./opened";
-import type {
-  Envelope,
-  FrameState,
-  FromFrame,
-  Page,
-  SentSnapshot,
-  Snapshot,
-  ToFrame,
+import { showStyles, someHidden } from "./sheets";
+import {
+  SCREEN_MODULE,
+  type Envelope,
+  type FrameState,
+  type FromFrame,
+  type Page,
+  type SentSnapshot,
+  type Snapshot,
+  type ToFrame,
 } from "./protocol";
 
 loaded();
@@ -55,6 +59,14 @@ const post = (message: FromFrame) =>
 let state: FrameState | undefined;
 let given: FrameState["props"];
 let screen: RunningScreen;
+/** The path of the screen that is open. What `screen` has can still be the one before. */
+let file = decodeURIComponent(
+  document.querySelector<HTMLMetaElement>('meta[name="nox-screen"]')!.content,
+);
+/** Another screen is on its way, so nobody wants to know how the one before looks. */
+let loading = true;
+/** Nothing is rendered, for a moment between two screens. */
+let blank = false;
 let rendered = false;
 /** React shows a version that `screen` does not name yet, so nothing measured now has a name. */
 let between = false;
@@ -105,7 +117,7 @@ const planFor = (revision: string) =>
   state?.plans.find((p) => p.revision === revision);
 /** Draws on the version that is shown. Without a plan for it, one is on its way. */
 function redraw() {
-  if (between) return;
+  if (between || loading) return;
   const { revision } = screen.model;
   const plan = planFor(revision);
   if (plan) keepOpen(plan.opened);
@@ -215,7 +227,7 @@ function check() {
 }
 function report() {
   measuring = false;
-  if (between) return;
+  if (between || loading) return;
   // Not in every frame, because Studio has to draw what it hears.
   if (moves()) setTimeout(touch, 50);
   const next = snapshot();
@@ -318,14 +330,15 @@ function receive(message: ToFrame) {
         JSON.stringify(before?.props) !== JSON.stringify(state.props);
       if (changed) giveProps((given = state.props));
       begin();
-      if (!screen) return;
+      if (state.file !== file) void open(state.file);
+      if (loading) return;
       if (before?.theme !== state.theme) for (const notify of heard) notify();
       if (changed) return show({ ...screen });
       redraw();
       return report();
     }
     case "measure": {
-      if (!screen) return;
+      if (loading) return;
       settleScreen();
       const trials = message.trials.map(tryOut);
       return post({
@@ -336,6 +349,7 @@ function receive(message: ToFrame) {
       });
     }
     case "retry":
+      if (loading) return;
       return show({ ...screen });
     case "capture": {
       const { key, width, node } = message;
@@ -381,12 +395,14 @@ function leave() {
 
 function Frame() {
   const root = useRef(container);
-  const now = useSyncExternalStore(subscribe, () => screen);
+  const now = useSyncExternalStore(subscribe, () => (blank ? null : screen));
   useLayoutEffect(() => {
+    if (!now) return;
     between = false;
     redraw();
     report();
   }, [now]);
+  if (!now) return null;
   return (
     <ThemeProvider storage={theme}>
       <ScreenBoundary
@@ -405,14 +421,74 @@ holdFocus(() => state);
 holdNavigation(post);
 const started = new Promise<void>((resolve) => (begin = resolve));
 post({ type: "ready" });
-await loadSetup(() => import("@studio-setup"));
-// A screen that throws while it loads must not keep the frame from following the file.
-let reason: unknown;
-const first = await import("@screen").catch((e) => void (reason = e));
-await started;
-const follower = followScreen(host, first ?? undefined, show, leave, reason);
-createRoot(container).render(<Frame />);
-watch();
-// Written here, because Vite looks for it in the module that imports the screen.
-import.meta.hot?.accept("@screen", (next) => follower.replace(next));
-if (first) void keepFresh(() => screen.model.revision);
+const prepared = loadSetup(() => import("@studio-setup"));
+
+let follower: Follower | undefined;
+type Loader = { load(time: number): Promise<ScreenModule> };
+declare global {
+  /** Called by the module that loads a screen, when its state cannot be kept. */
+  var __noxReplaced: ((path: string, module: unknown) => void) | undefined;
+}
+globalThis.__noxReplaced = (path, module) => {
+  if (path === file) follower?.replace(module);
+};
+
+const sheets = () =>
+  screenNow().then(
+    (now) => now.path === file && showStyles(now.styles),
+    () => {},
+  );
+// An edit can bring back a style sheet that only the screen before had.
+import.meta.hot?.on("vite:afterUpdate", () => {
+  if (someHidden()) void sheets();
+});
+
+/** Runs a screen in this document, in place of the one before. */
+async function open(path: string) {
+  const own = {};
+  latest = own;
+  file = path;
+  loading = true;
+  follower?.pause();
+  await prepared;
+  if (latest !== own) return;
+  // What ran last is known by this, and nothing did if the new one throws while it loads.
+  globalThis.__noxScreen = undefined;
+  // A screen that throws while it loads must not keep the frame from following the file.
+  let reason: unknown;
+  const module = await import(
+    /* @vite-ignore */ `/@id/${encodeURI(SCREEN_MODULE + path)}.js`
+  )
+    .then((loader: Loader) => loader.load(Date.now()))
+    .catch((e) => void (reason = e));
+  await started;
+  if (follower && latest === own) await sheets();
+  if (latest !== own) return;
+  if (follower) {
+    // Nothing of the one before may stay, also if the new one does not get as far as rendering.
+    undraw();
+    keepOpen([]);
+    blank = true;
+    flushSync(render);
+    blank = false;
+    if (location.pathname + location.search + location.hash !== "/")
+      history.replaceState(null, "", "/");
+    scrollTo(0, 0);
+    last = undefined;
+    between = rendered = loading = false;
+    follower.open(module, reason);
+  } else {
+    loading = false;
+    follower = followScreen(host, module, show, leave, reason);
+    createRoot(container).render(<Frame />);
+    watch();
+  }
+  if (module)
+    void keepFresh(
+      () =>
+        latest === own ? { path, revision: screen.model.revision } : undefined,
+      () => void open(path),
+    );
+}
+let latest = {};
+void open(file);

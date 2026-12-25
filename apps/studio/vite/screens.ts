@@ -43,6 +43,21 @@ export class Screens {
     return [...new Set([this.initial, ...files, this.current.path])];
   }
 
+  /** One screen is opened after the other, so that every page hears of the last one last. */
+  private turn: Promise<unknown> = Promise.resolve();
+  private async open(path: string, changed: () => Promise<void>) {
+    // The edit server refuses paths outside the workspace and files that are not TSX.
+    const { document } = await this.client.call("document.open", { path });
+    if (document.path !== this.current.path) {
+      const { files } = await this.client.call("workspace.list", {});
+      const problem = files.find((f) => f.path === document.path)?.problem;
+      if (problem) throw new Error(problem);
+      this.current = { document: document.id, path: document.path };
+      await changed();
+    }
+    return document.path;
+  }
+
   /** `GET` lists the screens. `POST {path}` opens any TSX file the edit server accepts. */
   async handle(
     req: IncomingMessage,
@@ -66,18 +81,12 @@ export class Screens {
     }
     try {
       const path = await readPath(req);
-      // The edit server refuses paths outside the workspace and files that are not TSX.
-      const { document } = await this.client.call("document.open", { path });
-      if (document.path !== this.current.path) {
-        const { files } = await this.client.call("workspace.list", {});
-        const problem = files.find((f) => f.path === document.path)?.problem;
-        if (problem) throw new Error(problem);
-        this.current = { document: document.id, path: document.path };
-        await changed();
-      }
+      const opened = this.turn.then(() => this.open(path, changed));
+      this.turn = opened.catch(() => {});
+      const current = await opened;
       res
         .writeHead(200, { "content-type": "application/json" })
-        .end(JSON.stringify({ current: document.path }));
+        .end(JSON.stringify({ current }));
     } catch (e) {
       res
         .writeHead(400)

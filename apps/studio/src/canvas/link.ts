@@ -90,6 +90,16 @@ export class FrameLink {
     return !!snapshot?.revision && snapshot.viewport === this.height.viewport;
   }
 
+  /** Forgets the screen, because the frame shows another one from now on. */
+  reset() {
+    this.mirror = undefined;
+    this.height = newHeight;
+    this.typing = false;
+    this.stale = false;
+    this.settle();
+    this.events.resized();
+  }
+
   show(state: FrameState) {
     this.state = state;
     if (!this.ready) return;
