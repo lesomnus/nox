@@ -11,6 +11,7 @@ import {
   useStudio,
 } from "../state/store";
 import { insertShown } from "../state/overlays";
+import { load, save } from "../state/persist";
 import { isTextField } from "../frame/keys";
 import { artAt, dom } from "./dom";
 import { catchLateKeys } from "../toolbar/shortcuts";
@@ -143,7 +144,11 @@ export function Canvas() {
   const { alt, space, over } = useModifiers();
 
   useLayoutEffect(() => {
-    if (!getState().viewReady) fitWhenLoaded();
+    // The view of last time can be from a larger window. What was cut off then stays so.
+    const now = dom.viewport?.clientWidth ?? 0;
+    const { width: last = Infinity } = load<{ width: number }>("pane");
+    const cut = now < last && frameFits(last) && !frameFits(now);
+    if (!getState().viewReady || cut) fitWhenLoaded();
     // A window that changes its size keeps a centered frame in the center.
     const sizeNow = () => ({
       width: dom.viewport?.clientWidth ?? 0,
@@ -160,8 +165,10 @@ export function Canvas() {
           ? (next[length] - size[length]) / 2
           : 0;
       const [dx, dy] = [move("x", "width"), move("y", "height")];
+      const fitted = frameFits(size.width);
       size = next;
       if (dx || dy) panBy(dx, dy);
+      if (fitted && !frameFits(next.width)) bringBack(next.width);
     };
     window.addEventListener("resize", resize);
     return () => {
@@ -173,9 +180,11 @@ export function Canvas() {
     // A panel that opens over the screen would hide what somebody works on.
     const pane = viewport.current!;
     let width = pane.clientWidth;
+    save("pane", { width });
     const sizes = new ResizeObserver(() => {
       const before = width;
       width = pane.clientWidth;
+      save("pane", { width });
       if (width < before && frameFits(before) && !frameFits(width))
         bringBack(width);
     });

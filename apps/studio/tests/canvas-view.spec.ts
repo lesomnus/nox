@@ -189,3 +189,43 @@ export default () => <Stack padding={20} />;
     await expect(page.locator(".inspector-title small")).toHaveText("1 layer");
   });
 });
+
+test.describe("a small window", () => {
+  test.use({ viewport: { width: 1024, height: 720 } });
+  test("has the whole frame in view, also when a large one was left before", async ({
+    studio,
+    page,
+  }) => {
+    /** How much of the frame is outside of the canvas, on the side where it is more. */
+    const hidden = async () => {
+      const canvas = (await page.locator(".viewport").boundingBox())!;
+      const art = (await page.locator(".art").boundingBox())!;
+      return Math.max(
+        canvas.x - art.x,
+        art.x + art.width - canvas.x - canvas.width,
+      );
+    };
+    await expect(studio.selection()).toHaveCount(0);
+    await expect.poll(hidden).toBeLessThan(0);
+    await page.waitForTimeout(2500);
+    expect(await hidden()).toBeLessThan(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.keyboard.press("Control+0");
+    await expect.poll(hidden).toBeLessThan(0);
+    // The view is saved a moment later.
+    await page.waitForTimeout(500);
+    const { url } = studio;
+    await page.goto("about:blank");
+    await page.setViewportSize({ width: 1024, height: 720 });
+    await page.goto(url);
+    await expect(studio.layers().first()).toBeVisible({ timeout: 20000 });
+    await expect(page.locator(".art[data-ready]")).toBeVisible();
+    await expect.poll(hidden).toBeLessThan(0);
+    // So does a window that gets smaller.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.keyboard.press("Control+0");
+    await expect.poll(hidden).toBeLessThan(0);
+    await page.setViewportSize({ width: 1024, height: 720 });
+    await expect.poll(hidden).toBeLessThan(0);
+  });
+});
