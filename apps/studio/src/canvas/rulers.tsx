@@ -95,7 +95,11 @@ function Ruler({
         );
       })}
       {mark &&
-        [mark.from, mark.to].map((value, i) => (
+        // One label is all that fits along a small selection.
+        ((mark.to - mark.from) * zoom < 34
+          ? [mark.from]
+          : [mark.from, mark.to]
+        ).map((value, i) => (
           <g key={i}>{text(Math.round(value), at(value), true)}</g>
         ))}
     </svg>

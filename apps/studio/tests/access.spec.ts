@@ -118,10 +118,11 @@ test.describe("the canvas", () => {
     expect(badge.y + badge.height).toBeLessThanOrEqual(beta.y);
 
     await page.keyboard.press("/");
-    const backdrop = await page
-      .getByRole("dialog")
-      .evaluate((d) => getComputedStyle(d, "::backdrop").backgroundColor);
-    expect(backdrop).toBe("rgba(0, 0, 0, 0)");
+    const backdrop = await page.getByRole("dialog").evaluate((d) => {
+      const style = getComputedStyle(d, "::backdrop");
+      return [style.backgroundColor, style.backdropFilter];
+    });
+    expect(backdrop).toEqual(["rgba(0, 0, 0, 0)", "none"]);
     await page.keyboard.press("Escape");
 
     await page.keyboard.press("Shift+Digit1");

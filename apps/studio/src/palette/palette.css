@@ -59,7 +59,7 @@ dialog.quick {
   width: min(360px, 90vw);
   margin-top: 64px;
 }
-dialog.quick::backdrop {
+dialog.quick:is([open], [data-closing])::backdrop {
   background: none;
   backdrop-filter: none;
 }

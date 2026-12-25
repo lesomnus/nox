@@ -320,3 +320,19 @@
   text-align: right;
   color: var(--ui-muted);
 }
+/* Menus are as dense as the panels, and tall enough to show every action of a layer. */
+.action-menu-popup.action-menu-popup {
+  --ui-action-menu-width: 236px;
+  --ui-menu-scroll-max-height: 720px;
+  --ui-menu-item-line-height: 16px;
+  --ui-menu-item-padding-block: 4px;
+  font-size: 12px;
+}
+.action-menu-popup.action-menu-popup
+  :is([role="menuitem"], [role="menuitemcheckbox"]) {
+  font-size: 12px;
+}
+.action-menu-popup.action-menu-popup kbd {
+  height: 16px;
+  font-size: 10px;
+}
