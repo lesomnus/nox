@@ -85,6 +85,8 @@ type EventData =
       asksScope: boolean;
     }
   | { type: "text"; delta: string }
+  /** What the agent thinks. It is about the moment, and no part of the answer. */
+  | { type: "thought"; delta: string }
   | {
       type: "tool";
       call: string;
@@ -93,6 +95,7 @@ type EventData =
       state: ToolState;
       /** What an edit does, one line per command. */
       steps?: string[];
+      /** While it runs, in the version that the agent changes. */
       places?: Places;
       detail?: string;
       /** The name of a picture the tool returned. */
@@ -100,7 +103,7 @@ type EventData =
     }
   | ({ type: "usage" } & Usage)
   | { type: "error"; message: string }
-  | { type: "done"; outcome: Outcome };
+  | { type: "done"; outcome: Outcome; at?: number };
 /** Numbered from 1 within a chat. */
 export type ChatEvent = { id: number; turn: number } & EventData;
 export type NewChatEvent = EventData;
@@ -145,7 +148,12 @@ export type ChatTurn = {
   /** The ID of a task in `client.state.tasks`. */
   task: string | null;
   parts: ChatPart[];
+  /** What the agent thinks now, or nothing while it does or says something. */
+  thought: string;
   outcome: Outcome | null;
+  /** When the message was sent and when the work ended, for the time it took. */
+  startedAt: number | null;
+  endedAt: number | null;
 };
 
 /** Adds an event to the turns. */
@@ -165,6 +173,9 @@ export function reduceChat(turns: ChatTurn[], event: ChatEvent): ChatTurn[] {
         usage: null,
         ...fresh,
         parts: [],
+        thought: "",
+        startedAt: event.at ?? null,
+        endedAt: null,
       },
     ];
   }
@@ -185,11 +196,18 @@ function change(turn: ChatTurn, event: ChatEvent): ChatTurn {
       if (last?.type !== "text")
         return {
           ...turn,
+          thought: "",
           parts: [...parts, { type: "text", text: event.delta }],
         };
       const text = last.text + event.delta;
-      return { ...turn, parts: [...parts.slice(0, -1), { ...last, text }] };
+      return {
+        ...turn,
+        thought: "",
+        parts: [...parts.slice(0, -1), { ...last, text }],
+      };
     }
+    case "thought":
+      return { ...turn, thought: turn.thought + event.delta };
     case "tool": {
       const { type: _, id: _id, turn: _turn, ...tool } = event;
       const { call } = tool;
@@ -197,6 +215,7 @@ function change(turn: ChatTurn, event: ChatEvent): ChatTurn {
       const at = parts.findIndex((p) => p.type === "tool" && p.call === call);
       return {
         ...turn,
+        thought: "",
         parts:
           at < 0
             ? [...parts, part]
@@ -213,7 +232,13 @@ function change(turn: ChatTurn, event: ChatEvent): ChatTurn {
         parts: [...parts, { type: "error", message: event.message }],
       };
     case "done":
-      return { ...turn, status: "done", outcome: event.outcome };
+      return {
+        ...turn,
+        status: "done",
+        thought: "",
+        outcome: event.outcome,
+        endedAt: event.at ?? null,
+      };
     default:
       return turn;
   }

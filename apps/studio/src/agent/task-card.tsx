@@ -206,7 +206,7 @@ export function Dock() {
     </div>
   );
 }
-const needsRun = ({ execution }: TaskWithDrafts) =>
+export const needsRun = ({ execution }: TaskWithDrafts) =>
   execution === "pending" || execution === "denied";
 
 function Decision({ task }: { task: TaskWithDrafts }) {
@@ -282,7 +282,7 @@ export function Decide({ task }: { task: TaskWithDrafts }) {
 }
 
 /** Saves the draft as it is once the edits by hand have arrived in it. */
-async function saveDraft({ id }: TaskWithDrafts) {
+export async function saveDraft({ id }: TaskWithDrafts) {
   const { client } = getSession();
   await settleEdits();
   const task = client.state?.tasks.find((t) => t.id === id);
@@ -367,7 +367,7 @@ export function RunCard({ task }: { task: TaskWithDrafts }) {
 }
 
 /** What the agent asks for beyond its scope. */
-function ScopeRequest({ task }: { task: TaskWithDrafts }) {
+export function ScopeRequest({ task }: { task: TaskWithDrafts }) {
   const state = useServer();
   const expansion = task.expansion!;
   const kinds = kindsOf(expansion);

@@ -1,0 +1,241 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./studio";
+
+const source = `import { Stack, Text } from "@lesomnus/nox";
+
+export default function ProfileCard() {
+  return (
+    <Stack gap={16} padding={24} width={400}>
+      <Stack direction="row" gap={12}>
+        <Text>Lin Park</Text>
+        <Text variant="muted">Designer</Text>
+      </Stack>
+      <Text>One line too many</Text>
+    </Stack>
+  );
+}
+`;
+test.use({ source, agent: "scripted" });
+
+const shots = process.env.NOX_ASK_SHOTS;
+const shoot = (page: Page, name: string) =>
+  shots ? page.screenshot({ path: `${shots}/${name}.png` }) : undefined;
+
+const parts = (page: Page) => {
+  const box = page.getByRole("region", { name: "Ask the assistant" });
+  return {
+    box,
+    field: page.getByRole("textbox", { name: "Ask about the selection" }),
+    in: (name: string) => box.getByRole("button", { name, exact: true }),
+    banner: page.locator(".holder-banner"),
+    work: page.locator(".agent-work"),
+    marks: page.locator(".overlay .mark-open"),
+    card: (name: string) => page.getByRole("group", { name, exact: true }),
+    dock: page.getByRole("log", { name: "Conversation" }),
+  };
+};
+/** Asks for the script that changes, adds and removes something, and waits for its draft. */
+async function polish(page: Page) {
+  const { field, in: button } = parts(page);
+  await page.keyboard.press("Control+k");
+  await field.fill("Polish this card");
+  await field.press("Enter");
+  await expect(button("Accept")).toBeVisible({ timeout: 20_000 });
+}
+
+test("a request is asked, followed, refined and accepted next to the layers", async ({
+  studio,
+  page,
+}) => {
+  const { box, field, in: button, banner, work } = parts(page);
+  await studio.selectLayer(0);
+  await page.keyboard.press("Control+k");
+  await expect(field).toBeFocused();
+  await expect(box.locator("header")).toContainText("in ProfileCard");
+  await expect(
+    box.getByRole("list", { name: "Ideas for the selection" }),
+  ).toContainText("Make this responsive below 480px");
+  await shoot(page, "1-ask");
+
+  await field.fill("Make this section more compact");
+  await field.press("Enter");
+  await expect(button("Stop")).toBeVisible();
+  await expect(box.getByRole("status")).not.toBeEmpty();
+  await expect(work.first()).toBeVisible();
+  await expect(banner).toHaveCount(0);
+  await expect(field).toBeFocused();
+  await shoot(page, "2-working");
+
+  await expect(button("Accept")).toBeVisible();
+  await expect(work).toHaveCount(0);
+  await expect(box).toContainText("more compact now");
+  // The agent has taken the file, worked and given it back, and the cursor is where it was.
+  await expect(field).toBeFocused();
+  await shoot(page, "3-draft");
+  await page.keyboard.type("Change the title to Mina");
+  await page.keyboard.press("Enter");
+  await expect(box).toContainText("The title says “Mina” now.");
+  await button("Accept").click();
+  await expect(box).toHaveCount(0);
+  await expect.poll(() => studio.read()).toMatch(/gap=\{8\}[\s\S]*Mina/);
+});
+
+test("the same conversation is in the panel, and the box can be left at any time", async ({
+  studio,
+  page,
+}) => {
+  const { box, field, in: button, banner, dock } = parts(page);
+  await studio.selectLayer(0);
+  await page.keyboard.press("Control+k");
+  await field.fill("Make this section more compact");
+  await field.press("Enter");
+  await expect(button("Stop")).toBeVisible();
+  // A second request waits for the first one.
+  await field.fill("Change the title to Mina");
+  await field.press("Enter");
+  await expect(
+    box.getByRole("list", { name: "Waiting requests" }),
+  ).toContainText("Change the title to Mina");
+  await field.press("Escape");
+  await expect(box).toHaveCount(0);
+  await expect(banner).toBeVisible();
+  await page.keyboard.press("Control+j");
+  await expect(dock).toContainText("The title says “Mina” now.", {
+    timeout: 20_000,
+  });
+  await expect(dock.getByRole("article")).toHaveCount(2);
+  // The box shows the draft that is there.
+  await page.getByRole("region", { name: "Canvas" }).focus();
+  await page.keyboard.press("Control+k");
+  await expect(button("Discard")).toBeVisible();
+  await expect(banner).toHaveCount(0);
+  await button("Discard").click();
+  await expect(box).toHaveCount(0);
+  await studio.saved(source);
+});
+
+test("stops in place, and says so", async ({ studio, page }) => {
+  const { box, field, in: button } = parts(page);
+  await studio.selectLayer(0);
+  await page.keyboard.press("Control+k");
+  await field.fill("Wait");
+  await field.press("Enter");
+  await button("Stop").click();
+  await expect(box).toContainText("Stopped. Nothing was changed.");
+  await expect(field).toBeFocused();
+  await studio.saved(source);
+});
+
+test("opens from the menu and from the selection, with ideas, actions and earlier requests", async ({
+  studio,
+  page,
+}) => {
+  const { box, field, in: button } = parts(page);
+  await studio.selectLayer(0);
+  await page
+    .getByRole("button", { name: "Ask the assistant about this" })
+    .click();
+  await expect(field).toBeFocused();
+  await field.press("Escape");
+
+  const at = await studio.center(studio.node(4));
+  await page.mouse.click(at.x, at.y, { button: "right" });
+  await page.getByRole("menuitem", { name: "Ask assistant…" }).click();
+  await expect(field).toBeFocused();
+  await expect(box.locator("header")).toContainText("Text");
+
+  await field.fill("/lo");
+  await expect(box.getByRole("list", { name: "Actions" })).toContainText(
+    "/loading",
+  );
+  await shoot(page, "4-actions");
+  await field.press("Tab");
+  await expect(field).toHaveValue("Add a loading state");
+  await field.fill("Change the title to Mina");
+  await field.press("Enter");
+  await expect(button("Discard")).toBeVisible();
+  await field.press("ArrowUp");
+  await expect(field).toHaveValue("Change the title to Mina");
+  await field.press("ArrowDown");
+  await expect(field).toHaveValue("");
+  await button("Discard").click();
+  await studio.saved(source);
+});
+
+test("each change has a mark with its code, and one can be taken back alone", async ({
+  studio,
+  page,
+}) => {
+  const { marks, card, in: button } = parts(page);
+  await studio.selectLayer(0);
+  await polish(page);
+  await expect(marks).toHaveCount(3);
+  await expect(page.locator(".agent-mark")).toHaveCount(2);
+  await shoot(page, "5-marks");
+
+  await page.locator('.overlay .mark-open[data-kind="removed"]').click();
+  const removed = card("Removed Text");
+  await expect(removed).toContainText("One line too many");
+  await shoot(page, "6-removed");
+  await removed.getByRole("button", { name: "Take back" }).click();
+  await expect(removed).toHaveCount(0);
+  await expect(marks).toHaveCount(2);
+
+  await page.locator('.overlay .mark-open[data-kind="changed"]').click();
+  const changed = card("Changed Stack");
+  await expect(changed).toContainText("gap={16}");
+  await expect(changed).toContainText("gap={20}");
+  await shoot(page, "7-changed");
+  await changed.getByRole("button", { name: "Take back" }).click();
+  await expect(marks).toHaveCount(1);
+  // It is an edit of the draft like any other.
+  await page.getByRole("region", { name: "Canvas" }).focus();
+  await page.keyboard.press("Control+z");
+  await expect(marks).toHaveCount(2);
+  await page.keyboard.press("Control+Shift+z");
+  await expect(marks).toHaveCount(1);
+
+  await button("Accept").click();
+  await expect
+    .poll(() => studio.read())
+    .toBe(
+      source
+        .replace("import { Stack, Text }", "import { Stack, Text, Divider }")
+        .replace("too many</Text>\n", "too many</Text>\n      <Divider />\n"),
+    );
+});
+
+test("the panel shows what the agent says and does, and points at the layers", async ({
+  studio,
+  page,
+}) => {
+  const { dock } = parts(page);
+  await studio.selectLayer(0);
+  await page.keyboard.press("Control+j");
+  const input = page.getByRole("textbox", { name: "Request" });
+  // It is there for a moment only.
+  const thought = page.waitForFunction(() =>
+    document.querySelector(".thought")?.textContent?.includes("uneven"),
+  );
+  await input.fill("Polish this card");
+  await input.press("Enter");
+  await thought;
+  const composer = page.getByRole("form", {
+    name: "Continue the conversation",
+  });
+  await expect(composer.getByRole("button", { name: "Stop" })).toBeVisible();
+  await expect(composer.locator(".elapsed")).toHaveText(/^\d+ s$/);
+  // What it says comes between the steps, before the end.
+  await expect(dock).toContainText("First the space between the parts.");
+  await shoot(page, "8-panel");
+  await expect(dock).toContainText("This is calmer now", { timeout: 20_000 });
+  await expect(dock.locator(".thought")).toHaveCount(0);
+  await expect(dock.locator(".usage")).toContainText(/tokens · \d+ s/);
+  // The selected layer is outlined anyway.
+  await studio.selectLayer(1);
+  await dock.getByRole("button", { name: /gap/ }).hover();
+  await expect(page.locator(".overlay .hover")).toBeVisible();
+  await shoot(page, "9-step");
+  await input.press("ArrowUp");
+  await expect(input).toHaveValue("Polish this card");
+});

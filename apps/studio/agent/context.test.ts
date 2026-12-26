@@ -1,0 +1,60 @@
+// @vitest-environment node
+import { expect, it } from "vitest";
+import { catalogText, conventionsOf, readCatalog, screenText } from "./context";
+
+it("tells every component with its properties in a small text", () => {
+  const catalog = readCatalog();
+  const text = catalogText(catalog);
+  for (const { name, fields } of catalog.components) {
+    const line = text
+      .split("\n")
+      .find((l) => new RegExp(`^- ${name}[ :]`).test(l))!;
+    // What is left out is what many components share, which has a name.
+    if (!/SIZING|SURFACE/.test(line))
+      for (const field of fields)
+        if (field.name !== "data-nox-name") expect(line).toContain(field.name);
+  }
+  expect(text).toContain("space (xs, sm, md, lg, xl)");
+  expect(text.length).toBeLessThan(9000);
+});
+
+it("tells the components of the app by their ID", () => {
+  const catalog = readCatalog();
+  const card = {
+    id: "app/card#Card",
+    name: "Card",
+    fields: [{ name: "tone" }],
+  };
+  expect(
+    catalogText({ ...catalog, project: { components: [card] } }),
+  ).toContain("- Card: tone — `app/card#Card`");
+});
+
+it("sees how a file is written", () => {
+  const module = conventionsOf(`import { Stack } from "@lesomnus/nox";
+import styles from "./card.module.css";
+export const A = () => <Stack className={styles.card}><p className={styles.note} /></Stack>;`);
+  expect(module[0]).toContain(
+    "CSS Module ./card.module.css as `styles`, with the classes card, note.",
+  );
+  expect(module[1]).toBe("It imports from @lesomnus/nox.");
+  const utilities = conventionsOf(
+    `export const A = () => <div className="mt-4 text-sm md:flex-row"><b className="px-2" /></div>;`,
+  );
+  expect(utilities).toEqual([
+    expect.stringContaining("utility classes such as mt-4, text-sm"),
+  ]);
+  expect(conventionsOf("export const a = 1;")).toEqual([]);
+});
+
+it("leaves a long file to the tool that reads parts of it", () => {
+  const source = `// ${"x".repeat(70_000)}`;
+  const text = screenText(
+    { path: "a.tsx", revision: "r1", source, model: { layers: [] } as never },
+    { operations: ["set"], code: [], imports: [] },
+    ["A in a.tsx"],
+  );
+  expect(text).toContain("You may change A in a.tsx, with design commands.");
+  expect(text).toContain("Read it with studio_read");
+  expect(text.length).toBeLessThan(400);
+});

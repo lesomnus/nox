@@ -158,6 +158,11 @@ export class EditServer {
     }
   }
 
+  /** The file with what can be edited, if it is not the one that the server was built with. */
+  get catalog() {
+    return this.options.catalog;
+  }
+
   get pid() {
     return this.child?.pid;
   }

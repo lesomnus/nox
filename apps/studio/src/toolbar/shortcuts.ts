@@ -1,5 +1,5 @@
 import { isTextField, reservedKey, typesText } from "../frame/keys";
-import { toggleAssistant } from "../agent/state";
+import { openAsk, toggleAssistant } from "../agent/state";
 import { gestureActive } from "../canvas/gesture";
 import { insertText, nudge, shiftSelection } from "../canvas/edits";
 import { dom, inScreen } from "../canvas/dom";
@@ -56,6 +56,7 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [["C"], "Show or hide code"],
       [["H"], "Show or hide history"],
       [[mod, "J"], "Ask the assistant"],
+      [[mod, "K"], "Ask about the selection, next to it"],
       [[mod, "O"], "Open a file"],
       [[mod, "Z"], "Undo"],
       [[mod, "Shift", "Z"], "Redo"],
@@ -179,6 +180,7 @@ export function handleShortcut(e: KeyboardEvent) {
     if (key === "=" || key === "+") return run(() => zoomStep(1));
     if (key === "-") return run(() => zoomStep(-1));
     if (state.mode !== "design") return;
+    if (key === "k" && !e.shiftKey) return run(openAsk);
     if (!state.selected && !selectionArrives()) return;
     const { layers } = state.model;
     // The browser would load the page again.

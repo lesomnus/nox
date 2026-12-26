@@ -267,20 +267,90 @@
   outline: 1.5px solid var(--studio-agent);
   outline-offset: 1px;
 }
-/* A badge on the corner, which leaves the colors of the design as they are. */
-.agent-mark::after {
-  content: "";
+/* Above the corner, which has a handle while the layer is selected. */
+.mark-open.mark-open {
   position: absolute;
-  top: -5px;
-  right: -5px;
-  width: 8px;
-  height: 8px;
+  bottom: calc(100% + 3px);
+  right: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
   background: var(--studio-agent);
+  color: #1a1a1a;
   box-shadow: 0 0 0 1.5px var(--studio-frame);
+  cursor: pointer;
+  pointer-events: auto;
 }
-.agent-mark[data-mark="added"]::after {
-  border-radius: 2px;
+.mark-open.mark-open[data-kind="added"] {
+  border-radius: 4px;
+  background: var(--studio-added);
+}
+.mark-open.mark-open[data-kind="removed"] {
+  background: var(--studio-removed);
+}
+.mark-open[aria-expanded="true"] {
+  outline: 2px solid var(--studio-accent);
+}
+.change .mark-open.mark-open {
+  position: static;
+  flex: none;
+  box-shadow: none;
+  cursor: default;
+}
+/* Where the agent is at work. */
+.agent-work {
+  border-radius: 3px;
+  outline: 1.5px solid var(--studio-agent);
+  outline-offset: 1px;
+  background: color-mix(in srgb, var(--studio-agent) 8%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .agent-work {
+    overflow: hidden;
+  }
+  .agent-work::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      100deg,
+      transparent 30%,
+      color-mix(in srgb, var(--studio-agent) 34%, transparent) 50%,
+      transparent 70%
+    );
+    animation: agent-work 1.4s linear infinite;
+  }
+}
+@keyframes agent-work {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+.overlay .ask-open {
+  position: absolute;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--studio-panel);
+  color: var(--studio-agent-text);
+  box-shadow: 0 0 0 1px var(--studio-line-strong);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.ask-open[data-side="below"] {
+  top: calc(100% + 9px);
+}
+.ask-open[data-side="above"] {
+  bottom: calc(100% + 9px);
 }
 .twin,
 .selection[data-locked="true"] {

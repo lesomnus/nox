@@ -2,7 +2,13 @@ import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Button, ToggleButton } from "@lesomnus/nox";
 import { CloseIcon } from "@lesomnus/nox/icons/semantic";
-import { cancelChat, openTask, type Chat, type Mention } from "../client";
+import {
+  cancelChat,
+  openTask,
+  type Chat,
+  type ChatTurn,
+  type Mention,
+} from "../client";
 import { useChat } from "../client/react";
 import { Glyph } from "../icons";
 import {
@@ -14,6 +20,7 @@ import {
 } from "../state/store";
 import { useDisconnected } from "../toolbar/connection";
 import { MentionMenu, mentionAt, useMentions } from "./mentions";
+import { Elapsed, useRecall } from "./progress";
 import { readPictures } from "./pictures";
 import {
   addMention,
@@ -38,6 +45,7 @@ export function Composer({
   goesOn = false,
   byHand = 0,
   onStop,
+  turn,
   disabled,
   label,
 }: {
@@ -47,6 +55,8 @@ export function Composer({
   /** How many edits of this person the open draft has. */
   byHand?: number;
   onStop?: () => Promise<unknown>;
+  /** The message that the agent works on. */
+  turn?: ChatTurn;
   /** Why nothing can be sent. */
   disabled?: string;
   label: string;
@@ -65,6 +75,7 @@ export function Composer({
   const file = useRef<HTMLInputElement>(null);
   const id = useId();
 
+  const recall = useRecall(draft, setDraft);
   const found = mentionAt(draft, cursor);
   const choose: Parameters<typeof useMentions>[1] = ({ name, mention }) => {
     if (!found) return;
@@ -191,6 +202,7 @@ export function Composer({
             // Enter also ends the composition of a Korean or Japanese word.
             if (e.nativeEvent.isComposing) return;
             if (mentions.onKey(e.key)) return e.preventDefault();
+            if (recall(e.key)) return e.preventDefault();
             if (e.key !== "Enter" || e.shiftKey) return;
             e.preventDefault();
             if (ready) void sendDraft();
@@ -199,7 +211,8 @@ export function Composer({
         <footer>
           {running ? (
             <small>
-              Your next message waits its turn. Stopping discards the changes.
+              {turn && <Elapsed turn={turn} />} · Your next message waits its
+              turn. Stopping discards the changes.
             </small>
           ) : goesOn ? (
             <small>Goes on with the open request and its permissions.</small>
@@ -231,12 +244,12 @@ export function Composer({
             <Button
               type="button"
               variant="solid"
-              className="composer-send"
-              aria-label="Stop"
+              className="composer-stop"
               title="Stop and discard this draft"
               onClick={onStop}
             >
-              <Glyph name="stop" size={14} />
+              <Glyph name="stop" size={12} />
+              Stop
             </Button>
           )}
           {(!running || !!draft.trim()) && (
@@ -273,6 +286,7 @@ export function ChatComposer({ chat }: { chat: Chat }) {
       goesOn={!running && task?.state === "submitted"}
       byHand={task?.byHand.done.length}
       onStop={() => cancelChat(chat)}
+      turn={running ? state.turns.at(-1) : undefined}
     />
   );
 }
