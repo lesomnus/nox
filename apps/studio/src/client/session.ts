@@ -70,8 +70,11 @@ export type EditState = {
   deleted: boolean;
   /** The working document has syntax errors. `model` is the last one without. */
   broken: boolean;
+  /** Whether this session has a step to take back in this document. */
   canUndo: boolean;
   canRedo: boolean;
+  /** Whether it has one in other files only. See `stepElsewhere`. */
+  elsewhere: { undo: boolean; redo: boolean };
   lease: (Lease & { mine: boolean }) | null;
   /** The open task on this document, of any session. */
   pendingTask: Task | null;
@@ -164,7 +167,17 @@ const CHECK_MS = 50;
 const SURE_MS = 1000;
 /** The screen gets every draft of a cancelled drag within this time. */
 const LATE_MS = 3000;
+/** How long an edit waits for the quick one of somebody else, and how often it asks. */
+const HELD_MS = 1000;
+const HELD_PAUSE_MS = 60;
 const LEASE_MS = 60_000;
+/** Why a delegated lease goes back to the session that had it before. */
+const RETURNED: readonly string[] = [
+  "task_ended",
+  "released",
+  "expired",
+  "session_closed",
+];
 const MODEL_LIMIT = 30;
 const interrupted = () =>
   new StudioError(
@@ -614,9 +627,9 @@ export class EditSession {
   }
 
   /**
-   * Takes back the latest step of this session in any file, after the edits that are still being
-   * saved, or a certain one with all its files. Without one, nothing. `force` does what was refused because
-   * somebody else changed the same nodes since.
+   * Takes back the latest step of this session in this document, after the edits that are still
+   * being saved, or a certain one with all its files. Without one, nothing, and the result has no
+   * `entry`. `force` does what was refused because somebody else changed the same nodes since.
    */
   undo(entry?: HistoryEntry, force = false) {
     return this.travel("undo", entry, force);
@@ -1058,6 +1071,7 @@ export class EditSession {
     }: Pick<EditOptions, "summary" | "extend">,
   ): Promise<EditResult | undefined> {
     const { client, document } = this;
+    const patience = Date.now() + HELD_MS;
     const current = () =>
       this.reviewed()?.revision ?? client.state?.documents[document]?.revision;
     for (let tries = 1; ; tries++) {
@@ -1086,8 +1100,15 @@ export class EditSession {
         this.left.delete(revision);
         return { revision, nodes };
       } catch (e) {
-        if ((e as StudioError).code !== "revision_conflict" || tries > 3)
-          throw e;
+        const { code } = e as StudioError;
+        if (code === "lease_held" || code === "document_busy") {
+          // Two windows saved at the same moment. The other one is done soon.
+          if (Date.now() > patience) throw e;
+          await new Promise((resolve) => setTimeout(resolve, HELD_PAUSE_MS));
+          tries--;
+          continue;
+        }
+        if (code !== "revision_conflict" || tries > 3) throw e;
         await this.refresh();
         if (current() === base) throw e;
       }
@@ -1162,14 +1183,44 @@ export class EditSession {
   }
 
   /**
-   * What undo or redo takes without an entry: the latest step of this session in any file. An older
-   * one in the open file would be a surprise as long as a newer one stays.
+   * What undo or redo takes without an entry: the latest step of this session in this document. It
+   * is undefined if a step in other files has to go first. See `stepElsewhere`.
    */
   nextStep(op: "undo" | "redo") {
-    const { client } = this;
-    const { entries, ...next } = client.state!.history;
-    const id = next[op][client.session!];
+    const { step, first } = this.steps(op);
+    return first ? undefined : step;
+  }
+
+  /** The step of this session that comes next once this document has none, in other files. */
+  stepElsewhere(op: "undo" | "redo") {
+    const { step, first } = this.steps(op);
+    if (step) return first;
+    const { entries, ...next } = this.client.state!.history;
+    const id = next[op][this.client.session];
     return entries.find((e) => e.id === id);
+  }
+
+  /** The next step in this document, and the one in other files that it has to wait for. */
+  private steps(op: "undo" | "redo") {
+    const { client, document } = this;
+    // The step that goes first is at the front, for undo the latest.
+    const own = client.state!.history.entries.filter(
+      (e) => e.owner === client.session && e.undone === (op === "redo"),
+    );
+    if (op === "undo") own.reverse();
+    const files = (e: HistoryEntry) => e.documents.map((d) => d.document);
+    const step = own.find((e) => files(e).includes(document));
+    if (!step) return {};
+    const shared = new Set(files(step));
+    const before = own.slice(0, own.indexOf(step));
+    // Steps that share a file go in order, and those can wait for others in turn.
+    let first: HistoryEntry | undefined;
+    for (const entry of before.reverse())
+      if (files(entry).some((d) => shared.has(d))) {
+        first = entry;
+        for (const d of files(entry)) shared.add(d);
+      }
+    return { step, first };
   }
 
   private leave(revision: string) {
@@ -1251,6 +1302,17 @@ export class EditSession {
       this.grants = this.grants.map((g) =>
         g.document === document ? { document, token } : g,
       );
+      // A file that was handed to an agent comes back once its task ends. Without an edit that
+      // needs it here, nobody else should have to wait until the lease expires.
+      if (
+        RETURNED.includes(message.data.reason) &&
+        !this.waiting &&
+        !this.locked
+      )
+        this.client
+          .call("lease.release", { leases: [{ document, token }] })
+          // It is gone already, or somebody handed it over again.
+          .catch(() => {});
     }
     this.interrupt();
     if (!this.client.state!.documents[this.document]) {
@@ -1492,6 +1554,11 @@ export class EditSession {
       broken: syntax.length > 0,
       canUndo: byHand ? byHand.done.length > 0 : !!this.nextStep("undo"),
       canRedo: byHand ? byHand.undone.length > 0 : !!this.nextStep("redo"),
+      // Those wait until somebody decided about the draft.
+      elsewhere: {
+        undo: !byHand && !!this.stepElsewhere("undo"),
+        redo: !byHand && !!this.stepElsewhere("redo"),
+      },
       lease: lease ? { ...lease, mine: lease.owner === client.session } : null,
       pendingTask: current?.task ?? null,
       busy: this.waiting > 0,

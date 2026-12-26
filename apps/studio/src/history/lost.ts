@@ -55,6 +55,8 @@ export function watchHistory(client: StudioClient) {
     history = state?.history;
   });
 }
+/** Every step that can no longer be undone or redone, oldest first. */
+export const lostSteps = () => lost;
 export const useLost = () =>
   useSyncExternalStore(
     (notify) => {

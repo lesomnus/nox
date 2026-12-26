@@ -131,41 +131,28 @@ const looks = (page: Page) =>
       .querySelector('[role=treeitem][aria-selected="true"]')
       ?.getAttribute("data-layer"),
   }));
-const keys = [
-  ..."abcdefghijklmnopqrstuvwxyz",
-  ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ",
-  ..."0129/?![]-",
-];
+const keys =
+  "abcdefghijklmnopqrstuvwxyz" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + "0129/?![]-";
 async function types(studio: Studio, field: Locator, filters = false) {
   const { page } = studio;
   await expect(field).toBeVisible();
   await field.focus();
   const before = await looks(page);
   const source = studio.read();
-  // The page itself notes the key that takes the focus away. Asking after each one takes minutes
-  // on a busy machine.
-  await field.evaluate((node, last) => {
-    node.dataset.lost = "";
+  // Asking after every key would take minutes on a busy machine, so the page keeps the answer.
+  await field.evaluate((element) => {
     let key = "";
-    const down = (e: KeyboardEvent) => (key = e.key);
-    const blur = () => (node.dataset.lost += `${key} `);
-    addEventListener("keydown", down, true);
-    node.addEventListener("blur", blur);
-    const up = (e: KeyboardEvent) => {
-      if (e.key !== last) return;
-      removeEventListener("keydown", down, true);
-      removeEventListener("keyup", up, true);
-      node.removeEventListener("blur", blur);
-    };
-    addEventListener("keyup", up, true);
-  }, keys.at(-1)!);
-  // Presses each key, like a person who types.
-  await page.keyboard.type(keys.join(""));
+    const left: string[] = [];
+    element.addEventListener("keydown", (e) => {
+      key = (e as unknown as { key: string }).key;
+    });
+    element.addEventListener("blur", () => left.push(key));
+    Object.assign(window, { left });
+  });
+  await page.keyboard.type(keys);
   await expect(field).toBeFocused();
-  await expect(field, "keys that took the focus").toHaveAttribute(
-    "data-lost",
-    "",
-  );
+  const left = () => page.evaluate(() => (window as { left?: string[] }).left);
+  expect(await left(), "the keys that left the field").toEqual([]);
   // A filter leaves out what does not match.
   if (filters) await field.fill("");
   await expect.poll(() => looks(page)).toEqual(before);

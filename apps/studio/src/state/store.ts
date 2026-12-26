@@ -45,6 +45,7 @@ import {
   splitName,
   withPart,
 } from "./parts";
+import { lostSteps } from "../history/lost";
 import { speakerOf } from "./speaker";
 import { load, save } from "./persist";
 import { textTaken } from "./guard";
@@ -224,6 +225,11 @@ export type StudioState = {
     /** Those that are open only while something is dragged into them. */
     lent: readonly string[];
   };
+  /**
+   * Why undo or redo stopped. The next step is in another file, and somebody has to agree to that,
+   * or it is `gone` because a file was saved outside Studio.
+   */
+  stuck?: { op: "undo" | "redo"; entry: HistoryEntry; gone: boolean };
   /** The draft that the agent of the open conversation works on now, also after it finished one. */
   agentTask?: string;
   /** Where the app wanted to go. The canvas stays. */
@@ -295,8 +301,11 @@ export const nameOfLayer = (layer: Layer) =>
 export const activeLayer = (s: StudioState) => layerById(s, s.selected);
 export const isBusy = (s: StudioState) =>
   s.edit.busy || s.edit.overlay.length > 0;
-export const canUndo = (s: StudioState) => s.edit.canUndo || s.edit.busy;
-export const canRedo = (s: StudioState) => s.edit.canRedo;
+/** Whether undo does something, which can also be to offer a step in another file. */
+export const canUndo = ({ edit }: StudioState) =>
+  edit.canUndo || edit.busy || edit.elsewhere.undo;
+export const canRedo = ({ edit }: StudioState) =>
+  edit.canRedo || edit.elsewhere.redo;
 /** The path of the screen in the workspace without its directories. */
 export const nameOf = (file: string) => file.split("/").at(-1)!;
 
@@ -462,6 +471,56 @@ function denied() {
   return true;
 }
 
+const QUICK_MS = 300;
+/**
+ * Does something that a person typed as soon as nobody else has the file. An edit of another
+ * window takes a moment, and that of an agent can take minutes. `wanted` tells whether it still
+ * makes sense then.
+ */
+export async function whenFree(
+  act: () => Promise<boolean>,
+  wanted: () => boolean = () => true,
+): Promise<boolean> {
+  const screen = session;
+  const { file } = state.model;
+  for (;;) {
+    const reason = lockedBy(state);
+    if (reason) {
+      const text = `${reason} What you typed is saved then.`;
+      // The quick edit of another window is not worth a word.
+      const tell = setTimeout(
+        () => setState({ notice: { tone: "info", text, held: true } }),
+        QUICK_MS,
+      );
+      await new Promise<void>((resolve) => {
+        const stop = subscribe(() => {
+          if (isLocked(state) && session === screen) return;
+          stop();
+          resolve();
+        });
+      });
+      clearTimeout(tell);
+      // The canvas can still show a draft, whose layers may not be those of the file.
+      const shown = () =>
+        isReviewing(state) || state.model.revision === state.edit.savedRevision;
+      for (let i = 0; i < 100 && !shown() && !isLocked(state); i++)
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      if (!wanted()) return false;
+      if (session !== screen) {
+        notify(
+          `Another screen was opened before ${nameOf(file)} was free. What you typed there is not saved.`,
+          "error",
+        );
+        return false;
+      }
+    }
+    if (await act()) return true;
+    // Somebody took the file at the same moment, or else the edit itself was refused.
+    if (!isLocked(state)) return false;
+    session.dismiss();
+  }
+}
+
 let session: EditSession;
 /** For what the state does not have, such as who else is connected. */
 export const getSession = () => session;
@@ -577,7 +636,17 @@ export function connect(edit: EditSession) {
       else notify("The file changed during the drag, so it was cancelled.");
     }
     const next = edit.getState();
+    const { stuck } = state;
+    // Something else is next by now.
+    const over =
+      stuck &&
+      (next.savedRevision !== state.edit.savedRevision ||
+        (!stuck.gone &&
+          !client.state?.history.entries.some(
+            (e) => e.id === stuck.entry.id && e.undone === stuck.entry.undone,
+          )));
     setState({
+      ...(over && { stuck: undefined }),
       edit: next,
       staged: staging(next, state.model),
       ...settled(next),
@@ -775,6 +844,7 @@ export function showScreen({ model: shown, source }: ScreenVersion) {
     staged: staging(edit, model),
     ...selecting(selection),
     ...(state.editing && { editing: followText(state.editing, model) }),
+    ...(state.renaming && { renaming: followName(state.renaming, model) }),
     hovered: same ? state.hovered : "",
     ...(!same && {
       opened: {
@@ -1026,10 +1096,7 @@ export async function undo() {
   await unsent();
   // So is what still waits for its selection.
   await waiting;
-  if (denied()) return;
-  if (canUndo(state)) await finish(elsewhere("Undid", session.undo()), here());
-  else if (isReviewing(state))
-    notify("Nothing of yours to undo. Discard takes back the whole draft.");
+  await takeStep("undo");
 }
 /** Ends when every edit that was asked for is saved, or refused. */
 export async function settleEdits() {
@@ -1038,8 +1105,54 @@ export async function settleEdits() {
   await waiting;
   await session.settled();
 }
-/** Tells about a step in files that the canvas does not show. */
-function elsewhere(what: string, going: Promise<EditResult>) {
+export const redo = () => takeStep("redo");
+type Travel = "undo" | "redo";
+/**
+ * Undo and redo stay in the open file, because a change of another one would go unnoticed. A step
+ * there is only offered.
+ */
+async function takeStep(op: Travel) {
+  const reviewing = isReviewing(state);
+  const { canUndo, canRedo, busy } = state.edit;
+  if (!(op === "undo" ? canUndo : canRedo) && !busy) {
+    if (denied()) return;
+    if (!reviewing) return noStep(op);
+    if (op === "undo")
+      notify("Nothing of yours to undo. Discard takes back the whole draft.");
+    return;
+  }
+  if (denied()) return;
+  const going = session[op]();
+  if (!(await finish(alsoIn(op, going), here()))) return;
+  if ((await going).entry) setState({ stuck: undefined });
+  else if (!reviewing) noStep(op);
+}
+/** Says why the open file stays as it is. */
+function noStep(op: Travel) {
+  const mine = (e: HistoryEntry) =>
+    e.owner === session.client.session &&
+    e.documents.some((d) => d.document === session.document);
+  const gone = lostSteps()
+    .filter((e) => mine(e) && e.undone === (op === "redo"))
+    .at(-1);
+  const { entries } = session.client.state!.history;
+  // There would be nothing to redo after a later edit anyway.
+  const over =
+    op === "redo" && entries.some((e) => mine(e) && e.at > (gone?.at ?? 0));
+  const entry = (!over && gone) || session.stepElsewhere(op);
+  if (entry) setState({ stuck: { op, entry, gone: entry === gone } });
+}
+/** Takes the step that `takeStep` offered, and returns the file to show. */
+export async function takeOffered() {
+  const { stuck } = state;
+  if (!stuck || stuck.gone || heldByDraft()) return;
+  const { op, entry } = stuck;
+  setState({ stuck: undefined });
+  // It can be over since, or somebody else has the file. The edit server tells why then.
+  if (await finish(session[op](entry), here())) return entry.documents[0].path;
+}
+/** Tells about the files of a step that the canvas does not show. */
+function alsoIn(op: Travel, going: Promise<EditResult>) {
   going.then(
     ({ entry }) => {
       const others = entry?.documents.filter(
@@ -1047,8 +1160,8 @@ function elsewhere(what: string, going: Promise<EditResult>) {
       );
       if (!others?.length) return;
       const files = others.map((d) => nameOf(d.path)).join(", ");
-      const here = others.length < entry!.documents.length;
-      notify(`${what} “${entry!.summary}” ${here ? "also " : ""}in ${files}.`);
+      const what = op === "undo" ? "Undid" : "Redid";
+      notify(`${what} “${entry!.summary}” also in ${files}.`);
     },
     () => {},
   );
@@ -1063,10 +1176,6 @@ export function undoAnyway() {
   if (!anyway || !entry || heldByDraft() || denied()) return;
   return finish(session[anyway.op](entry, true), here());
 }
-export const redo = () =>
-  (canRedo(state) || state.edit.busy) && !denied()
-    ? finish(elsewhere("Redid", session.redo()), here())
-    : undefined;
 /** Steps from before a draft can only be taken back once somebody decided about it. */
 function heldByDraft() {
   if (!isReviewing(state)) return false;
@@ -1473,14 +1582,19 @@ export function startRename(id: string, canvas = false) {
 /** Give a layer a name. Without one it is called like its component. */
 export function nameLayer(id: string, name: string) {
   const layer = layerById(state, id);
+  const { revision } = state.model;
   const next = name.trim().replace(/\s+/g, " ");
   if (!layer || next === (nameField(layer)?.value ?? "")) return;
   const own = next && next !== layer.name ? next : undefined;
   if (own === undefined && nameField(layer)?.value === undefined) return;
-  return run(command(id, nameAttribute, own), {
-    summary: own
-      ? `Rename ${calledLayer(id)} to ${short(own)}`
-      : `Remove the name ${calledLayer(id)}`,
+  const summary = own
+    ? `Rename ${calledLayer(id)} to ${short(own)}`
+    : `Remove the name ${calledLayer(id)}`;
+  return whenFree(async () => {
+    const now = nameIn(id, revision, state.model.revision);
+    if (now) return run(command(now, nameAttribute, own), { summary });
+    notify(`The layer is gone, so it is not called “${short(next)}”.`, "error");
+    return false;
   });
 }
 /** Layers that are being removed. The canvas shows them until that is saved. */
@@ -1561,6 +1675,15 @@ export function startText(
   setState({
     editing: { key: ++editors, id, field, instance, value, draft, added },
   });
+}
+/** The name that is being typed belongs to the same layer in another version of the file. */
+function followName(
+  renaming: NonNullable<StudioState["renaming"]>,
+  model: Model,
+) {
+  const { revision } = state.model;
+  const id = nameIn(renaming.id, revision, model.revision, model);
+  return id === renaming.id ? renaming : id ? { ...renaming, id } : undefined;
 }
 /** What cannot be saved now stays until somebody decides about it. */
 const keptText = () => (state.editing?.lost ? state.editing : undefined);

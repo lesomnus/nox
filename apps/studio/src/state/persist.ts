@@ -1,6 +1,8 @@
 // View state belongs to the person using Studio and never reaches the product.
 const key = "nox.studio";
 type Saved = Record<string, unknown>;
+/** What `save` got and still has to write. */
+const pending = new Map<string, unknown>();
 
 function read(): Saved {
   try {
@@ -10,8 +12,6 @@ function read(): Saved {
     return {};
   }
 }
-const pending = new Map<string, unknown>();
-/** What was saved last, also if it is not written yet. */
 export function load<T extends object>(name: string): Partial<T> {
   const value = pending.has(name) ? pending.get(name) : read()[name];
   return value && typeof value === "object" ? (value as Partial<T>) : {};

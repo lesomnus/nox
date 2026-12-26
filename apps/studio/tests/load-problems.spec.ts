@@ -12,6 +12,8 @@ const wrong = good
   .replace("import { title }", "import { title, subtitle }")
   .replace("{title}<", "{title}{subtitle}<");
 
+// Vite logs the wrong import as well.
+test.use({ logs: /^\[vite\]/ });
 test("an import that does not exist is named with its file and line", async ({
   studio,
   page,

@@ -60,7 +60,7 @@ The page imports the screen from `@screen`. While someone edits, that module is 
 - `source` is the text of the working document, also while it has syntax errors.
 - `model` and `revision` describe the working document: the open draft of any session, or else the file. `savedRevision` is the file. While the file has syntax errors, `broken` is true and `model` stays the last good one. While the finished draft of an agent waits for this person, edits, undo and redo are about that draft instead of the file (`task.amend`).
 - `overlay` lists edits of this client that the screen does not show yet. `useOverlay` draws properties and moves between siblings; pass it a `StyleOf` for properties it does not know. A layer list can draw them as well.
-- `lease` tells who may edit, with `mine`. An edit takes the lease and gives it back. `edit.lock()` keeps it until `unlock()`. If somebody else has it, edits fail with `lease_held`.
+- `lease` tells who may edit, with `mine`. An edit takes the lease and gives it back. `edit.lock()` keeps it until `unlock()`. If somebody else has it, an edit tries again for a second and then fails with `lease_held`.
 - `pendingTask` is the open task on the document, for example of an AI session.
 - `diagnostics` have a `stage`: `syntax`, `transform` (Vite) or `render` (a browser).
 - An edit names the `revision` it started from. If somebody changed the source since, the client finds the same layer in the new version and makes the edit there, as long as the layer itself is unchanged.
@@ -129,7 +129,7 @@ List `aiTasks(state)`. `task.by.label` is the agent and `task.summary` the reque
 
 ### History panel
 
-`state.history.entries` is oldest first. Each has `summary`, `by` (`kind` and `label`), `at`, `undone`, and `documents` with `path` and `changes`, which can be null. `describeChanges` works here too. `history.undo` and `history.redo` name the next entry in each direction. `readHistory(client, entry.id)` returns `files` with `before` and `after` for a diff. `edit.undo()` and `edit.redo()` go through the entries of this session in the order they were made, also those of other files, and an AI task over several files is one step.
+`state.history.entries` is oldest first. Each has `summary`, `by` (`kind` and `label`), `at`, `undone`, and `documents` with `path` and `changes`, which can be null. `describeChanges` works here too. `history.undo` and `history.redo` name the next entry in each direction. `readHistory(client, entry.id)` returns `files` with `before` and `after` for a diff. `edit.undo()` and `edit.redo()` go through the entries of this session that changed this document, and an AI task over several files is one step. Without such an entry, the result has no `entry`, and `edit.stepElsewhere("undo")` is the next one in other files. Ask before you pass it to `edit.undo(entry)`, because nobody sees that file change.
 
 `edit.undo()` and `edit.redo()` move through the entries whose `owner` is this session. If somebody else changed the same nodes since, `edit.getState().error` explains it, and `error.anyway` is there if the step still fits. `edit.undo(error.anyway.entry)` then does it.
 

@@ -54,9 +54,11 @@ export const useMyself = () =>
 export const colorOf = ({ color }: Session) => `var(--studio-person-${color})`;
 
 const PAUSE = 300;
+const RETRIES = 5;
 /** Tells the others, and the AI agents of this person, what is selected here. */
 export function shareSelection() {
   let shared = "";
+  let failures = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const share = () => {
     timer = undefined;
@@ -64,6 +66,8 @@ export function shareSelection() {
     const { selected, model, edit } = getState();
     // The server knows the nodes of its latest version only. Another call follows with that.
     if (edit.revision !== model.revision || client.status !== "ready") return;
+    // An edit on its way makes another version, and the canvas follows with a call of its own.
+    if (edit.busy) return;
     const { revision } = model;
     const next = [client.state?.epoch, client.session, revision, selected];
     if (next.join() === shared) return;
@@ -72,7 +76,15 @@ export function shareSelection() {
       document,
       revision,
       node: selected || undefined,
-    }).catch(() => (shared = ""));
+    }).then(
+      () => (failures = 0),
+      () => {
+        // The version changed at the same moment. The canvas may have the new one already.
+        if (++failures > RETRIES) return;
+        shared = "";
+        later();
+      },
+    );
   };
   const later = () => {
     clearTimeout(timer);
