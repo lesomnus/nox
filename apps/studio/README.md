@@ -142,7 +142,8 @@ Studio is served from `http://127.0.0.1:6010`. The screen is in iframes from `ht
 - **Dialogs.** The screen module gets its JSX runtime from `src/frame/jsx-dev-runtime.ts`, which passes `open` to the dialogs and drawers that are shown while designing. Menus keep their state to themselves, so their buttons are pressed.
 
 - Only one edit server can run per checkout. If another Studio is open, a second one exits and says so. `NOX_STUDIO_STATE_DIR` gives the second one a separate state directory. Use it only if the two do not edit the same files.
-- A server that crashes is started again, and the undo history is lost. If it crashes twice within a minute, Studio offers a button that starts it.
+- The undo history is kept in the state directory, so it is there after a reload and a restart. Steps of files that changed while no server ran cannot be undone any more, and the History panel says so.
+- A server that crashes is started again. Unsaved drafts are lost. If it crashes twice within a minute, Studio offers a button that starts it.
 - `NOX_STUDIO_SERVER` names a server that is already built. Cargo is not needed then.
 
 | Directory    | Contents                                                        |

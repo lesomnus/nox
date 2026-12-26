@@ -112,7 +112,9 @@ export function forgetField() {
  */
 export async function leaveTyping() {
   const { activeElement: input } = document;
-  if (!(input instanceof HTMLElement) || !isTextField(input)) return undefined;
+  // The assistant and dialogs have fields as well, which are not about the screen.
+  if (!(input instanceof HTMLElement) || !("idle" in input.dataset))
+    return undefined;
   let dropped: { name: string; text: string } | undefined;
   if (input.dataset.idle === "false") {
     const name = input.getAttribute("aria-label") ?? "";

@@ -58,6 +58,8 @@ export class StudioClient {
   session = "";
   private key: string | null = null;
   private socket: WebSocket | undefined;
+  /** The key that the server does not know any more. */
+  private last: string | undefined;
   private listeners = new Set<(message: ClientMessage) => void>();
   private ready: Promise<void> | undefined;
 
@@ -206,6 +208,7 @@ export class StudioClient {
       } catch (e) {
         if (!(e instanceof StudioError) || e.code !== "session_invalid")
           throw e;
+        this.last = this.key;
         this.key = null;
       }
     }
@@ -214,7 +217,9 @@ export class StudioClient {
       kind,
       label,
       ...(idleMs && { idleMs }),
+      ...(this.last && { resume: this.last }),
     });
+    this.last = undefined;
     this.session = session.id;
     this.key = key;
     store?.save(`${session.id} ${key}`);

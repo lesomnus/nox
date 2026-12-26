@@ -7,6 +7,7 @@ import {
   type PropField,
   type WireLayer,
 } from "../../../../tooling/catalog";
+import type { EditSession } from "../client/session";
 import { isActive, working } from "../client/state";
 import { inspectSheet, isSheet } from "../source/sheet";
 import { classesIn, sheetImports } from "../source/sheet-names";
@@ -73,6 +74,21 @@ export const useSheetFile = (document: string | undefined) =>
   useSyncExternalStore(listen, () =>
     document === undefined ? undefined : fileOf(document),
   );
+
+/**
+ * Counts the steps in the style sheets of the screen as its own, also those from before the page or
+ * the server started anew. The edit server knows every file that still has steps.
+ */
+export function followSheets(session: EditSession) {
+  const { source, model } = session.getState();
+  const paths = sheetImports(source).map(([, module]) =>
+    moduleOf(appProject(), model.file, module).replace(/^\//, ""),
+  );
+  const documents = Object.values(session.client.state?.documents ?? {});
+  session.follow(
+    documents.filter((d) => paths.includes(d.path)).map((d) => d.id),
+  );
+}
 
 /** Opens style sheets and follows them. A path without a file has a reason instead. */
 export function useSheets(paths: readonly string[]) {

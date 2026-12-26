@@ -56,7 +56,7 @@ export function LostNotice() {
           <strong>The edit server stopped</strong>
           <p>
             {problem ||
-              "It ended twice in a short time. Nothing can be saved until it runs again. The undo history is lost."}
+              "It ended twice in a short time. Nothing can be saved until it runs again."}
           </p>
           <Button
             type="button"

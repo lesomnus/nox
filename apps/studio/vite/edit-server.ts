@@ -238,7 +238,7 @@ export class EditServer {
       return;
     }
     log.error(
-      `The edit server ended unexpectedly ${how}. Starting it again. Unsaved drafts and undo history are lost.`,
+      `The edit server ended unexpectedly ${how}. Starting it again. Unsaved drafts are lost.`,
     );
     this.restarted = Date.now();
     this.spawn().then(

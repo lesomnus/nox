@@ -11,6 +11,7 @@ import { fetchVersion, followVersionsOf } from "../client/version";
 import { whereAre } from "./files";
 import { leaveTyping } from "./guard";
 import { load, save } from "./persist";
+import { followSheets } from "./sheets";
 import {
   connect,
   getSession,
@@ -121,6 +122,7 @@ async function change({ current: path, version }: Opened) {
   remember(path);
   leavePreview();
   connect(edit);
+  followSheets(edit);
   resetFrames();
   replaceScreen(shown ?? edit.getState());
   // It was about the screen before, and nobody has seen it yet.

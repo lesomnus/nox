@@ -53,7 +53,6 @@ import {
   withPart,
 } from "./parts";
 import { wholeValues } from "./shorthand";
-import { lostSteps } from "../history/lost";
 import { speakerOf } from "./speaker";
 import { load, save } from "./persist";
 import { textTaken } from "./guard";
@@ -826,13 +825,24 @@ export function connect(edit: EditSession) {
     forgetRefusal(next);
   });
   let epoch = client.state?.epoch;
+  let steps = client.state?.history.entries ?? [];
   const forget = client.listen((message) => {
     if (!state) return;
     if (client.state && client.state.epoch !== epoch) {
+      const { entries } = client.state.history;
+      const kept = new Set(entries.map((e) => e.id));
+      const lost = steps.filter((e) => !kept.has(e.id)).length;
       if (epoch)
-        notify("The edit server restarted. The undo history was lost.");
+        notify(
+          !steps.length
+            ? "The edit server restarted."
+            : !lost
+              ? "The edit server restarted. The undo history is still there."
+              : `The edit server restarted. ${lost === 1 ? "One step" : `${lost} steps`} in the history cannot be undone any more, because files changed meanwhile.`,
+        );
       epoch = client.state.epoch;
     }
+    steps = client.state?.history.entries ?? [];
     if (message.type !== "event") return;
     if (message.event !== "document.changed") return;
     const { document, origin } = message.data;
@@ -1307,10 +1317,10 @@ function noStep(op: Travel) {
   const mine = (e: HistoryEntry) =>
     e.owner === session.client.session &&
     e.documents.some((d) => d.document === session.document);
-  const gone = lostSteps()
+  const { entries, lost } = session.client.state!.history;
+  const gone = lost
     .filter((e) => mine(e) && e.undone === (op === "redo"))
     .at(-1);
-  const { entries } = session.client.state!.history;
   // There would be nothing to redo after a later edit anyway.
   const over =
     op === "redo" && entries.some((e) => mine(e) && e.at > (gone?.at ?? 0));

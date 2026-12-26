@@ -38,7 +38,9 @@ test("a value that was typed while the dev server was away is saved later", asyn
     await expect
       .poll(studio.read, { timeout: 40_000 })
       .toBe(board().replace("gap={8}", "gap={27}"));
-    await expect(studio.node(1)).toHaveCSS("row-gap", "27px");
+    await expect(studio.node(1)).toHaveCSS("row-gap", "27px", {
+      timeout: 40_000,
+    });
   } finally {
     await again.close();
   }

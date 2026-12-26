@@ -254,6 +254,8 @@ export type History = {
   /** The next entry of each session that has one. */
   undo: Record<string, string>;
   redo: Record<string, string>;
+  /** Entries that a save outside Studio ended, oldest first. */
+  lost: HistoryEntry[];
 };
 export type Diagnostic = { message: string; line?: number; column?: number };
 export type Stage = "transform" | "render";
@@ -371,7 +373,13 @@ export type Candidate = {
 
 export type Operations = {
   "session.open": {
-    params: { kind: SessionKind; label: string; idleMs?: number };
+    params: {
+      kind: SessionKind;
+      label: string;
+      idleMs?: number;
+      /** The key from before a restart, to go on with the same history. */
+      resume?: string;
+    };
     result: { session: Session; key: string; sessionTtlMs: number };
   };
   "session.close": { params: None; result: None };
