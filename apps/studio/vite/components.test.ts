@@ -99,7 +99,7 @@ it("tells from the types what the components of the app take", async () => {
     { name: "open", kind: "boolean", required: true },
     { name: "icon", kind: "text", slot: true },
     { name: "onClose", kind: "function", required: true },
-    { name: "save", kind: "function", required: true },
+    { name: "save", kind: "function", returns: true, required: true },
     { name: "rows", kind: "list", item: { kind: "text" }, required: true },
     {
       name: "at",
@@ -147,8 +147,7 @@ it("tells from the types what the components of the app take", async () => {
     {
       name: "action",
       kind: "object",
-      // `note` is a text in one of them and a number in the others, so nothing can be written.
-      partial: true,
+      // Only the variants know that `note` is a text in one of them and a number in the others.
       fields: {
         kind: {
           kind: "choice",
@@ -162,7 +161,6 @@ it("tells from the types what the components of the app take", async () => {
         by: "kind",
         cases: ["link", "close", "back"].map((value) => ({
           value,
-          partial: true,
           fields: {
             kind: {
               kind: "choice",
@@ -170,8 +168,14 @@ it("tells from the types what the components of the app take", async () => {
               required: true,
             },
             ...(value === "link"
-              ? { href: { kind: "text", required: true } }
-              : { confirm: { kind: "boolean" } }),
+              ? {
+                  href: { kind: "text", required: true },
+                  note: { kind: "text", required: true },
+                }
+              : {
+                  confirm: { kind: "boolean" },
+                  note: { kind: "number", signed: true, required: true },
+                }),
           },
         })),
       },

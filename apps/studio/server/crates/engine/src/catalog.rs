@@ -163,6 +163,10 @@ pub struct Spec {
     /// Something it needs can only come from code.
     #[serde(default)]
     pub partial: bool,
+    /// One of several objects. `fields` has the members of all of them, and an object takes those of
+    /// its own.
+    #[serde(default)]
+    pub variants: Option<Variants>,
     /// What every item of a list is.
     #[serde(default)]
     pub item: Option<Box<Spec>>,
@@ -172,6 +176,34 @@ pub struct Spec {
     /// The only numbers it takes.
     #[serde(default)]
     pub allowed: Option<Vec<f64>>,
+}
+
+/// Several objects that the value of the member `by` tells apart.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Variants {
+    pub by: String,
+    #[serde(deserialize_with = "cases")]
+    pub cases: Vec<(Value, Spec)>,
+}
+
+fn cases<'de, D: serde::Deserializer<'de>>(json: D) -> Result<Vec<(Value, Spec)>, D::Error> {
+    #[derive(Deserialize)]
+    struct Case {
+        value: Value,
+        #[serde(deserialize_with = "members")]
+        fields: Vec<(String, Spec)>,
+        #[serde(default)]
+        partial: bool,
+    }
+    let object = |case: Case| {
+        let spec = Spec {
+            fields: case.fields,
+            partial: case.partial,
+            ..Spec::new(Kind::Object)
+        };
+        (case.value, spec)
+    };
+    Ok(Vec::deserialize(json)?.into_iter().map(object).collect())
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -216,6 +248,7 @@ impl Spec {
             unit: None,
             fields: Vec::new(),
             partial: false,
+            variants: None,
             item: None,
             limits: Limits {
                 min: None,

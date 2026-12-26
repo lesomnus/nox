@@ -80,7 +80,8 @@ export type RichField = Details &
         partial?: boolean;
         /**
          * One of several objects, which the value of the member `by` tells apart. `fields` has the
-         * members of all of them then, except those that differ too much from one to the other.
+         * members of all of them then, except those that differ too much from one to the other. An
+         * object takes the members of its own variant only.
          */
         variants?: { by: string; cases: readonly Variant[] };
         min?: undefined;
@@ -89,7 +90,12 @@ export type RichField = Details &
     /** Takes elements and no text. */
     | { kind: "slot"; min?: undefined }
     /** A function, which only code can give. */
-    | { kind: "function"; min?: undefined }
+    | {
+        kind: "function";
+        /** It has to return something, so a handler that does not would be an error. */
+        returns?: true;
+        min?: undefined;
+      }
   );
 export type PropField = Field | RichField;
 export type Variant = {

@@ -350,8 +350,14 @@ function describe(
     const now = checker.getNonNullableType(type);
     if (now.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return;
     const parts = partsOf(now);
-    if (parts.every((p) => p.getCallSignatures().length))
-      return { kind: "function" };
+    if (parts.every((p) => p.getCallSignatures().length)) {
+      const returns = parts.some((p) =>
+        p
+          .getCallSignatures()
+          .some((s) => !takes(s.getReturnType(), checker.getVoidType())),
+      );
+      return { kind: "function", ...(returns && { returns: true }) };
+    }
     if (parts.every((p) => p.flags & ts.TypeFlags.BooleanLike))
       return { kind: "boolean" };
     if (parts.every((p) => p.isStringLiteral()))
@@ -428,14 +434,11 @@ function describe(
       ...new Set(fits.flatMap(({ fields }) => Object.keys(fields))),
     ];
     const fields: Record<string, PropField> = {};
-    const mixed = new Set<string>();
     for (const name of names) {
       const own = fits.flatMap(({ fields }) => fields[name] ?? []);
       const member = joined(own);
-      if (!member) {
-        mixed.add(name);
-        continue;
-      }
+      // Only the variants know what it takes.
+      if (!member) continue;
       const { required: _, ...rest } = member;
       fields[name] = {
         ...rest,
@@ -443,21 +446,11 @@ function describe(
           own.every((f) => f.required) && { required: true }),
       } as PropField;
     }
-    // The engine would refuse a member that has no single description.
-    const known = cases.map((c) => ({
-      ...c,
-      fields: Object.fromEntries(
-        Object.entries(c.fields).filter(([name]) => !mixed.has(name)),
-      ),
-      ...(Object.entries(c.fields).some(
-        ([name, f]) => mixed.has(name) && f.required,
-      ) && { partial: true }),
-    }));
     return {
       kind: "object",
       fields,
-      ...(known.every((c) => c.partial) && { partial: true }),
-      variants: { by, cases: known },
+      ...(cases.every((c) => c.partial) && { partial: true }),
+      variants: { by, cases },
     };
   }
   /** One description for the members of several objects that have the same name. */
