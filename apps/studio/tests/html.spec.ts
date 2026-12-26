@@ -288,3 +288,52 @@ test.describe("the structure of HTML", () => {
     expect(studio.read()).toBe(now);
   });
 });
+
+test.describe("a list with classes from code", () => {
+  test.use({
+    source: `const tone = "warm";
+
+export default function List() {
+  return (
+    <main className={tone} style={{ padding: 24 }}>
+      <ul className={tone}>
+        <li>One</li>
+      </ul>
+    </main>
+  );
+}
+`,
+  });
+  test("has no locks in Layers", async ({ page }) => {
+    await expect(page.getByRole("treeitem")).toHaveCount(3);
+    await expect(page.locator(".layer-badge")).toHaveCount(0);
+  });
+  test("says where a cell goes that is pasted", async ({
+    studio,
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.getByRole("treeitem").filter({ hasText: "ul" }).click();
+    await page.evaluate(() => navigator.clipboard.writeText("<td>7</td>"));
+    await page.locator(".viewport").focus();
+    await page.keyboard.press("Control+v");
+    await expect(page.locator("p[role=status]")).toContainText(
+      "td belongs directly inside",
+    );
+  });
+  test("shows no other element under the pointer while a text is edited", async ({
+    studio,
+    page,
+  }) => {
+    const item = studio.screen().getByText("One");
+    await studio.click(item, { modifiers: ["ControlOrMeta"] });
+    await studio.click(item, { clickCount: 2 });
+    await expect(page.locator(".text-editor")).toBeVisible();
+    await page.getByRole("treeitem").filter({ hasText: "main" }).hover();
+    await expect(
+      page.getByRole("treeitem").filter({ hasText: "main" }),
+    ).toHaveAttribute("data-hovered", "true");
+    await expect(page.locator(".overlay .hover")).toHaveCount(0);
+  });
+});

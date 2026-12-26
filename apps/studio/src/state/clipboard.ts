@@ -1,5 +1,5 @@
 import type { Layer } from "../../../../tooling/catalog";
-import { fits, fitsRoot, refusal, ROOT } from "./nesting";
+import { fits, fitsRoot, isPart, refusal, ROOT } from "./nesting";
 import type { Place } from "./arrange";
 import { hasCode, rootsOf, textSnippet, tsxOf } from "./snippet";
 import {
@@ -99,8 +99,14 @@ export function paste(given = clip?.text) {
   const { layers, revision, file } = model;
   const same = clip && clip.text === given.replace(/\r\n/g, "\n");
   const roots = rootsOf(given);
-  if (!roots && /^\s*<[A-Za-z]/.test(given))
-    return notify("Only Nox components can be pasted.");
+  const [, tag] = /^\s*<([A-Za-z]\w*)/.exec(given) ?? [];
+  if (!roots && tag) {
+    const { selection } = getState();
+    const at = layers[Math.max(0, indexOf(layers, selection.at(-1) ?? ""))];
+    // A cell of a table has a place of its own, which says more.
+    const misplaced = at && isPart(tag) && refusal(layers, at, tag);
+    return notify(misplaced || "Only Nox components can be pasted.");
+  }
   const source = roots ? given : textSnippet(given);
   const names = roots ?? ["Text"];
   const session = getSession();

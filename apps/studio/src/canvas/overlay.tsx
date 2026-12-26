@@ -843,7 +843,7 @@ export function Overlay({ alt }: { alt: boolean }) {
   const node = copies[instance] ?? copies[0];
   const box = several ? selectionRect() : node && rectOf(node);
   const over =
-    hovered && !selection.includes(hovered.id) && !drag
+    hovered && !selection.includes(hovered.id) && !drag && !editing
       ? nodeOf(hovered.id)
       : undefined;
   const target =
