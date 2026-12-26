@@ -10,11 +10,12 @@ function read(): Saved {
     return {};
   }
 }
+const pending = new Map<string, unknown>();
+/** What was saved last, also if it is not written yet. */
 export function load<T extends object>(name: string): Partial<T> {
-  const value = read()[name];
+  const value = pending.has(name) ? pending.get(name) : read()[name];
   return value && typeof value === "object" ? (value as Partial<T>) : {};
 }
-const pending = new Map<string, unknown>();
 let timer = 0;
 export function flush() {
   clearTimeout(timer);
