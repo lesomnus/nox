@@ -211,11 +211,13 @@ To change the inside, open the component:
 1. Select it and press Enter, or choose **Edit component** in its properties or in the menu of a right click. If something was put into it, Enter selects that first.
 2. The canvas shows the component alone, with the properties of the one you came from. The bar above it says how many places use it.
 3. Change it like a screen.
-4. Click the name of the screen in the bar, or press Esc until nothing is selected and once more.
+4. Click the name of the screen in the bar, or press Esc until the bar is gone.
 
 ![An open component. The bar above it leads back to the screen](images/edit-component.png)
 
-A component inside of it opens in the same way.
+A component inside of it opens in the same way. A component cannot go into itself, or into one that it contains, because it would then never end. Studio says which one contains which. If the code has such a loop already, the canvas says that the component renders itself without end, and you can still remove one of the elements that make it.
+
+It makes no difference whether a component has a file of its own or is in the file of the screen.
 
 ### Let every use have its own
 

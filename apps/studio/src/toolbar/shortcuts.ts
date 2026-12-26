@@ -147,6 +147,9 @@ const step = (by: 1 | -1) => {
   return !!next;
 };
 
+/** What Esc closes while the keyboard is in it. */
+const CLOSES = "[popover],[role=dialog],[aria-haspopup][aria-expanded=true]";
+
 /** Window-level shortcuts. Fields, menus and the running app keep their keys. */
 export function handleShortcut(e: KeyboardEvent) {
   const target = e.target as HTMLElement;
@@ -234,6 +237,16 @@ export function handleShortcut(e: KeyboardEvent) {
   if (e.key === "F2" && (state.selected || selectionArrives()))
     return later(renameSelected);
 
+  // The way out is the same wherever the keyboard is, unless something there closes first.
+  if (e.key === "Escape") {
+    if (target.closest?.(CLOSES)) return;
+    const chosen = activeLayer(state);
+    const isTop = !chosen || !parentOf(state.model.layers, chosen.id);
+    // Held down it would leave more than what is on the canvas.
+    if (state.component && isTop)
+      return e.repeat || run(() => leaveComponent());
+    return chosen && run(selectParent);
+  }
   // The remaining keys act on the selection while the canvas has focus.
   const onCanvas =
     target === document.body ||
@@ -246,14 +259,8 @@ export function handleShortcut(e: KeyboardEvent) {
       const { selection } = getState();
       if (selection.length) return removeLayers(selection);
     });
-  if (e.key === "Escape" && state.component && !e.repeat) {
-    const isTop = !layer || !parentOf(state.model.layers, layer.id);
-    if (isTop) return run(() => leaveComponent());
-  }
   if (!layer) return;
   switch (e.key) {
-    case "Escape":
-      return run(selectParent);
     case "Enter":
       // Still held down since it saved a field.
       if (e.repeat) return e.preventDefault();
