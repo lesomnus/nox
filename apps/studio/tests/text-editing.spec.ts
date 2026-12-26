@@ -24,7 +24,7 @@ test("typing goes on while something else in the file changes", async ({
   await type(studio, 3, "Second!");
   // Another layer above gives this one another ID.
   const outside = board(line("New") + alpha + line("Beta") + line("Gamma"));
-  studio.write(outside);
+  await studio.writeOutside(outside);
   await expect(studio.layers()).toHaveCount(8);
   await expect(editor(page)).toBeFocused();
   await expect(editor(page)).toHaveValue("Second!");
@@ -48,7 +48,7 @@ test("a text that somebody else changed asks which one to keep", async ({
 }) => {
   await type(studio, 3, "Mine");
   const theirs = board(alpha + line("Theirs") + line("Gamma"));
-  studio.write(theirs);
+  await studio.writeOutside(theirs);
   const notice = page.locator(".text-lost");
   await expect(notice).toContainText("changed this text to “Theirs”");
   await expect(editor(page)).toHaveValue("Mine");
@@ -74,7 +74,7 @@ test("a draft outlives its layer, and its keys reach no other one", async ({
 }) => {
   await type(studio, 3, "Kept");
   const without = board(alpha + line("Gamma"));
-  studio.write(without);
+  await studio.writeOutside(without);
   await expect(page.locator(".text-lost")).toContainText("layer is gone");
   await expect(editor(page)).toHaveValue("Kept");
   for (let i = 0; i < 8; i++) await page.keyboard.press("Backspace");
@@ -88,7 +88,7 @@ test("a draft outlives its layer, and its keys reach no other one", async ({
   await page.keyboard.press("Enter");
   await expect(editor(page)).toBeFocused();
   const less = board(alpha);
-  studio.write(less);
+  await studio.writeOutside(less);
   await expect(editor(page)).toHaveCount(0);
   await studio.page.evaluate(() =>
     (document.activeElement as HTMLElement)?.blur(),

@@ -57,7 +57,7 @@ test("the frame tests 320, 480, 960 and dragged widths", async ({
 }) => {
   const responsive = `import { Grid, Text } from "@lesomnus/nox";
 export default function Sample(){return <Grid columns={2} below={{width:480, columns:1}}><Text>A</Text><Text>B</Text></Grid>}`;
-  studio.write(responsive);
+  await studio.writeOutside(responsive);
   const grid = studio.node(0);
   await expect(grid).toHaveCSS("display", "grid");
   const toolbar = page.getByRole("toolbar", { name: "Studio" });

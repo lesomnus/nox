@@ -181,8 +181,7 @@ test("a handle in a corner changes the class", async ({ studio, page }) => {
   const round = source
     .replace('<main className="', '<main className="rounded-md ')
     .replace(".flex{", ".rounded-md{border-radius:6px}.flex{");
-  studio.write(round);
-  await studio.saved(round);
+  await studio.writeOutside(round);
   await page.getByRole("treeitem").filter({ hasText: "main" }).click();
   const main = studio.screen().locator("main");
   await expect(main).toHaveCSS("border-radius", "6px");
