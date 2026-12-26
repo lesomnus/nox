@@ -143,6 +143,7 @@ test("typing a value goes on while another window edits the style sheet", async 
   await select(other, "One");
   await select(studio, "section");
   const radius = field(page, "border-radius of .card");
+  await expect(radius).toBeEditable();
   await radius.click();
   await page.keyboard.press("Control+a");
   await page.keyboard.type("244");
@@ -164,4 +165,105 @@ test("typing a value goes on while another window edits the style sheet", async 
     .toBe(both.replace("gap: 9px", "gap: 4px"));
   expect(studio.read()).toBe(source);
   await other.page.context().close();
+});
+
+test("two windows that change the same declaration hear of it", async ({
+  studio,
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const field = (page: Page, name: string) =>
+    page.getByRole("textbox", { name, exact: true }).first();
+  const other = await studio.another();
+  await select(other, "section");
+  await select(studio, "section");
+  const padding = field(page, "padding of .card");
+  await expect(padding).toBeEditable();
+  await padding.click();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type("33");
+  await field(other.page, "padding of .card").fill("40");
+  await field(other.page, "padding of .card").press("Enter");
+  const theirs = css.replace("padding: 8px", "padding: 40px");
+  await expect.poll(() => readCss(studio)).toBe(theirs);
+  await page.waitForTimeout(500);
+  await expect(padding).toHaveValue("33");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("Source changed");
+  await expect(padding).toHaveValue("40px");
+  expect(readCss(studio)).toBe(theirs);
+  // Now that somebody has seen it, they can still change it.
+  await padding.fill("33");
+  await padding.press("Enter");
+  await expect
+    .poll(() => readCss(studio))
+    .toBe(theirs.replace("padding: 40px", "padding: 33px"));
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await other.page.context().close();
+});
+
+test("a color of the theme can be typed by its name", async ({
+  studio,
+  page,
+}) => {
+  await select(studio, "section");
+  const section = page.getByRole("region", { name: "Style sheet" });
+  const color = section
+    .getByRole("textbox", { name: "color of .card" })
+    .first();
+  await color.fill("brand");
+  await color.press("Enter");
+  const branded = css.replace("#333333", "var(--ui-brand-color)");
+  await expect.poll(() => readCss(studio)).toBe(branded);
+  await section.getByRole("button", { name: "Choose color of .card" }).click();
+  // With their names, because many look alike.
+  const danger = section.getByRole("button", { name: "color of .card danger" });
+  await expect(danger).toHaveText("danger");
+  await danger.click();
+  await expect
+    .poll(() => readCss(studio))
+    .toBe(css.replace("#333333", "var(--ui-action-error-color)"));
+
+  // Its comment stays where the declaration was.
+  await section.getByRole("button", { name: "Reset color" }).first().click();
+  await expect
+    .poll(() => readCss(studio))
+    .toBe(css.replace("  color: #333333; /* ink */", "  /* ink */"));
+});
+
+test("a syntax error says on which line it is", async ({ studio, page }) => {
+  await select(studio, "section");
+  const section = page.getByRole("region", { name: "Style sheet" });
+  await expect(section.getByRole("group").first()).toBeVisible();
+  writeFileSync(
+    sheetOf(studio),
+    css.replace("  border-radius: 4px;", "  border-radius 4px;"),
+  );
+  await expect(section).toContainText("has a syntax error on line 4.");
+  await section.getByRole("button", { name: "line 4" }).click();
+  await expect(
+    page
+      .getByLabel(/^Source of .*card\.module\.css$/)
+      .locator('[data-selected="true"]'),
+  ).toContainText("border-radius 4px");
+});
+
+test("nothing can be edited before its uses are counted", async ({
+  studio,
+  page,
+}) => {
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/__nox/style-uses**", async (route) => {
+    await asked;
+    await route.continue();
+  });
+  await select(studio, "One");
+  const section = page.getByRole("region", { name: "Style sheet" });
+  const gap = section.getByRole("textbox", { name: "gap of .row" });
+  await expect(section.getByRole("note")).toContainText("Counting");
+  await expect(gap).not.toBeEditable();
+  answer();
+  await expect(section.getByRole("note")).toContainText("used by 2 elements");
+  await expect(gap).toBeEditable();
 });

@@ -11,6 +11,7 @@ import {
   refusal,
   refusalOfNew,
   ROOT,
+  taken,
 } from "../state/nesting";
 import { takesAny } from "../palette/components";
 import {
@@ -29,6 +30,7 @@ import {
   withPending,
   run,
   select,
+  separateCopies,
   selectAll,
   setEach,
   setState,
@@ -40,6 +42,7 @@ import {
   type Value,
 } from "../state/store";
 import { insertShown } from "../state/overlays";
+import { partHome } from "../state/table";
 import {
   childrenOf,
   outermost,
@@ -674,7 +677,12 @@ function move(press: Press, layer: Layer) {
     end: (moved) => {
       aim.stop();
       noDrag();
-      if (shown.length) return void drag.commit();
+      if (shown.length) {
+        const saved = drag.commit();
+        if (shown.some((c) => c.type === "duplicate"))
+          void separateCopies(ids, revision, saved);
+        return;
+      }
       drag.cancel();
       // A press on one of several selected layers was a click after all.
       if (!moved) select(layer.id, instance);
@@ -747,7 +755,8 @@ export function startDraw(press: Press, name: Tool) {
 }
 
 function startOffset(press: Press, layer: Layer) {
-  const { view, instance } = getState();
+  const { view, instance, model } = getState();
+  const { revision } = model;
   if (!editable(layer, "x") || !editable(layer, "y")) return;
   const anchor = String(fieldOf(layer, "anchor")?.value ?? "top-left");
   const start = {
@@ -824,7 +833,8 @@ function startOffset(press: Press, layer: Layer) {
     },
     end: () => {
       noDrag();
-      void (copied ? copying : drag).commit();
+      const saved = (copied ? copying : drag).commit();
+      if (copied) void separateCopies([layer.id], revision, saved);
     },
     cancel: () => {
       drag.cancel();
@@ -943,7 +953,7 @@ export function locateInsert(
   for (const node of hitPath(press).reverse()) {
     const layer = layers.find((l) => l.id === node.id);
     if (!layer) continue;
-    const problem = refusal(layers, layer, name);
+    const problem = refusal(layers, layer, name) ?? taken(layers, layer, name);
     if (!problem)
       return { parent: layer.id, ...locateSlot(press, layer, node) };
     refusedBy ??= { refused: layer.id, reason: problem };
@@ -957,7 +967,11 @@ export function insertTarget(name?: string) {
   let layer = layers.find((l) => l.id === selected) ?? layers[0];
   const takes = (layer: Layer) =>
     name ? !refusalOfNew(layers, layer, name) : takesAnyOnce(layers, layer);
-  while (layer && !takes(layer)) layer = parentOf(layers, layer.id)!;
+  while (layer && !takes(layer)) {
+    const home = name && partHome(layers, layer, name);
+    if (home) return home;
+    layer = parentOf(layers, layer.id)!;
+  }
   return layer as Layer | undefined;
 }
 let taking: {
@@ -983,7 +997,7 @@ export function insertAtSelection(name: string) {
     const layer = layers.find((l) => l.id === selected) ?? layers[0];
     notify(
       homeless(layers, name) ??
-        (layer && refusal(layers, layer, name)) ??
+        (layer && refusalOfNew(layers, layer, name)) ??
         "Select a container first, such as a Stack or Box.",
     );
     return;

@@ -81,12 +81,27 @@ export function hoverAt(press: Press, deep = false) {
 export function enterFrame(press: Press) {
   setFrame(dom.arts.indexOf(artAt(press)));
 }
+/** The text under the pointer that a designer can type into, however deep it is. */
+function textUnder(press: Press) {
+  for (const node of hitPath(press).reverse()) {
+    const { id, instance } = identify(node);
+    // The inside of a component is not on the screen's own list of layers.
+    if (id !== node.id) continue;
+    const field = textFieldAt(press, node, id, true);
+    if (field) return { node, id, instance };
+  }
+}
+/** Goes one level deeper, or right to a text. */
 export function drillInto(press: Press) {
-  const node = pick(press, "inside");
+  const direct = textUnder(press);
+  const node = direct?.node ?? pick(press, "inside");
   if (!node) return;
   const { id, instance } = identify(node);
   const state = getState();
-  if (id !== state.selected) return select(id, instance);
+  if (id !== state.selected) {
+    select(id, instance);
+    if (!direct) return;
+  }
   // Nothing is nested deeper. Literal text can be edited in place.
   const text = () => {
     const field = textFieldAt(press, node, id);
@@ -114,7 +129,13 @@ function textFields(id: string) {
   });
 }
 /** The property whose text is under the pointer, or the first one that can be seen. */
-function textFieldAt(press: Press, node: FrameNode, id: string) {
+function textFieldAt(
+  press: Press,
+  node: FrameNode,
+  id: string,
+  /** Not one beside the pointer. */
+  exact = false,
+) {
   const fields = textFields(id);
   const shown = fields.filter((f) => textNode(node, String(f.value)));
   const point = pointIn(press);
@@ -124,6 +145,7 @@ function textFieldAt(press: Press, node: FrameNode, id: string) {
       point,
     ),
   );
+  if (exact) return hit?.name;
   return (hit ?? shown[0] ?? fields.find((f) => f.name === "content"))?.name;
 }
 /** The element that shows a text, which can be the component itself. */

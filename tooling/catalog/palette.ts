@@ -93,7 +93,7 @@ export const presets = {
 
 /**
  * What an inserted component holds at first, where an empty one would show nothing. Catalog
- * components with literal properties, as in a `paste`.
+ * components with literal properties, as in a `paste`, or with a handler that does nothing yet.
  */
 export const starters: Partial<Record<Name, string>> = {
   Dialog: `<DialogHeader>
@@ -108,6 +108,10 @@ export const starters: Partial<Record<Name, string>> = {
   Drawer: `<Stack gap="md" padding="lg">
   <Text weight="semibold">Drawer title</Text>
   <Text>Say what this drawer is about.</Text>
+</Stack>`,
+  Section: `<SectionHeading title="Section" />
+<Stack gap="sm">
+  <Text>Say what this section is about.</Text>
 </Stack>`,
   Table: `<TableHeader>
   <TableRow>
@@ -153,6 +157,7 @@ const item = (
   description: string,
   snippet: Snippet,
   category: Category = "Layout",
+  starter?: string,
 ): PaletteItem => ({
   id: `nox.preset.${id}`,
   label,
@@ -160,6 +165,7 @@ const item = (
   category,
   description,
   snippet,
+  ...(starter && { starter }),
 });
 
 /** Familiar names for arrangements that need no component of their own. */
@@ -237,6 +243,45 @@ export const layoutPresets: readonly PaletteItem[] = [
     ),
   ),
   item(
+    "card",
+    "Card",
+    "Box",
+    "A surface with a border that sets its content apart",
+    element('padding="lg" radius="lg" background="surface" border="line"'),
+    "Layout",
+    `<Stack gap="xs">
+  <Text variant="subheading">Card title</Text>
+  <Text variant="muted">Say what this card is about.</Text>
+</Stack>`,
+  ),
+  item(
+    "badge",
+    "Badge",
+    "Box",
+    "A short word about the state of something",
+    element(
+      'width="hug" paddingX="sm" radius="full" background="raised" border="line"',
+    ),
+    "Text",
+    `<Text variant="caption">New</Text>`,
+  ),
+  item(
+    "price",
+    "Price",
+    "Text",
+    "A number that stands out",
+    element('size="2xl" weight="semibold"', "$29"),
+    "Text",
+  ),
+  item(
+    "avatar",
+    "Avatar",
+    "Image",
+    "A round picture of somebody",
+    empty('alt="" width={40} height={40} radius="full" placeholder="raised"'),
+    "Media",
+  ),
+  item(
     "title",
     "Title",
     "Text",
@@ -267,5 +312,15 @@ export const layoutPresets: readonly PaletteItem[] = [
     "A labeled native input for several lines",
     element('label="Label"', "<textarea rows={3} />"),
     "Controls",
+  ),
+  item(
+    "setting-row",
+    "Setting row",
+    "Stack",
+    "A switch with a label that everybody sees",
+    element('direction="row" align="center" justify="space-between" gap="md"'),
+    "Controls",
+    `<Text>Setting</Text>
+<Switch label="Setting" checked={false} onChange={() => {}} />`,
   ),
 ];

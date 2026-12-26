@@ -23,6 +23,8 @@ export function rules(infos: Readonly<Record<string, ComponentInfo>>) {
     !!htmlInfo(node.name)?.interactive ||
     !!info(node.name)?.interactive ||
     (node.name === "Section" && node.props?.as === "button");
+  const holdsControls = ({ name }: ScreenNode) =>
+    !!info(name)?.controls || ["form", "fieldset", "dialog"].includes(name);
 
   /**
    * Why a component cannot be placed, or undefined when it can. Ancestors run
@@ -58,7 +60,7 @@ export function rules(infos: Readonly<Record<string, ComponentInfo>>) {
     }
     if (node.name === "form" && path.some((a) => a.name === "form"))
       return "A form cannot be inside another form.";
-    if (interactive(node)) {
+    if (interactive(node) || holdsControls(node)) {
       const outer = [...path].reverse().find(interactive);
       if (outer)
         return `${node.name} cannot be inside ${outer.name}. A control cannot contain another control.`;

@@ -62,7 +62,9 @@ test.describe("controls without a state", () => {
     const saved = await format(joined, { parser: "typescript" });
     expect(saved).not.toBe(joined);
     await studio.saved(saved);
-    await expect(section(page, "State")).toHaveCount(0);
+    await expect(
+      section(page, "State").getByRole("combobox", { name: "State" }),
+    ).toContainText("weeklyDigest");
     await page.keyboard.press("Control+z");
     await studio.saved(before);
     await page.keyboard.press("Control+Shift+z");

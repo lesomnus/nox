@@ -188,7 +188,7 @@ export function LockedField({ layer, field }: FieldProps) {
           className="locked"
           data-shared=""
           data-nox-focus-ring=""
-          aria-label={`${spokenName(field.name)} is shared, edit it everywhere`}
+          aria-label={`${spokenName(field.name, layer)} is shared, edit it everywhere`}
           title={`${reason ?? field.locked}. Click to edit it everywhere.`}
           onClick={() => void consentTo(idsOf(layer.id))}
         >
@@ -205,7 +205,7 @@ export function LockedField({ layer, field }: FieldProps) {
         type="button"
         className="locked"
         data-nox-focus-ring=""
-        aria-label={`${spokenName(field.name)} is set in code, line ${line}`}
+        aria-label={`${spokenName(field.name, layer)} is set in code, line ${line}`}
         title={`Set in code: ${reason ?? field.locked}. Open line ${line}.`}
         onClick={() => showCode(line)}
       >
@@ -407,7 +407,7 @@ export function TextField({ layer, field }: FieldProps) {
     >
       <input
         id={id}
-        aria-label={spokenName(field.name)}
+        aria-label={spokenName(field.name, layer)}
         type="text"
         maxLength={512}
         placeholder={isMixed(field) ? "Mixed" : String(field.default ?? "None")}
@@ -442,7 +442,7 @@ export function ChoiceField({ layer, field, inherited }: Shown) {
   return (
     <Row label={labelOf(field.name, layer)} onReset={reset(layer, field)}>
       <ValueMenu
-        label={spokenName(field.name)}
+        label={spokenName(field.name, layer)}
         value={own}
         display={mixed ? "Mixed" : own ? undefined : inherited || "Auto"}
         muted={field.value === undefined}
@@ -471,7 +471,7 @@ function AllowedField({ layer, field }: FieldProps) {
   return (
     <Row label={labelOf(field.name, layer)} onReset={reset(layer, field)}>
       <ValueMenu
-        label={spokenName(field.name)}
+        label={spokenName(field.name, layer)}
         value={own}
         display={mixed ? "Mixed" : own || "Auto"}
         muted={field.value === undefined}
@@ -496,7 +496,7 @@ export function BooleanField({ layer, field }: FieldProps) {
     >
       <Checkbox
         id={id}
-        aria-label={spokenName(field.name)}
+        aria-label={spokenName(field.name, layer)}
         checked={!isMixed(field) && !!(field.value ?? field.default)}
         indeterminate={isMixed(field)}
         onChange={(e) =>
@@ -524,15 +524,17 @@ const sizing = [
 const Sizing = memo(function Sizing({
   id,
   name,
+  called,
   value,
 }: {
   id: string;
   name: string;
+  called: string;
   value: string;
 }) {
   return (
     <SegmentedControl
-      label={`${spokenName(name)} sizing`}
+      label={`${called} sizing`}
       size="compact"
       iconOnly
       value={value}
@@ -761,7 +763,7 @@ export const NumberField = memo(function NumberField({
       <input
         id={id}
         ref={input}
-        aria-label={spokenName(name)}
+        aria-label={spokenName(name, layer)}
         role="spinbutton"
         type="text"
         inputMode="decimal"
@@ -793,7 +795,7 @@ export const NumberField = memo(function NumberField({
       />
       {tokens && names.length > 0 ? (
         <ValueMenu
-          label={spokenName(name) + " unit"}
+          label={`${spokenName(name, layer)} unit`}
           variant="compact"
           minMenuWidth={112}
           value={token && draft === undefined ? String(value) : "px"}
@@ -851,6 +853,7 @@ export const NumberField = memo(function NumberField({
           <Sizing
             id={layer.id}
             name={name}
+            called={spokenName(name, layer)}
             value={
               mixed
                 ? ""

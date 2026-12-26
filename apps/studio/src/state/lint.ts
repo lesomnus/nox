@@ -8,7 +8,15 @@ import {
 import type { AnyCommand } from "../client";
 import { catalogName, isForeign } from "./nesting";
 import { childrenOf, subtreeEnd } from "./tree";
-import { addState, idleHandlers, needsState } from "./wiring";
+import {
+  addState,
+  idleHandlers,
+  needsState,
+  separate,
+  sharesWith,
+  titleOf,
+  wiredTo,
+} from "./wiring";
 
 /** An edit that solves an issue. `lines` is code to look at before. */
 export type Fix = {
@@ -158,9 +166,34 @@ function deadControls(source: string, layers: readonly Layer[]): Issue[] {
       message: `${handler} of ${name} does nothing.`,
     };
     if (!needsState(layer)) return [issue];
-    const { summary, lines, commands } = addState(layer, source);
+    const { summary, lines, commands } = addState(layer, source, layers);
     return [
       { ...issue, fix: { label: "Add state", summary, lines, commands } },
+    ];
+  });
+}
+
+/** Controls that change together, mostly because one is a copy of the other. */
+function sharedStates(
+  source: string,
+  layers: readonly Layer[],
+  intended: readonly string[],
+): Issue[] {
+  return layers.flatMap((layer): Issue[] => {
+    const state = wiredTo(layer, source);
+    if (!state || intended.includes(state.name)) return [];
+    const [first] = sharesWith(layer, layers, source);
+    // A dialog that a switch opens has the same state on purpose.
+    if (!first || first.name !== layer.name) return [];
+    if (layers.indexOf(first) > layers.indexOf(layer)) return [];
+    const { summary, commands } = separate(layer, source);
+    return [
+      {
+        layer: layer.id,
+        line: layer.line,
+        message: `${titleOf(layer, layers)} and ${titleOf(first, layers)} change together, because both have the state “${state.name}”.`,
+        fix: { label: "Give it its own", summary, commands },
+      },
     ];
   });
 }
@@ -267,7 +300,12 @@ function unusedImports(source: string): Issue[] {
 }
 
 /** Everything worth fixing before the screen goes to the application. */
-export function lintSource(source: string, layers: readonly Layer[]): Issue[] {
+export function lintSource(
+  source: string,
+  layers: readonly Layer[],
+  /** The states that several controls have on purpose. */
+  shared: readonly string[] = [],
+): Issue[] {
   // The text and the layers arrive separately and can differ briefly.
   if (layers.some((l) => !source.startsWith(l.opening, l.start))) return [];
   const { roots, owner } = screenTree(source, layers);
@@ -284,6 +322,7 @@ export function lintSource(source: string, layers: readonly Layer[]): Issue[] {
   return [
     ...problems,
     ...deadControls(source, layers),
+    ...sharedStates(source, layers, shared),
     ...misnamedInputs(layers),
     ...missingHeading(source, layers),
     ...unusedImports(source),

@@ -2,8 +2,7 @@ import { isTextField } from "../frame/keys";
 import { dom } from "./dom";
 
 /** The next keys are about the selection. */
-export const focusCanvas = () =>
-  dom.viewport?.focus({ preventScroll: true });
+export const focusCanvas = () => dom.viewport?.focus({ preventScroll: true });
 
 const popup = "dialog,[role=menu],[role=listbox],.setting-menu";
 const popupOf = (target: EventTarget | null) =>

@@ -1,8 +1,9 @@
-import type { Layer } from "../../../../tooling/catalog";
+import type { Layer, NodeCommand } from "../../../../tooling/catalog";
 import type { AnyCommand, OutlineSymbol } from "../client";
 import { quoteFor } from "../source/style";
 import { attributesOf } from "./lint";
-import { pathTo } from "./tree";
+import { scopeOf } from "./shared";
+import { parentOf, pathTo } from "./tree";
 
 /** Which properties of a component show and change its state. */
 type Connection = {
@@ -76,14 +77,18 @@ const reserved = new Set(
 );
 const setterOf = (name: string) =>
   `set${name[0].toUpperCase()}${name.slice(1)}`;
-/** A name after what the designer calls it, which means nothing else in the file yet. */
-export function freeName(label: string, fallback: string, source: string) {
+/** A name after what the designer calls it. */
+function nameFor(label: string, fallback: string) {
   const words = label.match(/[A-Za-z][A-Za-z0-9]*/g) ?? [];
   const plain = /^[\x20-\x7e]*$/.test(label) ? words.slice(0, 3) : [];
   const joined = plain
     .map((w, i) => (i ? w[0].toUpperCase() : w[0].toLowerCase()) + w.slice(1))
     .join("");
-  const base = !joined || reserved.has(joined) ? fallback : joined;
+  return !joined || reserved.has(joined) ? fallback : joined;
+}
+/** The same, which means nothing else in the file yet. */
+export function freeName(label: string, fallback: string, source: string) {
+  const base = nameFor(label, fallback);
   // `open` in `open={…}` or `a.open` is not a variable.
   const used = (name: string) =>
     new RegExp(`(?<![\\w$.])${name}(?![\\w$]|=[^=>])`).test(source);
@@ -93,21 +98,47 @@ export function freeName(label: string, fallback: string, source: string) {
   }
 }
 
+const labelOf = (layer: Layer) =>
+  String(layer.fields.find((f) => f.name === "label")?.value ?? "");
+/** What a button says that leaves a dialog. */
+const closing = /^\s*(close|cancel|done|dismiss|got it|ok|okay)\s*$/i;
 /** Gives a control a state of its own. */
-export function addState(layer: Layer, source: string) {
+export function addState(
+  layer: Layer,
+  source: string,
+  /** To connect the buttons in it that are there to close it as well. */
+  layers: readonly Layer[] = [],
+  /** The one that is about to get a connection anyway. */
+  except?: string,
+) {
   const connection = connectionOf(layer)!;
   const { value, event, sets } = connection;
-  const label = layer.fields.find((f) => f.name === "label")?.value;
-  const name = freeName(String(label ?? ""), connection.name, source);
+  const name = freeName(labelOf(layer), connection.name, source);
   const init = codeOf(layer, value) ?? (sets ? "false" : '""');
   const setter = setterOf(name);
   const handler = sets ? `() => ${setter}(${sets})` : setter;
+  const closers = sets
+    ? layers.filter(
+        (l) =>
+          l.name === "Button" &&
+          l.id !== except &&
+          isIdle(codeOf(l, "onClick")) &&
+          closing.test(
+            String(l.fields.find((f) => f.name === "content")?.value ?? ""),
+          ) &&
+          // Not one of another dialog inside.
+          pathTo(layers, l.id)
+            .filter((p) => connectionOf(p)?.sets)
+            .at(-1) === layer,
+      )
+    : [];
   return {
     name,
     summary: `Add state “${name}” to ${layer.name}`,
     lines: [
       `const [${name}, ${setter}] = useState(${init});`,
       `<${layer.name} ${value}={${name}} ${event}={${handler}}>`,
+      ...closers.map(() => `<Button onClick={${handler}}>`),
     ],
     commands: [
       {
@@ -119,8 +150,241 @@ export function addState(layer: Layer, source: string) {
         event,
         ...(sets && { sets }),
       },
+      ...closers.map(({ id }) => ({
+        type: "connect_event" as const,
+        id,
+        event: "onClick" as const,
+        state: name,
+        to: "off" as const,
+      })),
     ],
   } satisfies Wiring & { name: string };
+}
+
+/** The state that a control shows and changes, connected the way that Studio does it. */
+export type Wired = { name: string; init: string };
+export function wiredTo(layer: Layer, source: string): Wired | undefined {
+  const connection = connectionOf(layer);
+  if (!connection) return;
+  const name = codeOf(layer, connection.value) ?? "";
+  if (!/^[A-Za-z_$][\w$]*$/.test(name)) return;
+  const setter = setterOf(name);
+  const { sets } = connection;
+  const handler = sets ? `() => ${setter}(${sets})` : setter;
+  if (codeOf(layer, connection.event)?.replace(/\s+/g, " ") !== handler) return;
+  const escaped = (text: string) => text.replaceAll("$", "\\$");
+  const init = new RegExp(
+    `const \\[\\s*${escaped(name)},\\s*${escaped(setter)},?\\s*\\]\\s*=\\s*[\\w$.]*useState\\(\\s*("[^"]*"|'[^']*'|[^\\s()]*?),?\\s*\\)`,
+  ).exec(source)?.[1];
+  // Another state cannot begin the same way if that takes more code.
+  return init && isFixed(init) ? { name, init } : undefined;
+}
+/** The command that connects a control with a state, which is new if it has an `init`. */
+function connect(layer: Layer, name: string, init?: string): AnyCommand {
+  const { value, event, sets } = connectionOf(layer)!;
+  return {
+    type: "connect_state",
+    id: layer.id,
+    name,
+    ...(init !== undefined && { init }),
+    ...{ value, event },
+    ...(sets && { sets }),
+  };
+}
+
+const call = /^\(\) =>\s+([\w$]+)\(\s*(true|false|\(value\) => !value),?\s*\)$/;
+/**
+ * Gives layers and what is inside them states of their own, instead of those that they share with
+ * the layers they were copied from. A button among them then turns on the copy.
+ */
+export function ownStates(
+  layers: readonly Layer[],
+  ids: readonly string[],
+  source: string,
+): { names: string[]; commands: AnyCommand[] } {
+  const chosen = layers.filter((l) =>
+    pathTo(layers, l.id).some((p) => ids.includes(p.id)),
+  );
+  // One element of a list stands for all of its rows, which cannot have a state each.
+  const alone = chosen.filter(
+    (l) => !pathTo(layers, l.id).some((p) => scopeOf(p) === "template"),
+  );
+  const names = new Map<string, string>();
+  const commands = alone.flatMap((layer) => {
+    const state = wiredTo(layer, source);
+    if (!state) return [];
+    const known = names.get(state.name);
+    if (known) return [connect(layer, known)];
+    const { name: fallback } = connectionOf(layer)!;
+    const used = [source, ...names.values()].join("\n");
+    const name = freeName(labelOf(layer), fallback, used);
+    names.set(state.name, name);
+    return [connect(layer, name, state.init)];
+  });
+  const buttons = alone.flatMap((layer): AnyCommand[] => {
+    const [, setter, how] = call.exec(codeOf(layer, "onClick") ?? "") ?? [];
+    const own = [...names].find(([name]) => setterOf(name) === setter)?.[1];
+    if (!own) return [];
+    const to = how === "true" ? "on" : how === "false" ? "off" : "toggle";
+    return [
+      {
+        type: "connect_event",
+        id: layer.id,
+        event: "onClick",
+        state: own,
+        to,
+      },
+    ];
+  });
+  return { names: [...names.values()], commands: [...commands, ...buttons] };
+}
+
+/** The other controls that show and change the state of one. */
+export const sharesWith = (
+  layer: Layer,
+  layers: readonly Layer[],
+  source: string,
+) => {
+  const own = wiredTo(layer, source)?.name;
+  const root = (id: string) => pathTo(layers, id)[0]?.id;
+  return own === undefined
+    ? []
+    : layers.filter(
+        (l) =>
+          l !== layer &&
+          wiredTo(l, source)?.name === own &&
+          root(l.id) === root(layer.id),
+      );
+};
+/** Separates a control from those it shares a state with. */
+export function separate(layer: Layer, source: string): Wiring {
+  const { names, commands } = ownStates(
+    [{ ...layer, depth: 0 }],
+    [layer.id],
+    source,
+  );
+  return {
+    summary: `Give ${layer.name} its own state “${names[0]}”`,
+    lines: [],
+    commands,
+  };
+}
+/** The states of other controls that one could show instead of its own. */
+export function statesFor(
+  layer: Layer,
+  layers: readonly Layer[],
+  source: string,
+) {
+  const own = wiredTo(layer, source);
+  const kind = (init = "") => /^["']/.test(init);
+  const root = (id: string) => pathTo(layers, id)[0]?.id;
+  const found = new Map<string, Layer[]>();
+  for (const other of layers) {
+    if (other === layer || root(other.id) !== root(layer.id)) continue;
+    const state = wiredTo(other, source);
+    if (!state || kind(state.init) !== kind(own?.init)) continue;
+    found.set(state.name, [...(found.get(state.name) ?? []), other]);
+  }
+  return [...found].map(([name, users]) => ({
+    name,
+    users: users.map((l) => titleOf(l, layers)).join(", "),
+    wiring: {
+      summary: `Share the state “${name}” with ${layer.name}`,
+      lines: [],
+      commands: [connect(layer, name)],
+    } satisfies Wiring,
+  }));
+}
+
+const textIn = (layer: Layer, name: string) => {
+  const field = layer.fields.find((f) => f.name === name);
+  return field && !field.locked && typeof field.value === "string"
+    ? field.value
+    : "";
+};
+/**
+ * Two texts that say the same for the eye and for the ear, because neither Switch nor Section shows
+ * its label: the text beside a Switch, and the heading in a Section.
+ */
+const twins: readonly {
+  spoken: readonly [component: string, name: string];
+  shown: readonly [component: string, name: string];
+  /** Whether the text is where it means the other one. */
+  belongs: (layers: readonly Layer[], spoken: Layer, shown: Layer) => boolean;
+}[] = [
+  {
+    spoken: ["Switch", "label"],
+    shown: ["Text", "content"],
+    belongs: (layers, spoken, shown) => {
+      const parent = parentOf(layers, shown.id);
+      return !!parent && parent === parentOf(layers, spoken.id);
+    },
+  },
+  ...["Section", "TableSection"].map((name) => ({
+    spoken: [name, "aria-label"] as const,
+    shown: ["SectionHeading", "title"] as const,
+    belongs: (layers: readonly Layer[], spoken: Layer, shown: Layer) =>
+      parentOf(layers, shown.id) === spoken,
+  })),
+];
+/** Both go on saying the same when one of them changes. */
+export function twinsOf(
+  commands: readonly NodeCommand[],
+  layers: readonly Layer[],
+): NodeCommand[] {
+  return commands.flatMap((c): NodeCommand[] => {
+    if (c.type !== "set" || c.path?.length || typeof c.value !== "string")
+      return [];
+    const layer = layers.find((l) => l.id === c.id);
+    const before = layer && textIn(layer, c.name);
+    if (!before || !c.value.trim()) return [];
+    return twins.flatMap(({ spoken, shown, belongs }) => {
+      const names = ([component, name]: readonly [string, string]) =>
+        layer.name === component && c.name === name;
+      const from = names(spoken) ? spoken : shown;
+      if (!names(from)) return [];
+      const to = from === spoken ? shown : spoken;
+      return layers
+        .filter(
+          (other) =>
+            other.name === to[0] &&
+            textIn(other, to[1]) === before &&
+            (from === spoken
+              ? belongs(layers, layer, other)
+              : belongs(layers, other, layer)) &&
+            !commands.some(
+              (o) => o.type === "set" && o.id === other.id && o.name === to[1],
+            ),
+        )
+        .map(({ id }) => ({ type: "set", id, name: to[1], value: c.value }));
+    });
+  });
+}
+
+/**
+ * Commands that rename the states of controls whose label changes, as long as the state is named
+ * after the label it had and nobody else shows it.
+ */
+export function renamesFor(
+  commands: readonly AnyCommand[],
+  layers: readonly Layer[],
+  source: string,
+): AnyCommand[] {
+  return commands.flatMap((c): AnyCommand[] => {
+    if (c.type !== "set" || c.name !== "label" || "path" in c) return [];
+    const layer = layers.find((l) => l.id === c.id);
+    const state = layer && wiredTo(layer, source);
+    if (!state || sharesWith(layer, layers, source).length) return [];
+    const { name: fallback, value } = connectionOf(layer)!;
+    const base = nameFor(labelOf(layer), fallback);
+    const next = nameFor(String(c.value), fallback);
+    const rest = state.name.startsWith(base)
+      ? state.name.slice(base.length)
+      : undefined;
+    if (rest === undefined || !/^\d*$/.test(rest) || next === base) return [];
+    const name = freeName(String(c.value), fallback, source);
+    return [{ type: "rename_state", id: layer.id, value, name }];
+  });
 }
 
 /** A state of the component that is `true` or `false`. */
@@ -185,19 +449,16 @@ export function interactionOf(
       kind: "navigate",
       href: href[1].slice(1, -1).replace(/\\(.)/g, "$1"),
     };
-  const call =
-    /^\(\) =>\s+([\w$]+)\(\s*(true|false|\(value\) => !value),?\s*\)$/.exec(
-      code!,
-    );
-  const flag = call && flags.find((f) => f.setter === call[1]);
+  const turn = call.exec(code!);
+  const flag = turn && flags.find((f) => f.setter === turn[1]);
   if (!flag) return { kind: "custom", code: code! };
-  if (call[2] === "true") {
+  if (turn[2] === "true") {
     const layer = overlays(layers, button).find(
       (l) => codeOf(l, "open") === flag.name,
     );
     return layer ? { kind: "open", layer } : { kind: "on", state: flag.name };
   }
-  const kind = call[2] === "false" ? "off" : "toggle";
+  const kind = turn[2] === "false" ? "off" : "toggle";
   return { kind, state: flag.name };
 }
 
@@ -209,7 +470,7 @@ type Target = {
   wiring?: Wiring;
 };
 /** What a dialog or a control is called in a list of them. */
-function titleOf(layer: Layer, layers: readonly Layer[]) {
+export function titleOf(layer: Layer, layers: readonly Layer[]) {
   const inside = layers.filter((l) => pathTo(layers, l.id).includes(layer));
   const title =
     inside.find((l) => l.name === "DialogTitle") ??
@@ -246,7 +507,7 @@ export function targetsOf(
   };
   const connected = (layer: Layer, to: "on" | "toggle") => {
     if (needsState(layer)) {
-      const before = addState(layer, source);
+      const before = addState(layer, source, layers, id);
       const { name } = before;
       return click({ name, setter: setterOf(name) }, to, before);
     }
@@ -277,7 +538,9 @@ export function targetsOf(
       const label = titleOf(layer, layers);
       const variable = codeOf(layer, "open");
       const flag = flags.find((f) => f.name === variable);
-      const before = needsState(layer) ? addState(layer, source) : undefined;
+      const before = needsState(layer)
+        ? addState(layer, source, layers, id)
+        : undefined;
       const target = before
         ? { name: before.name, setter: setterOf(before.name) }
         : flag;

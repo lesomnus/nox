@@ -25,7 +25,7 @@ import {
 } from "./fields";
 import { paletteColor } from "../state/tailwind";
 import { isMixed } from "./merge";
-import { labelOf, spokenName } from "./sections";
+import { labelOf, spokenName, within } from "./sections";
 
 /** Channels of a color as the browser draws it with the current theme. */
 export function channelsOf(value: Value | undefined) {
@@ -55,7 +55,7 @@ export const hexOf = ({
     .join("");
 
 /** `2px dashed brand` in CSS, where the names of theme colors mean nothing. */
-const spelled = (text: string) =>
+export const spelled = (text: string) =>
   text.replace(/(^|\s)([\w-]+)(?=\s|$)/g, (all, space: string, word: string) =>
     isToken(word, "color") ? space + cssOf(word, "color") : all,
   );
@@ -86,7 +86,7 @@ export function ColorField({
   inherited,
 }: FieldProps & { inherited?: string }) {
   const { name, value } = field;
-  const called = spokenName(name);
+  const called = spokenName(name, layer);
   const themed = "tokens" in field && !!field.tokens;
   const isThemed = (text: Value | undefined) =>
     themed && isToken(text, "color");
@@ -176,7 +176,7 @@ export function ColorField({
             type="button"
             className="swatch"
             data-nox-focus-ring=""
-            aria-label={`Choose ${called}`}
+            aria-label={`Choose ${within(called)}`}
             aria-expanded={open}
             data-empty={!sample && !(usual && draft === undefined)}
             data-inherited={(!sample && !!usual) || undefined}
@@ -232,45 +232,29 @@ export function ColorField({
       {open && (
         <div className="color-panel">
           {themed && (
-            <div
-              role="group"
-              className="tokens"
-              aria-label={`${called} theme colors`}
-            >
-              {tokensOf("color").map((token) => (
-                <button
-                  key={token}
-                  type="button"
-                  className="token"
-                  data-nox-focus-ring=""
-                  aria-label={`${called} ${token}`}
-                  aria-pressed={chosen === token}
-                  title={`${token}, ${readableColor(inScreen(token)) || "transparent"} in this theme`}
-                  onPointerEnter={() =>
-                    previewProps(layer.id, { [target]: token })
-                  }
-                  onPointerLeave={clearPreview}
-                  onClick={() => void setProps(layer.id, { [target]: token })}
-                >
-                  <span className="swatch">
-                    <i style={{ background: inScreen(token) }} />
-                  </span>
-                  {token}
-                </button>
-              ))}
-            </div>
+            <ThemeColors
+              called={called}
+              tokens={tokensOf("color")}
+              isChosen={(token) => chosen === token}
+              onPreview={(token) =>
+                token
+                  ? previewProps(layer.id, { [target]: token })
+                  : clearPreview()
+              }
+              onChoose={(token) => void setProps(layer.id, { [target]: token })}
+            />
           )}
           {field.palette && (
             <div
               role="group"
-              className="palette-colors"
+              className="tokens"
               aria-label={`${called} colors of the app`}
             >
               {Object.entries(field.palette).map(([color, css]) => (
                 <button
                   key={color}
                   type="button"
-                  className="swatch"
+                  className="token"
                   data-nox-focus-ring=""
                   aria-label={`${called} ${color}`}
                   aria-pressed={value === color}
@@ -281,7 +265,10 @@ export function ColorField({
                   onPointerLeave={clearPreview}
                   onClick={() => void setProps(layer.id, { [name]: color })}
                 >
-                  <i style={{ background: css }} />
+                  <span className="swatch">
+                    <i style={{ background: css }} />
+                  </span>
+                  {color}
                 </button>
               ))}
             </div>
@@ -293,7 +280,7 @@ export function ColorField({
             onLostPointerCapture={commit}
           >
             <ColorPicker
-              label={`Custom ${called}`}
+              label={`Custom ${within(called)}`}
               value={channelsOf(
                 paletteOf(shown) ??
                   ((property === "border" ? chosen : shown) || usual),
@@ -311,5 +298,46 @@ export function ColorField({
         </div>
       )}
     </>
+  );
+}
+
+/** The colors of the theme with their names, because many of them look alike. */
+export function ThemeColors({
+  called,
+  tokens,
+  isChosen,
+  onPreview,
+  onChoose,
+}: {
+  called: string;
+  tokens: readonly string[];
+  isChosen: (token: string) => boolean;
+  /** Undefined when the pointer leaves. */
+  onPreview: (token: string | undefined) => void;
+  onChoose: (token: string) => void;
+}) {
+  if (!tokens.length) return null;
+  return (
+    <div role="group" className="tokens" aria-label={`${called} theme colors`}>
+      {tokens.map((token) => (
+        <button
+          key={token}
+          type="button"
+          className="token"
+          data-nox-focus-ring=""
+          aria-label={`${called} ${token}`}
+          aria-pressed={isChosen(token)}
+          title={`${token}, ${readableColor(inScreen(token)) || "transparent"} in this theme`}
+          onPointerEnter={() => onPreview(token)}
+          onPointerLeave={() => onPreview(undefined)}
+          onClick={() => onChoose(token)}
+        >
+          <span className="swatch">
+            <i style={{ background: inScreen(token) }} />
+          </span>
+          {token}
+        </button>
+      ))}
+    </div>
   );
 }

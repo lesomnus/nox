@@ -6,7 +6,13 @@ import type {
   WireProperty,
 } from "../../../../tooling/catalog";
 import { dom } from "../canvas/dom";
-import { clearPreview, previewProps } from "../canvas/preview";
+import {
+  clearPreview,
+  cssOf,
+  isToken,
+  previewProps,
+  tokensOf,
+} from "../canvas/preview";
 import { showSheet } from "../code/reveal";
 import { Glyph } from "../icons";
 import { problem } from "../source/value";
@@ -21,7 +27,7 @@ import {
   type SheetUses,
 } from "../state/sheets";
 import type { Value } from "../state/store";
-import { channelsOf, hexOf } from "./color-field";
+import { channelsOf, hexOf, spelled, ThemeColors } from "./color-field";
 import {
   enterField,
   keepsValue,
@@ -75,11 +81,32 @@ function ClassRules({
   name: string;
 }) {
   const file = useSheetFile(document);
-  if (!file) return null;
+  return file ? <Rules {...{ layer, file, name }} /> : null;
+}
+function Rules({
+  layer,
+  file,
+  name,
+}: {
+  layer: Layer;
+  file: SheetFile;
+  name: string;
+}) {
+  const { document } = file;
+  const uses = useSheetUses(file.path);
   if (file.broken)
     return (
       <p className="inspector-hint">
-        {file.path} has a syntax error. Fix it to see its rules.
+        {file.path} has a syntax error on{" "}
+        <button
+          type="button"
+          className="link"
+          data-nox-focus-ring=""
+          onClick={() => showSheet(document, file.brokenLine ?? 1)}
+        >
+          line {file.brokenLine}
+        </button>
+        . Fix it to see its rules.
       </p>
     );
   const own = file.rules.filter((rule) => mentions(rule, name));
@@ -100,18 +127,32 @@ function ClassRules({
     );
   return (
     <>
-      <Uses file={file} name={name} />
+      <Uses {...{ file, name, uses }} />
       {rules.map((rule) => (
-        <RuleFields key={rule.id} {...{ layer, file, rule }} className={name} />
+        <RuleFields
+          key={rule.id}
+          {...{ layer, file, rule }}
+          className={name}
+          counting={!uses}
+        />
       ))}
     </>
   );
 }
 
 /** Says who else changes with the class, before somebody edits it. */
-function Uses({ file, name }: { file: SheetFile; name: string }) {
-  const uses = useSheetUses(file.path);
-  const text = uses && usesText(uses, name, file);
+function Uses({
+  file,
+  name,
+  uses,
+}: {
+  file: SheetFile;
+  name: string;
+  uses: SheetUses | undefined;
+}) {
+  const text = uses
+    ? usesText(uses, name, file)
+    : `Counting the elements that have .${name}…`;
   return text ? (
     <p className="sheet-uses" role="note">
       {text}
@@ -147,13 +188,15 @@ type RuleProps = {
   file: SheetFile;
   rule: WireLayer;
   className: string;
+  /** Nobody can edit before it is known whom that would change. */
+  counting: boolean;
 };
 /** What people add most. The others are in the source. */
 const common = [
   ...["color", "background-color", "border-radius", "padding", "gap"],
   "font-size",
 ];
-function RuleFields({ layer, file, rule, className }: RuleProps) {
+function RuleFields({ layer, file, rule, className, counting }: RuleProps) {
   const [adding, setAdding] = useState<string>();
   const { document, path } = file;
   const name = path.split("/").at(-1);
@@ -188,7 +231,7 @@ function RuleFields({ layer, file, rule, className }: RuleProps) {
         ) : (
           <Declaration
             key={field.name}
-            {...{ layer, document, className }}
+            {...{ layer, document, className, counting }}
             name={field.name}
             value={String(field.value)}
           />
@@ -197,7 +240,7 @@ function RuleFields({ layer, file, rule, className }: RuleProps) {
       {adding && missing.includes(adding) && (
         <Declaration
           key={adding}
-          {...{ layer, document, className }}
+          {...{ layer, document, className, counting }}
           name={adding}
           fresh
         />
@@ -211,6 +254,7 @@ function RuleFields({ layer, file, rule, className }: RuleProps) {
                 key={c}
                 type="button"
                 data-nox-focus-ring=""
+                disabled={counting}
                 aria-label={`Add ${c} to ${rule.name}`}
                 onClick={() => setAdding(c)}
               >
@@ -261,6 +305,7 @@ function Declaration({
   className,
   name,
   value,
+  counting,
   fresh = false,
 }: {
   layer: Layer;
@@ -268,6 +313,7 @@ function Declaration({
   className: string;
   name: string;
   value?: string;
+  counting: boolean;
   fresh?: boolean;
 }) {
   const id = useId();
@@ -275,11 +321,22 @@ function Declaration({
   const [picking, setPicking] = useState(false);
   const { explain, reason } = useReason();
   const saving = useRef<string>(undefined);
+  /** What the file said when somebody began to type. */
+  const base = useRef<{ value: string | undefined }>(undefined);
   const { key, spec } = declared(name);
   const shown = draft ?? value ?? "";
   const isColor = spec.kind === "color" && spec.syntax !== "border";
+  /** The names of the theme mean nothing in CSS, so what they stand for is written. */
   const parse = (text: string): Value =>
-    plainNumber.test(text) && spec.kind === "number" ? Number(text) : text;
+    plainNumber.test(text) && spec.kind === "number"
+      ? Number(text)
+      : spec.kind === "color"
+        ? isColor && hasTheme(text)
+          ? cssOf(text, "color")
+          : isColor
+            ? text
+            : spelled(text)
+        : text;
   /** Only this element shows it at once. The others follow with the style sheet. */
   const preview = (next: Value) => {
     const field = layer.fields.find((f) =>
@@ -293,7 +350,8 @@ function Declaration({
     if (saving.current === mark) return;
     saving.current = mark;
     setDraft(next === undefined ? undefined : mark);
-    if (await setDeclaration(document, className, name, next))
+    const was = draft === undefined ? undefined : base.current;
+    if (await setDeclaration(document, className, name, next, was))
       setTimeout(clearPreview, RELOAD_MS);
     else clearPreview();
     if (saving.current !== mark) return;
@@ -331,6 +389,8 @@ function Declaration({
   };
   useLeaving(() => void finish(true));
   const type = (text: string) => {
+    if (draft === undefined || saving.current !== undefined)
+      base.current = { value };
     saving.current = undefined;
     setDraft(text);
   };
@@ -348,7 +408,9 @@ function Declaration({
       <Row
         label={name}
         htmlFor={id}
-        onReset={value !== undefined && (() => void save(undefined))}
+        onReset={
+          value !== undefined && !counting && (() => void save(undefined))
+        }
       >
         <div className={isColor ? "number color" : "number"}>
           {isColor && (
@@ -356,12 +418,13 @@ function Declaration({
               type="button"
               className="swatch"
               data-nox-focus-ring=""
+              disabled={counting}
               data-empty={!shown}
               aria-expanded={picking}
               aria-label={`Choose ${name} of .${className}`}
               onClick={() => setPicking(!picking)}
             >
-              <i style={{ background: onScreen(shown) }} />
+              <i style={{ background: onScreen(String(parse(shown))) }} />
             </button>
           )}
           <input
@@ -371,6 +434,8 @@ function Declaration({
             autoComplete="off"
             spellCheck={false}
             maxLength={256}
+            readOnly={counting}
+            aria-busy={counting || undefined}
             // Undo is for the file then.
             data-idle={draft === undefined}
             aria-label={`${name} of .${className}`}
@@ -382,8 +447,7 @@ function Declaration({
             onBlur={() => void finish(true)}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing) return;
-              if (e.key === "Enter")
-                enterField(e.currentTarget, finish(false));
+              if (e.key === "Enter") enterField(e.currentTarget, finish(false));
               else if (e.key === "Escape")
                 leaveField(e, draft !== undefined, cancel);
               else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
@@ -402,9 +466,18 @@ function Declaration({
           onKeyUp={() => void finish(false)}
           onLostPointerCapture={() => void finish(false)}
         >
+          <ThemeColors
+            called={`${name} of .${className}`}
+            tokens={tokensOf("color").filter(hasTheme)}
+            isChosen={(token) => value === cssOf(token, "color")}
+            onPreview={(token) =>
+              token ? preview(cssOf(token, "color")) : clearPreview()
+            }
+            onChoose={(token) => void save(cssOf(token, "color"))}
+          />
           <ColorPicker
             label={`Custom ${name} of .${className}`}
-            value={channelsOf(onScreen(shown) || undefined)}
+            value={channelsOf(onScreen(String(parse(shown))) || undefined)}
             onChange={(color) => {
               const next = hexOf(color);
               type(next);
@@ -416,5 +489,9 @@ function Declaration({
     </>
   );
 }
+/** Whether it is a color of the theme, which this screen has. */
+const hasTheme = (name: string) =>
+  isToken(name, "color") &&
+  !!dom.link?.mirror?.snapshot.tokens[cssOf(name, "color")];
 /** A variable of the theme as the screen resolves it. */
 const onScreen = (css: string) => dom.link?.mirror?.snapshot.tokens[css] ?? css;

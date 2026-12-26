@@ -1,6 +1,7 @@
 import { paletteItem } from "../../../../tooling/catalog";
 import { toggleShown } from "./actions";
 import { activeLayer, getState, insert, subscribe } from "./store";
+import { insertPart } from "./table";
 
 /** Components that are closed until something opens them, so a new one would not be seen. */
 const overlays = new Set(["Dialog", "Drawer"]);
@@ -13,6 +14,8 @@ export async function insertShown(
   index?: number,
   slot?: string,
 ) {
+  const part = slot ? undefined : insertPart(parent, name, index);
+  if (part !== undefined) return !!(await part);
   const component = paletteItem(name)?.component ?? name;
   const before = getState().model.revision;
   const done = await insert(parent, name, index, slot);

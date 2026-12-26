@@ -24,7 +24,7 @@ import {
 } from "../state/parts";
 import { nameOfLayer, run, setProps } from "../state/store";
 import { Field, LockedField, Row, type FieldProps } from "./fields";
-import { labelOf, spokenName } from "./sections";
+import { labelOf, spokenName, spokenWithin, within } from "./sections";
 
 /** What something new begins with, or nothing if only code can give all it needs. */
 export function starter(spec: PropField): Value | undefined {
@@ -150,7 +150,7 @@ function Members({ layer, field }: FieldProps) {
       ))}
       {unset.length > 0 && (
         <ActionMenu
-          label={`Add to ${spokenName(field.name)}`}
+          label={`Add to ${spokenWithin(field.name, layer)}`}
           triggerClassName="structure-add"
           triggerContent={
             <>
@@ -196,7 +196,7 @@ function VariantField({ layer, field }: FieldProps) {
   return (
     <Row label={labelOf(name, layer)}>
       <ValueMenu
-        label={spokenName(name)}
+        label={spokenName(name, layer)}
         value={own ? String(own.value) : ""}
         display={own ? undefined : "Unknown"}
         options={options.map(({ value, label }) => ({ value, label }))}
@@ -216,7 +216,7 @@ function Remove({ layer, field }: FieldProps) {
     <Button
       type="button"
       className="icon-button"
-      aria-label={`Remove ${spokenName(field.name)}`}
+      aria-label={`Remove ${spokenWithin(field.name, layer)}`}
       title="Remove the property"
       onClick={() => void setProps(layer.id, { [field.name]: undefined })}
     >
@@ -241,7 +241,7 @@ export function ObjectField({ layer, field }: FieldProps) {
             className="slot-value"
             data-empty=""
             data-nox-focus-ring=""
-            aria-label={`Set ${spokenName(field.name)}`}
+            aria-label={`Set ${spokenWithin(field.name, layer)}`}
             onClick={() => void setProps(layer.id, { [field.name]: first })}
           >
             <AddIcon size={12} />
@@ -268,7 +268,7 @@ export function ListField({ layer, field }: FieldProps) {
   if (field.kind !== "list") return null;
   const { name, parts = [], item } = field;
   const label = labelOf(name, layer);
-  const spoken = spokenName(name);
+  const spoken = spokenName(name, layer);
   const first = starter(item);
   const move = (index: number, to: number) =>
     edit(layer, name, { op: "move", index, to });
@@ -283,7 +283,7 @@ export function ListField({ layer, field }: FieldProps) {
         <Button
           type="button"
           className="icon-button"
-          aria-label={`Add to ${spoken}`}
+          aria-label={`Add to ${within(spoken)}`}
           disabled={first === undefined}
           title={
             first === undefined
@@ -338,7 +338,7 @@ export function ListField({ layer, field }: FieldProps) {
               <Button
                 type="button"
                 className="icon-button"
-                aria-label={`Move ${words} up`}
+                aria-label={`Move ${within(words)} up`}
                 title="Move up"
                 disabled={!index}
                 onClick={() => void move(index, index - 1)}
@@ -348,7 +348,7 @@ export function ListField({ layer, field }: FieldProps) {
               <Button
                 type="button"
                 className="icon-button"
-                aria-label={`Move ${words} down`}
+                aria-label={`Move ${within(words)} down`}
                 title="Move down"
                 disabled={index === parts.length - 1}
                 onClick={() => void move(index, index + 1)}
@@ -358,7 +358,7 @@ export function ListField({ layer, field }: FieldProps) {
               <Button
                 type="button"
                 className="icon-button"
-                aria-label={`Remove ${words}`}
+                aria-label={`Remove ${within(words)}`}
                 title={part.locked ? "Set in code" : "Remove"}
                 disabled={part.locked !== undefined}
                 onClick={() => void edit(layer, name, { op: "remove", index })}
@@ -400,7 +400,7 @@ export function FunctionField({ layer, field }: FieldProps) {
   const line = field.locked
     ? (field.line ?? attributeLine(layer, field.name))
     : layer.line;
-  const spoken = spokenName(field.name);
+  const spoken = spokenName(field.name, layer);
   return (
     <Row label={labelOf(field.name, layer)}>
       <button

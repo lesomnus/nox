@@ -1,15 +1,25 @@
 import type { Model } from "../../../../tooling/catalog";
 import type { EditState } from "../client";
 import { lintSource, type Issue } from "./lint";
+import { intendedStates } from "./shared-states";
 import { useStudio, type StudioState } from "./store";
 
-let last: { source: string; model: Model; issues: Issue[] } | undefined;
+let last:
+  | {
+      source: string;
+      model: Model;
+      shared: readonly string[];
+      issues: Issue[];
+    }
+  | undefined;
 /** Checked once per version, however many views show the result. */
 function issuesOf({ source, model }: StudioState) {
-  if (last?.source !== source || last.model !== model)
+  const shared = intendedStates(model.file);
+  if (last?.source !== source || last.model !== model || last.shared !== shared)
     last = {
       source,
       model,
+      shared,
       issues: [
         ...(model.problems ?? []).map(({ message, line, layer }) => ({
           message,
@@ -23,7 +33,7 @@ function issuesOf({ source, model }: StudioState) {
             },
           }),
         })),
-        ...lintSource(source, model.layers),
+        ...lintSource(source, model.layers, shared),
       ],
     };
   return last.issues;

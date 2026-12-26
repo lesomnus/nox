@@ -308,6 +308,16 @@ describe("nesting", () => {
     );
     expect(nestingProblem("Switch", ["Section", "Stack"])).toBeUndefined();
   });
+  it("keeps what holds controls out of a control", () => {
+    for (const outer of ["a", "button", "Button", "LinkButton"])
+      for (const name of ["FormField", "Form", "Dialog", "Drawer", "form"])
+        expect(nestingProblem(name, [outer])).toBeTruthy();
+    expect(nestingProblem("Dialog", ["a", "Stack"])).toBe(
+      "Dialog cannot be inside a. A control cannot contain another control.",
+    );
+    expect(nestingProblem("Switch", ["Form", "FormField"])).toBeUndefined();
+    expect(nestingProblem("FormField", ["Dialog", "Form"])).toBeUndefined();
+  });
   it("reports missing names, content and app connections", () => {
     const messages = lintScreen({
       name: "Stack",

@@ -477,12 +477,15 @@ export class EditSession {
    */
   async applyCode(
     commands: readonly AnyCommand[],
-    { at = this.state.revision, summary }: EditOptions,
+    { at = this.state.revision, summary, extend }: EditOptions,
   ) {
     this.conflict = this.error = null;
     return this.enqueue(async () => {
       const pending: Pending = { base: at, commands: [] };
-      const done = await this.runWhole(commands, pending, { summary });
+      const done = await this.runWhole(commands, pending, {
+        summary,
+        extend,
+      });
       if (!done) throw interrupted();
       return done;
     });
@@ -1210,6 +1213,13 @@ export class EditSession {
     if (documents.every((d) => this.sheets.has(d))) return;
     for (const document of documents) this.sheets.add(document);
     this.sync();
+  }
+
+  /** Says that an edit was not made, because somebody else changed the same thing meanwhile. */
+  refuse() {
+    this.conflict = { code: "revision_conflict", message: conflict().message };
+    this.error = null;
+    this.notify();
   }
 
   /** Saves an edit of a style sheet as one step in the history. */

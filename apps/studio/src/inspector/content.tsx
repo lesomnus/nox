@@ -59,7 +59,7 @@ function TextArea({
 
 export const ContentField = ({ layer, field }: FieldProps) => (
   <Row label="Text">
-    <TextArea layer={layer} field={field} label="content" />
+    <TextArea layer={layer} field={field} label="Text" />
   </Row>
 );
 

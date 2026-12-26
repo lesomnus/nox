@@ -1791,7 +1791,7 @@ impl<'a> Document<'a> {
             let (snippet, _, import) = self.snippet(preset, at)?;
             return Ok(self.put(element, &target, &snippet, Vec::from_iter(import)));
         };
-        let starter = Snippet::read(starter, self.catalog)?;
+        let starter = Snippet::starter(starter, self.catalog)?;
         let (tag, is_missing) = self.reference(preset.component(), at)?;
         let mut missing = Vec::from_iter(is_missing.then(|| preset.component()));
         let (outer, newline) = (&target.indent, newline(&self.source));

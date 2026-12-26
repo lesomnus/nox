@@ -54,6 +54,7 @@ import {
 } from "./parts";
 import { wholeValues } from "./shorthand";
 import { lostSteps } from "../history/lost";
+import { ownStates, renamesFor, twinsOf } from "./wiring";
 import { speakerOf } from "./speaker";
 import { load, save } from "./persist";
 import { textTaken } from "./guard";
@@ -1075,25 +1076,50 @@ export function run(
   const { at = state.model.revision, follow, summary, extend } = options;
   const { layers } = modelAt(at) ?? state.model;
   if (denied()) return Promise.resolve(false);
-  const scoped = Array.isArray(command)
-    ? command.map((c) => withScope(c, layers))
-    : withScope(command, layers);
+  const flat = (command: EditCommand | EditCommand[]) =>
+    [command]
+      .flat()
+      .flatMap((c) => (c.type === "batch" ? c.commands : [c])) as NodeCommand[];
+  const twins = twinsOf(flat(command), layers);
+  const all = twins.length ? [...flat(command), ...twins] : command;
+  const scoped = Array.isArray(all)
+    ? all.map((c) => withScope(c, layers))
+    : withScope(all, layers);
+  // The name of a state goes with the label that it was made from.
+  const single = flat(scoped);
+  const renames = renamesFor(single, layers, sourceAt(at));
   return finish(
-    session.apply(scoped, { at, summary, extend }),
+    renames.length
+      ? session.applyCode([...single, ...renames], {
+          at,
+          summary: summary ?? session.describe(single, layers),
+          extend,
+        })
+      : session.apply(scoped, { at, summary, extend }),
     { layers, at },
     follow,
   );
 }
+/** Empty if nobody knows it any more. */
+const sourceAt = (revision: string) =>
+  revision === state.model.revision
+    ? state.source
+    : (knownVersion(revision)?.source ?? "");
 
 /** Write code that Studio made up from a choice in the interface. */
 export function runCode(
   commands: readonly AnyCommand[],
   summary: string,
   at = state.model.revision,
+  { follow, extend }: Pick<RunOptions, "follow" | "extend"> = {},
 ) {
   const { layers } = session.modelOf(at) ?? state.model;
   if (denied()) return Promise.resolve(false);
-  return finish(session.applyCode(commands, { at, summary }), { layers, at });
+  return finish(
+    session.applyCode(commands, { at, summary, extend }),
+    { layers, at },
+    follow,
+  );
 }
 
 let unsent: () => Promise<unknown> | undefined = () => undefined;
@@ -1525,11 +1551,53 @@ export function moveInto(ids: readonly string[], place: Place) {
     return run(commands, { summary: summaryOf("Move", ids) });
 }
 /** Copy layers of this screen to a container and select the copies. */
-export const copyInto = (ids: readonly string[], place: Place) =>
-  run(copyCommands(state.model.layers, ids, place), {
-    follow: outermost(state.model.layers, ids),
-    summary: summaryOf("Copy", ids),
-  });
+export function copyInto(
+  ids: readonly string[],
+  place: Place,
+  summary = summaryOf("Copy", ids),
+) {
+  const { layers } = state.model;
+  const copies = copyCommands(layers, ids, place);
+  const follow = outermost(layers, ids);
+  // The IDs are those of the copies by then.
+  const own = ownStates(layers, ids, state.source);
+  if (!own.commands.length) return run(copies, { follow, summary });
+  const scoped = copies.map((c) => withScope(c, layers));
+  const done = runCode(
+    [...scoped, ...own.commands],
+    summary,
+    state.model.revision,
+    { follow },
+  );
+  void done.then((saved) => saved && tellOwn(own.names));
+  return done;
+}
+const tellOwn = (names: readonly string[]) =>
+  notify(
+    `The copy has ${names.length > 1 ? "states" : "a state"} of its own: ${names.join(", ")}. To share one, choose it under State.`,
+  );
+/**
+ * Goes on after copies were dragged to their place: they get states of their own in the same step
+ * of the history.
+ */
+export async function separateCopies(
+  ids: readonly string[],
+  at: string,
+  saved: Promise<boolean>,
+) {
+  if (!(await saved)) return;
+  const { id: extend, documents } = session.nextStep("undo") ?? {};
+  const revision = session.getState().revision;
+  const model = session.modelOf(revision);
+  const source = documents && session.client.state?.documents[session.document];
+  if (!model || source?.revision !== revision) return;
+  const copies = ids.flatMap((id) => session.resolve(id, at, revision) ?? []);
+  const own = ownStates(model.layers, copies, source.source);
+  if (!own.commands.length) return;
+  const summary = summaryOf("Copy", ids);
+  if (await runCode(own.commands, summary, revision, { extend }))
+    tellOwn(own.names);
+}
 
 /** Add a palette item to a container and select it. A closed dialog opens to show it. */
 export function insert(
@@ -1770,8 +1838,17 @@ export const duplicateLayers = (given: readonly string[]) =>
     if (!areLoose(ids)) return;
     const places = ids.map((id) => layerById(state, id)!.index!);
     const parent = parentOf(layers, ids[0])?.id;
-    if (ids.length > 1 && parent && areSiblings(layers, ids))
-      return copyInto(ids, { parent, index: Math.max(...places) + 1 });
+    const { commands } = ownStates(layers, ids, state.source);
+    if (
+      parent &&
+      (commands.length || ids.length > 1) &&
+      areSiblings(layers, ids)
+    )
+      return copyInto(
+        ids,
+        { parent, index: Math.max(...places) + 1 },
+        summaryOf("Duplicate", ids),
+      );
     return run(
       ids.map((id) => ({ type: "duplicate", id })),
       { follow: "new", summary: summaryOf("Duplicate", ids) },

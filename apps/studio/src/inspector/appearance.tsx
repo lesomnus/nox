@@ -257,7 +257,7 @@ function ShadowFields({
     <>
       <Row label={labelOf(name, layer)} onReset={reset(layer, base)}>
         <ValueMenu
-          label={spokenName(name)}
+          label={spokenName(name, layer)}
           value={value}
           display={
             isMixed(base)

@@ -60,6 +60,27 @@ type ClickOptions = {
   button?: "left" | "middle" | "right";
   clickCount?: number;
 };
+/** What the inspector calls a property, or a part of one, such as `rule 1 rowGap`. */
+export function spoken(name: string) {
+  const labels: Record<string, string> = {
+    content: "Text",
+    "aria-label": "Accessible label",
+    className: "Classes",
+    paddingX: "Horizontal padding",
+    paddingY: "Vertical padding",
+    as: "Element",
+    alt: "Alt text",
+    href: "Link",
+    src: "URL",
+  };
+  const [first] = name.split(" ");
+  if (Object.hasOwn(labels, first))
+    return labels[first] + name.slice(first.length);
+  const words = name.replace(/[A-Z]/g, (c, at) =>
+    at ? (name[at - 1] === " " ? c : ` ${c.toLowerCase()}`) : c,
+  );
+  return words[0].toUpperCase() + words.slice(1);
+}
 /** One Studio server on a free port, editing a temporary copy of a screen. */
 export class Studio {
   constructor(
@@ -149,8 +170,9 @@ export class Studio {
     await this.page.mouse.move(x, y);
   }
   selection = () => this.page.locator(".selection");
+  /** By the name of its property. */
   field = (name: string) =>
-    this.page.getByRole("spinbutton", { name, exact: true });
+    this.page.getByRole("spinbutton", { name: spoken(name), exact: true });
   button = (name: string) =>
     this.page.getByRole("button", { name, exact: true });
   /**
@@ -182,7 +204,9 @@ export class Studio {
     await this.page.mouse.move(x + dx, y + dy, { steps: 5 });
   }
   async choose(name: string, value: string) {
-    await this.page.getByRole("combobox", { name, exact: true }).click();
+    await this.page
+      .getByRole("combobox", { name: spoken(name), exact: true })
+      .click();
     await this.page.getByRole("option", { name: value, exact: true }).click();
   }
 }

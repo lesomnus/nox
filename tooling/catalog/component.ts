@@ -46,6 +46,8 @@ export type ComponentInfo = {
   parents?: readonly string[];
   /** Takes pointer or keyboard input, so it cannot contain another control. */
   interactive?: boolean;
+  /** Usually holds controls, so it cannot be inside of one either. */
+  controls?: boolean;
   /** Storybook id of an example. */
   example: string;
 };
@@ -60,6 +62,7 @@ type Definition<P> = {
   omitted?: readonly (KeysOf<P> & string)[];
   parents?: readonly string[];
   interactive?: boolean;
+  controls?: boolean;
   example: string;
 };
 

@@ -11,12 +11,12 @@ import {
   useStudio,
 } from "../state/store";
 import { Row, type FieldProps } from "./fields";
-import { labelOf, spokenName } from "./sections";
+import { labelOf, spokenWithin } from "./sections";
 
 /** A property that holds an element, such as `icon` or `actions`. */
 export function SlotField({ layer, field }: FieldProps) {
   const inside = useStudio((s) => layerById(s, field.filled ?? ""));
-  const name = spokenName(field.name);
+  const name = spokenWithin(field.name, layer);
   const put = () => openInsert({ parent: layer.id, slot: field.name });
   return (
     <Row label={labelOf(field.name, layer)}>
@@ -81,7 +81,7 @@ export function UseElement({ layer, field }: FieldProps) {
       type="button"
       className="slot-button"
       data-nox-focus-ring=""
-      aria-label={`Insert into ${spokenName(field.name)}`}
+      aria-label={`Insert into ${name}`}
       title="Use a component instead of text"
       onClick={() => openInsert({ parent: layer.id, slot: field.name })}
     >

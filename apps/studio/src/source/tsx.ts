@@ -1170,7 +1170,9 @@ export function inspect(
         const text = `${item.snippet(tag).replace(/ \/>$/, ">")}${code.join("")}</${tag}>`;
         return put(parent, target, text, changes);
       }
-      const starter = item.starter ? readSnippet(item.starter) : undefined;
+      const starter = item.starter
+        ? readSnippet(item.starter, true)
+        : undefined;
       const names = [item.component, ...(starter?.names ?? [])];
       const { tags, changes } = named(names, parent ?? target.start);
       let code = item.snippet(tags[0]);

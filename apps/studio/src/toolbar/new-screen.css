@@ -42,6 +42,14 @@
   color: var(--ui-action-error-color);
   font-size: 12px;
 }
+.new-screen-hint {
+  margin: -4px 0 0;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.new-screen-hint:empty {
+  display: none;
+}
 .new-screen fieldset {
   display: grid;
   grid-template-columns: 1fr 1fr;

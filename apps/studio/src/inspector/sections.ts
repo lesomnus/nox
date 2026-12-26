@@ -187,19 +187,42 @@ export function labelOf(given: string, layer: Layer) {
   // A rule has the properties of its layer. Members of an object have names of their own.
   return name === "below" ? ownLabel(layer, last) : inWords(last);
 }
-/** What a screen reader calls a field. It tells the parts of a layer apart. */
-export function spokenName(given: string): string {
+/**
+ * What a screen reader calls a field: what its label says, and more where the label alone does not
+ * tell the parts of a layer apart.
+ */
+export function spokenName(given: string, layer: Layer): string {
   const part = partOfShorthand(given);
   if (part)
-    return `${spokenName(part.base)}${upper(part.part).replace(/[A-Z]/g, (c) => " " + c.toLowerCase())}`;
+    return `${spokenName(part.base, layer)}${upper(part.part).replace(/[A-Z]/g, (c) => " " + c.toLowerCase())}`;
   const { name, path } = splitName(given);
-  if (!path.length) return name;
+  if (!path.length) return ownName(layer, name);
+  if (isLook(layer, given)) return labelOf(given, layer);
   const words = path.map((step, i) =>
     typeof step === "string"
-      ? step
+      ? name === "below"
+        ? ownName(layer, step)
+        : inWords(step)
       : name === "below" && i === 0
         ? `rule ${step + 1}`
         : `${isTrack(name, path) ? "track" : "item"} ${step + 1}`,
   );
-  return (name === "below" ? words : [name, ...words]).join(" ");
+  const [first, ...rest] =
+    name === "below" ? words : [ownName(layer, name), ...words];
+  return [upper(first), ...rest.map(within)].join(" ");
 }
+function ownName(layer: Layer, name: string) {
+  const label = ownLabel(layer, name);
+  // Next to each other they are clear. Alone they are not.
+  return isNox(layer) && /^padding[XY]$/.test(name)
+    ? `${label} padding`
+    : label;
+}
+/** A name in the middle of a sentence. An abbreviation stays as it is. */
+export const within = (name: string) =>
+  /^[A-Z][A-Z]/.test(name)
+    ? name
+    : name.slice(0, 1).toLowerCase() + name.slice(1);
+/** The name of a field as a part of a longer one. */
+export const spokenWithin = (given: string, layer: Layer) =>
+  within(spokenName(given, layer));

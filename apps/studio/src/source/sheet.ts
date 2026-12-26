@@ -94,28 +94,38 @@ const trimEnd = (source: string, from: number, to: number) => {
   return to;
 };
 
-/** The rules in the order they start, or undefined for a file with a syntax error. */
-function read(source: string): Rule[] | undefined {
+/**
+ * The rules in the order they start, or undefined for a file with a syntax error. `fail` hears where
+ * that is.
+ */
+function read(
+  source: string,
+  fail: (at: number) => void = () => {},
+): Rule[] | undefined {
   const rules: Rule[] = [];
   const stack: number[] = [];
   let at = source.startsWith("\ufeff") ? 1 : 0;
   for (;;) {
+    const before = at;
     at = skip(source, at);
-    if (at < 0) return;
-    if (at >= source.length) return stack.length ? undefined : rules;
+    if (at < 0) return fail(source.indexOf("/*", before)) as undefined;
+    if (at >= source.length) {
+      if (!stack.length) return rules;
+      return fail(rules[stack.at(-1)!].start) as undefined;
+    }
     if (source[at] === ";") {
       at++;
       continue;
     }
     if (source[at] === "}") {
       const rule = stack.pop();
-      if (rule === undefined) return;
+      if (rule === undefined) return fail(at) as undefined;
       rules[rule].close = at++;
       continue;
     }
     const start = at;
     const found = statement(source, start);
-    if (!found) return;
+    if (!found) return fail(start) as undefined;
     const parent = stack.at(-1);
     const to = trimEnd(source, start, found.at);
     if (source[found.at] === "{") {
@@ -132,9 +142,10 @@ function read(source: string): Rule[] | undefined {
     }
     at = found.at;
     if (source[start] === "@") continue;
-    if (parent === undefined || found.colon < 0) return;
+    if (parent === undefined || found.colon < 0)
+      return fail(start) as undefined;
     const name = source.slice(start, trimEnd(source, start, found.colon));
-    if (!/^[A-Za-z0-9_-]+$/.test(name)) return;
+    if (!/^[A-Za-z0-9_-]+$/.test(name)) return fail(start) as undefined;
     let from = found.colon + 1;
     while (from < to && isSpace(source[from])) from++;
     rules[parent].declarations.push({
@@ -185,8 +196,14 @@ export function inspectSheet(
   source: string,
   file: string,
   revision: string,
-): { wire: WireModel; broken: boolean } {
-  const rules = read(source);
+): {
+  wire: WireModel;
+  broken: boolean;
+  /** The line of the syntax error. */
+  brokenLine?: number;
+} {
+  let brokenLine: number | undefined;
+  const rules = read(source, (at) => void (brokenLine = lineOf(source, at)));
   const layers = (rules ?? []).map((rule, i): WireLayer => {
     const locked = lockOf(source, rules!, rule);
     return {
@@ -210,7 +227,11 @@ export function inspectSheet(
       }),
     };
   });
-  return { wire: { version: 2, revision, file, layers }, broken: !rules };
+  return {
+    wire: { version: 2, revision, file, layers },
+    broken: !rules,
+    brokenLine,
+  };
 }
 
 type SheetCommand = {
@@ -274,7 +295,10 @@ function added(source: string, rule: Rule, text: string): Change[] {
   const line = newline + indentOf(source, last.start) + text;
   return [{ start, end: start, text: `${ended ? "" : ";"}${line};` }];
 }
-/** Without a declaration, and without its line if there is nothing else on it. */
+/**
+ * Without a declaration, and without its line if there is nothing else on it. A comment behind it
+ * stays, in the place of the declaration.
+ */
 function removed(source: string, { start, stop }: Declaration): Change {
   const [rest] = /^[ \t]*(?:\r?\n|$)/.exec(source.slice(stop)) ?? [];
   if (startsLine(source, start) && rest !== undefined)
@@ -283,6 +307,10 @@ function removed(source: string, { start, stop }: Declaration): Change {
       end: stop + rest.length,
       text: "",
     };
+  if (startsLine(source, start)) {
+    while (/^[ \t]$/.test(source[stop] ?? "")) stop++;
+    return { start, end: stop, text: "" };
+  }
   while (/^[ \t]$/.test(source[start - 1] ?? "")) start--;
   return { start, end: stop, text: "" };
 }

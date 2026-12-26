@@ -375,7 +375,8 @@ fn added(source: &str, rule: &Rule, text: &str) -> Change {
     Change::insert(at, format!("{end}{line}{indent}{text};"))
 }
 
-/// Without a declaration, and without its line if there is nothing else on it.
+/// Without a declaration, and without its line if there is nothing else on it. A comment behind it
+/// stays, in the place of the declaration.
 fn removed(source: &str, declaration: &Declaration) -> Change {
     let &Declaration { start, stop, .. } = declaration;
     let rest = &source[stop..];
@@ -392,6 +393,10 @@ fn removed(source: &str, declaration: &Declaration) -> Change {
         Some(line) if starts_line(source, start) => Range {
             start: start - before_on_line(source, start).len(),
             end: stop + blanks + line,
+        },
+        None if starts_line(source, start) => Range {
+            start,
+            end: stop + blanks,
         },
         _ => Range {
             start: source[..start].trim_end_matches([' ', '\t']).len(),

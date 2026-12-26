@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { ActionMenu, Button, SegmentedControl } from "@lesomnus/nox";
 import { AddIcon, CloseIcon } from "@lesomnus/nox/icons/semantic";
 import type { Layer, NodeCommand, Property } from "../../../../tooling/catalog";
@@ -153,6 +154,20 @@ function RuleGroup({
   known,
 }: FieldProps & { rule: Rule; known: ReturnType<typeof responsiveFields> }) {
   const { index, part } = rule;
+  const group = useRef<HTMLDivElement>(null);
+  /** An override starts with the value that applies anyway, so somebody has to see where it is. */
+  const [added, setAdded] = useState<string>();
+  const isThere = !!part.parts?.some((p) => p.name === added);
+  useEffect(() => {
+    if (!added || !isThere) return;
+    setAdded(undefined);
+    const field = group.current?.querySelector<HTMLElement>(
+      `[data-override="${added}"] :is(input, [role=combobox], button)`,
+    );
+    field?.focus();
+    field?.scrollIntoView({ block: "nearest" });
+    if (field instanceof HTMLInputElement) field.select();
+  }, [added, isThere]);
   const title = `Below ${rule.width ?? "a computed width"}`;
   const width = partOf(layer, partName(field.name, index, "width"));
   const own = (part.parts ?? []).filter((p) => p.name !== "width");
@@ -160,7 +175,7 @@ function RuleGroup({
     ([name]) => !own.some((p) => p.name === name),
   );
   return (
-    <div className="rule" role="group" aria-label={title}>
+    <div ref={group} className="rule" role="group" aria-label={title}>
       <header>
         <span>Below</span>
         {width && !width.locked ? (
@@ -184,13 +199,15 @@ function RuleGroup({
             triggerContent={<AddIcon />}
             items={unset.map(([name, spec]) => ({
               label: labelOf(name, layer),
-              run: () =>
+              run: () => {
+                setAdded(name);
                 void setProps(layer.id, {
                   [partName(field.name, index, name)]: firstValue(layer, name, {
                     ...spec,
                     name,
                   } as Property),
-                }),
+                });
+              },
             }))}
           />
         )}
@@ -219,7 +236,9 @@ function RuleGroup({
         const name = partName(field.name, index, p.name ?? i);
         const inner = p.name ? partOf(layer, name) : undefined;
         return inner ? (
-          <Field key={name} layer={layer} field={inner} />
+          <div key={name} className="override" data-override={p.name}>
+            <Field layer={layer} field={inner} />
+          </div>
         ) : (
           <LockedField
             key={name}

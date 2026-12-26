@@ -63,11 +63,39 @@ function usePlace() {
 
 /** Where to start when the screen shows nothing. Components can be dropped on it as well. */
 export function EmptyScreen() {
+  const root = useStudio((s) => {
+    const [root, ...others] = s.model.layers;
+    const holds =
+      root?.container && !others.length && !root.html && !root.fragment;
+    const text = root?.fields.some((f) => f.name === "content" && f.value);
+    return holds && !text && s.mode === "design" && !s.tool && !s.drag
+      ? root.name
+      : undefined;
+  });
   const empty = useStudio(
     (s) => isEmpty(s.model) && s.mode === "design" && !s.tool && !s.drag,
   );
   const problems = useProblems();
-  return empty && !problems.length ? <Card /> : null;
+  if (problems.length) return null;
+  return empty ? <Card /> : root ? <Start root={root} /> : null;
+}
+/** For a screen that has nothing but the container that everything goes into. */
+function Start({ root }: { root: string }) {
+  const { card, style } = usePlace();
+  return (
+    <section className="empty-screen" aria-label="Start here">
+      <div ref={card} style={style} onPointerDown={(e) => e.stopPropagation()}>
+        <strong>Nothing here yet</strong>
+        <p>
+          What you add goes into the {root}. Drag in a component, or press{" "}
+          <kbd>T</kbd> for a text.
+        </p>
+        <Button type="button" variant="solid" onClick={() => openInsert()}>
+          Add a component <kbd>/</kbd>
+        </Button>
+      </div>
+    </section>
+  );
 }
 function Card() {
   const { card, style } = usePlace();

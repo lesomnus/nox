@@ -74,7 +74,7 @@ export const AutoLayout = memo(function AutoLayout({
       ) : (
         <Row label="Direction">
           <SegmentedControl
-            label="direction"
+            label="Direction"
             iconOnly
             value={isMixed(direction) ? "" : row ? "row" : "column"}
             options={[

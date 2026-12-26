@@ -117,6 +117,19 @@ ${indented([metric("Visitors", "12,480", "Up 8% this week"), metric("Orders", "3
   },
 ];
 
+/** The name of a file, without its extension, for what somebody calls a screen. */
+export function fileNameFor(name: string) {
+  const given = name.trim().replace(/\.tsx$/i, "");
+  if (/^[A-Za-z0-9][\w.-]*$/.test(given)) return given;
+  return given
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[’']/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9_.]+/g, "-")
+    .replace(/^[-_.]+|[-_.]+$/g, "");
+}
+
 /** The name of the component in a file. */
 export function componentIn(file: string) {
   const words = file.replace(/\.tsx$/i, "").split(/[^A-Za-z0-9]+/);
