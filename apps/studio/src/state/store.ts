@@ -1376,6 +1376,8 @@ function abandon(gesture: { cancel(): Promise<void> }) {
     .catch(() => {})
     .then(() => {
       if (restoring === back) restoring = undefined;
+      // No other draft of the drag comes now, so the frames can show whatever does.
+      draw();
     });
   restoring = back;
   const mine = back.then(async () => {

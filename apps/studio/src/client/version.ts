@@ -58,14 +58,17 @@ export const latestVersion = () => latest;
 /** The version if it was announced, which happens before any page can show it. */
 export const knownVersion = (revision: string) => known.get(revision);
 
-/** Asks the dev server for a version, or for the latest one. */
+/**
+ * Asks the dev server for a version, or for the latest one. It does not know those of a screen that
+ * is no longer open.
+ */
 export function fetchVersion(revision?: string) {
   const query = revision ? `?revision=${encodeURIComponent(revision)}` : "";
   const running = asked.get(query);
   if (running) return running;
   const request = fetch(`/__nox/screen/version${query}`)
     .then((response) => (response.ok ? response.json() : undefined))
-    .then((sent?: SentVersion) => {
+    .then((sent?: SentVersion | null) => {
       // An answer about an old version must not count as news.
       const before = latest;
       if (!sent || (file !== undefined && sent.model.file !== file)) return;

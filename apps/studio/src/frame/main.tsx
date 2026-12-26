@@ -98,7 +98,33 @@ const host: ScreenHost = {
     );
     touch();
   },
+  hold() {
+    letGo();
+    if (!unwanted()) return;
+    return new Promise((resolve) => {
+      held.add(resolve);
+      setTimeout(resolve, HOLD_MS);
+    });
+  },
 };
+
+/** The version that ran last is a draft of a drag that was cancelled. */
+const unwanted = () => {
+  const revision = evaluatedModel()?.revision ?? "";
+  return !!state?.dropped.some(
+    ({ base, drafts, open }) =>
+      revision !== base && (open || drafts.includes(revision)),
+  );
+};
+/** Versions that wait for the one that was there before the drag. */
+const held = new Set<() => void>();
+/** Something is wrong if that takes longer, and any version is better than an old one. */
+const HOLD_MS = 3000;
+function letGo() {
+  if (!held.size || unwanted()) return;
+  for (const go of held) go();
+  held.clear();
+}
 
 /** What Vite could not turn into a module last. */
 let refused: { message: string; loc?: { file?: string; line: number } } | void;
@@ -265,6 +291,7 @@ const displaces = (property: string) => !still.test(property);
 const snapshot = () => {
   changes?.();
   return takeSnapshot(container, {
+    file,
     revision: screen.model.revision,
     rendered,
     slot,
@@ -399,6 +426,7 @@ function receive(message: ToFrame) {
     case "state": {
       const before = state;
       ({ state } = message);
+      letGo();
       const changed =
         before?.situation !== state.situation ||
         JSON.stringify(before?.props) !== JSON.stringify(state.props);

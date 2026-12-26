@@ -124,7 +124,10 @@ export function Artboard() {
       attributes: true,
       attributeFilter: ["data-ui-theme"],
     });
-    const forget = onVersion(draw);
+    const forget = onVersion(() => {
+      for (const link of dom.links) link?.announced();
+      draw();
+    });
     return () => {
       theme.disconnect();
       forget();

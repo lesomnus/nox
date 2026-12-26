@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Button, ToggleButton } from "@lesomnus/nox";
 import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import {
@@ -80,10 +81,13 @@ export function Composer({
     if (!found) return;
     const word = `@${name} `;
     const at = found.start + word.length;
-    setDraft(draft.slice(0, found.start) + word + draft.slice(cursor));
-    setCursor(at);
-    addMention(mention);
-    requestAnimationFrame(() => field.current?.setSelectionRange(at, at));
+    // The next key can come before the next frame, and has to find the cursor in its place.
+    flushSync(() => {
+      setDraft(draft.slice(0, found.start) + word + draft.slice(cursor));
+      setCursor(at);
+      addMention(mention);
+    });
+    field.current?.setSelectionRange(at, at);
   };
   const mentions = useMentions(found, choose);
   const attach = async (files: Iterable<File>) => {

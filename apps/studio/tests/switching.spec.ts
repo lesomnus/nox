@@ -213,3 +213,53 @@ test("the open screens are a list that can be shortened", async ({
   await studio.button("Take second off the list").click();
   await expect(items).toHaveText(["profile"]);
 });
+
+test("what a frame still tells of the screen before is not looked for", async ({
+  studio,
+  page,
+}) => {
+  const other = beside(
+    studio,
+    "second.tsx",
+    second.replace(/import "\..*\n/, ""),
+  );
+  // What the frame measures arrives late, as in a busy window.
+  await page.addInitScript(() => {
+    addEventListener("message", (e: MessageEvent) => {
+      if (e.data?.nox?.type !== "snapshot" || !e.isTrusted) return;
+      e.stopImmediatePropagation();
+      const { data, origin, source } = e;
+      setTimeout(
+        () =>
+          dispatchEvent(new MessageEvent("message", { data, origin, source })),
+        700,
+      );
+    });
+  });
+  await page.reload();
+  await studio.loaded();
+  const asked: string[] = [];
+  page.on("response", (r) => {
+    if (r.url().includes("/__nox/screen/version?")) asked.push(r.url());
+  });
+  await studio.selectLayer(1);
+  await studio.field("gap").fill("20");
+  await studio.field("gap").press("Enter");
+  await expect.poll(studio.read).toContain("gap={20}");
+  expect(await post(page, other)).toBe(true);
+  await expect(studio.layers()).toHaveCount(2);
+  await studio.loaded();
+  await studio.selectLayer(0);
+  await expect(studio.selection()).toBeVisible();
+  await studio.field("gap").fill("30");
+  await studio.field("gap").press("Enter");
+  await expect.poll(() => readFileSync(other, "utf8")).toContain("gap={30}");
+  await expect(studio.node(0)).toHaveCSS("row-gap", "30px");
+  expect(asked).toEqual([]);
+
+  // A window that asks for such a version anyway hears that there is none, and it is no error.
+  const answer = await page.request.get(
+    `${studio.url}__nox/screen/version?revision=gone`,
+  );
+  expect([answer.status(), await answer.json()]).toEqual([200, null]);
+});

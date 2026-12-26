@@ -221,13 +221,15 @@ export function noxStudio({
       // word for them.
       vite.middlewares.use("/__nox/screen/version", (req, res) => {
         const { searchParams } = new URL(req.url ?? "", "http://localhost");
+        // A frame that just got another screen can still tell of the one before, whose versions are
+        // forgotten. That is no error, and a browser would write one into the console.
         const version = files.version(searchParams.get("revision"));
         res
-          .writeHead(version ? 200 : 404, {
+          .writeHead(200, {
             "content-type": "application/json",
             "cache-control": "no-store",
           })
-          .end(JSON.stringify(version ?? {}));
+          .end(JSON.stringify(version ?? null));
       });
       // Where something is imported that its module does not export.
       vite.middlewares.use("/__nox/screen/importer", async (req, res) => {

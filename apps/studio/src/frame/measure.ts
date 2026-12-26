@@ -430,7 +430,7 @@ export const forgetTokens = () => (tokens = undefined);
 
 export function takeSnapshot(
   root: HTMLElement,
-  shown: Pick<Snapshot, "revision" | "rendered" | "slot">,
+  shown: Pick<Snapshot, "file" | "revision" | "rendered" | "slot">,
 ): Snapshot {
   tokens ??= readTokens();
   const { scrollHeight, clientHeight } = document.documentElement;

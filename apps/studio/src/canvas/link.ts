@@ -81,6 +81,8 @@ export class FrameLink {
   private waiting = new Map<number, (trials: (Box | null)[]) => void>();
   private captures = new Map<number, (message: CapturedMessage) => void>();
   private keys = 0;
+  /** The last measurements, if nobody knew their version. */
+  private unknown: Snapshot | undefined;
   /** Snapshots are taken over in their order, also if one waits for its version. */
   private queue: Promise<unknown> | undefined;
 
@@ -114,6 +116,7 @@ export class FrameLink {
     this.height = newHeight;
     this.typing = false;
     this.stale = false;
+    this.unknown = undefined;
     this.settle();
     this.events.resized();
   }
@@ -212,6 +215,13 @@ export class FrameLink {
     });
   }
 
+  /** A version was announced, which can be the one that nobody knew. */
+  announced() {
+    const { unknown } = this;
+    const version = unknown && knownVersion(unknown.revision);
+    if (version) this.accept(unknown, version, () => {});
+  }
+
   private settle() {
     for (const answer of [...this.waiting.values()]) answer([]);
   }
@@ -274,6 +284,8 @@ export class FrameLink {
     const page = (this.page = sent.page ?? this.page);
     // It never told about them, so it is not a frame of Studio that speaks.
     if (!page || sent.boxes?.length !== boxCount(page) * 4) return done();
+    // The frame has not heard yet that another screen is open, and Vite forgot this one.
+    if (sent.file !== this.state?.file) return done();
     const snapshot: Snapshot = { ...sent, page };
     const { revision } = snapshot;
     const version = knownVersion(revision);
@@ -293,8 +305,13 @@ export class FrameLink {
     version: ScreenVersion | undefined,
     done: () => void,
   ) {
-    // The frame made it up, or the version is too old to matter.
-    if (snapshot.revision && !version) return done();
+    if (snapshot.file !== this.state?.file) return done();
+    // The frame made it up, or Vite is about to announce the version again.
+    if (snapshot.revision && !version) {
+      this.unknown = snapshot;
+      return done();
+    }
+    this.unknown = undefined;
     if (snapshot.revision !== this.mirror?.revision) this.stale = true;
     this.mirror = new Mirror(this.index, snapshot);
     // A frame that tries another height during a drag would flicker.
