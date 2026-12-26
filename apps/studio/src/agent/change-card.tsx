@@ -23,7 +23,7 @@ import {
 import { useTexts } from "./changes";
 import { DiffTable } from "./diff-view";
 import { inspect, useAskShows, useAssistant } from "./state";
-import { canTakeBack, takeBack } from "./take-back";
+import { canTakeBack, isWhole, takeBack } from "./take-back";
 import { Actions, isMine, useServer } from "./task-card";
 
 const words = {
@@ -79,7 +79,7 @@ function dedent(source: string, from: number, to: number) {
 /** The code that a change is about. What is inside of a changed container is not part of it. */
 export function codeOf(change: LayerChange, old: string, now: string) {
   const { kind, before, after } = change;
-  const tag = kind === "changed" && !!after!.container;
+  const tag = kind === "changed" && !isWhole(change);
   const piece = (source: string, layer: LayerChange["after"]) =>
     layer
       ? dedent(source, layer.start, tag ? layer.openingEnd : layer.end)

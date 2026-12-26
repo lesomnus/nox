@@ -1,5 +1,5 @@
 import { StudioError, type AnyCommand } from "../client";
-import type { EditCommand } from "../../../../tooling/catalog";
+import type { EditCommand, Layer } from "../../../../tooling/catalog";
 import type { LayerChange } from "../state/marks";
 import {
   getSession,
@@ -30,16 +30,20 @@ export function importsOf(source: string) {
   return found;
 }
 
+const contentOf = (layer: Layer) =>
+  layer.fields.find((f) => f.name === "content")?.value;
+/** Whether a changed element is about more than its tag, since it has only text inside. */
+export const isWhole = ({ before, after }: LayerChange) =>
+  !after!.container ||
+  (contentOf(before!) !== undefined && contentOf(after!) !== undefined);
+
 /** An element with the opening tag it had before and with the children it has now. */
-export function withOldTag(
-  { before, after }: LayerChange,
-  old: string,
-  now: string,
-) {
+export function withOldTag(change: LayerChange, old: string, now: string) {
+  const { before, after } = change;
   const tag = old.slice(before!.start, before!.openingEnd);
   const inside = now.slice(after!.openingEnd, after!.end);
   // Without children there is no closing tag that could stay.
-  return tag.endsWith("/>") || !inside
+  return isWhole(change) || tag.endsWith("/>") || !inside
     ? old.slice(before!.start, before!.end)
     : tag + inside;
 }

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { taskOfTurn, type ChatTurn } from "./chat";
+import { reduceChat, taskOfTurn, type ChatEvent, type ChatTurn } from "./chat";
 import type { ServerState } from "./state";
 
 const turn = (number: number, prompt: string, task: string) =>
@@ -23,4 +23,43 @@ it("does not take the task of somebody else after a server restart", () => {
   expect(taskOfTurn(server("t-2", "Add a button"), turns, turns[0])).toBe(
     undefined,
   );
+});
+
+it("shows a thought until something is said or done, and how long it took", () => {
+  const id = { turn: 1 };
+  const events = [
+    { ...id, type: "turn", prompt: "Go", selection: null, at: 1000 },
+    { ...id, type: "thought", delta: "The gap " },
+    { ...id, type: "thought", delta: "is wide." },
+    // A call that is still being written, and then the whole of it.
+    { ...id, type: "tool", call: "a", title: "Writing", state: "running" },
+    { ...id, type: "tool", call: "a", title: "Edited", state: "running" },
+    { ...id, type: "thought", delta: "Good." },
+    { ...id, type: "text", delta: "Done." },
+    { ...id, type: "done", outcome: "review", at: 3500 },
+  ] as unknown as ChatEvent[];
+  const seen: string[] = [];
+  let turns: ChatTurn[] = [];
+  for (const event of events) {
+    turns = reduceChat(turns, event);
+    seen.push(turns[0].thought);
+  }
+  expect(seen).toEqual([
+    "",
+    "The gap ",
+    "The gap is wide.",
+    "",
+    "",
+    "Good.",
+    "",
+    "",
+  ]);
+  expect(turns[0]).toMatchObject({
+    startedAt: 1000,
+    endedAt: 3500,
+    parts: [
+      { type: "tool", title: "Edited" },
+      { type: "text", text: "Done." },
+    ],
+  });
 });

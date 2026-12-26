@@ -207,7 +207,7 @@ export function Composer({
         <footer>
           {running ? (
             <small>
-              {turn && <Elapsed turn={turn} />} Your next message waits its
+              {turn && <Elapsed turn={turn} />} · Your next message waits its
               turn. Stopping discards the changes.
             </small>
           ) : goesOn ? (

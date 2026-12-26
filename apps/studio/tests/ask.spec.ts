@@ -138,7 +138,7 @@ test("opens from the menu and from the selection, with ideas, actions and earlie
   await expect(field).toBeFocused();
   await field.press("Escape");
 
-  const at = await studio.center(studio.node(2));
+  const at = await studio.center(studio.node(4));
   await page.mouse.click(at.x, at.y, { button: "right" });
   await page.getByRole("menuitem", { name: "Ask assistant…" }).click();
   await expect(field).toBeFocused();
@@ -201,10 +201,7 @@ test("each change has a mark with its code, and one can be taken back alone", as
     .toBe(
       source
         .replace("import { Stack, Text }", "import { Stack, Text, Divider }")
-        .replace(
-          "      <Text>One line",
-          "      <Divider />\n      <Text>One line",
-        ),
+        .replace("too many</Text>\n", "too many</Text>\n      <Divider />\n"),
     );
 });
 
@@ -216,9 +213,13 @@ test("the panel shows what the agent says and does, and points at the layers", a
   await studio.selectLayer(0);
   await page.keyboard.press("Control+j");
   const input = page.getByRole("textbox", { name: "Request" });
+  // It is there for a moment only.
+  const thought = page.waitForFunction(() =>
+    document.querySelector(".thought")?.textContent?.includes("uneven"),
+  );
   await input.fill("Polish this card");
   await input.press("Enter");
-  await expect(dock.locator(".thought")).toContainText("uneven");
+  await thought;
   const composer = page.getByRole("form", {
     name: "Continue the conversation",
   });
@@ -230,6 +231,8 @@ test("the panel shows what the agent says and does, and points at the layers", a
   await expect(dock).toContainText("This is calmer now", { timeout: 20_000 });
   await expect(dock.locator(".thought")).toHaveCount(0);
   await expect(dock.locator(".usage")).toContainText(/tokens · \d+ s/);
+  // The selected layer is outlined anyway.
+  await studio.selectLayer(1);
   await dock.getByRole("button", { name: /gap/ }).hover();
   await expect(page.locator(".overlay .hover")).toBeVisible();
   await shoot(page, "9-step");
