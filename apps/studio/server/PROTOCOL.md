@@ -15,7 +15,7 @@ Version `nox-studio.v1`. The server is the only writer of the product's TSX file
 }
 ```
 
-`--port 0` picks a free port. `--allow-origin` and `--allow-host` extend the allowlists. `--own <dir>`, which can be repeated, names a directory with sources of Studio itself; `document.open` refuses its files. `--state-dir` moves the directory for the write journal. `--execution-policy` is `ask` (default), `trusted-session` or `never`; see [Running code](#running-code). `--catalog <file>` replaces the catalog of components. It can also say in `format` how the project formats its files: `default` and, by path, `files` have the settings of Prettier under their own names, such as `printWidth` and `singleQuote`. `--exit-with-stdin` stops the server when its parent goes away. `NOX_STUDIO_TOKEN` and `NOX_STUDIO_AGENT_TOKEN` fix the run tokens; without them every run creates new ones.
+`--port 0` picks a free port. `--allow-origin` and `--allow-host` extend the allowlists. `--own <dir>`, which can be repeated, names a directory with sources of Studio itself; `document.open` refuses its files. `--state-dir` moves the directory for the write journal, for prepared files and for the undo history. `--execution-policy` is `ask` (default), `trusted-session` or `never`; see [Running code](#running-code). `--catalog <file>` replaces the catalog of components. It can also say in `format` how the project formats its files: `default` and, by path, `files` have the settings of Prettier under their own names, such as `printWidth` and `singleQuote`. `--exit-with-stdin` stops the server when its parent goes away. `NOX_STUDIO_TOKEN` and `NOX_STUDIO_AGENT_TOKEN` fix the run tokens; without them every run creates new ones.
 
 ## Transport
 
@@ -81,6 +81,7 @@ The server stores the answer to every request that is not a read, successful or 
 - After a network failure, resend the same request with the same ID.
 - To try again after an error answer, send a new ID.
 - The last 256 answers per session are kept. A later copy of an older request is treated as new. It still cannot do harm, since each write names the revision it was made for.
+- After a restart the server knows no session. `session.open` with the last key as `resume` gives the session its ID back if the undo history has entries of it, together with a new key.
 - IDs of `session.open` are shared by all holders of the same run token. A UUID keeps two clients from receiving one session.
 
 Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `document.ranges`, `task.read`, `history.read`) are always answered afresh.
@@ -89,7 +90,7 @@ Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `d
 
 | Operation                | Parameters                                                                                         | Result                                                                                                                     |
 | ------------------------ | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `session.open`           | `kind`: `human`, `ai` or `tool`, `label`, `idleMs`?                                                | `session`, `key`, `sessionTtlMs`                                                                                           |
+| `session.open`           | `kind`: `human`, `ai` or `tool`, `label`, `idleMs`?, `resume`?                                     | `session`, `key`, `sessionTtlMs`                                                                                           |
 | `session.close`          | —                                                                                                  | —                                                                                                                          |
 | `state.read`             | —                                                                                                  | The state of a snapshot                                                                                                    |
 | `catalog.reload`         | —                                                                                                  | Nothing. The server reads the file of `--catalog` again. Tool sessions only.                                               |
@@ -352,7 +353,7 @@ Whoever runs the working content tells what went wrong with `preview.report`: th
 
 The server keeps one history for the workspace. A committed task is one entry with all its files, whether it was a drag or an AI prompt over several files. A `document.save` is an entry as well. Rolled back and cancelled tasks, and commits that change nothing, are not recorded.
 
-An entry has `id` (`h-1`), `summary`, `task`, `actor`, `owner`, `by` (`kind` and `label` of that session), `at` (Unix milliseconds), `undone` and `documents`. `state.history` and `history.changed` list all `entries`, oldest first. Their `undo` and `redo` name the next entry of every session that has one: `{ "s-1": "h-4", "s-3": "h-2" }`.
+An entry has `id` (`h-1`), `summary`, `task`, `actor`, `owner`, `by` (`kind` and `label` of that session), `at` (Unix milliseconds), `undone` and `documents`. `state.history` and `history.changed` list all `entries`, oldest first. Their `undo` and `redo` name the next entry of every session that has one: `{ "s-1": "h-4", "s-3": "h-2" }`. `lost` has the last 20 entries that an external change removed.
 
 - **Everyone undoes their own work.** The `owner` of an entry is the session that made it. For a task of an AI session it is the approver, who asked for it. Without parameters, undo takes the latest entry of the caller that is not undone, and redo the one the caller undid last. If there is none, the answer is `history_empty`, whatever others have done. `document` limits the choice to entries that changed that document, which suits a view of one screen. Studio undoes that way, counts the CSS Modules that the screen imports as part of it, and never takes a step in other files without asking. `entry` names one, also of another session.
 - **Permission.** Only human sessions undo and redo. They pass the current lease of every document of the entry; `lease_required` lists them in `details.documents`. A document in an open task cannot be changed (`document_busy`).
@@ -361,17 +362,18 @@ An entry has `id` (`h-1`), `summary`, `task`, `actor`, `owner`, `by` (`kind` and
 - **Conflicts.** Undo and redo fail with `history_conflict` if somebody else changed the same nodes since: the same opening tag, the text of the same element, or the same line of code outside of elements. `details` have the `entry`, the `op` (`undo` or `redo`), and the labels of the `others`. `details.force` tells whether the change still applies cleanly, because the two are in different places of that node, such as two properties. Then the same request with `force: true` and the `entry` does it anyway. If `details.force` is false, nothing does: the places overlap, or the result would be broken, for example without an import that others use by now. The other session can undo its change first.
 - **External changes** remove the entries of that file, in both directions, and entries that can only be reached through them.
 - **New changes** remove undone entries of the same owner that share a file with them, and undone entries that build on those. Undone entries of other files stay.
-- **Limits.** The newest 80 entries are kept, with at most 64 MiB of snapshots. The oldest go first, and the newest always stays. History lives in memory and is empty after a restart.
+- **Limits.** The newest 80 entries are kept, with at most 64 MiB of snapshots. The oldest go first, and the newest always stays.
+- **Restarts.** `history.jsonl` in the state directory has the history, with the content of the files before and after each entry. Only the user can read it. It holds hashes of session keys and not the keys. At the start the server compares every file with the revision that the history left it in. Entries of files that are different go to `lost`, as after any external change. The log is not flushed on every save, so after a power failure the last entries can be missing.
 
 ## Files
 
-**Writing.** Requests are handled one at a time, which also serializes the writes to a document. All files of a commit, undo, redo or save are replaced together:
+**Writing.** Requests are handled one at a time, which also serializes the writes to a document. Flushing takes long on a busy disk, so `document.save`, `task.run` and `task.commit` write and flush the new content before their turn, and nobody else waits for that. If the content turns out to be another one when it is their turn, they write it then. Undo and redo always do. The steps are:
 
-1. Compare every file with the revision the request names. Skip files whose content does not change.
-2. Write the journal `.nox-studio/journal.json` with the old content of each file and the names of the temporary files.
-3. Write each new content to `.nox-<random>.tmp` next to its target, copy the permissions, and flush it.
+1. Write each new content to `.nox-<random>.tmp` next to its target, copy the permissions, and flush it. A note in `staged/` of the state directory names it, so that the next start can remove it after a crash.
+2. Compare every file with the revision the request names. Skip files whose content does not change.
+3. For several files, write the journal `journal.json` with the old content of each file and the names of the temporary files, and flush it.
 4. For each file, compare the disk once more and rename the temporary file over the target.
-5. Remove the journal.
+5. Flush the directories. For several files that happens before the journal is removed. For one file it happens after the answer, because a rename is complete or did not happen: after a power failure the file has the old or the new content.
 
 **Recovery.** If a step fails, the server restores the files it already replaced and reports the error; the task stays open. If the server itself was interrupted, it does the same at the next start, before it answers any request. A leftover temporary file shows that the write did not finish. Then every file that has the new content gets its old content back. Files that something else saved since, or deleted, are left alone. If no temporary file is left, the write had finished and only the journal is removed. `state.recovery` tells what was done to each `path`: `restored`, `unchanged`, `completed`, `external` or `missing`.
 

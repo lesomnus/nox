@@ -155,6 +155,8 @@ export function noxStudio({
       if (built) return built;
       if (id === "@screen") return screens && files?.screenIdOf(screens.latest);
       if (loadedBy(id) !== undefined) return id;
+      const open = files?.resolve(id);
+      if (open) return open;
       if (id === "@studio-setup") return normalizePath(setup ?? noSetup);
     },
     transformIndexHtml: {

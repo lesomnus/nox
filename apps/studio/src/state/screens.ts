@@ -8,8 +8,10 @@ import { leavePreview } from "../canvas/preview";
 import { EditSession } from "../client";
 import { openPath, rememberScreen, type Opened } from "../client/browser";
 import { fetchVersion, followVersionsOf } from "../client/version";
+import { whereAre } from "./files";
 import { leaveTyping } from "./guard";
 import { load, save } from "./persist";
+import { followSheets } from "./sheets";
 import {
   connect,
   getSession,
@@ -41,6 +43,10 @@ const PAGES = 12;
 /** The screens in the left panel. They keep their places, unlike the recent files. */
 let pages: readonly string[] | undefined;
 const watching = new Set<() => void>();
+const listen = (listener: () => void) => {
+  watching.add(listener);
+  return () => void watching.delete(listener);
+};
 function setPages(next: readonly string[]) {
   pages = next;
   save("pages", { files: next });
@@ -60,13 +66,29 @@ function withPage(path: string) {
   const left = all.length < PAGES ? all : all.filter((p) => p !== oldest);
   return [...left, path];
 }
+/** The files that were deleted. They stay in the list, because a file can come back. */
+let gone: readonly string[] = [];
+export const useGone = () => useSyncExternalStore(listen, () => gone);
+/** Finds out what happened to the files in the list, and follows those with a new name. */
+export async function checkPages() {
+  const { missing, renamed } = await whereAre([
+    ...new Set([...pagesNow(), ...recentFiles()]),
+  ]);
+  const { file } = getState().model;
+  // The open screen keeps its name until somebody goes on with the new one.
+  const now = (path: string) =>
+    path === file ? path : (renamed[path] ?? path);
+  const next = [...new Set(pagesNow().map(now))];
+  save("recent", { files: [...new Set(recentFiles().map(now))] });
+  gone = missing.filter((path) => now(path) === path);
+  setPages(next);
+}
+/** The new name of the open file, if somebody renamed it. */
+export const newNameOf = async (path: string) =>
+  (await whereAre([path])).renamed[path];
 export const closePage = (path: string) =>
   setPages(pagesNow().filter((p) => p !== path));
-export const usePages = () =>
-  useSyncExternalStore((listener) => {
-    watching.add(listener);
-    return () => void watching.delete(listener);
-  }, pagesNow);
+export const usePages = () => useSyncExternalStore(listen, pagesNow);
 
 /** How long an edit may take that is still being saved. */
 const PATIENCE_MS = 3000;
@@ -100,6 +122,7 @@ async function change({ current: path, version }: Opened) {
   remember(path);
   leavePreview();
   connect(edit);
+  followSheets(edit);
   resetFrames();
   replaceScreen(shown ?? edit.getState());
   // It was about the screen before, and nobody has seen it yet.
@@ -153,9 +176,28 @@ export async function openScreen(path: string) {
   return opened.current;
 }
 
+/** Does the same for whoever clicks a screen, and says why it cannot be shown. */
+export async function goToScreen(path: string) {
+  try {
+    await openScreen(path);
+  } catch (e) {
+    const { missing } = await whereAre([path]);
+    if (missing.length) notify(`${nameOf(path)} was deleted or renamed.`);
+    else notify(e instanceof Error ? e.message : String(e), "error");
+    void checkPages().catch(() => {});
+  }
+}
+
+/** Goes on with a file that has another name now, which takes the place of the old one. */
+export async function followName(from: string, to: string) {
+  await goToScreen(to);
+  if (getState().model.file !== to) return;
+  const others = pagesNow().filter((path) => path !== to);
+  setPages(others.map((path) => (path === from ? to : path)));
+}
+
 /** Takes the undo or redo step in another file that was offered, and shows that file. */
 export async function stepElsewhere() {
   const path = await takeOffered();
-  if (path)
-    await openScreen(path).catch((e: Error) => notify(e.message, "error"));
+  if (path) await goToScreen(path);
 }

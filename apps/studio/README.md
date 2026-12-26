@@ -46,7 +46,7 @@ One session edits a file at a time. A window has the file during a drag, until a
 
 **Panels** — Drag the edge of a side panel to resize it, or hide it with the button in its corner. Properties and Assistant are tabs. The button above them shows them side by side where the window has room. The canvas always keeps at least 320 px, and a narrow window has the rest of the toolbar in a menu.
 
-Zoom, frame widths, panel sizes and the selection are kept in this browser's localStorage. They are never written to the product. Every window shows its own screen, also after a reload and when you restart Studio. A new window starts with the screen that was opened last. If a screen opens or the page loads again while you type in a field, that text is not saved, and keys do nothing until you click or press Esc.
+Zoom, frame widths, panel sizes and the selection are kept in this browser's localStorage. They are never written to the product. Every window shows its own screen, also after a reload and when you restart Studio. A new window starts with the screen that was opened last. If a screen opens or the page loads again while you type in a field, that text is not saved, and keys do nothing until you click or press Esc. What you change while Studio is disconnected is saved when it is back, unless the file changed meanwhile, and then Studio says so. **Screens** in the left panel follows files that get another name and marks those that were deleted. If the running app leaves something behind in a frame, **Reload frame** in the quick actions starts it anew.
 
 ## The assistant
 
@@ -142,7 +142,8 @@ Studio is served from `http://127.0.0.1:6010`. The screen is in iframes from `ht
 - **Dialogs.** The screen module gets its JSX runtime from `src/frame/jsx-dev-runtime.ts`, which passes `open` to the dialogs and drawers that are shown while designing. Menus keep their state to themselves, so their buttons are pressed.
 
 - Only one edit server can run per checkout. If another Studio is open, a second one exits and says so. `NOX_STUDIO_STATE_DIR` gives the second one a separate state directory. Use it only if the two do not edit the same files.
-- A server that crashes is started again, and the undo history is lost. If it crashes twice within a minute, Studio offers a button that starts it.
+- The undo history is kept in the state directory, so it is there after a reload and a restart. Steps of files that changed while no server ran cannot be undone any more, and the History panel says so.
+- A server that crashes is started again. Unsaved drafts are lost. If it crashes twice within a minute, Studio offers a button that starts it.
 - `NOX_STUDIO_SERVER` names a server that is already built. Cargo is not needed then.
 
 | Directory    | Contents                                                        |

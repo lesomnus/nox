@@ -78,6 +78,13 @@ export class WorkingFiles {
     return this.files.has(file) || this.files.has(file + MARKED);
   }
 
+  /** The module ID of an open screen, which outlives its file, for an address or an ID of it. */
+  resolve(id: string) {
+    if (!id.endsWith(MARKED)) return undefined;
+    const known = [id, normalizePath(this.root) + id];
+    return known.find((name) => this.files.has(name));
+  }
+
   load(id: string) {
     return (this.files.get(id) ?? this.draftOf(id))?.code;
   }

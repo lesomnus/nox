@@ -197,3 +197,18 @@ test("a page that loads again while somebody types gets none of it", async ({
   await page.waitForTimeout(1000);
   expect(studio.read()).toBe(board());
 });
+
+test("keys work right after a file was opened by name", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(1);
+  await studio.field("gap").fill("14");
+  await studio.field("gap").press("Enter");
+  await expect.poll(studio.read).toContain("gap={14}");
+  await open(studio, beside(studio, "card.tsx", card));
+  await open(studio, studio.file);
+  await studio.loaded();
+  await page.keyboard.press("Control+z");
+  await expect.poll(studio.read).toBe(board());
+});

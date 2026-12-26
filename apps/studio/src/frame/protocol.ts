@@ -192,6 +192,8 @@ export type ToFrame =
   | { type: "measure"; key: number; trials: Trial[] }
   /** Renders the version once more. */
   | { type: "retry" }
+  /** Goes on in a new document. */
+  | { type: "reload" }
   | { type: "scroll"; by: number }
   /** Asks for a picture of the page, or of one element, as it is in a window of this width. */
   | { type: "capture"; key: number; width: number; node?: string };

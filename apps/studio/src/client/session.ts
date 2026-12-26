@@ -131,6 +131,12 @@ type Pending = {
   /** Where `result` is in `versions`. */
   place?: number;
 };
+/** An edit that somebody confirmed. Without commands it is one that cannot be repeated. */
+export type UnsentEdit = {
+  base: string;
+  commands: NodeCommand[];
+  summary?: string;
+};
 type Drafts = {
   revisions: Set<string>;
   /** The position in the last one, which the server may not have answered yet. */
@@ -185,6 +191,11 @@ const interrupted = () =>
   new StudioError(
     "interrupted",
     "The edit server restarted during this edit. Try again.",
+  );
+const unanswered = () =>
+  new StudioError(
+    "interrupted",
+    "The connection was lost during this edit, and the file has changed since. Check whether the edit is there.",
   );
 const changedOutside = new Set(["external_change", "deleted"]);
 const conflict = () =>
@@ -329,6 +340,8 @@ export class EditSession {
   private answers = 0;
   private patience: ReturnType<typeof setTimeout> | undefined;
   private pending: Pending[] = [];
+  /** The edits that somebody confirmed and that are not saved, and whether the server was away. */
+  private confirmed = new Map<Pending, { summary?: string; late: boolean }>();
   private cancelled: Cancelled[] = [];
   /** The revision on the screen, if whoever renders it tells. */
   private rendered: string | undefined;
@@ -380,7 +393,11 @@ export class EditSession {
     readonly document: string,
     private path: string,
   ) {
-    this.stop = client.listen((message) => this.heard(message));
+    this.stop = client.listen((message) => {
+      if (message.type === "status" && message.status !== "ready")
+        for (const edit of this.confirmed.values()) edit.late = true;
+      this.heard(message);
+    });
   }
 
   /** The current state. A change makes a new object, so it suits `useSyncExternalStore`. */
@@ -482,12 +499,38 @@ export class EditSession {
     { at = this.state.revision, summary }: EditOptions,
   ) {
     this.conflict = this.error = null;
-    return this.enqueue(async () => {
-      const pending: Pending = { base: at, commands: [] };
+    const pending: Pending = { base: at, commands: [] };
+    const work = this.enqueue(async () => {
       const done = await this.runWhole(commands, pending, { summary });
       if (!done) throw interrupted();
       return done;
     });
+    return this.confirm(pending, summary, work);
+  }
+
+  /** Remembers an edit until it is saved or refused. */
+  private async confirm<T>(
+    pending: Pending,
+    summary: string | undefined,
+    work: Promise<T>,
+  ) {
+    const late = this.client.status !== "ready";
+    this.confirmed.set(pending, { summary, late });
+    try {
+      return await work;
+    } finally {
+      this.confirmed.delete(pending);
+    }
+  }
+  /** The confirmed edits that wait because the server was away. */
+  unsent(): UnsentEdit[] {
+    return [...this.confirmed]
+      .filter(([, { late }]) => late)
+      .map(([{ base, commands }, { summary }]) => ({
+        base,
+        commands,
+        summary,
+      }));
   }
 
   /** Starts a drag or a scrub. The server hears of it with the first `update`. */
@@ -614,7 +657,8 @@ export class EditSession {
       shown: () => !dirty && !this.pending.includes(pending),
       commit: async () => {
         end("commit");
-        return (await work) ?? { revision: base, nodes: [] };
+        if (!work) return { revision: base, nodes: [] };
+        return this.confirm(pending, summary, work);
       },
       cancel: async () => {
         end("cancel");
@@ -984,6 +1028,21 @@ export class EditSession {
     return this.describe(commands, this.modelOf(base)?.layers);
   }
 
+  /** Resolves when the client is connected again. */
+  private async connection() {
+    const { client } = this;
+    if (client.status === "connecting")
+      await new Promise<void>((resolve) => {
+        const stop = client.listen(() => {
+          if (client.status === "connecting") return;
+          stop();
+          resolve();
+        });
+      });
+    if (client.status === "closed")
+      throw new StudioError("closed", "The client was closed.");
+  }
+
   /** The commands of an edit made for one version, for the saved content. */
   private async edits(
     commands: readonly AnyCommand[],
@@ -1113,6 +1172,18 @@ export class EditSession {
           // Two windows saved at the same moment. The other one is done soon.
           if (!free && Date.now() > patience) throw e;
           await new Promise((resolve) => setTimeout(resolve, HELD_PAUSE_MS));
+          tries--;
+          continue;
+        }
+        if (code === "unavailable" || code === "session_invalid") {
+          await this.connection();
+          await this.refresh();
+          // The draft is gone with the server, and the file must not get this in its place.
+          if (open && this.reviewed()?.task.id !== open.task.id)
+            throw interrupted();
+          // It may have been saved before the answer got lost. Doing it twice is only right if the
+          // file is what it was.
+          if (current() !== base) throw unanswered();
           tries--;
           continue;
         }

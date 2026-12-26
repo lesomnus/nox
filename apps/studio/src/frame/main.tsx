@@ -489,6 +489,8 @@ function receive(message: ToFrame) {
         trials,
       });
     }
+    case "reload":
+      return startOver();
     case "retry":
       if (loading) return;
       return show({ ...screen });
