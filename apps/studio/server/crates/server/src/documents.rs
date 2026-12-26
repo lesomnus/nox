@@ -80,7 +80,7 @@ impl Models {
 
 /// The ID is derived from the canonical path, so aliases collapse into one document and the ID
 /// survives a restart.
-fn document_id(relative: &str) -> String {
+pub(crate) fn document_id(relative: &str) -> String {
     let digest = hex::encode(Sha256::digest(relative.as_bytes()));
     format!("d-{}", &digest[..16])
 }

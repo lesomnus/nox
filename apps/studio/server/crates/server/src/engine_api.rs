@@ -11,7 +11,7 @@ use serde::{Deserialize, Deserializer, Serialize, de::Error};
 
 pub use nox_studio_engine::{
     Action, Allow, ByteRange, ChangeSummary, CodeAction, Command, EditCommand, Edited, Layer,
-    LayerScope, Model, NodeRemap, Outline, Property, RangeHandle, RangeKind, Scope,
+    LayerScope, Load, Model, NodeRemap, Outline, Property, RangeHandle, RangeKind, Scope,
     Target as ScopeTarget, Value as Scalar, is_sheet,
 };
 
@@ -118,6 +118,18 @@ pub trait Engine: Send + Sync {
         _scope: Option<LayerScope>,
     ) -> Result<String, EditError> {
         Err(EditError::new("This engine makes no components."))
+    }
+
+    /// Why an edit of `file` lets a component render itself without end, if it does. `load` reads
+    /// the file of a module such as `/src/card`, with its path. `code` is not limited to design.
+    fn circle(
+        &self,
+        _file: &str,
+        _versions: (&str, &str),
+        _code: bool,
+        _load: Load,
+    ) -> Option<String> {
+        None
     }
 
     /// The declarations of a file and their parts.

@@ -6,6 +6,7 @@
 
 mod attribute;
 mod catalog;
+mod circle;
 mod code;
 mod content;
 mod css;
@@ -35,6 +36,7 @@ use std::borrow::Cow;
 use std::sync::LazyLock;
 
 pub use catalog::{Catalog, CatalogError, Component, Field, Kind, Preset, Spec};
+pub use circle::Load;
 pub use code::{
     Allow, BatchError, ByteRange, ChangeKind, ChangeSummary, CodeAction, CodeCommand, CodeError,
     EditCommand, Edited, ImportRef, Outline, RangeHandle, RangeKind, Scope, Symbol, SymbolChange,

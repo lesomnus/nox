@@ -720,3 +720,66 @@ export default () => <main><Text>One</Text></main>;
     assert!(!server.path("src/part.tsx").exists());
     assert_eq!(server.text("src/screen.tsx"), source);
 }
+
+#[tokio::test]
+async fn a_component_does_not_go_into_what_it_contains() {
+    let outer = r#"import { Stack } from "@lesomnus/nox";
+import { Inner } from "./parts";
+
+export function Outer() {
+  return (
+    <Stack>
+      <Inner />
+    </Stack>
+  );
+}
+"#;
+    let parts = "export { Inner } from \"./inner\";\n";
+    let inner = r#"import { Stack } from "@lesomnus/nox";
+
+export function Inner({ more }: { more?: boolean }) {
+  return <Stack></Stack>;
+}
+"#;
+    let files = [
+        ("outer.tsx", outer),
+        ("parts/index.ts", parts),
+        ("parts/inner.tsx", inner),
+    ];
+    let server = Server::tsx(&files).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    let document = human.open("parts/inner.tsx").await;
+    let import = json!({ "type": "add_import", "module": "../outer", "name": "Outer" });
+    let put = |jsx: &str| json!({ "type": "insert_jsx", "id": "n0", "code": jsx });
+    let edits = |jsx: &str| json!([edit(&document, import.clone()), edit(&document, put(jsx)),]);
+    let run = |jsx: &str| json!({ "summary": "Outer", "edits": edits(jsx) });
+    let reply = human.call("task.run", run("<Outer />")).await;
+    let refused = &reply["error"];
+    assert_eq!(refused["code"], "edit_rejected");
+    assert_eq!(refused["details"]["reason"], "circle");
+    assert_eq!(
+        refused["message"],
+        "Outer cannot be inside Inner: Outer contains Inner."
+    );
+    assert_eq!(server.text("parts/inner.tsx"), inner);
+
+    // The same for a draft of an AI session, unless something ends it.
+    let token = human.acquire(&document.id).await;
+    let begun = human
+        .ok(
+            "task.begin",
+            json!({
+                "summary": "Outer", "actor": ai.session, "operations": ["insert"],
+                "code": ["jsx", "logic"], "imports": ["../outer"],
+                "targets": [{ "document": document.id }],
+                "leases": [{ "document": document.id, "token": token }],
+            }),
+        )
+        .await;
+    let task = &begun["task"]["id"];
+    let batch = |jsx: &str| json!({ "task": task, "edits": edits(jsx) });
+    let code = ai.err("task.batch", batch("<Outer />")).await;
+    assert_eq!(code, "edit_rejected");
+    ai.ok("task.batch", batch("<Stack>{more && <Outer />}</Stack>"))
+        .await;
+}

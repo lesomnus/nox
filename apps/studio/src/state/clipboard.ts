@@ -1,6 +1,7 @@
 import type { Layer } from "../../../../tooling/catalog";
 import { fits, fitsRoot, isPart, refusal, ROOT } from "./nesting";
 import type { Place } from "./arrange";
+import { circleAmong, namedIn, usedIn } from "./circle";
 import { hasCode, rootsOf, textSnippet, tsxOf } from "./snippet";
 import {
   comesBack,
@@ -24,6 +25,8 @@ let clip:
       ids: string[];
       revision: string;
       text: string;
+      /** The components in it. */
+      used: string[];
       /** The container it was cut from, where it goes back to if nothing is selected. */
       from?: string;
     }
@@ -41,7 +44,8 @@ export function copySelection() {
   const ids = outermost(model.layers, selection);
   if (!ids.length) return;
   const text = textOf(ids);
-  clip = { file: model.file, ids, revision: model.revision, text };
+  const used = ids.flatMap((id) => usedIn(model.layers, id));
+  clip = { file: model.file, ids, revision: model.revision, text, used };
   return text;
 }
 export function cutSelection() {
@@ -118,9 +122,8 @@ export function paste(given = clip?.text) {
     rootsOf(given) ??
     (whole ? ids.map((id) => layers[indexOf(layers, id)].name) : undefined);
   const [, tag] = /^\s*<([A-Za-z]\w*)/.exec(given) ?? [];
-  const { component } = getState();
-  if ((roots || tag) && component && new RegExp(`<${component}\\b`).test(given))
-    return notify(`${component} cannot be inside itself.`);
+  const circle = circleAmong(same ? clip!.used : namedIn(given));
+  if (circle) return notify(circle);
   if (!roots && tag) {
     const { selection } = getState();
     const at = layers[Math.max(0, indexOf(layers, selection.at(-1) ?? ""))];

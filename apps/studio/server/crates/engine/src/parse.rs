@@ -63,6 +63,11 @@ pub struct Parsed {
     pub declarations: Vec<Declaration>,
     /// The local name of every value that the file exports, and the name others import it by.
     pub exports: Vec<(String, String)>,
+    /// Names that the file passes on: the name in the module, the one it gets, and the module. All
+    /// names of the module without one that it gets.
+    pub passed: Vec<(String, Option<String>, String)>,
+    /// Where every `if` and `switch` starts.
+    pub branches: Vec<usize>,
     pub references: Vec<Reference>,
     /// Every name that is bound or read, including types.
     pub names: HashSet<String>,
@@ -405,6 +410,7 @@ pub fn parse(source: &str) -> Parsed {
                 .filter_map(default_import)
                 .collect(),
             bindings: result.program.body.iter().flat_map(bindings).collect(),
+            passed: result.program.body.iter().flat_map(passed).collect(),
             modules: (result.program.body.iter())
                 .filter_map(|statement| match statement {
                     Statement::ImportDeclaration(it) => it.source.value.as_str().map(Into::into),
@@ -603,6 +609,28 @@ fn bindings(statement: &Statement) -> Vec<(String, String, String)> {
         .chain(names.map(|n| (n.local, n.imported)))
         .map(|(local, name)| (local, module.clone(), name))
         .collect()
+}
+
+/// What `export … from` passes on.
+fn passed(statement: &Statement) -> Vec<(String, Option<String>, String)> {
+    match statement {
+        Statement::ExportFromDeclaration(it) if !it.export_kind.is_type() => {
+            let module = it.source.value.as_str();
+            let names = it.specifiers.iter().filter(|s| !s.export_kind.is_type());
+            let names = names.map(|s| (s.local.name(), s.exported.name()));
+            names
+                .filter_map(|(name, own)| Some((name.into(), Some(own.into()), module?.into())))
+                .collect()
+        }
+        Statement::ExportAllDeclaration(it) if !it.export_kind.is_type() => {
+            let module = it.source.value.as_str().filter(|_| it.exported.is_none());
+            module
+                .map(|module| ("*".into(), None, module.into()))
+                .into_iter()
+                .collect()
+        }
+        _ => Vec::new(),
+    }
 }
 
 fn default_import(statement: &Statement) -> Option<(String, String)> {
@@ -1198,6 +1226,9 @@ impl Reader<'_> {
 impl<'a> Visit<'a> for Reader<'_> {
     fn enter_node(&mut self, kind: AstKind<'a>) {
         let mut at = kind.span().start;
+        if matches!(kind, AstKind::IfStatement(_) | AstKind::SwitchStatement(_)) {
+            self.parsed.branches.push(at as usize);
+        }
         let node = match kind {
             AstKind::ConditionalExpression(_)
             | AstKind::IfStatement(_)

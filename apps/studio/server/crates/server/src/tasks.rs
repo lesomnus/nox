@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::documents::{Change, check_size};
+use crate::documents::{Change, SOURCE_LIMIT, check_size, document_id};
 use crate::engine_api::{
     Allow, ChangeSummary, CodeAction, EditCommand, Scope, ScopeTarget, guarded,
 };
@@ -848,6 +848,43 @@ impl Core {
         Ok(())
     }
 
+    /// Refuses an edit after which a component renders itself without end, also through others in
+    /// other files. `own` is what the task makes of a document.
+    pub(crate) fn expect_no_circle<'a>(
+        &'a self,
+        document: &str,
+        versions: (&str, &str),
+        code: bool,
+        own: &dyn Fn(&str) -> Option<&'a str>,
+    ) -> Outcome<()> {
+        let path = &self.document(document)?.relative;
+        let load = |module: &str| {
+            let module = module.trim_start_matches('/');
+            let names = ["", "/index"].into_iter().flat_map(|index| {
+                let ends = ["tsx", "ts", "jsx", "js"].into_iter();
+                ends.map(move |end| format!("{module}{index}.{end}"))
+            });
+            for path in names {
+                let id = document_id(&path);
+                let known = own(&id).or_else(|| Some(self.working(&id).ok()?.source));
+                if let Some(source) = known {
+                    return Some((path, source.to_owned()));
+                }
+                let file = self.workspace.root().join(&path);
+                let is_small = |m: std::fs::Metadata| m.is_file() && m.len() <= SOURCE_LIMIT as u64;
+                if file.metadata().is_ok_and(is_small) {
+                    return Some((path, std::fs::read_to_string(file).ok()?));
+                }
+            }
+            None
+        };
+        let reason = guarded(|| self.engine.circle(path, versions, code, &load))?;
+        let details = json!({ "document": document, "reason": "circle" });
+        reason.map_or(Ok(()), |reason| {
+            Err(Failure::new(Code::EditRejected, reason).with(details))
+        })
+    }
+
     /// Applies all edits or none. Every edit is checked and computed before a draft changes.
     pub(crate) fn batch(&mut self, caller: &Actor, params: TaskBatch) -> Outcome<Value> {
         let count: usize = params.edits.iter().map(Edit::size).sum();
@@ -913,6 +950,21 @@ impl Core {
                 guarded(|| self.engine.summarize(&draft.base, &edited.source, path))?
             };
             results.push(((*document).to_owned(), code, edited, model, total));
+        }
+
+        for (document, code, edited, ..) in &results {
+            let Some(draft) = task.drafts.get(document) else {
+                continue;
+            };
+            let (_, before) = draft.start(params.from_base);
+            let own = |id: &str| {
+                let made = results.iter().find(|(d, ..)| d == id);
+                let made = made.map(|(_, _, edited, ..)| edited.source.as_str());
+                made.or_else(|| Some(task.drafts.get(id)?.source.as_str()))
+            };
+            let first = grouped.get(document.as_str()).map_or(0, |(i, _)| i[0]);
+            self.expect_no_circle(document, (before, &edited.source), *code, &own)
+                .map_err(|f| at(f, first))?;
         }
 
         let trusted = self.settings.execution == ExecutionPolicy::TrustedSession;

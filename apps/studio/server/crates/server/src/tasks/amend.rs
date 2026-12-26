@@ -205,6 +205,10 @@ impl Core {
                 }))
             })?;
         check_size(edited.source.len())?;
+        let versions = (start.source.as_str(), edited.source.as_str());
+        self.expect_no_circle(&document, versions, !design, &|id| {
+            Some(task.drafts.get(id)?.source.as_str())
+        })?;
         let model = self.model(&edited.source, path)?;
         let changes = guarded(|| self.engine.summarize(&draft.base, &edited.source, path))?;
         let revision = crate::workspace::revision(&edited.source);

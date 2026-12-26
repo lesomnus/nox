@@ -10,6 +10,7 @@ import {
   type ScreenNode,
 } from "../../../../tooling/catalog";
 import { ownItem, ownOf } from "./app";
+import { circleWith } from "./circle";
 import { propOf } from "./slots";
 import { childrenOf, parentOf, pathTo } from "./tree";
 
@@ -96,6 +97,9 @@ export function refusal(
     if (outer) return refusal(layers, outer, item, propOf(parent), from);
   }
   const moved = typeof item === "string" ? undefined : item;
+  // What moves within a component was in it before.
+  const circle = moved ? undefined : circleWith(item as string);
+  if (circle) return circle;
   const own = typeof item === "string" ? ownItem(item) : ownOf(item);
   if (own?.parents && !own.parents.includes(parent.name))
     return `${own.name} belongs directly inside ${own.parents.join(" or ")}.`;
@@ -216,7 +220,7 @@ export const ROOT = "root";
 export function fitsRoot(layers: readonly Layer[], name: string) {
   const component = componentOf(name);
   const parents = (ownItem(name) ?? infoOf(component))?.parents;
-  if (!isBare(layers) || parents) return false;
+  if (!isBare(layers) || parents || circleWith(name)) return false;
   const [only] = layers;
   return only && !only.fragment
     ? !refusal(layers, only, name)
@@ -238,6 +242,8 @@ export const isEmpty = ({ empty, layers }: Pick<Model, "empty" | "layers">) =>
 export function homeless(layers: readonly Layer[], name: string) {
   if (fitsRoot(layers, name) || layers.some((l) => fits(layers, l, name)))
     return undefined;
+  const circle = circleWith(name);
+  if (circle) return circle;
   const own = ownItem(name);
   const component = componentOf(name);
   const parents = own ? own.parents : infoOf(component)?.parents;
