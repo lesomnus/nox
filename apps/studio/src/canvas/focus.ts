@@ -1,4 +1,5 @@
 import { isTextField } from "../frame/keys";
+import { keysWait } from "../state/guard";
 import { dom } from "./dom";
 
 /** The next keys are about the selection. */
@@ -27,7 +28,8 @@ export function watchPopups() {
     open = undefined;
     if (now !== document.body && now !== opener) return;
     if (now !== document.body && (walks || keeps(now!))) return;
-    focusCanvas();
+    // The keys of somebody who typed there are not meant for the screen that came instead.
+    if (!keysWait()) focusCanvas();
   };
   // The popup gives the focus back in its own time.
   const later = () => {

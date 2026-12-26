@@ -21,7 +21,6 @@ import {
   useStudio,
 } from "../state/store";
 import { leaseOf } from "./lease";
-import { useLost } from "./lost";
 import "./history.css";
 import "../agent/agent.css";
 import "../code/code.css";
@@ -29,9 +28,8 @@ import "../code/code.css";
 /** The work in progress, who has which file, and everything that was saved, newest first. */
 export function HistoryPanel() {
   const state = useServer();
-  const lost = useLost();
   if (!state) return null;
-  const { entries } = state.history;
+  const { entries, lost } = state.history;
   // Those that the keyboard takes next, and the next ones in other files.
   const session = getSession();
   const next = (["undo", "redo"] as const).flatMap((op) => [

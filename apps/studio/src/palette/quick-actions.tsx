@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { insertAtSelection, insertTarget } from "../canvas/edits";
+import { reloadFrames } from "../canvas/frames";
 import { zoomTo, zoomToFit, zoomToSelection } from "../canvas/view";
 import { Glyph } from "../icons";
 import { selectionActions } from "../state/actions";
@@ -10,7 +11,6 @@ import {
   getState,
   layersOf,
   nameOf,
-  notify,
   redo,
   setMode,
   setPanel,
@@ -18,7 +18,7 @@ import {
   undo,
   useStudio,
 } from "../state/store";
-import { openScreen, recentFiles } from "../state/screens";
+import { goToScreen, recentFiles } from "../state/screens";
 import { pathTo } from "../state/tree";
 import { toggleCompare } from "../toolbar/frame-width";
 import { toggleCompareStates } from "../toolbar/state-menu";
@@ -45,6 +45,7 @@ function commands(): Finding[] {
         : "Compare widths",
       toggleCompare,
     ],
+    [state.frames.length > 1 ? "Reload frames" : "Reload frame", reloadFrames],
     ["Edit preview states", () => setState({ dialog: "states" })],
     ...statesOf(state).map(({ name }): [string, () => unknown] => [
       `Preview state: ${name}`,
@@ -163,10 +164,7 @@ export function QuickActions() {
               icon: <Glyph name="frame" />,
               detail: path,
               group: "Screens",
-              run: () =>
-                openScreen(path).catch((e: Error) =>
-                  notify(e.message, "error"),
-                ),
+              run: () => goToScreen(path),
             })),
         ];
       }}

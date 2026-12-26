@@ -7,9 +7,6 @@ export type ScreenVersion = { model: Model; source: string };
 /** The same as the dev server sends it. */
 export type SentVersion = { model: WireModel; source: string };
 export const VERSION_EVENT = "nox:screen-version";
-/** Another screen is open. Its first version comes along. */
-export const SCREEN_EVENT = "nox:screen";
-export type ScreenOpened = { path: string; version?: SentVersion };
 /** The dev server learned something about the app. */
 export const APP_EVENT = "nox:app";
 
@@ -58,15 +55,15 @@ export const latestVersion = () => latest;
 /** The version if it was announced, which happens before any page can show it. */
 export const knownVersion = (revision: string) => known.get(revision);
 
-/**
- * Asks the dev server for a version, or for the latest one. It does not know those of a screen that
- * is no longer open.
- */
+/** Asks the dev server for a version of the screen, or for the latest one. */
 export function fetchVersion(revision?: string) {
-  const query = revision ? `?revision=${encodeURIComponent(revision)}` : "";
+  const query = new URLSearchParams({
+    ...(file !== undefined && { path: file }),
+    ...(revision && { revision }),
+  }).toString();
   const running = asked.get(query);
   if (running) return running;
-  const request = fetch(`/__nox/screen/version${query}`)
+  const request = fetch(`/__nox/screen/version?${query}`)
     .then((response) => (response.ok ? response.json() : undefined))
     .then((sent?: SentVersion | null) => {
       // An answer about an old version must not count as news.

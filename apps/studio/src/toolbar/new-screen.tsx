@@ -21,6 +21,7 @@ import {
   setState,
   useStudio,
 } from "../state/store";
+import { forgetField } from "../state/guard";
 import { openScreen } from "../state/screens";
 import "./new-screen.css";
 
@@ -103,6 +104,8 @@ export function NewScreenDialog() {
       });
       await openScreen(path);
       close();
+      // The name was typed for this screen.
+      forgetField();
       // What is added next goes into it.
       const [root] = getState().model.layers;
       if (getState().model.file === path && root) select(root.id);

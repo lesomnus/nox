@@ -136,3 +136,7 @@ export const linkEvents: LinkEvents = {
 export const retry = () => {
   for (const link of dom.links) link?.post({ type: "retry" });
 };
+/** Loads the screen anew in every frame, for what the running app keeps or left behind. */
+export const reloadFrames = () => {
+  for (const link of dom.links) link?.post({ type: "reload" });
+};

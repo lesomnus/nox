@@ -171,8 +171,9 @@ test("the button that opened a dialog is not pressed again by the next Enter", a
   const dialog = page.getByRole("dialog");
   const add = page.getByRole("button", { name: "New screen" }).first();
   await add.click();
-  await dialog.getByRole("textbox", { name: "Name" }).fill("another");
-  await dialog.getByRole("button", { name: "Create screen" }).click();
+  const name = dialog.getByRole("textbox", { name: "Name" });
+  await name.fill("another");
+  await name.press("Enter");
   await expect(dialog).toHaveCount(0);
   await expect(studio.layers()).toHaveCount(1);
   await expect(canvas(page)).toBeFocused();

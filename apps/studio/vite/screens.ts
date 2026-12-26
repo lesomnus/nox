@@ -1,9 +1,9 @@
-import { globSync } from "node:fs";
-import { randomUUID } from "node:crypto";
+import { existsSync, globSync, readdirSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { sep } from "node:path";
+import { posix, resolve, sep } from "node:path";
 import type { StudioClient } from "../src/client/client";
 import { formatted } from "./format";
+import type { WorkingFiles } from "./preview";
 import { isOwnPage } from "./proxy";
 
 const SKIPPED = new Set(["node_modules", "dist", "build"]);
@@ -17,67 +17,104 @@ export const findScreens = (root: string, patterns: readonly string[]) =>
     .map((file) => file.split(sep).join("/"))
     .sort();
 
-export type Screen = { document: string; path: string };
+const readFolder = (path: string) => {
+  try {
+    return readdirSync(path);
+  } catch {
+    return [];
+  }
+};
+const readText = (path: string) => {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return undefined;
+  }
+};
 
-/** The screen every page of this server shows, and the ones it offers. */
+/** The screens this server offers. Every window opens its own, and several can be open at once. */
 export class Screens {
-  /** Tells the pages that the dev server was started again. */
-  readonly run = randomUUID();
-  /** Nobody has chosen a screen in this run. */
-  untouched = true;
-
   private constructor(
     private client: StudioClient,
+    private files: WorkingFiles,
     private root: string,
     private patterns: readonly string[],
     private initial: string,
-    public current: Screen,
+    /** The one that was opened last. A new window starts with it. */
+    public latest: string,
   ) {}
 
   static async open(
     client: StudioClient,
+    files: WorkingFiles,
     root: string,
     path: string,
     patterns: readonly string[],
   ) {
-    const { document } = await client.call("document.open", { path });
-    const screen = { document: document.id, path: document.path };
-    return new Screens(client, root, patterns, document.path, screen);
+    const first = await files.open(path);
+    return new Screens(client, files, root, patterns, first, first);
   }
 
   private list() {
     const files = findScreens(this.root, this.patterns);
-    return [...new Set([this.initial, ...files, this.current.path])];
+    return [...new Set([this.initial, ...files, this.latest])];
   }
 
-  /** One screen is opened after the other, so that every page hears of the last one last. */
-  private turn: Promise<unknown> = Promise.resolve();
-  private async open(path: string, changed: () => Promise<void>) {
+  /** Which files are gone. One with the same text that nobody opened is taken for the new name. */
+  private async whereAre(paths: readonly string[]) {
+    const inside = (path: string) =>
+      resolve(this.root, path).startsWith(this.root + sep);
+    const known = paths.filter((path) => path.endsWith(".tsx") && inside(path));
+    const missing = known.filter((p) => !existsSync(resolve(this.root, p)));
+    const renamed: Record<string, string> = {};
+    if (!missing.length) return { missing, renamed };
+    const documents = Object.values(this.client.state?.documents ?? {});
+    const taken = new Set([...documents.map((d) => d.path), ...known]);
+    const { files } = await this.client.call("workspace.list", {});
+    for (const path of missing) {
+      const source = documents.find((d) => d.path === path)?.source;
+      if (!source) continue;
+      const folder = posix.dirname(path);
+      const near = readFolder(resolve(this.root, folder)).map((name) =>
+        posix.join(folder, name),
+      );
+      const found = [...near, ...files.map((f) => f.path)].filter(
+        (p) => p.endsWith(".tsx") && !taken.has(p),
+      );
+      const same = [...new Set(found)].filter(
+        (p) => readText(resolve(this.root, p)) === source,
+      );
+      // Two copies say nothing about which one it is.
+      if (same.length === 1) renamed[path] = same[0];
+    }
+    return { missing, renamed };
+  }
+
+  private async open(path: string) {
     // The edit server refuses paths outside the workspace and files that are not TSX.
     const { document } = await this.client.call("document.open", { path });
-    if (document.path !== this.current.path) {
-      const { files } = await this.client.call("workspace.list", {});
-      const problem = files.find((f) => f.path === document.path)?.problem;
-      if (problem) throw new Error(problem);
-      this.current = { document: document.id, path: document.path };
-      this.untouched = false;
-      await changed();
-    }
-    this.untouched = false;
-    return document.path;
+    if (!document.path.endsWith(".tsx"))
+      throw new Error("Only TSX files can be a screen.");
+    const { files } = await this.client.call("workspace.list", {});
+    const problem = files.find((f) => f.path === document.path)?.problem;
+    if (problem) throw new Error(problem);
+    return (this.latest = await this.files.open(document.path));
   }
 
   /**
-   * `GET` lists the screens. `POST {path}` opens any TSX file the edit server accepts, and with
-   * `again` only if nobody opened one since the start.
+   * `GET` lists the screens. With `?of=<path>&of=…` it also tells which of those files are gone. `POST {path}` opens any TSX file the edit server accepts, for the window
+   * that asks. The answer has its path and its first version.
    */
-  async handle(
-    req: IncomingMessage,
-    res: ServerResponse,
-    changed: () => Promise<void>,
-  ) {
+  async handle(req: IncomingMessage, res: ServerResponse) {
     if (req.method === "GET") {
-      const answer = { current: this.current.path, screens: this.list() };
+      const { searchParams } = new URL(req.url ?? "", "http://studio");
+      const answer = {
+        current: this.latest,
+        screens: this.list(),
+        ...(await this.whereAre(searchParams.getAll("of").slice(0, 50)).catch(
+          () => ({}),
+        )),
+      };
       res
         .writeHead(200, { "content-type": "application/json" })
         .end(JSON.stringify(answer));
@@ -92,16 +129,13 @@ export class Screens {
       return;
     }
     try {
-      const { path, again } = await readRequest(req);
-      const opened = this.turn.then(() =>
-        // A page that was open before a restart asks for its screen. Another one may be faster.
-        again && !this.untouched ? this.current.path : this.open(path, changed),
-      );
-      this.turn = opened.catch(() => {});
-      const current = await opened;
+      const { path } = await readBody(req, 4096);
+      if (typeof path !== "string") throw new Error("Invalid request");
+      const current = await this.open(path);
+      const version = this.files.version(current, null);
       res
         .writeHead(200, { "content-type": "application/json" })
-        .end(JSON.stringify({ current }));
+        .end(JSON.stringify({ current, version }));
     } catch (e) {
       res
         .writeHead(400)
@@ -143,9 +177,4 @@ async function readBody(req: IncomingMessage, limit: number) {
     if (body.length > limit) throw new Error("Invalid request");
   }
   return JSON.parse(body) as Record<string, unknown>;
-}
-async function readRequest(req: IncomingMessage) {
-  const { path, again } = await readBody(req, 4096);
-  if (typeof path !== "string") throw new Error("Invalid request");
-  return { path, again: again === true };
 }

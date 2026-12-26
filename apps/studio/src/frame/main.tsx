@@ -43,8 +43,11 @@ import {
 } from "./measure";
 import { holdMenus, keepOpen, openedNow } from "./opened";
 import { showStyles, someHidden } from "./sheets";
+import { Traces } from "./traces";
 import {
+  addressFor,
   SCREEN_MODULE,
+  SCREEN_QUERY,
   type Envelope,
   type FrameState,
   type FromFrame,
@@ -61,13 +64,29 @@ loaded();
 const post = (message: FromFrame) =>
   parent.postMessage({ nox: message } satisfies Envelope<FromFrame>, "*");
 
+const NAMED = "nox-screen:";
 let state: FrameState | undefined;
 let given: FrameState["props"];
 let screen: RunningScreen;
 /** The path of the screen that is open. What `screen` has can still be the one before. */
-let file = decodeURIComponent(
-  document.querySelector<HTMLMetaElement>('meta[name="nox-screen"]')!.content,
-);
+let file = firstScreen();
+/**
+ * Studio names the screen in the address of a new frame, and the app never sees that. If the app or
+ * Vite loads the document again, the name of the frame still tells.
+ */
+function firstScreen() {
+  const { pathname, search, hash } = location;
+  const asked = new URLSearchParams(search).get(SCREEN_QUERY);
+  if (asked !== null)
+    history.replaceState(null, "", pathname === "/" ? "/" : pathname + hash);
+  const named = window.name.startsWith(NAMED)
+    ? window.name.slice(NAMED.length)
+    : undefined;
+  const meta = document.querySelector<HTMLMetaElement>(
+    'meta[name="nox-screen"]',
+  )!;
+  return asked ?? named ?? decodeURIComponent(meta.content);
+}
 /** Another screen is on its way, so nobody wants to know how the one before looks. */
 let loading = true;
 /** Nothing is rendered, for a moment between two screens. */
@@ -454,6 +473,8 @@ function receive(message: ToFrame) {
         trials,
       });
     }
+    case "reload":
+      return startOver();
     case "retry":
       if (loading) return;
       return show({ ...screen });
@@ -541,24 +562,38 @@ globalThis.__noxReplaced = (path, module) => {
 };
 
 const sheets = () =>
-  screenNow().then(
+  screenNow(file).then(
     (now) => now.path === file && showStyles(now.styles),
     () => {},
   );
 // An edit can bring back a style sheet that only the screen before had.
 import.meta.hot?.on("vite:afterUpdate", () => {
+  traces.runs(file);
   if (someHidden()) void sheets();
 });
+
+const traces = new Traces();
+/** Goes on in a new document, which starts with the screen that is open now. */
+function startOver() {
+  history.replaceState(null, "", addressFor(file));
+  location.reload();
+}
 
 /** Runs a screen in this document, in place of the one before. */
 async function open(path: string) {
   const own = {};
   latest = own;
   file = path;
+  window.name = NAMED + path;
+  globalThis.__noxOpen = path;
   loading = true;
   follower?.pause();
   await prepared;
   if (latest !== own) return;
+  traces.begin();
+  if (await traces.ofModules()) return startOver();
+  if (latest !== own) return;
+  traces.runs(path);
   // What ran last is known by this, and nothing did if the new one throws while it loads.
   globalThis.__noxScreen = undefined;
   // A screen that throws while it loads must not keep the frame from following the file.
@@ -579,6 +614,7 @@ async function open(path: string) {
     blank = true;
     flushSync(render);
     blank = false;
+    if (traces.onPage()) return startOver();
     if (location.pathname + location.search + location.hash !== "/")
       history.replaceState(null, "", "/");
     scrollTo(0, 0);

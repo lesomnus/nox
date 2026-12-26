@@ -4,7 +4,14 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use serde_json::{Value, json};
 
+use sha2::{Digest, Sha256};
+
 use crate::protocol::{Reply, SessionKind};
+
+/// What is written down of a key. It proves who has the key without giving it away.
+pub fn hashed(key: &str) -> String {
+    hex::encode(Sha256::digest(key))
+}
 
 pub struct Session {
     pub id: String,
@@ -44,16 +51,30 @@ pub struct Sessions {
 }
 
 impl Sessions {
+    /// How many IDs were given out.
+    pub fn issued(&self) -> u64 {
+        self.next
+    }
+
+    /// Leaves out the IDs of an earlier run.
+    pub fn skip(&mut self, issued: u64) {
+        self.next = self.next.max(issued);
+    }
+
+    /// `again` is the ID of a session that comes back. Nobody else has it.
     pub fn open(
         &mut self,
+        again: Option<String>,
         key: String,
         kind: SessionKind,
         label: String,
         idle_ms: Option<u64>,
         now: u64,
     ) -> &Session {
-        self.next += 1;
-        let id = format!("s-{}", self.next);
+        let id = again.unwrap_or_else(|| {
+            self.next += 1;
+            format!("s-{}", self.next)
+        });
         let label = self.distinct(kind, label);
         // Nobody looks at the color of a tool.
         let color = match kind {

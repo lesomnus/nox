@@ -7,13 +7,13 @@ import { Studio } from "./app";
 import { answerCaptures } from "./canvas/capture";
 import { connectStudio } from "./client";
 import { fetchVersion } from "./client/version";
-import { watchHistory } from "./history/lost";
 import "./panels/builtin";
 import { followApp } from "./state/follow-app";
 import { loadApp } from "./state/app";
 import { loadPreviewStates } from "./state/preview-states";
-import { followScreens } from "./state/screens";
 import { connect, showScreen } from "./state/store";
+import { followSheets } from "./state/sheets";
+import { sendUnsent, watchUnsent } from "./state/unsent";
 import "./studio.css";
 
 // The screen itself runs in frames of another origin. This page only knows its layers and text.
@@ -23,6 +23,7 @@ try {
   await loadApp();
   const { client, edit } = await connectStudio();
   connect(edit);
+  followSheets(edit);
   showScreen((await fetchVersion()) ?? edit.getState());
   await loadPreviewStates();
   root.render(
@@ -31,9 +32,9 @@ try {
     </ThemeProvider>,
   );
   answerCaptures(client);
-  watchHistory(client);
   followApp();
-  followScreens();
+  watchUnsent();
+  void sendUnsent();
   void startAssistant();
 } catch (e) {
   root.render(

@@ -13,6 +13,11 @@ export const SCREEN_HOST = "screen.localhost";
 export const screenOrigin = ({ port }: { port: string }) =>
   `http://${SCREEN_HOST}${port && `:${port}`}`;
 
+/** Names the screen in the address of the document that runs it. */
+export const SCREEN_QUERY = "nox-screen";
+export const addressFor = (path: string) =>
+  `/?${SCREEN_QUERY}=${encodeURIComponent(path)}`;
+
 /** Modules with this name and the path of a screen load that screen. See `vite/screen-module.ts`. */
 export const SCREEN_MODULE = "@nox-studio/open/";
 
@@ -185,6 +190,8 @@ export type ToFrame =
   | { type: "measure"; key: number; trials: Trial[] }
   /** Renders the version once more. */
   | { type: "retry" }
+  /** Goes on in a new document. */
+  | { type: "reload" }
   | { type: "scroll"; by: number }
   /** Asks for a picture of the page, or of one element, as it is in a window of this width. */
   | { type: "capture"; key: number; width: number; node?: string };
