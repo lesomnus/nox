@@ -202,8 +202,9 @@ test("a handle in a corner rounds it on the canvas", async ({
     '{{ height: 80, border: "1px solid" }}',
   );
   studio.write(edged);
-  await studio.saved(edged);
   await select(studio, "Plain");
+  await expect(studio.field("height")).toHaveValue("80");
+  await studio.saved(edged);
   await drag(10);
   await page.mouse.up();
   await studio.saved(edged.replace('solid" }}', 'solid", borderRadius: 10 }}'));
@@ -255,8 +256,9 @@ test.describe("with an assistant", () => {
       "padding={16} width={140} height={60}",
     );
     studio.write(small);
-    await studio.saved(small);
     await select(studio, "Box");
+    await expect(studio.field("height")).toHaveValue("60");
+    await studio.saved(small);
     const ask = studio.button("Ask the assistant about this");
     const box = (await ask.boundingBox())!;
     for (const corner of ["top left", "top right", "bottom left"]) {
