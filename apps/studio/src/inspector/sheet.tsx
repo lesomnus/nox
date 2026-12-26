@@ -40,6 +40,7 @@ import {
 } from "../state/sheets";
 import { useStudio, type Value } from "../state/store";
 import { channelsOf, hexOf, spelled, ThemeColors } from "./color-field";
+import { calculate } from "./math";
 import {
   enterField,
   keepsValue,
@@ -201,6 +202,8 @@ function RuleFields({ layer, file, rule, className, counting }: RuleProps) {
             key={`${field.name} ${i}`}
             field={field}
             reason={rule.locked ?? field.locked!}
+            // The rule says it once for all of them.
+            says={!rule.locked && field.locked !== unknown}
             open={() => showSheet(document, field.line!)}
           />
         ) : (
@@ -242,29 +245,37 @@ function RuleFields({ layer, file, rule, className, counting }: RuleProps) {
   );
 }
 
+/** What Studio has no control for needs no reason. */
+const unknown = "Edit it in the source";
+
 function ReadOnly({
   field,
   reason,
+  says,
   open,
 }: {
   field: WireProperty;
   reason: string;
+  says: boolean;
   open: () => void;
 }) {
   return (
-    <Row label={field.name}>
-      <button
-        type="button"
-        className="locked"
-        data-nox-focus-ring=""
-        title={`${reason}. Open line ${field.line}.`}
-        aria-label={`${field.name} ${field.value}. ${reason}`}
-        onClick={open}
-      >
-        <Glyph name="lock" size={12} />
-        <code>{field.value}</code>
-      </button>
-    </Row>
+    <>
+      <Row label={field.name}>
+        <button
+          type="button"
+          className="locked"
+          data-nox-focus-ring=""
+          title={`${reason}. Open line ${field.line}.`}
+          aria-label={`${field.name} ${field.value}. ${reason}`}
+          onClick={open}
+        >
+          <Glyph name="lock" size={12} />
+          <code>{field.value}</code>
+        </button>
+      </Row>
+      {says && <p className="field-note">{reason}. Edit it in the source.</p>}
+    </>
   );
 }
 
@@ -300,8 +311,11 @@ function Declaration({
   const shown = draft ?? value ?? "";
   const isColor = spec.kind === "color" && spec.syntax !== "border";
   /** The names of the theme mean nothing in CSS, so what they stand for is written. */
-  const parse = (text: string): Value =>
-    plainNumber.test(text) && spec.kind === "number"
+  const parse = (text: string): Value => {
+    const result = spec.kind === "number" ? calculate(text) : undefined;
+    if (result !== undefined)
+      return Number(result.toFixed(spec.unit === "ratio" ? 4 : 2));
+    return plainNumber.test(text) && spec.kind === "number"
       ? Number(text)
       : spec.kind === "color"
         ? isColor && hasTheme(text)
@@ -310,6 +324,7 @@ function Declaration({
             ? text
             : spelled(text)
         : text;
+  };
   /** Only this element shows it at once. The others follow with the style sheet. */
   const preview = (next: Value) => {
     const field = layer.fields.find((f) =>

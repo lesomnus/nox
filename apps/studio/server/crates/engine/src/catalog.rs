@@ -358,7 +358,7 @@ impl Spec {
                 && is_css(
                     text,
                     syntax,
-                    self.values.unwrap_or(1),
+                    self.values,
                     self.signed,
                     &catalog.colors,
                 )

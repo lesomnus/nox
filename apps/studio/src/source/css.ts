@@ -342,7 +342,7 @@ function isTracks(nodes: readonly Node[]): boolean {
 export function isCss(
   text: string,
   syntax: CssSyntax,
-  { values = 1, signed = false } = {},
+  { values, signed = false }: { values?: number; signed?: boolean } = {},
 ) {
   const nodes = read(text);
   if (!nodes?.length) return false;
@@ -358,7 +358,12 @@ export function isCss(
       // A length without a unit is a number, not text.
       if (nodes.length === 1 && nodes[0].type === "number" && !nodes[0].unit)
         return false;
-      return nodes.length <= values && nodes.every((n) => isLength(n, sizes));
+      return (
+        nodes.length <= (values ?? 1) &&
+        nodes.every((n) =>
+          isLength(n, values === undefined ? sizes : signed ? ["auto"] : []),
+        )
+      );
     case "color":
       return nodes.length === 1 && isColor(nodes[0]);
     case "background":

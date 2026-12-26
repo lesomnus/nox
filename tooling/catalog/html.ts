@@ -9,8 +9,10 @@ import {
   type PropField,
 } from "./fields";
 
+/** One length that cannot be `auto`, unlike a size. */
+const plain = { ...length, values: 1 } as const;
 const signed = { ...length, signed: true } as const;
-const margin = { ...signed, keywords: ["auto"] } as const;
+const margin = { ...signed, keywords: ["auto"], values: 1 } as const;
 const size = {
   ...length,
   keywords: ["auto", "fit-content", "max-content", "min-content"],
@@ -47,8 +49,8 @@ export const styleFields = {
   ),
   gridTemplateColumns: text,
   gap: { ...length, values: 2 },
-  rowGap: length,
-  columnGap: length,
+  rowGap: plain,
+  columnGap: plain,
   width: size,
   height: size,
   minWidth: length,
@@ -58,10 +60,10 @@ export const styleFields = {
   flexGrow: ratio,
   flexShrink: ratio,
   padding: { ...length, values: 4 },
-  paddingTop: length,
-  paddingRight: length,
-  paddingBottom: length,
-  paddingLeft: length,
+  paddingTop: plain,
+  paddingRight: plain,
+  paddingBottom: plain,
+  paddingLeft: plain,
   margin: { ...margin, values: 4 },
   marginTop: margin,
   marginRight: margin,
@@ -82,13 +84,13 @@ export const styleFields = {
   borderStyle: choice("none", "solid", "dashed", "dotted", "double"),
   borderColor: color,
   borderRadius: { ...length, values: 4 },
-  borderTopLeftRadius: length,
-  borderTopRightRadius: length,
-  borderBottomRightRadius: length,
-  borderBottomLeftRadius: length,
+  borderTopLeftRadius: plain,
+  borderTopRightRadius: plain,
+  borderBottomRightRadius: plain,
+  borderBottomLeftRadius: plain,
   boxShadow: text,
   opacity: { ...ratio, limits: { min: 0, max: 1 } },
-  fontSize: length,
+  fontSize: plain,
   fontWeight: { ...ratio, keywords: ["normal", "bold"] },
   lineHeight: { ...ratio, css: true },
   letterSpacing: signed,

@@ -14,7 +14,10 @@ type Details = {
   css?: boolean;
   /** What that CSS has to be. A color for the `color` kind and a length otherwise. */
   syntax?: CssSyntax;
-  /** The most lengths a shorthand such as `padding` takes. Default: 1. */
+  /**
+   * The most lengths a property such as `padding` takes. It has no size of its own then, so words
+   * such as `none` mean nothing, and `auto` only something for a margin. Default: one size.
+   */
   values?: number;
   /** Also accepts a CSS track list or an array of pixels and CSS tracks. */
   tracks?: boolean;

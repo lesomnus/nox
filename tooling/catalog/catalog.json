@@ -2713,8 +2713,18 @@
           },
           "gridTemplateColumns": { "kind": "text" },
           "gap": { "kind": "number", "unit": "px", "css": true, "values": 2 },
-          "rowGap": { "kind": "number", "unit": "px", "css": true },
-          "columnGap": { "kind": "number", "unit": "px", "css": true },
+          "rowGap": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "values": 1
+          },
+          "columnGap": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "values": 1
+          },
           "width": {
             "kind": "number",
             "unit": "px",
@@ -2739,10 +2749,30 @@
             "css": true,
             "values": 4
           },
-          "paddingTop": { "kind": "number", "unit": "px", "css": true },
-          "paddingRight": { "kind": "number", "unit": "px", "css": true },
-          "paddingBottom": { "kind": "number", "unit": "px", "css": true },
-          "paddingLeft": { "kind": "number", "unit": "px", "css": true },
+          "paddingTop": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "values": 1
+          },
+          "paddingRight": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "values": 1
+          },
+          "paddingBottom": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "values": 1
+          },
+          "paddingLeft": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "values": 1
+          },
           "margin": {
             "kind": "number",
             "unit": "px",
@@ -2756,28 +2786,32 @@
             "unit": "px",
             "css": true,
             "signed": true,
-            "keywords": ["auto"]
+            "keywords": ["auto"],
+            "values": 1
           },
           "marginRight": {
             "kind": "number",
             "unit": "px",
             "css": true,
             "signed": true,
-            "keywords": ["auto"]
+            "keywords": ["auto"],
+            "values": 1
           },
           "marginBottom": {
             "kind": "number",
             "unit": "px",
             "css": true,
             "signed": true,
-            "keywords": ["auto"]
+            "keywords": ["auto"],
+            "values": 1
           },
           "marginLeft": {
             "kind": "number",
             "unit": "px",
             "css": true,
             "signed": true,
-            "keywords": ["auto"]
+            "keywords": ["auto"],
+            "values": 1
           },
           "position": {
             "kind": "choice",
@@ -2840,22 +2874,26 @@
           "borderTopLeftRadius": {
             "kind": "number",
             "unit": "px",
-            "css": true
+            "css": true,
+            "values": 1
           },
           "borderTopRightRadius": {
             "kind": "number",
             "unit": "px",
-            "css": true
+            "css": true,
+            "values": 1
           },
           "borderBottomRightRadius": {
             "kind": "number",
             "unit": "px",
-            "css": true
+            "css": true,
+            "values": 1
           },
           "borderBottomLeftRadius": {
             "kind": "number",
             "unit": "px",
-            "css": true
+            "css": true,
+            "values": 1
           },
           "boxShadow": { "kind": "text" },
           "opacity": {
@@ -2863,7 +2901,12 @@
             "unit": "ratio",
             "limits": { "min": 0, "max": 1 }
           },
-          "fontSize": { "kind": "number", "unit": "px", "css": true },
+          "fontSize": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "values": 1
+          },
           "fontWeight": {
             "kind": "number",
             "unit": "ratio",

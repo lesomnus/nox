@@ -469,7 +469,7 @@ pub fn is_extreme(text: &str) -> bool {
 }
 
 /// Whether a browser would accept the text for a property with this syntax.
-pub fn is_css(text: &str, syntax: Syntax, values: usize, signed: bool, colors: &[String]) -> bool {
+pub fn is_css(text: &str, syntax: Syntax, values: Option<usize>, signed: bool, colors: &[String]) -> bool {
     let Some(nodes) = Reader { rest: text }.nodes(None) else {
         return false;
     };
@@ -485,10 +485,16 @@ pub fn is_css(text: &str, syntax: Syntax, values: usize, signed: bool, colors: &
     }
     match syntax {
         Syntax::Length => {
+            // What takes several lengths, or says that it takes one, is no size.
+            let words = match values {
+                None => SIZES,
+                Some(_) if signed => "auto",
+                Some(_) => "",
+            };
             // A length without a unit is a number, not text.
             !sole.is_some_and(|n| matches!(n.token, Number(_, "")))
-                && nodes.len() <= values
-                && nodes.iter().all(|n| n.is_length(SIZES))
+                && nodes.len() <= values.unwrap_or(1)
+                && nodes.iter().all(|n| n.is_length(words))
         }
         Syntax::Color => sole.is_some_and(|n| n.is_color(colors)),
         Syntax::Background => is_background(&nodes, colors),
