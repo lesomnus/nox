@@ -680,9 +680,12 @@ export const NumberField = memo(function NumberField({
   const origin = () => {
     const parsed = parse(shown);
     if (typeof parsed === "number") return parsed;
+    // The grey value, if that is a number.
+    const usual = inherited ? Number(inherited) : NaN;
     return (
       pixels ??
       measured ??
+      (!Number.isNaN(usual) ? (percent ? usual / 100 : usual) : undefined) ??
       (typeof fallback === "number" ? fallback : integer ? 1 : 0)
     );
   };

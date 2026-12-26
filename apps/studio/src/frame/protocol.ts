@@ -40,6 +40,8 @@ export type Paint = {
   lineHeight: string;
   letterSpacing: string;
   textAlign: string;
+  /** How it takes part in the layout, by the names that a `style` has. */
+  layout: Readonly<Record<string, string>>;
 };
 /** The computed styles Studio reads, with lengths in pixels. */
 export type Look = {
