@@ -1,3 +1,43 @@
+/*
+ * What is over what on the canvas. Every z-index there is one of these.
+ *
+ * The pane has the viewport with everything in it, and boxes of Studio over that. `.overlay` is a
+ * context of its own, so its numbers matter only inside of it. What has no number there is at the
+ * bottom, in the order of `Overlay`: the titles of the frames, where the agent works, what others
+ * have selected, and the outlines of twins.
+ *
+ * A thing that is small and that a person has to hit is over a large one that reacts as well. The
+ * spacing covers most of a container, so it is under all others. A mark is there for one draft
+ * and has no other place to go, so it is over everything that belongs to the selection.
+ */
+.canvas-area {
+  /* The empty screen, the frame of the focus, and the badge at the pointer. */
+  --z-viewport-front: 1;
+  /* The banner, the other notices and the card of a change. */
+  --z-notice: 3;
+  --z-ask: 4;
+  /* Nothing can be done without the server. */
+  --z-offline: 5;
+}
+.overlay {
+  --z-spacing: 10;
+  /* The button that fills an empty element, which can be as large as the element. */
+  --z-fill: 15;
+  --z-radius: 20;
+  /* With the handles for the size, the size itself and the button of the assistant. */
+  --z-selection: 30;
+  --z-insert: 40;
+  --z-insert-open: 41;
+  /* Names and distances, which let every click through. */
+  --z-hover: 50;
+  --z-mark: 60;
+  /* Where a drag leads. */
+  --z-drag: 70;
+  --z-guide: 80;
+  --z-text-editor: 90;
+  --z-text-lost: 91;
+  --z-ruler: 100;
+}
 .viewport {
   position: relative;
   overflow: hidden;
@@ -15,7 +55,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: var(--z-viewport-front);
   box-shadow: inset 0 0 0 2px var(--studio-accent);
   pointer-events: none;
 }
@@ -80,7 +120,7 @@
 .empty-screen {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: var(--z-viewport-front);
   pointer-events: none;
 }
 .empty-screen > div {
@@ -144,7 +184,7 @@
 .problem-notice,
 .away-notice {
   position: absolute;
-  z-index: 3;
+  z-index: var(--z-notice);
   left: 50%;
   top: 32px;
   translate: -50% 0;
@@ -235,7 +275,29 @@
   box-sizing: border-box;
 }
 .overlay > .guides {
-  z-index: 2;
+  z-index: var(--z-guide);
+}
+.overlay > .spacing {
+  z-index: var(--z-spacing);
+}
+.overlay > .radius-handle {
+  z-index: var(--z-radius);
+}
+.overlay > .selection {
+  z-index: var(--z-selection);
+}
+.overlay > :is(.hover, .measured, .distance) {
+  z-index: var(--z-hover);
+}
+.overlay > :is(.agent-mark, .agent-gone) {
+  z-index: var(--z-mark);
+}
+.overlay
+  > :is(.drop-target, .beside, .drawn, .drop-slot, .drop-line, .marquee) {
+  z-index: var(--z-drag);
+}
+.overlay > .text-editor {
+  z-index: var(--z-text-editor);
 }
 /* What follows a drag is painted apart from the rest. */
 .overlay {
@@ -272,7 +334,6 @@
   position: absolute;
   bottom: calc(100% + 3px);
   right: 0;
-  z-index: 1;
   display: grid;
   place-items: center;
   width: 15px;
@@ -407,7 +468,7 @@
 .pointer-badge {
   left: 0;
   top: 0;
-  z-index: 2;
+  z-index: var(--z-viewport-front);
   pointer-events: none;
   font: 500 11px/16px var(--ui-font-sans);
   background: var(--studio-spacing-strong);
@@ -479,10 +540,7 @@
   height: 5px;
 }
 
-/* They are over the paddings, and the handles for the size are over them. */
 .overlay .radius-handle {
-  /* Above the button that fills an empty element. */
-  z-index: 1;
   padding: 0;
   pointer-events: auto;
   touch-action: none;
@@ -610,7 +668,6 @@
 .drop-line {
   border-radius: 1px;
   background: var(--studio-accent);
-  z-index: 1;
 }
 .drop-line[data-axis="x"] {
   width: 3px !important;
@@ -701,7 +758,7 @@
   outline-color: var(--ui-action-error-color);
 }
 .text-lost {
-  z-index: 5;
+  z-index: var(--z-text-lost);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -748,9 +805,6 @@
   outline: 1px solid var(--studio-accent);
   background: color-mix(in srgb, var(--studio-accent) 12%, transparent);
 }
-.guide {
-  z-index: 2;
-}
 .equal {
   background: color-mix(in srgb, var(--studio-measure) 30%, transparent);
   outline: 1px solid var(--studio-measure);
@@ -758,7 +812,7 @@
 
 .overlay .insert-slot {
   --dot: 5px;
-  z-index: 1;
+  z-index: var(--z-insert);
   display: grid;
   place-items: center;
   width: 18px;
@@ -782,7 +836,7 @@
 }
 .insert-slot:hover {
   --dot: 18px;
-  z-index: 3;
+  z-index: var(--z-insert-open);
 }
 .insert-slot:hover span {
   opacity: 1;
@@ -806,6 +860,7 @@
   height: calc(var(--length) - 9px);
 }
 .overlay .insert-empty {
+  z-index: var(--z-fill);
   translate: -50% -50%;
   padding: 2px 8px;
   border-radius: 4px;
@@ -823,7 +878,7 @@
 }
 .rulers {
   inset: 0;
-  z-index: 4;
+  z-index: var(--z-ruler);
   overflow: hidden;
 }
 .rulers > i {

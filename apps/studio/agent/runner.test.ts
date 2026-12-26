@@ -284,11 +284,16 @@ describe("chats", options, () => {
     await until(() => again.getState().turns.length);
     expect(again.getState().turns).toEqual(turns);
     // The result still waits, although the session that made it is gone.
-    await expect(
-      again.send("make the gap larger", await scope()),
-    ).rejects.toMatchObject({ code: "review_first" });
-    expect(await ended(again)).toBe("cancelled");
-    const [task] = human.state!.tasks.filter((t) => t.state === "submitted");
+    const waits = () =>
+      human.state!.tasks.filter((t) => t.state === "submitted");
+    const [before] = waits();
+    // The new session of the agent goes on with it.
+    await again.send("make the gap larger", await scope());
+    expect(await ended(again)).toBe("review");
+    const [task, ...more] = waits();
+    expect(more).toEqual([]);
+    expect(task.id).toBe(before.id);
+    expect(task.actor).not.toBe(before.actor);
     const { seq } = await commitTask(human, task);
     await human.reached(seq);
     await again.send("make the gap larger", await scope());

@@ -86,8 +86,10 @@ test("deleting a row says that it deletes the list", async ({
 }) => {
   await studio.layers().filter({ hasText: "Stack" }).nth(2).click();
   await page.keyboard.press("Delete");
-  await expect(dialog(page)).toContainText("does that to the whole list");
-  await agree(page, /Change all/);
+  const asks = page.getByRole("dialog", { name: "This removes all 3 rows" });
+  await expect(asks).toContainText("the whole list goes away with it");
+  await asks.getByRole("button", { name: "Remove all 3 rows" }).click();
+  await expect(page.locator(".shared-dialog")).toBeHidden();
   const start = source.indexOf("      {people.map");
   const end = source.indexOf("      {open &&");
   const left = source.slice(0, start) + source.slice(end);

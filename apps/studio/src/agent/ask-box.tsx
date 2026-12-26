@@ -32,17 +32,21 @@ import {
   askId,
   closeAsk,
   getAssistant,
+  goTo,
   inspect,
   sendAsk,
   setAsk,
   showAssistant,
   unqueue,
   useAssistant,
+  workElsewhere,
 } from "./state";
 import { actionsFor, suggestionsFor } from "./suggestions";
 import {
   Actions,
+  countOf,
   needsRun,
+  screenOf,
   RunCard,
   saveDraft,
   ScopeRequest,
@@ -76,15 +80,29 @@ function Box({ chat }: { chat: Chat | undefined }) {
   const selection = useStudio((s) => s.selection);
   // The layers of a new version have other elements.
   useStudio((s) => s.model.revision);
+  const file = useStudio((s) => s.model.file);
   useGeometry();
   const last: ChatTurn | undefined = turns.at(-1);
-  const task = chat && openTask(getSession().client, chat.getState());
-  const works = running || sending;
+  // What another screen waits for is not about anything here.
+  const away = workElsewhere(chat);
+  const begins = sending && !!asked && asked.path !== file;
+  const task =
+    chat && !away ? openTask(getSession().client, chat.getState()) : undefined;
+  const works = !away && !begins && (running || sending);
+  const here = !last?.selection?.path || last.selection.path === file;
   const answered =
-    !!last && since !== undefined && last.turn >= since && !works && !task;
+    !!last &&
+    here &&
+    !away &&
+    since !== undefined &&
+    last.turn >= since &&
+    !works &&
+    !task;
   // A finished request stays where it was asked. A new one is about the selection.
   const about =
-    asked && (works || task) ? idsNow(asked.ids, asked.revision) : undefined;
+    asked?.path === file && (works || task)
+      ? idsNow(asked.ids, asked.revision)
+      : undefined;
   const nodes = (about ?? selection).map((id) => nodeOf(id));
   const area = () => {
     const found = nodes.flatMap((node) => (node ? [rectOf(node)] : []));
@@ -98,6 +116,7 @@ function Box({ chat }: { chat: Chat | undefined }) {
       data-phase={phase}
       area={area}
       on={nodes}
+      clear
       onKeyDown={(e) => {
         // The browser has a use for it as well.
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")
@@ -109,6 +128,7 @@ function Box({ chat }: { chat: Chat | undefined }) {
       }}
     >
       <Head task={works ? undefined : task} />
+      {away && <Elsewhere {...away} />}
       {works ? (
         <Working turn={running ? last : undefined} chat={chat} task={task} />
       ) : task ? (
@@ -118,8 +138,52 @@ function Box({ chat }: { chat: Chat | undefined }) {
       )}
       {task && <ChangeInBox />}
       <Waiting />
-      <Field works={works} task={task} />
+      <Field works={works} task={task} waits={begins || !!away?.running} />
     </Anchored>
+  );
+}
+/** A draft of another screen, which is named with everything that can be done about it. */
+function Elsewhere({
+  task,
+  paths,
+  running,
+}: NonNullable<ReturnType<typeof workElsewhere>>) {
+  return (
+    <div className="ask-away" role="group" aria-label="On another screen">
+      <span>
+        {running && <ActivityDots className="working-dots" />}
+        {running || !task
+          ? `The agent works on ${paths.map(nameOf).join(", ")}`
+          : countOf(task)}
+      </span>
+      <Actions>
+        {(act) => (
+          <>
+            <Button type="button" onClick={() => goTo(paths[0])}>
+              Go to {screenOf(paths[0])}
+            </Button>
+            {task && !running && !needsRun(task) && (
+              <Button
+                type="button"
+                title={`Save this draft to ${paths.map(nameOf).join(", ")}`}
+                onClick={act(() => saveDraft(task))}
+              >
+                Accept
+              </Button>
+            )}
+            {task && !running && (
+              <Button
+                type="button"
+                title={`Discard the draft in ${paths.map(nameOf).join(", ")}`}
+                onClick={act(() => discardTask(getSession().client, task))}
+              >
+                Discard
+              </Button>
+            )}
+          </>
+        )}
+      </Actions>
+    </div>
   );
 }
 function leave() {
@@ -288,6 +352,7 @@ function Review({
                   {yoursOf(task)
                     ? `Includes ${yoursOf(task)}`
                     : "Click a mark to see one change"}
+                  {task.rebased > 0 && " · On the version saved outside"}
                 </small>
               )}
             </>
@@ -322,13 +387,16 @@ function Answer({ turn }: { turn: ChatTurn }) {
 
 function Waiting() {
   const queue = useAssistant((s) => s.queue);
+  const file = useStudio((s) => s.model.file);
   if (!queue.length) return null;
   return (
     <ul className="queue" aria-label="Waiting requests">
-      {queue.map(({ id, prompt }) => (
+      {queue.map(({ id, prompt, on }) => (
         <li key={id}>
           <span title={prompt}>{prompt}</span>
-          <small>Next</small>
+          <small>
+            {on.path === file ? "Next" : `Next · ${nameOf(on.path)}`}
+          </small>
           <button
             type="button"
             data-nox-focus-ring=""
@@ -347,9 +415,12 @@ function Waiting() {
 function Field({
   works,
   task,
+  waits,
 }: {
   works: boolean;
   task: TaskWithDrafts | undefined;
+  /** The agent is at work on another screen first. */
+  waits: boolean;
 }) {
   const { text } = useAssistant((s) => s.ask)!;
   const problem = useAssistant((s) => s.problem);
@@ -441,7 +512,10 @@ function Field({
           variant="solid"
           className="composer-send primary"
           aria-label="Send the request"
-          title={blocked ?? (works ? "Send when it is done" : "Send (Enter)")}
+          title={
+            blocked ??
+            (works || waits ? "Send when it is done" : "Send (Enter)")
+          }
           disabled={!text.trim() || !!blocked}
         >
           <Glyph name="send" size={14} />

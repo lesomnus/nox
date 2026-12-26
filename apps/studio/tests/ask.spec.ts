@@ -239,3 +239,137 @@ test("the panel shows what the agent says and does, and points at the layers", a
   await input.press("ArrowUp");
   await expect(input).toHaveValue("Polish this card");
 });
+
+test("every mark can be clicked while the container is selected", async ({
+  studio,
+  page,
+}) => {
+  const { marks, card } = parts(page);
+  await studio.selectLayer(0);
+  await polish(page);
+  await expect(marks).toHaveCount(3);
+  await expect(page.locator(".overlay .spacing").first()).toBeAttached();
+  // What is on top of the middle of each.
+  const hits = await marks.evaluateAll((all) =>
+    all.map((mark) => {
+      const { x, y, width, height } = mark.getBoundingClientRect();
+      const top = document.elementFromPoint(x + width / 2, y + height / 2);
+      return mark.contains(top) ? "mark" : top?.className;
+    }),
+  );
+  expect(hits).toEqual(["mark", "mark", "mark"]);
+  for (const [kind, name] of [
+    ["added", "Added Divider"],
+    ["removed", "Removed Text"],
+    ["changed", "Changed Stack"],
+  ]) {
+    const { x, y, width, height } = (await page
+      .locator(`.overlay .mark-open[data-kind="${kind}"]`)
+      .boundingBox())!;
+    await page.mouse.click(x + width / 2, y + height / 2);
+    await expect(card(name)).toBeVisible();
+  }
+});
+
+test("the code of a change has the line numbers of the file", async ({
+  studio,
+  page,
+}) => {
+  const { card } = parts(page);
+  await studio.selectLayer(0);
+  await polish(page);
+  await page.locator('.overlay .mark-open[data-kind="removed"]').click();
+  const line = source.split("\n").findIndex((l) => l.includes("One line")) + 1;
+  await expect(
+    card("Removed Text").locator('[data-kind="removed"] > span').first(),
+  ).toHaveText(String(line));
+});
+
+test("a draft that is given up leaves the selection as it was", async ({
+  studio,
+  page,
+}) => {
+  const { in: button, box, marks, card } = parts(page);
+  const last = studio.layers().filter({ hasText: "One line too many" });
+  await last.click();
+  await polish(page);
+  // The agent has removed it.
+  await expect(last).toHaveCount(0);
+  await button("Discard").click();
+  await expect(last).toHaveAttribute("aria-selected", "true");
+
+  // The same without the agent's part, one change after the other.
+  await polish(page);
+  await expect(marks).toHaveCount(3);
+  await page.locator('.overlay .mark-open[data-kind="removed"]').click();
+  await card("Removed Text").getByRole("button", { name: "Take back" }).click();
+  await expect(marks).toHaveCount(2);
+  await expect(last).toHaveAttribute("aria-selected", "true");
+  await page.locator('.overlay .mark-open[data-kind="added"]').click();
+  await card("Added Divider")
+    .getByRole("button", { name: "Take back" })
+    .click();
+  await expect(marks).toHaveCount(1);
+  await expect(last).toHaveAttribute("aria-selected", "true");
+  await expect(box.locator("header").first()).not.toContainText(
+    "The whole screen",
+  );
+});
+
+test("a layer that only moved can go back to its place", async ({
+  studio,
+  page,
+}) => {
+  const { in: button, marks, card } = parts(page);
+  await studio.selectLayer(0);
+  await polish(page);
+  await studio.layers().filter({ hasText: "Designer" }).click();
+  await page.locator(".viewport").focus();
+  await page.keyboard.press("Control+BracketLeft");
+  await expect(marks).toHaveCount(4);
+  await page.locator('.overlay .mark-open[data-kind="moved"]').click();
+  await page
+    .getByRole("group", { name: /^Moved Text/ })
+    .getByRole("button", { name: "Take back" })
+    .click();
+  await expect(marks).toHaveCount(3);
+  await expect(card("Changed Stack")).toHaveCount(0);
+  await button("Accept").click();
+  await expect
+    .poll(() => studio.read())
+    .toMatch(/Lin Park<\/Text>\s*<Text variant="muted">Designer/);
+});
+
+for (const [name, size] of [
+  ["low", { width: 1280, height: 420 }],
+  ["narrow", { width: 900, height: 560 }],
+] as const)
+  test(`the box covers nothing that is selected in a ${name} window`, async ({
+    studio,
+    page,
+  }) => {
+    const { box, field } = parts(page);
+    await page.setViewportSize(size);
+    for (const index of [0, 1, 4]) {
+      await studio.selectLayer(index);
+      await page.keyboard.press("Control+k");
+      await expect(field).toBeFocused();
+      const covers = async () => {
+        const a = (await box.boundingBox())!;
+        const b = (await page
+          .locator(".overlay > .selection")
+          .first()
+          .boundingBox())!;
+        return (
+          a.x < b.x + b.width &&
+          b.x < a.x + a.width &&
+          a.y < b.y + b.height &&
+          b.y < a.y + a.height
+        );
+      };
+      await expect.poll(covers).toBe(false);
+      await expect(box).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press("Escape");
+      await expect(box).toHaveCount(0);
+    }
+  });

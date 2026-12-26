@@ -28,7 +28,7 @@ use crate::protocol::{
 };
 use crate::selection::Selections;
 use crate::sessions::{Replay, Replays, Sessions, hashed};
-use crate::tasks::Tasks;
+use crate::tasks::{Keeper, Tasks};
 use crate::watch::Watcher;
 use crate::workspace::{STATE_DIR, Workspace};
 
@@ -129,13 +129,14 @@ pub(crate) struct Core {
     pub kept: Kept,
     /// The sessions with entries in the history, also those that ended, with their hashed keys.
     pub owners: BTreeMap<String, String>,
-    /// Whether the history of the last run was read. An interrupted write has to be undone before.
-    restored: bool,
+    /// Whether the history and the drafts of the last run were read. An interrupted write has to be undone before.
+    pub restored: bool,
     pub reports: Reports,
     pub selections: Selections,
     pub captures: Captures,
     pub models: Models,
     pub journal: Journal,
+    pub keeper: Keeper,
     /// A write that was interrupted and could not be undone yet.
     pub interrupted: Option<Record>,
     pub recovery: Option<Recovery>,
@@ -164,6 +165,7 @@ impl Studio {
         let workspace = Workspace::new(&settings.root, &settings.own)?;
         let journal = Journal::open(&settings.state_dir)?;
         let interrupted = journal.load()?;
+        let keeper = Keeper::new(&settings.state_dir);
         let notes = journal.notes();
         let (watcher, watching) = Watcher::new();
         let (settling, settled) = channel::<PathBuf>();
@@ -199,6 +201,7 @@ impl Studio {
                 captures: Captures::default(),
                 models: Models::default(),
                 journal,
+                keeper,
                 interrupted,
                 recovery: None,
                 prepared: Vec::new(),
@@ -232,11 +235,14 @@ impl Studio {
             core.polled = now;
             core.refresh();
         }
+        core.keep_drafts();
     }
 
     /// Compares every open document with the disk now.
     pub fn refresh(&self) {
-        self.lock().refresh();
+        let mut core = self.lock();
+        core.refresh();
+        core.keep_drafts();
     }
 
     /// Handles one request body. Blocking: it may read and write files.
@@ -245,12 +251,16 @@ impl Studio {
             .zip(saving(body))
             .and_then(|(key, request)| self.lock().plan(key, request));
         let Some(plans) = plans else {
-            return self.lock().handle(principal, key, body);
+            let mut core = self.lock();
+            let reply = core.handle(principal, key, body);
+            core.keep_drafts();
+            return reply;
         };
         let prepared = plans.prepare();
         let mut core = self.lock();
         core.prepared = prepared;
         let reply = core.handle(principal, key, body);
+        core.keep_drafts();
         let unused = std::mem::take(&mut core.prepared);
         drop(core);
         plans.discard(unused);
@@ -371,6 +381,7 @@ impl Core {
         if !self.restored {
             self.restored = true;
             self.restore_history();
+            self.restore_drafts();
         }
     }
 
@@ -536,26 +547,21 @@ impl Core {
                 "idleMs must be at least 1000.",
             ));
         }
-        let again = params
-            .resume
-            .filter(|_| params.kind == SessionKind::Human)
-            .and_then(|key| {
-                let hash = hashed(&key);
-                let (id, _) = self.owners.iter().find(|(_, known)| **known == hash)?;
-                Some((id.clone(), key))
-            });
-        let answer = |session: Value, key: &str| {
-            json!({
-                "session": session,
-                "key": key,
-                "sessionTtlMs": self.settings.session_ttl,
-            })
-        };
+        let earlier = params.resume.filter(|_| params.kind == SessionKind::Human);
+        let again = earlier.as_ref().and_then(|key| {
+            let hash = hashed(key);
+            let (id, _) = self.owners.iter().find(|(_, known)| **known == hash)?;
+            Some((id.clone(), key.clone()))
+        });
+        let ttl = self.settings.session_ttl;
+        let answer = |session: Value, key: &str| json!({ "session": session, "key": key, "sessionTtlMs": ttl });
         // A page that loads again before it has the answer asks once more, with the same key.
         if let Some((id, key)) = &again
             && let Some(session) = self.sessions.get(id)
         {
-            return Ok(answer(session.view(), key));
+            let view = session.view();
+            self.claim_drafts(key, id);
+            return Ok(answer(view, key));
         }
         let (again, key) = match again {
             Some((id, key)) => (Some(id), key),
@@ -574,9 +580,12 @@ impl Core {
             now,
         );
         let view = session.view();
-        let answer = answer(view.clone(), &key);
-        self.emit("session.opened", json!({ "session": view }));
-        Ok(answer)
+        let id = session.id.clone();
+        self.emit("session.opened", json!({ "session": view.clone() }));
+        if let Some(earlier) = &earlier {
+            self.claim_drafts(earlier, &id);
+        }
+        Ok(answer(view, &key))
     }
 
     fn dispatch(&mut self, actor: &Actor, request: Request) -> Outcome<Value> {
@@ -628,6 +637,9 @@ impl Core {
             Request::TaskExpand(p) => self.expand(actor, p),
             Request::TaskResolve(p) => self.resolve(actor, p),
             Request::TaskAttach(p) => self.attach(actor, p),
+            Request::TaskAdopt(p) => self.adopt_draft(actor, &p),
+            Request::TaskContinue(p) => self.continue_draft(actor, &p),
+            Request::TaskRestore(p) => self.restore(actor, &p),
             Request::PreviewReport(p) => self.report(actor, p),
             Request::SelectionPublish(p) => self.select(actor, p),
             Request::CaptureRequest(p) => self.request_capture(actor, p),

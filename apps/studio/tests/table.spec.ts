@@ -175,3 +175,44 @@ test.describe("rows of a list", () => {
     await expect(studio.screen().getByRole("cell")).toHaveCount(4);
   });
 });
+
+test.describe("a table with rows from a list", () => {
+  const source = `const people = ["Ada", "Bo"];
+export default function Screen() {
+  return (
+    <table>
+      <tbody>
+        <tr>
+          <td>Total</td>
+        </tr>
+        {people.map((name) => (
+          <tr key={name}>
+            <td>{name}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+`;
+  test.use({ source });
+
+  test("says that all rows go away with the one that makes them", async ({
+    studio,
+    page,
+  }) => {
+    const rows = page.getByRole("treeitem").filter({ hasText: /^tr/ });
+    await rows.nth(1).click({ button: "right" });
+    const menu = page.getByRole("menuitem");
+    await expect(menu.filter({ hasText: /^Remove row$/ })).toHaveCount(0);
+    await menu.filter({ hasText: "Remove all rows" }).click();
+    const dialog = page.getByRole("dialog", {
+      name: "This removes all 2 rows",
+    });
+    await expect(dialog).toContainText("the whole list goes away");
+    expect(studio.read()).toBe(source);
+    await dialog.getByRole("button", { name: "Remove all 2 rows" }).click();
+    await expect.poll(studio.read).not.toContain("people.map");
+    expect(studio.read()).toContain("Total");
+  });
+});

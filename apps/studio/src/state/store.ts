@@ -198,7 +198,12 @@ export type StudioState = {
   split: boolean;
   dialog?: "help" | "insert" | "open" | "new" | "actions" | "shared" | "states";
   /** What somebody has to agree to, because an edit of this layer changes more than one element. */
-  asking?: { layer: string; consent: readonly Consent[]; place: boolean };
+  asking?: {
+    layer: string;
+    consent: readonly Consent[];
+    place: boolean;
+    remove: boolean;
+  };
   /** Where the insert dialog adds a component, unless it follows the selection. */
   insertAt?: Place;
   /** The layer whose name is being typed in Layers. The canvas gets the focus back if it had it. */
@@ -735,11 +740,17 @@ export function settleConsent(yes: boolean) {
  * Asks once in a session before an edit changes every row of a list or every use of a component.
  * `place` is for moving, copying or deleting. Undefined if there is nothing to ask.
  */
-export function consentTo(ids: readonly string[], place = false) {
+export function consentTo(
+  ids: readonly string[],
+  place = false,
+  remove = false,
+) {
   const missing = ids.flatMap((id) => {
     const layer = layerById(state, id);
-    const consent = missingConsent(layer, place);
-    return layer && consent.length ? [{ layer: layer.id, consent, place }] : [];
+    const consent = missingConsent(layer, place, remove);
+    return layer && consent.length
+      ? [{ layer: layer.id, consent, place, remove }]
+      : [];
   });
   if (!missing.length) return;
   answer?.(false);
@@ -752,10 +763,11 @@ export async function consented(
   ids: readonly string[],
   place: boolean,
   act: () => unknown,
+  remove = false,
 ): Promise<boolean> {
   if (denied()) return false;
   // Without a question the edit starts at once, so that keys pressed in a row stay in order.
-  const asked = consentTo(ids, place);
+  const asked = consentTo(ids, place, remove);
   if (asked && !(await asked)) return false;
   return (await act()) !== false;
 }
@@ -785,6 +797,8 @@ function forgetRefusal({ conflict, error, savedRevision, busy }: EditState) {
   else refused.revision = savedRevision;
 }
 
+const waitsFor = (task: Task, session: string) =>
+  task.state === "submitted" && task.approver === session;
 let disconnect = () => {};
 /**
  * Follow the edits of one file. Call it before the first `showScreen`, and before `replaceScreen`
@@ -827,6 +841,7 @@ export function connect(edit: EditSession) {
   });
   let epoch = client.state?.epoch;
   let steps = client.state?.history.entries ?? [];
+  const moves = new Map(client.state?.tasks.map((t) => [t.id, t.rebased]));
   const forget = client.listen((message) => {
     if (!state) return;
     if (client.state && client.state.epoch !== epoch) {
@@ -835,16 +850,32 @@ export function connect(edit: EditSession) {
       const lost = steps.filter((e) => !kept.has(e.id)).length;
       if (epoch)
         notify(
-          !steps.length
-            ? "The edit server restarted."
-            : !lost
-              ? "The edit server restarted. The undo history is still there."
-              : `The edit server restarted. ${lost === 1 ? "One step" : `${lost} steps`} in the history cannot be undone any more, because files changed meanwhile.`,
+          [
+            "The edit server restarted.",
+            client.state.tasks.some((t) => waitsFor(t, client.session)) &&
+              "Your draft is still there.",
+            steps.length &&
+              (!lost
+                ? "The undo history is still there."
+                : `${lost === 1 ? "One step" : `${lost} steps`} in the history cannot be undone any more, because files changed meanwhile.`),
+          ]
+            .filter(Boolean)
+            .join(" "),
         );
       epoch = client.state.epoch;
     }
     steps = client.state?.history.entries ?? [];
     if (message.type !== "event") return;
+    if (message.event === "task.draft") {
+      const { task: id, rebased } = message.data;
+      const before = moves.get(id) ?? 0;
+      moves.set(id, rebased);
+      const task = client.state?.tasks.find((t) => t.id === id);
+      if (rebased <= before || !task?.attached.includes(edit.document)) return;
+      return notify(
+        `${nameOf(state.model.file)} was saved outside Studio. ${task.approver === client.session ? "Your draft" : "The draft"} is on top of the new version now.`,
+      );
+    }
     if (message.event !== "document.changed") return;
     const { document, origin } = message.data;
     if (document.id !== edit.document) return;
@@ -876,6 +907,21 @@ export function connect(edit: EditSession) {
     forget();
   };
 }
+
+// What was selected in each version since the last selection made by hand. A draft can remove a
+// selected layer, and whoever discards it wants to go on with that layer.
+let selectedIn = { picks, ids: new Map<string, readonly string[]>() };
+const VERSIONS = 50;
+function rememberSelection() {
+  if (selectedIn.picks !== picks) selectedIn = { picks, ids: new Map() };
+  const { ids } = selectedIn;
+  if (!state.selection.length) return;
+  ids.delete(state.model.revision);
+  ids.set(state.model.revision, state.selection);
+  if (ids.size > VERSIONS) ids.delete(ids.keys().next().value!);
+}
+const selectedBefore = (revision: string) =>
+  selectedIn.picks === picks ? selectedIn.ids.get(revision) : undefined;
 
 /** What the selected layers are called in the version on the canvas. */
 function selectionIn(model: Model): readonly string[] {
@@ -1014,7 +1060,11 @@ export function showScreen({ model: shown, source }: ScreenVersion) {
     };
     return;
   }
-  const selection = selectionIn(model);
+  rememberSelection();
+  const found = selectionIn(model);
+  const had = found.length ? undefined : selectedBefore(model.revision);
+  if (had) anchor = { ids: had, revision: model.revision };
+  const selection = had ?? found;
   const openedIn = (ids: readonly string[]) =>
     ids.flatMap(
       (id) => nameIn(id, state.opened.revision, model.revision, model) || [],
@@ -1897,6 +1947,7 @@ export const removeLayers = (
         );
       return removed;
     },
+    true,
   );
 /** The sibling to go on with after layers are removed: the next one, or else the one before. */
 export function neighborOf(given: readonly string[]) {
@@ -1998,6 +2049,7 @@ function onOutermost(
   given: readonly string[],
   place: boolean,
   act: (ids: string[], layers: Layer[]) => unknown,
+  remove = false,
 ) {
   const ids = outermost(state.model.layers, given);
   const open = potentialLayers();
@@ -2008,7 +2060,7 @@ function onOutermost(
   // Nobody has to agree to something that does not work anyway.
   if (fixed !== undefined)
     return void notify(whyFixed(layerById(state, fixed)));
-  return consented(ids, place, () => act(ids, state.model.layers));
+  return consented(ids, place, () => act(ids, state.model.layers), remove);
 }
 /** Copy layers next to themselves and select the copies. */
 export const duplicateLayers = (given: readonly string[]) =>

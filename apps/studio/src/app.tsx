@@ -3,6 +3,7 @@ import { ResizeHandle } from "@lesomnus/nox";
 import { AwayNotice } from "./canvas/away-notice";
 import { AskBox } from "./agent/ask-box";
 import { HolderBanner } from "./agent/banner";
+import { LostBanner } from "./agent/lost";
 import { ChangeCard } from "./agent/change-card";
 import { Canvas } from "./canvas/canvas";
 import { ContextMenu } from "./canvas/context-menu";
@@ -141,6 +142,7 @@ export function Studio() {
             <ProblemNotice />
             <ErrorNotice />
             <HolderBanner />
+            <LostBanner />
             <LostNotice />
             <ChangeCard />
             <AskBox />

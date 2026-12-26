@@ -59,9 +59,9 @@ Open it with the Assistant button or Ctrl/Cmd+J, and ask for a change in your ow
 3. **New code** — Code that the agent wrote runs only after you choose **Run code**. The question is in the chat, and the canvas has a button that leads there. Until then the canvas shows the version without it. A change of layout or text by itself shows at once.
 4. **Result** — Nothing is written to the file until you choose **Save**. **Discard** leaves it as it was. Until then you can go on by hand. Your edits go into the draft, Ctrl/Cmd+Z takes them back one by one, and Save and Discard are about all of it. Both are above the request and on the canvas. Another message goes on with the same draft. **Compare** shows the code or pictures of the screen, before and after, at the width of the window, and a change of the layout selects its elements. After saving, **Undo this change** takes back everything the request did.
 
-**On the canvas** — With something selected, press Ctrl/Cmd+K, choose **Ask assistant…** in the menu, or click the sparkles next to its size. A box opens beside the selection with ideas for it. It shows what the agent does, a light runs over the layers it works on, and the finished draft has **Accept** and **Discard** there. Accept saves the draft to the file. Write in the box again to refine it. It is the same conversation as in the panel, so you can go on in either. `↑` in an empty field brings back earlier requests, `/` lists short actions, and Esc puts the box away while the agent goes on.
+**On the canvas** — With something selected, press Ctrl/Cmd+K, choose **Ask assistant…** in the menu, or click the sparkles next to its size. A box opens beside the selection with ideas for it. It shows what the agent does, a light runs over the layers it works on, and the finished draft has **Accept** and **Discard** there. Accept saves the draft to the file. Write in the box again to refine it. The box opens where it covers nothing that is selected. It is the same conversation as in the panel, so you can go on in either. `↑` in an empty field brings back earlier requests, `/` lists short actions, and Esc puts the box away while the agent goes on.
 
-**One change at a time** — A changed, added or removed layer has a mark above its corner. Click it for the code before and after. In a finished draft, **Take back** removes only this change, and undo brings it back. Saving is always about the whole draft: take back what you do not want, then save. A layer that only moved has no Take back.
+**One change at a time** — A changed, added or removed layer has a mark above its corner. Click it for the code before and after. In a finished draft, **Take back** removes only this change, and undo brings it back. Saving is always about the whole draft: take back what you do not want, then save. A layer that only moved goes back to its place.
 
 More to give the agent:
 
@@ -69,7 +69,11 @@ More to give the agent:
 - **Layers and files** — Type `@` and a part of the name. A file is for reading until you turn on **May change** next to it, which adds it to the files that the agent may change. The request then lists all of them, and one review covers them.
 - **Its own eyes** — The agent can take a picture of the screen, of one element, or of the screen at another width. You see the same picture in the chat.
 
-If you or another editor save the file while the agent works, its draft no longer fits and is discarded. **Try again on the new version** sends the same request once more. The pencil below your last message lets you change it, and what the message did is taken back. Earlier conversations are behind the button at the top of the panel. The number of tokens stands below an answer, with the cost if the provider tells it.
+**A draft belongs to its files.** On another screen, the box and the panel name the file of the draft and have a button that goes there. What you ask on that screen is a request of its own, in a conversation of its own. If the agent is busy it waits, and it stays about what was selected when you wrote it. Go back to the first screen and its draft and conversation are there.
+
+**When the file is saved outside** — A finished draft moves on to the new version, with your edits by hand, as long as nobody changed the same layers. If somebody did, the canvas says so. **Apply what still fits** opens the draft again with everything whose place is still the same, **Show changes** and **Copy changes** give you all of it as code, and **Try again on the new version** sends the same request once more. If the agent was still at work, its draft is stopped in the same way. A finished draft also survives a restart of Studio.
+
+The pencil below your last message lets you change it, and what the message did is taken back. Earlier conversations are behind the button at the top of the panel. The number of tokens stands below an answer, with the cost if the provider tells it.
 
 ### Set it up
 

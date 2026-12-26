@@ -15,7 +15,7 @@ Version `nox-studio.v1`. The server is the only writer of the product's TSX file
 }
 ```
 
-`--port 0` picks a free port. `--allow-origin` and `--allow-host` extend the allowlists. `--own <dir>`, which can be repeated, names a directory with sources of Studio itself; `document.open` refuses its files. `--state-dir` moves the directory for the write journal, for prepared files and for the undo history. `--execution-policy` is `ask` (default), `trusted-session` or `never`; see [Running code](#running-code). `--catalog <file>` replaces the catalog of components. It can also say in `format` how the project formats its files: `default` and, by path, `files` have the settings of Prettier under their own names, such as `printWidth` and `singleQuote`. `--exit-with-stdin` stops the server when its parent goes away. `NOX_STUDIO_TOKEN` and `NOX_STUDIO_AGENT_TOKEN` fix the run tokens; without them every run creates new ones.
+`--port 0` picks a free port. `--allow-origin` and `--allow-host` extend the allowlists. `--own <dir>`, which can be repeated, names a directory with sources of Studio itself; `document.open` refuses its files. `--state-dir` moves the directory for the write journal, for prepared files, for the undo history and for the drafts that wait for a person. `--execution-policy` is `ask` (default), `trusted-session` or `never`; see [Running code](#running-code). `--catalog <file>` replaces the catalog of components. It can also say in `format` how the project formats its files: `default` and, by path, `files` have the settings of Prettier under their own names, such as `printWidth` and `singleQuote`. `--exit-with-stdin` stops the server when its parent goes away. `NOX_STUDIO_TOKEN` and `NOX_STUDIO_AGENT_TOKEN` fix the run tokens; without them every run creates new ones.
 
 ## Transport
 
@@ -120,6 +120,9 @@ Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `d
 | `task.amend.redo`        | `task`                                                                                             | `task`                                                                                                                     |
 | `task.commit`            | `task`, `step`, `shown`?                                                                           | `task`, `entry` (history entry ID, or null if nothing changed), `documents` with their revisions                           |
 | `task.rollback`          | `task`                                                                                             | `task`                                                                                                                     |
+| `task.restore`           | `task`                                                                                             | `task`, `applied`, `left`: how many changes of the lost draft fit and how many do not                                      |
+| `task.adopt`             | `task`                                                                                             | `task`. By a person, for a draft whose approver is gone                                                                    |
+| `task.continue`          | `task`, `actor`                                                                                    | `task`. By the approver, for a submitted draft whose AI session is gone                                                    |
 | `task.expand`            | `task`, `targets`?, `operations`?, `code`?, `imports`?, `reason`                                   | `task` with the open `expansion`                                                                                           |
 | `task.resolve`           | `task`, `expansion`, `approve`, `leases`?                                                          | `task`                                                                                                                     |
 | `task.attach`            | `task`, `leases`                                                                                   | `task`                                                                                                                     |
@@ -245,21 +248,28 @@ A target without `components`, `functions` and `jsx` is the whole file, and a ta
 
 **States.**
 
-| From                                | Request or cause                                                   | To            |
-| ----------------------------------- | ------------------------------------------------------------------ | ------------- |
-| —                                   | `task.begin`                                                       | `editing`     |
-| `editing`, `previewed`, `submitted` | `task.apply`, `task.batch` that change a draft                     | `editing`     |
-| `submitted`                         | `task.amend` and its undo and redo by the approver                 | `submitted`   |
-| `editing`                           | `task.preview` by the actor                                        | `previewed`   |
-| `editing`, `previewed`              | `task.submit` by the actor with the current `step`                 | `submitted`   |
-| `previewed`                         | `task.commit` by the actor with the current `step`                 | `committed`   |
-| `submitted`                         | `task.commit` by the approver or the actor with the current `step` | `committed`   |
-| Any of the three                    | `task.rollback` by the actor or the approver                       | `rolled_back` |
-| Any of the three                    | A lease ends or a file changes outside                             | `cancelled`   |
+| From                                | Request or cause                                                    | To            |
+| ----------------------------------- | ------------------------------------------------------------------- | ------------- |
+| —                                   | `task.begin`                                                        | `editing`     |
+| `editing`, `previewed`, `submitted` | `task.apply`, `task.batch` that change a draft                      | `editing`     |
+| `submitted`                         | `task.amend` and its undo and redo by the approver                  | `submitted`   |
+| `editing`                           | `task.preview` by the actor                                         | `previewed`   |
+| `editing`, `previewed`              | `task.submit` by the actor with the current `step`                  | `submitted`   |
+| `previewed`                         | `task.commit` by the actor with the current `step`                  | `committed`   |
+| `submitted`                         | `task.commit` by the approver or the actor with the current `step`  | `committed`   |
+| Any of the three                    | `task.rollback` by the actor or the approver                        | `rolled_back` |
+| Any of the three                    | A lease ends or a file changes outside, unless the draft is rebased | `cancelled`   |
+| `cancelled` with `lost` files       | `task.restore` by the approver                                      | `submitted`   |
 
 The last three states are final; later requests fail with `task_closed`, whose `details` have the `state` and `reason`. The reason of a cancelled task is the lease reason: `external_change`, `deleted`, `expired`, `released`, `reclaimed`, `disconnected` or `session_closed`.
 
 **Review.** With `review: true` only the approver commits. The AI session ends its work with `task.submit`, and its `note` tells the approver what it did. A submitted task waits: its leases do not expire, and they stay with it if the AI session ends. If the approver's session ends there is nobody to wait for, and the task is cancelled. The approver commits, rolls back, or reclaims the files; the AI session can also go on editing, which takes the task back and restarts the time of its leases. Submitting withdraws an open `expansion`. A task without `review` can be submitted as well.
+
+**The file is saved outside.** A submitted draft is rebased: the changes of the agent, every step by hand and the version that may run are put on top of the new content, as `history.undo` does it. The task stays `submitted`, `rebased` and `step` count on, the leases get new tokens, and `task.draft` has the new drafts. That works if the save touched none of the parts of the draft. An empty file counts as one that is being written until the grace period for missing files is over.
+
+Otherwise, and always while the AI session is still at work, the task is `cancelled`. What was in the drafts stays: `lost` lists the documents, and `task.read` returns `baseSource` and `source` of each. `task.restore` opens the same task again as `submitted`, with every change that fits the present content; it fails with `edit_rejected` and `details.reason` `nothing_fits` if there is none. `task.rollback` of a cancelled task forgets its lost drafts. The server keeps those of the last 20 such tasks.
+
+**Restarts.** Submitted tasks and lost drafts are in `drafts.json` in the state directory. The next run opens them under the same IDs. If a file has another content by then, that counts as a save outside. Every session is gone after a restart. A window that gives the key of its earlier session as `resume` in `session.open` is the approver of its drafts again. Another person can take one over by `task.adopt` once its approver is gone. The approver names the AI session that goes on with a draft by `task.continue`; the permissions stay the same. A `drafts.json` that cannot be read is renamed to `drafts.unreadable.json`.
 
 **Edits by hand.** While a task is `submitted`, its approver can go on with the draft by `task.amend`. The scope of the task limits the AI session and not the person. The edits name the current revision of the draft, the task stays `submitted`, and its `step` counts on, so a commit has to name the new one. A commit keeps these edits and a rollback discards them with the rest. Each request is a step that `task.amend.undo` takes back and `task.amend.redo` repeats; `byHand` of the task lists the summaries of both, as `done` and `undone`. Requests with the same `gesture` are positions of one drag: each replaces the one before and names the revision from before the drag, and `task.amend.undo` with that `gesture` cancels it. While the code of the draft may not run, the screen shows another version, so the requests fail with `execution_pending` or `execution_denied`; while the AI session works, with `document_busy`. Once it goes on with the draft, the steps are a part of it and `byHand` is empty.
 

@@ -94,6 +94,12 @@ impl Sessions {
         })
     }
 
+    /// Leaves out the IDs up to this one, which belong to sessions of an earlier run.
+    pub fn skip_to(&mut self, id: &str) {
+        let number = id.strip_prefix("s-").and_then(|n| n.parse().ok());
+        self.skip(number.unwrap_or(0));
+    }
+
     /// The label, or one like it that no open session has. Windows count on; the name of an agent
     /// can end with a number of its own.
     fn distinct(&self, kind: SessionKind, label: String) -> String {

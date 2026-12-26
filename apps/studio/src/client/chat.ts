@@ -120,6 +120,8 @@ export type ChatInfo = {
   running: boolean;
   /** The AI session of the chat, if it has one now. */
   session: string | null;
+  /** The last task it worked on. */
+  task: string | null;
 };
 
 export type ChatPart =
@@ -299,6 +301,8 @@ type Started = {
   session: string;
   /** The open task the turn goes on with. */
   task: string | null;
+  /** The open task that it goes on with once this page gave it to the session. */
+  waits: string | null;
 };
 export type ChatState = {
   turns: ChatTurn[];
@@ -426,12 +430,20 @@ export class Chat {
 async function handOver(
   client: StudioClient,
   options: AgentOptions,
-  { chat, session, task }: Started,
+  { chat, session, task, waits }: Started,
   prompt: string,
   scope: Permissions,
 ) {
   if (task) return;
   try {
+    if (waits) {
+      // The draft is older than the session of the agent, which it gets now.
+      const { seq } = await client.call("task.continue", {
+        task: waits,
+        actor: session,
+      });
+      return await client.reached(seq);
+    }
     await delegateTask(client, { summary: prompt, actor: session, scope });
   } catch (e) {
     // For example, somebody else edits the file.

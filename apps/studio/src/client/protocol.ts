@@ -176,6 +176,10 @@ export type Task = Permissions & {
   decisions: Record<string, boolean>;
   /** What the approver changed in the submitted draft, as summaries of steps to undo and redo. */
   byHand: ByHand;
+  /** How often the draft was put on top of what something else saved. */
+  rebased: number;
+  /** The files whose drafts were discarded with the task. `task.read` has them, and `task.restore`. */
+  lost: { document: string; path: string }[];
 };
 export type ByHand = { done: string[]; undone: string[] };
 export type Draft = {
@@ -328,6 +332,7 @@ export type Events = {
     execution: Execution;
     changes: DocumentChange[];
     byHand: ByHand;
+    rebased: number;
     drafts: Draft[];
   };
   "selection.changed": { session: string; selection: Selection | null };
@@ -379,7 +384,7 @@ export type Operations = {
       kind: SessionKind;
       label: string;
       idleMs?: number;
-      /** The key from before a restart, to go on with the same history. */
+      /** The key from before a restart, to go on with the same history and drafts. */
       resume?: string;
     };
     result: { session: Session; key: string; sessionTtlMs: number };
@@ -529,6 +534,18 @@ export type Operations = {
     result: { task: Task; entry: string | null; documents: Revisions };
   };
   "task.rollback": { params: { task: string }; result: { task: Task } };
+  /** Answers from now on for a draft whose approver is gone. */
+  "task.adopt": { params: { task: string }; result: { task: Task } };
+  /** Lets this AI session go on with a submitted draft whose own one is gone. */
+  "task.continue": {
+    params: { task: string; actor: string };
+    result: { task: Task };
+  };
+  /** Opens a cancelled task again with what still fits. Counts pieces of its diff. */
+  "task.restore": {
+    params: { task: string };
+    result: { task: Task; applied: number; left: number };
+  };
   "task.expand": {
     params: {
       task: string;

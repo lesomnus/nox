@@ -83,6 +83,12 @@ pub enum Request {
     TaskResolve(TaskResolve),
     #[serde(rename = "task.attach")]
     TaskAttach(TaskAttach),
+    #[serde(rename = "task.adopt")]
+    TaskAdopt(TaskAdopt),
+    #[serde(rename = "task.continue")]
+    TaskContinue(TaskContinue),
+    #[serde(rename = "task.restore")]
+    TaskRestore(TaskRestore),
     #[serde(rename = "preview.report")]
     PreviewReport(PreviewReport),
     #[serde(rename = "selection.publish")]
@@ -145,7 +151,7 @@ pub struct SessionOpen {
     #[serde(default)]
     pub idle_ms: Option<u64>,
     /// The key of a session of this client that ended, or that an earlier run of the server had.
-    /// The new session can undo what that one did.
+    /// The new session can undo what that one did, and goes on with its drafts.
     #[serde(default)]
     pub resume: Option<String>,
 }
@@ -594,6 +600,28 @@ pub struct TaskResolve {
 pub struct TaskAttach {
     pub task: String,
     pub leases: Vec<LeaseGrant>,
+}
+
+/// Takes over a draft whose approver is gone.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskAdopt {
+    pub task: String,
+}
+
+/// Lets another AI session go on with a submitted draft whose own one is gone.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskContinue {
+    pub task: String,
+    pub actor: String,
+}
+
+/// Brings back what still fits of a cancelled task, as a draft for the file as it is now.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskRestore {
+    pub task: String,
 }
 
 #[derive(Debug, Deserialize)]

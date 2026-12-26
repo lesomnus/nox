@@ -24,7 +24,7 @@ function Places({ chat }: { chat: Chat }) {
       ? []
       : places
         ? idsNow(places.nodes, places.revision)
-        : asked
+        : asked?.path === file
           ? idsNow(asked.ids, asked.revision)
           : [];
   return ids.flatMap((id) =>

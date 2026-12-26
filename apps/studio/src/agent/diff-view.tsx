@@ -42,7 +42,12 @@ export function DiffTable({
   before,
   after,
   style,
-}: FileText & { style: Style }) {
+  first = { before: 1, after: 1 },
+}: FileText & {
+  style: Style;
+  /** The lines of the file where these pieces of it begin. */
+  first?: { before: number; after: number };
+}) {
   const { hunks, tokensOf } = useMemo(() => {
     // Colored as whole files, because a line alone does not tell what it is.
     const old = highlightLines(before);
@@ -58,10 +63,15 @@ export function DiffTable({
         line.after ? now[line.after - 1] : old[line.before! - 1],
     };
   }, [before, after]);
+  const numberOf = (line: DiffLine, side: "before" | "after") =>
+    line[side] && line[side] + first[side] - 1;
   const row = (line: DiffLine | undefined, side?: "before" | "after") => (
     <>
       <span aria-hidden="true">
-        {line && (side ? line[side] : (line.after ?? line.before))}
+        {line &&
+          (side
+            ? numberOf(line, side)
+            : (numberOf(line, "after") ?? numberOf(line, "before")))}
       </span>
       <b>{line ? signs[line.kind] : ""}</b>
       {line ? <Code tokens={tokensOf(line)} /> : <code />}

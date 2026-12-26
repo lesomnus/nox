@@ -1,0 +1,184 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import type { Page } from "@playwright/test";
+import { expect, test, type Studio } from "./studio";
+
+const screen = (name: string, text: string) =>
+  `import { Stack, Text } from "@lesomnus/nox";
+
+export default function ${name}() {
+  return (
+    <Stack gap={16} padding={24} width={400}>
+      <Stack direction="row" gap={12}>
+        <Text>${text}</Text>
+      </Stack>
+      <Text>One line too many</Text>
+    </Stack>
+  );
+}
+`;
+const source = screen("ProfileCard", "Lin Park");
+const second = screen("Second", "Other screen");
+test.use({
+  source,
+  agent: "scripted",
+  files: { "second.tsx": second },
+});
+
+const parts = (page: Page) => {
+  const box = page.getByRole("region", { name: "Ask the assistant" });
+  return {
+    box,
+    field: page.getByRole("textbox", { name: "Ask about the selection" }),
+    in: (name: string) => box.getByRole("button", { name, exact: true }),
+    away: box.getByRole("group", { name: "On another screen" }),
+    dock: page.getByRole("region", { name: "Ready for you to review" }),
+  };
+};
+const fileOf = (studio: Studio, name: string) =>
+  resolve(dirname(studio.file), name);
+async function open(page: Page, studio: Studio, name: string, text: string) {
+  await page.keyboard.press("Control+o");
+  const find = page.getByRole("combobox", { name: "Find a file" });
+  await find.fill(fileOf(studio, name).slice(resolve(".").length + 1));
+  await find.press("Enter");
+  await expect(studio.screen().getByText(text)).toBeVisible();
+}
+async function ask(page: Page, text: string) {
+  const { field } = parts(page);
+  await field.fill(text);
+  await field.press("Enter");
+}
+
+test("a draft stays with its screen, and another screen gets a request of its own", async ({
+  studio,
+  page,
+}) => {
+  const { box, in: button, away, dock } = parts(page);
+  await studio.selectLayer(0);
+  await page.keyboard.press("Control+k");
+  await ask(page, "Polish this card");
+  await expect(button("Accept")).toBeVisible({ timeout: 20_000 });
+
+  await open(page, studio, "second.tsx", "Other screen");
+  await studio.selectLayer(2);
+  await expect(away).toContainText("Draft in profile.tsx");
+  await expect(box).not.toContainText("This is calmer now");
+  await expect(box.getByText("Click a mark")).toHaveCount(0);
+  await expect(page.locator(".mark-open")).toHaveCount(0);
+  await page.keyboard.press("Control+j");
+  await expect(dock).toContainText("Draft in profile.tsx");
+  await expect(
+    dock.getByRole("button", { name: "Go to profile" }),
+  ).toBeVisible();
+
+  // It is about what is on the screen now.
+  await ask(page, "Make the gap larger");
+  await expect(box).toContainText("The gap is 24px now", { timeout: 20_000 });
+  await expect(away).toHaveCount(0);
+  await expect(studio.node(0)).toHaveCSS("row-gap", "24px");
+  await expect(dock).toHaveCount(2);
+  await button("Accept").click();
+  await expect
+    .poll(() => readFileSync(fileOf(studio, "second.tsx"), "utf8"))
+    .toBe(second.replace("{16}", "{24}"));
+  expect(studio.read()).toBe(source);
+
+  // The first draft waits where it belongs, together with its conversation.
+  await dock.getByRole("button", { name: "Go to profile" }).click();
+  await expect(studio.screen().getByText("Lin Park")).toBeVisible();
+  await expect(page.locator(".mark-open").first()).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await expect(box).toContainText("This is calmer now");
+  await ask(page, "Make the gap larger");
+  await expect(box).toContainText("The gap is 28px now", { timeout: 20_000 });
+  await button("Accept").click();
+  await expect.poll(studio.read).toContain("gap={28}");
+});
+
+test("a draft can be accepted from another screen, with its file named", async ({
+  studio,
+  page,
+}) => {
+  const { in: button, away } = parts(page);
+  await studio.selectLayer(0);
+  await page.keyboard.press("Control+k");
+  await ask(page, "Polish this card");
+  await expect(button("Accept")).toBeVisible({ timeout: 20_000 });
+  await open(page, studio, "second.tsx", "Other screen");
+  const accept = away.getByRole("button", { name: "Accept" });
+  await expect(accept).toHaveAttribute(
+    "title",
+    "Save this draft to profile.tsx",
+  );
+  await accept.click();
+  await expect.poll(studio.read).toContain("gap={20}");
+  await expect(away).toHaveCount(0);
+  expect(readFileSync(fileOf(studio, "second.tsx"), "utf8")).toBe(second);
+});
+
+test.describe("while the agent works", () => {
+  test.beforeEach(() => {
+    process.env.NOX_STUDIO_SCRIPTED_PACE = "2500";
+  });
+  test.afterEach(() => {
+    delete process.env.NOX_STUDIO_SCRIPTED_PACE;
+  });
+  test("a request that waits stays with the screen it was written on", async ({
+    studio,
+    page,
+  }) => {
+    const { box, in: button, away } = parts(page);
+    await studio.selectLayer(0);
+    await page.keyboard.press("Control+k");
+    await ask(page, "Polish this card");
+    await ask(page, "Make the gap larger");
+    const waiting = box.getByRole("list", { name: "Waiting requests" });
+    await expect(waiting).toContainText("Make the gap larger");
+    await open(page, studio, "second.tsx", "Other screen");
+    await studio.selectLayer(2);
+    await expect(waiting).toHaveCount(0, { timeout: 40_000 });
+    await expect(away).toContainText("Draft in profile.tsx", {
+      timeout: 40_000,
+    });
+    await away.getByRole("button", { name: "Go to profile" }).click();
+    await expect(box).toContainText("The gap is 28px now", { timeout: 40_000 });
+    await button("Accept").click();
+    await expect.poll(studio.read).toContain("gap={28}");
+    expect(readFileSync(fileOf(studio, "second.tsx"), "utf8")).toBe(second);
+  });
+  test("a request for another screen waits for its turn", async ({
+    studio,
+    page,
+  }) => {
+    const { box, in: button, away } = parts(page);
+    await studio.selectLayer(0);
+    await page.keyboard.press("Control+k");
+    await ask(page, "Polish this card");
+    await expect(box).toHaveAttribute("data-phase", "working");
+    await open(page, studio, "second.tsx", "Other screen");
+    await studio.selectLayer(0);
+    await expect(away).toContainText("The agent works on profile.tsx");
+    await ask(page, "Make the gap larger");
+    await expect(
+      box.getByRole("list", { name: "Waiting requests" }),
+    ).toContainText("Make the gap larger");
+    // Whoever leaves meanwhile does not change what it is about.
+    await away.getByRole("button", { name: "Go to profile" }).click();
+    await expect(studio.screen().getByText("Lin Park")).toBeVisible();
+    await expect(
+      box.getByRole("list", { name: "Waiting requests" }),
+    ).toContainText("second.tsx");
+    await expect(button("Accept")).toBeVisible({ timeout: 40_000 });
+    await expect(box).toContainText("This is calmer now");
+
+    await open(page, studio, "second.tsx", "Other screen");
+    await expect(button("Accept")).toBeVisible({ timeout: 40_000 });
+    await expect(studio.node(0)).toHaveCSS("row-gap", "24px");
+    await button("Accept").click();
+    await expect
+      .poll(() => readFileSync(fileOf(studio, "second.tsx"), "utf8"))
+      .toBe(second.replace("{16}", "{24}"));
+    expect(studio.read()).toBe(source);
+  });
+});

@@ -36,6 +36,7 @@ import {
   stopEditing,
   unqueue,
   useAssistant,
+  workElsewhere,
 } from "./state";
 import { useServer } from "./task-card";
 
@@ -48,6 +49,7 @@ export function Composer({
   turn,
   disabled,
   label,
+  away,
 }: {
   running?: boolean;
   /** The next message continues an open task, which keeps its scope. */
@@ -60,7 +62,10 @@ export function Composer({
   /** Why nothing can be sent. */
   disabled?: string;
   label: string;
+  /** The other files that the agent is busy with, so that a message begins a new request. */
+  away?: string;
 }) {
+  const file = useStudio((s) => nameOf(s.model.file));
   const draft = useAssistant((s) => s.draft);
   const sending = useAssistant((s) => s.sending);
   const problem = useAssistant((s) => s.problem);
@@ -72,7 +77,7 @@ export function Composer({
   const [refused, setRefused] = useState<string>();
   const [over, setOver] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
-  const file = useRef<HTMLInputElement>(null);
+  const upload = useRef<HTMLInputElement>(null);
   const id = useId();
 
   const recall = useRecall(draft, setDraft);
@@ -147,7 +152,15 @@ export function Composer({
             </Button>
           </p>
         )}
-        <Context fixed={goesOn || running} />
+        {away && (
+          <p className="composer-editing">
+            <span>
+              {running ? "The agent works on" : "There is a draft in"} {away}.
+              This is a new request for {file}.
+            </span>
+          </p>
+        )}
+        <Context fixed={!away && (goesOn || running)} />
         {pictures.length > 0 && (
           <ul className="composer-pictures" aria-label="Attached pictures">
             {pictures.map(({ url }, index) => (
@@ -179,7 +192,7 @@ export function Composer({
           }
           rows={2}
           placeholder={
-            running
+            running && !away
               ? "Say what comes next…"
               : goesOn
                 ? "Ask for more changes…"
@@ -209,7 +222,7 @@ export function Composer({
           }}
         />
         <footer>
-          {running ? (
+          {running && !away ? (
             <small>
               {turn && <Elapsed turn={turn} />} · Your next message waits its
               turn. Stopping discards the changes.
@@ -220,7 +233,7 @@ export function Composer({
             <Scope />
           )}
           <input
-            ref={file}
+            ref={upload}
             type="file"
             accept="image/*"
             multiple
@@ -236,7 +249,7 @@ export function Composer({
             className="icon-button"
             aria-label="Attach a picture"
             title="Attach a picture. You can also paste or drop one."
-            onClick={() => file.current?.click()}
+            onClick={() => upload.current?.click()}
           >
             <Glyph name="Image" size={14} />
           </Button>
@@ -279,11 +292,14 @@ export function ChatComposer({ chat }: { chat: Chat }) {
   useServer();
   const task = openTask(getSession().client, state);
   const running = state.running;
+  useStudio((s) => s.model.file);
+  const away = workElsewhere(chat);
   return (
     <Composer
       label="Continue the conversation"
       running={running}
-      goesOn={!running && task?.state === "submitted"}
+      goesOn={!running && !away && task?.state === "submitted"}
+      away={away?.paths.map(nameOf).join(", ")}
       byHand={task?.byHand.done.length}
       onStop={() => cancelChat(chat)}
       turn={running ? state.turns.at(-1) : undefined}
@@ -294,13 +310,16 @@ export function ChatComposer({ chat }: { chat: Chat }) {
 /** Messages that were written while the agent worked. */
 function Queue() {
   const queue = useAssistant((s) => s.queue);
+  const file = useStudio((s) => s.model.file);
   if (!queue.length) return null;
   return (
     <ul className="queue" aria-label="Waiting messages">
-      {queue.map(({ id, prompt }) => (
+      {queue.map(({ id, prompt, on }) => (
         <li key={id}>
           <span title={prompt}>{prompt}</span>
-          <small>Next</small>
+          <small>
+            {on.path === file ? "Next" : `Next · ${nameOf(on.path)}`}
+          </small>
           <button
             type="button"
             data-nox-focus-ring=""

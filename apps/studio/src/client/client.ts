@@ -217,6 +217,7 @@ export class StudioClient {
       kind,
       label,
       ...(idleMs && { idleMs }),
+      // To go on with the history and the drafts, also after a restart.
       ...(this.last && { resume: this.last }),
     });
     this.last = undefined;

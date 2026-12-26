@@ -29,9 +29,10 @@ import {
   travel,
   useStudio,
 } from "../state/store";
-import { retryTask, useAssistant } from "./state";
+import { goTo, pathsOf, retryTask, useAssistant } from "./state";
 import { DiffDialog } from "./diff-view";
 import { Changes, useTexts } from "./changes";
+import { isLost, LostActions } from "./lost";
 import { endOf, kindsOf, placesOf } from "./words";
 
 export const useServer = () => useServerState(getSession().client);
@@ -141,7 +142,7 @@ export function TaskCard({
   );
 }
 
-const textsOf = async (task: TaskWithDrafts) =>
+export const textsOf = async (task: TaskWithDrafts) =>
   (await readTask(getSession().client, task.id)).files.map(
     ({ path, baseSource, source }) => ({
       path,
@@ -168,15 +169,21 @@ function useShowChanges(task: TaskWithDrafts) {
 function Ended({ task }: { task: TaskWithDrafts }) {
   const available = useAssistant((s) => !!s.status?.available || !!s.external);
   const again = task.reason === "external_change" && isMine(task) && available;
+  const lost = isLost(task) && isMine(task);
   return (
-    <div className="card-line" data-tone={again ? "ask" : undefined}>
+    <div className="card-line" data-tone={again || lost ? "ask" : undefined}>
       <span>{endOf(task)}</span>
+      {lost && <LostActions task={task} />}
       {again && (
         <Button
           type="button"
           variant="outline"
           className="travel"
-          title="Send the same request again, about the file as it is now"
+          title={
+            yoursOf(task)
+              ? `Sends the same request again. The ${yoursOf(task)} are not part of it.`
+              : "Send the same request again, about the file as it is now"
+          }
           onClick={() => retryTask(task)}
         >
           <Glyph name="repeat" size={14} />
@@ -212,6 +219,8 @@ export const needsRun = ({ execution }: TaskWithDrafts) =>
 function Decision({ task }: { task: TaskWithDrafts }) {
   if (task.expansion) return <ScopeRequest task={task} />;
   const review = task.state === "submitted";
+  const file = useStudio((s) => s.model.file);
+  const paths = pathsOf(task);
   return (
     <>
       <RunCard task={task} />
@@ -223,23 +232,37 @@ function Decision({ task }: { task: TaskWithDrafts }) {
               {countOf(task)}
             </strong>
             <small>
-              Not saved to the file yet.{" "}
+              {task.rebased > 0
+                ? "Moved to the version that was saved outside Studio. "
+                : "Not saved to the file yet. "}
               {yoursOf(task)
                 ? `Includes ${yoursOf(task)}.`
-                : !needsRun(task) && "You can change it by hand, too."}
+                : !needsRun(task) &&
+                  paths.includes(file) &&
+                  "You can change it by hand, too."}
             </small>
           </div>
+          {!paths.includes(file) && paths[0] && (
+            <Button type="button" onClick={() => goTo(paths[0])}>
+              Go to {screenOf(paths[0])}
+            </Button>
+          )}
           <Decide task={task} />
         </section>
       )}
     </>
   );
 }
+/** How a screen is called where only its name matters. */
+export const screenOf = (path: string) => nameOf(path).replace(/\.[jt]sx$/, "");
+/** So many files have their names in a line. */
+const NAMED = 3;
 /** How much a task changed, in a few words. */
 export function countOf({ changes }: TaskWithDrafts) {
   const files = [...new Set(changes.map((c) => nameOf(c.file)))];
-  const where = files.length === 1 ? files[0] : `${files.length} files`;
-  return `Draft in ${where}`;
+  const more = files.length - NAMED;
+  const names = files.slice(0, NAMED).join(", ");
+  return `Draft in ${names}${more > 0 ? ` and ${more} more` : ""}`;
 }
 
 /** Saves or discards a finished draft. */

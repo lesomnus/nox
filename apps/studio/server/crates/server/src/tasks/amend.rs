@@ -3,6 +3,7 @@
 //! They become part of the draft, so a commit keeps them and a rollback takes them back with the
 //! rest. Until the AI session goes on with the draft, each is a step of its own to undo.
 
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::{BATCH_LIMIT, Draft, Execution, Permissions, State, Task, asks, invalid};
@@ -16,11 +17,11 @@ use crate::studio::{Actor, Core};
 const STEP_LIMIT: usize = 100;
 
 /// A version of a draft.
-#[derive(Clone)]
-struct Version {
-    revision: String,
-    source: String,
-    changes: Option<ChangeSummary>,
+#[derive(Clone, Serialize, Deserialize)]
+pub(super) struct Version {
+    pub revision: String,
+    pub source: String,
+    pub changes: Option<ChangeSummary>,
 }
 
 impl Version {
@@ -34,22 +35,23 @@ impl Version {
 }
 
 /// One edit by hand.
-struct Step {
+#[derive(Serialize, Deserialize)]
+pub(super) struct Step {
     summary: String,
-    document: String,
+    pub document: String,
     /// Further positions of the same drag replace this step.
     gesture: Option<String>,
     /// The draft without this step, or with it if the step is undone.
-    other: Version,
+    pub other: Version,
     commands: Vec<Value>,
     /// What could be redone before this step, in case its drag is cancelled.
     undone: Vec<Step>,
 }
 
-#[derive(Default)]
+#[derive(Default, Serialize, Deserialize)]
 pub(super) struct Amendments {
-    done: Vec<Step>,
-    undone: Vec<Step>,
+    pub done: Vec<Step>,
+    pub undone: Vec<Step>,
 }
 
 impl Amendments {
@@ -67,6 +69,12 @@ impl Amendments {
         self.undone.clear();
         let done = std::mem::take(&mut self.done);
         done.into_iter().flat_map(|s| s.commands).collect()
+    }
+
+    /// The bytes of the versions it holds.
+    pub(super) fn bytes(&self) -> usize {
+        let steps = self.done.iter().chain(&self.undone);
+        steps.map(|s| s.other.source.len()).sum()
     }
 
     fn drags(&self, gesture: Option<&String>) -> bool {
