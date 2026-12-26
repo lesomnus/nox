@@ -3,7 +3,13 @@ import { Glyph } from "../icons";
 import { keepEdges, runsOf } from "../state/runs";
 import { attributeLine } from "../state/source";
 import { useStudio } from "../state/store";
-import { leaveField, Row, useDraft, type FieldProps } from "./fields";
+import {
+  leaveField,
+  Row,
+  useDraft,
+  useLeaving,
+  type FieldProps,
+} from "./fields";
 
 /** Text in an area that grows, since it can be longer than a line. Enter saves it. */
 function TextArea({
@@ -19,6 +25,7 @@ function TextArea({
   const finish = () => {
     if (draft !== undefined) void save(run ? keepEdges(value, draft) : draft);
   };
+  useLeaving(finish);
   return (
     <textarea
       aria-label={label}

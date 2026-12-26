@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 import { expect, test, type Studio } from "./studio";
 
+// The browser logs what it blocks.
+test.use({ logs: /403|ERR_FAILED|blocked by CORS|^Framing|^Unsafe attempt/ });
 /** Fails if this page was loaded again since the call. */
 async function stays(page: Page) {
   await page.evaluate(() => Object.assign(window, { stayed: true }));

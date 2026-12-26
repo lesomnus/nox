@@ -11,6 +11,7 @@ import {
   isLocked,
   onSelection,
   duplicateLayers,
+  notify,
   openInsert,
   redo,
   removeLayers,
@@ -30,7 +31,12 @@ import {
   wrapSelection,
 } from "../state/actions";
 import { copySelection, cutSelection, paste } from "../state/clipboard";
-import { meantForText } from "../state/guard";
+import {
+  fieldTaken,
+  forgetField,
+  meantForText,
+  watchFields,
+} from "../state/guard";
 import { siblingsOf } from "../state/tree";
 
 export { mod };
@@ -266,13 +272,27 @@ export function handleShortcut(e: KeyboardEvent) {
 
 /** Catches keys that were meant for a text editor before anything else hears them. */
 export function catchLateKeys() {
+  const passes = new Set(["Tab", "Shift", "Control", "Meta", "Alt"]);
   const key = (e: KeyboardEvent) => {
-    if (isTextField(e.target) || !meantForText(e)) return;
+    if (isTextField(e.target)) return;
+    const taken = !passes.has(e.key) && !reservedKey(e) && fieldTaken();
+    // The field has the keyboard again, and this key goes there.
+    if (isTextField(document.activeElement)) return;
+    if (!taken && !meantForText(e)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
+    if (!taken) return;
+    if (e.key === "Escape") return forgetField();
+    notify(
+      "The field you typed in is gone. Click where you want to go on, or press Esc.",
+    );
   };
+  const forget = watchFields();
   document.addEventListener("keydown", key, true);
-  return () => document.removeEventListener("keydown", key, true);
+  return () => {
+    forget();
+    document.removeEventListener("keydown", key, true);
+  };
 }
 
 /** Whether a clipboard shortcut is about layers rather than about text somewhere on the page. */

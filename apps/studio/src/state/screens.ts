@@ -7,6 +7,7 @@ import { cancelGesture } from "../canvas/gesture";
 import { leavePreview } from "../canvas/preview";
 import { EditSession } from "../client";
 import { screenNow } from "../client/fresh";
+import { rememberScreen } from "../client/browser";
 import { hot } from "../client/hot";
 import {
   fetchVersion,
@@ -24,6 +25,7 @@ import {
   replaceScreen,
   saveText,
   settleInput,
+  takeOffered,
   typedIn,
 } from "./store";
 
@@ -36,6 +38,8 @@ function remember(path: string) {
   const files = [...new Set([path, file, ...recentFiles()])];
   save("recent", { files: files.slice(0, RECENT) });
   setPages(withPage(path));
+  // The window goes back to it when the dev server was started again.
+  rememberScreen(path);
 }
 
 const PAGES = 12;
@@ -129,6 +133,13 @@ export async function openScreen(path: string) {
   // Most likely it is on its way, because the dev server told every window before it answered.
   await enter({ path: current });
   return current;
+}
+
+/** Takes the undo or redo step in another file that was offered, and shows that file. */
+export async function stepElsewhere() {
+  const path = await takeOffered();
+  if (path)
+    await openScreen(path).catch((e: Error) => notify(e.message, "error"));
 }
 
 /** Follows what this window or another one opens. Call it once, after the first screen is there. */

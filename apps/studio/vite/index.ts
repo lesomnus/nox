@@ -262,6 +262,8 @@ export function noxStudio({
           JSON.stringify({
             path: screens.current.path,
             revision: files.revision,
+            run: screens.run,
+            initial: screens.untouched,
             styles: stylesOf(vite, [
               frame,
               normalizePath(setup ?? noSetup),

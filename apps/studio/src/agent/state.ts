@@ -386,7 +386,11 @@ export async function startAssistant() {
     if (now !== last && state.dropped.length) set({ dropped: [] });
     last = now;
     clearTimeout(timer);
-    timer = window.setTimeout(publish, 80);
+    timer = window.setTimeout(() => {
+      const { edit, model } = getState();
+      // The server only takes the latest version. The canvas shows it in a moment.
+      if (!edit.busy && edit.revision === model.revision) void publish();
+    }, 80);
   });
   void publish();
   const [status, chats] = await Promise.all([

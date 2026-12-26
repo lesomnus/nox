@@ -8,6 +8,7 @@ import { Canvas } from "./canvas/canvas";
 import { ContextMenu } from "./canvas/context-menu";
 import { ProblemNotice } from "./canvas/problem-notice";
 import { dom } from "./canvas/dom";
+import { StuckNotice } from "./history/stuck-notice";
 import { panBy } from "./canvas/view";
 import { QuickActions } from "./palette/quick-actions";
 import { QuickInsert } from "./palette/quick-insert";
@@ -133,6 +134,7 @@ export function Studio() {
           <div className="canvas-area">
             <Canvas />
             <AwayNotice />
+            <StuckNotice />
             <ProblemNotice />
             <ErrorNotice />
             <HolderBanner />

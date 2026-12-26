@@ -20,7 +20,10 @@ export async function keepFresh(
   // From here on Vite's messages arrive, so that no change falls between the check and them.
   await connected();
   const stale = async () => {
-    const { path, revision } = await screenNow();
+    const answer = await screenNow().catch(() => undefined);
+    // The dev server is away. Vite loads the page again once it is back.
+    if (!answer) return false;
+    const { path, revision } = answer;
     const now = rendered();
     // Studio tells about another screen.
     if (!now || (now.path !== undefined && now.path !== path)) return false;
