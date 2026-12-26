@@ -86,6 +86,18 @@ export type AssistantState = {
   sending: boolean;
   /** Why the last request could not start. */
   problem?: string;
+  /** The box for a request on the canvas, while it is open. */
+  ask?: Ask;
+  /** The layers that the last request was about, in the version it was sent for. */
+  asked?: { ids: readonly string[]; revision: string };
+  /** The change of a draft whose code is shown on the canvas. See `keyOf`. */
+  inspected?: string;
+};
+/** Another place to write to the same conversation. Its text is its own. */
+export type Ask = {
+  text: string;
+  /** The first turn that was sent from it, whose answer it shows. */
+  since?: number;
 };
 
 const initial: ScopeChoice = {
@@ -121,6 +133,51 @@ const subscribe = (notify: () => void) => {
 /** Selectors must return a stable value for an unchanged state. */
 export const useAssistant = <T>(select: (state: AssistantState) => T): T =>
   useSyncExternalStore(subscribe, () => select(state));
+
+export const setAsk = (patch: Partial<Ask>) =>
+  state.ask && set({ ask: { ...state.ask, ...patch } });
+export const closeAsk = () => set({ ask: undefined });
+export const askId = "canvas-ask";
+/** Opens the box next to the selection, with the cursor in it. */
+export function openAsk() {
+  // The panel tells how to set an assistant up.
+  if (!state.status?.available || state.external) return showAssistant();
+  if (getState().mode !== "design") return;
+  set({ ask: state.ask ?? { text: "" }, inspected: undefined });
+  // A menu that led here gives the focus back first.
+  setTimeout(() => document.getElementById(askId)?.focus());
+}
+/** Sends what the box has. While the agent works it waits, like a message from the panel. */
+export async function sendAsk(text: string) {
+  const prompt = text.trim();
+  if (!prompt || !state.ask) return;
+  const last = state.chat?.getState().turns.at(-1)?.turn ?? 0;
+  setAsk({ text: "", since: state.ask.since ?? last + 1 });
+  await submit({ prompt, mentions: [], pictures: [] }, () => {
+    if (state.ask && !state.ask.text) setAsk({ text: prompt });
+  });
+}
+/** Whether the box shows what the banner of a task would say. */
+export function useAskShows(id: string | undefined) {
+  const chat = useAssistant((s) => (s.ask ? s.chat : undefined));
+  if (!chat || !id) return false;
+  return openTask(getSession().client, chat.getState())?.id === id;
+}
+export const inspect = (inspected: string | undefined) => set({ inspected });
+
+const PROMPTS_MAX = 30;
+let kept: string[] | undefined;
+/** What this person asked for lately, in any conversation, the newest first. */
+export const earlierPrompts = () =>
+  // Storage gets a new one a moment later.
+  (kept ??= load<{ list: string[] }>("prompts").list ?? []);
+function remember(prompt: string) {
+  kept = [prompt, ...earlierPrompts().filter((p) => p !== prompt)].slice(
+    0,
+    PROMPTS_MAX,
+  );
+  save("prompts", { list: kept });
+}
 
 export const setDraft = (draft: string) => set({ draft });
 export const setScope = (patch: Partial<ScopeChoice>) =>
@@ -371,17 +428,32 @@ export function sendDraft() {
   const { draft, mentions, pictures, chat, external, editing } = state;
   const prompt = draft.trim();
   if (!prompt) return;
-  const running = !external && chat?.getState().running;
-  if (running || state.sending) {
-    const next = { id: ++queued, prompt, mentions, pictures };
-    set({ queue: [...state.queue, next] });
-    return set({ draft: "", mentions: [], pictures: [] });
-  }
-  set({ draft: "", mentions: [], pictures: [], editing: undefined });
-  return send(prompt, { mentions, pictures, replaces: editing }, () => {
-    if (state.draft) return;
-    set({ draft: prompt, mentions, pictures, editing });
-  });
+  // A changed message that has to wait is a new one.
+  const waits = (!external && chat?.getState().running) || state.sending;
+  set({ draft: "", mentions: [], pictures: [] });
+  if (!waits) set({ editing: undefined });
+  return submit(
+    { prompt, mentions, pictures },
+    () => {
+      if (state.draft) return;
+      set({ draft: prompt, mentions, pictures, editing });
+    },
+    editing,
+  );
+}
+/** Sends a message now, or once the agent is done with the one before. */
+function submit(
+  { prompt, mentions, pictures }: Omit<Queued, "id">,
+  failed: () => void,
+  replaces?: number,
+) {
+  const { chat, external } = state;
+  remember(prompt);
+  if ((!external && chat?.getState().running) || state.sending)
+    return set({
+      queue: [...state.queue, { id: ++queued, prompt, mentions, pictures }],
+    });
+  return send(prompt, { mentions, pictures, replaces }, failed);
 }
 
 /** Every selected layer besides the one that “this” means. */
@@ -424,7 +496,8 @@ export async function send(
 ) {
   const prompt = text.trim();
   if (!prompt || state.sending) return;
-  set({ sending: true, problem: undefined, browsing: false });
+  const asked = { ids: meant(), revision: getState().model.revision };
+  set({ sending: true, problem: undefined, browsing: false, asked });
   try {
     await publish();
     const { client } = getSession();

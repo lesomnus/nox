@@ -10,7 +10,7 @@ import {
   type Holder,
 } from "../state/store";
 import { toggleMarks, useMarks, useMarksShown } from "../state/marks";
-import { showAssistant } from "./state";
+import { showAssistant, useAskShows } from "./state";
 import { countOf, Decide, useServer, yoursOf } from "./task-card";
 
 const who = ({ label }: Holder) => label;
@@ -24,7 +24,8 @@ export function HolderBanner() {
   const agentTask = useStudio((s) => s.agentTask);
   // The task as the server has it, with its drafts.
   const task = useServer()?.tasks.find((t) => t.id === holder?.task?.id);
-  if (!holder || !connected) return null;
+  const asked = useAskShows(holder?.task?.id);
+  if (!holder || !connected || asked) return null;
   // The agent can go on with a draft that it finished before.
   const works = !!task && task.id === agentTask;
   const phase =
@@ -103,7 +104,7 @@ export function HolderBanner() {
     </div>
   );
 }
-function MarksToggle() {
+export function MarksToggle() {
   const shown = useMarksShown();
   if (!useMarks().size) return null;
   const label = shown ? "Hide marks" : "Show marks";

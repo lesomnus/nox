@@ -4,6 +4,7 @@ import { shiftSelection } from "../canvas/edits";
 import { stackAround } from "../canvas/around";
 import { reveal, revealWhenShown } from "../canvas/view";
 import { openable } from "../frame/protocol";
+import { openAsk } from "../agent/state";
 import { showCode } from "../code/reveal";
 import { areSiblings, shiftCommands } from "./arrange";
 import {
@@ -220,6 +221,17 @@ export function selectionActions(): ActionMenuGroup[] {
           disabled: !removable,
           danger: true,
           run: () => void removeLayers(ids),
+        },
+      ],
+    },
+    {
+      label: "",
+      items: [
+        {
+          label: "Ask assistant…",
+          shortcut: [mod, "K"],
+          disabled: state.mode !== "design",
+          run: () => openAsk(),
         },
       ],
     },

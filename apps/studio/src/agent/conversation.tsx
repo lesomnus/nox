@@ -22,11 +22,13 @@ import { reveal } from "../canvas/view";
 import {
   current,
   getState,
+  hover,
   layerById,
   notify,
   selectAll,
   useStudio,
 } from "../state/store";
+import { timeText } from "./progress";
 import { editTurn, refreshChats, retryTurn, useAssistant } from "./state";
 import { isMine, TaskCard, useServer } from "./task-card";
 
@@ -250,7 +252,10 @@ function Turn({
   canRetry: boolean;
   children?: React.ReactNode;
 }) {
-  const { parts, prompt, selection, status, outcome, usage } = turn;
+  const { parts, prompt, selection, status, outcome, usage, thought } = turn;
+  const { startedAt, endedAt } = turn;
+  const took =
+    startedAt !== null && endedAt !== null && timeText(endedAt - startedAt);
   const running = status !== "done";
   const busy = parts.some((p) => p.type === "tool" && p.state === "running");
   const ending = outcome && endings[outcome];
@@ -314,7 +319,15 @@ function Turn({
       {running && !busy && (
         <p className="card-line" role="status">
           <ActivityDots className="working-dots" />
-          {status === "waiting" ? "Starting…" : "Thinking…"}
+          {thought.trim() ? (
+            <span className="thought" role="presentation" aria-hidden="true">
+              <Inline text={thought.trim()} />
+            </span>
+          ) : status === "waiting" ? (
+            "Starting…"
+          ) : (
+            "Thinking…"
+          )}
         </p>
       )}
       {children}
@@ -323,6 +336,7 @@ function Turn({
         <p className="usage" title={usageTitle(usage)}>
           {count(usage.input + usage.output)} tokens
           {usage.cost !== undefined && ` · ${money(usage.cost)}`}
+          {took && ` · ${took}`}
         </p>
       )}
     </article>
@@ -399,13 +413,25 @@ function StepLink({
 }) {
   const node = places?.nodes[index];
   const file = useStudio((s) => s.model.file);
+  // One that goes away under the pointer says no goodbye.
+  const pointed = useRef(false);
+  useEffect(() => () => void (pointed.current && hover("")), []);
   if (!node || places!.path !== file) return children;
+  const point = (on: boolean) => {
+    pointed.current = on;
+    const id = on ? current(node, places!.revision) : "";
+    hover(layerById(getState(), id) ? id : "");
+  };
   return (
     <button
       type="button"
       className="step-link"
       data-nox-focus-ring=""
       title="Select it on the canvas"
+      onPointerEnter={() => point(true)}
+      onPointerLeave={() => point(false)}
+      onFocus={() => point(true)}
+      onBlur={() => point(false)}
       onClick={() => {
         const id = current(node, places!.revision);
         if (!layerById(getState(), id))

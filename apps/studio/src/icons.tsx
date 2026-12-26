@@ -198,6 +198,7 @@ const paths = {
   ),
   check: <path d="m3.5 8.5 3 3 6-7" />,
   add: <path d="M8 3.5v9M3.5 8h9" />,
+  minus: <path d="M3.5 8h9" />,
   stop: <rect x="4" y="4" width="8" height="8" rx="1.5" />,
   send: <path d="M8 13V3M4 7l4-4 4 4" />,
   history: <path d="M3 8a5 5 0 1 0 1.6-3.7M3 3v2.5h2.5M8 5.5V8l2 1.5" />,

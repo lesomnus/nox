@@ -14,6 +14,12 @@ export type Turn = {
   mcp: { command: string; args: string[]; env: Record<string, string> };
   signal: AbortSignal;
   text(delta: string): void;
+  /** What the agent thinks or is about to do, as a summary. It is shown while it is the newest. */
+  thought(delta: string): void;
+  /**
+   * A call of a tool. A model takes a while to write a long one, so this can come twice: first
+   * without an `input`, and once more when the input is complete.
+   */
   tool(call: string, name: string, input: unknown): void;
   /** `result` is the text of the answer, and `picture` what came with it. */
   toolDone(

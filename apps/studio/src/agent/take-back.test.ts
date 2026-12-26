@@ -1,0 +1,79 @@
+import { expect, it } from "vitest";
+import { layerChanges } from "../state/marks";
+import { inspect } from "../source/tsx";
+import { codeOf } from "./change-card";
+import { importsOf, oldProperties, withOldTag } from "./take-back";
+
+const screen = (body: string) => `import { Stack, Text } from "@lesomnus/nox";
+export default () => (
+  ${body}
+);`;
+/** The only change between two versions, with their sources. */
+function only(before: string, after: string) {
+  const [old, now] = [screen(before), screen(after)];
+  const layers = (source: string) => inspect(source, "a.tsx").model.layers;
+  const changes = layerChanges(layers(old), layers(now));
+  expect(changes).toHaveLength(1);
+  return [changes[0], old, now] as const;
+}
+
+it("gives a container its old tag and keeps what changed inside of it", () => {
+  const found = only(
+    "<Stack gap={8}><Text>A</Text></Stack>",
+    "<Stack gap={16} wrap><Text>A</Text></Stack>",
+  );
+  expect(codeOf(...found)).toEqual({
+    before: "<Stack gap={8}>",
+    after: "<Stack gap={16} wrap>",
+  });
+  expect(withOldTag(...found)).toBe("<Stack gap={8}><Text>A</Text></Stack>");
+});
+
+it("takes the text back together with the tag", () => {
+  const found = only(
+    "<Stack><Text>Old</Text></Stack>",
+    "<Stack><Text lines={1}>New</Text></Stack>",
+  );
+  expect(codeOf(...found)).toEqual({
+    before: "<Text>Old</Text>",
+    after: "<Text lines={1}>New</Text>",
+  });
+  expect(withOldTag(...found)).toBe("<Text>Old</Text>");
+});
+
+it("can do it with properties, for an agent that may not write JSX", () => {
+  const [change] = only(
+    "<Stack gap={8} padding={4}><Text>A</Text></Stack>",
+    "<Stack gap={16} radius={2}><Text>A</Text></Stack>",
+  );
+  const commands = oldProperties(change)!;
+  expect(commands).toHaveLength(3);
+  expect(commands).toEqual(
+    expect.arrayContaining([
+      { type: "set", id: "n0", name: "gap", value: 8 },
+      { type: "set", id: "n0", name: "padding", value: 4 },
+      { type: "unset", id: "n0", name: "radius" },
+    ]),
+  );
+});
+
+it("shows a removed element as if it began at the start of a line", () => {
+  const found = only(
+    "<Stack>\n    <Stack>\n      <Text>A</Text>\n    </Stack>\n  </Stack>",
+    "<Stack>\n  </Stack>",
+  );
+  expect(codeOf(...found)).toEqual({
+    before: "<Stack>\n  <Text>A</Text>\n</Stack>",
+    after: "",
+  });
+});
+
+it("reads the names of imports", () => {
+  const found = importsOf(
+    `import React, { useState as use, type FC } from "react";\nimport {\n  Stack,\n} from "@lesomnus/nox";`,
+  );
+  expect([...found]).toEqual([
+    ["use", { module: "react", name: "useState" }],
+    ["Stack", { module: "@lesomnus/nox", name: "Stack" }],
+  ]);
+});

@@ -210,6 +210,10 @@ Preview runs the code of the app. If the screen is connected to a real account, 
 
 You can type `@` to mention a layer or a file, and paste a picture.
 
+To ask without leaving the canvas, select something and press `Ctrl+K`. A box opens next to it. Write what should change, or click an idea. When the draft is ready, **Accept** saves it, **Discard** takes it back, and another request in the box refines it. `Esc` puts the box away.
+
+Each changed layer has a small mark above its corner. Click it to see the code before and after. **Take back** undoes only that change and leaves the rest of the draft.
+
 While the assistant works, you cannot edit the file yourself. When its draft is finished, you can go on by hand: your edits go into the draft, and `Ctrl+Z` takes them back one by one. **Save** keeps all of it as one step in History, and **Discard** takes all of it back.
 
 ## Take something back
@@ -266,6 +270,7 @@ One window changes a file at a time. While somebody else drags or an assistant w
 | `C`            | Show or hide code                                      |
 | `H`            | Show or hide history                                   |
 | `Ctrl+J`       | Ask the assistant                                      |
+| `Ctrl+K`       | Ask about the selection, next to it                    |
 | `Ctrl+O`       | Open a file                                            |
 | `Ctrl+Z`       | Undo                                                   |
 | `Ctrl+Shift+Z` | Redo                                                   |

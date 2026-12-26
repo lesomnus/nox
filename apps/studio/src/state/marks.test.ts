@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { inspect } from "../source/tsx";
-import { changedLayers } from "./marks";
+import { changedLayers, layerChanges } from "./marks";
 
 const screen = (body: string) =>
   `import { Button, Stack, Text } from "@lesomnus/nox";
@@ -34,4 +34,27 @@ it("marks what differs and nothing around it", () => {
     'changed <Stack direction="row">',
     "added <Stack gap={8}>",
   ]);
+});
+
+it("tells where something was removed, and what only moved", () => {
+  const changes = (before: string, after: string) =>
+    layerChanges(
+      inspect(screen(before), "a.tsx").model.layers,
+      inspect(screen(after), "a.tsx").model.layers,
+    ).map(({ kind, node, index, before }) => [
+      kind,
+      node,
+      index,
+      before?.opening,
+    ]);
+  expect(changes(card, card.replace("<Text>B</Text>", ""))).toEqual([
+    ["removed", "n0", 1, "<Text>"],
+  ]);
+  const button = "<Button>Go</Button>";
+  expect(
+    changes(
+      `<Stack>${button}<Text>A</Text></Stack>`,
+      `<Stack><Text>A</Text>${button}</Stack>`,
+    ),
+  ).toEqual([["moved", "n2", undefined, "<Button>"]]);
 });
