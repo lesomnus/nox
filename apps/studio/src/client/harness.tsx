@@ -60,5 +60,8 @@ export function Harness() {
 createRoot(document.getElementById("root")!).render(<Harness />);
 if (import.meta.hot) {
   import.meta.hot.accept("@screen", (next) => follower.replace(next));
-  void keepFresh(() => screen.model);
+  void keepFresh(() => ({
+    path: screen.model.file,
+    revision: screen.model.revision,
+  }));
 }

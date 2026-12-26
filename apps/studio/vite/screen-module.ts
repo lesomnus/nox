@@ -15,6 +15,12 @@ const END = ".js";
 /** The module that loads a screen, by the path of the screen in the workspace. */
 export const loaderOf = (path: string) => SCREEN_MODULE + path + END;
 
+/**
+ * Ends the module ID of a screen. Windows can show different screens, and one can import another, so
+ * the form with the marks of the editor is a module of its own.
+ */
+export const MARKED = "?nox-screen";
+
 /** The address under which Vite serves a file. */
 export function urlOf(root: string, id: string) {
   const base = normalizePath(root).replace(/\/$/, "") + "/";
@@ -33,8 +39,9 @@ export function urlOf(root: string, id: string) {
  * itself. The frame has shown them by then.
  */
 export function loaderCode(root: string, path: string, id: string) {
-  const file = JSON.stringify(id);
-  return `export const load = (time) => import(/* @vite-ignore */ ${JSON.stringify(urlOf(root, id) + "?t=")} + time);
+  const file = JSON.stringify(id + MARKED);
+  const url = JSON.stringify(`${urlOf(root, id)}${MARKED}&t=`);
+  return `export const load = (time) => import(/* @vite-ignore */ ${url} + time);
 import.meta.hot?.accept(${file}, (next) => globalThis.__noxReplaced?.(${JSON.stringify(path)}, next));
 import.meta.hot?.accept();
 if (0) import(${file});

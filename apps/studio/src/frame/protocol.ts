@@ -13,6 +13,11 @@ export const SCREEN_HOST = "screen.localhost";
 export const screenOrigin = ({ port }: { port: string }) =>
   `http://${SCREEN_HOST}${port && `:${port}`}`;
 
+/** Names the screen in the address of the document that runs it. */
+export const SCREEN_QUERY = "nox-screen";
+export const addressFor = (path: string) =>
+  `/?${SCREEN_QUERY}=${encodeURIComponent(path)}`;
+
 /** Modules with this name and the path of a screen load that screen. See `vite/screen-module.ts`. */
 export const SCREEN_MODULE = "@nox-studio/open/";
 

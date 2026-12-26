@@ -31,6 +31,8 @@ type Evaluated = {
 declare global {
   // Set by the screen module. A second export would keep React from preserving its state.
   var __noxScreen: Evaluated | undefined;
+  /** The path of the only screen that may set it, if there can be several. */
+  var __noxOpen: string | undefined;
   interface Window {
     __registerBeforePerformReactRefresh?: (
       hook: () => void | Promise<void>,
@@ -47,6 +49,16 @@ export function evaluatedModel(from = evaluated()): Model | undefined {
   if (expanded?.from !== from)
     expanded = { from, model: modelOf(from.model, from.source) };
   return expanded.model;
+}
+
+/** What Vite calls a module: its address without what Vite itself adds to requests. */
+export function addressOf(url: string) {
+  const { pathname, search } = new URL(url);
+  const own = search
+    .slice(1)
+    .split("&")
+    .filter((part) => part && !/^(import|t=\d+)$/.test(part));
+  return decodeURI(pathname) + (own.length ? `?${own.join("&")}` : "");
 }
 
 const nothing = () => null;
@@ -185,7 +197,7 @@ export function followScreen(
   hot?.on("vite:afterUpdate", ({ updates }) => {
     if (paused) return;
     const now = evaluated();
-    const path = now && decodeURI(new URL(now.url).pathname);
+    const path = now && addressOf(now.url);
     const own = updates.find((u) => decodeURI(u.acceptedPath) === path);
     if (path && !own) return;
     // Vite cannot update a module that never ran.

@@ -76,18 +76,10 @@ function addScreens(studio: Studio) {
 }
 async function show(studio: Studio, path: string, text?: string) {
   const { page } = studio;
-  const ok = await page.evaluate(
-    async (path) =>
-      (
-        await fetch("/__nox/screens", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ path }),
-        })
-      ).ok,
-    path,
-  );
-  expect(ok).toBe(true);
+  await page.keyboard.press("Control+o");
+  const find = page.getByRole("combobox", { name: "Find a file" });
+  await find.fill(path);
+  await find.press("Enter");
   await expect(page.locator(".save-state")).toHaveText(
     `Saved to ${path.split("/").at(-1)}`,
   );

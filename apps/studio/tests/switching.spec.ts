@@ -28,19 +28,6 @@ const mark = (page: Page) =>
   page.evaluate(() => void Object.assign(window, { sameStudio: true }));
 const isSame = (page: Page) => page.evaluate(() => "sameStudio" in window);
 const pathOf = (path: string) => path.slice(resolve(".").length + 1);
-/** Asks as another program or window would. */
-const post = (page: Page, path: string) =>
-  page.evaluate(
-    async (path) =>
-      (
-        await fetch("/__nox/screens", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ path }),
-        })
-      ).ok,
-    pathOf(path),
-  );
 async function open(page: Page, path: string) {
   await page.keyboard.press("Control+o");
   const find = page.getByRole("combobox", { name: "Find a file" });
@@ -144,44 +131,6 @@ test("a screen that throws does not take the next one with it", async ({
   expect(await isSame(page)).toBe(true);
 });
 
-test("every window follows, also in Preview, and says who opened it", async ({
-  studio,
-  page,
-  context,
-}) => {
-  const other = beside(
-    studio,
-    "second.tsx",
-    second.replace(/import "\..*\n/, ""),
-  );
-  const window2 = await context.newPage();
-  await window2.goto(studio.url);
-  await expect(window2.getByRole("treeitem")).toHaveCount(7);
-  await window2.keyboard.press("Control+e");
-  await mark(window2);
-  expect(await post(page, other)).toBe(true);
-  for (const p of [page, window2]) {
-    await expect(p.getByRole("combobox", { name: "Screen" })).toContainText(
-      "second",
-    );
-    await expect(
-      p
-        .frameLocator('.art[data-active="true"] iframe')
-        .getByText("Other screen"),
-    ).toBeVisible();
-  }
-  await expect(window2.getByText("Another window opened")).toBeVisible();
-  expect(await isSame(window2)).toBe(true);
-  // Fast changes end with the last one, in both.
-  await Promise.all([post(page, studio.file), post(window2, other)]);
-  expect(await post(page, studio.file)).toBe(true);
-  for (const p of [page, window2])
-    await expect(
-      p.frameLocator('.art[data-active="true"] iframe').getByText("Alpha"),
-    ).toBeVisible();
-  await window2.close();
-});
-
 test("the open screens are a list that can be shortened", async ({
   studio,
   page,
@@ -240,13 +189,13 @@ test("what a frame still tells of the screen before is not looked for", async ({
   await studio.loaded();
   const asked: string[] = [];
   page.on("response", (r) => {
-    if (r.url().includes("/__nox/screen/version?")) asked.push(r.url());
+    if (/screen\/version\?.*revision=/.test(r.url())) asked.push(r.url());
   });
   await studio.selectLayer(1);
   await studio.field("gap").fill("20");
   await studio.field("gap").press("Enter");
   await expect.poll(studio.read).toContain("gap={20}");
-  expect(await post(page, other)).toBe(true);
+  await open(page, other);
   await expect(studio.layers()).toHaveCount(2);
   await studio.loaded();
   await studio.selectLayer(0);

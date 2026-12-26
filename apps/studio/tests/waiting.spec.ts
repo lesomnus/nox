@@ -119,7 +119,14 @@ test("a value that waits is saved to its file when another screen opens", async 
     "What you typed is saved then",
   );
   const path = await openSecond(studio);
+  // The other window stays where it is, and drags on.
+  await expect(page.locator(".studio-status > p[role=status]")).toContainText(
+    "is saved when that is done",
+  );
+  expect(studio.read()).toBe(source);
+  await other.page.mouse.up();
   await expect.poll(studio.read).toContain("gap={24}");
+  expect(studio.read()).toMatch(/<Box [^>]*width=\{/);
   expect(readFileSync(path, "utf8")).toBe(second);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await other.page.context().close();

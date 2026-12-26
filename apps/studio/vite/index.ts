@@ -10,7 +10,7 @@ import { useEditServer } from "./edit-server";
 import { findImporter } from "./links";
 import { infoOf, type LiveApp } from "./live-app";
 import { separateOrigins } from "./origins";
-import { APP_EVENT, SCREEN_EVENT } from "../src/client/version";
+import { APP_EVENT } from "../src/client/version";
 import { JSX_SOURCE, WorkingFiles } from "./preview";
 import { PreviewStates } from "./preview-states";
 import { PAGE, Prebuilt } from "./prebuilt";
@@ -106,9 +106,8 @@ export function noxStudio({
     };
     try {
       await client.connect();
-      screens = await Screens.open(client, root, path, patterns);
-      files = new WorkingFiles(vite, client, root, screens.current);
-      await files.update();
+      files = new WorkingFiles(vite, client, root);
+      screens = await Screens.open(client, files, root, path, patterns);
       // Starts nothing before somebody chats.
       runner = new AgentRunner({
         server,
@@ -154,7 +153,7 @@ export function noxStudio({
       if (id === `${JSX_SOURCE}/jsx-dev-runtime`) return normalizePath(runtime);
       const built = prebuilt?.resolve(id);
       if (built) return built;
-      if (id === "@screen") return files?.screenId;
+      if (id === "@screen") return screens && files?.screenIdOf(screens.latest);
       if (loadedBy(id) !== undefined) return id;
       if (id === "@studio-setup") return normalizePath(setup ?? noSetup);
     },
@@ -165,10 +164,11 @@ export function noxStudio({
           ? (prebuilt?.withoutSources(html) ?? html)
           : html,
     },
-    load(id) {
+    async load(id) {
       const path = loadedBy(id);
-      if (path === undefined) return files?.load(id);
-      return loaderCode(root, path, files!.idOf(path));
+      if (path !== undefined) return loaderCode(root, path, files!.idOf(path));
+      await files?.openModule(id);
+      return files?.load(id);
     },
     hotUpdate({ file }) {
       // The edit server tells about these files, before and after they are written.
@@ -203,7 +203,7 @@ export function noxStudio({
       );
       vite.middlewares.use(
         (req, res, next) =>
-          void separateOrigins(vite, screens.current.path, req, res, next),
+          void separateOrigins(vite, screens.latest, req, res, next),
       );
       // Tells a page that it hears about changes from now on. See `keepFresh`.
       vite.ws.on("nox:connected", (_, page) => page.send("nox:connected"));
@@ -221,9 +221,12 @@ export function noxStudio({
       // word for them.
       vite.middlewares.use("/__nox/screen/version", (req, res) => {
         const { searchParams } = new URL(req.url ?? "", "http://localhost");
-        // A frame that just got another screen can still tell of the one before, whose versions are
-        // forgotten. That is no error, and a browser would write one into the console.
-        const version = files.version(searchParams.get("revision"));
+        // It can be one that was forgotten. That is no error, and a browser would write one into the
+        // console.
+        const version = files.version(
+          searchParams.get("path") ?? screens.latest,
+          searchParams.get("revision"),
+        );
         res
           .writeHead(200, {
             "content-type": "application/json",
@@ -263,19 +266,18 @@ export function noxStudio({
       vite.middlewares.use("/__nox/screen", async (req, res) => {
         const { searchParams } = new URL(req.url ?? "", "http://localhost");
         const left = searchParams.get("left");
+        const path = searchParams.get("path") ?? left ?? screens.latest;
         const setupId = normalizePath(setup ?? noSetup);
         res.writeHead(200, { "content-type": "application/json" }).end(
           JSON.stringify({
-            path: screens.current.path,
-            revision: files.revision,
-            run: screens.run,
-            initial: screens.untouched,
-            styles: stylesOf(vite, [frame, setupId, files.screenId]),
+            path,
+            revision: files.revisionOf(path),
+            styles: stylesOf(vite, [frame, setupId, files.screenIdOf(path)]),
             // For a frame that is about to leave a screen.
             ...(left !== null && {
               traces: await hasTraces(
                 vite,
-                files.idOf(left),
+                files.screenIdOf(left),
                 [frame, setupId],
                 (id) => files.load(id),
               ).catch(() => true),
@@ -310,22 +312,8 @@ export function noxStudio({
         "/__nox/format",
         (req, res) => void handleFormat(req, res, resolve(workspace)),
       );
-      vite.middlewares.use(
-        "/__nox/screens",
-        (req, res) =>
-          void screens.handle(req, res, async () => {
-            app?.include(screens.current.path);
-            await files.show(screens.current);
-            // Every page goes on with the new screen, without loading itself again.
-            vite.ws.send({
-              type: "custom",
-              event: SCREEN_EVENT,
-              data: {
-                path: screens.current.path,
-                version: files.version(null),
-              },
-            });
-          }),
+      vite.middlewares.use("/__nox/screens", (req, res) =>
+        screens.handle(req, res).then(() => app?.include(screens.latest)),
       );
     },
     closeBundle: () => close(),
