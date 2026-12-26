@@ -5,6 +5,7 @@ import type {
 } from "../../../../tooling/catalog";
 import { EditError } from "./error";
 import { applyChanges, type Edited } from "./layout";
+import { editSheet, isSheet } from "./sheet";
 import type { Format } from "./style";
 import { inspect, revision, ROOT } from "./tsx";
 
@@ -202,6 +203,7 @@ export function applyBatch(
   options?: SourceOptions,
 ) {
   const steps = flatten(commands, revision(source));
+  if (isSheet(options?.file)) return editSheet(source, steps);
   const read = (source: string) => inspect(source, options?.file, options);
   let file = read(source);
   if (file.broken)

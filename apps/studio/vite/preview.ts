@@ -8,6 +8,7 @@ import type { WireModel } from "../../../tooling/catalog";
 import type { StudioClient } from "../src/client/client";
 import type { Diagnostic, Result } from "../src/client/protocol";
 import { working } from "../src/client/state";
+import { isSheet } from "../src/source/sheet-names";
 import { VERSION_EVENT, type SentVersion } from "../src/client/version";
 import { compile } from "./compile";
 import type { Screen } from "./screens";
@@ -248,7 +249,7 @@ export class WorkingFiles {
     this.files.set(id, next);
     try {
       const modules = this.modules(id);
-      if (!modules.length) await compile(next.code, id);
+      if (!modules.length && !isSheet(id)) await compile(next.code, id);
       for (const module of modules) {
         this.invalidate(module);
         await this.vite.environments.client.transformRequest(module.url);

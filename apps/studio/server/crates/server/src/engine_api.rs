@@ -12,7 +12,7 @@ use serde::{Deserialize, Deserializer, Serialize, de::Error};
 pub use nox_studio_engine::{
     Action, Allow, ByteRange, ChangeSummary, CodeAction, Command, EditCommand, Edited, Layer,
     Model, NodeRemap, Outline, Property, RangeHandle, RangeKind, Scope, Target as ScopeTarget,
-    Value as Scalar,
+    Value as Scalar, is_sheet,
 };
 
 use crate::error::{Code, Failure, Outcome};
@@ -135,7 +135,7 @@ pub trait Engine: Send + Sync {
     }
 
     /// The syntax errors of a source. A source without any can be edited and previewed.
-    fn diagnose(&self, _source: &str) -> Vec<Diagnostic> {
+    fn diagnose(&self, _source: &str, _file: &str) -> Vec<Diagnostic> {
         Vec::new()
     }
 }

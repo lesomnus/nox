@@ -11,6 +11,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::documents::check_size;
+use crate::engine_api::is_sheet;
 use crate::error::{Code, Failure, Outcome};
 
 /// Same as `revision()` in `apps/studio/src/source/tsx.ts`.
@@ -209,10 +210,15 @@ impl Workspace {
             }
             parts.push(part);
         }
-        if path.extension().is_none_or(|e| e != "tsx") || !path.is_file() {
+        let known = path.extension().is_some_and(|e| e == "tsx")
+            || path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(is_sheet);
+        if !known || !path.is_file() {
             return Err(Failure::new(
                 Code::UnsupportedFile,
-                "Only TSX files can be opened.",
+                "Only TSX files and CSS Modules can be opened.",
             ));
         }
         let relative = parts.join("/");

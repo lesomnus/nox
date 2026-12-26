@@ -37,10 +37,18 @@ import { isMixed, mergeLayers } from "./merge";
 import { pathTo } from "../state/tree";
 import { Wiring } from "./wiring";
 import { FrameWidth } from "../toolbar/frame-width";
+import { Appearance, isAppearance } from "./appearance";
 import { AutoLayout } from "./auto-layout";
+import {
+  inheritedFor,
+  inheritedOf,
+  mergeInherited,
+  type Inherited,
+} from "./computed";
 import { MixedContent } from "./content";
 import { Editable, Field, NumberField, usePreviewCleanup } from "./fields";
 import { hasSides, isPadding, Padding } from "./padding";
+import { StyleSheets } from "./sheet";
 import {
   isRare,
   labelOf,
@@ -289,6 +297,18 @@ function Properties({
     width: useMeasured(() => missing("width")),
     height: useMeasured(() => missing("height")),
   };
+  // A text, because the canvas makes new objects all the time.
+  const painted = useMeasured(() =>
+    JSON.stringify(
+      mergeInherited(
+        chosen.flatMap((l) => {
+          const paint = nodeOf(l.id, several ? 0 : instance)?.look.paint;
+          return paint ? [inheritedOf(paint)] : [];
+        }),
+      ),
+    ),
+  );
+  const inherited: Inherited = useMemo(() => JSON.parse(painted), [painted]);
   const auto = names.size === 1 && layer.name === "Stack";
   const mixed = !several && runsOf(layer).length > 0;
   const locked = useStudio(lockedBy);
@@ -315,6 +335,7 @@ function Properties({
           <Wiring layer={chosen[0]} />
         </Editable>
       )}
+      {!several && <StyleSheets layer={chosen[0]} />}
       {/* The values stay readable while somebody else has the file. */}
       <Editable className="inspector-fields">
         {sections.map((name) => {
@@ -326,11 +347,13 @@ function Properties({
               !isRun(f.name) &&
               !(mixed && f.name === "content"),
           );
+          const looks = name === "Appearance" && own.some(isAppearance);
           const padding = name === "Spacing" && hasSides(layer);
           const open = more.includes(name);
           const hidden = own.filter(
             (f) =>
               isRare(layer, f) &&
+              !(looks && isAppearance(f)) &&
               !(padding && isPadding(f.name)) &&
               !isMixed(f) &&
               // Shown with the rest of the auto layout controls.
@@ -341,7 +364,9 @@ function Properties({
           );
           const visible = shown.filter(
             (f) =>
-              (open || !hidden.includes(f)) && !(padding && isPadding(f.name)),
+              (open || !hidden.includes(f)) &&
+              !(padding && isPadding(f.name)) &&
+              !(looks && isAppearance(f)),
           );
           const autoSection = auto && name === "Layout";
           const text = mixed && name === "Content";
@@ -375,6 +400,7 @@ function Properties({
               {text && <MixedContent layer={layer} />}
               {autoSection && <AutoLayout layer={layer} />}
               {padding && <Padding layer={layer} instance={instance} />}
+              {looks && <Appearance layer={layer} inherited={inherited} />}
               {visible
                 .filter((f) => !offsets.includes(f) && f.name !== "below")
                 .map((f) => (
@@ -383,6 +409,11 @@ function Properties({
                     layer={layer}
                     field={f}
                     measured={measured[f.name]}
+                    inherited={
+                      name === "Typography" || name === "Appearance"
+                        ? inheritedFor(inherited, f.name)
+                        : undefined
+                    }
                   />
                 ))}
               {offsets.length > 0 && (

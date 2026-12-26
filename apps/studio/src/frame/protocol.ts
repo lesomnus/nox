@@ -19,6 +19,23 @@ export const SCREEN_MODULE = "@nox-studio/open/";
 export type Box = { x: number; y: number; width: number; height: number };
 type Sides<T> = { top: T; right: T; bottom: T; left: T };
 
+/** What the inspector shows of a layer where the file says nothing. All of it is computed CSS. */
+export type Paint = {
+  background: string;
+  color: string;
+  borderWidth: string;
+  borderStyle: string;
+  borderColor: string;
+  /** Clockwise from the top left corner. */
+  radius: readonly string[];
+  shadow: string;
+  opacity: string;
+  fontSize: string;
+  fontWeight: string;
+  lineHeight: string;
+  letterSpacing: string;
+  textAlign: string;
+};
 /** The computed styles Studio reads, with lengths in pixels. */
 export type Look = {
   display: string;
@@ -39,6 +56,8 @@ export type Look = {
     textAlign: string;
     color: string;
   };
+  /** Only for layers. */
+  paint?: Paint;
 };
 /** One element. `parent` and `look` are places in the lists of the page. */
 export type Measured = {

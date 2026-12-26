@@ -91,7 +91,7 @@ import {
 const drawn = "raised";
 type Point = { x: number; y: number };
 type Press = { clientX: number; clientY: number };
-const noDrag = () => {
+export const noDrag = () => {
   clearPreview();
   putDown();
   // From now on a style sheet shows the last position, until the app itself does.
@@ -100,7 +100,7 @@ const noDrag = () => {
   setState({ drag: undefined });
 };
 /** Says what kind of drag goes on. Everything that changes with the pointer is in the hint. */
-function dragging(next: Drag) {
+export function dragging(next: Drag) {
   if (JSON.stringify(getState().drag) !== JSON.stringify(next))
     setState({ drag: next });
 }

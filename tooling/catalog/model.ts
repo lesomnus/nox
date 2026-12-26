@@ -138,6 +138,8 @@ export type WireLayer = {
   project?: string;
   /** An element of HTML. Its `name` is the tag. */
   html?: boolean;
+  /** An element of HTML in a file that uses Nox, and with it the variables of its theme. */
+  themed?: boolean;
   /** A part of an `<svg>`. It can be selected, and only the source changes it. */
   drawing?: boolean;
   /** Has no element of its own on the screen. */

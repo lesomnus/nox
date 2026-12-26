@@ -69,6 +69,16 @@ Prefer design commands. They need no code, show at once, and keep the screen edi
 ]
 ```
 
+### CSS Modules
+
+`studio_read` also takes a `*.module.css` file. Its layers are rules, `r0`, `r1` and so on, and `name` is the selector. Change a declaration with `set` or `unset` and the name of CSS:
+
+```json
+{ "type": "set", "id": "r0", "name": "border-radius", "value": 12 }
+```
+
+A field with `locked` cannot be changed, and a rule applies to every element with its class. The task has to name the style sheet; otherwise ask with `studio_request_scope`.
+
 ### One element that is shown several times
 
 An element inside `.map` or inside a component that the file uses more than once has `scoped` with a `scope`, and its properties have `unlock`. A change shows in every copy. If that is what was asked, add `"scope": "template"` or `"scope": "definition"` to the command. If only one copy should change, that needs code.

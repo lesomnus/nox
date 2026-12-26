@@ -17,9 +17,10 @@ import { PAGE, Prebuilt } from "./prebuilt";
 import { isOwnPage, PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
 import { hasTraces, loadedBy, loaderCode, stylesOf } from "./screen-module";
 import { handleFormat, Screens } from "./screens";
+import { handleStyleUses } from "./style-uses";
 
 export type StudioOptions = {
-  /** Only TSX files below this directory can be edited. */
+  /** Only TSX files and CSS Modules below this directory can be edited. */
   workspace: string;
   /** The screen to start with. */
   screen: string;
@@ -295,6 +296,16 @@ export function noxStudio({
           .writeHead(200, { "content-type": "application/json" })
           .end(JSON.stringify({ status: server.status, error }));
       });
+      vite.middlewares.use(
+        "/__nox/style-uses",
+        (req, res) =>
+          void handleStyleUses(
+            req.url,
+            res,
+            resolve(workspace),
+            infoOf(app).project,
+          ),
+      );
       vite.middlewares.use(
         "/__nox/format",
         (req, res) => void handleFormat(req, res, resolve(workspace)),

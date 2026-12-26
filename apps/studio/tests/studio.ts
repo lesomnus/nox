@@ -194,6 +194,8 @@ export const test = base.extend<{
   logs: RegExp | undefined;
   /** Reads the types of the components that the screens import, which takes seconds. */
   types: boolean;
+  /** Other files next to the screen, by name. */
+  files: Record<string, string>;
   studio: Studio;
 }>({
   source: [profile, { option: true }],
@@ -201,11 +203,14 @@ export const test = base.extend<{
   agent: ["off", { option: true }],
   logs: [undefined, { option: true }],
   types: [false, { option: true }],
-  studio: async ({ page, source, agent, logs, types }, use) => {
+  files: [{}, { option: true }],
+  studio: async ({ page, source, agent, logs, types, files }, use) => {
     const root = resolve("apps/studio");
     const dir = mkdtempSync(resolve(root, ".screen-"));
     const file = resolve(dir, "profile.tsx");
     writeFileSync(file, source);
+    for (const [name, text] of Object.entries(files))
+      writeFileSync(resolve(dir, name), text);
     process.env.NOX_SCREEN = file;
     // One edit server can run per state directory, and somebody may be using Studio.
     process.env.NOX_STUDIO_STATE_DIR = resolve(dir, "state");

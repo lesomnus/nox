@@ -52,7 +52,7 @@ pub fn list() -> Vec<Value> {
     };
     let path = json!({
         "type": "string",
-        "description": "Path of a .tsx file, relative to the workspace.",
+        "description": "Path of a .tsx or .module.css file, relative to the workspace.",
     });
     let names =
         |what: &str| json!({ "type": "array", "items": { "type": "string" }, "description": what });
@@ -97,7 +97,7 @@ pub fn list() -> Vec<Value> {
         tool(
             "studio_read",
             "Read a screen",
-            "Reads a .tsx file as your task has changed it so far, with the revision that edits have to name. Any screen of the workspace can be read. Returns JSON, followed by the source as a second text.",
+            "Reads a .tsx file or a CSS Module (.module.css) as your task has changed it so far, with the revision that edits have to name. Any screen of the workspace can be read. Returns JSON, followed by the source as a second text.",
             json!({
                 "task": task,
                 "path": path,
@@ -244,8 +244,8 @@ fn command() -> Value {
         "type": "object",
         "properties": {
             "type": { "enum": types },
-            "id": text("Node ID, such as n2, h3 or x1. All design commands, set_attribute and insert_jsx."),
-            "name": text("Property (set, unset, list), component or preset (insert, wrap), component or HTML tag (retag), attribute (set_attribute), state variable (add_state), or exported name (add_import, remove_import)."),
+            "id": text("Node ID, such as n2, h3 or x1, or r0 for a rule of a CSS Module. All design commands, set_attribute and insert_jsx."),
+            "name": text("Property (set, unset, list), which is a CSS property such as border-radius in a CSS Module, component or preset (insert, wrap), component or HTML tag (retag), attribute (set_attribute), state variable (add_state), or exported name (add_import, remove_import)."),
             "value": { "type": ["string", "number", "boolean", "array", "object"], "description": "set: the new value. An array or object for a property that takes one: `below` ([{ \"width\": 480, \"direction\": \"column\" }]), `columns` and `rows` ([\"1fr\", 200]) or `style` of an HTML element. list with op insert: the new item." },
             "path": { "type": "array", "items": { "type": ["string", "integer"] }, "description": "set, unset, list: the way to a part of the property. [0, \"direction\"] of `below` is the direction in its first rule, [1] of `columns` the second track, [\"padding\"] of `style` one style." },
             "op": { "enum": ["insert", "remove", "move"], "description": "list: add, remove or move a rule of `below`, a track or another item." },

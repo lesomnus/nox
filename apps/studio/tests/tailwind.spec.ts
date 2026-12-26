@@ -176,3 +176,31 @@ test("a class that is typed waits for another window and joins its classes", asy
   await expect.poll(studio.read).toContain('"text-sm font-bold gap-2 flex"');
   await other.page.context().close();
 });
+
+test("a handle in a corner changes the class", async ({ studio, page }) => {
+  const round = source
+    .replace('<main className="', '<main className="rounded-md ')
+    .replace(".flex{", ".rounded-md{border-radius:6px}.flex{");
+  studio.write(round);
+  await studio.saved(round);
+  await page.getByRole("treeitem").filter({ hasText: "main" }).click();
+  const main = studio.screen().locator("main");
+  await expect(main).toHaveCSS("border-radius", "6px");
+  const drag = async (by: number) => {
+    const at = (await studio.button("Radius top left").boundingBox())!;
+    const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + by / 2, y + by / 2, { steps: 4 });
+    await page.mouse.move(x + by, y + by, { steps: 4 });
+  };
+  await drag(14);
+  await expect(main).toHaveCSS("border-radius", "20px");
+  await page.mouse.up();
+  const wide = round.replace('"rounded-md ', '"rounded-[20px] ');
+  await studio.saved(wide);
+  // This one has a name in the theme.
+  await drag(-14);
+  await page.mouse.up();
+  await studio.saved(round);
+});

@@ -51,7 +51,7 @@ pub struct Problem {
     pub layer: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Layer {
     /// Valid for one revision only. See [`crate::apply_batch`]. `n` and a number for components of
