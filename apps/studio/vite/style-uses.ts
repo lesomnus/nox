@@ -39,7 +39,12 @@ async function* codeOf(
  */
 export async function* codeAround(root: string, path: string, kinds = code) {
   const seen = new Set<string>();
-  for (const folder of [join(root, dirname(path)), root])
+  const folders = dirname(path).split("/");
+  // Below a folder that is not looked at, all of it counts, and not only what is next to the file.
+  const isHidden = (name: string) => /^\.[^.]/.test(name) || skipped.has(name);
+  const hidden = folders.map(isHidden).lastIndexOf(true);
+  const near = hidden < 0 ? folders : folders.slice(0, hidden + 1);
+  for (const folder of [join(root, ...near), root])
     for await (const file of codeOf(folder, kinds)) {
       if (seen.has(file)) continue;
       if (seen.add(file).size > FILES) return;

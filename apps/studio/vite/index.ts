@@ -184,7 +184,7 @@ export function noxStudio({
       await files?.openModule(id);
       return files?.load(id);
     },
-    hotUpdate({ file, modules }) {
+    hotUpdate({ type, file, modules }) {
       // The edit server tells about these files, before and after they are written. Tailwind reads
       // them itself and writes its style sheet anew, which depends on them.
       if (files?.manages(file))
@@ -192,6 +192,9 @@ export function noxStudio({
           .flatMap((module) => [...module.importers])
           .filter(({ id }) => id && /\.css(\?|$)/.test(id));
       files?.retry();
+      // Nobody can load it any more. Whatever still imports it has to say so.
+      if (type === "delete")
+        return modules.flatMap((module) => [...module.importers]);
     },
     async configureServer(vite) {
       root = vite.config.root;
@@ -358,6 +361,7 @@ export function noxStudio({
             res,
             resolve(workspace),
             infoOf(app).project,
+            (path) => screens.isScreen(path),
           ).catch(() => res.writeHead(500).end()),
       );
       vite.middlewares.use(

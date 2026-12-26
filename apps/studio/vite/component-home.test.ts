@@ -42,10 +42,10 @@ describe("where a component is", () => {
   );
   it("counts the uses in other files, whatever they call it", async () => {
     expect(await homes().uses({ path: "card.tsx", name: "Card" })).toEqual([
-      { path: "home.tsx", count: 3 },
+      { path: "home.tsx", count: 3, name: "Card" },
     ]);
     expect(await homes().uses({ path: "row.tsx", name: "Line" })).toEqual([
-      { path: "home.tsx", count: 1 },
+      { path: "home.tsx", count: 1, name: "UI.Line" },
     ]);
   });
 });
@@ -67,5 +67,7 @@ import "./style.css";`),
   ]);
 });
 it("does not take types for elements", () => {
-  expect(tagsOf("f<Card>(); <Card/>; <Cards />; a <Card x />", "Card")).toBe(2);
+  expect(
+    tagsOf("f<Card>(); <Card/>; <Cards />; a <Card x />").get("Card"),
+  ).toBe(2);
 });

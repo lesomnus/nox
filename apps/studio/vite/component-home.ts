@@ -8,6 +8,7 @@ import { codeAround } from "./style-uses";
 
 /** Where the code of a component is, and the name that its file exports it by. */
 export type Home = { path: string; name: string };
+export type Uses = { path: string; count: number; name: string };
 type Named = { imported: string; local: string };
 type Statement = {
   kind: "import" | "export";
@@ -17,6 +18,13 @@ type Statement = {
   all?: string;
 };
 
+/** What of a file matters here. It is read again only if the file changes. */
+type Digest = { stamp: string; statements: Statement[]; tags: Tags };
+type Tags = ReadonlyMap<string, number>;
+const digests = new Map<string, Digest>();
+/** How many files are read at once. */
+const AT_ONCE = 64;
+const DIGESTS = 10_000;
 const LARGEST = 1_000_000;
 /** Barrels that lead to each other in a circle end somewhere. */
 const DEPTH = 8;
@@ -60,12 +68,15 @@ export function statementsOf(source: string): Statement[] {
   return found;
 }
 
-/** How often a file renders a component that it calls by this name. */
-export function tagsOf(source: string, name: string) {
-  const own = name.replace(/[$.]/g, "\\$&");
+/** How often a file renders each component, by what it calls them. */
+export function tagsOf(source: string): Tags {
+  const found = new Map<string, number>();
   // `useState<Card>()` is no element.
-  const tag = new RegExp(`(?<![\\w$)])<${own}(?=[\\s/>])`, "g");
-  return [...withoutComments(source).matchAll(tag)].length;
+  for (const [, name] of withoutComments(source).matchAll(
+    /(?<![\w$)])<([A-Za-z_$][\w$.]*)(?=[\s/>])/g,
+  ))
+    found.set(name, (found.get(name) ?? 0) + 1);
+  return found;
 }
 
 /** Finds components of the app by the way its files import them. */
@@ -87,6 +98,24 @@ export class Homes {
       this.sources.set(path, source);
     }
     return source;
+  }
+
+  private async digest(path: string): Promise<Digest | undefined> {
+    const file = join(this.root, path);
+    const { size, mtimeMs } = (await stat(file).catch(() => {})) ?? {};
+    if (size === undefined || size > LARGEST) return;
+    const stamp = `${size} ${mtimeMs}`;
+    const known = digests.get(file);
+    if (known?.stamp === stamp) return known;
+    const source = await readFile(file, "utf8").catch(() => "");
+    const next = {
+      stamp,
+      statements: source.includes("import") ? statementsOf(source) : [],
+      tags: tagsOf(source),
+    };
+    if (digests.size >= DIGESTS) digests.clear();
+    digests.set(file, next);
+    return next;
   }
 
   /** The file that an import means, or nothing if it is not one of the app. */
@@ -169,64 +198,88 @@ export class Homes {
     return (await this.imported(path, name)) ?? undefined;
   }
 
-  /** The files that render a component, and how often each does. */
-  async uses(home: Home) {
-    const found: { path: string; count: number }[] = [];
+  /**
+   * The files that render a component, how often each does, and what they call it. With `near`, one
+   * is enough, and these files are looked at first.
+   */
+  async uses(home: Home, near?: readonly string[]) {
+    const found: Uses[] = [];
+    const look = async (paths: readonly string[]) => {
+      const uses = await Promise.all(paths.map((p) => this.usesIn(p, home)));
+      found.push(...uses.filter((use) => use !== undefined));
+      return near !== undefined && found.length > 0;
+    };
+    const others = (near ?? []).filter((path) => path !== home.path);
+    if (await look(others)) return found;
+    let next: string[] = [];
     for await (const file of codeAround(this.root, home.path)) {
       const path = slashes(relative(this.root, file));
-      if (path === home.path) continue;
-      const count = await this.usesIn(path, home);
-      if (count) found.push({ path, count });
+      if (path === home.path || others.includes(path)) continue;
+      if (next.push(path) < AT_ONCE) continue;
+      if (await look(next)) return found;
+      next = [];
     }
+    await look(next);
     return found;
   }
-  private async usesIn(path: string, home: Home) {
-    const source = await this.read(path);
-    if (!source?.includes("<")) return 0;
+  private async usesIn(path: string, home: Home): Promise<Uses | undefined> {
+    const { statements = [], tags } = (await this.digest(path)) ?? {};
+    if (!tags?.size) return;
     let count = 0;
-    for (const { kind, from, names, all } of statementsOf(source)) {
+    let called: string | undefined;
+    for (const { kind, from, names, all } of statements) {
       if (kind !== "import" || from === undefined) continue;
       const known = names.map((n) => n.local);
       if (all) known.push(`${all}.${home.name}`);
       for (const name of known) {
-        const tags = /^[A-Z]/.test(name) || all ? tagsOf(source, name) : 0;
-        if (!tags) continue;
-        const own = await this.of(path, name);
-        if (own?.path === home.path && own.name === home.name) count += tags;
+        const own = /^[A-Z]/.test(name) || all ? tags.get(name) : 0;
+        if (!own) continue;
+        const of = await this.of(path, name);
+        if (of?.path !== home.path || of.name !== home.name) continue;
+        count += own;
+        called ??= name;
       }
     }
-    return count;
+    return called === undefined ? undefined : { path, count, name: called };
   }
 }
 
 /**
  * `?file=<path>&name=<tag>` answers with the `Home` of a component that a file imports.
- * `?path=<path>&export=<name>&export=…` answers with the files that use one.
+ * `?path=<path>&export=<name>&export=…` answers with the files that use one. With `&near=<path>` a
+ * single one is enough, and the answer only has `screen` if the file is one of the app's screens.
  */
 export async function handleComponents(
   url: string | undefined,
   res: ServerResponse,
   root: string,
   project: Project,
+  isScreen: (path: string) => boolean,
 ) {
   const query = new URL(url ?? "", "http://localhost").searchParams;
   const path = query.get("file") ?? query.get("path") ?? "";
-  const inside = resolve(root, path).startsWith(resolve(root) + sep);
-  if (!path.endsWith(".tsx") || !inside)
-    return void res.writeHead(400).end("Invalid request");
+  const isInside = (path: string) =>
+    path.endsWith(".tsx") &&
+    resolve(root, path).startsWith(resolve(root) + sep);
+  if (!isInside(path)) return void res.writeHead(400).end("Invalid request");
   const homes = new Homes(root, project);
+  const near = query.has("near")
+    ? query.getAll("near").filter(isInside).slice(0, 9)
+    : undefined;
   const answer = query.has("file")
     ? { home: await homes.of(path, query.get("name") ?? "") }
-    : {
-        uses: (
-          await Promise.all(
-            query
-              .getAll("export")
-              .slice(0, 5)
-              .map((name) => homes.uses({ path, name })),
-          )
-        ).flat(),
-      };
+    : near && isScreen(path)
+      ? { screen: true, uses: [] }
+      : {
+          uses: (
+            await Promise.all(
+              query
+                .getAll("export")
+                .slice(0, 5)
+                .map((name) => homes.uses({ path, name }, near)),
+            )
+          ).flat(),
+        };
   res
     .writeHead(200, {
       "content-type": "application/json",

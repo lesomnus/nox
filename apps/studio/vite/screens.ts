@@ -55,6 +55,14 @@ export class Screens {
     return new Screens(client, files, root, patterns, first, first);
   }
 
+  /** Whether somebody said that a file is a screen, and not only that it could be one. */
+  isScreen(path: string) {
+    const chosen = this.patterns.filter((pattern) => pattern !== "**/*.tsx");
+    return (
+      path === this.initial || findScreens(this.root, chosen).includes(path)
+    );
+  }
+
   private list() {
     const files = findScreens(this.root, this.patterns);
     return [...new Set([this.initial, ...files, this.latest])];
