@@ -218,7 +218,14 @@ mod tests {
                     json!({ "output": batch.source, "nodes": batch.nodes })
                 }
                 Ok(batch) => json!({ "output": batch.source }),
-                Err(failed) => json!({ "error": true, "code": failed.error.code }),
+                Err(failed) => {
+                    let mut error = json!({ "error": true, "code": failed.error.code });
+                    // The reason of HTML goes on to the page and the agent.
+                    if case["expect"]["message"].is_string() {
+                        error["message"] = json!(failed.error.message);
+                    }
+                    error
+                }
             };
             assert_eq!(actual, case["expect"], "{name}");
             seen += 1;
