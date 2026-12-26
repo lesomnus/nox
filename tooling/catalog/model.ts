@@ -300,6 +300,18 @@ export type NodeCommand =
   /** Turn a container of the catalog into another one, with the properties both of them have. */
   | { type: "retag"; id: string; name: string; scope?: LayerScope }
   /**
+   * Makes an element, or it and its siblings up to `to`, a component with this name. It goes into
+   * the same file, or is imported from `module`, a file next to this one that has it already.
+   */
+  | {
+      type: "extract";
+      id: string;
+      name: string;
+      to?: string;
+      module?: string;
+      scope?: LayerScope;
+    }
+  /**
    * Insert elements written as JSX. They can only be catalog components, under their own names,
    * with literal properties.
    */

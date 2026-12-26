@@ -214,7 +214,15 @@ export type StudioState = Focus & {
   panels: Record<PanelSlot, PanelState>;
   /** The assistant gets its own column next to the properties, where there is room. */
   split: boolean;
-  dialog?: "help" | "insert" | "open" | "new" | "actions" | "shared" | "states";
+  dialog?:
+    | "help"
+    | "insert"
+    | "open"
+    | "new"
+    | "component"
+    | "actions"
+    | "shared"
+    | "states";
   /** What somebody has to agree to, because an edit of this layer changes more than one element. */
   asking?: {
     layer: string;
@@ -2159,6 +2167,9 @@ export const wrapLayers = (
         summary: `${summaryOf("Wrap", ids)} in ${labelOfItem(name)}`,
       });
   });
+/** Ask for the name of a component that these layers become. */
+export const askComponent = (given: readonly string[]) =>
+  onOutermost(given, false, () => setState({ dialog: "component" }));
 /** Remove a container and leave its children in its place. */
 export const unwrapLayer = (id: string) =>
   onOutermost([id], false, (_, layers) =>

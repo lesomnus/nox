@@ -1,6 +1,7 @@
 // The wire types of `apps/studio/server/PROTOCOL.md`.
 import type {
   EditCommand,
+  LayerScope,
   NodeCommand,
   WireModel,
 } from "../../../../tooling/catalog";
@@ -424,6 +425,18 @@ export type Operations = {
       model: WireModel;
       diagnostics: Diagnostic[];
     };
+  };
+  /** The file for a component that an `extract` with a module is about. Nothing is written. */
+  "document.extract": {
+    params: {
+      document: string;
+      revision: string;
+      id: string;
+      to?: string;
+      name: string;
+      scope?: LayerScope;
+    };
+    result: { document: string; source: string };
   };
   "document.outline": {
     params: { document: string; task?: string };

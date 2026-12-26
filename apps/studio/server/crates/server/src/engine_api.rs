@@ -11,8 +11,8 @@ use serde::{Deserialize, Deserializer, Serialize, de::Error};
 
 pub use nox_studio_engine::{
     Action, Allow, ByteRange, ChangeSummary, CodeAction, Command, EditCommand, Edited, Layer,
-    Model, NodeRemap, Outline, Property, RangeHandle, RangeKind, Scope, Target as ScopeTarget,
-    Value as Scalar, is_sheet,
+    LayerScope, Model, NodeRemap, Outline, Property, RangeHandle, RangeKind, Scope,
+    Target as ScopeTarget, Value as Scalar, is_sheet,
 };
 
 use crate::error::{Code, Failure, Outcome};
@@ -107,6 +107,18 @@ pub trait Engine: Send + Sync {
         scope: &Scope,
         commands: &[EditCommand],
     ) -> Result<Edited, BatchError>;
+
+    /// The source of a file for the component that an `extract` with a module is about.
+    fn extract(
+        &self,
+        _source: &str,
+        _file: &str,
+        _name: &str,
+        _range: (&str, Option<&str>),
+        _scope: Option<LayerScope>,
+    ) -> Result<String, EditError> {
+        Err(EditError::new("This engine makes no components."))
+    }
 
     /// The declarations of a file and their parts.
     fn outline(&self, source: &str, file: &str) -> Outline {

@@ -6,7 +6,7 @@ import { reveal, revealWhenShown } from "../canvas/view";
 import { openable } from "../frame/protocol";
 import { openAsk } from "../agent/state";
 import { showCode } from "../code/reveal";
-import { areSiblings, shiftCommands } from "./arrange";
+import { areSiblings, runOf, shiftCommands } from "./arrange";
 import {
   copyAsTsx,
   copySelection,
@@ -29,6 +29,7 @@ import {
   notify,
   removeLayers,
   retagLayers,
+  askComponent,
   selectAll,
   startRename,
   toggleOpened,
@@ -244,6 +245,20 @@ export function selectionActions(): ActionMenuGroup[] {
                 shortcut: ["Enter"],
                 disabled: state.mode !== "design",
                 run: () => void editComponent(layer.id),
+              },
+            ],
+          },
+        ]
+      : []),
+    ...(layer && !locked && runOf(layers, ids)
+      ? [
+          {
+            label: "",
+            items: [
+              {
+                label: "Create component…",
+                // After the menu gave the focus back.
+                run: () => void setTimeout(() => askComponent(ids)),
               },
             ],
           },

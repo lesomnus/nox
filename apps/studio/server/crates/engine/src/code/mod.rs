@@ -150,6 +150,7 @@ impl Engine {
                 source,
                 syntax,
                 vacant: None,
+                made: None,
             };
             Ok(verify::summary(
                 version(before, &old),
@@ -277,6 +278,8 @@ struct Batch<'a> {
     bytes: usize,
     /// Components that a design command took the last use of.
     dropped: Vec<String>,
+    /// Anything that is imported and that nothing needs since elements went into another file.
+    left: Vec<String>,
 }
 
 impl<'a> Batch<'a> {
@@ -301,6 +304,7 @@ impl<'a> Batch<'a> {
             steps: Vec::new(),
             bytes: 0,
             dropped: Vec::new(),
+            left: Vec::new(),
         })
     }
 
@@ -324,16 +328,25 @@ impl<'a> Batch<'a> {
             return Ok(());
         }
         let syntax = read(&step.source).ok_or(CodeError::InvalidResult)?;
-        let (mut before, after) = self.versions(&step.source, &syntax);
+        let (mut before, mut after) = self.versions(&step.source, &syntax);
         before.vacant = document.vacant(&action);
+        if let Action::Extract {
+            name, module: None, ..
+        } = &action
+        {
+            after.made = Some(name);
+        }
         // The engine wrote this import itself, from the catalog.
         verify::permissions(before, after, self.scope, |module| {
             let catalog = &self.engine.catalog;
-            module == catalog.module || catalog.project.has_module(self.file, module)
+            let is_new =
+                matches!(&action, Action::Extract { module: Some(new), .. } if new == module);
+            is_new || module == catalog.module || catalog.project.has_module(self.file, module)
         })?;
         let after = self.engine.document(step.source.as_str(), self.file);
         self.tracker.follow(document.remap(&step, &after));
         self.dropped.extend(document.dropped(&after));
+        self.left.extend(document.orphans(&action, &after));
         let difference = difference(&self.source, &step.source);
         self.bytes += match action {
             Action::Set { .. } | Action::Unset { .. } | Action::Move { .. } => {
@@ -350,15 +363,23 @@ impl<'a> Batch<'a> {
 
     /// Takes back the imports of components that the design commands left without a use.
     fn prune(&mut self) -> Result<(), CodeError> {
-        for name in std::mem::take(&mut self.dropped) {
+        let left = std::mem::take(&mut self.left).into_iter();
+        let dropped = std::mem::take(&mut self.dropped).into_iter();
+        let all = (left.map(|name| (name, true))).chain(dropped.map(|name| (name, false)));
+        for (name, any) in all {
             let document = self.engine.document(self.source.as_str(), self.file);
-            let Some(source) = document.without_import(&name) else {
+            let found = if any {
+                document.without_name(&name)
+            } else {
+                document.without_import(&name)
+            };
+            let Some(source) = found else {
                 continue;
             };
             let syntax = read(&source).ok_or(CodeError::InvalidResult)?;
             let (before, after) = self.versions(&source, &syntax);
             verify::permissions(before, after, self.scope, |module| {
-                module == self.engine.catalog.module
+                any || module == self.engine.catalog.module
             })?;
             let difference = difference(&self.source, &source);
             self.bytes += difference.range.len() + difference.text.len();
@@ -474,11 +495,13 @@ impl<'a> Batch<'a> {
             source: &self.source,
             syntax: &self.syntax,
             vacant: None,
+            made: None,
         };
         let after = Version {
             source,
             syntax,
             vacant: None,
+            made: None,
         };
         (before, after)
     }
@@ -601,11 +624,13 @@ impl<'a> Batch<'a> {
             source: self.original,
             syntax: &self.original_syntax,
             vacant: None,
+            made: None,
         };
         let after = Version {
             source: &self.source,
             syntax: &self.syntax,
             vacant: None,
+            made: None,
         };
         Edited {
             summary: verify::summary(before, after, file, self.bytes),

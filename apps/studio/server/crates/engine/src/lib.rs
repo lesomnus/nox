@@ -12,9 +12,11 @@ mod css;
 mod document;
 mod edit;
 mod error;
+mod extract;
 mod ids;
 mod imports;
 mod literal;
+mod locals;
 mod model;
 mod nesting;
 mod parse;
@@ -108,6 +110,8 @@ impl Engine {
         document.check_syntax()?;
         let mut tracker = Tracker::new(&document.model);
         let mut dropped = Vec::new();
+        // The same for anything that is imported, as other files have their own.
+        let mut left: Vec<String> = Vec::new();
         for action in steps {
             let (edited, after) = document.perform_with_next(&tracker.translate(action)?)?;
             let Some(after) = after else {
@@ -117,7 +121,13 @@ impl Engine {
             };
             tracker.follow(document.remap(&edited, &after));
             dropped.extend(document.dropped(&after));
+            left.extend(document.orphans(action, &after));
             document = after;
+        }
+        for name in left {
+            if let Some(source) = document.without_name(&name) {
+                document = self.document(source, file);
+            }
         }
         // The steps together decide what is used, so that a layer can leave and come back.
         for name in dropped {
@@ -126,6 +136,21 @@ impl Engine {
             }
         }
         Ok((document.source().into(), tracker.finish()))
+    }
+}
+
+impl Engine {
+    /// The source of a new file with the component that an `extract` with a module is about.
+    pub fn extract_file(
+        &self,
+        source: &str,
+        file: &str,
+        name: &str,
+        (id, to): (&str, Option<&str>),
+        scope: Option<LayerScope>,
+    ) -> Result<String, EditError> {
+        let document = self.document(source, file);
+        document.extract_file(id, name, to.unwrap_or(id), scope)
     }
 }
 

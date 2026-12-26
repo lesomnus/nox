@@ -23,6 +23,8 @@ pub struct Version<'a> {
     pub syntax: &'a Syntax,
     /// Where a screen shows nothing, such as a `null`, and its first element is about to go.
     pub vacant: Option<Range>,
+    /// The component that a design command just made.
+    pub made: Option<&'a str>,
 }
 
 impl Version<'_> {
@@ -163,7 +165,7 @@ fn pairs<'a>(before: Version<'a>, after: Version<'a>) -> Result<Vec<(usize, usiz
     let indices = |version: Version<'a>| {
         let items = version.syntax.items.iter().enumerate();
         items
-            .filter(|(_, item)| item.import.is_none())
+            .filter(|(_, item)| item.import.is_none() && !is_made(version, item))
             .map(|(index, _)| index)
             .collect::<Vec<_>>()
     };
@@ -179,6 +181,10 @@ fn pairs<'a>(before: Version<'a>, after: Version<'a>) -> Result<Vec<(usize, usiz
         return Err(CodeError::BoundaryEscape);
     }
     Ok(pairs)
+}
+
+fn is_made(version: Version, item: &Item) -> bool {
+    (version.made).is_some_and(|made| item.names.iter().any(|name| name == made))
 }
 
 /// JSX with the parentheses around it, which only matter for its layout: an element of several lines
@@ -243,6 +249,11 @@ pub fn permissions(
 ) -> Result<(), CodeError> {
     if after.syntax.depth > DEPTH.max(before.syntax.depth) {
         return Err(CodeError::TooComplex);
+    }
+    for (index, item) in after.syntax.items.iter().enumerate() {
+        if is_made(after, item) && access(after.syntax, index, scope) != Access::Full {
+            return Err(CodeError::OutOfScope(item.label.clone()));
+        }
     }
     for (old, new) in pairs(before, after)? {
         let (a, b) = (&before.syntax.items[old], &after.syntax.items[new]);

@@ -7,12 +7,15 @@ use crate::attribute::{self, named};
 use crate::catalog::{Catalog, Component, Field, Kind, Preset, Spec};
 use crate::content::Content;
 use crate::edit::{
-    Change, Edited, Placement, apply, copy, indent_of, newline, reindent, removal, surround,
+    Change, Edited, Placement, after_on_line, apply, copy, indent_of, newline, reindent, removal,
+    surround,
 };
 use crate::error::EditError;
+use crate::extract::{self, Extraction, Writer};
 use crate::ids::{Use, duplicate_ids, ids_in, rename_ids, renumber_ids};
 use crate::imports::{self, Clause};
 use crate::literal::{Structure, check, first_part, is_structured, normal, scalar};
+use crate::locals::Locals;
 use crate::model::{
     Action, Declared, Definition, Layer, LayerScope, ListChange, Members, Model, NodeRemap,
     Placement as Reason, Property, Scoped, Step, Value,
@@ -887,6 +890,7 @@ impl<'a> Document<'a> {
                 | Action::Reparent { .. }
                 | Action::Wrap { .. }
                 | Action::Unwrap { .. }
+                | Action::Extract { .. }
                 | Action::Retag { .. }
         );
         if places {
@@ -946,6 +950,7 @@ impl<'a> Document<'a> {
                 long.push(number);
             }
         }
+        tidy.extend((edited.added.iter()).filter_map(|at| starts.binary_search(at).ok()));
         if let Some(fresh) = edited.fresh {
             let is_new = |number: &usize| fresh.contains(starts[*number]);
             tidy.extend((0..starts.len()).filter(is_new));
@@ -1050,6 +1055,21 @@ impl<'a> Document<'a> {
                 to.as_ref().unwrap_or(id),
                 *scope,
             ),
+            Action::Extract {
+                id,
+                name,
+                to,
+                module,
+                scope,
+            } => {
+                let extraction = Extraction {
+                    name,
+                    to: to.as_ref().unwrap_or(id),
+                    module: module.as_deref(),
+                    exported: false,
+                };
+                self.extract(id, &extraction, *scope)
+            }
             Action::Unwrap { id, scope } => self.unwrap(id, *scope),
             Action::Retag { id, name, scope } => self.retag(id, name, *scope),
             Action::Paste {
@@ -1692,6 +1712,26 @@ impl<'a> Document<'a> {
         Some(apply(&self.source, &[change]))
     }
 
+    /// The imports that nothing needs any more after elements went into another file.
+    pub fn orphans(&self, action: &Action, after: &Document) -> Vec<String> {
+        let Action::Extract {
+            module: Some(_), ..
+        } = action
+        else {
+            return Vec::new();
+        };
+        let old = extract::idle(&self.source);
+        let mut new = extract::idle(&after.source);
+        new.retain(|name| !old.contains(name));
+        new
+    }
+
+    /// The source without the import of any name, if nothing uses that.
+    pub fn without_name(&self, name: &str) -> Option<String> {
+        let is_idle = extract::idle(&self.source).iter().any(|own| own == name);
+        is_idle.then(|| extract::without(&self.source, name, &self.style))
+    }
+
     /// The change that imports components.
     fn import(&self, names: &[&str]) -> Option<Change> {
         if names.is_empty() {
@@ -2070,6 +2110,141 @@ impl<'a> Document<'a> {
             .collect()
     }
 
+    /// The element that a layer is a child of, without code in between.
+    fn direct(&self, layer: usize) -> Option<&Element> {
+        self.parents[self.elements[layer]]
+            .map(|(parent, _)| &self.parsed.elements[parent])
+            .filter(|_| self.element(layer).context == Context::Element)
+    }
+
+    /// A layer and its siblings up to another one.
+    fn run(&self, layer: usize, last: &Element) -> Result<Vec<Range>, EditError> {
+        let element = self.element(layer);
+        if element.range == last.range {
+            return Ok(vec![element.range]);
+        }
+        let children = self.visible(self.direct(layer).ok_or(EditError::NotSiblings)?);
+        let place = |e: &Element| children.iter().position(|(_, range)| *range == e.range);
+        let (Some(from), Some(to)) = (place(element), place(last)) else {
+            return Err(EditError::NotSiblings);
+        };
+        let between = &children[from.min(to)..=from.max(to)];
+        // Never take code along whose ownership is unclear.
+        if !between.iter().all(|(c, _)| matches!(c, Child::Element(_))) {
+            return Err(EditError::NotSiblings);
+        }
+        Ok(between.iter().map(|(_, range)| *range).collect())
+    }
+
+    /// The elements that become a component, and the key that stays with its instance.
+    fn extracted(&self, layer: usize, to: &str) -> Result<(Range, Option<Change>), EditError> {
+        let run = self.run(layer, self.element(self.position(to)?))?;
+        let range = Range {
+            start: run[0].start,
+            end: run[run.len() - 1].end,
+        };
+        let key = self.key(self.element(layer)).filter(|_| run.len() == 1);
+        Ok((range, key))
+    }
+
+    /// The source of a file with the component that an `extract` with a module is about.
+    pub fn extract_file(
+        &self,
+        id: &str,
+        name: &str,
+        to: &str,
+        scope: Option<LayerScope>,
+    ) -> Result<String, EditError> {
+        let extraction = Extraction {
+            name,
+            to,
+            module: None,
+            exported: true,
+        };
+        let edited = self.extract(id, &extraction, scope)?;
+        let (_, after) = self.arranged(edited);
+        let (range, key) = self.extracted(self.position(id)?, to)?;
+        let needs = Locals::read(&self.source).needs(range, key.map(|k| k.range), true)?;
+        let code = extract::function_named(&after.source, name).unwrap_or_default();
+        let top = extract::carried(&self.source, &needs.imports, &self.style);
+        Ok(format!("{top}{code}{}", newline(&self.source)))
+    }
+
+    fn extract(
+        &self,
+        id: &str,
+        given: &Extraction,
+        scope: Option<LayerScope>,
+    ) -> Result<Edited, EditError> {
+        self.position(given.to)?;
+        let layer = self.single(id, scope)?;
+        let element = self.element(layer);
+        let (range, key) = self.extracted(layer, given.to)?;
+        let name = given.name;
+        extract::check_name(name, given.module)?;
+        if self.parsed.names.contains(name) {
+            return Err(EditError::NameTaken(name.into()));
+        }
+        self.stays(layer, &Placed::default())?;
+        let without = key.as_ref().map(|key| key.range);
+        let alone = given.exported || given.module.is_some();
+        let needs = Locals::read(&self.source).needs(range, without, alone)?;
+        let props: String = (needs.props.iter())
+            .map(|(prop, _)| format!(" {prop}={{{prop}}}"))
+            .collect();
+        let moved = key.as_ref().map_or("", |key| key.text.as_str());
+        let instance = format!("<{name}{moved}{props} />");
+        let mut touched = self.tidy().around(range.start);
+        touched.extend(self.direct(layer).map(|parent| parent.range.start));
+        touched.extend(self.starts_in(range));
+        if let Some(module) = given.module {
+            let import = self.new_import(Clause::Names(&[name]), module);
+            let start = shift(std::slice::from_ref(&import), range.start);
+            let cut = Change {
+                range,
+                text: instance,
+            };
+            let mut edited = Edited::new(&self.source, vec![import, cut]).touching(touched);
+            edited.fresh = Some(Range {
+                start,
+                end: start + 1,
+            });
+            return Ok(edited);
+        }
+        let end = extract::end_of_statement(&self.source, element.range.start);
+        let rest = after_on_line(&self.source, end);
+        let rest = rest.strip_suffix('\r').unwrap_or(rest);
+        let tail = rest.trim_start_matches([' ', '\t']);
+        let free = tail.is_empty() || tail.starts_with("//");
+        let at = end + if free { rest.len() } else { 0 };
+        let newline = newline(&self.source);
+        let several = element.range != range;
+        let writer = Writer {
+            source: &self.source,
+            style: &self.style,
+            semicolons: imports::has_semicolons(&self.source, &self.parsed.head, &self.style),
+        };
+        let lines = range.of(&self.source).contains('\n');
+        let around = writer.around(name, &needs.props, given.exported, several, lines);
+        let mut inner = reindent(&self.source, range, &around.indent, &self.parsed.verbatim);
+        if let Some(Change { range: key, .. }) = key {
+            inner.retain(|c| c.range.end <= key.start || key.end <= c.range.start);
+            inner.push(Change {
+                range: key,
+                text: String::new(),
+            });
+            inner.sort_by_key(|c| c.range.start);
+        }
+        let before = format!("{newline}{newline}{}", around.before);
+        let after = around.after + if free { "" } else { newline };
+        let mut edited =
+            Edited::extract(&self.source, range, instance, inner, (at, &before, &after));
+        if several && let Some(start) = edited.target() {
+            edited.added = vec![start - newline.len() - around.indent.len() - 2];
+        }
+        Ok(edited.touching(touched))
+    }
+
     fn wrap(
         &self,
         id: &str,
@@ -2081,23 +2256,8 @@ impl<'a> Document<'a> {
         let last = self.element(self.position(to)?);
         let layer = self.single(id, scope)?;
         let element = self.element(layer);
-        let mut run = vec![element.range];
-        let direct = self.parents[self.elements[layer]]
-            .map(|(parent, _)| &self.parsed.elements[parent])
-            .filter(|_| element.context == Context::Element);
-        if element.range != last.range {
-            let children = self.visible(direct.ok_or(EditError::NotSiblings)?);
-            let place = |e: &Element| children.iter().position(|(_, range)| *range == e.range);
-            let (Some(from), Some(to)) = (place(element), place(last)) else {
-                return Err(EditError::NotSiblings);
-            };
-            let between = &children[from.min(to)..=from.max(to)];
-            // Never take code along whose ownership is unclear.
-            if !between.iter().all(|(c, _)| matches!(c, Child::Element(_))) {
-                return Err(EditError::NotSiblings);
-            }
-            run = between.iter().map(|(_, range)| *range).collect();
-        }
+        let direct = self.direct(layer);
+        let run = self.run(layer, last)?;
         let is_container = |name| self.catalog.component(name).is_some_and(|c| c.container);
         let preset = self
             .catalog
@@ -2558,7 +2718,7 @@ impl Tracker {
     pub fn translate(&self, action: &Action) -> Result<Action, EditError> {
         let mut action = action.clone();
         match &mut action {
-            Action::Wrap { id, to, .. } => {
+            Action::Wrap { id, to, .. } | Action::Extract { id, to, .. } => {
                 *id = self.current(id)?;
                 if let Some(to) = to {
                     *to = self.current(to)?;

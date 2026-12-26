@@ -433,6 +433,18 @@ pub enum Action {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scope: Option<LayerScope>,
     },
+    /// Makes an element, or it and its siblings up to `to`, a component with this name. It goes into
+    /// the same file, or is imported from `module`, a file next to this one that has it already.
+    Extract {
+        id: String,
+        name: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        module: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scope: Option<LayerScope>,
+    },
     /// Removes a container and keeps what is inside.
     Unwrap {
         id: String,

@@ -46,4 +46,5 @@ export const places = new Set([
   "wrap",
   "unwrap",
   "retag",
+  "extract",
 ]);

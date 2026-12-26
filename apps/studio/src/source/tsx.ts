@@ -42,8 +42,18 @@ import { changeContent, contentOf } from "./content";
 import { EditError } from "./error";
 import { nestingOf, placed as placedIn } from "./nesting";
 import { duplicateIds, idsIn, renameIds, renumberIds } from "./ids";
-import { createImport, extendImport, removeImport, usedNames } from "./imports";
+import { checkName, componentAround } from "./extract";
 import {
+  carryImport,
+  createImport,
+  extendImport,
+  importedNames,
+  removeImport,
+  removeName,
+  usedNames,
+} from "./imports";
+import {
+  afterOnLine,
   applyChanges,
   copy,
   indentOf,
@@ -79,6 +89,7 @@ import {
   setPart,
   unsetPart,
 } from "./literal";
+import { Locals } from "./locals";
 import { callAround, placementOf } from "./placement";
 import { componentsOf, isBlankElement, rootOf } from "./root";
 import { analyze, isIntrinsic, isNameTaken } from "./scope";
@@ -758,6 +769,21 @@ export function inspect(
   /** The children that are not blank text. */
   const visible = (node: Pair) =>
     node.children.filter((n) => !ts.isJsxText(n) || n.text.trim());
+  /** An element and its siblings up to another one. */
+  function runOf(node: Element, last: Element): Element[] {
+    if (last === node) return [node];
+    const { parent } = node;
+    const children = isPair(parent) ? visible(parent) : [];
+    const ends = [children.indexOf(node), children.indexOf(last)];
+    const between = children.slice(Math.min(...ends), Math.max(...ends) + 1);
+    // Never take code along whose ownership is unclear.
+    if (ends.includes(-1) || !between.every(isElement))
+      throw new EditError(
+        "not_siblings",
+        "Only elements next to each other can become one.",
+      );
+    return between;
+  }
   /** The `key` of an element with the space in front of it. */
   function keyOf(node: Element): Change | undefined {
     if (ts.isJsxFragment(node)) return;
@@ -1290,23 +1316,8 @@ export function inspect(
       const last = find(to).node;
       const info = open(id, scope);
       const { node } = info;
-      const run = [node];
       const { parent } = node;
-      if (last !== node) {
-        const children = isPair(parent) ? visible(parent) : [];
-        const ends = [children.indexOf(node), children.indexOf(last)];
-        const between = children.slice(
-          Math.min(...ends),
-          Math.max(...ends) + 1,
-        );
-        // Never take code along whose ownership is unclear.
-        if (ends.includes(-1) || !between.every(isElement))
-          throw new EditError(
-            "not_siblings",
-            "Only elements next to each other can be wrapped together.",
-          );
-        run.splice(0, 1, ...between);
-      }
+      const run = runOf(node, last);
       const item = paletteItem(name);
       if (!item || !containers.includes(item.component)) throw unavailable();
       allow(
@@ -1355,6 +1366,99 @@ export function inspect(
           ...startsIn(range),
         ],
         fresh: { start, end: start + 1 },
+      };
+    },
+    extract(
+      id: string,
+      name: string,
+      {
+        to = id,
+        module,
+        scope,
+        exported = false,
+      }: {
+        to?: string;
+        module?: string;
+        scope?: LayerScope;
+        /** For the code of a file of its own. */
+        exported?: boolean;
+      } = {},
+    ): Edited {
+      const last = find(to).node;
+      const info = open(id, scope);
+      const { node } = info;
+      const run = runOf(node, last);
+      checkName(ast, name, module);
+      allow([{ name: "" }], (node) => problemAt(info, node));
+      const range = { start: run[0].getStart(ast), end: run.at(-1)!.end };
+      const several = run.length > 1;
+      // The instance is the one React looks for a key on now.
+      const key = several ? undefined : keyOf(node);
+      const locals = new Locals(ast);
+      const { props } = locals.needs(
+        range,
+        key,
+        exported || module !== undefined,
+      );
+      const instance = `<${name}${key?.text ?? ""}${props.map(([p]) => ` ${p}={${p}}`).join("")} />`;
+      const { parent } = node;
+      const touched = [
+        ...tidy().around(range.start),
+        ...(isElement(parent) ? [parent.getStart(ast)] : []),
+        ...startsIn(range),
+      ];
+      const cut: Change = { ...range, text: instance };
+      if (module !== undefined) {
+        const changes = [cut, createImport(ast, module, [name], style)];
+        const start = shift(changes.slice(1), range.start);
+        return {
+          ...applyChanges(source, changes),
+          touched,
+          fresh: { start, end: start + 1 },
+        };
+      }
+      const statement = ast.statements.find((s) => range.start < s.end)!;
+      const rest = afterOnLine(source, statement.end).replace(/\r$/, "");
+      const free = /^[ \t]*(\/\/.*)?$/.test(rest);
+      const at = statement.end + (free ? rest.length : 0);
+      const newline = newlineOf(source);
+      const lines = source.slice(range.start, range.end).includes("\n");
+      const { before, after, indent } = componentAround(
+        ast,
+        name,
+        props,
+        { several, lines, exported },
+        style,
+      );
+      const inner = applyChanges(source, [
+        ...reindent(source, range, indent, verbatim).filter(
+          (c) => !key || c.end <= key.start || key.end <= c.start,
+        ),
+        ...(key ? [{ ...key, text: "" }] : []),
+      ]);
+      const end = range.end + inner.source.length - source.length;
+      const text = inner.source.slice(range.start, end);
+      const lead = newline + newline + before;
+      const edited = applyChanges(source, [
+        cut,
+        {
+          start: at,
+          end: at,
+          text: lead + text + after + (free ? "" : newline),
+        },
+      ]);
+      const start =
+        at + instance.length - (range.end - range.start) + lead.length;
+      return {
+        source: edited.source,
+        locate(at) {
+          if (at < range.start || range.end <= at) return edited.locate(at);
+          const to = inner.locate(at);
+          return to === undefined ? undefined : start + to - range.start;
+        },
+        touched,
+        fresh: { start: range.start, end: range.start + 1 },
+        ...(several && { added: [start - (newline + indent).length - 2] }),
       };
     },
     unwrap(id: string, scope?: LayerScope): Edited {
@@ -1627,6 +1731,48 @@ export function inspect(
     /** The imported components that nothing uses. */
     unused: () => own().flatMap((i) => (i.used ? [] : [i.name])),
     used: () => own().flatMap((i) => (i.used ? [i.name] : [])),
+    /** The imports that nothing uses, whatever they are. */
+    idle() {
+      const used = usedNames(ast);
+      return importedNames(ast).filter((name) => !used.has(name));
+    },
+    /** The source without the import of a name. */
+    withoutAny(name: string) {
+      const change = removeName(ast, name, style);
+      return change ? applyChanges(source, [change]).source : source;
+    },
+    /** The code of a function at the top of the file. */
+    functionNamed(name: string) {
+      const found = ast.statements.find(
+        (s) => ts.isFunctionDeclaration(s) && s.name?.text === name,
+      )!;
+      return source.slice(found.getStart(ast), found.end);
+    },
+    /** What the component of an extraction needs of the imports. */
+    carried(id: string, to = id) {
+      const { node } = find(id);
+      const run = runOf(node, find(to).node);
+      const range = { start: run[0].getStart(ast), end: run.at(-1)!.end };
+      const key = run.length > 1 ? undefined : keyOf(node);
+      const { imports } = new Locals(ast).needs(range, key, true);
+      const newline = newlineOf(source);
+      const idle = this.idle();
+      // The classic transform of JSX needs a name that nothing else seems to use.
+      const needs = (name: string) =>
+        imports.has(name) || (name === "React" && idle.includes(name));
+      const directives: string[] = [];
+      for (const s of ast.statements) {
+        if (!ts.isExpressionStatement(s) || !ts.isStringLiteral(s.expression))
+          break;
+        directives.push(s.getText(ast) + newline + newline);
+      }
+      const lines = ast.statements.flatMap((s) => {
+        const line =
+          ts.isImportDeclaration(s) && carryImport(ast, s, needs, style);
+        return line ? [line + newline] : [];
+      });
+      return `${directives.join("")}${lines.join("")}${lines.length ? newline : ""}`;
+    },
     /** The source without the import of a component, which nothing may use. */
     without(name: string) {
       const found = own().find((i) => i.name === name && !i.used);

@@ -25,6 +25,7 @@ import { HelpDialog } from "./toolbar/help-dialog";
 import { handleShortcut, listenToClipboard } from "./toolbar/shortcuts";
 import { LostNotice } from "./toolbar/lost-notice";
 import { ErrorNotice, StatusBar } from "./toolbar/status-bar";
+import { CreateComponentDialog } from "./toolbar/create-component";
 import { NewScreenDialog } from "./toolbar/new-screen";
 import { StatesDialog } from "./toolbar/states-dialog";
 import { OpenDialog } from "./toolbar/open-dialog";
@@ -199,6 +200,7 @@ export function Studio() {
       <ContextMenu />
       <OpenDialog />
       <NewScreenDialog />
+      <CreateComponentDialog />
       <StatesDialog />
     </div>
   );

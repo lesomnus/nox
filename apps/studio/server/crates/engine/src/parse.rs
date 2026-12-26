@@ -627,6 +627,10 @@ fn import(statement: &Statement) -> Option<Import> {
     if import.import_kind.is_type() {
         return None;
     }
+    read_import(import)
+}
+
+pub fn read_import(import: &ImportDeclaration) -> Option<Import> {
     let mut result = Import {
         range: import.span.into(),
         default: None,

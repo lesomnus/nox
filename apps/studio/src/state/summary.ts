@@ -85,6 +85,8 @@ export function summarize(
       return `Wrap ${it} in ${itemName(first.name)}`;
     case "unwrap":
       return `Unwrap ${it}`;
+    case "extract":
+      return `Create component ${first.name}`;
     case "retag":
       return `Change ${it} to ${itemName(first.name)}`;
     case "paste":

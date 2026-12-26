@@ -64,6 +64,13 @@ function topOf(source: string) {
   }
 }
 
+/** Whether the statements of a file end with a semicolon. */
+export function hasSemicolons(ast: ts.SourceFile, { semi }: Style) {
+  const last = ast.statements.filter(ts.isImportDeclaration).at(-1);
+  if (last) return last.getText(ast).endsWith(";");
+  return semi ?? /;[ \t]*\r?(\n|$)/.test(ast.text);
+}
+
 /** An import of its own, for a file without one that could take the names. A text is the default. */
 export function createImport(
   ast: ts.SourceFile,
@@ -86,9 +93,7 @@ export function createImport(
     ? last.moduleSpecifier.getText(ast)
     : (directive?.getText(ast) ?? '"');
   const quote = like.startsWith("'") ? "'" : '"';
-  const ends = last
-    ? last.getText(ast).endsWith(";")
-    : (style.semi ?? /;[ \t]*\r?(\n|$)/.test(source));
+  const ends = hasSemicolons(ast, style);
   const line = (list: string) =>
     `import ${list} from ${quote}${module}${quote}${ends ? ";" : ""}`;
   const short = line(typeof names === "string" ? names : joined(names, style));
@@ -130,6 +135,87 @@ export function usedNames(ast: ts.SourceFile) {
   return used;
 }
 
+/** An import with only the names that something needs, or nothing without one of them. */
+export function carryImport(
+  { text }: ts.SourceFile,
+  declaration: ts.ImportDeclaration,
+  needs: (name: string) => boolean,
+  style: Style,
+) {
+  const { importClause, moduleSpecifier, attributes, end } = declaration;
+  if (!importClause) return;
+  const { name, namedBindings: all, isTypeOnly } = importClause;
+  const parts: string[] = [];
+  if (name && needs(name.text)) parts.push(name.text);
+  if (all && ts.isNamespaceImport(all) && needs(all.name.text))
+    parts.push(`* as ${all.name.text}`);
+  const names =
+    all && ts.isNamedImports(all)
+      ? all.elements.filter((e) => needs(e.name.text)).map((e) => e.getText())
+      : [];
+  if (!parts.length && !names.length) return;
+  const line = (list?: string) =>
+    `import ${isTypeOnly ? "type " : ""}${[...parts, ...(list ? [list] : [])].join(", ")} from ${moduleSpecifier.getText()}${
+      attributes ? text.slice(moduleSpecifier.end, attributes.end) : ""
+    }${text[end - 1] === ";" ? ";" : ""}`;
+  if (!names.length) return line();
+  const short = line(joined(names, style));
+  return style.columns(short) > style.width && names.length > 1
+    ? line(spread(text, names, style))
+    : short;
+}
+
+/** Every name that the imports of a file bring. */
+export const importedNames = (ast: ts.SourceFile) =>
+  ast.statements.flatMap((s) => {
+    if (!ts.isImportDeclaration(s) || !s.importClause) return [];
+    const { name, namedBindings: all } = s.importClause;
+    return [
+      ...(name ? [name.text] : []),
+      ...(!all
+        ? []
+        : ts.isNamespaceImport(all)
+          ? [all.name.text]
+          : all.elements.map((e) => e.name.text)),
+    ];
+  });
+
+/** Takes any name out of the imports of a file. */
+export function removeName(
+  ast: ts.SourceFile,
+  name: string,
+  style: Style,
+): Change | undefined {
+  for (const s of ast.statements) {
+    if (!ts.isImportDeclaration(s) || !s.importClause) continue;
+    const { name: own, namedBindings: all } = s.importClause;
+    if (all && ts.isNamedImports(all)) {
+      const specifier = all.elements.find((e) => e.name.text === name);
+      if (specifier) return removeImport(ast.text, specifier, style);
+    }
+    const isSpace =
+      !!all && ts.isNamespaceImport(all) && all.name.text === name;
+    if (own?.text !== name && !isSpace) continue;
+    if (!own || !all) return removeDeclaration(ast.text, s);
+    return own.text === name
+      ? { start: own.getStart(ast), end: all.getStart(ast), text: "" }
+      : { start: own.end, end: all.end, text: "" };
+  }
+}
+
+/** Takes a whole import away with its line. */
+function removeDeclaration(source: string, declaration: ts.Node): Change {
+  const at = declaration.getStart();
+  const rest = afterOnLine(source, declaration.end);
+  if (!startsLine(source, at) || rest.trim())
+    return { start: at, end: declaration.end, text: "" };
+  let end = Math.min(source.length, declaration.end + rest.length + 1);
+  // Without anything above it, the empty lines after it would be the first of the file.
+  if (!source.slice(0, at).trim())
+    end += /^(?:[ \t]*\r?\n)*/.exec(source.slice(end))![0].length;
+  return { start: at, end, text: "" };
+}
+
 /** Takes a name out of an import, and the import with its last name. */
 export function removeImport(
   source: string,
@@ -142,16 +228,7 @@ export function removeImport(
   const start = list.getStart();
   if (elements.length === 1) {
     if (clause.name) return { start: clause.name.end, end: list.end, text: "" };
-    const declaration = clause.parent as ts.ImportDeclaration;
-    const at = declaration.getStart();
-    const rest = afterOnLine(source, declaration.end);
-    if (!startsLine(source, at) || rest.trim())
-      return { start: at, end: declaration.end, text: "" };
-    let end = Math.min(source.length, declaration.end + rest.length + 1);
-    // Without anything above it, the empty lines after it would be the first of the file.
-    if (!source.slice(0, at).trim())
-      end += /^(?:[ \t]*\r?\n)*/.exec(source.slice(end))![0].length;
-    return { start: at, end, text: "" };
+    return removeDeclaration(source, clause.parent);
   }
   const names = elements.map((e) => e.getText());
   const index = elements.indexOf(specifier);
