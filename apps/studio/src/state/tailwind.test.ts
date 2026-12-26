@@ -20,6 +20,12 @@ const theme: TailwindTheme = {
   text: { sm: 14, base: 16, lg: 18 },
   weights: { normal: 400, bold: 700 },
   radius: { DEFAULT: 4, md: 6 },
+  shadows: { md: "0 4px 6px #0002" },
+  leading: { tight: 1.25 },
+  tracking: { tight: "-0.025em" },
+};
+const looks = {
+  ...{ boxShadow: "md", lineHeight: "24px", letterSpacing: "-0.025em" },
 };
 const old: TailwindTheme = {
   ...theme,
@@ -73,7 +79,24 @@ describe("utilities of Tailwind", () => {
     ],
     // Unknown, or for some cases only.
     ["md:p-4 hover:bg-white !p-2 p-2! card text-huge -p-4", {}],
-    ["p-[var(--x)] bg-white/50 rounded-t-md", {}],
+    ["p-[var(--x)] hover:bg-white/50 shadow-red-500", {}],
+    [
+      "rounded-md rounded-t rounded-tl-none",
+      {
+        ...{ borderRadius: 6, borderTopLeftRadius: 0 },
+        borderTopRightRadius: 4,
+      },
+    ],
+    [
+      "border border-dashed border-red-500 bg-white/50",
+      {
+        ...{ borderWidth: 1, borderStyle: "dashed", borderColor: "red-500" },
+        backgroundColor: "white/50",
+      },
+    ],
+    ["border-2 border-[#123]", { borderWidth: 2, borderColor: "#123" }],
+    ["shadow-md leading-6 tracking-tight", looks],
+    ["leading-tight leading-[1.3]", { lineHeight: 1.3 }],
   ])("reads %s", (classes, styles) => {
     expect(read(classes)).toEqual(styles);
   });
@@ -108,6 +131,22 @@ describe("utilities of Tailwind", () => {
     ["flex", { display: "none" }, "hidden"],
     ["", { justifyContent: "flex-end" }, "justify-end"],
     ["", { opacity: 0.37 }, "opacity-37"],
+    ["a", { borderWidth: 1, borderStyle: "dashed" }, "a border border-dashed"],
+    ["border border-red-500", { borderWidth: 3 }, "border-3 border-red-500"],
+    ["border-2", { borderColor: "#abc" }, "border-2 border-[#abc]"],
+    ["bg-white/50", { backgroundColor: "red-500" }, "bg-red-500"],
+    [
+      "rounded-t-md",
+      { borderTopLeftRadius: 0 },
+      "rounded-t-md rounded-tl-none",
+    ],
+    ["rounded", { borderBottomLeftRadius: 5 }, "rounded rounded-bl-[5px]"],
+    ["", { boxShadow: "md" }, "shadow-md"],
+    ["shadow-md", { boxShadow: "0 1px 2px #000" }, "shadow-[0_1px_2px_#000]"],
+    ["", { lineHeight: "24px" }, "leading-6"],
+    ["leading-6", { lineHeight: 1.25 }, "leading-tight"],
+    ["leading-6", { lineHeight: 1.4 }, "leading-[1.4]"],
+    ["", { letterSpacing: 0.5 }, "tracking-[0.5px]"],
   ])("changes %s with %o", (classes, values, next) => {
     expect(write(classes, values)).toBe(next);
   });

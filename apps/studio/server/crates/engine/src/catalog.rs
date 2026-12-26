@@ -58,6 +58,9 @@ pub struct Component {
     /// Takes input, so it cannot contain another one that does.
     #[serde(default)]
     pub interactive: bool,
+    /// Whether it takes the `className` and the `style` of HTML.
+    #[serde(default)]
+    styled: bool,
     /// Only for a tag of HTML.
     #[serde(flatten)]
     pub content: Content,
@@ -407,6 +410,15 @@ impl Catalog {
                 continue;
             }
             tag.fields.extend(catalog.html.common.iter().cloned());
+        }
+        let looks = (catalog.html.common.iter())
+            .filter(|field| matches!(field.name.as_str(), "className" | "style"))
+            .cloned()
+            .collect::<Vec<_>>();
+        for component in catalog.components.iter_mut().filter(|c| c.styled) {
+            let name = (component.fields.iter()).position(|field| field.name == "data-nox-name");
+            let at = name.unwrap_or(component.fields.len());
+            component.fields.splice(at..at, looks.iter().cloned());
         }
         for component in catalog
             .components

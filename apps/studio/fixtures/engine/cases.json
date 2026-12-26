@@ -9141,7 +9141,9 @@
       "id": "n0",
       "source": "<Box className=\"x\" />"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n      <Box className=\"x\" />\n    </Stack>\n  );\n}\n"
+    }
   },
   {
     "name": "paste: rejects a value that is not allowed",

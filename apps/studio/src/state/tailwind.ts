@@ -16,6 +16,11 @@ export type TailwindTheme = {
   weights: Readonly<Record<string, number>>;
   /** `DEFAULT` is the one without a name. */
   radius: Readonly<Record<string, number>>;
+  /** The CSS of each shadow. */
+  shadows?: Readonly<Record<string, string>>;
+  /** Line heights, where a number is a multiple of the font size. */
+  leading?: Readonly<Record<string, Value>>;
+  tracking?: Readonly<Record<string, Value>>;
 };
 type Values = Readonly<Record<string, Value | undefined>>;
 
@@ -50,6 +55,30 @@ const spaced: Record<string, readonly string[]> = {
   bottom: ["bottom"],
   left: ["left"],
 };
+const [topLeft, topRight, bottomRight, bottomLeft] = [
+  "borderTopLeftRadius",
+  "borderTopRightRadius",
+  "borderBottomRightRadius",
+  "borderBottomLeftRadius",
+];
+const rounded: Record<string, readonly string[]> = {
+  "": ["borderRadius"],
+  t: [topLeft, topRight],
+  r: [topRight, bottomRight],
+  b: [bottomRight, bottomLeft],
+  l: [topLeft, bottomLeft],
+  tl: [topLeft],
+  tr: [topRight],
+  br: [bottomRight],
+  bl: [bottomLeft],
+};
+const cornerOf = new Map(
+  Object.entries(rounded).flatMap(([name, props]) =>
+    props.length === 1
+      ? [[props[0], name ? `rounded-${name}` : "rounded"]]
+      : [],
+  ),
+);
 const utilityOf = new Map(
   Object.entries(spaced).flatMap(([name, props]) =>
     props.length === 1 ? [[props[0], name]] : [],
@@ -101,6 +130,12 @@ const words: Record<string, Record<string, string>> = {
       name,
     ]),
   ),
+  borderStyle: Object.fromEntries(
+    ["solid", "dashed", "dotted", "double", "none"].map((name) => [
+      "border-" + name,
+      name,
+    ]),
+  ),
   position: Object.fromEntries(
     ["static", "relative", "absolute", "fixed", "sticky"].map((n) => [n, n]),
   ),
@@ -113,14 +148,34 @@ const wordOf = new Map(
 const colored: Record<string, string> = {
   text: "color",
   bg: "backgroundColor",
+  border: "borderColor",
 };
+const colorUtility = new Map(
+  Object.entries(colored).map(([name, prop]) => [prop, name]),
+);
 /** The styles that classes can say. */
 export const utilityProps: ReadonlySet<string> = new Set([
   ...Object.keys(words),
   ...utilityOf.keys(),
   ...Object.values(colored),
-  ...["fontSize", "fontWeight", "borderRadius", "opacity"],
+  ...cornerOf.keys(),
+  ...["fontSize", "fontWeight", "borderWidth", "opacity", "boxShadow"],
+  ...["lineHeight", "letterSpacing"],
 ]);
+/** The CSS of a color of the theme, also with an opacity as in `white/50`. */
+export function paletteColor(
+  colors: TailwindTheme["colors"] | undefined,
+  text: string,
+) {
+  if (!colors) return;
+  const plain = own(colors, text);
+  if (plain !== undefined) return plain;
+  const [, name, percent] = /^(.+)\/(\d+(?:\.\d+)?)$/.exec(text) ?? [];
+  const color = name && own(colors, name);
+  return color
+    ? `color-mix(in srgb, ${color} ${percent}%, transparent)`
+    : undefined;
+}
 
 /** The names of widths that a utility takes. */
 const sizesFor = (utility: string, theme: TailwindTheme) =>
@@ -189,27 +244,51 @@ function meaningOf(utility: string, theme: TailwindTheme): Meaning | undefined {
       const size = own(theme.text, rest);
       if (name === "text" && size !== undefined)
         return { styles: { fontSize: size }, rank: 0 };
-      if (own(theme.colors, rest) !== undefined)
+      if (paletteColor(theme.colors, rest) !== undefined)
         return { styles: { [color]: rest }, rank: 0 };
+      if (name === "border" && /^\d+$/.test(rest))
+        return { styles: { borderWidth: Number(rest) }, rank: 0 };
       const given = lengthIn(rest);
       if (given === undefined) return;
       const isLength =
         typeof given === "number" || /^[\d.]+[a-z%]+$/.test(given as string);
       if (isLength && name === "bg") return;
-      return { styles: { [isLength ? "fontSize" : color]: given }, rank: 0 };
+      const length = name === "border" ? "borderWidth" : "fontSize";
+      return { styles: { [isLength ? length : color]: given }, rank: 0 };
     }
     if (name === "font") {
       const value = own(theme.weights, rest) ?? Number(inBrackets(rest));
       return value ? { styles: { fontWeight: value }, rank: 0 } : undefined;
     }
-    if (name === "rounded") {
+    const [, corners] = /^rounded(?:-([trbl]{1,2}))?$/.exec(name) ?? [];
+    if (name === "rounded" || (corners && own(rounded, corners))) {
       const value =
         own(theme.radius, rest) ??
         { none: 0, full: 9999 }[rest] ??
         lengthIn(rest);
+      if (value !== undefined) return round(corners, value);
+    }
+    if (name === "shadow") {
+      const value =
+        rest === "none" || own(theme.shadows ?? {}, rest) !== undefined
+          ? rest
+          : lengthIn(rest);
+      // `shadow-red-500` is a color, which this module does not read.
+      return typeof value === "string"
+        ? { styles: { boxShadow: value }, rank: 0 }
+        : undefined;
+    }
+    if (name === "leading" || name === "tracking") {
+      const prop = name === "leading" ? "lineHeight" : "letterSpacing";
+      const steps = name === "leading" ? stepsIn(theme, rest) : undefined;
+      const given = inBrackets(rest);
+      const value =
+        own(theme[name] ?? {}, rest) ??
+        (steps === undefined ? undefined : `${steps}px`) ??
+        (given && /^[\d.]+$/.test(given) ? Number(given) : given);
       return value === undefined
         ? undefined
-        : { styles: { borderRadius: value }, rank: 0 };
+        : { styles: { [prop]: value }, rank: 0 };
     }
     if (name === "opacity") {
       const value = /^\d+$/.test(rest)
@@ -220,9 +299,22 @@ function meaningOf(utility: string, theme: TailwindTheme): Meaning | undefined {
         : { styles: { opacity: value }, rank: 0 };
     }
   }
+  if (utility === "border") return { styles: { borderWidth: 1 }, rank: 0 };
+  if (utility === "shadow" && own(theme.shadows ?? {}, "DEFAULT"))
+    return { styles: { boxShadow: "DEFAULT" }, rank: 0 };
   const plain = own(theme.radius, "DEFAULT");
-  if (utility === "rounded" && plain !== undefined)
-    return { styles: { borderRadius: plain }, rank: 0 };
+  const [match, corners] = /^rounded(?:-([trbl]{1,2}))?$/.exec(utility) ?? [];
+  if (match && plain !== undefined) return round(corners, plain);
+}
+/** A radius for all corners, or some of them, which win. */
+function round(corners = "", value: Value): Meaning | undefined {
+  const props = own(rounded, corners);
+  return (
+    props && {
+      styles: Object.fromEntries(props.map((prop) => [prop, value])),
+      rank: corners.length,
+    }
+  );
 }
 
 export const splitClasses = (text: string) => text.split(/\s+/).filter(Boolean);
@@ -261,8 +353,14 @@ export function readUtilities(
 }
 /** The classes that say something about a style which this module does not read. */
 export function unreadable(classes: readonly string[], prop: string) {
-  if (prop !== "gap") return;
-  const found = classes.filter((name) => /^(\w+[-:])?gap-[xy]-/.test(name));
+  const sides =
+    prop === "gap"
+      ? /^(\w+[-:])?gap-[xy]-/
+      : prop === "borderWidth"
+        ? /^(\w+[-:])?border-[xytrblse](-|$)/
+        : undefined;
+  if (!sides) return;
+  const found = classes.filter((name) => sides.test(name));
   return found.length ? found.join(" ") : undefined;
 }
 
@@ -301,18 +399,51 @@ export function utilityFor(prop: string, value: Value, theme: TailwindTheme) {
           : undefined;
     return add(`${minus}${spacing}-${known ?? bracketed(size)}`);
   }
-  if (prop === "color" || prop === "backgroundColor") {
-    const name = prop === "color" ? "text" : "bg";
+  const color = colorUtility.get(prop);
+  if (color) {
     const text = String(value);
     const known =
-      own(theme.colors, text) === undefined ? keyOf(theme.colors, text) : text;
-    return add(`${name}-${known ?? bracketed(text)}`);
+      paletteColor(theme.colors, text) === undefined
+        ? keyOf(theme.colors, text)
+        : text;
+    return add(`${color}-${known ?? bracketed(text)}`);
+  }
+  if (prop === "borderWidth") {
+    if (value === 1) return add("border");
+    const known = [0, 2, 4, 8].includes(value as number);
+    return add(
+      known || (theme.step && Number.isInteger(value))
+        ? `border-${value}`
+        : `border-${bracketed(value)}`,
+    );
+  }
+  if (prop === "boxShadow") {
+    const text = String(value);
+    const known =
+      text === "none" || own(theme.shadows ?? {}, text) !== undefined
+        ? text
+        : keyOf(theme.shadows ?? {}, text);
+    if (known === "DEFAULT") return add("shadow");
+    return add(`shadow-${known ?? bracketed(text)}`);
+  }
+  if (prop === "lineHeight" || prop === "letterSpacing") {
+    const leading = prop === "lineHeight";
+    const name = leading ? "leading" : "tracking";
+    const known = keyOf(theme[name] ?? {}, value);
+    if (known) return add(`${name}-${known}`);
+    const pixels = leading && /^([\d.]+)px$/.exec(String(value));
+    const steps = pixels && theme.step && Number(pixels[1]) / theme.step;
+    if (steps && Number.isInteger(steps)) return add(`${name}-${steps}`);
+    return add(
+      `${name}-${leading && typeof value === "number" ? `[${value}]` : bracketed(value)}`,
+    );
   }
   const scales: Record<string, [string, TailwindTheme["text"]]> = {
     fontSize: ["text", theme.text],
     fontWeight: ["font", theme.weights],
-    borderRadius: ["rounded", { none: 0, full: 9999, ...theme.radius }],
   };
+  const corner = cornerOf.get(prop);
+  if (corner) scales[prop] = [corner, { none: 0, full: 9999, ...theme.radius }];
   const [name, scale] = scales[prop] ?? [];
   if (name && scale) {
     const words: Record<string, number> = { normal: 400, bold: 700 };
@@ -390,7 +521,14 @@ export function stylesOf(
   return Object.fromEntries(
     [...readUtilities(classes, theme)].flatMap(([prop, { value, utility }]) =>
       counts(utility)
-        ? [[prop, own(theme.colors, String(value)) ?? value]]
+        ? [
+            [
+              prop,
+              (prop === "boxShadow"
+                ? own(theme.shadows ?? {}, String(value))
+                : paletteColor(theme.colors, String(value))) ?? value,
+            ],
+          ]
         : [],
     ),
   );

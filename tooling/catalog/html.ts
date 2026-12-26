@@ -76,14 +76,27 @@ export const styleFields = {
   background: { ...color, syntax: "background" },
   backgroundColor: color,
   border: { ...color, syntax: "border" },
+  borderWidth: { ...length, values: 4 },
+  borderStyle: choice("none", "solid", "dashed", "dotted", "double"),
+  borderColor: color,
   borderRadius: { ...length, values: 4 },
+  borderTopLeftRadius: length,
+  borderTopRightRadius: length,
+  borderBottomRightRadius: length,
+  borderBottomLeftRadius: length,
   boxShadow: text,
-  opacity: ratio,
+  opacity: { ...ratio, limits: { min: 0, max: 1 } },
   fontSize: length,
   fontWeight: { ...ratio, keywords: ["normal", "bold"] },
   lineHeight: { ...ratio, css: true },
   letterSpacing: signed,
   textAlign: choice("start", "center", "end", "left", "right", "justify"),
+} as const satisfies Record<string, PropField>;
+
+/** How any element can look besides its own properties. The primitives of Nox take it as well. */
+export const styled = {
+  className: text,
+  style: { kind: "style", fields: styleFields },
 } as const satisfies Record<string, PropField>;
 
 /** Attributes that every element has. */
