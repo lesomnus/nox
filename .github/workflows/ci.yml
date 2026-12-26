@@ -72,8 +72,13 @@ jobs:
           name: browser-results-${{ matrix.shard }}
           path: test-results/
 
+  # The specs run one after another, so the job is split to keep the wait short.
   studio:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -88,11 +93,12 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run build:studio:server
       - run: npx vitest run apps/studio
-      - run: npm run test:studio
+        if: matrix.shard == 1
+      - run: npm run test:studio -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: studio-results
+          name: studio-results-${{ matrix.shard }}
           path: test-results/
 
   # The basics in the browsers that the studio job does not cover. A failure is reported here and

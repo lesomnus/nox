@@ -4,7 +4,8 @@ process.env.NOX_STUDIO_TYPES ??= "off";
 
 export default defineConfig({
   testDir: "./tests",
-  workers: 1,
+  // One at a time unless asked: the specs are sensitive to a busy machine.
+  workers: Number(process.env.NOX_STUDIO_WORKERS ?? 1),
   // Every test starts its own Vite, which a busy machine or a CI runner slows down a lot.
   timeout: 120_000,
   expect: { timeout: 10_000 },
