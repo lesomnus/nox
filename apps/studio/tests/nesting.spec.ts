@@ -46,7 +46,7 @@ const find = async (page: Page, query: string) => {
   await page.getByRole("combobox", { name: "Find a component" }).fill(query);
 };
 
-test("what HTML does not allow says why, wherever it would be", async ({
+test("what HTML does not allow goes to the next place that takes it", async ({
   studio,
   page,
 }) => {
@@ -61,22 +61,19 @@ test("what HTML does not allow says why, wherever it would be", async ({
 
   // Somewhere inside a link, which is not the direct parent.
   await layer("div").click();
-  await find(page, "nox button");
-  await page.getByRole("combobox", { name: "Find a component" }).fill("button");
-  await expect(option("Button").first()).toContainText(
-    "Button cannot be inside a. A control cannot contain another control.",
-  );
+  await find(page, "button");
+  await expect(option("Button").first()).toContainText("into main");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 
   // The source of a component tells what it is.
   await layer("tbody").click();
   await find(page, "panel");
-  await expect(option("Panel")).toContainText("tbody holds only tr.", {
+  await expect(option("Panel")).toContainText("into main", {
     timeout: 60_000,
   });
   await page.getByRole("combobox", { name: "Find a component" }).fill("line");
-  await expect(option("Line")).not.toHaveAttribute("aria-disabled");
+  await expect(option("Line")).not.toContainText("into main");
   await option("Line").click();
   const first = '          <Line name="First" />\n';
   await studio.saved(source.replace(first, first + "          <Line />\n"));
@@ -87,14 +84,18 @@ test("a container cannot be dragged into a link with a button in it", async ({
   studio,
   page,
 }) => {
+  const link = () => /<a [^]*<\/a>/.exec(studio.read())![0];
+  const before = link();
   const plain = studio.read();
   const row = (hasText: string) => studio.layers().filter({ hasText }).first();
   await row("Stack").dragTo(row("div"));
-  await page.waitForTimeout(500);
-  expect(studio.read()).toBe(plain);
+  // It goes among the siblings of the link instead.
+  await expect.poll(studio.read).not.toBe(plain);
+  expect(link()).toBe(before);
   await row("Button").click();
   await page.keyboard.press("Delete");
   await expect.poll(studio.read).not.toContain("<Button");
   await row("Stack").dragTo(row("div"));
-  await expect.poll(studio.read).toMatch(/<Stack ?\/>\s*<\/div>\s*<\/a>/);
+  await expect.poll(studio.read).not.toMatch(/<\/a>[^]*<Stack/);
+  expect(link()).toContain("<Stack");
 });
