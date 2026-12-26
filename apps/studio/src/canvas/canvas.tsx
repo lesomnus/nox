@@ -28,9 +28,10 @@ import { drillInto, enterFrame, hoverAt, pickAt } from "./pick";
 import { Artboard } from "./screen";
 import {
   bringBack,
+  canvasMeasured,
   fitWhenLoaded,
+  followWindow,
   keepView,
-  frameCenter,
   frameFits,
   keepFrame,
   panBy,
@@ -215,31 +216,13 @@ export function Canvas() {
     if (!getState().viewReady || cut) fitWhenLoaded();
   }, [place]);
   useLayoutEffect(() => {
-    // A window that changes its size keeps a centered frame in the center.
-    const sizeNow = () => ({
-      width: dom.viewport?.clientWidth ?? 0,
-      height: dom.viewport?.clientHeight ?? 0,
-    });
-    let size = sizeNow();
-    const observer = new ResizeObserver(() => (size = sizeNow()));
+    canvasMeasured();
+    const observer = new ResizeObserver(canvasMeasured);
     if (dom.viewport) observer.observe(dom.viewport);
-    const resize = () => {
-      const next = sizeNow();
-      const center = frameCenter();
-      const move = (axis: "x" | "y", length: "width" | "height") =>
-        Math.abs(center[axis] - size[length] / 2) < 2
-          ? (next[length] - size[length]) / 2
-          : 0;
-      const [dx, dy] = [move("x", "width"), move("y", "height")];
-      const fitted = frameFits(size.width);
-      size = next;
-      if (dx || dy) panBy(dx, dy);
-      if (fitted && !frameFits(next.width)) bringBack(next.width);
-    };
-    window.addEventListener("resize", resize);
+    window.addEventListener("resize", followWindow);
     return () => {
       observer.disconnect();
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", followWindow);
     };
   }, []);
   useLayoutEffect(() => {
