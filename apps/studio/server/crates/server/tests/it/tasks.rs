@@ -275,8 +275,15 @@ async fn an_external_save_discards_the_draft_and_is_kept() {
             break;
         }
     }
-    // Rolling back afterwards does not bring the old text back.
+    // What was in it can still be read, until the person does not want it any more.
     let params = json!({ "task": task });
+    let kept = human.ok("task.read", params.clone()).await;
+    let files = kept["files"].as_array().unwrap();
+    let kept = files.iter().find(|f| f["path"] == "a.tsx").unwrap();
+    assert_eq!(kept["source"], "two");
+    assert_eq!(kept["baseSource"], "one");
+    human.ok("task.rollback", params.clone()).await;
+    // Rolling back does not bring the old text back.
     assert_eq!(human.err("task.rollback", params).await, "task_closed");
     assert_eq!(server.text("a.tsx"), "from the IDE");
     for document in [&a, &b] {

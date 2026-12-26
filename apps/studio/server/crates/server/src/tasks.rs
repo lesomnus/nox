@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::documents::{Change, check_size};
@@ -28,13 +28,17 @@ use crate::protocol::{
 use crate::studio::{Actor, Core, ExecutionPolicy};
 
 mod amend;
+mod kept;
+mod rebase;
 use amend::Amendments;
+pub(crate) use kept::Keeper;
+use rebase::Lost;
 
 /// How many finished tasks can still be looked up.
 const CLOSED_LIMIT: usize = 100;
 const BATCH_LIMIT: usize = 200;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum State {
     Editing,
@@ -47,7 +51,7 @@ pub enum State {
 }
 
 /// Whether the code an AI session wrote in this task may run in a preview.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Execution {
     /// The drafts contain nothing but design edits, or a person wrote them.
@@ -64,7 +68,7 @@ impl State {
 }
 
 /// Which parts of a document a task may change.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct Place {
     whole: bool,
     components: BTreeSet<String>,
@@ -101,7 +105,7 @@ impl Place {
 }
 
 /// Everything a task may do.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct Permissions {
     targets: BTreeMap<String, Place>,
     operations: BTreeSet<Operation>,
@@ -247,7 +251,9 @@ impl Permissions {
 }
 
 /// The working copy of one file. It exists only while the task holds the file's lease.
+#[derive(Clone, Serialize, Deserialize)]
 struct Draft {
+    #[serde(skip)]
     token: u64,
     base_revision: String,
     base: String,
@@ -291,11 +297,14 @@ struct Expansion {
     reason: String,
 }
 
+#[derive(Serialize, Deserialize)]
 pub struct Task {
     id: String,
     summary: String,
     actor: Actor,
     approver: String,
+    /// A digest of the key of that session, by which its window is known when it comes back.
+    approver_key: String,
     allowed: Permissions,
     /// The approver commits the result, not the actor.
     review: bool,
@@ -306,6 +315,7 @@ pub struct Task {
     step: u64,
     drafts: BTreeMap<String, Draft>,
     commands: Vec<Value>,
+    #[serde(skip)]
     expansion: Option<Expansion>,
     decisions: BTreeMap<String, bool>,
     /// The approver refused to run the code of the current drafts.
@@ -316,6 +326,10 @@ pub struct Task {
     amended: Amendments,
     /// How it ended, for a task without drafts.
     ended: Option<(Execution, Vec<Value>)>,
+    /// How often the drafts were put on top of what something else saved.
+    rebased: u64,
+    /// What was in the drafts of a task that was cancelled, by document.
+    lost: BTreeMap<String, Lost>,
 }
 
 #[derive(Default)]
@@ -424,6 +438,20 @@ impl Tasks {
         })
     }
 
+    /// Whether a finished draft of this document waits for its approver.
+    pub fn submitted_on(&self, document: &str) -> bool {
+        self.on(document).any(|t| t.state == State::Submitted)
+    }
+
+    /// Takes over the new token of a lease that its holder kept.
+    pub fn renew_token(&mut self, document: &str, token: u64) {
+        for task in self.all.values_mut().filter(|t| t.state.active()) {
+            if let Some(draft) = task.drafts.get_mut(document) {
+                draft.token = token;
+            }
+        }
+    }
+
     /// Whether the session works on a task, or waits for the answer to one.
     pub fn busy(&self, session: &str) -> bool {
         self.all
@@ -463,6 +491,11 @@ impl Task {
             }),
             "decisions": self.decisions,
             "byHand": self.amended.view(),
+            "rebased": self.rebased,
+            "lost": self.lost.iter().map(|(document, lost)| json!({
+                "document": document,
+                "path": lost.path,
+            })).collect::<Vec<_>>(),
         });
         if let (Some(view), Value::Object(allowed)) = (view.as_object_mut(), self.allowed.view()) {
             view.extend(allowed);
@@ -568,6 +601,7 @@ impl Core {
             "execution": task.execution(),
             "changes": task.changes(),
             "byHand": task.amended.view(),
+            "rebased": task.rebased,
             "drafts": drafts,
         });
         self.emit("task.draft", data);
@@ -650,12 +684,14 @@ impl Core {
             },
             None => caller.clone(),
         };
+        let approver_key = self.key_of(&caller.id);
         let id = self.tasks.insert(|id| Task {
             id,
             summary: params.summary,
             review: params.review && actor.id != caller.id,
             actor,
             approver: caller.id.clone(),
+            approver_key,
             allowed,
             note: String::new(),
             state: State::Editing,
@@ -669,6 +705,8 @@ impl Core {
             extend: None,
             amended: Amendments::default(),
             ended: None,
+            rebased: 0,
+            lost: BTreeMap::new(),
         });
         self.announce_task(&id)
     }
@@ -923,6 +961,9 @@ impl Core {
     fn drafts_view(&self, id: &str) -> Outcome<Value> {
         let task = self.tasks.get(id)?;
         let mut files = Vec::new();
+        for (document, lost) in &task.lost {
+            files.push(self.lost_view(document, lost)?);
+        }
         for (document, draft) in &task.drafts {
             let path = &self.document(document)?.relative;
             let mut file = draft.view(document);
@@ -1124,7 +1165,9 @@ impl Core {
             _ => false,
         };
         if !ready || task.step != params.step {
-            let message = if approving {
+            let message = if approving && task.state == State::Submitted {
+                "The draft has changed since. Look at it again before you save it."
+            } else if approving {
                 "The AI session has not submitted this step."
             } else {
                 "Preview the current step before committing it."
@@ -1293,7 +1336,11 @@ impl Core {
             ));
         }
         if !task.state.active() {
-            return Err(task.closed());
+            if task.lost.is_empty() {
+                return Err(task.closed());
+            }
+            // Nobody wants it back.
+            return self.forget_lost(&params.task);
         }
         self.close(&params.task, State::RolledBack, None);
         Ok(json!({ "task": self.tasks.get(&params.task)?.view() }))
@@ -1313,6 +1360,9 @@ impl Core {
         task.expansion = None;
         let drafts = std::mem::take(&mut task.drafts);
         let delegated = task.actor.id != task.approver;
+        if delegated && state == State::Cancelled {
+            self.keep_lost(id, &drafts);
+        }
         let _ = self.announce_task(id);
         if delegated {
             for (document, draft) in drafts {
@@ -1321,10 +1371,10 @@ impl Core {
         }
     }
 
-    /// Discards every draft based on this document.
-    pub(crate) fn cancel_tasks_on(&mut self, document: &str, reason: &str) {
+    /// Discards every draft based on this document, except those of the tasks in `spared`.
+    pub(crate) fn cancel_tasks_on(&mut self, document: &str, reason: &str, spared: &[String]) {
         let ids: Vec<_> = self.tasks.on(document).map(|t| t.id.clone()).collect();
-        for id in ids {
+        for id in ids.into_iter().filter(|id| !spared.contains(id)) {
             self.close(&id, State::Cancelled, Some(reason));
         }
     }

@@ -98,6 +98,64 @@ fn apart(a: &Hunk, b: &Hunk) -> bool {
     a.end <= b.start || b.end <= a.start
 }
 
+/// Two names that are added to the same import are no conflict. Moves those of `one` into `other`,
+/// and leaves out what both of them did.
+pub fn join(base: &str, one: &mut Vec<Hunk>, other: &mut [Hunk]) {
+    let import = |at: usize| {
+        let line = base[..at].rfind('\n').map_or(0, |n| n + 1);
+        base[line..].starts_with("import")
+    };
+    one.retain(|hunk| {
+        if other.contains(hunk) {
+            return false;
+        }
+        let at = &hunk.range;
+        let adds = at.is_empty() && import(at.start) && hunk.text.trim_start().starts_with(',');
+        let same = other.iter_mut().find(|o| o.range == *at);
+        match same {
+            Some(added) if adds && added.text.trim_start().starts_with(',') => {
+                let names = |text: &str| -> Vec<String> {
+                    text.split(',').map(|n| n.trim().to_owned()).collect()
+                };
+                let known = names(&added.text);
+                for name in names(&hunk.text) {
+                    if !name.is_empty() && !known.contains(&name) {
+                        added.text.push_str(", ");
+                        added.text.push_str(&name);
+                    }
+                }
+                false
+            }
+            _ => true,
+        }
+    });
+}
+
+/// Whether every component that a source uses is named somewhere else in it, as an import or a
+/// declaration does.
+pub fn names_known(source: &str) -> bool {
+    let all = tokens(source);
+    let mut used = BTreeSet::new();
+    let mut named = BTreeSet::new();
+    for (at, token) in all.iter().enumerate() {
+        if !token.starts_with(|c: char| c.is_ascii_uppercase()) {
+            continue;
+        }
+        let before = at.checked_sub(1).map(|n| all[n]);
+        if matches!(before, Some("<" | "/")) {
+            used.insert(*token);
+        } else {
+            named.insert(*token);
+        }
+    }
+    used.is_subset(&named)
+}
+
+/// Whether both hunks can be applied next to all of the others.
+pub fn fits(hunk: &Hunk, others: &[Hunk]) -> bool {
+    others.iter().all(|other| apart(hunk, other))
+}
+
 /// The base with both changes, or nothing if they overlap.
 pub fn merge(base: &str, one: &[Hunk], other: &[Hunk]) -> Option<String> {
     if one.iter().any(|a| other.iter().any(|b| !apart(a, b))) {
@@ -200,6 +258,24 @@ mod tests {
         );
         // What goes away can have a new neighbor.
         assert_eq!(merged("a b c", "a c", "a b x c").as_deref(), Some("a x c"));
+    }
+
+    #[test]
+    fn names_that_two_people_import_are_both_there() {
+        let base = "import { A } from \"x\";\n<A />";
+        let (one, other) = (
+            base.replace("{ A }", "{ A, B }"),
+            base.replace("{ A }", "{ A, C, B }"),
+        );
+        let (mut one, mut other) = (hunks(base, &one), hunks(base, &other));
+        join(base, &mut one, &mut other);
+        assert!(one.is_empty());
+        let mut two = hunks(base, &base.replace("{ A }", "{ A, D }"));
+        join(base, &mut two, &mut other);
+        let merged = merge(base, &two, &other).unwrap();
+        assert_eq!(merged, "import { A, C, B, D } from \"x\";\n<A />");
+        assert!(names_known(&merged));
+        assert!(!names_known("import { A } from \"x\"; <A><E /></A>"));
     }
 
     #[test]

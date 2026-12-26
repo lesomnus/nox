@@ -223,6 +223,12 @@ impl Core {
             }
         };
         let restored = presence == Presence::Deleted;
+        if source.is_empty() && self.being_written(id) {
+            return Err(Failure::new(
+                Code::DocumentMissing,
+                "The file is empty at the moment, as when a program writes it.",
+            ));
+        }
         if let Some(document) = self.documents.get_mut(id) {
             document.presence = Presence::Present;
             if restored || source != document.source {
@@ -232,6 +238,28 @@ impl Core {
             }
         }
         Ok(())
+    }
+
+    /// Whether a file that is empty now probably gets its content in a moment. Emptying and writing
+    /// it are two steps for many programs, and in between no draft would fit.
+    fn being_written(&mut self, id: &str) -> bool {
+        let now = self.clock.now();
+        let grace = self.settings.missing_grace;
+        let waits = self.tasks.submitted_on(id);
+        let Some(document) = self.documents.get_mut(id) else {
+            return false;
+        };
+        if !waits || document.source.is_empty() {
+            return false;
+        }
+        match document.presence {
+            Presence::Present => {
+                document.presence = Presence::Missing { since: now };
+                true
+            }
+            Presence::Missing { since } => now.saturating_sub(since) < grace,
+            Presence::Deleted => false,
+        }
     }
 
     fn missing(&mut self, id: &str) {

@@ -68,6 +68,15 @@ impl Leases {
         }
     }
 
+    /// Changes who gets the document back in the end.
+    pub fn return_to(&mut self, document: &str, token: u64, session: &str) {
+        if let Some(lease) = self.held.get_mut(document)
+            && lease.token == token
+        {
+            lease.origin = Some(session.to_owned());
+        }
+    }
+
     /// The fencing check made before every write.
     pub fn check(&self, session: &str, grant: &LeaseGrant) -> Outcome<&Lease> {
         let details = json!({ "document": grant.document });
@@ -256,6 +265,15 @@ impl Core {
         Ok(())
     }
 
+    /// Gives a document of a kept draft to its sessions, whether they are open or not.
+    pub(crate) fn reserve(&mut self, document: &str, actor: &str, approver: &str) -> u64 {
+        let (now, ttl) = (self.clock.now(), self.settings.lease_ttl);
+        let origin = Some(approver.to_owned());
+        self.leases.put(document, actor, origin, ttl, now);
+        self.announce_lease(document, "delegated");
+        self.leases.issued
+    }
+
     /// Hands leases over without a moment in which they are free.
     pub(crate) fn transfer(&mut self, from: &Actor, to: &str, documents: &[String], ttl: u64) {
         let now = self.clock.now();
@@ -304,7 +322,7 @@ impl Core {
                 .get(&lease.document)
                 .is_some_and(|l| l.token == lease.token)
             {
-                self.cancel_tasks_on(&lease.document, reason);
+                self.cancel_tasks_on(&lease.document, reason, &[]);
                 self.hand_back(&lease.document, lease.token, reason);
             }
         }
@@ -329,19 +347,24 @@ impl Core {
         self.announce_lease(document, reason);
     }
 
-    /// Discards drafts and fences requests made before the document changed outside the server.
+    /// Discards drafts that do not fit any more and fences requests made before the document changed outside the server.
     /// The holder keeps the document but has to read it again to learn the new token.
     pub(crate) fn fence(&mut self, document: &str) {
-        self.cancel_tasks_on(document, "external_change");
+        let rebased = self.rebase_drafts(document);
+        self.cancel_tasks_on(document, "external_change", &rebased);
         let token = self.leases.token();
         if let Some(lease) = self.leases.held.get_mut(document) {
             lease.token = token;
             self.announce_lease(document, "external_change");
         }
+        self.tasks.renew_token(document, token);
+        for task in &rebased {
+            self.announce_rebased(task, document);
+        }
     }
 
     pub(crate) fn drop_lease(&mut self, document: &str, reason: &str) {
-        self.cancel_tasks_on(document, reason);
+        self.cancel_tasks_on(document, reason, &[]);
         if self.leases.held.remove(document).is_some() {
             self.announce_lease(document, reason);
         }

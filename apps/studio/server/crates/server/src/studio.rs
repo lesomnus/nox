@@ -24,7 +24,7 @@ use crate::protocol::{
 };
 use crate::selection::Selections;
 use crate::sessions::{Replay, Replays, Sessions};
-use crate::tasks::Tasks;
+use crate::tasks::{Keeper, Tasks};
 use crate::watch::Watcher;
 use crate::workspace::{STATE_DIR, Workspace};
 
@@ -96,7 +96,7 @@ pub enum Principal {
 }
 
 /// The caller of the request being handled.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Actor {
     pub id: String,
     pub kind: SessionKind,
@@ -127,6 +127,7 @@ pub(crate) struct Core {
     pub captures: Captures,
     pub models: Models,
     pub journal: Journal,
+    pub keeper: Keeper,
     /// A write that was interrupted and could not be undone yet.
     pub interrupted: Option<Record>,
     pub recovery: Option<Recovery>,
@@ -151,6 +152,7 @@ impl Studio {
         let workspace = Workspace::new(&settings.root, &settings.own)?;
         let journal = Journal::open(&settings.state_dir)?;
         let interrupted = journal.load()?;
+        let keeper = Keeper::new(&settings.state_dir);
         let (watcher, watching) = Watcher::new();
         let studio = Arc::new(Self {
             core: Mutex::new(Core {
@@ -172,6 +174,7 @@ impl Studio {
                 captures: Captures::default(),
                 models: Models::default(),
                 journal,
+                keeper,
                 interrupted,
                 recovery: None,
                 watcher,
@@ -179,7 +182,11 @@ impl Studio {
                 settings,
             }),
         });
-        studio.lock().recover();
+        {
+            let mut core = studio.lock();
+            core.recover();
+            core.restore_drafts();
+        }
         watching.start(Arc::downgrade(&studio))?;
         Ok(studio)
     }
@@ -197,16 +204,22 @@ impl Studio {
             core.polled = now;
             core.refresh();
         }
+        core.keep_drafts();
     }
 
     /// Compares every open document with the disk now.
     pub fn refresh(&self) {
-        self.lock().refresh();
+        let mut core = self.lock();
+        core.refresh();
+        core.keep_drafts();
     }
 
     /// Handles one request body. Blocking: it may read and write files.
     pub fn handle(&self, principal: Principal, key: Option<&str>, body: &[u8]) -> Reply {
-        self.lock().handle(principal, key, body)
+        let mut core = self.lock();
+        let reply = core.handle(principal, key, body);
+        core.keep_drafts();
+        reply
     }
 
     pub fn check(&self, principal: Principal, key: &str) -> Outcome<()> {
@@ -490,7 +503,11 @@ impl Core {
             self.sessions
                 .open(key.clone(), params.kind, params.label, params.idle_ms, now);
         let view = session.view();
+        let id = session.id.clone();
         self.emit("session.opened", json!({ "session": view.clone() }));
+        if let (SessionKind::Human, Some(earlier)) = (params.kind, &params.resumes) {
+            self.claim_drafts(earlier, &id);
+        }
         Ok(json!({
             "session": view,
             "key": key,
@@ -547,6 +564,9 @@ impl Core {
             Request::TaskExpand(p) => self.expand(actor, p),
             Request::TaskResolve(p) => self.resolve(actor, p),
             Request::TaskAttach(p) => self.attach(actor, p),
+            Request::TaskAdopt(p) => self.adopt_draft(actor, &p),
+            Request::TaskContinue(p) => self.continue_draft(actor, &p),
+            Request::TaskRestore(p) => self.restore(actor, &p),
             Request::PreviewReport(p) => self.report(actor, p),
             Request::SelectionPublish(p) => self.select(actor, p),
             Request::CaptureRequest(p) => self.request_capture(actor, p),
