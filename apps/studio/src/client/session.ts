@@ -195,7 +195,7 @@ const interrupted = () =>
 const unanswered = () =>
   new StudioError(
     "interrupted",
-    "The connection was lost during this edit, and the file has changed since. Check whether the edit is there.",
+    "The connection was lost during this edit, and the file has changed since. Check whether the change is there.",
   );
 const changedOutside = new Set(["external_change", "deleted"]);
 const conflict = () =>
