@@ -64,6 +64,7 @@ import { pickAt } from "./pick";
 import { scopeOf } from "../state/shared";
 import { carriedSlot, straying } from "./preview";
 import { childrenOf, pathTo } from "../state/tree";
+import { RadiusHandles } from "./radius";
 import { Rulers } from "./rulers";
 import {
   flowAxis,
@@ -910,6 +911,9 @@ export function Overlay({ alt }: { alt: boolean }) {
                     />
                   )}
                 </Placed>
+                {!locked && !offset && drag?.kind !== "insert" && (
+                  <RadiusHandles layer={selected} node={node} />
+                )}
                 {plain && !locked && <InsertButtons layer={selected} />}
               </>
             )}

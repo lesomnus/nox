@@ -38,6 +38,8 @@ const plainName = (layer: Layer, name: string) =>
   !layer.html || Object.hasOwn(htmlInfo(layer.name)?.props ?? {}, name)
     ? partName("style", name)
     : name;
+/** What a layer calls a member of its `style`. */
+export const plainStyle = plainName;
 const styleNames: ReadonlySet<string> = new Set(Object.keys(styleFields));
 /** What the primitives have no property for, and an editor offers anyway. */
 const offers: Readonly<Record<string, readonly string[]>> = {

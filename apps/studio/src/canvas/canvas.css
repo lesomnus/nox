@@ -409,6 +409,20 @@
   height: 5px;
 }
 
+/* They are over the paddings, and the handles for the size are over them. */
+.overlay .radius-handle {
+  padding: 0;
+  pointer-events: auto;
+  touch-action: none;
+  border: 1px solid var(--studio-accent);
+  border-radius: 50%;
+  background: var(--studio-on-accent);
+  cursor: default;
+}
+.overlay .radius-handle:hover {
+  background: var(--studio-accent);
+}
+
 .overlay .spacing {
   --ink: color-mix(in srgb, var(--studio-spacing) 45%, transparent);
   pointer-events: auto;

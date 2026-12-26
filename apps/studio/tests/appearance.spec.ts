@@ -143,3 +143,51 @@ test("a class is the place for it if the app has Tailwind", async ({
   await fill(studio, "borderRadius", "6");
   await expect.poll(studio.read).toContain("borderRadius: 6");
 });
+
+test("a handle in a corner rounds it on the canvas", async ({
+  studio,
+  page,
+}) => {
+  const big = source.replace("padding={16}", "padding={16} height={120}");
+  studio.write(big);
+  await studio.saved(big);
+  await select(studio, "Box");
+  const box = studio.screen().getByText("Card").locator("..");
+  const handle = studio.button("Radius top left");
+  const drag = async (by: number) => {
+    const at = (await handle.boundingBox())!;
+    const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + by / 2, y + by / 2, { steps: 4 });
+    await page.mouse.move(x + by, y + by, { steps: 4 });
+  };
+  await drag(12);
+  // The page follows, and the file waits for the end.
+  await expect(box).toHaveCSS("border-radius", "20px");
+  expect(studio.read()).toBe(big);
+  await shot(page, "radius");
+  await page.mouse.up();
+  const round = big.replace("radius={8}", "radius={20}");
+  await studio.saved(round);
+  await expect(box).toHaveCSS("border-radius", "20px");
+  // Alone with Alt.
+  await page.keyboard.down("Alt");
+  await drag(-20);
+  await expect(box).toHaveCSS("border-radius", "0px 20px 20px");
+  await page.mouse.up();
+  await page.keyboard.up("Alt");
+  const cut = big.replace("radius={8}", 'radius="0 20px 20px"');
+  await studio.saved(cut);
+  // Escape takes it back.
+  await drag(10);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await studio.saved(cut);
+  await studio.button("Undo").click();
+  await studio.saved(round);
+
+  // An element of HTML with nothing to round has no handles.
+  await select(studio, "Plain");
+  await expect(handle).toHaveCount(0);
+});
