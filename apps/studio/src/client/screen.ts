@@ -18,6 +18,8 @@ export type ScreenHost = {
   getState(): Pick<EditState, "model" | "source" | "revision">;
   renderSucceeded(revision: string): void;
   renderFailed(revision: string, error: unknown): void;
+  /** Keeps React from rendering a version that nobody wants to see, until another one is there. */
+  hold?(): Promise<void> | undefined;
 };
 type Evaluated = {
   model: WireModel;
@@ -30,7 +32,9 @@ declare global {
   // Set by the screen module. A second export would keep React from preserving its state.
   var __noxScreen: Evaluated | undefined;
   interface Window {
-    __registerBeforePerformReactRefresh?: (hook: () => void) => void;
+    __registerBeforePerformReactRefresh?: (
+      hook: () => void | Promise<void>,
+    ) => void;
   }
 }
 /** What the module that ran last contains. It may not be on the screen yet. */
@@ -115,7 +119,7 @@ export function followScreen(
   };
   open(first, reason);
 
-  window.__registerBeforePerformReactRefresh?.(() => {
+  const refreshing = () => {
     if (paused) return;
     const now = evaluated();
     drawn = now?.count ?? drawn;
@@ -134,6 +138,11 @@ export function followScreen(
     });
     requestAnimationFrame(finish);
     setTimeout(finish, 50);
+  };
+  // React waits for a promise, and then renders whatever ran last.
+  window.__registerBeforePerformReactRefresh?.(() => {
+    const held = paused ? undefined : edit.hold?.();
+    return held ? held.then(refreshing) : refreshing();
   });
   // The screen module subscribes to its next version a moment after it ran, so drafts that follow
   // each other closely get lost, and so does the version after one that threw.

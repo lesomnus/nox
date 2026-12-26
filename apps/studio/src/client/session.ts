@@ -140,6 +140,15 @@ type Cancelled = {
   /** When the server had restored the source. */
   over?: number;
 };
+/** What the screen must not show, because a drag was cancelled. */
+export type Dropped = {
+  /** What was there before the drag. */
+  base: string;
+  /** Its drafts, as far as the server has told about them. */
+  drafts: string[];
+  /** Another draft of it can still come. */
+  open: boolean;
+};
 type Shown = { revision: string; model: Model; diagnostics: Diagnostic[] };
 
 /**
@@ -1359,6 +1368,26 @@ export class EditSession {
     for (const { drafts } of this.cancelled) drafts.revisions.delete(revision);
   }
 
+  /** The drags that were cancelled, for whoever renders the screen elsewhere. */
+  dropped(): Dropped[] {
+    this.forgetCancelled();
+    const server = this.client.state;
+    const restored = server && working(server, this.document)?.revision;
+    return this.cancelled.map(({ base, drafts, over }) => ({
+      base,
+      drafts: [...drafts.revisions].filter(
+        (revision) => over === undefined || revision !== restored,
+      ),
+      open: over === undefined,
+    }));
+  }
+  private forgetCancelled() {
+    const now = performance.now();
+    this.cancelled = this.cancelled.filter(
+      ({ over }) => over === undefined || now - over < LATE_MS,
+    );
+  }
+
   /** What puts back everything that a drag changed, as far as it can be drawn. */
   private undoing({ base, commands }: Pending): NodeCommand[] {
     const layers = this.modelOf(base)?.layers ?? [];
@@ -1380,10 +1409,7 @@ export class EditSession {
    */
   private drawBack(shown: string, model: Model | undefined) {
     const server = this.client.state;
-    const now = performance.now();
-    this.cancelled = this.cancelled.filter(
-      ({ over }) => over === undefined || now - over < LATE_MS,
-    );
+    this.forgetCancelled();
     return this.cancelled.flatMap((drag) => {
       const { base, drafts, commands, over } = drag;
       if (shown === base) return [];

@@ -55,6 +55,21 @@ const markup = (studio: Studio) =>
     .locator("#root")
     .evaluate((root) => root.innerHTML);
 
+/** Notes every style that an element gets from now on, also if it has it only for a moment. */
+const noteStyles = (studio: Studio) =>
+  studio
+    .screen()
+    .locator("#root")
+    .evaluate((root) => {
+      root.dataset.styles = "";
+      new MutationObserver((records) => {
+        for (const { target } of records)
+          root.dataset.styles += `${(target as Element).getAttribute("style")}\n`;
+      }).observe(root, { subtree: true, attributeFilter: ["style"] });
+    });
+const noted = async (studio: Studio) =>
+  (await studio.screen().locator("#root").getAttribute("data-styles")) ?? "";
+
 const text = (studio: Studio, name: string) =>
   studio.screen().getByText(name, { exact: true });
 
@@ -155,9 +170,13 @@ for (const [name, drag] of Object.entries({ ...drags, "a place": order }))
   test(`Escape takes back ${name} to the letter`, async ({ studio, page }) => {
     const source = studio.read();
     const before = await markup(studio);
+    const placed = await look(studio);
     const letGo = await holdDrafts(page);
+    await noteStyles(studio);
     await pull(studio, drag);
-    await expect.poll(() => markup(studio)).not.toBe(before);
+    // Once the pointer rests, a style sheet shows the drag, and the elements are as before.
+    await expect.poll(() => look(studio)).not.toEqual(placed);
+    expect(await noted(studio)).toContain("!important");
     await page.keyboard.press("Escape");
     await expect.poll(() => markup(studio)).toBe(before);
     await page.mouse.up();
@@ -168,3 +187,65 @@ for (const [name, drag] of Object.entries({ ...drags, "a place": order }))
     expect(await markup(studio)).toBe(before);
     expect(studio.read()).toBe(source);
   });
+
+test("a draft that comes after Escape is never shown", async ({
+  studio,
+  page,
+}) => {
+  const source = studio.read();
+  const before = await markup(studio);
+  let sent = () => {};
+  const asked = new Promise<void>((resolve) => (sent = resolve));
+  let letGo = () => {};
+  const released = new Promise<void>((resolve) => (letGo = resolve));
+  let drafted = 0;
+  await page.route("**/__nox/server/v1/rpc", async (route) => {
+    const body = route.request().postData() ?? "";
+    if (body.includes('"task.batch"')) {
+      sent();
+      await released;
+      const response = await route.fetch();
+      drafted++;
+      return route.fulfill({ response });
+    }
+    // The draft is there for a while before the server takes it back.
+    if (body.includes('"task.rollback"')) await page.waitForTimeout(700);
+    await route.continue();
+  });
+  // The box has no width, so nothing drawn on top of the draft could take it back.
+  await studio.click(text(studio, "One"), { modifiers: ["ControlOrMeta"] });
+  await page.keyboard.press("Escape");
+  const { x, y } = await studio.center(studio.button("Resize right"));
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 90, y, { steps: 6 });
+  // The pointer rests, and Studio asks for a draft right before the drag is cancelled.
+  await asked;
+  await page.keyboard.press("Escape");
+  await expect.poll(() => markup(studio)).toBe(before);
+  await studio
+    .screen()
+    .locator("#root")
+    .evaluate((root) => {
+      root.dataset.seen = "";
+      const { innerHTML } = root;
+      new MutationObserver(() => {
+        if (!root.dataset.seen && root.innerHTML !== innerHTML)
+          root.dataset.seen = root.innerHTML;
+      }).observe(root, { subtree: true, childList: true, attributes: true });
+    });
+  letGo();
+  await page.mouse.up();
+  await studio.saved(source);
+  await page.waitForTimeout(1000);
+  expect(drafted).toBe(1);
+  expect(await studio.screen().locator("#root").getAttribute("data-seen")).toBe(
+    "",
+  );
+  // The next drag is shown and saved as usual.
+  await pull(studio, drags["a gap"]);
+  await page.mouse.up();
+  await expect.poll(studio.read).not.toBe(source);
+  await studio.saved(studio.read());
+  await expect.poll(() => markup(studio)).not.toBe(before);
+});
