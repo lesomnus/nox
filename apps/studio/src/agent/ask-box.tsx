@@ -116,6 +116,7 @@ function Box({ chat }: { chat: Chat | undefined }) {
       data-phase={phase}
       area={area}
       on={nodes}
+      clear
       onKeyDown={(e) => {
         // The browser has a use for it as well.
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")
