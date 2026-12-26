@@ -11,7 +11,7 @@
  * and has no other place to go, so it is over everything that belongs to the selection.
  */
 .canvas-area {
-  /* The empty screen, and the frame of the focus. */
+  /* The empty screen, the frame of the focus, and the badge at the pointer. */
   --z-viewport-front: 1;
   /* The banner, the other notices and the card of a change. */
   --z-notice: 3;
@@ -466,7 +466,7 @@
 .pointer-badge {
   left: 0;
   top: 0;
-  z-index: var(--z-guide);
+  z-index: var(--z-viewport-front);
   pointer-events: none;
   font: 500 11px/16px var(--ui-font-sans);
   background: var(--studio-spacing-strong);
