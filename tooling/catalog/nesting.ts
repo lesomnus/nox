@@ -3,8 +3,12 @@ import { contentProblem, htmlInfo } from "./html";
 
 /** An element as an editor sees it. Unknown props hold any other value. */
 export type ScreenNode = {
-  /** Catalog name, HTML tag, or `text` for literal text. */
+  /** Catalog name, HTML tag, or `text` for literal text. Empty for any other component. */
   name: string;
+  /** What a person calls it, if not by that name. */
+  title?: string;
+  /** The tag of HTML that a component of the app renders around everything else. */
+  root?: string;
   props?: Readonly<Record<string, unknown>>;
   children?: readonly ScreenNode[];
   /** Elements passed through named slots. */
@@ -19,10 +23,68 @@ export type Problem = {
 export function rules(infos: Readonly<Record<string, ComponentInfo>>) {
   const info = (name: string): ComponentInfo | undefined =>
     Object.hasOwn(infos, name) ? infos[name] : undefined;
+  const tagOf = ({ name, root }: ScreenNode) => root ?? name;
+  const titleOf = ({ name, title }: ScreenNode) => title ?? name;
   const interactive = (node: ScreenNode) =>
-    !!htmlInfo(node.name)?.interactive ||
+    !!htmlInfo(tagOf(node))?.interactive ||
     !!info(node.name)?.interactive ||
     (node.name === "Section" && node.props?.as === "button");
+  const isNox = ({ name }: ScreenNode) => !!info(name) || name === "text";
+
+  /**
+   * Why HTML does not allow a node somewhere inside these ancestors, whatever is in between. The
+   * edit server has the same rules in `nesting.rs`.
+   */
+  function insideProblem(
+    node: ScreenNode,
+    path: readonly ScreenNode[],
+  ): string | undefined {
+    const tag = tagOf(node);
+    const title = titleOf(node);
+    if (tag === "form" && path.some((a) => tagOf(a) === "form"))
+      return "A form cannot be inside another form.";
+    // A link holds what the element around it does.
+    let around = path.length - 1;
+    while (around >= 0 && path[around].name === "a") around--;
+    if (around >= 0 && around < path.length - 1) {
+      const problem = contentProblem(
+        tag,
+        path[around].name,
+        isNox(node),
+        title,
+      );
+      if (problem) return problem;
+    }
+    const is = htmlInfo(tag)?.is;
+    if (is?.includes("flow") && !is.includes("phrasing")) {
+      const edge = [...path]
+        .reverse()
+        .find((a) => ["p", "button", "td", "th", "caption"].includes(tagOf(a)));
+      if (edge && tagOf(edge) === "p")
+        return tag === "p"
+          ? "A p cannot be inside another p."
+          : `${title} cannot be inside a p, which ends where a block begins.`;
+    }
+    if (interactive(node)) {
+      const outer = [...path].reverse().find(interactive);
+      if (outer)
+        return `${title} cannot be inside ${titleOf(outer)}. A control cannot contain another control.`;
+    }
+    return undefined;
+  }
+  /** Why HTML does not allow a node directly inside the last of these ancestors. */
+  function htmlProblem(
+    node: ScreenNode,
+    path: readonly ScreenNode[],
+    slot = "children",
+  ): string | undefined {
+    const parent = path.at(-1);
+    const direct =
+      slot === "children" && parent
+        ? contentProblem(tagOf(node), parent.name, isNox(node), titleOf(node))
+        : undefined;
+    return direct ?? insideProblem(node, path);
+  }
 
   /**
    * Why a component cannot be placed, or undefined when it can. Ancestors run
@@ -51,19 +113,7 @@ export function rules(infos: Readonly<Record<string, ComponentInfo>>) {
       if (accepts !== "any" && !accepts.includes(node.name))
         return `The ${slot} of ${parent.name} can only hold ${accepts.join(", ")}.`;
     }
-    if (slot === "children" && parent) {
-      const nox = !!target || node.name === "text";
-      const problem = contentProblem(node.name, parent.name, nox);
-      if (problem) return problem;
-    }
-    if (node.name === "form" && path.some((a) => a.name === "form"))
-      return "A form cannot be inside another form.";
-    if (interactive(node)) {
-      const outer = [...path].reverse().find(interactive);
-      if (outer)
-        return `${node.name} cannot be inside ${outer.name}. A control cannot contain another control.`;
-    }
-    return undefined;
+    return htmlProblem(node, path, slot);
   }
 
   const textOf = (node: ScreenNode): boolean =>
@@ -128,5 +178,5 @@ export function rules(infos: Readonly<Record<string, ComponentInfo>>) {
     visit(root, [], []);
     return problems;
   }
-  return { nestingProblem, lintScreen };
+  return { nestingProblem, htmlProblem, insideProblem, lintScreen };
 }

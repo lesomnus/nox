@@ -31,7 +31,13 @@ function outcome(run: () => object) {
   try {
     return run();
   } catch (e) {
-    if (e instanceof EditError) return { error: true, code: e.code };
+    if (e instanceof EditError) {
+      const { code, message } = e;
+      // Only the reasons of HTML are the same in both engines.
+      const reason =
+        code === "unavailable_component" && !/ added here/.test(message);
+      return { error: true, code, ...(reason && { message }) };
+    }
     throw e;
   }
 }

@@ -8,6 +8,7 @@ use crate::edit::{Change, Edited};
 use crate::error::EditError;
 use crate::literal::{Structure, is_structured, scalar};
 use crate::model::{Part, Value};
+use crate::nesting::Placed;
 use crate::parse::{Attribute, Child, Element, Initializer, Literal, Parsed, Range, Tag, parse};
 use crate::print::{is_blank, is_space};
 use crate::text::attribute_of;
@@ -93,7 +94,11 @@ impl Snippet {
                     continue;
                 }
                 let child = names.get(&child.start)?;
-                if !own.container || !catalog.accepts(Some(&own.name), Some(&child.name)) {
+                if !own.container
+                    || (catalog
+                        .accepts(Some(Placed::named(&own.name)), &Placed::named(&child.name)))
+                    .is_err()
+                {
                     return None;
                 }
             }

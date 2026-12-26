@@ -176,18 +176,23 @@ const values: [string, unknown][] = [
   ],
 ];
 /** A component of the app, with code that no other edit writes. */
-const project: Project = {
+const projectWith = (template: string): Project => ({
   aliases: [],
   components: [
     {
       ...{ id: "/list#List", name: "List", export: "List" },
       ...{ modules: ["/list"], from: "/list", container: false, text: false },
-      fields: [],
-      template:
-        "<{tag} render={(item) => item.name} sort={async (all) => all} data={{ 'a': 1, 'b': { 'c-d': 2, e: 3 } }} onClose={() => {}} />",
+      ...{ fields: [], template },
     },
   ],
-};
+});
+const template =
+  "<{tag} render={(item) => item.name} sort={async (all) => all} data={{ 'a': 1, 'b': { 'c-d': 2, e: 3 } }} onClose={() => {}} />";
+const project = projectWith(template);
+/** Without settings nobody knows how the code has to look, so it stays as it is. */
+const plain = projectWith(
+  template.replace(/'([ab])'/g, "$1").replaceAll("'", '"'),
+);
 function command(r: Random, source: string): SourceCommand {
   const { layers } = inspect(source).model;
   const layer = r.pick(layers);
@@ -263,7 +268,11 @@ async function check(seed: number, given?: Format) {
   const source = await pretty(imports + r.pick(around)(element(r, 0)), format);
   const step = command(r, source);
   let output: string;
-  const options = { file: "screen.tsx", format, project };
+  const options = {
+    file: "screen.tsx",
+    format,
+    project: given ? project : plain,
+  };
   const dump = (expect: unknown) =>
     dumped.push({
       name: `${seed} ${JSON.stringify(format)}`,

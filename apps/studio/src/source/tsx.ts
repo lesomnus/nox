@@ -9,6 +9,7 @@ import {
   holdsText,
   infoOf,
   moduleOf,
+  htmlProblem,
   nestingProblem,
   swapsOf,
   noProject,
@@ -19,6 +20,7 @@ import {
   type Path,
   type Project,
   type ProjectComponent,
+  type ScreenNode,
   type PropField,
   type Value as AnyValue,
   type WireLayer,
@@ -38,6 +40,7 @@ import {
 import { declaredProps, inferField, isHidden } from "./component";
 import { changeContent, contentOf } from "./content";
 import { EditError } from "./error";
+import { nestingOf, placed as placedIn } from "./nesting";
 import { duplicateIds, idsIn, renameIds, renumberIds } from "./ids";
 import { createImport, extendImport, removeImport, usedNames } from "./imports";
 import {
@@ -684,11 +687,8 @@ export function inspect(
 
   const notContainer = () =>
     new EditError("not_container", "Choose a container.");
-  const unavailable = () =>
-    new EditError(
-      "unavailable_component",
-      "This component cannot be added here.",
-    );
+  const unavailable = (reason = "This component cannot be added here.") =>
+    new EditError("unavailable_component", reason);
   const because = (layer: WireLayer) =>
     `${layer.placement?.reason ?? "Code renders this layer more than once"}. Change it in the source.`;
   const shared = (layer: WireLayer) =>
@@ -845,9 +845,10 @@ export function inspect(
       slot,
     }: { index?: number; scope?: LayerScope; slot?: string },
     names: readonly string[],
+    nodes: readonly ScreenNode[] = names.map((name) => ({ name })),
   ) {
     const inside = (node: Element, info: Info | undefined) => {
-      if (!names.every((name) => fits(info, name))) throw unavailable();
+      allow(nodes, (node) => problemIn(info, node));
       const target = place(source, node, slotsOf(node), index, style);
       return {
         target,
@@ -857,7 +858,7 @@ export function inspect(
     };
     if (slot !== undefined) {
       const { info, target } = opening(id, slot, scope);
-      if (!names.every((name) => fits(info, name, slot))) throw unavailable();
+      allow(nodes, (node) => problemIn(info, node, slot));
       return {
         target,
         parent: info.node as Element | undefined,
@@ -888,7 +889,7 @@ export function inspect(
     }
     if (index)
       throw new EditError("invalid_index", "This position does not exist.");
-    if (!names.every((name) => fits(undefined, name))) throw unavailable();
+    allow(nodes, (node) => problemIn(undefined, node));
     const target: Placement = {
       ...blank,
       indent: indentOf(source, blank.start),
@@ -907,24 +908,50 @@ export function inspect(
     !layer || layer.drawing || layer.local || layer.external || layer.fragment
       ? ""
       : layer.name;
-  /** Whether a layer can hold a component. A fragment holds what the layer around it does. */
-  function fits(
+  /** The same for the rules, with what HTML has to know about it. */
+  const placed = (layer: WireLayer | undefined) => placedIn(layer, project);
+  type Refused = (node: ScreenNode) => string | undefined;
+  /** Throws the first reason that there is. */
+  function allow(nodes: readonly ScreenNode[], problem: Refused) {
+    for (const node of nodes) {
+      const reason = problem(node);
+      if (reason !== undefined) throw unavailable(reason || undefined);
+    }
+  }
+  /**
+   * Why a layer cannot hold a component, or nothing if it can. The reason is empty if it is not one
+   * of HTML. A fragment holds what the layer around it does.
+   */
+  function problemIn(
     parent: Info | undefined,
-    name: string,
+    node: ScreenNode,
     slot?: string,
-  ): boolean {
-    if (!slot && parent?.layer.fragment) return stays(parent, name, true);
+  ): string | undefined {
+    if (!slot && parent?.layer.fragment) return problemAt(parent, node, true);
     // What the catalog does not know can be an icon as well as anything else.
-    if (slot && (!name || htmlInfo(name))) return true;
-    return !nestingProblem(name, [known(parent?.layer)], slot);
+    if (slot && (!node.name || htmlInfo(node.name))) return;
+    const path = [placed(parent?.layer)];
+    if (!nestingProblem(node, path, slot)) return;
+    return htmlProblem(node, path, slot) ?? "";
   }
-  /** Whether a component can be where a layer is. `always` also where code decides that. */
-  function stays({ slot, held }: Info, name: string, always = false): boolean {
+  /** The same for the place of a layer. `always` also where code decides that. */
+  function problemAt(
+    { slot, held }: Info,
+    node: ScreenNode,
+    always = false,
+  ): string | undefined {
     const parent = slot ?? held;
-    if (!parent) return !always || fits(undefined, name);
+    if (!parent) return always ? problemIn(undefined, node) : undefined;
     const around = byElement.get(parent.parent);
-    return !around && !always ? true : fits(around, name, held?.prop);
+    return !around && !always ? undefined : problemIn(around, node, held?.prop);
   }
+  /** Why an element cannot be directly inside of another one. */
+  const holding =
+    (name: string): Refused =>
+    (node) =>
+      nestingProblem(node, [name])
+        ? (htmlProblem(node, [{ name }]) ?? "")
+        : undefined;
   /** Where a property of a layer can take an element, and the change that puts it there. */
   function opening(id: string, name: string, scope?: LayerScope) {
     const info = open(id, scope);
@@ -1135,6 +1162,7 @@ export function inspect(
           id,
           { index, scope, slot },
           [],
+          [{ name: "", title: own.name, root: own.root }],
         );
         if (own.parents && !own.parents.includes(holder ?? ""))
           throw unavailable();
@@ -1224,12 +1252,12 @@ export function inspect(
             "occupied_slot",
             "Something is in this place already. Remove or replace it first.",
           );
-        if (!fits(parent, known(layer), into)) throw unavailable();
+        allow([placed(layer)], (node) => problemIn(parent, node, into));
       } else if (slot && parent.node === slot.parent) {
         const to = index ?? siblings.length;
         if (to === slot.index || to === slot.index + 1)
           return unchanged(source);
-      } else if (!fits(parent, known(layer))) throw unavailable();
+      } else allow([placed(layer)], (node) => problemIn(parent, node));
       if (!isSameScope(range.start, at))
         throw new EditError(
           "different_scope",
@@ -1276,18 +1304,12 @@ export function inspect(
         run.splice(0, 1, ...between);
       }
       const item = paletteItem(name);
-      if (
-        !item ||
-        !containers.includes(item.component) ||
-        !run.every((n) => {
-          const inner = byElement.get(n);
-          return (
-            !inner || !nestingProblem(known(inner.layer), [item.component])
-          );
-        }) ||
-        !stays(info, item.component)
-      )
-        throw unavailable();
+      if (!item || !containers.includes(item.component)) throw unavailable();
+      allow(
+        run.flatMap((n) => byElement.get(n)?.layer ?? []).map(placed),
+        holding(item.component),
+      );
+      allow([{ name: item.component }], (node) => problemAt(info, node));
       const { tags, changes } = named([item.component], node);
       let snippet = item.snippet(tags[0]);
       if (text !== undefined) {
@@ -1347,8 +1369,10 @@ export function inspect(
           "not_child",
           "Code expects a single element here. Change it in the source.",
         );
-      if (!inside(node).every(({ layer }) => stays(info, known(layer))))
-        throw unavailable();
+      allow(
+        inside(node).map(({ layer }) => placed(layer)),
+        (node) => problemAt(info, node),
+      );
       const touched = [
         ...(direct ? [slot!.parent.getStart(ast)] : []),
         ...startsIn(layer).slice(1),
@@ -1420,9 +1444,12 @@ export function inspect(
         : [[], []];
       const { props } = components[next];
       const attrs = tag.attributes.properties;
+      allow([{ name: next }], (node) => problemAt(info, node));
+      allow(
+        inside(node).map(({ layer }) => placed(layer)),
+        holding(next),
+      );
       if (
-        !stays(info, next) ||
-        !inside(node).every((l) => !nestingProblem(known(l.layer), [next])) ||
         (!holdsText(next) &&
           children.some((n) => ts.isJsxText(n) && n.text.trim())) ||
         Object.entries(props).some(
@@ -1536,12 +1563,12 @@ export function inspect(
   function retagHtml(info: Info, name: string): Edited {
     const { layer, node, tag } = info;
     if (name === layer.name) return unchanged(source);
-    if (
-      !swapsOf(layer.name).includes(name) ||
-      !stays(info, name) ||
-      !inside(node).every((l) => !nestingProblem(known(l.layer), [name]))
-    )
-      throw unavailable();
+    if (!swapsOf(layer.name).includes(name)) throw unavailable();
+    allow([{ name }], (node) => problemAt(info, node));
+    allow(
+      inside(node).map(({ layer }) => placed(layer)),
+      holding(name),
+    );
     const names = [
       tag!,
       ...(ts.isJsxElement(node) ? [node.closingElement] : []),
@@ -1591,6 +1618,8 @@ export function inspect(
     tidy,
     /** What the settings of the project change in what was just written. */
     restyle: (written: readonly Range[]) => style.restyle(ast, written),
+    /** What HTML does not allow in the file as it is, with how often. */
+    nesting: () => nestingOf(wire.layers, project),
     /** The imported components that nothing uses. */
     unused: () => own().flatMap((i) => (i.used ? [] : [i.name])),
     used: () => own().flatMap((i) => (i.used ? [i.name] : [])),

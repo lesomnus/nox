@@ -17,6 +17,7 @@ use crate::model::{
     Action, Definition, Layer, LayerScope, ListChange, Members, Model, NodeRemap,
     Placement as Reason, Property, Scoped, Step, Value,
 };
+use crate::nesting::Placed;
 use crate::parse::{
     Around, Attribute, Child, Context, Element, Held, Initializer, Parsed, Place, Props, Range,
     Slot, Tag, is_reserved, parse,
@@ -850,7 +851,31 @@ impl<'a> Document<'a> {
             return Ok((edited, None));
         }
         let (edited, after) = self.arranged(edited);
+        // A copy adds nothing that is not there already.
+        let places = matches!(
+            action,
+            Action::Insert { .. }
+                | Action::Paste { .. }
+                | Action::Reparent { .. }
+                | Action::Wrap { .. }
+                | Action::Unwrap { .. }
+                | Action::Retag { .. }
+        );
+        if places {
+            self.check_nesting(&after)?;
+        }
         Ok((edited, Some(after)))
+    }
+
+    /// Refuses what HTML does not allow, unless this version has it as well.
+    fn check_nesting(&self, after: &Document) -> Result<(), EditError> {
+        let before = self.catalog.nesting(&self.model.layers);
+        let problems = self.catalog.nesting(&after.model.layers).into_iter();
+        let mut new =
+            problems.filter(|(problem, count)| before.get(problem).is_none_or(|old| old < count));
+        new.next().map_or(Ok(()), |(problem, _)| {
+            Err(EditError::UnavailableComponent(Some(problem)))
+        })
     }
 
     /// Lays out what an edit changed, the way it was laid out before.
@@ -1235,34 +1260,39 @@ impl<'a> Document<'a> {
     }
 
     /// Whether a component can be where an element is.
-    fn stays(&self, layer: usize, child: Option<&str>) -> bool {
+    fn stays(&self, layer: usize, child: &Placed) -> Result<(), EditError> {
         let index = self.elements[layer];
         if let Some((parent, held)) = self.held(index) {
             let around = self.holders[index].and_then(|(parent, _)| self.layers[parent]);
             let prop = parent.attributes[held.attribute].name().unwrap_or_default();
-            return around
-                .is_none_or(|around| self.catalog.fits_slot(self.known(around), prop, child));
+            let Some(around) = around else {
+                return Ok(());
+            };
+            return (self.catalog).accepts_in(Some(self.placed(around)), prop, child);
         }
         let around = self.around(layer);
-        around.is_none() || self.can_hold(around, child)
+        if around.is_none() {
+            return Ok(());
+        }
+        self.can_hold(around, child)
     }
 
     /// Whether a component can be a child of an element. A fragment holds what the layer around it
     /// does.
-    fn can_hold(&self, element: Option<usize>, child: Option<&str>) -> bool {
+    fn can_hold(&self, element: Option<usize>, child: &Placed) -> Result<(), EditError> {
         if let Some(index) = element
             && let Some(layer) = self.layers[index]
             && self.model.layers[layer].fragment
         {
             if let Some((parent, held)) = self.held(index) {
                 let around = self.holders[index].and_then(|(parent, _)| self.layers[parent]);
-                let around = around.and_then(|around| self.known(around));
+                let around = around.map(|around| self.placed(around));
                 let prop = parent.attributes[held.attribute].name().unwrap_or_default();
-                return self.catalog.fits_slot(around, prop, child);
+                return self.catalog.accepts_in(around, prop, child);
             }
             return self.can_hold(self.parents[index].map(|(parent, _)| parent), child);
         }
-        let parent = element.and_then(|index| self.known(self.layers[index]?));
+        let parent = element.and_then(|index| Some(self.placed(self.layers[index]?)));
         self.catalog.accepts(parent, child)
     }
 
@@ -1486,27 +1516,29 @@ impl<'a> Document<'a> {
         index: Option<usize>,
         scope: Option<LayerScope>,
         slot: Option<&str>,
-        names: &[&str],
+        given: &[Placed],
     ) -> Result<(Placement, Option<&Element>), EditError> {
-        let holds =
-            |element: Option<usize>| names.iter().all(|name| self.can_hold(element, Some(name)));
+        let holds = |element: Option<usize>| {
+            let mut given = given.iter();
+            given.try_for_each(|place| self.can_hold(element, place))
+        };
         if let Some(slot) = slot {
             let (layer, target, _) = self.opening(id, slot, scope)?;
-            let parent = self.known(layer);
-            if !(names.iter()).all(|name| self.catalog.fits_slot(parent, slot, Some(name))) {
-                return Err(EditError::UnavailableComponent);
+            let parent = Some(self.placed(layer));
+            for place in given {
+                self.catalog.accepts_in(parent, slot, place)?;
             }
             return Ok((target, Some(self.element(layer))));
         }
         let inside = |element: usize| {
-            if !holds(Some(element)) {
-                return Err(EditError::UnavailableComponent);
-            }
+            holds(Some(element))?;
             let element = &self.parsed.elements[element];
             Ok((self.placement(element, index)?, Some(element)))
         };
         if id != ROOT {
-            let layer = if self.is_line_for(id, scope, names) {
+            let names: Vec<&str> = given.iter().filter_map(|place| place.name).collect();
+            let is_known = names.len() == given.len();
+            let layer = if is_known && self.is_line_for(id, scope, &names) {
                 self.position(id)?
             } else {
                 self.container(id, scope)?
@@ -1531,9 +1563,7 @@ impl<'a> Document<'a> {
         if index.is_some_and(|index| index > 0) {
             return Err(EditError::InvalidIndex);
         }
-        if !holds(None) {
-            return Err(EditError::UnavailableComponent);
-        }
+        holds(None)?;
         let indent = indent_of(&self.source, blank.start).into();
         Ok((Placement::instead(blank, indent), None))
     }
@@ -1719,6 +1749,11 @@ impl<'a> Document<'a> {
         is_known.then_some(layer.name.as_str())
     }
 
+    /// The same for the rules of HTML.
+    fn placed(&self, layer: usize) -> Placed<'_> {
+        self.catalog.placed(&self.model.layers[layer])
+    }
+
     /// Copied elements with the names they have at `at`. Adds what has to be imported.
     fn printed<'s>(
         &self,
@@ -1750,13 +1785,18 @@ impl<'a> Document<'a> {
         let own = project.iter().enumerate();
         if let Some((own, template)) = own.filter_map(|(i, c)| Some((i, c.template(name)?))).next()
         {
-            let (target, element) = self.place(id, index, scope, slot, &[])?;
+            let place = Placed {
+                title: &project[own].component.name,
+                root: project[own].root.as_deref(),
+                ..Placed::default()
+            };
+            let (target, element) = self.place(id, index, scope, slot, &[place])?;
             let layer = element.and_then(|element| self.parsed.element_at(element.range.start));
             let layer = layer.and_then(|element| self.layers[element]);
             let parent = layer.map(|layer| &self.model.layers[layer].name);
             let parents = project[own].parents.as_ref();
             if parents.is_some_and(|p| parent.is_none_or(|parent| !p.contains(parent))) {
-                return Err(EditError::UnavailableComponent);
+                return Err(EditError::UnavailableComponent(None));
             }
             let at = element.map_or(target.range.start, |element| element.range.start);
             let (tag, import) = self.reference_own(own, at);
@@ -1768,9 +1808,9 @@ impl<'a> Document<'a> {
         let plain = self.catalog.template(name).filter(|_| preset.is_none());
         let Some(component) = preset.map(Preset::component).or(plain.map(|_| name)) else {
             self.reach(id, scope, slot)?;
-            return Err(EditError::UnavailableComponent);
+            return Err(EditError::UnavailableComponent(None));
         };
-        let (target, element) = self.place(id, index, scope, slot, &[component])?;
+        let (target, element) = self.place(id, index, scope, slot, &[Placed::named(component)])?;
         let at = element.map_or(target.range.start, |element| element.range.start);
         let section = element.filter(|_| slot.is_none());
         let cells = section.map_or(Vec::new(), |section| self.cells_for(component, section));
@@ -1932,12 +1972,8 @@ impl<'a> Document<'a> {
             if !is_empty {
                 return Err(EditError::OccupiedSlot);
             }
-            if !self
-                .catalog
-                .fits_slot(self.known(to), prop, self.known(layer))
-            {
-                return Err(EditError::UnavailableComponent);
-            }
+            let (parent, child) = (self.placed(to), self.placed(layer));
+            self.catalog.accepts_in(Some(parent), prop, &child)?;
         } else if moving.child && parent.range == container.range {
             let siblings = &container.slots;
             let from = siblings.iter().position(|s| s.range == range);
@@ -1945,8 +1981,8 @@ impl<'a> Document<'a> {
             if from.is_some_and(|from| to == from || to == from + 1) {
                 return Ok(self.edited(None));
             }
-        } else if !self.can_hold(Some(self.elements[to]), self.known(layer)) {
-            return Err(EditError::UnavailableComponent);
+        } else {
+            self.can_hold(Some(self.elements[to]), &self.placed(layer))?;
         }
         let scopes = Scopes::new(&self.parsed);
         if !scopes.is_same_scope(range.start, container.range.start) {
@@ -1974,19 +2010,24 @@ impl<'a> Document<'a> {
     }
 
     /// Whether every layer among these elements can be directly inside `parent`.
-    fn all_fit(&self, parent: Option<&str>, elements: impl Iterator<Item = Range>) -> bool {
-        self.all(elements, |child| self.catalog.accepts(parent, child))
+    fn all_fit(
+        &self,
+        parent: &str,
+        elements: impl Iterator<Item = Range>,
+    ) -> Result<(), EditError> {
+        let parent = Placed::named(parent);
+        self.all(elements, |child| self.catalog.accepts(Some(parent), child))
     }
 
     fn all(
         &self,
         mut elements: impl Iterator<Item = Range>,
-        fits: impl Fn(Option<&str>) -> bool,
-    ) -> bool {
-        elements.all(|range| {
+        fits: impl Fn(&Placed) -> Result<(), EditError>,
+    ) -> Result<(), EditError> {
+        elements.try_for_each(|range| {
             let element = self.parsed.element_at(range.start);
             let layer = element.and_then(|element| self.layers[element]);
-            layer.is_none_or(|layer| fits(self.known(layer)))
+            layer.map_or(Ok(()), |layer| fits(&self.placed(layer)))
         })
     }
 
@@ -2032,12 +2073,10 @@ impl<'a> Document<'a> {
         let preset = self
             .catalog
             .preset(name)
-            .filter(|preset| {
-                is_container(preset.component())
-                    && self.all_fit(Some(preset.component()), run.iter().copied())
-                    && self.stays(layer, Some(preset.component()))
-            })
-            .ok_or(EditError::UnavailableComponent)?;
+            .filter(|preset| is_container(preset.component()))
+            .ok_or(EditError::UnavailableComponent(None))?;
+        self.all_fit(preset.component(), run.iter().copied())?;
+        self.stays(layer, &Placed::named(preset.component()))?;
         let (mut snippet, tag, import) = self.snippet(preset, element.range.start)?;
         if let Some(source) = source {
             let given = Snippet::read(source, self.catalog)?;
@@ -2048,7 +2087,7 @@ impl<'a> Document<'a> {
             snippet = self.printed(&given, element.range.start, "", &mut Vec::new())?;
         }
         // Presets with content of their own have no place for the element.
-        let open = (snippet.strip_suffix(" />")).ok_or(EditError::UnavailableComponent)?;
+        let open = (snippet.strip_suffix(" />")).ok_or(EditError::UnavailableComponent(None))?;
         // The outermost element of an item is the one React looks for a key on.
         let key = self.key(element).filter(|_| run.len() == 1);
         let (head, attributes) = open.split_at(1 + tag.len());
@@ -2126,9 +2165,7 @@ impl<'a> Document<'a> {
                 "Code expects a single element here".into(),
             ));
         }
-        if !self.all(shown(element), |child| self.stays(position, child)) {
-            return Err(EditError::UnavailableComponent);
-        }
+        self.all(shown(element), |child| self.stays(position, child))?;
         let outer = element.range;
         let mut touched = Vec::new();
         if is_direct {
@@ -2208,25 +2245,25 @@ impl<'a> Document<'a> {
         let own = self
             .known(position)
             .and_then(|name| self.catalog.component(name))
-            .ok_or(EditError::UnavailableComponent)?;
+            .ok_or(EditError::UnavailableComponent(None))?;
         let next = self
             .catalog
             .component(name)
             .filter(|component| component.container)
-            .ok_or(EditError::UnavailableComponent)?;
+            .ok_or(EditError::UnavailableComponent(None))?;
         if next.name == layer.name {
             return Ok(Edited::new(&self.source, Vec::new()));
         }
         let holds_text = |(child, _): &(&Child, Range)| matches!(child, Child::Text(_));
-        let fits = self.stays(position, Some(name))
-            && self.all_fit(Some(name), shown(element))
-            && (next.text || !self.visible(element).iter().any(holds_text))
+        self.stays(position, &Placed::named(name))?;
+        self.all_fit(name, shown(element))?;
+        let fits = (next.text || !self.visible(element).iter().any(holds_text))
             && next
                 .fields
                 .iter()
                 .all(|f| !f.spec.required || named(element, &f.name).next().is_some());
         if !fits {
-            return Err(EditError::UnavailableComponent);
+            return Err(EditError::UnavailableComponent(None));
         }
         let (tag, is_missing) = self.reference(name, element.range.start)?;
         let import = is_missing.then(|| self.import(&[name])).flatten();
@@ -2293,12 +2330,11 @@ impl<'a> Document<'a> {
             let tag = &self.catalog.html.tags[self.catalog.tag(name)?];
             tag.content.swap.as_deref()
         };
-        let fits = swap(name).is_some_and(|word| swap(&layer.name) == Some(word))
-            && self.stays(position, Some(name))
-            && self.all_fit(Some(name), shown(element));
-        if !fits {
-            return Err(EditError::UnavailableComponent);
+        if swap(name).is_none_or(|word| swap(&layer.name) != Some(word)) {
+            return Err(EditError::UnavailableComponent(None));
         }
+        self.stays(position, &Placed::named(name))?;
+        self.all_fit(name, shown(element))?;
         let names = [Some(element.name), element.closing_name];
         let changes = (names.into_iter().flatten())
             .map(|range| Change {
@@ -2322,7 +2358,8 @@ impl<'a> Document<'a> {
         self.reach(id, scope, slot)?;
         let snippet = Snippet::read(text, self.catalog)?;
         let roots: Vec<&str> = snippet.roots.iter().map(String::as_str).collect();
-        let (target, element) = self.place(id, index, scope, slot, &roots)?;
+        let places: Vec<Placed> = roots.iter().map(|name| Placed::named(name)).collect();
+        let (target, element) = self.place(id, index, scope, slot, &places)?;
         let mut missing = Vec::new();
         let at = element.map_or(target.range.start, |element| element.range.start);
         // A component returns one element.
