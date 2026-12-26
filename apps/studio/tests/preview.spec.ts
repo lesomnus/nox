@@ -48,3 +48,50 @@ test("a screen that throws leaves Studio running", async ({ studio, page }) => {
     studio.screen().getByText("Lin Park", { exact: true }),
   ).toBeVisible();
 });
+
+test("the shortcuts of Design work after the app had the focus in a dialog", async ({
+  studio,
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const files = [studio.read()];
+  const changed = async () => {
+    await expect.poll(studio.read).not.toBe(files.at(-1));
+    const now = studio.read();
+    await studio.saved(now);
+    files.push(now);
+  };
+  for (const name of ["dialog", "button"]) {
+    await studio.selectLayer(0);
+    await page.keyboard.press("/");
+    await page.keyboard.type(name);
+    await page.keyboard.press("Enter");
+    await changed();
+  }
+  await page.getByRole("combobox", { name: /On click/ }).click();
+  await page
+    .getByRole("option", { name: /dialog/i })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Apply" }).click();
+  await changed();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("p");
+  const screen = studio.screen();
+  await expect(async () => {
+    await studio.click(screen.getByRole("button", { name: "Button" }).last());
+    await expect(screen.getByRole("dialog")).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await page.keyboard.press("Control+e");
+  await expect(page.locator(".viewport")).toHaveAttribute(
+    "data-mode",
+    "design",
+  );
+  for (const before of files.slice(0, -1).reverse()) {
+    await page.keyboard.press("Control+z");
+    await studio.saved(before);
+  }
+  await page.keyboard.press("Control+Shift+z");
+  await studio.saved(files[1]);
+  await expect(page.locator(".viewport")).toBeFocused();
+});

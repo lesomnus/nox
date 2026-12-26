@@ -142,8 +142,10 @@ export function forwardInput(
   const focus = () =>
     post({
       type: "focus",
+      held: document.hasFocus(),
       typing: document.hasFocus() && isTextField(document.activeElement),
     });
+  window.addEventListener("focus", focus);
   on("focusin", focus);
   // The next element has the focus after the event.
   on("focusout", () => queueMicrotask(focus));
@@ -242,6 +244,18 @@ export function holdFocus(state: () => FrameState | undefined) {
       showModal.call(this);
     } finally {
       this.inert = inert;
+    }
+  };
+  // The browser gives the focus back to what had it before the dialog, wherever it is now.
+  const { close } = HTMLDialogElement.prototype;
+  HTMLDialogElement.prototype.close = function (result) {
+    const page = document.documentElement;
+    const { inert } = page;
+    if (held()) page.inert = true;
+    try {
+      close.call(this, result);
+    } finally {
+      page.inert = inert;
     }
   };
 }

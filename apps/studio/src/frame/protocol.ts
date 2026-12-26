@@ -268,8 +268,8 @@ export type FromFrame =
   /** The revision is empty if no version could be loaded. */
   | { type: "failed"; revision: string; message: string }
   | { type: "input"; input: Input }
-  /** Whether the focus is in a field with text. */
-  | { type: "focus"; typing: boolean }
+  /** Whether the keyboard is with the page, and whether it is in a field with text. */
+  | { type: "focus"; held: boolean; typing: boolean }
   /** The window lost the focus. */
   | { type: "blur" }
   /** The app wanted to go somewhere, which would have ended the preview. */
