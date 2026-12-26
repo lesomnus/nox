@@ -226,6 +226,8 @@ If another program saves the file, a finished draft moves on to the new version.
 
 While the assistant works, you cannot edit the file yourself. When its draft is finished, you can go on by hand: your edits go into the draft, and `Ctrl+Z` takes them back one by one. **Save** keeps all of it as one step in History, and **Discard** takes all of it back.
 
+If you close the window that asked, the draft is not lost. Open the screen in another window and choose **Take over this draft**. **Discard…** works in every window, after a question.
+
 ## Take something back
 
 `Ctrl+Z` takes back your last change in the open file, and `Ctrl+Shift+Z` repeats it. One drag is one step, and so is a whole request to the assistant. If your last change was in another file, Studio offers to open that file and undo it there. A change cannot be undone after another program saved the file, and Studio says so.

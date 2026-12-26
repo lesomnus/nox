@@ -510,6 +510,8 @@ export function lockedBy(s: StudioState): string | undefined {
   const holder = holderOf(s);
   if (!holder || isReviewing(s)) return;
   const { label, task, mine } = holder;
+  if (task?.unattended)
+    return `The window that asked for this work of ${label} is closed. Take it over or discard it to edit.`;
   if (task?.state === "submitted" && task.id !== s.agentTask)
     return !mine
       ? `A draft of ${label} waits for the window that asked for it.`
@@ -875,6 +877,16 @@ export function connect(edit: EditSession) {
       return notify(
         `${nameOf(state.model.file)} was saved outside Studio. ${task.approver === client.session ? "Your draft" : "The draft"} is on top of the new version now.`,
       );
+    }
+    if (message.event === "task.changed") {
+      const { approver, reason, attached, by, changes } = message.data.task;
+      if (
+        reason === "discarded_elsewhere" &&
+        approver === client.session &&
+        [...attached, ...changes.map((c) => c.document)].includes(edit.document)
+      )
+        notify(`Another window discarded the draft of ${speakerOf(by.label)}.`);
+      return;
     }
     if (message.event !== "document.changed") return;
     const { document, origin } = message.data;

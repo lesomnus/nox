@@ -7,6 +7,7 @@ import {
   commitTask,
   denyExecution,
   denyScope,
+  discardForeign,
   discardTask,
   isActive,
   readTask,
@@ -29,7 +30,7 @@ import {
   travel,
   useStudio,
 } from "../state/store";
-import { goTo, pathsOf, retryTask, useAssistant } from "./state";
+import { goTo, pathsOf, retryTask, takeOver, useAssistant } from "./state";
 import { DiffDialog } from "./diff-view";
 import { Changes, useTexts } from "./changes";
 import { isLost, LostActions } from "./lost";
@@ -117,7 +118,7 @@ export function TaskCard({
   const asks = phase === "asks_scope";
   // The steps above tell it while the agent works, unless there are none.
   if (!review && !(files.length > 0 && (asks || note)))
-    return isMine(task) ? null : <Elsewhere />;
+    return isMine(task) ? null : <Foreign task={task} />;
   return (
     <Card
       icon={
@@ -137,7 +138,7 @@ export function TaskCard({
         read={() => textsOf(task)}
         drawn={task.execution !== "pending" && task.execution !== "denied"}
       />
-      {review && !isMine(task) && <Elsewhere />}
+      {!isMine(task) && <Foreign task={task} />}
     </Card>
   );
 }
@@ -317,9 +318,71 @@ export function yoursOf({ byHand }: TaskWithDrafts) {
   return length ? `${length} ${length === 1 ? "edit" : "edits"} by you` : "";
 }
 
-const Elsewhere = () => (
-  <p className="card-hint">Only the window that asked for this can answer.</p>
-);
+/**
+ * What this window can do with a task that another one answers for. Nobody has to wait for a window
+ * that is closed, and nobody is locked out by one that is not.
+ */
+export function ForeignActions({ task }: { task: TaskWithDrafts }) {
+  const [sure, setSure] = useState(false);
+  const { client } = getSession();
+  if (sure)
+    return (
+      <Actions>
+        {(act) => (
+          <>
+            <span className="foreign-sure" role="alert">
+              Discard it for everybody?
+            </span>
+            <Button
+              type="button"
+              variant="solid"
+              autoFocus
+              onClick={act(() => discardForeign(client, task))}
+            >
+              Discard the draft
+            </Button>
+            <Button type="button" onClick={() => setSure(false)}>
+              Keep it
+            </Button>
+          </>
+        )}
+      </Actions>
+    );
+  return (
+    <Actions>
+      {(act) => (
+        <>
+          {task.unattended && (
+            <Button
+              type="button"
+              variant="solid"
+              className="primary"
+              title="From now on this window decides about the draft"
+              onClick={act(() => takeOver(task))}
+            >
+              Take over this draft
+            </Button>
+          )}
+          <Button type="button" onClick={() => setSure(true)}>
+            Discard…
+          </Button>
+        </>
+      )}
+    </Actions>
+  );
+}
+export function Foreign({ task }: { task: TaskWithDrafts }) {
+  return (
+    <div className="foreign" role="group" aria-label="Draft of another window">
+      <p className="card-hint">
+        {task.unattended
+          ? "The window that asked for this is closed. Take the draft over to go on with it."
+          : "Only the window that asked for this can answer."}
+      </p>
+      <ForeignActions task={task} />
+    </div>
+  );
+}
 
 /** Asks before new code runs, and says that it does not run yet. */
 export function RunCard({ task }: { task: TaskWithDrafts }) {
@@ -382,7 +445,7 @@ export function RunCard({ task }: { task: TaskWithDrafts }) {
           )}
         </Actions>
       ) : (
-        <Elsewhere />
+        <Foreign task={task} />
       )}
       <DiffDialog open={reading} onClose={() => setReading(false)} {...code} />
     </Card>
@@ -441,7 +504,7 @@ export function ScopeRequest({ task }: { task: TaskWithDrafts }) {
           )}
         </Actions>
       ) : (
-        <Elsewhere />
+        <Foreign task={task} />
       )}
     </Card>
   );
