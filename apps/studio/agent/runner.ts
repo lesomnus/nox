@@ -22,6 +22,7 @@ import type {
   Outcome,
 } from "../src/client/chat";
 import { StudioClient } from "../src/client/client";
+import { shorten as summaryOf } from "../src/client/review";
 import { StudioError } from "../src/client/protocol";
 import { isActive, type TaskWithDrafts } from "../src/client/state";
 import { mcpAdapter, type EditServer } from "../vite/edit-server";
@@ -162,13 +163,14 @@ export class AgentRunner {
     return [...this.chats.values()]
       .map((chat) => ({ ...chat, updatedAt: updatedAt(chat) }))
       .sort((a, b) => b.updatedAt - a.updatedAt)
-      .map(({ id, title, createdAt, updatedAt, running, session }) => ({
+      .map(({ id, title, createdAt, updatedAt, running, session, events }) => ({
         id,
         title,
         createdAt,
         updatedAt,
         running: !!running,
         session: session?.client.session || null,
+        task: lastTask(events),
       }));
   }
 
@@ -285,6 +287,7 @@ export class AgentRunner {
     let session: Session;
     let images: string[];
     let kept = false;
+    let waits: TaskWithDrafts | undefined;
     const { replaces } = message;
     const before = [...chat.events];
     try {
@@ -298,6 +301,7 @@ export class AgentRunner {
       chat.approver = approver;
       if (replaces !== undefined)
         kept = await this.takeBack(chat, before, replaces);
+      waits = this.waiting(chat);
     } catch (e) {
       chat.running = undefined;
       this.leaveWhenDone(chat);
@@ -327,8 +331,9 @@ export class AgentRunner {
     });
     this.save(chat);
     const open = this.task(chat);
+    const going = open ?? waits;
     const earlier = standing(chat.events).filter((e) => e.turn !== turn);
-    const amended = open?.byHand.done;
+    const amended = going?.byHand.done;
     /** Written once the files are handed over, since the person can edit until then. */
     const prompt = (screen?: string) =>
       buildPrompt(text, selection, earlier, {
@@ -349,6 +354,7 @@ export class AgentRunner {
         return { type: found.type, data: found.bytes.toString("base64") };
       }),
       open,
+      goesOn: !!going,
       signal: abort.signal,
     }).finally(() => {
       chat.running = undefined;
@@ -356,7 +362,7 @@ export class AgentRunner {
       this.leaveWhenDone(chat);
     });
     const result = { chat: chat.id, turn, session: client.session };
-    return { ...result, task: open?.id ?? null };
+    return { ...result, task: open?.id ?? null, waits: waits?.id ?? null };
   }
 
   /** Stores new pictures, and checks the names of old ones. */
@@ -375,7 +381,7 @@ export class AgentRunner {
    * message may have begun the draft. Then it stays, and this returns true.
    */
   private async takeBack(chat: Chat, events: ChatEvent[], turn: number) {
-    const task = this.task(chat);
+    const task = this.task(chat) ?? this.waiting(chat);
     if (!task) return false;
     const earlier = standing(events).some(
       (e) => e.type === "task" && e.task === task.id && e.turn !== turn,
@@ -456,6 +462,29 @@ export class AgentRunner {
     );
   }
 
+  /**
+   * The draft of this chat that an earlier session of the agent left. The edit server or Vite
+   * was started again since.
+   */
+  private waiting(chat: Chat): TaskWithDrafts | undefined {
+    if (this.task(chat)) return;
+    const { client } = chat.session!;
+    const { state } = client;
+    const last = lastTask(chat.events);
+    const task = state?.tasks.find((t) => t.id === last);
+    // A server that kept nothing gives its IDs out again.
+    const asked = standing(chat.events).some(
+      (e) => e.type === "turn" && summaryOf(e.prompt) === task?.summary,
+    );
+    return task &&
+      asked &&
+      task.state === "submitted" &&
+      task.approver === chat.approver &&
+      !state?.sessions[task.actor]
+      ? task
+      : undefined;
+  }
+
   private async run(
     chat: Chat,
     { client, file }: Session,
@@ -466,6 +495,8 @@ export class AgentRunner {
       prompt: (screen?: string) => string;
       images: Picture[];
       open: TaskWithDrafts | undefined;
+      /** There was a draft before this turn. */
+      goesOn: boolean;
       signal: AbortSignal;
     },
   ) {
@@ -590,7 +621,7 @@ export class AgentRunner {
         outcome = await this.finish(
           client,
           task.id,
-          turn.signal.aborted || (!!failure && !turn.open),
+          turn.signal.aborted || (!!failure && !turn.goesOn),
           said.last,
         );
     } catch (e) {
@@ -749,6 +780,9 @@ export class AgentRunner {
     }
   }
 }
+
+const lastTask = (events: ChatEvent[]) =>
+  [...events].reverse().find((e) => e.type === "task")?.task ?? null;
 
 const updatedAt = ({ events, createdAt }: Stored) =>
   [...events].reverse().find((e) => e.type === "turn")?.at ?? createdAt;

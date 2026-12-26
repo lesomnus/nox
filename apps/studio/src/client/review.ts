@@ -140,7 +140,14 @@ export const commitTask = (client: StudioClient, { id, step }: Task) =>
 export const discardTask = async (client: StudioClient, { id }: Task) =>
   (await client.call("task.rollback", { task: id })).task;
 
-/** The content before and after an open task, for a diff. */
+/** Brings back what still fits of a discarded draft, to review it once more. */
+export async function restoreTask(client: StudioClient, { id }: Task) {
+  const { seq, ...restored } = await client.call("task.restore", { task: id });
+  await client.reached(seq);
+  return restored;
+}
+
+/** The content before and after an open task, for a diff. Also of one whose draft was lost. */
 export const readTask = (client: StudioClient, task: string) =>
   client.call("task.read", { task });
 

@@ -195,6 +195,7 @@ export class StudioClient {
 
   /** Keeps the session if the server still knows it, or else opens one. */
   private async identify() {
+    const earlier = this.key;
     if (this.key) {
       try {
         await this.call("state.read", {});
@@ -210,6 +211,8 @@ export class StudioClient {
       kind,
       label,
       ...(idleMs && { idleMs }),
+      // A person goes on with the drafts that waited for them, also after a restart.
+      ...(earlier && kind === "human" && { resumes: earlier }),
     });
     this.session = session.id;
     this.key = key;
