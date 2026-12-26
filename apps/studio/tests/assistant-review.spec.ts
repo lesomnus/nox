@@ -154,16 +154,14 @@ test("changes open at the width of the window and select what they are about", a
 
   await draft.getByRole("button", { name: "Compare" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("radio", { name: "Pictures" }).check({ force: true });
+  await dialog.getByRole("radio", { name: "Pictures" }).check();
   await expect(
     dialog.getByRole("img", { name: "The screen before" }),
   ).toBeVisible();
   await expect(
     dialog.getByRole("img", { name: "The screen after" }),
   ).toBeVisible();
-  await dialog
-    .getByRole("radio", { name: "Side by side" })
-    .check({ force: true });
+  await dialog.getByRole("radio", { name: "Side by side" }).check();
   await expect(dialog.locator('[data-kind="keyword"]').first()).not.toHaveCSS(
     "color",
     await dialog
@@ -188,6 +186,37 @@ test("changes open at the width of the window and select what they are about", a
   // The choice stays.
   await draft.getByRole("button", { name: "Compare" }).click();
   await expect(table).toHaveAttribute("data-style", "unified");
+});
+
+test.describe("a tall screen", () => {
+  test.use({ source: source.replace("padding={24}", "padding={60}") });
+  test("a request waits until the screen before it is in a picture", async ({
+    studio,
+    page,
+  }) => {
+    const { dock, draft } = parts(page);
+    // Longer than the agent takes to change something.
+    await page.route(/\/frame\/capture/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      await route.continue();
+    });
+    await studio.selectLayer(0);
+    // The canvas may not even show this one yet.
+    await studio.field("gap").fill("20");
+    await studio.field("gap").press("Enter");
+    await ask(page, "Make this section more compact");
+    await expect(dock).toBeVisible({ timeout: 20_000 });
+    await draft.getByRole("button", { name: "Compare" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: "Pictures" }).check();
+    const picture = (name: string) =>
+      dialog.getByRole("img", { name: `The screen ${name}` });
+    await expect(picture("after")).toBeVisible();
+    // The smaller padding makes the screen lower, so neither is the other one.
+    const height = async (name: string) =>
+      Number(await picture(name).getAttribute("height"));
+    expect(await height("before")).toBeGreaterThan(await height("after"));
+  });
 });
 
 test("a request that lost its draft to another editor is sent again", async ({

@@ -35,6 +35,7 @@ export type Heard = Exclude<
       | "snapshot"
       | "moved"
       | "measured"
+      | "copied"
       | "captured"
       | "failed";
   }
@@ -79,7 +80,10 @@ export class FrameLink {
   /** The page may have changed since its height was found out. */
   private stale = false;
   private waiting = new Map<number, (trials: (Box | null)[]) => void>();
-  private captures = new Map<number, (message: CapturedMessage) => void>();
+  private captures = new Map<
+    number,
+    { copied: () => void; done: (message: CapturedMessage) => void }
+  >();
   private keys = 0;
   /** The last measurements, if nobody knew their version. */
   private unknown: Snapshot | undefined;
@@ -198,8 +202,15 @@ export class FrameLink {
     });
   }
 
-  /** A picture of the page. The code of the screen could have made it up. */
-  capture(width: number, node?: string): Promise<CapturedMessage> {
+  /**
+   * A picture of the page. The code of the screen could have made it up. `copied` tells that a
+   * change of the page does not matter to it any more, which is long before it is drawn.
+   */
+  capture(
+    width: number,
+    node?: string,
+    copied = () => {},
+  ): Promise<CapturedMessage> {
     const key = ++this.keys;
     this.post({ type: "capture", key, width, node });
     return new Promise((resolve, reject) => {
@@ -207,11 +218,12 @@ export class FrameLink {
         this.captures.delete(key);
         reject(new Error("The screen did not answer."));
       }, CAPTURE_MS);
-      this.captures.set(key, (message) => {
+      const done = (message: CapturedMessage) => {
         clearTimeout(timer);
         this.captures.delete(key);
         resolve(message);
-      });
+      };
+      this.captures.set(key, { copied, done });
     });
   }
 
@@ -266,8 +278,10 @@ export class FrameLink {
         const { key, snapshot, trials } = message;
         return this.take(snapshot, () => this.waiting.get(key)?.(trials));
       }
+      case "copied":
+        return this.captures.get(message.key)?.copied();
       case "captured":
-        return this.captures.get(message.key)?.(message);
+        return this.captures.get(message.key)?.done(message);
       case "failed":
         return this.events.failed(
           this,

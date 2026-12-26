@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   Dialog,
@@ -14,7 +14,7 @@ import { Glyph } from "../icons";
 import { load, save } from "../state/persist";
 import { getState, nameOf, useStudio } from "../state/store";
 import { captureScreen } from "../canvas/capture";
-import { pictureBefore, type Picture } from "./before";
+import { usePictureBefore, type Picture } from "./before";
 import type { FileText } from "./changes";
 import { diffLines, hunksOf, pairLines, type DiffLine } from "./diff";
 
@@ -196,16 +196,15 @@ export function DiffDialog({
   const colors = useCodeColors();
   const file = texts?.find((t) => t.path === chosen) ?? texts?.[0];
   // Only the file on the canvas has pictures.
-  const before =
-    open && drawn && file?.path === getState().model.file
-      ? pictureBefore(file.path, saved)
-      : undefined;
+  const drawable = open && drawn && file?.path === getState().model.file;
+  const before = usePictureBefore(drawable ? file.path : undefined, saved);
   const pictures = looking && !!before;
   const hunks = () => [
     ...(body.current?.querySelectorAll<HTMLElement>("[data-change]") ?? []),
   ];
   const [count, setCount] = useState(0);
-  useEffect(() => {
+  // Before anybody sees it, because the count moves the buttons next to it.
+  useLayoutEffect(() => {
     setAt(0);
     setCount(hunks().length);
     body.current?.scrollTo({ top: 0 });

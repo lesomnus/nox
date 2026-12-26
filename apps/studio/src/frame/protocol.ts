@@ -275,6 +275,8 @@ export type FromFrame =
       snapshot: SentSnapshot;
       trials: (Box | null)[];
     }
+  /** The page may change again. What the picture shows is settled. */
+  | { type: "copied"; key: number }
   /** The picture, with the version it shows, or why there is none. */
   | {
       type: "captured";

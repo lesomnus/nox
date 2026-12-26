@@ -102,8 +102,11 @@ const dropped = new Set([
   "OBJECT",
   "EMBED",
 ]);
-/** Copies an element with what only its properties say, such as the text in a field. */
-async function copy(node: Element): Promise<Element | undefined> {
+/**
+ * Copies an element with what only its properties say, such as the text in a field. The files that
+ * it needs come later, with `loads`.
+ */
+function copy(node: Element, loads: Promise<void>[]): Element | undefined {
   if (dropped.has(node.tagName)) return;
   let made = node.cloneNode(false) as Element;
   const style = (made as HTMLElement).style as CSSStyleDeclaration | undefined;
@@ -114,7 +117,13 @@ async function copy(node: Element): Promise<Element | undefined> {
   if (node instanceof HTMLImageElement) {
     made.removeAttribute("srcset");
     made.removeAttribute("loading");
-    made.setAttribute("src", await inline(node.currentSrc || node.src));
+    const image = made;
+    image.removeAttribute("src");
+    loads.push(
+      inline(node.currentSrc || node.src).then((url) =>
+        image.setAttribute("src", url),
+      ),
+    );
   } else if (node instanceof HTMLCanvasElement) {
     const image = document.createElement("img");
     for (const { name, value } of [...made.attributes])
@@ -137,17 +146,23 @@ async function copy(node: Element): Promise<Element | undefined> {
   else if (node.namespaceURI === SVG)
     for (const name of ["href", "xlink:href"]) {
       const url = node.getAttribute(name);
-      if (url && !url.startsWith("#"))
-        made.setAttribute(name, await inline(absolute(url, node.baseURI)));
+      if (!url || url.startsWith("#")) continue;
+      const shape = made;
+      loads.push(
+        inline(absolute(url, node.baseURI)).then((url) =>
+          shape.setAttribute(name, url),
+        ),
+      );
     }
   if (style?.backgroundImage)
-    style.backgroundImage = await inlineCss(
-      style.backgroundImage,
-      node.baseURI,
+    loads.push(
+      inlineCss(style.backgroundImage, node.baseURI).then(
+        (css) => void (style.backgroundImage = css),
+      ),
     );
   for (const child of node.childNodes)
     if (child instanceof Element) {
-      const next = await copy(child);
+      const next = copy(child, loads);
       if (next) made.append(...raise(child, next));
     } else if (child.nodeType === Node.TEXT_NODE)
       // Characters that XML does not know.
@@ -206,10 +221,15 @@ function raise(node: Element, made: Element): Element[] {
   return [behind, made];
 }
 
-/** The page as one SVG file. Its root takes the place of the root element. */
+/**
+ * The page as one SVG file. Its root takes the place of the root element. Everything about the page
+ * is read before this waits for anything, because the page goes on and could be another one then.
+ */
 async function write(width: number, height: number) {
   const { documentElement: html, body } = document;
-  const [css, made] = await Promise.all([stylesOf(document), copy(body)]);
+  const loads: Promise<void>[] = [];
+  const styles = stylesOf(document);
+  const made = copy(body, loads)!;
   const file = document.implementation.createDocument(SVG, "svg");
   const svg = file.documentElement;
   for (const { name, value } of html.attributes)
@@ -223,10 +243,11 @@ async function write(width: number, height: number) {
   const page = file.createElementNS(XHTML, "html");
   // The variables come from the root above, and a second background would hide nothing.
   page.setAttribute("style", "display:block;min-height:100%");
+  const [css] = await Promise.all([styles, ...loads]);
   const style = file.createElementNS(XHTML, "style");
   style.textContent = `${css}
 *,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important;caret-color:transparent!important}`;
-  page.append(style, file.importNode(made!, true));
+  page.append(style, file.importNode(made, true));
   outer.append(page);
   svg.append(outer);
   return file;
@@ -273,7 +294,11 @@ async function layOut(text: string, width: number, node?: string) {
   }
 }
 
+/** Later changes of the page are not in the picture. See `write`. */
 export async function capture(width: number, node?: string): Promise<Captured> {
+  const grounds = [document.documentElement, document.body].map(
+    (n) => getComputedStyle(n).backgroundColor,
+  );
   const file = await write(width, VIEWPORT);
   const { height, box } = await layOut(textOf(file), width, node);
   file.documentElement.setAttribute("height", String(height));
@@ -291,10 +316,8 @@ export async function capture(width: number, node?: string): Promise<Captured> {
   canvas.width = Math.max(1, right - left);
   canvas.height = Math.max(1, Math.min(HEIGHT_MAX, bottom - top));
   const context = canvas.getContext("2d")!;
-  const { backgroundColor } = getComputedStyle(document.documentElement);
-  const { backgroundColor: over } = getComputedStyle(document.body);
   context.fillStyle = "white";
-  for (const color of ["", backgroundColor, over]) {
+  for (const color of ["", ...grounds]) {
     if (color) context.fillStyle = color;
     context.fillRect(0, 0, canvas.width, canvas.height);
   }

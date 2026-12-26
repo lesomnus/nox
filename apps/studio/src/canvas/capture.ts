@@ -32,18 +32,34 @@ function until(true_: () => boolean, problem: string) {
 }
 
 /** The screen as the frame draws it. Nothing the screen says is trusted, so it is checked. */
-export async function captureScreen(width?: number, node?: string) {
+export async function captureScreen(
+  width?: number,
+  node?: string,
+  {
+    of,
+    copied,
+  }: {
+    /** The version that it has to be, or else the one that the canvas goes to. */
+    of?: string;
+    /** See `FrameLink.capture`. */
+    copied?: () => void;
+  } = {},
+) {
   await until(() => {
     const { model, edit } = getState();
     const { mirror } = dom.link ?? {};
     return (
-      model.revision === edit.revision &&
+      model.revision === (of ?? edit.revision) &&
       mirror?.snapshot.revision === model.revision &&
       mirror.snapshot.rendered
     );
   }, "The browser does not show the current version. The screen may have a problem, which studio_preview tells.");
   const frame = Math.round(width ?? getState().frameWidth);
-  const { picture, problem, revision } = await dom.link!.capture(frame, node);
+  const { picture, problem, revision } = await dom.link!.capture(
+    frame,
+    node,
+    copied,
+  );
   if (!picture) throw new Error(problem || "The screen could not be drawn.");
   if (!isPicture(picture)) throw new Error("The screen sent no picture.");
   const { data, width: wide, height, cut } = picture;

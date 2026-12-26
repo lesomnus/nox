@@ -530,9 +530,16 @@ function receive(message: ToFrame) {
       return show({ ...screen });
     case "capture": {
       const { key, width, node } = message;
-      const revision = screen?.model.revision ?? "";
+      let revision = "";
       return void import("./capture")
-        .then(({ capture }) => capture(width, node))
+        .then(({ capture }) => {
+          // The page can have another version since it was asked.
+          settleScreen();
+          revision = screen?.model.revision ?? "";
+          const drawn = capture(width, node);
+          post({ type: "copied", key });
+          return drawn;
+        })
         .then(
           (picture) => post({ type: "captured", key, revision, picture }),
           (e: Error) =>
