@@ -536,17 +536,35 @@ impl Core {
                 "idleMs must be at least 1000.",
             ));
         }
-        let key = secret().map_err(|e| Failure::io("create a session key", &e))?;
-        let now = self.clock.now();
         let again = params
             .resume
             .filter(|_| params.kind == SessionKind::Human)
             .and_then(|key| {
                 let hash = hashed(&key);
                 let (id, _) = self.owners.iter().find(|(_, known)| **known == hash)?;
-                self.sessions.get(id).is_none().then(|| id.clone())
+                Some((id.clone(), key))
             });
-        let returns = again.is_some();
+        let answer = |session: Value, key: &str| {
+            json!({
+                "session": session,
+                "key": key,
+                "sessionTtlMs": self.settings.session_ttl,
+            })
+        };
+        // A page that loads again before it has the answer asks once more, with the same key.
+        if let Some((id, key)) = &again
+            && let Some(session) = self.sessions.get(id)
+        {
+            return Ok(answer(session.view(), key));
+        }
+        let (again, key) = match again {
+            Some((id, key)) => (Some(id), key),
+            None => {
+                let key = secret().map_err(|e| Failure::io("create a session key", &e))?;
+                (None, key)
+            }
+        };
+        let now = self.clock.now();
         let session = self.sessions.open(
             again,
             key.clone(),
@@ -556,16 +574,9 @@ impl Core {
             now,
         );
         let view = session.view();
-        if returns {
-            // From now on it has the new key.
-            self.keep_history();
-        }
-        self.emit("session.opened", json!({ "session": view.clone() }));
-        Ok(json!({
-            "session": view,
-            "key": key,
-            "sessionTtlMs": self.settings.session_ttl,
-        }))
+        let answer = answer(view.clone(), &key);
+        self.emit("session.opened", json!({ "session": view }));
+        Ok(answer)
     }
 
     fn dispatch(&mut self, actor: &Actor, request: Request) -> Outcome<Value> {

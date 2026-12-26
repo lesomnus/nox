@@ -25,6 +25,25 @@ fn ids(entries: &Value) -> Vec<&str> {
     let entries = entries.as_array().unwrap().iter();
     entries.map(|e| e["id"].as_str().unwrap()).collect()
 }
+/// The page can load again before it has the answer, and then only knows the key from before.
+#[tokio::test]
+async fn a_session_comes_back_also_if_the_first_answer_got_lost() {
+    let server = Server::start(&FILES).await;
+    let one = server.client("human").await;
+    let a = one.open("a.tsx").await;
+    one.save(&a, "gap=1").await;
+    let (id, key) = (one.session.clone(), one.key.clone());
+    drop(one);
+    let server = server.restart().await;
+    let first = back(&server, &key).await;
+    let second = back(&server, &key).await;
+    assert_eq!(first.session, id);
+    assert_eq!(second.session, id);
+    assert_eq!(second.key, key);
+    step(&second, "history.undo", "a.tsx").await;
+    assert_eq!(server.text("a.tsx"), "gap=0");
+}
+
 async fn step(client: &Client, op: &str, path: &str) -> Value {
     let document = client.open(path).await;
     let token = client.acquire(&document.id).await;
@@ -74,14 +93,11 @@ async fn a_session_undoes_and_redoes_after_a_restart() {
     let saved = one.save(&a, "gap=5").await;
     assert_eq!(saved["entry"], "h-4");
 
-    // The first key was good for one time. The one that came for it is good for the next.
-    let next = one.key.clone();
+    // The key stays good for the next time, and another one does not help.
     drop((one, other));
     let server = server.restart().await;
-    assert_ne!(back(&server, &key).await.session, id);
-    assert_eq!(back(&server, &next).await.session, id);
-    // Nobody takes over a session that is there.
-    assert_ne!(back(&server, &next).await.session, id);
+    assert_ne!(back(&server, "a guess").await.session, id);
+    assert_eq!(back(&server, &key).await.session, id);
 }
 
 #[tokio::test]

@@ -81,7 +81,7 @@ The server stores the answer to every request that is not a read, successful or 
 - After a network failure, resend the same request with the same ID.
 - To try again after an error answer, send a new ID.
 - The last 256 answers per session are kept. A later copy of an older request is treated as new. It still cannot do harm, since each write names the revision it was made for.
-- After a restart the server knows no session. `session.open` with the last key as `resume` gives the session its ID back if the undo history has entries of it, together with a new key.
+- After a restart the server knows no session. `session.open` with the last key as `resume` gives the session its ID and that key back if the undo history has entries of it. Asking again has the same answer, in case the first one got lost. Without such entries it is a new session with a new key.
 - IDs of `session.open` are shared by all holders of the same run token. A UUID keeps two clients from receiving one session.
 
 Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `document.ranges`, `task.read`, `history.read`) are always answered afresh.

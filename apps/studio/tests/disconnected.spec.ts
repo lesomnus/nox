@@ -42,6 +42,7 @@ test("a value that was typed while the dev server was away is saved later", asyn
       timeout: 40_000,
     });
   } finally {
+    await page.goto("about:blank");
     await again.close();
   }
 });
@@ -64,6 +65,7 @@ test("a value for a file that changed meanwhile is not lost without a word", asy
     );
     expect(studio.read()).toBe(other);
   } finally {
+    await page.goto("about:blank");
     await again.close();
   }
 });
