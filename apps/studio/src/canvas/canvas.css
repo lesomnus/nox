@@ -52,6 +52,10 @@
   display: block;
   border: 0;
 }
+/* A document that has not answered yet is white, also in the dark theme. */
+.art[data-blank] > iframe {
+  opacity: 0;
+}
 .art > iframe[inert] {
   pointer-events: none;
 }
@@ -77,11 +81,10 @@
   position: absolute;
   inset: 0;
   z-index: 3;
-  display: grid;
-  place-items: center;
   pointer-events: none;
 }
 .empty-screen > div {
+  position: absolute;
   display: grid;
   gap: 10px;
   justify-items: center;
@@ -514,6 +517,9 @@
   right: -2px;
   color: var(--studio-canvas);
   background: var(--person);
+}
+.size-badge[data-covered] {
+  visibility: hidden;
 }
 .drop-line {
   border-radius: 1px;

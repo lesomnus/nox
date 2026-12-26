@@ -10,10 +10,12 @@ import { useEditServer } from "./edit-server";
 import { findImporter } from "./links";
 import { infoOf, type LiveApp } from "./live-app";
 import { separateOrigins } from "./origins";
-import { APP_EVENT } from "../src/client/version";
+import { APP_EVENT, SCREEN_EVENT } from "../src/client/version";
 import { JSX_SOURCE, WorkingFiles } from "./preview";
 import { PreviewStates } from "./preview-states";
+import { PAGE, Prebuilt } from "./prebuilt";
 import { isOwnPage, PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
+import { loadedBy, loaderCode, stylesOf } from "./screen-module";
 import { handleFormat, Screens } from "./screens";
 
 export type StudioOptions = {
@@ -31,6 +33,8 @@ export type StudioOptions = {
   stateDir?: string;
   /** When code of an AI session may run before it is committed. Default: `ask`. */
   executionPolicy?: ExecutionPolicy;
+  /** The screens are those of this repository, and import the Nox of this repository. */
+  ownNox?: boolean;
 };
 
 const noSetup = fileURLToPath(
@@ -40,6 +44,10 @@ const noSetup = fileURLToPath(
 /** Editing these would change Studio under the hands of whoever does it. */
 const own = ["agent", "server", "src", "tests", "vite"].map((name) =>
   fileURLToPath(new URL("../" + name, import.meta.url)),
+);
+/** What a frame runs besides the screen. */
+const frame = normalizePath(
+  fileURLToPath(new URL("../src/frame/main.tsx", import.meta.url)),
 );
 /** Replaces React's JSX runtime in the screen module. See `WorkingFiles`. */
 const runtime = fileURLToPath(
@@ -55,11 +63,15 @@ export function noxStudio({
   stateDir,
   app,
   executionPolicy,
+  ownNox,
 }: StudioOptions): Plugin[] {
   let files: WorkingFiles | undefined;
   let screens: Screens | undefined;
   let runner: AgentRunner | undefined;
+  let prebuilt: Prebuilt | undefined;
   let close = async () => {};
+  /** What Vite serves files from. */
+  let root = "";
 
   async function start(vite: ViteDevServer) {
     const { logger } = vite.config;
@@ -139,11 +151,23 @@ export function noxStudio({
     }),
     resolveId(id) {
       if (id === `${JSX_SOURCE}/jsx-dev-runtime`) return normalizePath(runtime);
+      const built = prebuilt?.resolve(id);
+      if (built) return built;
       if (id === "@screen") return files?.screenId;
+      if (loadedBy(id) !== undefined) return id;
       if (id === "@studio-setup") return normalizePath(setup ?? noSetup);
     },
+    transformIndexHtml: {
+      order: "pre",
+      handler: (html, { path }) =>
+        path === "/index.html"
+          ? (prebuilt?.withoutSources(html) ?? html)
+          : html,
+    },
     load(id) {
-      return files?.load(id);
+      const path = loadedBy(id);
+      if (path === undefined) return files?.load(id);
+      return loaderCode(root, path, files!.idOf(path));
     },
     hotUpdate({ file }) {
       // The edit server tells about these files, before and after they are written.
@@ -151,9 +175,34 @@ export function noxStudio({
       files?.retry();
     },
     async configureServer(vite) {
-      const { server, files, screens } = await start(vite);
+      root = vite.config.root;
+      const { logger } = vite.config;
+      const [{ server, files, screens }, parts] = await Promise.all([
+        start(vite),
+        Prebuilt.open(
+          {
+            info: (text) => logger.info(text, { timestamp: true }),
+            error: (text) => logger.error(text, { timestamp: true }),
+          },
+          ownNox,
+        ),
+      ]);
+      prebuilt = parts;
+      if (parts.sources.length) {
+        vite.watcher.add(parts.sources);
+        vite.watcher.on("all", (_, file) => {
+          if (!parts.outdated(normalizePath(file))) return;
+          vite.moduleGraph.invalidateAll();
+          vite.ws.send({ type: "full-reload" });
+        });
+      }
       vite.middlewares.use(
-        (req, res, next) => void separateOrigins(vite, req, res, next),
+        PAGE.slice(0, -1),
+        (req, res) => void parts.serve(req, res),
+      );
+      vite.middlewares.use(
+        (req, res, next) =>
+          void separateOrigins(vite, screens.current.path, req, res, next),
       );
       // Tells a page that it hears about changes from now on. See `keepFresh`.
       vite.ws.on("nox:connected", (_, page) => page.send("nox:connected"));
@@ -213,6 +262,11 @@ export function noxStudio({
           JSON.stringify({
             path: screens.current.path,
             revision: files.revision,
+            styles: stylesOf(vite, [
+              frame,
+              normalizePath(setup ?? noSetup),
+              files.screenId,
+            ]),
           }),
         ),
       );
@@ -239,9 +293,15 @@ export function noxStudio({
           void screens.handle(req, res, async () => {
             app?.include(screens.current.path);
             await files.show(screens.current);
-            // Every page imports the screen under the same name.
-            vite.moduleGraph.invalidateAll();
-            vite.ws.send({ type: "full-reload" });
+            // Every page goes on with the new screen, without loading itself again.
+            vite.ws.send({
+              type: "custom",
+              event: SCREEN_EVENT,
+              data: {
+                path: screens.current.path,
+                version: files.version(null),
+              },
+            });
           }),
       );
     },
@@ -251,6 +311,11 @@ export function noxStudio({
     name: "nox-studio-model",
     enforce: "post",
     apply: "serve",
+    // Vite looks for the modules of a page before this.
+    transformIndexHtml: {
+      order: "post",
+      handler: (html) => prebuilt?.withPage(html) ?? html,
+    },
     transform(code, id) {
       const tail = files?.tail(id);
       if (tail) return { code: code + tail, map: null };

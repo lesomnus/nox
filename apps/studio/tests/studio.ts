@@ -161,12 +161,15 @@ export class Studio {
 export const test = base.extend<{
   source: string;
   agent: "off" | "scripted";
+  /** Reads the types of the components that the screens import, which takes seconds. */
+  types: boolean;
   studio: Studio;
 }>({
   source: [profile, { option: true }],
   // Never the account of whoever runs the tests.
   agent: ["off", { option: true }],
-  studio: async ({ page, source, agent }, use) => {
+  types: [false, { option: true }],
+  studio: async ({ page, source, agent, types }, use) => {
     const root = resolve("apps/studio");
     const dir = mkdtempSync(resolve(root, ".screen-"));
     const file = resolve(dir, "profile.tsx");
@@ -175,6 +178,7 @@ export const test = base.extend<{
     // One edit server can run per state directory, and somebody may be using Studio.
     process.env.NOX_STUDIO_STATE_DIR = resolve(dir, "state");
     process.env.NOX_STUDIO_AGENT = agent;
+    process.env.NOX_STUDIO_TYPES = types ? "on" : "off";
     const server = await createServer({
       configFile: resolve(root, "vite.config.ts"),
       logLevel: "warn",

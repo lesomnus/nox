@@ -1,5 +1,6 @@
 import {
   memo,
+  useLayoutEffect,
   useRef,
   type CSSProperties,
   type HTMLAttributes,
@@ -326,6 +327,32 @@ function Regions({
   );
 }
 
+/** The name of the hovered element. The size of the selection makes room where the two meet. */
+function HoverName({ name }: { name: string }) {
+  const tag = useRef<HTMLSpanElement>(null);
+  // Both move with the canvas, so every render looks again.
+  useLayoutEffect(() => {
+    const badge = tag.current
+      ?.closest(".overlay")
+      ?.querySelector<HTMLElement>(".selection .size-badge");
+    if (!badge) return;
+    const a = tag.current!.getBoundingClientRect();
+    const b = badge.getBoundingClientRect();
+    badge.toggleAttribute(
+      "data-covered",
+      a.left < b.right &&
+        b.left < a.right &&
+        a.top < b.bottom &&
+        b.top < a.bottom,
+    );
+    return () => badge.removeAttribute("data-covered");
+  });
+  return (
+    <span ref={tag} className="name-tag">
+      {name}
+    </span>
+  );
+}
 /** Distances from the selection to the hovered element, as in Figma. */
 function Distances({ from, to }: { from: Rect; to: Rect }) {
   const place = useScreenRect();
@@ -892,7 +919,7 @@ export function Overlay({ alt }: { alt: boolean }) {
             over &&
             hovered && (
               <div className="hover" style={place(rectOf(over))}>
-                <span className="name-tag">{nameOfLayer(hovered)}</span>
+                <HoverName name={nameOfLayer(hovered)} />
               </div>
             )
           )}

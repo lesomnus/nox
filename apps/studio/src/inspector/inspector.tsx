@@ -11,7 +11,7 @@ import { Glyph } from "../icons";
 import { iconOf } from "../layers/row";
 import {
   activeLayer,
-  isLocked,
+  lockedBy,
   isRemovable,
   layerNow,
   layersOf,
@@ -290,16 +290,22 @@ function Properties({
   };
   const auto = names.size === 1 && layer.name === "Stack";
   const mixed = !several && runsOf(layer).length > 0;
-  const locked = useStudio(isLocked);
+  const locked = useStudio(lockedBy);
   const hiddenProps = chosen.flatMap((l) => ownOf(l)?.hiddenProps ?? []);
   return (
     <>
-      <Title chosen={chosen} layers={layers} locked={locked} />
+      <Title chosen={chosen} layers={layers} locked={!!locked} />
       {!several && <SharedBadge layer={chosen[0]} />}
+      {locked && (
+        <p className="inspector-locked" role="note">
+          <Glyph name="lock" size={14} />
+          {locked}
+        </p>
+      )}
       {!several && !locked && <AppliesTo layer={chosen[0]} />}
       {!several && !locked && <Wiring layer={chosen[0]} />}
       {/* The values stay readable while somebody else has the file. */}
-      <fieldset className="inspector-fields" disabled={locked}>
+      <fieldset className="inspector-fields" disabled={!!locked}>
         {sections.map((name) => {
           const own = layer.fields.filter(
             (f) =>
@@ -348,7 +354,7 @@ function Properties({
                     data-nox-focus-ring=""
                     aria-expanded={open}
                     aria-label={`${open ? "Fewer" : "More"} ${label.toLowerCase()} properties`}
-                    title={hidden.map((f) => labelOf(f.name)).join(", ")}
+                    title={hidden.map((f) => labelOf(f.name, layer)).join(", ")}
                     onClick={() => onMore(name)}
                   >
                     {open ? "Less" : "More"}

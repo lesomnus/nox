@@ -197,6 +197,46 @@ async function space(studio: Studio, page: Page) {
   return times;
 }
 
+/** How long it takes from a press on the canvas until Layers shows what was selected. */
+async function selects(studio: Studio, page: Page) {
+  const chosen = () =>
+    page.locator('[role="treeitem"][aria-selected="true"]').first();
+  const times: number[] = [];
+  for (let i = 1; i <= 12; i++) {
+    const text = studio.screen().getByText(`Row ${i % 8}`, { exact: true });
+    const { x, y } = await studio.center(text);
+    await page.keyboard.down("ControlOrMeta");
+    await page.mouse.move(x, y);
+    // Asked from inside the page, which has to listen before the press.
+    await page.evaluate(() => {
+      const now = () =>
+        document.querySelector<HTMLElement>(
+          '[role="treeitem"][aria-selected="true"]',
+        )?.dataset.layer;
+      const before = now();
+      delete document.documentElement.dataset.took;
+      const begin = () => {
+        const started = performance.now();
+        const look = () => {
+          const { dataset } = document.documentElement;
+          if (now() && now() !== before)
+            dataset.took = String(performance.now() - started);
+          else requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      };
+      addEventListener("pointerdown", begin, { capture: true, once: true });
+    });
+    await page.mouse.click(x, y);
+    await page.keyboard.up("ControlOrMeta");
+    await expect(chosen()).toContainText(`Row ${i % 8}`);
+    const took = await page.locator("html").getAttribute("data-took");
+    times.push(Number(took));
+  }
+  // The first ones also load code.
+  return times.slice(2);
+}
+
 /** How long Studio takes from Enter in a field until it is idle and shows the new version. */
 async function edits(studio: Studio, page: Page) {
   await studio.selectLayer(0);
@@ -279,10 +319,55 @@ test.describe("681 layers", () => {
     check("move", await move(studio, page));
     check("spacing", await space(studio, page));
   });
+  test("a click selects soon", async ({ studio, page }, info) => {
+    const times = await selects(studio, page);
+    expect.soft(record(info, "681 layers, select", times)).toBeLessThan(500);
+  });
   test("an edit is done soon", async ({ studio, page }, info) => {
     const times = await edits(studio, page);
     expect.soft(record(info, "681 layers, edit", times)).toBeLessThan(1600);
   });
+});
+
+test("Studio starts from few files, and another screen opens in the same page", async ({
+  studio,
+  page,
+}, info) => {
+  let requests: string[] = [];
+  page.on("request", (r) => requests.push(new URL(r.url()).pathname));
+  const starts: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    requests = [];
+    const started = performance.now();
+    await page.goto(studio.url, { waitUntil: "commit" });
+    await expect(studio.layers().first()).toBeVisible({ timeout: 30_000 });
+    await studio.loaded();
+    starts.push(performance.now() - started);
+    // There were more than 700, one for each module.
+    expect.soft(requests.length).toBeLessThan(150);
+  }
+  expect.soft(record(info, "start", starts)).toBeLessThan(10_000);
+
+  const pages = page.getByRole("list", { name: "Open screens" });
+  await page.getByRole("combobox", { name: "Screen" }).click();
+  await page.getByRole("option", { name: /^gallery/ }).click();
+  await expect(pages.getByRole("listitem")).toHaveCount(2);
+  const times: number[] = [];
+  for (let i = 0; i < 6; i++) {
+    requests = [];
+    const name = i % 2 ? "gallery" : "profile";
+    const started = performance.now();
+    await pages.getByRole("button", { name, exact: true }).click();
+    await page.waitForFunction(
+      (text) =>
+        document.querySelector(".save-state")?.textContent === text &&
+        !document.querySelector(".art:not([data-ready])"),
+      `Saved to ${name}.tsx`,
+    );
+    times.push(performance.now() - started);
+    expect.soft(requests.length).toBeLessThan(30);
+  }
+  expect.soft(record(info, "another screen", times)).toBeLessThan(3000);
 });
 
 test.describe("14 layers", () => {

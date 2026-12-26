@@ -72,7 +72,7 @@
     "build:studio:server": "node apps/studio/vite/build-server.mjs",
     "studio:mcp": "node apps/studio/agent/mcp.mjs",
     "dev:studio:server": "cargo run --manifest-path apps/studio/server/Cargo.toml -p nox-studio-server -- --root . --port 6011",
-    "pretest:studio": "npm run build:studio:server",
+    "pretest:studio": "node apps/studio/vite/prebuild.mjs",
     "test:studio": "playwright test --config apps/studio/playwright.config.ts",
     "check": "tsc --noEmit",
     "test": "vitest run",

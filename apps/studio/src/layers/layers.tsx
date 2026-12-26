@@ -18,6 +18,7 @@ import type { Layer } from "../../../../tooling/catalog";
 import { nameOfGroup } from "../canvas/edits";
 import { shift } from "../state/shift";
 import { dom } from "../canvas/dom";
+import { enterSelection } from "../canvas/pick";
 import { reveal } from "../canvas/view";
 import { openable } from "../frame/protocol";
 import {
@@ -49,7 +50,7 @@ import { insertShown } from "../state/overlays";
 import { useOthers } from "../state/others";
 import { useMarks } from "../state/marks";
 import type { NodeCommand } from "../../../../tooling/catalog";
-import { toggleShown } from "../state/actions";
+import { selectParent, toggleShown } from "../state/actions";
 import { moveCommands } from "../state/arrange";
 import { fits } from "../state/nesting";
 import { emptySlots } from "../state/slots";
@@ -466,8 +467,14 @@ export function Layers() {
     } else if (e.key === "ArrowLeft") {
       if (children.length && open) toggle(layer.id, false);
       else focus(parentOf(layers, layer.id));
-    } else if (e.key === "Enter" || e.key === " ") choose(layer.id);
-    else if (e.key === "Escape") select("");
+    } else if (e.key === " ") choose(layer.id);
+    else if (e.key === "Enter") {
+      if (!isSelected(layer.id)) choose(layer.id);
+      setMode("design");
+      if (e.shiftKey) selectParent();
+      else enterSelection();
+      following.current = true;
+    } else if (e.key === "Escape") select("");
     else if (e.key === "F2") startRename(layer.id);
     else if (e.key === "Delete" || e.key === "Backspace") {
       const ids = isSelected(layer.id) ? selection : [layer.id];

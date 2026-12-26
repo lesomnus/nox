@@ -539,6 +539,28 @@
 .field-pair .field-reason {
   margin-left: 0;
 }
+.inspector-locked {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--studio-line);
+  color: var(--ui-muted);
+  font-size: 12px;
+  line-height: 17px;
+  /* A quick edit of another session is over before this could be read. */
+  animation: locked-in 160ms 400ms backwards;
+}
+.inspector-locked > .glyph {
+  flex: none;
+  margin-top: 1px;
+}
+@keyframes locked-in {
+  from {
+    display: none;
+    opacity: 0;
+  }
+}
 .inspector-fields {
   min-width: 0;
   margin: 0;
@@ -822,7 +844,13 @@
   min-width: 0;
 }
 .structure-value > .field {
-  grid-template-columns: 44px minmax(0, 1fr);
+  /* The numbers are not equally wide. */
+  grid-template-columns: minmax(42px, max-content) minmax(0, 1fr);
+}
+.structure-value .field-label > * {
+  /* A number with its word never gets long, and says nothing without either. */
+  overflow: visible;
+  white-space: nowrap;
 }
 .table-tools {
   display: grid;

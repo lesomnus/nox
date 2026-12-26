@@ -90,7 +90,7 @@ export function AppliesTo({ layer }: { layer: Layer }) {
         <p className="inspector-hint">
           {Object.keys(responsiveFields(field))
             .slice(0, 3)
-            .map(labelOf)
+            .map((name) => labelOf(name, layer))
             .join(", ")}{" "}
           and the like change only while this layer is narrower than {below} px.
           Everything else changes for every width.
@@ -192,7 +192,7 @@ function RuleGroup({
             triggerClassName="icon-button"
             triggerContent={<AddIcon />}
             items={unset.map(([name, spec]) => ({
-              label: labelOf(name),
+              label: labelOf(name, layer),
               run: () =>
                 void setProps(layer.id, {
                   [partName(field.name, index, name)]: firstValue(layer, name, {
@@ -268,7 +268,7 @@ function trackEdit(
 /** The columns or rows of a grid, each with its own size. */
 export function TracksField({ layer, field }: FieldProps) {
   const { name, parts = [] } = field;
-  const label = labelOf(name);
+  const label = labelOf(name, layer);
   const one = label.replace(/s$/, "").toLowerCase();
   return (
     <div className="tracks" role="group" aria-label={label}>

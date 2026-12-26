@@ -26,7 +26,7 @@ export {
   type Project,
   type ProjectComponent,
 } from "./project";
-export type { CssSyntax, Field, PropField, RichField } from "./fields";
+export type { CssSyntax, Field, PropField, RichField, Variant } from "./fields";
 export type { Problem, ScreenNode } from "./nesting";
 export { presets, type PaletteItem } from "./palette";
 

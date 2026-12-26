@@ -67,6 +67,12 @@ pub enum Request {
     TaskExecutionResolve(TaskExecutionResolve),
     #[serde(rename = "task.run")]
     TaskRun(TaskRun),
+    #[serde(rename = "task.amend")]
+    TaskAmend(TaskAmend),
+    #[serde(rename = "task.amend.undo")]
+    TaskAmendUndo(TaskAmendStep),
+    #[serde(rename = "task.amend.redo")]
+    TaskAmendRedo(TaskAmendStep),
     #[serde(rename = "task.commit")]
     TaskCommit(TaskCommit),
     #[serde(rename = "task.rollback")]
@@ -524,6 +530,26 @@ pub struct TaskRun {
     /// The history entry that this change completes, so that one undo takes both back.
     #[serde(default)]
     pub extend: Option<String>,
+}
+
+/// Edits of the approver in one file of a submitted draft.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskAmend {
+    pub task: String,
+    pub summary: String,
+    pub edits: Vec<Edit>,
+    /// Requests with the same name are positions of one drag. Each replaces the one before, and
+    /// its revision and node IDs are those from before the drag.
+    pub gesture: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskAmendStep {
+    pub task: String,
+    /// Only take back this drag, if it is the last step.
+    pub gesture: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

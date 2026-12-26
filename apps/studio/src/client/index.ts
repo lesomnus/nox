@@ -30,6 +30,7 @@ export {
 } from "./session";
 export {
   isActive,
+  isAmendable,
   working,
   type ServerState,
   type TaskWithDrafts,

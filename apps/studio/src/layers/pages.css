@@ -1,0 +1,91 @@
+.pages-layers {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  height: 100%;
+}
+.pages {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--studio-line);
+  font-size: 12px;
+}
+.pages > header {
+  display: flex;
+  align-items: center;
+}
+.pages > header > button:first-child {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--ui-muted);
+  font: inherit;
+  text-align: start;
+}
+.pages > header > button[aria-expanded="true"] > .glyph {
+  rotate: 90deg;
+}
+.pages > header > .icon-button {
+  flex: none;
+  width: 24px;
+}
+.pages ul {
+  max-height: 140px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.pages li {
+  display: flex;
+  align-items: center;
+  border-radius: 5px;
+}
+.pages li:hover {
+  background: var(--ui-hover);
+}
+.pages li[data-current] {
+  background: color-mix(in srgb, var(--studio-accent) 24%, transparent);
+}
+.pages li > button:first-child {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px 0 20px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+.pages li > button[aria-busy] {
+  opacity: 0.6;
+}
+.pages :is(li span, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pages small {
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+.pages li > .icon-button {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  opacity: 0;
+}
+.pages li:is(:hover, :focus-within) > .icon-button {
+  opacity: 1;
+}

@@ -114,6 +114,9 @@ Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `d
 | `task.submit`            | `task`, `step`, `note`?                                                                            | `task`, which now waits for its approver                                                                                   |
 | `task.execution.resolve` | `task`, `step`, `approve`                                                                          | `task`. The approver lets the code of this step run, or refuses.                                                           |
 | `task.run`               | `summary`, `edits` (1 to 200), `extend`?                                                           | `task`, `files` as from `task.batch`, `entry` and `documents` as from `task.commit`. Human sessions only.                  |
+| `task.amend`             | `task`, `summary`, `edits` of one document, `gesture`?                                             | What `task.batch` returns. By the approver of a submitted task                                                             |
+| `task.amend.undo`        | `task`, `gesture`?                                                                                 | `task`                                                                                                                     |
+| `task.amend.redo`        | `task`                                                                                             | `task`                                                                                                                     |
 | `task.commit`            | `task`, `step`, `shown`?                                                                           | `task`, `entry` (history entry ID, or null if nothing changed), `documents` with their revisions                           |
 | `task.rollback`          | `task`                                                                                             | `task`                                                                                                                     |
 | `task.expand`            | `task`, `targets`?, `operations`?, `code`?, `imports`?, `reason`                                   | `task` with the open `expansion`                                                                                           |
@@ -149,27 +152,27 @@ The first message on a stream is a snapshot. Every later message is an event.
 - `state.tasks` includes the `drafts` of open tasks and the last 100 ended tasks.
 - A client that reads too slowly gets a new snapshot in the middle of the stream. Handle a snapshot at any time.
 
-| Event               | Data                                                                                                                                                                                    |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `session.opened`    | `session`: `id`, `kind`, `label`, `color`, `connected`                                                                                                                                  |
-| `session.changed`   | `session`. A stream connected or disconnected.                                                                                                                                          |
-| `session.closed`    | `session` (ID), `reason`: `closed` or `expired`                                                                                                                                         |
-| `document.opened`   | `document`: `id`, `path`, `revision`, `source`                                                                                                                                          |
-| `document.changed`  | `document`, `previousRevision`, `origin`. `origin.kind` is `save` (with `session`), `commit` (with `session` and `task`), `undo` or `redo` (with `session` and `entry`), or `external`. |
-| `lease.changed`     | `document` (ID), `lease` or null, `reason`: `acquired`, `delegated`, `released`, `reclaimed`, `expired`, `disconnected`, `session_closed`, `external_change` or `deleted`               |
-| `document.deleted`  | `document` (ID)                                                                                                                                                                         |
-| `task.changed`      | `task`. It began, changed state or scope, or has an open or answered expansion.                                                                                                         |
-| `task.draft`        | `task` (ID), `step`, `state`, `execution`, `changes`, `drafts`: the changed files with `document`, `baseRevision`, `revision`, `source` and `preview`. Also sent when code may run.     |
-| `selection.changed` | `session`, `selection` or null. A closed session loses its selection without an event.                                                                                                  |
-| `preview.reported`  | `document`, `revision`, `session`, `stage`, `diagnostics`. Empty `diagnostics` withdraw an earlier report.                                                                              |
-| `capture.requested` | `capture` (ID), `session` (who is asked), `task`, `document`, `width`, `node`                                                                                                           |
-| `history.changed`   | `history`: `entries`, `undo`, `redo`                                                                                                                                                    |
-| `catalog.changed`   | Nothing. Components have other properties now, so ask for `document.preview` again. The revision of a document can be the same.                                                         |
-| `recovery.finished` | `files`: `path`, `result`. An interrupted write was put right.                                                                                                                          |
+| Event               | Data                                                                                                                                                                                          |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session.opened`    | `session`: `id`, `kind`, `label`, `color`, `connected`                                                                                                                                        |
+| `session.changed`   | `session`. A stream connected or disconnected.                                                                                                                                                |
+| `session.closed`    | `session` (ID), `reason`: `closed` or `expired`                                                                                                                                               |
+| `document.opened`   | `document`: `id`, `path`, `revision`, `source`                                                                                                                                                |
+| `document.changed`  | `document`, `previousRevision`, `origin`. `origin.kind` is `save` (with `session`), `commit` (with `session` and `task`), `undo` or `redo` (with `session` and `entry`), or `external`.       |
+| `lease.changed`     | `document` (ID), `lease` or null, `reason`: `acquired`, `delegated`, `released`, `reclaimed`, `expired`, `disconnected`, `session_closed`, `external_change` or `deleted`                     |
+| `document.deleted`  | `document` (ID)                                                                                                                                                                               |
+| `task.changed`      | `task`. It began, changed state or scope, or has an open or answered expansion.                                                                                                               |
+| `task.draft`        | `task` (ID), `step`, `state`, `execution`, `changes`, `byHand`, `drafts`: the changed files with `document`, `baseRevision`, `revision`, `source` and `preview`. Also sent when code may run. |
+| `selection.changed` | `session`, `selection` or null. A closed session loses its selection without an event.                                                                                                        |
+| `preview.reported`  | `document`, `revision`, `session`, `stage`, `diagnostics`. Empty `diagnostics` withdraw an earlier report.                                                                                    |
+| `capture.requested` | `capture` (ID), `session` (who is asked), `task`, `document`, `width`, `node`                                                                                                                 |
+| `history.changed`   | `history`: `entries`, `undo`, `redo`                                                                                                                                                          |
+| `catalog.changed`   | Nothing. Components have other properties now, so ask for `document.preview` again. The revision of a document can be the same.                                                               |
+| `recovery.finished` | `files`: `path`, `result`. An interrupted write was put right.                                                                                                                                |
 
 ## Files to open
 
-`workspace.list` finds the TSX files below the root, sorted by path. Each has a `path` and, if it cannot be shown as a screen, a `problem` that says why: it exports nothing by default, it holds Storybook stories, it is too large, unreadable, or has several hard links. The check only looks at the text, so a file without a problem can still fail to run.
+`workspace.list` finds the TSX files below the root, sorted by path. Each has a `path`, `screen: true` if it has a default export, and, if it cannot be shown as a screen, a `problem` that says why: it exports no component, it holds Storybook stories, it is too large, unreadable, or has several hard links. The check only looks at the text, so a file without a problem can still fail to run.
 
 The list leaves out hidden files, what a `.gitignore` or `.ignore` below the root names, `node_modules`, the output directories `dist`, `out`, `target`, `coverage` and `storybook-static`, symbolic links, and the `--own` directories. It ends after 5000 files with `truncated: true`. `document.open` does not depend on the list. It opens any other TSX file inside the root by its path, and refuses `.git`, `node_modules`, the state directory and the `--own` directories.
 
@@ -213,7 +216,8 @@ A task records what was asked, who works on it, and what it may change. It is al
   "execution": "not_needed",
   "changes": [],
   "expansion": null,
-  "decisions": {}
+  "decisions": {},
+  "byHand": { "done": [], "undone": [] }
 }
 ```
 
@@ -244,6 +248,7 @@ A target without `components`, `functions` and `jsx` is the whole file, and a ta
 | ----------------------------------- | ------------------------------------------------------------------ | ------------- |
 | —                                   | `task.begin`                                                       | `editing`     |
 | `editing`, `previewed`, `submitted` | `task.apply`, `task.batch` that change a draft                     | `editing`     |
+| `submitted`                         | `task.amend` and its undo and redo by the approver                 | `submitted`   |
 | `editing`                           | `task.preview` by the actor                                        | `previewed`   |
 | `editing`, `previewed`              | `task.submit` by the actor with the current `step`                 | `submitted`   |
 | `previewed`                         | `task.commit` by the actor with the current `step`                 | `committed`   |
@@ -254,6 +259,8 @@ A target without `components`, `functions` and `jsx` is the whole file, and a ta
 The last three states are final; later requests fail with `task_closed`, whose `details` have the `state` and `reason`. The reason of a cancelled task is the lease reason: `external_change`, `deleted`, `expired`, `released`, `reclaimed`, `disconnected` or `session_closed`.
 
 **Review.** With `review: true` only the approver commits. The AI session ends its work with `task.submit`, and its `note` tells the approver what it did. A submitted task waits: its leases do not expire, and they stay with it if the AI session ends. If the approver's session ends there is nobody to wait for, and the task is cancelled. The approver commits, rolls back, or reclaims the files; the AI session can also go on editing, which takes the task back and restarts the time of its leases. Submitting withdraws an open `expansion`. A task without `review` can be submitted as well.
+
+**Edits by hand.** While a task is `submitted`, its approver can go on with the draft by `task.amend`. The scope of the task limits the AI session and not the person. The edits name the current revision of the draft, the task stays `submitted`, and its `step` counts on, so a commit has to name the new one. A commit keeps these edits and a rollback discards them with the rest. Each request is a step that `task.amend.undo` takes back and `task.amend.redo` repeats; `byHand` of the task lists the summaries of both, as `done` and `undone`. Requests with the same `gesture` are positions of one drag: each replaces the one before and names the revision from before the drag, and `task.amend.undo` with that `gesture` cancels it. While the code of the draft may not run, the screen shows another version, so the requests fail with `execution_pending` or `execution_denied`; while the AI session works, with `document_busy`. Once it goes on with the draft, the steps are a part of it and `byHand` is empty.
 
 **Edits.** An edit is a design command of the catalog or a code command, with the document it is for. A batch may mix both. [CODE_API.md](crates/engine/CODE_API.md) lists the code commands, and `EditCommand` in `tooling/catalog/model.ts` the design commands. `insert`, `paste` and `reparent` take a `slot`, the property that gets the element, in place of an `index`; `reparent` into one that has an element fails with `occupied_slot`. A layer that is the value of a property has it as `prop`, and a part of an `<svg>` has `drawing`.
 

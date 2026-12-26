@@ -215,7 +215,9 @@ test("stopping brings back the screen, the file and the controls", async ({
     const root = art.locator('[data-nox-node="n0"]');
     // The draft shows before anything is saved.
     await expect(root).toHaveCSS("gap", "8px");
-    await expect(banner).toContainText("Scripted agent is editing");
+    await expect(banner).toContainText(
+      "Scripted agent is working. You can edit when it is done.",
+    );
     await expect(badge).toHaveText("Scripted agent is editing");
     await expect(gap).toBeDisabled();
     // Looking around still works, and changing does not.

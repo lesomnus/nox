@@ -30,6 +30,16 @@ export function adoptActive() {
   if (link?.mirror) adopt(link, versions.get(link));
 }
 
+/** Every frame goes on with another screen. */
+export function resetFrames() {
+  for (const link of dom.links) {
+    if (!link) continue;
+    rendered.delete(link);
+    versions.delete(link);
+    link.reset();
+  }
+}
+
 /** Text of the app has the focus. */
 export const typingInScreen = () =>
   dom.links.some(

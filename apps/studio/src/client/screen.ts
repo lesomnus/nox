@@ -58,6 +58,10 @@ export const settleScreen = () => arriving?.();
 export type Follower = {
   /** For `import.meta.hot.accept("@screen", …)`, when the state cannot be kept. */
   replace(module: unknown): void;
+  /** Ignores the files until the next `open`, because another screen is loading. */
+  pause(): void;
+  /** Follows another screen from here on, or tells why it could not be loaded. */
+  open(module: ScreenModule | undefined, reason?: unknown): void;
 };
 
 /**
@@ -89,6 +93,7 @@ export function followScreen(
   let runs = evaluated()?.count ?? 0;
   // The latest run React has rendered.
   let drawn = runs;
+  let paused = false;
   const present = (now = evaluated()) =>
     show({
       component,
@@ -100,10 +105,18 @@ export function followScreen(
       edit.getState().revision,
       error ?? "The module could not be loaded.",
     );
-  present();
-  if (!first) threw(reason);
+  const open = (module: ScreenModule | undefined, reason?: unknown) => {
+    paused = false;
+    first = module;
+    component = of(module);
+    drawn = runs = evaluated()?.count ?? 0;
+    present();
+    if (!module) threw(reason);
+  };
+  open(first, reason);
 
   window.__registerBeforePerformReactRefresh?.(() => {
+    if (paused) return;
     const now = evaluated();
     drawn = now?.count ?? drawn;
     leave();
@@ -113,7 +126,7 @@ export function followScreen(
       if (done) return;
       done = true;
       if (arriving === finish) arriving = undefined;
-      present(now);
+      if (!paused && evaluated()?.model.file === now?.model.file) present(now);
     };
     // Not before React had its turn.
     queueMicrotask(() => {
@@ -130,6 +143,7 @@ export function followScreen(
     const runtime = await import("/@react-refresh");
     const now = evaluated()!;
     const module: ScreenModule = await runtime.__hmr_import(now.url);
+    if (paused || evaluated()?.model.file !== now.model.file) return;
     // React matches components by name, so one with another name has to be shown in its place.
     const before = component;
     if (now === evaluated()) component = of(module);
@@ -149,14 +163,16 @@ export function followScreen(
     try {
       await import(/* @vite-ignore */ `${path}?${version}`);
     } catch (e) {
-      return threw(e);
+      if (!paused) threw(e);
+      return;
     }
     const now = evaluated();
-    if (!now || now.count <= runs) return;
+    if (paused || !now || now.count <= runs) return;
     runs = now.count;
     void refresh();
   };
   hot?.on("vite:afterUpdate", ({ updates }) => {
+    if (paused) return;
     const now = evaluated();
     const path = now && decodeURI(new URL(now.url).pathname);
     const own = updates.find((u) => decodeURI(u.acceptedPath) === path);
@@ -170,10 +186,12 @@ export function followScreen(
   });
   return {
     replace(module) {
-      if (!module) return;
+      if (!module || paused) return;
       leave();
       component = of(module as ScreenModule);
       present();
     },
+    pause: () => void (paused = true),
+    open,
   };
 }

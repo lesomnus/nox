@@ -9,8 +9,7 @@ import {
 import { insertAtSelection, insertTarget } from "../canvas/edits";
 import { Glyph } from "../icons";
 import {
-  holderOf,
-  isLocked,
+  lockedBy,
   lendOpened,
   notify,
   setMode,
@@ -28,8 +27,7 @@ export function Palette() {
   const [query, setQuery] = useState("");
   const target = useStudio(() => insertTarget("Text"));
   const layers = useStudio((s) => s.model.layers);
-  const locked = useStudio(isLocked);
-  const holder = useStudio(holderOf);
+  const locked = useStudio(lockedBy);
   const app = useApp();
   const found = search(query);
   const groups = [...new Set(found.map((item) => item.category))];
@@ -87,9 +85,7 @@ export function Palette() {
               {found
                 .filter((item) => item.category === group)
                 .map(({ name, label, component, description }) => {
-                  const problem = locked
-                    ? `${holder?.label} is editing this file.`
-                    : blocked.get(name);
+                  const problem = locked ?? blocked.get(name);
                   return (
                     <button
                       key={name}

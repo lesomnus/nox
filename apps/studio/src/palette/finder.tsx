@@ -10,6 +10,8 @@ export type Finding = {
   group?: string;
   /** Why it cannot be chosen. Choosing it says so. */
   problem?: string;
+  /** Stands first, and is chosen only on purpose: Enter takes the first of the others. */
+  pinned?: boolean;
   run: () => unknown;
 };
 
@@ -43,7 +45,8 @@ export function Finder({
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
+  /** Undefined until somebody moves. */
+  const [active, setActive] = useState<number>();
   const [refused, setRefused] = useState<string>();
   const input = useRef<HTMLInputElement>(null);
   const options = useRef<HTMLUListElement>(null);
@@ -51,12 +54,16 @@ export function Finder({
   useEffect(() => {
     if (!open) return;
     setQuery("");
-    setActive(0);
+    setActive(undefined);
     setRefused(undefined);
   }, [open]);
   const found = open ? find(query) : [];
   const below = refused ? { text: refused, problem: true } : hint;
-  const index = Math.min(active, found.length - 1);
+  const first = Math.max(
+    0,
+    found.findIndex((item) => !item.pinned),
+  );
+  const index = Math.min(active ?? first, found.length - 1);
   const run = (item?: Finding) => {
     if (!item) return;
     setRefused(item.problem);
@@ -101,7 +108,7 @@ export function Finder({
           onChange={(e) => {
             setQuery(e.target.value);
             onEdit?.();
-            setActive(0);
+            setActive(undefined);
             setRefused(undefined);
           }}
           onKeyDown={(e) => {

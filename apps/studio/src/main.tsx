@@ -12,6 +12,7 @@ import "./panels/builtin";
 import { followApp } from "./state/follow-app";
 import { loadApp } from "./state/app";
 import { loadPreviewStates } from "./state/preview-states";
+import { followScreens } from "./state/screens";
 import { connect, showScreen } from "./state/store";
 import "./studio.css";
 
@@ -32,6 +33,7 @@ try {
   answerCaptures(client);
   watchHistory(client);
   followApp();
+  followScreens();
   void startAssistant();
 } catch (e) {
   root.render(

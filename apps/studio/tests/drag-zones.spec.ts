@@ -168,7 +168,8 @@ test("holding still fills up a hint, and leaving again is seen at once", async (
   // Until then the card takes no space inside the other one.
   await expect(card).toHaveCSS("position", "absolute", { timeout: 500 });
   await expect(page.locator(".drop-slot")).toHaveCount(0);
-  await page.unroute("**/__nox/server/v1/rpc");
+  // A request may still be held back.
+  await page.unrouteAll({ behavior: "wait" });
   await page.keyboard.press("Escape");
   await page.mouse.up();
   await studio.saved(three);

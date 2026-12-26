@@ -15,6 +15,8 @@ export type StudioPanel = {
   /** Lower numbers come first. Built-in panels use 0 to 90. */
   order?: number;
   component: ComponentType;
+  /** Starts anew with every screen, because what it remembers is about that one. */
+  perScreen?: boolean;
 };
 
 const panels: StudioPanel[] = [];
