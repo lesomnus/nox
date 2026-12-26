@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { createServer } from "vite";
 import { expect, test, type Studio } from "./studio";
@@ -118,7 +118,7 @@ test("a reload still explains what a save outside Studio ended", async ({
 }) => {
   await gap(studio, 12);
   const outside = studio.read().replace("Alpha", "Omega");
-  writeFileSync(studio.file, outside);
+  await studio.writeOutside(outside);
   await expect(studio.screen().getByText("Omega")).toBeVisible();
   await page.reload();
   await expect(studio.layers()).toHaveCount(3);

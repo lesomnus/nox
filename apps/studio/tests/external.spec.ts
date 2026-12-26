@@ -139,7 +139,9 @@ test("the editing flow keeps data, session and event code", async ({
     .toContain("\t\t\t\t<Divider />\n\t\t\t\t<Text as='h1'");
 
   // Somebody else saves the file, and editing goes on from there.
-  studio.write(studio.read().replace("padding={8}", "padding={10}"));
+  await studio.writeOutside(
+    studio.read().replace("padding={8}", "padding={10}"),
+  );
   await layer(studio, "Stack").click();
   await expect(studio.field("padding")).toHaveValue("10");
   await studio.field("gap").fill("20");

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { stripVTControlCharacters } from "node:util";
-import { expect, Studio } from "./studio";
+import { expect, slowEvents, Studio } from "./studio";
 
 // Studio as a dev tool of an app that is not in this repository. The app is a copy of one in
 // `examples` in a temporary directory and has nothing but its own packages, with the next major
@@ -138,6 +138,7 @@ export const test = base.extend<
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     try {
+      await slowEvents(page);
       await page.goto(url);
       const file = join(app.root, example.screen);
       const studio = new Studio(page, url, file);
