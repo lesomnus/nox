@@ -92,6 +92,70 @@ test.describe("with the types of the app", () => {
   });
 });
 
+test.describe("while the types are read", () => {
+  test.use({
+    source,
+    types: true,
+    files: { "outer.tsx": outer, "inner.tsx": inner },
+  });
+
+  test("a copy from before knows what it contains", async ({
+    studio,
+    page,
+  }) => {
+    // Nothing tells this page about the app until the test does.
+    let tell = () => {};
+    const told = new Promise<void>((resolve) => (tell = resolve));
+    const nothing = {
+      ...{ project: { components: [], aliases: [] }, tailwind: false },
+      notices: [],
+    };
+    let asked = 0;
+    await page.route("**/__nox/app", async (route) => {
+      if (!asked++) return route.fulfill({ json: nothing });
+      await told;
+      await route.continue();
+    });
+    // The dev server has read them, so it has no news to push.
+    await expect
+      .poll(
+        async () =>
+          JSON.stringify(
+            await (
+              await page.request.get(new URL("/__nox/app", page.url()).href)
+            ).json(),
+          ),
+        { timeout: 60_000 },
+      )
+      .toContain("#Outer");
+    await page.reload();
+    await studio.loaded();
+    await studio.selectLayer(2);
+    await page.keyboard.press("ControlOrMeta+c");
+    tell();
+    await studio.selectLayer(3);
+    await studio.button("Edit component").click();
+    await expect(bar(page)).toContainText("Inner");
+    await studio.loaded();
+    const option = page.getByRole("option", { name: /^Outer/ });
+    await expect(async () => {
+      await page.keyboard.press("/");
+      await page
+        .getByRole("combobox", { name: "Find a component" })
+        .fill("Outer");
+      const found = await option.isVisible();
+      await page.keyboard.press("Escape");
+      expect(found).toBe(true);
+    }).toPass({ timeout: 30_000 });
+    await studio.click(studio.screen().getByText("Inner text"));
+    await page.keyboard.press("ControlOrMeta+v");
+    await expect(
+      page.getByText("Outer cannot be inside Inner: Outer contains Inner."),
+    ).toBeVisible();
+    expect(readFileSync(beside(studio, "inner.tsx"), "utf8")).toBe(inner);
+  });
+});
+
 test.describe("with a loop in the files", () => {
   test.use({
     source,

@@ -21,9 +21,7 @@ type Named = {
   module: string;
 };
 /** What something needs from its file, or why another file cannot have it. */
-export type Needs =
-  | { uses: Named[]; problem?: undefined }
-  | { uses?: undefined; problem: string };
+export type Needs = { uses: Named[]; problem?: string };
 
 type Import = { module: string; name: string; local: string };
 /** The values that a file imports. */
@@ -44,7 +42,7 @@ export function importsOf(source: string): Import[] {
 }
 
 const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
-/** Call it when something is copied, because its file can be closed when it is pasted. */
+/** `model` and `source` are of the file that they were copied from. */
 export function needsOf(
   model: Model,
   source: string,
@@ -54,6 +52,7 @@ export function needsOf(
   const { layers, file } = model;
   const imports = importsOf(source);
   const uses = new Map<string, Named>();
+  let problem: string | undefined;
   for (const id of ids) {
     const index = indexOf(layers, id);
     for (const layer of layers.slice(index, subtreeEnd(layers, index))) {
@@ -61,23 +60,21 @@ export function needsOf(
       if (layer.local) {
         const own = componentNamed(model, tag);
         const [name] = own?.exports ?? [];
-        if (!name)
-          return {
-            problem: `${tag} can only be used in ${fileName(file)}, because that file does not export it.`,
-          };
-        uses.set(tag, { tag, name, module: moduleOfFile(file) });
+        if (name) uses.set(tag, { tag, name, module: moduleOfFile(file) });
+        else
+          problem ??= `${tag} can only be used in ${fileName(file)}, because that file does not export it.`;
       } else if (layer.external) {
         const from = imports.find((i) => i.local === tag);
-        if (!from)
-          return {
-            problem: `Studio cannot tell how another file would import ${tag}.`,
-          };
+        if (!from) {
+          problem ??= `Studio cannot tell how another file would import ${tag}.`;
+          continue;
+        }
         const module = moduleOf(project, file, from.module);
         uses.set(tag, { tag, name: from.name, module });
       }
     }
   }
-  return { uses: [...uses.values()] };
+  return { uses: [...uses.values()], problem };
 }
 
 /** The commands that import what the text needs, and the text with the names of this file. */

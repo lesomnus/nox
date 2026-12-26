@@ -36,6 +36,11 @@ export const appProject = (): AppProject => info.project;
 /** What Studio knows about a layer that is a component of the app. */
 export const ownOf = (layer: Layer): AppComponent | undefined =>
   componentOfLayer(info.project, layer);
+/** The component that a module of the app exports by a name. */
+export const ownFrom = ({ module, name }: { module: string; name: string }) =>
+  info.project.components.find(
+    (c) => c.export === name && c.modules.includes(module),
+  );
 /** The component that an `insert` command names, by itself or as one of its presets. */
 export const ownItem = (name: string): AppComponent | undefined =>
   info.project.components.find(

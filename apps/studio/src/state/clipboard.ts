@@ -1,9 +1,9 @@
-import type { Layer } from "../../../../tooling/catalog";
+import type { Layer, Model } from "../../../../tooling/catalog";
 import { fitsRoot, isPart, refusal, ROOT } from "./nesting";
 import type { Place } from "./arrange";
-import { appProject } from "./app";
+import { appProject, ownFrom } from "./app";
 import { circleAmong, namedIn, usedIn } from "./circle";
-import { bring, needsOf, type Needs } from "./foreign";
+import { bring, needsOf } from "./foreign";
 import { hasCode, rootsOf, textSnippet, tsxOf } from "./snippet";
 import {
   comesBack,
@@ -30,12 +30,11 @@ let clip:
       revision: string;
       text: string;
       texts: string[];
-      /** The components in it. */
+      /** The components in it, as far as Studio knew them. */
       used: string[];
-      /** The layers of its version, for what is around each of them. */
-      layers: readonly Layer[];
-      /** What it takes from its file besides Nox. */
-      needs: Needs;
+      /** What it was copied from, for what is around each layer and what the file imports. */
+      home: Model;
+      source: string;
       /** The container it was cut from, where it goes back to if nothing is selected. */
       from?: string;
     }
@@ -50,20 +49,15 @@ const counted = (n: number) => (n === 1 ? "1 layer" : `${n} layers`);
 
 /** Remember the selection and return its TSX. */
 export function copySelection() {
-  const { model, selection } = getState();
+  const { source, model, selection } = getState();
   const ids = outermost(model.layers, selection);
   if (!ids.length) return;
   const text = textOf(ids);
   const used = ids.flatMap((id) => usedIn(model.layers, id));
   const { file, revision, layers } = model;
-  const needs = needsOf(
-    { ...wholeModel(), layers },
-    getState().source,
-    appProject(),
-    ids,
-  );
   const texts = textsOf(ids);
-  clip = { file, ids, revision, text, texts, used, layers, needs };
+  const home = { ...wholeModel(), layers };
+  clip = { file, ids, revision, text, texts, used, home, source };
   return text;
 }
 export function cutSelection() {
@@ -82,6 +76,17 @@ export function cutSelection() {
   return text;
 }
 
+/**
+ * What the copy takes from its file besides Nox. Only known when it is pasted, because Studio can
+ * learn what the app has after something was copied.
+ */
+const needsOfClip = () =>
+  needsOf(clip!.home, clip!.source, appProject(), clip!.ids);
+const usedInClip = () => [
+  ...clip!.used,
+  ...needsOfClip().uses.flatMap((use) => ownFrom(use)?.declared ?? []),
+];
+
 /** After the selection, or inside it when it is another container that can hold the elements. */
 function placeFor(
   names: readonly (string | Layer)[],
@@ -95,7 +100,9 @@ function placeFor(
     return { parent: ROOT };
   const holds = (l: Layer | undefined): l is Layer =>
     !!l &&
-    names.every((name) => !refusal(layers, l, name, undefined, clip?.layers));
+    names.every(
+      (name) => !refusal(layers, l, name, undefined, clip?.home.layers),
+    );
   const ids = outermost(layers, selection);
   const last = layers[indexOf(layers, ids.at(-1) ?? "")] as Layer | undefined;
   if (!last) {
@@ -144,7 +151,7 @@ export function paste(given = clip?.text) {
     rootsOf(given) ??
     (whole ? ids.map((id) => layers[indexOf(layers, id)].name) : undefined);
   const [, tag] = /^\s*<([A-Za-z]\w*)/.exec(given) ?? [];
-  const circle = circleAmong(same ? clip!.used : namedIn(given));
+  const circle = circleAmong(same ? usedInClip() : namedIn(given));
   if (circle) return notify(circle);
   if (!roots && same && !whole) return pasteForeign();
   if (!roots && tag) {
@@ -184,7 +191,9 @@ export function paste(given = clip?.text) {
 
 /** Paste components of the app with the imports that they need here. */
 function pasteForeign() {
-  const { needs, ids, layers: from } = clip!;
+  const { ids, home } = clip!;
+  const { layers: from } = home;
+  const needs = needsOfClip();
   const { model, source } = getState();
   const { layers, revision, file } = model;
   if (needs.problem !== undefined && clip!.file !== file)
@@ -206,7 +215,7 @@ function pasteForeign() {
         "Select a container to paste into, such as a Stack or Box.",
     );
   }
-  const brought = bring(needs.uses ?? [], texts, {
+  const brought = bring(needs.uses, texts, {
     file,
     source,
     project: appProject(),

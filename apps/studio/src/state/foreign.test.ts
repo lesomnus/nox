@@ -43,7 +43,7 @@ it("imports what a copy needs the way its new file does", () => {
   const text = '<Cost amount={1}><Banner /><Button type="button" /></Cost>';
   const into = `import { Price } from "./banner";\nconst Banner = 1;\n`;
   expect(
-    bring(uses!, [text], { file: "src/parts/row.tsx", source: into, project }),
+    bring(uses, [text], { file: "src/parts/row.tsx", source: into, project }),
   ).toEqual({
     commands: [
       {
@@ -56,7 +56,7 @@ it("imports what a copy needs the way its new file does", () => {
     ],
     texts: ['<Price amount={1}><Banner2 /><Button type="button" /></Price>'],
   });
-  const other = bring(needs("Chart").uses!, ["<Chart />"], {
+  const other = bring(needs("Chart").uses, ["<Chart />"], {
     file: "a.tsx",
     source: "",
     project,
@@ -65,7 +65,7 @@ it("imports what a copy needs the way its new file does", () => {
     { type: "add_import", module: "charts", name: "Chart" },
   ]);
   const alias = `import { X } from "@/x";`;
-  const shared = bring(needs("Shared").uses!, ["<Shared />"], {
+  const shared = bring(needs("Shared").uses, ["<Shared />"], {
     file: "src/a.tsx",
     source: alias,
     project,
