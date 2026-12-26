@@ -63,6 +63,8 @@ export type Page = {
 export type Snapshot = {
   /** Tells pages apart. Two snapshots with the same number have the same elements. */
   serial: number;
+  /** The screen that is shown, by its path in the workspace. */
+  file: string;
   /** The version of the screen that is shown. Empty before any version was loaded. */
   revision: string;
   /** The version rendered without an error. */

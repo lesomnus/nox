@@ -291,6 +291,7 @@ const displaces = (property: string) => !still.test(property);
 const snapshot = () => {
   changes?.();
   return takeSnapshot(container, {
+    file,
     revision: screen.model.revision,
     rendered,
     slot,
