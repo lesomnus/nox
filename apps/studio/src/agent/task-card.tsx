@@ -237,7 +237,9 @@ function Decision({ task }: { task: TaskWithDrafts }) {
                 : "Not saved to the file yet. "}
               {yoursOf(task)
                 ? `Includes ${yoursOf(task)}.`
-                : !needsRun(task) && "You can change it by hand, too."}
+                : !needsRun(task) &&
+                  paths.includes(file) &&
+                  "You can change it by hand, too."}
             </small>
           </div>
           {!paths.includes(file) && paths[0] && (
