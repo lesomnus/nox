@@ -606,7 +606,7 @@ function move(press: Press, layer: Layer) {
     targets ??= containersNow(
       layers,
       (layer) =>
-        !inside(layer.id) && dragged.every((l) => fits(layers, layer, l.name)),
+        !inside(layer.id) && dragged.every((l) => fits(layers, layer, l)),
     ).filter((t) => !inside(t.layer.id));
     const target = aim.at(targets, point, now);
     const at = target?.layer.id;

@@ -50,6 +50,19 @@ export default function Tag(props: { children: string }): Element { return props
 export function Chart(props: { node: HTMLCanvasElement; symbol: symbol }): Element { return props as never; }
 export function Spare(props: { size?: number }): Element { return props as never; }
 `,
+  "src/ui/roots.tsx": `import type { Element } from "../react";
+declare const memo: <P>(render: (props: P) => Element) => (props: P) => Element;
+export function Row(props: { title: string }): Element { return (<tr><td>{props.title}</td></tr>) as never; }
+export const Item = (props: { title?: string }): Element | null => props.title ? <li /> : null;
+export const Press = memo((props: { title?: string }): Element => <button>{[1].map(() => { return <i /> })}</button>);
+export function Either(props: { title?: string }): Element { if (props.title) return <p />; return <div />; }
+export function Outer(props: { title?: string }): Element { return <Row title="One" />; }
+export function Many(props: { title?: string }): Element { return <><li /><li /></>; }
+function Hidden(props: { title?: string }): Element { return <section />; }
+export default Hidden;
+`,
+  "src/screens/roots.tsx":
+    'import Hidden, { Row, Item, Press, Either, Outer, Many } from "../ui/roots";\n',
   "src/ui/index.ts": 'export * from "./card";\n',
   "src/screens/home.tsx": `import type { Element } from "../react";
 import { Card, helper, Context } from "@/ui";
@@ -67,6 +80,22 @@ beforeAll(() => {
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 const screens = ["src/screens/home.tsx", "src/screens/other.tsx"];
 
+it("tells from the source what a component renders around everything else", async () => {
+  const { project } = await findComponents({
+    root,
+    screens: ["src/screens/roots.tsx"],
+  });
+  const roots = project.components.map((c) => [c.name, c.root]);
+  expect(Object.fromEntries(roots)).toEqual({
+    Hidden: "section",
+    Row: "tr",
+    Item: "li",
+    Press: "button",
+    Either: undefined,
+    Outer: undefined,
+    Many: undefined,
+  });
+});
 it("tells from the types what the components of the app take", async () => {
   const { project, notices } = await findComponents({ root, screens });
   expect(notices).toEqual([]);

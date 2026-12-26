@@ -2,12 +2,14 @@ import {
   type Model,
   htmlInfo,
   infoOf,
+  insideProblem,
   nestingProblem,
   paletteItem,
   swapsOf,
   type Layer,
+  type ScreenNode,
 } from "../../../../tooling/catalog";
-import { ownItem } from "./app";
+import { ownItem, ownOf } from "./app";
 import { propOf } from "./slots";
 import { childrenOf, parentOf, pathTo } from "./tree";
 
@@ -26,6 +28,18 @@ const props = (layer: Layer) =>
       f.value === undefined || f.locked ? [] : [[f.name, f.value]],
     ),
   );
+/** A layer for the rules, with what HTML has to know about it. */
+const placed = (layer: Layer): ScreenNode => ({
+  name: ruledName(layer),
+  title: layer.name,
+  root: ownOf(layer)?.root,
+  props: props(layer),
+});
+const aroundOf = (layers: readonly Layer[], id: string) =>
+  // A fragment holds what the layer around it does.
+  pathTo(layers, id)
+    .filter((l) => !l.fragment)
+    .map(placed);
 /** The component behind a component name or a palette id. */
 export const componentOf = (name: string) =>
   ownItem(name)?.name ?? paletteItem(name)?.component ?? name;
@@ -40,32 +54,67 @@ export function isInline(layer: Layer) {
   );
 }
 
-/** Why a component cannot go into a layer, or undefined when it can. */
+/** What a layer brings along that HTML does not allow in another place, although it does here. */
+function comesAlong(
+  layers: readonly Layer[],
+  moved: Layer,
+  around: readonly ScreenNode[],
+) {
+  const start = layers.findIndex((l) => l.id === moved.id);
+  if (start < 0) return;
+  const here = aroundOf(layers, moved.id).slice(
+    0,
+    moved.fragment ? undefined : -1,
+  );
+  const path: { depth: number; node: ScreenNode }[] = [];
+  for (const layer of layers.slice(start)) {
+    if (layer !== layers[start] && layer.depth <= moved.depth) return;
+    if (layer.fragment) continue;
+    while (path.length && path.at(-1)!.depth >= layer.depth) path.pop();
+    const node = placed(layer);
+    const inner = path.map((p) => p.node);
+    const problem = insideProblem(node, [...around, ...inner]);
+    if (problem && problem !== insideProblem(node, [...here, ...inner]))
+      return problem;
+    path.push({ depth: layer.depth, node });
+  }
+}
+
+/** Why a component, or a layer with all that it holds, cannot go into a layer. */
 export function refusal(
   layers: readonly Layer[],
   parent: Layer,
-  name: string,
+  item: string | Layer,
   /** The property it becomes the value of, instead of a child. */
   slot?: string,
+  /** The layers that it comes from. */
+  from: readonly Layer[] = layers,
 ): string | undefined {
   // A fragment in a property holds what the property does.
   if (!slot && parent.fragment && propOf(parent)) {
     const outer = parentOf(layers, parent.id);
-    if (outer) return refusal(layers, outer, name, propOf(parent));
+    if (outer) return refusal(layers, outer, item, propOf(parent), from);
   }
-  const own = ownItem(name);
+  const moved = typeof item === "string" ? undefined : item;
+  const own = typeof item === "string" ? ownItem(item) : ownOf(item);
   if (own?.parents && !own.parents.includes(parent.name))
     return `${own.name} belongs directly inside ${own.parents.join(" or ")}.`;
-  const component = own ? "" : componentOf(name);
-  // A fragment holds what the layer around it does.
-  const around = pathTo(layers, parent.id).filter((l) => !l.fragment);
-  const ancestors = around.map((l) => ({
-    name: ruledName(l),
-    props: props(l),
-  }));
+  const node: ScreenNode =
+    typeof item !== "string"
+      ? placed(item)
+      : own
+        ? { name: "", title: own.name, root: own.root }
+        : { name: componentOf(item) };
+  const component = node.name;
+  const ancestors = aroundOf(layers, parent.id);
   if (slot && isPart(component)) return nestingProblem(component, ["div"]);
-  if (slot && (!component || htmlInfo(component))) return;
-  const problem = nestingProblem(component, ancestors, slot);
+  // What the catalog does not know can be an icon as well as anything else.
+  const isFree = slot && (!component || htmlInfo(component));
+  const problem =
+    (isFree
+      ? insideProblem(node, ancestors)
+      : nestingProblem(node, ancestors, slot)) ??
+    (moved && comesAlong(from, moved, ancestors));
   if (problem || slot) return problem;
   if (!parent.container)
     return `Code controls what is inside this ${parent.name}.`;
@@ -94,11 +143,7 @@ export function refusalOfNew(
     !line.container &&
     line.holds.includes("phrasing");
   if (!goes) return refusal(layers, parent, name, slot);
-  const around = pathTo(layers, parent.id).filter((l) => !l.fragment);
-  return nestingProblem(
-    componentOf(name),
-    around.map((l) => ({ name: ruledName(l), props: props(l) })),
-  );
+  return nestingProblem(componentOf(name), aroundOf(layers, parent.id));
 }
 /** The plain containers, which can stand in for each other. */
 export const boxes = ["Stack", "Grid", "Box"] as const;
@@ -126,18 +171,17 @@ export function canBecome(
   const self = next.find((l) => l.id === layer.id)!;
   return (
     (!parent || !refusal(layers, parent, name)) &&
-    // Many children are often of a few kinds.
-    [...new Set(childrenOf(layers, layer.id).map((c) => c.name))].every(
-      (child) => !refusal(next, self, child),
+    childrenOf(layers, layer.id).every(
+      (child) => !refusal(next, self, child, undefined, layers),
     )
   );
 }
 export const fits = (
   layers: readonly Layer[],
   parent: Layer,
-  name: string,
+  item: string | Layer,
   slot?: string,
-) => !refusal(layers, parent, name, slot);
+) => !refusal(layers, parent, item, slot);
 
 /** What commands call the place of the screen's first element. */
 export const ROOT = "root";

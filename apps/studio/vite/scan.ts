@@ -333,6 +333,70 @@ function describe(
         return checker.getTypeOfSymbol(props);
     }
   }
+  /** The function behind a component, also inside `memo` and `forwardRef`. */
+  function bodyOf(node: TS.Node | undefined): TS.Node | undefined {
+    if (!node) return;
+    if (
+      ts.isFunctionDeclaration(node) ||
+      ts.isFunctionExpression(node) ||
+      ts.isArrowFunction(node)
+    )
+      return node.body;
+    if (ts.isVariableDeclaration(node)) return bodyOf(node.initializer);
+    if (ts.isExportAssignment(node) || ts.isParenthesizedExpression(node))
+      return bodyOf(node.expression);
+    if (ts.isIdentifier(node)) {
+      const symbol = checker.getSymbolAtLocation(node);
+      const declared = symbol?.declarations?.[0];
+      return declared && !ts.isImportSpecifier(declared)
+        ? bodyOf(declared)
+        : undefined;
+    }
+    if (
+      ts.isCallExpression(node) &&
+      /^(React\.)?(memo|forwardRef)$/.test(node.expression.getText())
+    )
+      return bodyOf(node.arguments[0]);
+  }
+  /** The tag of HTML that a component always renders around everything else, if it renders any. */
+  function rootOf({ declarations }: TS.Symbol): string | undefined {
+    const body = declarations?.length === 1 && bodyOf(declarations[0]);
+    if (!body) return;
+    const tags = new Set<string | undefined>();
+    const read = (node: TS.Expression | undefined): void => {
+      if (!node) return void tags.add(undefined);
+      if (
+        ts.isParenthesizedExpression(node) ||
+        ts.isAsExpression(node) ||
+        ts.isSatisfiesExpression(node)
+      )
+        return read(node.expression);
+      if (ts.isConditionalExpression(node)) {
+        read(node.whenTrue);
+        return read(node.whenFalse);
+      }
+      if (
+        ts.isBinaryExpression(node) &&
+        node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+      )
+        return read(node.right);
+      if (node.kind === ts.SyntaxKind.NullKeyword) return;
+      const tag = ts.isJsxElement(node)
+        ? node.openingElement.tagName
+        : ts.isJsxSelfClosingElement(node)
+          ? node.tagName
+          : undefined;
+      const name = tag?.getText() ?? "";
+      tags.add(/^[a-z][a-z0-9]*$/.test(name) ? name : undefined);
+    };
+    const visit = (node: TS.Node): void => {
+      if (ts.isReturnStatement(node)) return read(node.expression);
+      if (!ts.isFunctionLike(node)) ts.forEachChild(node, visit);
+    };
+    if (ts.isBlock(body)) visit(body);
+    else read(body as TS.Expression);
+    return tags.size === 1 ? [...tags][0] : undefined;
+  }
   const partsOf = (type: TS.Type) => (type.isUnion() ? type.types : [type]);
   const takes = (type: TS.Type, kind: TS.Type) =>
     checker.isTypeAssignableTo(kind, type);
@@ -755,6 +819,7 @@ function describe(
     const text = holds !== "none" && (takesText || !!setup?.children);
     const isNeeded = children && !(children.flags & ts.SymbolFlags.Optional);
     const id = `${module}#${name}`;
+    const rootTag = rootOf(target);
     const component: AppComponent = {
       id,
       name: shown,
@@ -764,6 +829,7 @@ function describe(
       container: holds === "any",
       text,
       fields,
+      ...(rootTag && { root: rootTag }),
       template: template(
         needed,
         text && (holds === "text" || isNeeded)
