@@ -133,7 +133,7 @@ Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `d
 | `selection.publish`      | `selection`: null or `document`, `revision`, `node`?                                               | `selection` with `path`, `name`, `component`, `line` and `range`. Human sessions only.                                     |
 | `history.undo`           | `leases`, `document`?, `entry`?, `force`?                                                          | `entry`, `documents` with their revisions                                                                                  |
 | `history.redo`           | The same                                                                                           | The same                                                                                                                   |
-| `history.read`           | `entry`                                                                                            | `entry` with `commands` and `files`: `document`, `path`, `before`, `after`, `changes`                                      |
+| `history.read`           | `entry`                                                                                            | `entry` with `commands` and `files`: `document`, `path`, `before` and `after` with their `revisions`, `changes`            |
 
 A session stays alive while it has an event stream, and otherwise for 5 minutes after its last request. With `idleMs` (at least 1000), it also ends after that long without a request and without an open task, whether or not it has a stream. The chat uses this, so that a finished conversation is not listed among those who are here.
 

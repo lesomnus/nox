@@ -556,14 +556,42 @@ export class EditSession {
       if (step.undone || !about) continue;
       if (step.actor !== client.session) return false;
       const { entry } = await client.call("history.read", { entry: step.id });
-      const file = entry.files.find((f) => f.document === document);
+      const { before, after } =
+        entry.files.find((f) => f.document === document)?.revisions ?? {};
       const values = entry.commands.every(
         (c) => c.type === "set" || c.type === "unset",
       );
-      if (file?.after !== at || !values) return false;
-      at = file.before;
+      if (after !== at || !before || !values) return false;
+      at = before;
     }
     return at === from;
+  }
+
+  /** Whether one step of this session with just these values leads from one revision to another. */
+  private async isLastStep(
+    commands: readonly AnyCommand[],
+    from: string,
+    to: string,
+  ) {
+    const { client, document } = this;
+    const step = client
+      .state!.history.entries.filter((e) =>
+        e.documents.some((d) => d.document === document),
+      )
+      .at(-1);
+    if (!step || !(await this.onlyOwnValues(from, to))) return false;
+    const { entry } = await client.call("history.read", { entry: step.id });
+    const [file] = entry.files;
+    const said = (all: readonly object[]) =>
+      JSON.stringify(
+        all.map((c) => {
+          const { type, id, name, path, value } = c as Record<string, unknown>;
+          return [type, id, name, path ?? [], value];
+        }),
+      );
+    return (
+      file.revisions.before === from && said(entry.commands) === said(commands)
+    );
   }
 
   /** Starts a drag or a scrub. The server hears of it with the first `update`. */
@@ -1177,6 +1205,25 @@ export class EditSession {
     const patience = Date.now() + HELD_MS;
     const current = () =>
       this.reviewed()?.revision ?? client.state?.documents[document]?.revision;
+    /** Takes over what an earlier try has saved, if nobody else changed the file since. */
+    const saved = async (base: string) => {
+      const now = current();
+      if (!now || !(await this.isLastStep(commands, base, now))) return;
+      const shown = await client.call("document.preview", { document });
+      if (shown.revision !== now) return;
+      const nodes = shown.model.layers.map(({ id }) => ({ from: id, to: id }));
+      const files = [{ ...shown, document, nodes }];
+      const { seq } = client.state!;
+      await this.take(
+        { files, seq },
+        base,
+        pending,
+        commands,
+        this.versions.length,
+      );
+      this.left.delete(now);
+      return { revision: now, nodes };
+    };
     if (!client.state?.documents[document]) await this.connection();
     for (let tries = 1; ; tries++) {
       await free?.();
@@ -1226,24 +1273,10 @@ export class EditSession {
             throw interrupted();
           // It may have been saved before the answer got lost. Doing it twice is only right if the
           // file is what it was.
-          const now = current();
-          if (now !== base) {
-            if (open || !now || !(await this.onlyOwnValues(base, now)))
-              throw unanswered();
-            // Edits go one after another, so what this session saved since is this one.
-            const shown = await client.call("document.preview", { document });
-            if (shown.revision !== now) throw unanswered();
-            const nodes = shown.model.layers.map(({ id }) => ({
-              from: id,
-              to: id,
-            }));
-            const done = {
-              files: [{ ...shown, document, nodes }],
-              seq: client.state!.seq,
-            };
-            await this.take(done, base, pending, commands, before);
-            this.left.delete(now);
-            return { revision: now, nodes };
+          if (current() !== base) {
+            const done = open ? undefined : await saved(base);
+            if (done) return done;
+            throw unanswered();
           }
           tries--;
           continue;
@@ -1251,6 +1284,9 @@ export class EditSession {
         if (code !== "revision_conflict" || tries > 3) throw e;
         await this.refresh();
         if (current() === base) throw e;
+        // The same request again, for a server that saved it before it restarted.
+        const done = open ? undefined : await saved(base);
+        if (done) return done;
       }
     }
   }

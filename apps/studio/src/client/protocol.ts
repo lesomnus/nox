@@ -599,8 +599,10 @@ export type Operations = {
         files: {
           document: string;
           path: string;
+          /** The whole text. */
           before: string;
           after: string;
+          revisions: { before: string; after: string };
           changes: ChangeSummary | null;
         }[];
       };
