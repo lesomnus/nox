@@ -56,6 +56,8 @@ const difference = (page: Page, pictures: readonly Buffer[]) =>
 export async function expectFreshLooks(studio: Studio) {
   const { page } = studio;
   await studio.loaded();
+  // An edit is drawn on top of the last version until the frame has the saved one.
+  await expect(page.locator(".save-state[data-behind]")).toHaveCount(0);
   const switched = [await looksOf(studio), await picture(page)] as const;
   await page.reload();
   await studio.loaded();

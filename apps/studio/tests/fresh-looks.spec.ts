@@ -157,6 +157,8 @@ test("a screen can be edited after a new document took its place", async ({
   await studio.field("gap").press("Enter");
   await expect(studio.node(0)).toHaveCSS("row-gap", "30px");
   await expect.poll(studio.read).toContain("gap={30}");
+  // What is inside has it from the saved version only.
+  await expect(studio.node(1)).toHaveCSS("--nox-gap", "30px");
   await expectFreshLooks(studio);
 });
 
