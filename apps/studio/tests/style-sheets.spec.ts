@@ -240,7 +240,8 @@ test("a syntax error says on which line it is", async ({ studio, page }) => {
     css.replace("  border-radius: 4px;", "  border-radius 4px;"),
   );
   await expect(section).toContainText("has a syntax error on line 4.");
-  await section.getByRole("button", { name: "line 4" }).click();
+  // The message of Vite is above it.
+  await section.getByRole("button", { name: "line 4" }).dispatchEvent("click");
   await expect(
     page
       .getByLabel(/^Source of .*card\.module\.css$/)

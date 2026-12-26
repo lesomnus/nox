@@ -186,16 +186,20 @@ test.describe("on the canvas", () => {
   const source = file(
     `<Stack gap={40} padding={40}>
       <Box radius={4} width={30} height={30} background="raised" />
-      <Text>One</Text>
-      <Text>Two</Text>
-      <Text>Three</Text>
+      <Stack direction="row" gap={8} padding={8}>
+        <Text>One</Text>
+        <Text>Two</Text>
+        <Text>Three</Text>
+      </Stack>
+      <Box padding={16}>
+        <Text>Below</Text>
+      </Box>
     </Stack>`,
     "Box Stack Text",
   );
   test.use({ source });
   test("a small box has handles for its radius", async ({ studio, page }) => {
     await studio.selectLayer(1);
-    await page.keyboard.press("Shift+0");
     const handle = studio.button("Radius top left");
     await expect(handle).toBeVisible();
     await studio.dragBy(handle, 5, 5);
@@ -207,25 +211,25 @@ test.describe("on the canvas", () => {
     studio,
     page,
   }) => {
-    await studio.selectLayer(2);
+    await studio.selectLayer(3);
     const canvas = (await region(page, "Canvas").boundingBox())!;
     await page.mouse.move(canvas.x + 200, canvas.y + 200);
     await page.keyboard.down("Control");
     for (let i = 0; i < 12; i++) await page.mouse.wheel(0, 100);
     await page.keyboard.up("Control");
-    await expect(studio.button("Zoom")).toContainText("10%");
-    const one = await studio.center(studio.node(2));
-    const three = await studio.center(studio.node(4));
+    await expect(page.getByRole("button", { name: "Zoom 10%" })).toBeVisible();
+    const one = await studio.center(studio.node(3));
+    const three = await studio.center(studio.node(5));
     await page.mouse.move(one.x, one.y);
     await page.mouse.down();
-    await page.mouse.move(three.x, three.y + 6, { steps: 6 });
+    await page.mouse.move(three.x + 4, three.y, { steps: 6 });
     await page.mouse.up();
     await studio.saved(
       source
-        .replace("      <Text>One</Text>\n", "")
+        .replace("        <Text>One</Text>\n", "")
         .replace(
           "<Text>Three</Text>\n",
-          "<Text>Three</Text>\n      <Text>One</Text>\n",
+          "<Text>Three</Text>\n        <Text>One</Text>\n",
         ),
     );
   });

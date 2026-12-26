@@ -165,6 +165,8 @@ export function hitPath(
   if (!mirror) return [];
   const point = pointIn(client);
   let hit: FrameNode | undefined;
+  /** The thin elements that the pointer only just misses. */
+  const near: { node: FrameNode; far: number }[] = [];
   const reach = 3 / space().zoom;
   for (const node of mirror.nodes) {
     if (!node.id) continue;
@@ -173,8 +175,29 @@ export function hitPath(
     const thin = Math.min(r.width, r.height) < 2 * reach;
     if (!inside(r, point, thin ? reach : 0)) continue;
     // Later elements paint above earlier ones, and children above parents.
-    if (clipsOf(node).every((clip) => inside(clip, point))) hit = node;
+    if (!clipsOf(node).every((clip) => inside(clip, point))) continue;
+    if (inside(r, point)) hit = node;
+    else
+      near.push({
+        node,
+        far: Math.hypot(
+          Math.max(r.x - point.x, 0, point.x - r.x - r.width),
+          Math.max(r.y - point.y, 0, point.y - r.y - r.height),
+        ),
+      });
   }
+  // One of them never takes the place of what the pointer is on, only of what is around it. When
+  // the canvas is zoomed out, everything is thin.
+  const around = (node: FrameNode) => {
+    for (let at = node.parent; at; at = at.parent) if (at === hit) return true;
+    return !hit;
+  };
+  const closest = near
+    .filter(({ node }) => around(node))
+    .reduce<
+      (typeof near)[number] | undefined
+    >((best, next) => (best && best.far < next.far ? best : next), undefined);
+  hit = closest?.node ?? hit;
   const path: FrameNode[] = [];
   for (let node = hit; node; node = node.parent?.layer()) path.unshift(node);
   return path;

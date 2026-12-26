@@ -161,9 +161,11 @@ function RuleGroup({
   useEffect(() => {
     if (!added || !isThere) return;
     setAdded(undefined);
-    const field = group.current?.querySelector<HTMLElement>(
-      `[data-override="${added}"] :is(input, [role=combobox], button)`,
-    );
+    const own = group.current?.querySelector(`[data-override="${added}"]`);
+    const field =
+      own?.querySelector<HTMLElement>("input") ??
+      own?.querySelector<HTMLElement>("[role=combobox]") ??
+      own?.querySelector<HTMLElement>("button");
     field?.focus();
     field?.scrollIntoView({ block: "nearest" });
     if (field instanceof HTMLInputElement) field.select();

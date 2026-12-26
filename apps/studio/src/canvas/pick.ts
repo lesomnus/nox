@@ -36,7 +36,7 @@ function around(node: FrameNode) {
 }
 /**
  * Choose which element of a nested stack a pointer means. A click stays at the
- * level of the current selection; a double click goes one level deeper, and
+ * level of the current selection; a double click goes one level deeper or right to a text, and
  * Ctrl/Cmd goes straight to the innermost element.
  */
 function pick(press: Press, how: "level" | "inside" | "deepest") {

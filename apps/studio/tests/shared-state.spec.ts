@@ -144,7 +144,7 @@ test("a state is called like its label, also after that changes", async ({
   page,
 }) => {
   await studio.selectLayer(3);
-  const label = page.getByRole("textbox", { name: "label", exact: true });
+  const label = page.getByRole("textbox", { name: "Label", exact: true });
   await label.fill("Dark mode");
   await label.press("Enter");
   await studio.saved(
