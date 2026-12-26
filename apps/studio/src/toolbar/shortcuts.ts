@@ -170,6 +170,14 @@ export function handleShortcut(e: KeyboardEvent) {
     target.dataset?.idle === "true" && command && (key === "z" || key === "y");
   if (typesText(e) && !idle) return;
   if (target.closest?.("[role=menu],[role=listbox],dialog")) return;
+  // Somebody who types in Properties can be on a button there.
+  if (
+    !command &&
+    e.key.length === 1 &&
+    target.closest?.(".inspector") &&
+    target.matches("button,input,a")
+  )
+    return;
   const run = (action: () => unknown) => {
     e.preventDefault();
     void action();

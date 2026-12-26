@@ -38,6 +38,7 @@ import { isRun, runsOf } from "../state/runs";
 import { canBecome, kindsFor } from "../state/nesting";
 import { isMixed, mergeLayers } from "./merge";
 import { pathTo } from "../state/tree";
+import { walk } from "./walk";
 import { Wiring } from "./wiring";
 import { FrameWidth } from "../toolbar/frame-width";
 import { Appearance, isAppearance } from "./appearance";
@@ -81,7 +82,11 @@ export function Inspector() {
       more.includes(name) ? more.filter((n) => n !== name) : [...more, name],
     );
   return (
-    <ScrollArea scrollbarLabel="Scroll properties" className="inspector">
+    <ScrollArea
+      scrollbarLabel="Scroll properties"
+      className="inspector"
+      onKeyDown={walk}
+    >
       {!design ? (
         <div className="inspector-note">
           <p>
