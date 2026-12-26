@@ -17,7 +17,6 @@ import {
   removeLayers,
   selectNear,
   selectionArrives,
-  selectAll,
   setMode,
   setPanel,
   setState,
@@ -27,6 +26,7 @@ import {
   mod,
   renameSelected,
   selectParent,
+  selectSiblings,
   unwrapSelection,
   wrapSelection,
 } from "../state/actions";
@@ -145,21 +145,6 @@ const step = (by: 1 | -1) => {
   if (next) selectNear(next.id);
   return !!next;
 };
-
-/** Selects everything next to the selection, or the outermost layers. */
-function selectSiblings() {
-  if (getState().mode !== "design") return;
-  onSelection(() => {
-    const { model, selected } = getState();
-    const { layers } = model;
-    const all = selected
-      ? siblingsOf(layers, selected)
-      : layers.filter((l) => !l.depth);
-    const others = all.map((l) => l.id).filter((id) => id !== selected);
-    // The last one leads.
-    selectAll(selected ? [...others, selected] : others);
-  });
-}
 
 /** Window-level shortcuts. Fields, menus and the running app keep their keys. */
 export function handleShortcut(e: KeyboardEvent) {
