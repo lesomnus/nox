@@ -59,6 +59,8 @@ export class LiveApp {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private lastTook = 0;
   private closed = false;
+  /** What is wrong with the settings of the formatter. */
+  private formatNotices: string[] = [];
   private stop = () => {};
   private tell: (info: AppInfo) => Promise<void> = async () => {};
   private log: Log = { info: () => {}, error: () => {} };
@@ -70,7 +72,7 @@ export class LiveApp {
 
   static async open(options: AppOptions) {
     const { request, directory, nox, screen } = options;
-    const [kept, tailwind, format, utilities] = await Promise.all([
+    const [kept, tailwind, { format, notices }, utilities] = await Promise.all([
       readFound(directory, request),
       usesTailwind(request.root),
       formatsOf(options, []),
@@ -87,10 +89,15 @@ export class LiveApp {
       tailwind,
       utilities: tailwind ? utilities : undefined,
       format,
-      notices: [...(nox?.notices ?? []), ...(kept?.found.notices ?? [])],
+      notices: [
+        ...(nox?.notices ?? []),
+        ...(kept?.found.notices ?? []),
+        ...notices,
+      ],
       ...(!kept?.fresh && { reading: true }),
     });
     app.files = kept?.files ?? [];
+    app.formatNotices = notices;
     app.wanted = !kept?.fresh;
     await writeCatalog(app.info, directory);
     return app;
@@ -180,11 +187,16 @@ export class LiveApp {
 
   /** Reads the settings of the formatter again, which takes no thread. */
   private async reformat() {
-    const format = await formatsOf(this.options, this.opened);
+    const { format, notices } = await formatsOf(this.options, this.opened);
     if (this.closed) return;
-    await this.replace({ ...this.info, format }).catch((e: Error) =>
-      this.log.error(e.message),
-    );
+    const before = this.formatNotices;
+    this.formatNotices = notices;
+    const others = this.info.notices.filter((n) => !before.includes(n));
+    await this.replace({
+      ...this.info,
+      format,
+      notices: [...others, ...notices],
+    }).catch((e: Error) => this.log.error(e.message));
   }
 
   private async retheme() {
@@ -221,7 +233,7 @@ export class LiveApp {
         ...rest(),
         project,
         screenProps,
-        notices: [...(nox?.notices ?? []), ...notices],
+        notices: [...(nox?.notices ?? []), ...notices, ...this.formatNotices],
       };
       this.files = scanned.files;
       this.watch();

@@ -24,6 +24,7 @@ import {
 import { giveProps, loadSetup, type ScreenModule } from "../client/setup";
 import { isInline } from "../state/nesting";
 import { followLayer } from "../state/tree";
+import { forgetClasses, withoutShown } from "./classes";
 import { draw, tryOut, undraw } from "./draw";
 import { canDraw, clearLive, drawLive, isLive } from "./live";
 import "./frame.css";
@@ -53,6 +54,7 @@ import {
   type FromFrame,
   type Live,
   type Page,
+  type Plan,
   type SentSnapshot,
   type Snapshot,
   type ToFrame,
@@ -163,8 +165,10 @@ async function reasonFor(error: unknown) {
 }
 
 let slot: ReturnType<typeof draw>;
-const planFor = (revision: string) =>
-  state?.plans.find((p) => p.revision === revision);
+function planFor(revision: string) {
+  const plan = state?.plans.find((p) => p.revision === revision);
+  return plan && { ...plan, commands: withoutShown(plan.commands) };
+}
 /** Draws on the version that is shown. Without a plan for it, one is on its way. */
 function redraw() {
   if (between || loading) return;
@@ -407,6 +411,17 @@ function watch() {
     attributes: true,
     attributeFilter: ["class", "style", "data-ui-theme", "data-theme"],
   });
+  /** Tailwind writes the CSS of a new class some time after the file has it. */
+  const restyled = () => {
+    forgetClasses();
+    const isWaiting = (plan: Plan) => plan.commands.some((c) => c.of);
+    if (!isLive() && state?.plans.some(isWaiting)) redraw();
+  };
+  addEventListener(
+    "load",
+    ({ target }) => target instanceof HTMLLinkElement && restyled(),
+    true,
+  );
   new MutationObserver((records) => {
     const own = (node: Node) =>
       node instanceof HTMLStyleElement && "noxOverlay" in node.dataset;
@@ -414,6 +429,7 @@ function watch() {
       (r) => own(r.target) || [...r.addedNodes, ...r.removedNodes].every(own),
     );
     if (drawn) return;
+    restyled();
     forgetTokens();
     forgetLooks();
     touch();

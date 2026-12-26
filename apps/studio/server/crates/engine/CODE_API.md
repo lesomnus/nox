@@ -119,7 +119,7 @@ Every command may have a `revision`, which has to be the one of the source befor
 
 ### Connecting elements
 
-`connect_state` and `connect_event` stand for several of the other commands, so that nobody has to know the component or its names. Studio writes them for the interactions that a designer picks.
+`connect_state` and `connect_event` stand for several of the other commands, so that nobody has to know the component or its names. Studio writes them for the interactions that a designer picks, on a Button of Nox, on a `<button>` or `<a>`, and on a component of the app with a function for its clicks. No command of the Code API has a twin in the TypeScript engine (`apps/studio/src/source`), because no page edits code by itself: every edit goes through the edit server, and without the server nothing can be edited. That engine is there to check the design commands of this one.
 
 - `connect_state` imports `useState` if the file cannot call it yet, adds the state `name` with `init`, and sets `value={name}` and `event={setName}`. With `sets`, the event is `() => setName(sets)`, such as `false` for the `onClose` of a dialog.
 - `connect_event` sets the event to `() => setState(true)`, `() => setState(false)` or `() => setState((value) => !value)`, for `to: "on"`, `"off"` and `"toggle"`. With `href` it is `() => window.location.assign(href)`. That has to be a path, or start with `http:`, `https:`, `mailto:` or `tel:`.

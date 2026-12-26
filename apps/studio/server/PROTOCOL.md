@@ -275,6 +275,8 @@ Otherwise, and always while the AI session is still at work, the task is `cancel
 
 **Edits.** An edit is a design command of the catalog or a code command, with the document it is for. A batch may mix both. [CODE_API.md](crates/engine/CODE_API.md) lists the code commands, and `EditCommand` in `tooling/catalog/model.ts` the design commands. `insert`, `paste` and `reparent` take a `slot`, the property that gets the element, in place of an `index`; `reparent` into one that has an element fails with `occupied_slot`. A layer that is the value of a property has it as `prop`, and a part of an `<svg>` has `drawing`.
 
+The Rust engine is the only one that writes files. The TypeScript engine in `apps/studio/src/source` has the design commands and none of the code commands, such as `connect_state` and `connect_event`. It needs no twin of them: a page never edits by itself, and while the server is away it shows that instead of falling back to an engine of its own. The TypeScript engine is the reference that tests compare the design commands with.
+
 ```json
 {
   "document": "d-…",

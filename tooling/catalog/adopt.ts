@@ -62,14 +62,21 @@ export function adoptCatalog(data: CatalogData) {
         snippet: (tag: string) => preset.template.replaceAll("{tag}", tag),
       } as PaletteItem);
   }
-  const known = new Set(data.presets.map((p) => p.name));
   for (const list of [names, containers as string[]])
     list.splice(0, list.length, ...list.filter((name) => theirs.has(name)));
   for (const name of Object.keys(all)) if (!theirs.has(name)) delete all[name];
-  const offered = items.filter(
-    ({ id, component }) =>
-      known.has(id) || (known.has(component) && all[component]?.id === id),
-  );
+  // Its presets, because ours can use a property or a component that it does not have.
+  const offered = items.flatMap((item): PaletteItem[] => {
+    const isOwn = all[item.component]?.id === item.id;
+    const preset =
+      data.presets.find((p) => p.name === item.id) ??
+      (isOwn && data.presets.find((p) => p.name === item.component));
+    if (!preset) return [];
+    const { template, starter } = preset;
+    const { starter: _, ...rest } = item;
+    const snippet = (tag: string) => template.replaceAll("{tag}", tag);
+    return [{ ...rest, snippet, ...(starter && { starter }) }];
+  });
   items.splice(0, items.length, ...offered);
   const tags = new Set(
     (data.html?.tags ?? []).flatMap((t) => (t.template ? [t.name] : [])),

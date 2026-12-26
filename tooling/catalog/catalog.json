@@ -2709,6 +2709,8 @@
           },
           "gridTemplateColumns": { "kind": "text" },
           "gap": { "kind": "number", "unit": "px", "css": true, "values": 2 },
+          "rowGap": { "kind": "number", "unit": "px", "css": true },
+          "columnGap": { "kind": "number", "unit": "px", "css": true },
           "width": {
             "kind": "number",
             "unit": "px",

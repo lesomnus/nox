@@ -19,7 +19,7 @@ export type Edited = {
   renamed?: number;
   /** The old starts of the elements whose layout the edit may have changed. */
   touched?: readonly number[];
-  /** Where the new source has text that an edit wrote. */
+  /** Where the new source has text that an edit wrote, or no longer has some. */
   written?: readonly Range[];
   /** The elements that start here are new. */
   fresh?: Range;
@@ -40,7 +40,7 @@ export function applyChanges(source: string, changes: Change[]): Edited {
     result += source.slice(end, change.start);
     const start = result.length;
     result += change.text;
-    if (change.text) written.push({ start, end: result.length });
+    written.push({ start, end: result.length });
     end = change.end;
   }
   return {

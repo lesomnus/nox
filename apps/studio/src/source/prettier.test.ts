@@ -3,6 +3,7 @@ import { writeFileSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
 import { applyBatch, type SourceCommand } from "./commands";
 import { EditError } from "./error";
+import type { Project } from "../../../../tooling/catalog";
 import type { Format } from "./style";
 import { inspect } from "./tsx";
 
@@ -43,6 +44,8 @@ const attributes: Record<string, readonly string[]> = {
     "onFocus={() => setTheNameOfTheStateThatIsLong((value) => !value)}",
     "onBlur={(event) => handlers.leave(event.target, open, 12)}",
     "style={{ color: 'red' }}",
+    "data={{ 'a-b': 1, c: { d: 2 } }}",
+    "render={(item) => item.name}",
   ],
   Text: ['variant="muted"', 'color="primary"', "lines={2}", 'title="It\'s"'],
   Grid: [
@@ -51,6 +54,12 @@ const attributes: Record<string, readonly string[]> = {
     "gap={8}",
     'rows="auto 1fr"',
     'aria-label="Records of every month"',
+  ],
+  div: [
+    "style={{ color: 'red' }}",
+    "style={{ '--gap': 4, color: 'red' }}",
+    "style={{\n color: 'red', 'padding': 4 }}",
+    'className="card"',
   ],
   PageToolbar: [
     'aria-label="Tools for the page"',
@@ -91,6 +100,7 @@ function element(r: Random, depth: number): string {
         "Stack",
         "Stack",
         "Grid",
+        "div",
         "Text",
         "Text",
         "Image",
@@ -165,6 +175,24 @@ const values: [string, unknown][] = [
     "A longer text that has to go on more than one line, since it does not fit into the width of a line.",
   ],
 ];
+/** A component of the app, with code that no other edit writes. */
+const projectWith = (template: string): Project => ({
+  aliases: [],
+  components: [
+    {
+      ...{ id: "/list#List", name: "List", export: "List" },
+      ...{ modules: ["/list"], from: "/list", container: false, text: false },
+      ...{ fields: [], template },
+    },
+  ],
+});
+const template =
+  "<{tag} render={(item) => item.name} sort={async (all) => all} data={{ 'a': 1, 'b': { 'c-d': 2, e: 3 } }} onClose={() => {}} />";
+const project = projectWith(template);
+/** Without settings nobody knows how the code has to look, so it stays as it is. */
+const plain = projectWith(
+  template.replace(/'([ab])'/g, "$1").replaceAll("'", '"'),
+);
 function command(r: Random, source: string): SourceCommand {
   const { layers } = inspect(source).model;
   const layer = r.pick(layers);
@@ -177,6 +205,15 @@ function command(r: Random, source: string): SourceCommand {
     { type: "set", id, name, value: value as never, scope },
     { type: "set", id, name, value: value as never, scope },
     { type: "unset", id, name: field, scope },
+    {
+      type: "set",
+      ...{ id, name: "style", scope },
+      path: [r.pick(["color", "gap", "fontWeight"])],
+      value: "inherit" as never,
+    },
+    { type: "set", id, name: "style", path: ["paddingTop"], value: 12, scope },
+    { type: "unset", id, name: "style", path: ["color"], scope },
+    { type: "insert", id, name: "/list#List", index, scope },
     {
       type: "insert",
       id,
@@ -231,19 +268,28 @@ async function check(seed: number, given?: Format) {
   const source = await pretty(imports + r.pick(around)(element(r, 0)), format);
   const step = command(r, source);
   let output: string;
+  const options = {
+    file: "screen.tsx",
+    format,
+    project: given ? project : plain,
+  };
   const dump = (expect: unknown) =>
     dumped.push({
       name: `${seed} ${JSON.stringify(format)}`,
       source,
-      options: { format },
+      options,
       command: step,
       expect,
     });
   try {
-    ({ source: output } = applyBatch(source, [step], { format }));
+    ({ source: output } = applyBatch(source, [step], options));
   } catch (e) {
     if (e instanceof EditError) {
-      dump({ error: true, code: e.code });
+      dump({
+        ...{ error: true, code: e.code },
+        ...(e.code === "unavailable_component" &&
+          !e.message.includes(" added here") && { message: e.message }),
+      });
       return false;
     }
     throw e;
@@ -276,6 +322,9 @@ function settings(seed: number): Format {
     bracketSpacing: r.pick([true, true, false]),
     bracketSameLine: r.pick([true, false]),
     singleAttributePerLine: r.pick([true, false, false]),
+    arrowParens: r.pick(["always", "avoid"] as const),
+    objectWrap: r.pick(["preserve", "preserve", "collapse"] as const),
+    quoteProps: r.pick(["as-needed", "consistent", "preserve"] as const),
   };
 }
 

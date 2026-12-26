@@ -155,7 +155,7 @@ impl Edited {
         changes.iter().map(|c| c.range.len() + c.text.len()).sum()
     }
 
-    /// Where the new source has text that an edit wrote.
+    /// Where the new source has text that an edit wrote, or no longer has some.
     pub fn written(&self) -> Vec<Range> {
         let Relocation::Changes(changes) = &self.relocation else {
             return Vec::new();
@@ -165,9 +165,7 @@ impl Edited {
         for change in changes {
             let start = change.range.start + added - removed;
             let end = start + change.text.len();
-            if start < end {
-                written.push(Range { start, end });
-            }
+            written.push(Range { start, end });
             added += change.text.len();
             removed += change.range.len();
         }

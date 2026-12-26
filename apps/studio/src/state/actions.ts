@@ -76,7 +76,7 @@ export function canWrap(targets: readonly Layer[], name: string) {
   };
   return (
     (!parent || !refusal(layers, parent, component)) &&
-    targets.every((l) => !refusal([box], box, l.name))
+    targets.every((l) => !refusal([box], box, l, undefined, layers))
   );
 }
 /** Without a name, a Stack that leaves the layers where they are now. */
@@ -115,9 +115,7 @@ export function whyWrapped(layer: Layer) {
   // The property holds several layers only together.
   if (prop !== undefined && layer.fragment && children.length > 1)
     return `The ${prop} of ${nameOfLayer(parent)} holds one element, so several layers need this around them.`;
-  return children
-    .map((c) => refusal(layers, parent, c.name, prop))
-    .find(Boolean);
+  return children.map((c) => refusal(layers, parent, c, prop)).find(Boolean);
 }
 export function unwrapSelection() {
   const [layer, ...more] = possible();

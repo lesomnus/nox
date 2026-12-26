@@ -9,4 +9,6 @@ An ordinary app with its own `package.json`, components, session and code style.
 | `src/components/`                    | Components of the app, which Studio reads from their types         |
 | `nox-studio.config.ts`, `components` | Labels, properties and presets that the types do not tell          |
 
+[`studio-tailwind`](../studio-tailwind) is an app with Tailwind.
+
 Nothing here imports Studio except `nox-studio.config.ts` and `studio/setup.tsx`, which `npm run build` does not include.

@@ -77,6 +77,10 @@ pub struct Parsed {
     pub strings: Vec<(Range, bool)>,
     /// The braces of every object and every list of imports, and what is between them.
     pub braces: Vec<(Range, Range)>,
+    /// The names in every object that can have quotes or not.
+    pub objects: Vec<(Range, Vec<MemberName>)>,
+    /// Every function with an arrow and a single plain name as its parameter.
+    pub arrows: Vec<Arrow>,
     /// Every JSX element and fragment in source order.
     pub elements: Vec<Element>,
     /// The members of the object types that the file declares, by name.
@@ -102,6 +106,22 @@ impl Parsed {
             .get(next)
             .is_some_and(|e| e.range.start < range.end)
     }
+}
+
+/// The name of a member of an object as it is written.
+#[derive(Debug, Clone, Copy)]
+pub struct MemberName {
+    pub range: Range,
+    pub quoted: bool,
+}
+
+/// `value => …` or `(value) => …`.
+#[derive(Debug, Clone, Copy)]
+pub struct Arrow {
+    pub start: usize,
+    pub parameter: Range,
+    /// Right after the arrow.
+    pub end: usize,
 }
 
 /// A child of an element that shows one element, or nothing, or one for every item of a list.
@@ -320,12 +340,21 @@ pub enum Literal {
     Other,
 }
 
-/// A function that is one call of a name, with arguments that never break.
+/// A function that is one call of a name with arguments that never break, or something that never
+/// breaks itself.
 #[derive(Debug)]
 pub struct Handler {
-    pub call: Range,
+    pub body: Range,
+    pub call: Option<Call>,
+    /// The parameters, if they are nothing but names.
+    pub parameters: Vec<Range>,
+}
+
+#[derive(Debug)]
+pub struct Call {
     pub callee: Range,
-    pub args: Vec<Range>,
+    /// With where the body starts, for those that are functions.
+    pub args: Vec<(Range, Option<usize>)>,
 }
 
 /// A member of an object literal.
@@ -870,6 +899,46 @@ fn member(it: &ObjectPropertyKind) -> Member {
     }
 }
 
+/// A name that quotes make no difference to.
+fn member_name(it: &ObjectPropertyKind) -> Option<MemberName> {
+    let key = match it {
+        ObjectPropertyKind::ObjectProperty(it) if !it.shorthand => &it.key,
+        ObjectPropertyKind::MethodProperty(it) => &it.key,
+        _ => return None,
+    };
+    match key {
+        PropertyKey::StaticIdentifier(it) => Some(MemberName {
+            range: it.span.into(),
+            quoted: false,
+        }),
+        PropertyKey::StaticStringLiteral(it) => Some(MemberName {
+            range: it.span.into(),
+            quoted: true,
+        }),
+        _ => None,
+    }
+}
+
+fn arrow(source: &str, it: &ArrowFunctionExpression) -> Option<Arrow> {
+    let [only] = it.params.items.as_slice() else {
+        return None;
+    };
+    let is_plain = it.params.rest.is_none()
+        && it.type_parameters.is_none()
+        && it.return_type.is_none()
+        && matches!(only.pattern, BindingPattern::BindingIdentifier(_))
+        && only.type_annotation.is_none()
+        && only.initializer.is_none()
+        && !only.optional;
+    let (parameter, body) = (Range::from(only.span), Range::from(it.body.span()));
+    let sign = source.get(parameter.end..body.start)?.rfind("=>")?;
+    is_plain.then(|| Arrow {
+        start: Range::from(it.span).start,
+        parameter,
+        end: parameter.end + sign + "=>".len(),
+    })
+}
+
 fn literal(expression: &Expression) -> Literal {
     match expression {
         Expression::ArrayExpression(it) => Literal::List(
@@ -905,20 +974,46 @@ fn literal(expression: &Expression) -> Literal {
 }
 
 fn handler(function: &ArrowFunctionExpression) -> Option<Handler> {
-    let Expression::CallExpression(call) = function.body.as_expression()? else {
-        return None;
+    let is_name = |it: &FormalParameter| {
+        matches!(it.pattern, BindingPattern::BindingIdentifier(_))
+            && it.type_annotation.is_none()
+            && it.initializer.is_none()
+            && !it.optional
+    };
+    let params = &function.params;
+    let all = params.items.iter();
+    let parameters = if params.rest.is_none() && params.items.iter().all(is_name) {
+        all.map(|it| it.span.into()).collect()
+    } else {
+        Vec::new()
+    };
+    let body = function.body.as_expression()?;
+    let Expression::CallExpression(call) = body else {
+        let is_kept = is_short(body) && !matches!(body, Expression::ArrowFunctionExpression(_));
+        return is_kept.then(|| Handler {
+            body: body.span().into(),
+            call: None,
+            parameters,
+        });
     };
     let is_plain = !call.optional && call.type_arguments.is_none() && is_path(&call.callee);
-    let args: Option<Vec<Range>> = (call.arguments.iter())
+    let args: Option<Vec<_>> = (call.arguments.iter())
         .map(|arg| {
             let arg = arg.as_expression().filter(|arg| is_short(arg))?;
-            Some(arg.span().into())
+            let body = match arg {
+                Expression::ArrowFunctionExpression(it) => Some(Range::from(it.body.span()).start),
+                _ => None,
+            };
+            Some((arg.span().into(), body))
         })
         .collect();
     Some(Handler {
-        call: call.span.into(),
-        callee: call.callee.span().into(),
-        args: args.filter(|_| is_plain)?,
+        body: call.span.into(),
+        call: Some(Call {
+            callee: call.callee.span().into(),
+            args: args.filter(|_| is_plain)?,
+        }),
+        parameters,
     })
 }
 
@@ -1247,6 +1342,7 @@ impl<'a> Visit<'a> for Reader<'_> {
 
     fn visit_arrow_function_expression(&mut self, it: &ArrowFunctionExpression<'a>) {
         self.parsed.regions.push(it.span.into());
+        self.parsed.arrows.extend(arrow(self.source, it));
         walk::walk_arrow_function_expression(self, it);
     }
 
@@ -1293,6 +1389,8 @@ impl<'a> Visit<'a> for Reader<'_> {
                 end: Range::from(last.span()).end,
             };
             self.parsed.braces.push((it.span.into(), inner));
+            let names = it.properties.iter().filter_map(member_name).collect();
+            self.parsed.objects.push((it.span.into(), names));
         }
         walk::walk_object_expression(self, it);
     }

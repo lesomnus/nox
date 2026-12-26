@@ -26,6 +26,8 @@ export type ProjectComponent = {
   template: string;
   /** Other ways to insert it, by what an `insert` command names. */
   presets?: { id: string; template: string }[];
+  /** The tag of HTML that it always renders around everything else, if its source says so. */
+  root?: string;
   /** The names of the layers it can be put into. Any container without them. */
   parents?: string[];
 };

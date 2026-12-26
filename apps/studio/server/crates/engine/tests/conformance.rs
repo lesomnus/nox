@@ -59,7 +59,13 @@ fn cases() -> Vec<Case> {
 }
 
 fn error(e: EditError) -> Json {
-    json!({ "error": true, "code": e.code() })
+    match &e {
+        // Only the reasons of HTML are the same in both engines.
+        EditError::UnavailableComponent(Some(reason)) => {
+            json!({ "error": true, "code": e.code(), "message": reason })
+        }
+        _ => json!({ "error": true, "code": e.code() }),
+    }
 }
 
 fn summary(model: &Model) -> Json {

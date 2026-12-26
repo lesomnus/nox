@@ -275,10 +275,22 @@ export const startSpacing = (
   region: Region,
   click: () => void,
 ) => onceBack(press, layer, (layer) => space(press, layer, region, click));
+/** The property that decides a gap: the one of its axis, or else the one for both. */
+export function gapOf(layer: Layer, axis: Axis) {
+  const set = (name: string) => {
+    const field = fieldOf(layer, name);
+    return !!field && (field.value !== undefined || field.locked !== undefined);
+  };
+  const [own, other] =
+    axis === "x" ? ["columnGap", "rowGap"] : ["rowGap", "columnGap"];
+  return set(own) || (set(other) && !set("gap")) ? own : "gap";
+}
 type Region = { gap: Axis } | { padding: Side };
 function space(press: Press, layer: Layer, region: Region, click: () => void) {
   const name =
-    "gap" in region ? "gap" : paddingOf(withPending(layer), region.padding);
+    "gap" in region
+      ? gapOf(withPending(layer), region.gap)
+      : paddingOf(withPending(layer), region.padding);
   const part = "gap" in region ? "gap" : region.padding;
   const field = fieldOf(layer, name);
   if (!field || field.locked) return click();
@@ -606,7 +618,7 @@ function move(press: Press, layer: Layer) {
     targets ??= containersNow(
       layers,
       (layer) =>
-        !inside(layer.id) && dragged.every((l) => fits(layers, layer, l.name)),
+        !inside(layer.id) && dragged.every((l) => fits(layers, layer, l)),
     ).filter((t) => !inside(t.layer.id));
     const target = aim.at(targets, point, now);
     const at = target?.layer.id;

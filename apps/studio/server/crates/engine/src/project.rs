@@ -32,6 +32,9 @@ pub struct ProjectComponent {
     /// Other ways to insert it, by what an `insert` command names.
     #[serde(default)]
     pub presets: Vec<ProjectPreset>,
+    /// The tag of HTML that it always renders around everything else, if its source says so.
+    #[serde(default)]
+    pub root: Option<String>,
     /// The names of the layers it can be put into. Any container without them.
     #[serde(default)]
     pub parents: Option<Vec<String>>,
