@@ -1,5 +1,4 @@
 import { resolve } from "node:path";
-import * as vite from "vite";
 import {
   normalizePath,
   type EnvironmentModuleNode,
@@ -10,20 +9,8 @@ import type { StudioClient } from "../src/client/client";
 import type { Diagnostic, Result } from "../src/client/protocol";
 import { working } from "../src/client/state";
 import { VERSION_EVENT, type SentVersion } from "../src/client/version";
+import { compile } from "./compile";
 import type { Screen } from "./screens";
-
-/** Vite 8 replaced esbuild. */
-const { transformWithOxc: withOxc } = vite as unknown as {
-  transformWithOxc?: (
-    code: string,
-    file: string,
-    options: { jsx: { runtime: "automatic" } },
-  ) => Promise<unknown>;
-};
-const compile = (code: string, file: string) =>
-  withOxc
-    ? withOxc(code, file, { jsx: { runtime: "automatic" } })
-    : vite.transformWithEsbuild(code, file, { jsx: "automatic" });
 
 type Version = {
   revision: string;

@@ -15,7 +15,7 @@ import { JSX_SOURCE, WorkingFiles } from "./preview";
 import { PreviewStates } from "./preview-states";
 import { PAGE, Prebuilt } from "./prebuilt";
 import { isOwnPage, PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
-import { loadedBy, loaderCode, stylesOf } from "./screen-module";
+import { hasTraces, loadedBy, loaderCode, stylesOf } from "./screen-module";
 import { handleFormat, Screens } from "./screens";
 
 export type StudioOptions = {
@@ -259,21 +259,29 @@ export function noxStudio({
           .writeHead(200, { "content-type": "application/json" })
           .end(JSON.stringify(infoOf(app))),
       );
-      vite.middlewares.use("/__nox/screen", (_, res) =>
+      vite.middlewares.use("/__nox/screen", async (req, res) => {
+        const { searchParams } = new URL(req.url ?? "", "http://localhost");
+        const left = searchParams.get("left");
+        const setupId = normalizePath(setup ?? noSetup);
         res.writeHead(200, { "content-type": "application/json" }).end(
           JSON.stringify({
             path: screens.current.path,
             revision: files.revision,
             run: screens.run,
             initial: screens.untouched,
-            styles: stylesOf(vite, [
-              frame,
-              normalizePath(setup ?? noSetup),
-              files.screenId,
-            ]),
+            styles: stylesOf(vite, [frame, setupId, files.screenId]),
+            // For a frame that is about to leave a screen.
+            ...(left !== null && {
+              traces: await hasTraces(
+                vite,
+                files.idOf(left),
+                [frame, setupId],
+                (id) => files.load(id),
+              ).catch(() => true),
+            }),
           }),
-        ),
-      );
+        );
+      });
       // Tells a page whether waiting for the edit server makes sense. `POST` starts it again.
       vite.middlewares.use("/__nox/edit-server", async (req, res) => {
         if (req.method !== "GET" && !(req.method === "POST" && isOwnPage(req)))

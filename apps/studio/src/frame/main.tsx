@@ -43,6 +43,7 @@ import {
 } from "./measure";
 import { holdMenus, keepOpen, openedNow } from "./opened";
 import { showStyles, someHidden } from "./sheets";
+import { Traces } from "./traces";
 import {
   SCREEN_MODULE,
   type Envelope,
@@ -547,8 +548,16 @@ const sheets = () =>
   );
 // An edit can bring back a style sheet that only the screen before had.
 import.meta.hot?.on("vite:afterUpdate", () => {
+  traces.runs(file);
   if (someHidden()) void sheets();
 });
+
+const traces = new Traces();
+/** Goes on in a new document, which starts with the screen that is open now. */
+function startOver() {
+  history.replaceState(null, "", "/");
+  location.reload();
+}
 
 /** Runs a screen in this document, in place of the one before. */
 async function open(path: string) {
@@ -559,6 +568,10 @@ async function open(path: string) {
   follower?.pause();
   await prepared;
   if (latest !== own) return;
+  traces.begin();
+  if (await traces.ofModules()) return startOver();
+  if (latest !== own) return;
+  traces.runs(path);
   // What ran last is known by this, and nothing did if the new one throws while it loads.
   globalThis.__noxScreen = undefined;
   // A screen that throws while it loads must not keep the frame from following the file.
@@ -579,6 +592,7 @@ async function open(path: string) {
     blank = true;
     flushSync(render);
     blank = false;
+    if (traces.onPage()) return startOver();
     if (location.pathname + location.search + location.hash !== "/")
       history.replaceState(null, "", "/");
     scrollTo(0, 0);

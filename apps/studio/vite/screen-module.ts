@@ -1,6 +1,15 @@
-import { posix } from "node:path";
-import { isCSSRequest, normalizePath, type ViteDevServer } from "vite";
+import { readFileSync } from "node:fs";
+import { readFile, stat } from "node:fs/promises";
+import { dirname, join, posix } from "node:path";
+import {
+  isCSSRequest,
+  normalizePath,
+  type EnvironmentModuleNode,
+  type ViteDevServer,
+} from "vite";
 import { SCREEN_MODULE } from "../src/frame/protocol";
+import { compile } from "./compile";
+import { leavesTraces } from "./traces";
 
 const END = ".js";
 /** The module that loads a screen, by the path of the screen in the workspace. */
@@ -34,24 +43,131 @@ export const loadedBy = (id: string) =>
     ? id.slice(SCREEN_MODULE.length, -END.length)
     : undefined;
 
-/**
- * The style sheets that a module needs, with those of everything it imports. A frame that showed
- * another screen before still has the ones of that screen.
- */
-export function stylesOf(
+type Modules = Iterable<EnvironmentModuleNode>;
+/** A style sheet can name the files that it was made from, which it does not run. */
+const importsOf = (module: EnvironmentModuleNode) =>
+  module.id && isCSSRequest(module.id) ? [] : [...module.importedModules];
+
+/** Whether an import is a statement, and not a call that can come at any time. Vite does not type it. */
+const isStatic = (module: EnvironmentModuleNode, next: EnvironmentModuleNode) =>
+  (
+    module as { staticImportedUrls?: ReadonlySet<string> }
+  ).staticImportedUrls?.has(next.url) ?? true;
+
+/** Modules with everything they import, in the order in which a page that loads anew runs them. */
+function runOrder(starts: Modules) {
+  const seen = new Set<EnvironmentModuleNode>();
+  const order: EnvironmentModuleNode[] = [];
+  // What is imported while the page runs comes after the rest.
+  const later = [...starts];
+  const visit = (module: EnvironmentModuleNode) => {
+    if (seen.has(module)) return;
+    seen.add(module);
+    for (const next of importsOf(module))
+      if (isStatic(module, next)) visit(next);
+      else later.push(next);
+    order.push(module);
+  };
+  for (const module of later) visit(module);
+  return order;
+}
+const modulesOf = (
   { environments }: ViteDevServer,
   ids: readonly (string | undefined)[],
-) {
-  const { moduleGraph } = environments.client;
-  const queue = ids.flatMap(
-    (id) => (id && moduleGraph.getModuleById(id)) || [],
+) =>
+  ids.flatMap(
+    (id) => (id && environments.client.moduleGraph.getModuleById(id)) || [],
   );
-  const seen = new Set(queue);
-  for (const module of queue)
-    for (const next of module.importedModules)
-      if (!seen.has(next)) {
-        seen.add(next);
-        queue.push(next);
-      }
-  return queue.flatMap(({ id }) => (id && isCSSRequest(id) ? [id] : []));
+
+/**
+ * The style sheets that modules need, with those of everything they import, in the order that a
+ * new page has them in. A frame that showed another screen before still has the ones of that
+ * screen, and those that both need are where that screen put them.
+ */
+export const stylesOf = (
+  vite: ViteDevServer,
+  ids: readonly (string | undefined)[],
+) =>
+  runOrder(modulesOf(vite, ids)).flatMap(({ id }) =>
+    id && isCSSRequest(id) ? [id] : [],
+  );
+
+/** What is known about the text of a module. */
+const known = new Map<string, { stamp: string; traces: boolean }>();
+
+/** Whether the package of a file says that its modules do nothing but export. */
+function isPure(file: string) {
+  for (let at = dirname(file); at !== dirname(at); at = dirname(at)) {
+    if (!/[\\/]node_modules[\\/]/.test(at)) return false;
+    let text: string;
+    try {
+      text = readFileSync(join(at, "package.json"), "utf8");
+    } catch {
+      continue;
+    }
+    const { name, sideEffects } = JSON.parse(text);
+    // Only a part of the package, which says how to read its files.
+    if (!name) continue;
+    return (
+      sideEffects === false ||
+      (Array.isArray(sideEffects) &&
+        sideEffects.every((s) => /\.(css|less|s[ac]ss)$/.test(String(s))))
+    );
+  }
+  return false;
+}
+
+/**
+ * Whether a frame that ran a screen may have something left of it that a new page would not have.
+ * What the frame runs itself is the same for every screen.
+ */
+export async function hasTraces(
+  vite: ViteDevServer,
+  screen: string,
+  /** What every frame runs, and what it runs besides for the app. */
+  [frame, setup]: readonly [string, string],
+  load: (id: string) => string | undefined,
+) {
+  const { depsOptimizer } = vite.environments.client;
+  const starts = modulesOf(vite, [screen, setup]);
+  if (!starts.some(({ id }) => id === screen)) return true;
+  const shared = new Set<EnvironmentModuleNode>();
+  const queue = modulesOf(vite, [frame]);
+  for (const module of queue) {
+    if (shared.has(module)) continue;
+    shared.add(module);
+    queue.push(...importsOf(module).filter((m) => isStatic(module, m)));
+  }
+  const traces = async ({ id, file, url }: EnvironmentModuleNode) => {
+    // Vite's own, and those that only have data.
+    if (!id || url.startsWith("/@vite/") || url === "/@react-refresh")
+      return false;
+    if (isCSSRequest(id) || !/\.[cm]?[jt]sx?(\?|$)/.test(id))
+      return id.startsWith("\0") || !/\.\w+(\?|$)/.test(id);
+    if (/[?&](url|raw)\b/.test(id)) return false;
+    if (!file) return true;
+    // Such as the JSX runtime of the screens.
+    if (file.startsWith(dirname(frame) + "/")) return false;
+    const own = load(id);
+    const source = Object.values(depsOptimizer?.metadata.optimized ?? {}).find(
+      (d) => normalizePath(d.file) === file,
+    )?.src;
+    if (own === undefined && isPure(source ?? file)) return false;
+    try {
+      const { mtimeMs, size } = await stat(file);
+      const stamp = own ?? `${mtimeMs} ${size}`;
+      const before = known.get(id);
+      if (before?.stamp === stamp) return before.traces;
+      const text = own ?? (await readFile(file, "utf8"));
+      const { code } = await compile(text, file);
+      const now = { stamp, traces: leavesTraces(code) };
+      known.set(id, now);
+      return now.traces;
+    } catch {
+      return true;
+    }
+  };
+  for (const module of runOrder(starts))
+    if (!shared.has(module) && (await traces(module))) return true;
+  return false;
 }

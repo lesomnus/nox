@@ -2,11 +2,19 @@
 export type ScreenNow = {
   path: string;
   revision: string;
-  /** The style sheets it needs, as Vite names them. */
+  /** The style sheets it needs, as Vite names them, in the order of a page that loads anew. */
   styles: string[];
 };
 export const screenNow = async (): Promise<ScreenNow> =>
   (await fetch("/__nox/screen")).json();
+
+/** Whether something of a screen may stay in the page after another one took its place. */
+export const leavesTraces = async (path: string): Promise<boolean> => {
+  const query = `left=${encodeURIComponent(path)}`;
+  const answer = await fetch(`/__nox/screen?${query}`).catch(() => undefined);
+  // Without an answer, a new page is the safe choice.
+  return (await answer?.json().catch(() => undefined))?.traces !== false;
+};
 
 /**
  * Loads the screen again if it changed while it was loading, or else the page. Vite cannot send
