@@ -2,6 +2,8 @@ import { copyFileSync, rmSync } from "node:fs";
 import { expect, profile, test } from "./studio";
 
 const copy = "apps/studio/.screen-other.tsx";
+// A file that cannot be opened is refused.
+test.use({ logs: /400 .*__nox\/screens/ });
 // The page starts twice.
 test.describe.configure({ timeout: 90_000 });
 test.afterEach(() => rmSync(copy, { force: true }));

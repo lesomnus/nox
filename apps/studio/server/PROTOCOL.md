@@ -417,7 +417,7 @@ Only one server can run per workspace. A second one exits with an error, because
 `npm run dev:studio` starts Vite, and `apps/studio/vite` starts the server as its child.
 
 1. The plugin builds the server with cargo, starts it with `--port 0 --exit-with-stdin`, keeps its standard input open, and reads the ready line.
-2. It forwards `/__nox/server/*` to the server and adds `Authorization: Bearer <token>`. The browser never sees the run token. It uses `X-Nox-Session` and the `session.<key>` subprotocol only.
+2. It forwards `/__nox/server/*` to the server and adds `Authorization: Bearer <token>`. The browser never sees the run token. It uses `X-Nox-Session` and the `session.<key>` subprotocol only. It answers 200 in place of 404, 409 and 422, which a browser would log as errors of the page. The body still has `ok: false` and the code.
 3. It accepts these requests only from its own pages: `Host` must be a loopback name, and `Origin` must match it. It does not pass `Origin` on, so the port of Vite does not matter to the server.
 4. It opens a `tool` session of its own, follows the [working content](#working-content) and serves it in place of the files. A version that cannot be transformed never reaches a browser. The last good one stays, and the reason is sent with `preview.report`.
 5. Studio connects with `src/client`. It keeps the session key in `sessionStorage` so that a reload continues the same session. A duplicated tab gets a copy of the key, but opens a session of its own, because the first tab holds a [lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API) with the session's name.

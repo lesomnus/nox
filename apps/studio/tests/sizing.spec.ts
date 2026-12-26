@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { expect, profile, test } from "./studio";
 
+// A file that cannot be opened is refused.
+test.use({ logs: /400 .*__nox\/screens/ });
 test("a size hugs, fills, is fixed or returns to its default", async ({
   studio,
   page,

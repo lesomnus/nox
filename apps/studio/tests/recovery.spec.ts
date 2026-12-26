@@ -2,7 +2,8 @@ import { board } from "./board";
 import { rmSync } from "node:fs";
 import { expect, test } from "./studio";
 
-test.use({ source: board() });
+// Requests fail while a server is away.
+test.use({ source: board(), logs: /__nox\/|ERR_|websocket|WebSocket/ });
 
 test("a deleted file is reported until it is back", async ({
   studio,

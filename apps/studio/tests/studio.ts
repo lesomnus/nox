@@ -169,20 +169,17 @@ export class Studio {
   }
 }
 
-/** What the browser logs although nothing is wrong. */
-const usual: readonly RegExp[] = [];
-
 export const test = base.extend<{
   source: string;
   agent: "off" | "scripted";
   /** Errors in the console that a test expects. Any other one fails it. */
-  logs: readonly RegExp[];
+  logs: RegExp | undefined;
   studio: Studio;
 }>({
   source: [profile, { option: true }],
   // Never the account of whoever runs the tests.
   agent: ["off", { option: true }],
-  logs: [[], { option: true }],
+  logs: [undefined, { option: true }],
   studio: async ({ page, source, agent, logs }, use) => {
     const root = resolve("apps/studio");
     const dir = mkdtempSync(resolve(root, ".screen-"));
@@ -199,11 +196,10 @@ export const test = base.extend<{
     });
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    const known = [...usual, ...logs];
     page.on("console", (message) => {
       if (message.type() !== "error") return;
       const text = `${message.text()} (${message.location().url})`;
-      if (!known.some((pattern) => pattern.test(text))) errors.push(text);
+      if (!logs?.test(text)) errors.push(text);
     });
     try {
       await server.listen();

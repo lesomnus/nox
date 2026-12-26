@@ -5,7 +5,7 @@ import { expect, profile, test } from "./studio";
 
 test.describe.configure({ timeout: 180_000 });
 // Nothing answers while the server is away, and the new one does not know the old session.
-test.use({ logs: [/ERR_CONNECTION/, /WebSocket|websocket/, /401/] });
+test.use({ logs: /ERR_CONNECTION|WebSocket|websocket|401/ });
 const copy = "apps/studio/.screen-kept.tsx";
 test.afterEach(() => rmSync(copy, { force: true }));
 
