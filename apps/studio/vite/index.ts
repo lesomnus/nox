@@ -20,7 +20,7 @@ import { handleFormat, Screens } from "./screens";
 import { handleStyleUses } from "./style-uses";
 
 export type StudioOptions = {
-  /** Only TSX files below this directory can be edited. */
+  /** Only TSX files and CSS Modules below this directory can be edited. */
   workspace: string;
   /** The screen to start with. */
   screen: string;

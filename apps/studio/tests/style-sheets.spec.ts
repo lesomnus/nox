@@ -131,3 +131,37 @@ test("a class that others have says so, and opens in the code", async ({
   await page.getByRole("button", { name: "Back to the screen" }).click();
   await expect(page.getByLabel(/^Source of .*profile\.tsx$/)).toBeVisible();
 });
+
+test("typing a value goes on while another window edits the style sheet", async ({
+  studio,
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const field = (page: Page, name: string) =>
+    page.getByRole("textbox", { name, exact: true }).first();
+  const other = await studio.another();
+  await select(other, "One");
+  await select(studio, "section");
+  const radius = field(page, "border-radius of .card");
+  await radius.click();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type("244");
+  await field(other.page, "gap of .row").fill("9");
+  await field(other.page, "gap of .row").press("Enter");
+  const spaced = css.replace("gap: 4px", "gap: 9px");
+  await expect.poll(() => readCss(studio)).toBe(spaced);
+  await page.waitForTimeout(800);
+  await expect(radius).toBeFocused();
+  await expect(radius).toHaveValue("244");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Enter");
+  const both = spaced.replace("border-radius: 4px", "border-radius: 24px");
+  await expect.poll(() => readCss(studio)).toBe(both);
+  // Everybody undoes their own.
+  await other.button("Undo").click();
+  await expect
+    .poll(() => readCss(studio))
+    .toBe(both.replace("gap: 9px", "gap: 4px"));
+  expect(studio.read()).toBe(source);
+  await other.page.context().close();
+});

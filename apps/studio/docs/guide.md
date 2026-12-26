@@ -87,12 +87,35 @@ Select an element. Its properties are on the right.
 - **Size** — The three buttons beside **Width** and **Height** are Fixed, Hug and Fill. Fixed keeps the size. Hug follows the content. Fill takes the space that is left.
 - **On the canvas** — Drag the handles of the selection to resize it, and the hatched areas to change padding and gaps. Red lines show what a size is equal to. Hold `Ctrl` to turn snapping off, and Shift to write the nearest token.
 - **Padding** — The buttons beside **Sides** choose one value for all sides, one for each axis, or one for each side. There is no margin. Use the gap of the container to put space between elements.
+- **Round corners** — Drag one of the round handles inside the corners. Hold `Alt` for that corner only. An element has them when it has a radius, a background, a border or a shadow, and is not too small on the screen.
 - **Remove a property** — Click the × next to its label. The element then has its default again.
 - **Less common properties** are behind **More** in each section.
 
 A drag is saved when you release it. `Esc` cancels it. A field that is grey and shows code is decided by a developer, and Studio says on which line.
 
 With several elements selected, you change all of them. **Mixed** marks what differs.
+
+### How it looks
+
+**Appearance** and **Typography** have the background, the border, the corners, the shadow, the opacity, and the color, size, weight, alignment and line height of text.
+
+- **Grey values** are not set on the element. They come from the component, a style sheet or an element around it. Type over one to set it here.
+- **Colors** — Click the swatch. The colors of the design system come first and look as they do in the theme that the screen shows. Below them you can choose any other color.
+- **Border, Corners and Shadow** — A border has a width, a style and a color. The buttons beside **Corners** choose one radius for all or one for each.
+
+Studio writes a change to the first of these places that applies:
+
+1. Where the element already says it.
+2. The property of the component, such as `radius` of a `Box`.
+3. A Tailwind class, if the project has Tailwind. An element with a `style` and no class keeps to its `style`.
+4. The `style` of the element.
+
+### Style sheets
+
+If the class of an element comes from a CSS Module, such as `className={styles.card}`, **Style sheet** shows its rules. Values that you can type in are saved in the style sheet, and `Ctrl+Z` takes them back like any other change. The link beside a rule opens it in **Code**.
+
+- **Used by 3 elements** means that a change applies to all of them. To change one alone, set the value under **Appearance**.
+- Rules for a state or a screen size, such as `:hover` and `@media`, are only shown. So is a value that another rule for the class can replace. Studio says why.
 
 ## Add and arrange
 
