@@ -192,6 +192,31 @@ test("layers and files are named with @, and a file can be opened to changes", a
   expect(readFileSync(other, "utf8")).toBe(before);
 });
 
+test("typing goes on behind a name, also before the next frame", async ({
+  studio,
+  page,
+}) => {
+  const { input, options } = parts(page);
+  await studio.selectLayer(0);
+  await page.keyboard.press("Control+j");
+  await input.fill("Like  here");
+  await input.press("Home");
+  for (let i = 0; i < 5; i++) await input.press("ArrowRight");
+  await input.pressSequentially("@Lin");
+  await expect(options.getByRole("option").first()).toContainText("Lin Park");
+  // A busy page draws late.
+  await page.evaluate(() => {
+    const { requestAnimationFrame } = window;
+    window.requestAnimationFrame = (f) =>
+      window.setTimeout(() => requestAnimationFrame(f), 500);
+  });
+  await input.press("Enter");
+  await input.pressSequentially("in");
+  await page.waitForTimeout(700);
+  await input.pressSequentially(" a row");
+  await expect(input).toHaveValue("Like @Text in a row here");
+});
+
 test("the last message can be changed, and earlier conversations come back", async ({
   studio,
   page,
