@@ -30,8 +30,10 @@ const LEAST = 12;
 const SNAP = 1.5;
 
 const names: Record<Corner, string> = {
-  ...{ TopLeft: "top left", TopRight: "top right" },
-  ...{ BottomRight: "bottom right", BottomLeft: "bottom left" },
+  TopLeft: "top left",
+  TopRight: "top right",
+  BottomRight: "bottom right",
+  BottomLeft: "bottom left",
 };
 const isLeft = (corner: Corner) => corner.endsWith("Left");
 const isTop = (corner: Corner) => corner.startsWith("Top");
@@ -115,7 +117,8 @@ export function RadiusHandles({
           view.y +
           (isTop(corner) ? y * zoom + inset : (y + height) * zoom - inset) -
           5,
-        ...{ width: 10, height: 10 },
+        width: 10,
+        height: 10,
       });
     });
   }, [node]);

@@ -190,4 +190,15 @@ test("a handle in a corner rounds it on the canvas", async ({
   // An element of HTML with nothing to round has no handles.
   await select(studio, "Plain");
   await expect(handle).toHaveCount(0);
+  // With an edge it has them, and the radius goes to its style.
+  const edged = round.replace(
+    "{{ fontSize: 14 }}",
+    '{{ height: 80, border: "1px solid" }}',
+  );
+  studio.write(edged);
+  await studio.saved(edged);
+  await select(studio, "Plain");
+  await drag(10);
+  await page.mouse.up();
+  await studio.saved(edged.replace('solid" }}', 'solid", borderRadius: 10 }}'));
 });
