@@ -1,5 +1,6 @@
-// Which screen is open. Every window has its own, and Studio stays loaded when it changes: a new `EditSession` takes the place of the last one, and the frames get the path
-// of the screen that they load next.
+// Which screen is open. Every window has its own, and Studio stays loaded when it changes: a
+// new `EditSession` takes the place of the last one, and the frames get the path of the screen that
+// they load next.
 import { useSyncExternalStore } from "react";
 import { resetFrames } from "../canvas/frames";
 import { cancelGesture } from "../canvas/gesture";
@@ -7,6 +8,7 @@ import { leavePreview } from "../canvas/preview";
 import { EditSession } from "../client";
 import { openPath, rememberScreen, type Opened } from "../client/browser";
 import { fetchVersion, followVersionsOf } from "../client/version";
+import { leaveTyping } from "./guard";
 import { load, save } from "./persist";
 import {
   connect,
@@ -73,8 +75,10 @@ async function change({ current: path, version }: Opened) {
   const before = getSession();
   if (getState().model.file === path) return;
   cancelGesture();
-  settleInput();
   const { editing } = getState();
+  // Whoever chose the screen left the field to do so. If one is in use, it came as a surprise.
+  let dropped = editing ? undefined : await leaveTyping();
+  settleInput();
   const typed = editing && (!editing.lost || editing.lost === "waits");
   // Somebody else can have the file. What waits for it is saved there, also if that takes longer.
   leaveWaiting(
@@ -89,6 +93,7 @@ async function change({ current: path, version }: Opened) {
   const edit = await EditSession.open(before.client, path);
   const shown = followVersionsOf(path, version) ?? (await fetchVersion());
   // Something can have been typed since.
+  dropped = (getState().editing ? undefined : await leaveTyping()) ?? dropped;
   settleInput();
   const held = leaveWaiting();
   const problem = before.getState().error ?? before.getState().conflict;
@@ -99,8 +104,13 @@ async function change({ current: path, version }: Opened) {
   replaceScreen(shown ?? edit.getState());
   // It was about the screen before, and nobody has seen it yet.
   if (problem) notify(problem.message, "error");
-  if (inTime) return void before.settled().then(() => before.close());
   const file = nameOf(before.getState().model.file);
+  if (dropped && !problem)
+    notify(
+      `Another screen opened while you typed “${dropped.text}”${dropped.name && ` in ${dropped.name}`}. It was not saved to ${file}.`,
+      "error",
+    );
+  if (inTime) return void before.settled().then(() => before.close());
   if (held)
     notify(
       `Somebody else is editing ${file}. What you changed there is saved when that is done.`,

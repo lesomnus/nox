@@ -136,3 +136,64 @@ export default function Page() {
   await expect(other.screen().getByText("Above")).toHaveCount(0);
   await other.page.context().close();
 });
+
+test("a screen that opens while somebody types gets none of it", async ({
+  studio,
+  page,
+}) => {
+  const second = beside(studio, "card.tsx", card);
+  await open(studio, second);
+  await studio.selectLayer(1);
+  await open(studio, studio.file);
+  await studio.selectLayer(0);
+  // The dev server takes its time.
+  await page.route("**/__nox/screens", async (route) => {
+    if (route.request().method() === "POST")
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+    await route.continue();
+  });
+  await page
+    .getByRole("list", { name: "Open screens" })
+    .getByRole("button", { name: "card", exact: true })
+    .click();
+  await studio.field("gap").click();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type("37");
+  await shows(page, second);
+  await expect(page.getByRole("alert")).toContainText(
+    "while you typed “37” in gap. It was not saved to",
+  );
+  for (const key of ["Backspace", "Delete", "t", "Control+d"])
+    await page.keyboard.press(key);
+  await expect(page.locator(".studio-status")).toContainText(
+    "The field you typed in is gone",
+  );
+  await page.waitForTimeout(1000);
+  expect(readFileSync(second, "utf8")).toBe(card);
+  expect(studio.read()).toBe(board());
+
+  // The next press of the pointer is about this screen.
+  await studio.selectLayer(1);
+  await page.keyboard.press("Delete");
+  await expect
+    .poll(() => readFileSync(second, "utf8"))
+    .not.toContain("First of the card");
+});
+
+test("a page that loads again while somebody types gets none of it", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(1);
+  await studio.field("gap").click();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type("37");
+  await page.reload();
+  await studio.loaded();
+  // The selection is still there, and Backspace would delete it.
+  await expect(studio.layers().nth(1)).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Delete");
+  await page.waitForTimeout(1000);
+  expect(studio.read()).toBe(board());
+});
