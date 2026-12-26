@@ -21,6 +21,8 @@
 }
 .overlay {
   --z-spacing: 10;
+  /* The button that fills an empty element, which can be as large as the element. */
+  --z-fill: 15;
   --z-radius: 20;
   /* With the handles for the size, the size itself and the button of the assistant. */
   --z-selection: 30;
@@ -539,8 +541,6 @@
 }
 
 .overlay .radius-handle {
-  /* Above the button that fills an empty element. */
-  z-index: 1;
   padding: 0;
   pointer-events: auto;
   touch-action: none;
@@ -860,7 +860,7 @@
   height: calc(var(--length) - 9px);
 }
 .overlay .insert-empty {
-  z-index: var(--z-insert);
+  z-index: var(--z-fill);
   translate: -50% -50%;
   padding: 2px 8px;
   border-radius: 4px;
