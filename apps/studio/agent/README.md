@@ -39,6 +39,7 @@ The resources `nox://guide`, `nox://catalog`, `nox://docs/component-composition`
 - **No tool approves anything.** The adapter has the agent token, and the edit server accepts answers about scope and execution from human sessions only.
 - **A call can be repeated.** The request ID of an edit follows from the task, the draft and the commands, so the same call after a lost answer is not applied twice.
 - **Screenshots.** Only the browser of the person can draw the running screen, so `studio_screenshot` asks it and waits. It works while a task is open and Studio shows the file. The result is a PNG image and its size, `frame` width and `revision`. `cut` is true if the page is higher than the 1600 pixels of the picture. New code is in it once the person let it run, which `shows_your_draft` tells. The code of the screen draws the picture, so it is as trustworthy as that code.
+- **After a restart.** A finished draft outlives the session that made it. When the person writes the next message, the page hands the draft to the new session of the chat with `task.continue`.
 - **Leases.** The adapter renews them while the agent works. When it ends, the draft is discarded and the files return to the person at once. If it is killed, that happens when the lease expires, after at most a minute. After 10 minutes without a tool call it stops renewing. A submitted task keeps waiting for the person in all of these cases.
 
 ## The chat in Studio

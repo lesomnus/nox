@@ -198,7 +198,10 @@ test("a request that lost its draft to another editor is sent again", async ({
   await studio.selectLayer(0);
   await ask(page, "Make this section more compact");
   await expect(dock).toBeVisible();
-  const newer = source.replace("Designer", "Engineer");
+  // The agent changed this property as well.
+  const newer = source
+    .replace("Designer", "Engineer")
+    .replace("gap={16}", "gap={10}");
   studio.write(newer);
   await expect(chat).toContainText("was saved outside Studio");
   await expect(dock).toHaveCount(0);
@@ -208,7 +211,7 @@ test("a request that lost its draft to another editor is sent again", async ({
   await expect(art.locator('[data-nox-node="n0"]')).toHaveCSS("gap", "8px");
   await dock.getByRole("button", { name: "Save" }).click();
   await studio.saved(
-    newer.replace("gap={16} padding={24}", "gap={8} padding={12}"),
+    newer.replace("gap={10} padding={24}", "gap={8} padding={12}"),
   );
 });
 

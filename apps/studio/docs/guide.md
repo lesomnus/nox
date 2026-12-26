@@ -214,6 +214,10 @@ To ask without leaving the canvas, select something and press `Ctrl+K`. A box op
 
 Each changed layer has a small mark above its corner. Click it to see the code before and after. **Take back** undoes only that change and leaves the rest of the draft.
 
+A draft belongs to its screen. If you open another screen meanwhile, the box names the file of the draft and offers to go there. A request that you write on the new screen is about the new screen.
+
+If another program saves the file, a finished draft moves on to the new version. If both changed the same layer, Studio tells you on the canvas, and you can bring back what still fits or copy the changes.
+
 While the assistant works, you cannot edit the file yourself. When its draft is finished, you can go on by hand: your edits go into the draft, and `Ctrl+Z` takes them back one by one. **Save** keeps all of it as one step in History, and **Discard** takes all of it back.
 
 ## Take something back
