@@ -12,7 +12,14 @@ import {
   isIdle,
   navigate,
   needsState,
+  ownStates,
+  renamesFor,
+  separate,
+  sharesWith,
+  statesFor,
   targetsOf,
+  twinsOf,
+  wiredTo,
 } from "./wiring";
 
 const { sources } = JSON.parse(
@@ -230,5 +237,186 @@ describe("issues with a fix", () => {
         },
       ],
     ]);
+  });
+});
+
+describe("states of several controls", () => {
+  const page = (body: string) =>
+    read(`import { useState } from "react";
+import { Button, Dialog, Stack, Switch } from "@lesomnus/nox";
+
+export function Page() {
+  const [setting, setSetting] = useState(true);
+  const [dialogOpen, setDialogOpen] = React.useState(false);
+  const [rows, setRows] = useState(load());
+  return (
+    <Stack>
+      ${body}
+    </Stack>
+  );
+}
+`);
+  const wired =
+    '<Switch label="Setting" checked={setting} onChange={setSetting} />';
+  const { layers, source, named } = page(`${wired}
+      ${wired.replace("Setting", "Dark mode")}
+      <Stack>
+        <Button onClick={() => setDialogOpen(true)}>Open</Button>
+        <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)}>
+          <Button onClick={() => setDialogOpen(false)}>Close</Button>
+        </Dialog>
+      </Stack>
+      <Switch label="Rows" checked={rows} onChange={setRows} />
+      <Switch label="Own" checked={setting} onChange={(on) => save(on)} />
+      <Switch label="Fixed" checked={false} onChange={() => {}} />`);
+
+  it("knows the one of a control", () => {
+    expect(wiredTo(named("Switch"), source)).toEqual({
+      name: "setting",
+      init: "true",
+    });
+    expect(wiredTo(named("Dialog"), source)).toEqual({
+      name: "dialogOpen",
+      init: "false",
+    });
+    // What it begins with, or what the handler does, is up to the app.
+    for (const nth of [2, 3, 4])
+      expect(wiredTo(named("Switch", nth), source)).toBeUndefined();
+  });
+  it("gives a copy its own, together with the buttons in it", () => {
+    const box = named("Stack", 1);
+    const { names, commands } = ownStates(layers, [box.id], source);
+    expect(names).toEqual(["dialogOpen2"]);
+    expect(
+      commands.map((c) => ("state" in c ? [c.state, c.to] : c)),
+    ).toMatchObject([
+      { type: "connect_state", name: "dialogOpen2", init: "false" },
+      ["dialogOpen2", "on"],
+      ["dialogOpen2", "off"],
+    ]);
+  });
+  it("names it after the label, and only once per state", () => {
+    const both = [named("Switch").id, named("Switch", 1).id];
+    const { names, commands } = ownStates(layers, both, source);
+    expect(names).toEqual(["setting2"]);
+    expect(commands).toHaveLength(2);
+    expect(commands[1]).not.toHaveProperty("init");
+    expect(separate(named("Switch", 1), source)).toMatchObject({
+      commands: [{ name: "darkMode", init: "true" }],
+    });
+    expect(ownStates(layers, [named("Switch", 4).id], source).commands).toEqual(
+      [],
+    );
+  });
+  it("leaves the elements of a list alone", () => {
+    const list = page(`{[1, 2].map((n) => (
+        <Stack key={n}>${wired}</Stack>
+      ))}`);
+    const { id } = list.named("Switch");
+    expect(ownStates(list.layers, [id], list.source).commands).toEqual([]);
+  });
+  it("lists who shares it, and what else there is to share", () => {
+    const [first, second] = [named("Switch"), named("Switch", 1)];
+    expect(sharesWith(first, layers, source)).toEqual([second]);
+    expect(statesFor(first, layers, source)).toMatchObject([
+      { name: "setting" },
+      { name: "dialogOpen", wiring: { commands: [{ name: "dialogOpen" }] } },
+    ]);
+  });
+  it("renames it with the label if nobody else has it", () => {
+    const label = (id: string, value: string) =>
+      renamesFor([{ type: "set", id, name: "label", value }], layers, source);
+    expect(label(named("Switch").id, "Sound")).toEqual([]);
+    const one = page(wired);
+    const set = (value: string) =>
+      renamesFor(
+        [{ type: "set", id: one.named("Switch").id, name: "label", value }],
+        one.layers,
+        one.source,
+      );
+    expect(set("Sound on")).toMatchObject([
+      { type: "rename_state", value: "checked", name: "soundOn" },
+    ]);
+    // The case is the same name, and a name that somebody chose stays.
+    expect(set("setting")).toEqual([]);
+    const chosen = page(wired.replace("Setting", "Sound"));
+    expect(
+      renamesFor(
+        [
+          {
+            type: "set",
+            id: chosen.named("Switch").id,
+            name: "label",
+            value: "Music",
+          },
+        ],
+        chosen.layers,
+        chosen.source,
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("a dialog that gets a state", () => {
+  const dialog = read(`import { Button, Dialog } from "@lesomnus/nox";
+export default () => (
+  <Dialog open={false} onClose={() => {}}>
+    <Button type="button">Close</Button>
+    <Button type="button">Save</Button>
+    <Button type="button" onClick={leave}>Cancel</Button>
+  </Dialog>
+);
+`);
+  it("can be closed with the button that says so", () => {
+    const { commands, lines } = addState(
+      dialog.named("Dialog"),
+      dialog.source,
+      dialog.layers,
+    );
+    expect(commands).toMatchObject([
+      { type: "connect_state" },
+      { type: "connect_event", id: dialog.named("Button").id, to: "off" },
+    ]);
+    expect(lines).toHaveLength(3);
+  });
+});
+
+describe("a label that is shown and read out", () => {
+  const { layers, named } = read(`import * as Nox from "@lesomnus/nox";
+import { Section, SectionHeading, Stack, Switch, Text } from "@lesomnus/nox";
+export default () => (
+  <Section aria-label="Sound">
+    <SectionHeading title="Sound" />
+    <Stack>
+      <Text>Music</Text>
+      <Text>Other</Text>
+      <Switch label="Music" checked={false} onChange={() => {}} />
+    </Stack>
+    <Text>Music</Text>
+  </Section>
+);
+`);
+  const set = (id: string, name: string, value: string) =>
+    twinsOf([{ type: "set", id, name, value }], layers);
+  it("changes in both places", () => {
+    const [text, control] = [named("Text").id, named("Switch").id];
+    expect(set(text, "content", "Loud")).toEqual([
+      { type: "set", id: control, name: "label", value: "Loud" },
+    ]);
+    expect(set(control, "label", "Loud")).toEqual([
+      { type: "set", id: text, name: "content", value: "Loud" },
+    ]);
+    const [section, heading] = [
+      named("Section").id,
+      named("SectionHeading").id,
+    ];
+    expect(set(heading, "title", "Loud")).toEqual([
+      { type: "set", id: section, name: "aria-label", value: "Loud" },
+    ]);
+  });
+  it("leaves what says something else, or is somewhere else", () => {
+    expect(set(named("Text", 1).id, "content", "Loud")).toEqual([]);
+    expect(set(named("Text", 2).id, "content", "Loud")).toEqual([]);
+    expect(set(named("Text").id, "content", " ")).toEqual([]);
   });
 });
