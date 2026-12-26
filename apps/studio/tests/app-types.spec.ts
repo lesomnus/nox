@@ -48,7 +48,7 @@ test.use({ source: without, types: true });
 /** The component comes after Studio started, as in an editor. */
 async function add(studio: Studio) {
   writeFileSync(resolve(dirname(studio.file), "plan.tsx"), plan);
-  studio.write(source);
+  await studio.writeOutside(source);
   await expect(studio.screen().locator("#action")).toBeVisible();
   await studio.selectLayer(1);
   await expect(studio.field("price amount")).toHaveValue("12", {

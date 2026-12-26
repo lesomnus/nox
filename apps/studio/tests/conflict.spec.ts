@@ -63,7 +63,7 @@ test("an edit goes through when somebody changed another layer meanwhile", async
     '<Stack direction="row">',
     '<Text>New</Text><Stack direction="row">',
   );
-  studio.write(outside);
+  await studio.writeOutside(outside);
   await expect(studio.layers()).toHaveCount(6);
   await expect(gap).toHaveValue("26");
   await gap.press("Enter");

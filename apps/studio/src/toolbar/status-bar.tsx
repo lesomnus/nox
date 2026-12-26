@@ -39,6 +39,8 @@ export function StatusBar() {
   });
   const reviewing = useStudio(isReviewing);
   const deleted = useStudio((s) => s.edit.deleted);
+  const shown = useStudio((s) => s.model.revision);
+  const saved = useStudio((s) => s.edit.savedRevision);
   const behind = useStudio((s) => s.model.revision !== s.edit.revision);
   const dragging = useStudio((s) => !!s.drag);
   const { open, tab } = useStudio((s) => s.panels.bottom);
@@ -80,6 +82,10 @@ export function StatusBar() {
         data-broken={problems.length > 0 || deleted}
         // The frame shows a new version a moment after it is saved.
         data-behind={behind || undefined}
+        // Which version the canvas shows, and which one the edit server last told of. The tests
+        // wait for them.
+        data-shown={shown}
+        data-saved={saved}
       >
         {!connected
           ? unsent
