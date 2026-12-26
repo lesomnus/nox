@@ -61,7 +61,7 @@ test("a value becomes a class, and Tailwind takes over from Studio", async ({
 
   await layer(studio, "h1").click();
   const color = studio.page.getByRole("combobox", {
-    name: "color",
+    name: "Color",
     exact: true,
   });
   await color.fill("brand");
