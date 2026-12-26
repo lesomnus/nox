@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, Studio, test } from "./studio";
 
 const source = `import { Stack, Text } from "@lesomnus/nox";
@@ -64,6 +64,16 @@ test("a draft of a window that was closed is taken over in another one", async (
   await asked.page.close();
 
   await expect(banner).toContainText("its window is closed");
+  // The buttons are on the line of the text.
+  const middle = async (of: Locator) => {
+    const { y, height } = (await of.boundingBox())!;
+    return y + height / 2;
+  };
+  await expect(takeOver).toBeVisible();
+  const text = banner.getByText("its window is closed");
+  expect(
+    Math.abs((await middle(takeOver)) - (await middle(text))),
+  ).toBeLessThan(2);
   await takeOver.click();
   await expect(save).toBeVisible();
   // It is a draft of this window now, with everything that means.

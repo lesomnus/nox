@@ -1,7 +1,7 @@
 import { Button } from "@lesomnus/nox";
 import { showCode } from "../code/reveal";
 import { Glyph } from "../icons";
-import { nameOf, setState, useStudio } from "../state/store";
+import { nameOf, setState, undo, useStudio } from "../state/store";
 import { dom, useMeasured } from "./dom";
 import { retry } from "./frames";
 import { useProblems } from "../state/issues";
@@ -11,6 +11,7 @@ export function ProblemNotice() {
   const problems = useProblems();
   const file = useStudio((s) => nameOf(s.model.file));
   const empty = useStudio((s) => !s.model.layers.length);
+  const canUndo = useStudio((s) => s.edit.canUndo);
   const shows = useMeasured(() =>
     dom.link?.mirror?.nodes.some((node) => node.id) ? 1 : 0,
   );
@@ -28,7 +29,7 @@ export function ProblemNotice() {
               ? `${file} could not be loaded`
               : "This version could not render"}
         </strong>
-        {!empty && (
+        {(!empty || stage === "render") && (
           <p>
             {shows
               ? "The canvas shows the last version that worked."
@@ -55,6 +56,16 @@ export function ProblemNotice() {
         )}
         {stage === "render" && (
           <div className="problem-actions">
+            {canUndo && (
+              <Button
+                type="button"
+                variant="outline"
+                title="Takes back your last change of this screen"
+                onClick={() => void undo()}
+              >
+                Undo
+              </Button>
+            )}
             <Button type="button" variant="outline" onClick={retry}>
               Try again
             </Button>
