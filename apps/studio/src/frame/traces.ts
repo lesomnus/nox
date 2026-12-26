@@ -27,6 +27,7 @@ function around() {
       ),
   ).length;
   const rest = [
+    document.title,
     ...attributes,
     added,
     body.children.length,

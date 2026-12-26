@@ -46,7 +46,7 @@ One session edits a file at a time. A window has the file during a drag, until a
 
 **Panels** — Drag the edge of a side panel to resize it, or hide it with the button in its corner. Properties and Assistant are tabs. The button above them shows them side by side where the window has room. The canvas always keeps at least 320 px, and a narrow window has the rest of the toolbar in a menu.
 
-Zoom, frame widths, panel sizes and the selection are kept in this browser's localStorage. They are never written to the product. Every window shows its own screen, also after a reload and when you restart Studio. A new window starts with the screen that was opened last. If a screen opens or the page loads again while you type in a field, that text is not saved, and keys do nothing until you click or press Esc.
+Zoom, frame widths, panel sizes and the selection are kept in this browser's localStorage. They are never written to the product. Every window shows its own screen, also after a reload and when you restart Studio. A new window starts with the screen that was opened last. If a screen opens or the page loads again while you type in a field, that text is not saved, and keys do nothing until you click or press Esc. What you change while Studio is disconnected is saved when it is back, unless the file changed meanwhile, and then Studio says so. **Screens** in the left panel follows files that get another name and marks those that were deleted. If the running app leaves something behind in a frame, **Reload frame** in the quick actions starts it anew.
 
 ## The assistant
 

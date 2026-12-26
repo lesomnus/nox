@@ -103,8 +103,12 @@ export class StudioClient {
       if (reply?.error) {
         const { code, message, details } = reply.error;
         // Reconnecting opens a new session.
-        if (code === "session_invalid" && op !== "state.read")
-          this.socket?.close();
+        if (code === "session_invalid" && op !== "state.read") {
+          const { socket } = this;
+          this.socket = undefined;
+          this.become("connecting");
+          socket?.close();
+        }
         throw new StudioError(code, message, details);
       }
       if (attempt === RETRIES || this.status === "closed")

@@ -1,6 +1,6 @@
-import { globSync } from "node:fs";
+import { existsSync, globSync, readdirSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { sep } from "node:path";
+import { posix, resolve, sep } from "node:path";
 import type { StudioClient } from "../src/client/client";
 import { formatted } from "./format";
 import type { WorkingFiles } from "./preview";
@@ -16,6 +16,21 @@ export const findScreens = (root: string, patterns: readonly string[]) =>
     .filter((file) => file.endsWith(".tsx"))
     .map((file) => file.split(sep).join("/"))
     .sort();
+
+const readFolder = (path: string) => {
+  try {
+    return readdirSync(path);
+  } catch {
+    return [];
+  }
+};
+const readText = (path: string) => {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return undefined;
+  }
+};
 
 /** The screens this server offers. Every window opens its own, and several can be open at once. */
 export class Screens {
@@ -45,6 +60,36 @@ export class Screens {
     return [...new Set([this.initial, ...files, this.latest])];
   }
 
+  /** Which files are gone. One with the same text that nobody opened is taken for the new name. */
+  private async whereAre(paths: readonly string[]) {
+    const inside = (path: string) =>
+      resolve(this.root, path).startsWith(this.root + sep);
+    const known = paths.filter((path) => path.endsWith(".tsx") && inside(path));
+    const missing = known.filter((p) => !existsSync(resolve(this.root, p)));
+    const renamed: Record<string, string> = {};
+    if (!missing.length) return { missing, renamed };
+    const documents = Object.values(this.client.state?.documents ?? {});
+    const taken = new Set([...documents.map((d) => d.path), ...known]);
+    const { files } = await this.client.call("workspace.list", {});
+    for (const path of missing) {
+      const source = documents.find((d) => d.path === path)?.source;
+      if (!source) continue;
+      const folder = posix.dirname(path);
+      const near = readFolder(resolve(this.root, folder)).map((name) =>
+        posix.join(folder, name),
+      );
+      const found = [...near, ...files.map((f) => f.path)].filter(
+        (p) => p.endsWith(".tsx") && !taken.has(p),
+      );
+      const same = [...new Set(found)].filter(
+        (p) => readText(resolve(this.root, p)) === source,
+      );
+      // Two copies say nothing about which one it is.
+      if (same.length === 1) renamed[path] = same[0];
+    }
+    return { missing, renamed };
+  }
+
   private async open(path: string) {
     // The edit server refuses paths outside the workspace and files that are not TSX.
     const { document } = await this.client.call("document.open", { path });
@@ -57,12 +102,19 @@ export class Screens {
   }
 
   /**
-   * `GET` lists the screens. `POST {path}` opens any TSX file the edit server accepts, for the window
+   * `GET` lists the screens. With `?of=<path>&of=…` it also tells which of those files are gone. `POST {path}` opens any TSX file the edit server accepts, for the window
    * that asks. The answer has its path and its first version.
    */
   async handle(req: IncomingMessage, res: ServerResponse) {
     if (req.method === "GET") {
-      const answer = { current: this.latest, screens: this.list() };
+      const { searchParams } = new URL(req.url ?? "", "http://studio");
+      const answer = {
+        current: this.latest,
+        screens: this.list(),
+        ...(await this.whereAre(searchParams.getAll("of").slice(0, 50)).catch(
+          () => ({}),
+        )),
+      };
       res
         .writeHead(200, { "content-type": "application/json" })
         .end(JSON.stringify(answer));

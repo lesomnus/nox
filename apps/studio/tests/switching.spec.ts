@@ -156,8 +156,12 @@ test("the open screens are a list that can be shortened", async ({
 
   // Somebody deleted it.
   rmSync(other);
-  await go(page, "second");
-  await expect(page.getByRole("alert")).toContainText("does not exist");
+  await expect(items.nth(1)).toContainText("deleted", { timeout: 15_000 });
+  await items.nth(1).getByRole("button").first().click();
+  await expect(page.locator(".studio-status")).toContainText(
+    "second.tsx was deleted or renamed.",
+  );
+  await expect(page.locator(".save-state")).toContainText("profile.tsx");
   await items.nth(1).hover();
   await studio.button("Take second off the list").click();
   await expect(items).toHaveText(["profile"]);

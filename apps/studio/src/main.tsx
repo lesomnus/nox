@@ -13,6 +13,7 @@ import { followApp } from "./state/follow-app";
 import { loadApp } from "./state/app";
 import { loadPreviewStates } from "./state/preview-states";
 import { connect, showScreen } from "./state/store";
+import { sendUnsent, watchUnsent } from "./state/unsent";
 import "./studio.css";
 
 // The screen itself runs in frames of another origin. This page only knows its layers and text.
@@ -32,6 +33,8 @@ try {
   answerCaptures(client);
   watchHistory(client);
   followApp();
+  watchUnsent();
+  void sendUnsent();
   void startAssistant();
 } catch (e) {
   root.render(
