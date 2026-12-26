@@ -60,7 +60,7 @@ export function draw(plan: Plan | undefined): Box | undefined {
     const at = boxOf(node);
     slots.push(at);
     const { x, y } = carried.to[i];
-    return `${selectorOf(id)}{translate:${x - at.x}px ${y - at.y}px!important;opacity:.6!important}`;
+    return `${selectorOf(id)}{translate:${x - at.x}px ${y - at.y}px!important;filter:opacity(.6)!important}`;
   });
   lift.textContent += rules.join("");
   document.head.append(lift);
