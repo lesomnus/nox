@@ -666,11 +666,13 @@ export const NumberField = memo(function NumberField({
         : `${labelOf(name, layer)} has to be a whole number.`;
     const kinds = [
       "a number",
-      ...(field.keywords ? [field.keywords.join(" or ")] : []),
+      ...(field.keywords ?? []),
       ...(names.length ? [`a token (${names.join(", ")})`] : []),
       ...(field.css ? ["a CSS value such as 50%"] : []),
     ];
-    return `“${typed.slice(0, 40)}” is not ${kinds.join(", ")}.`;
+    const last = kinds.pop();
+    const list = kinds.length ? `${kinds.join(", ")} or ${last}` : last;
+    return `“${typed.slice(0, 40)}” is not ${list}.`;
   };
   const fallback = isToken(field.default, tokens)
     ? toPixels(field.default as string, tokens)
