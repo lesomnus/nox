@@ -8,7 +8,7 @@ import { zoomStep, zoomTo, zoomToFit, zoomToSelection } from "../canvas/view";
 import {
   activeLayer,
   getState,
-  isLocked,
+  mayEdit,
   onSelection,
   duplicateLayers,
   notify,
@@ -233,7 +233,8 @@ export function handleShortcut(e: KeyboardEvent) {
   if (key === "/") return run(() => openInsert());
   if (state.tool && e.key === "Escape")
     return run(() => setState({ tool: undefined }));
-  if (!e.shiftKey && !isLocked(state)) {
+  if (!e.shiftKey && ["t", "f", "r"].includes(key)) {
+    if (!mayEdit()) return e.preventDefault();
     if (key === "t") return run(insertText);
     const tool = ({ f: "Stack", r: "Box" } as const)[key];
     if (tool) return run(() => setState({ tool, hovered: "" }));
