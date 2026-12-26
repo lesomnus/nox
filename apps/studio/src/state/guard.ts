@@ -16,6 +16,13 @@ export function textClosed() {
   everything = false;
   until = Date.now() + CLOSED_MS;
 }
+/**
+ * The person pressed the pointer or a key somewhere else since the editor closed, so a Delete that
+ * follows is about what they chose now.
+ */
+export function wentOn() {
+  if (!everything) until = 0;
+}
 /** The editor went away while somebody typed, who goes on for a moment without noticing. */
 export function textTaken() {
   everything = true;
@@ -62,11 +69,13 @@ export function watchFields() {
       if (!isGone(field as HTMLElement)) field = undefined;
     });
   const press = ({ target }: Event) => {
+    wentOn();
     moved = false;
     if (target !== field) field = undefined;
   };
   const key = (e: KeyboardEvent) => {
     if (!isTextField(e.target)) return;
+    if (!e.repeat) wentOn();
     // The press may have been on a label or a scrollbar, which leaves the focus where it is.
     const mine = (field = e.target as HTMLElement);
     const finishes =
