@@ -37,6 +37,9 @@ export function Card(props: {
    * @deprecated Use level. */
   stars?: number;
   size?: 1 | 2 | "auto"; footer?: Element; links?: { href: string; run: () => void }[];
+  action?: { kind: "link"; href: string; note: string } | { kind: "close" | "back"; confirm?: boolean; note: number };
+  state?: { ok: true; value: number } | { ok: false; error: string };
+  plain?: { a: string } | { b: string };
   children?: ReactNode; "data-id"?: string;
 }): Element { return props as never; }
 export function helper(a: string) { return a; }
@@ -139,6 +142,66 @@ it("tells from the types what the components of the app take", async () => {
           href: { kind: "text", required: true },
           run: { kind: "function", required: true },
         },
+      },
+    },
+    {
+      name: "action",
+      kind: "object",
+      // `note` is a text in one of them and a number in the others, so nothing can be written.
+      partial: true,
+      fields: {
+        kind: {
+          kind: "choice",
+          options: ["link", "close", "back"],
+          required: true,
+        },
+        href: { kind: "text" },
+        confirm: { kind: "boolean" },
+      },
+      variants: {
+        by: "kind",
+        cases: ["link", "close", "back"].map((value) => ({
+          value,
+          partial: true,
+          fields: {
+            kind: {
+              kind: "choice",
+              options: value === "link" ? ["link"] : ["close", "back"],
+              required: true,
+            },
+            ...(value === "link"
+              ? { href: { kind: "text", required: true } }
+              : { confirm: { kind: "boolean" } }),
+          },
+        })),
+      },
+    },
+    {
+      name: "state",
+      kind: "object",
+      fields: {
+        ok: { kind: "boolean", required: true },
+        value: { kind: "number", signed: true },
+        error: { kind: "text" },
+      },
+      variants: {
+        by: "ok",
+        cases: [
+          {
+            value: true,
+            fields: {
+              ok: { kind: "boolean", required: true },
+              value: { kind: "number", signed: true, required: true },
+            },
+          },
+          {
+            value: false,
+            fields: {
+              ok: { kind: "boolean", required: true },
+              error: { kind: "text", required: true },
+            },
+          },
+        ],
       },
     },
     { name: "data-id", kind: "text" },

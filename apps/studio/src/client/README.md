@@ -32,6 +32,8 @@ The page imports the screen from `@screen`. While someone edits, that module is 
    </div>
    ```
 
+   To show another file in the same page, open an `EditSession` for it, stop the follower with `pause()`, and give `open(module, reason)` the module of that file once it is imported. `src/frame/main.tsx` does this. `edit.describe` gives the entries of the history better words than the names of the commands.
+
    `useOverlay(edit, art, screen)` draws what the screen does not show yet. It returns a ref; call its `current` as the `leave` of step 2, because a drawn move changes elements that React is about to update. `applyOverlay` does the same outside React.
 
 4. **Edit** with `edit.set`, `unset`, `insert`, `move`, `reparent`, `wrap`, `unwrap`, `retag`, `paste`, `duplicate`, `remove`, or `edit.apply` for several commands in one step.
@@ -56,7 +58,7 @@ The page imports the screen from `@screen`. While someone edits, that module is 
 `edit.getState()` returns a new object for each change. `useEditState` follows it in React, `edit.subscribe` elsewhere.
 
 - `source` is the text of the working document, also while it has syntax errors.
-- `model` and `revision` describe the working document: the open draft of any session, or else the file. `savedRevision` is the file. While the file has syntax errors, `broken` is true and `model` stays the last good one.
+- `model` and `revision` describe the working document: the open draft of any session, or else the file. `savedRevision` is the file. While the file has syntax errors, `broken` is true and `model` stays the last good one. While the finished draft of an agent waits for this person, edits, undo and redo are about that draft instead of the file (`task.amend`).
 - `overlay` lists edits of this client that the screen does not show yet. `useOverlay` draws properties and moves between siblings; pass it a `StyleOf` for properties it does not know. A layer list can draw them as well.
 - `lease` tells who may edit, with `mine`. An edit takes the lease and gives it back. `edit.lock()` keeps it until `unlock()`. If somebody else has it, an edit tries again for a second and then fails with `lease_held`.
 - `pendingTask` is the open task on the document, for example of an AI session.

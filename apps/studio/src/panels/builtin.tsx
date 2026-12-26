@@ -5,7 +5,7 @@ import { CodePanel } from "../code/code-panel";
 import { IssuesPanel } from "../code/issues-panel";
 import { Glyph } from "../icons";
 import { Inspector } from "../inspector/inspector";
-import { Layers } from "../layers/layers";
+import { ScreensAndLayers } from "../layers/pages";
 import { Palette } from "../palette/palette";
 import { IssueCount } from "../toolbar/issue-count";
 import { registerPanel } from "./registry";
@@ -15,7 +15,7 @@ registerPanel({
   title: "Layers",
   slot: "left",
   order: 0,
-  component: Layers,
+  component: ScreensAndLayers,
 });
 registerPanel({
   id: "components",
@@ -30,6 +30,7 @@ registerPanel({
   slot: "right",
   order: 0,
   component: Inspector,
+  perScreen: true,
 });
 registerPanel({
   id: "code",
@@ -38,6 +39,7 @@ registerPanel({
   order: 0,
   icon: <Glyph name="code" size={14} />,
   component: CodePanel,
+  perScreen: true,
 });
 registerPanel({
   id: "issues",
@@ -46,6 +48,7 @@ registerPanel({
   order: 10,
   icon: <IssueCount />,
   component: IssuesPanel,
+  perScreen: true,
 });
 registerPanel({
   id: "history",

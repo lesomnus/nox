@@ -2,7 +2,13 @@ import { Button, ScrollArea } from "@lesomnus/nox";
 import { useEffect, useState } from "react";
 import type { ChatInfo } from "../client";
 import { Glyph } from "../icons";
-import { openChat, refreshChats, removeChat, useAssistant } from "./state";
+import {
+  openChat,
+  refreshChats,
+  removeChat,
+  retitleChat,
+  useAssistant,
+} from "./state";
 
 const DAY = 86_400_000;
 const units: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -74,6 +80,38 @@ export function ChatList() {
 function Row({ chat, current }: { chat: ChatInfo; current: boolean }) {
   const { id, title, updatedAt, running } = chat;
   const [sure, setSure] = useState(false);
+  const [draft, setDraft] = useState<string>();
+  const start = () => setDraft(title);
+  if (draft !== undefined) {
+    const end = (save: boolean) => {
+      setDraft(undefined);
+      const next = draft.trim();
+      if (save && next && next !== title) void retitleChat(id, next);
+    };
+    return (
+      <li>
+        <input
+          className="chat-title"
+          aria-label={`Title of “${title}”`}
+          maxLength={80}
+          value={draft}
+          autoFocus
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => end(true)}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === "Enter") end(true);
+            else if (e.key === "Escape") {
+              // It would also close the list.
+              e.stopPropagation();
+              end(false);
+            }
+          }}
+        />
+      </li>
+    );
+  }
   return (
     <li data-current={current || undefined}>
       <button
@@ -82,6 +120,11 @@ function Row({ chat, current }: { chat: ChatInfo; current: boolean }) {
         aria-current={current || undefined}
         title={title}
         onClick={() => openChat(id)}
+        onKeyDown={(e) => {
+          if (e.key !== "F2") return;
+          e.preventDefault();
+          start();
+        }}
       >
         <span>{title}</span>
         <small>
@@ -89,6 +132,17 @@ function Row({ chat, current }: { chat: ChatInfo; current: boolean }) {
           {running ? "Working" : timeOf(updatedAt)}
         </small>
       </button>
+      {!sure && (
+        <Button
+          type="button"
+          className="icon-button"
+          aria-label={`Rename “${title}”`}
+          title="Rename this conversation"
+          onClick={start}
+        >
+          <Glyph name="pencil" size={14} />
+        </Button>
+      )}
       {sure ? (
         <Button
           type="button"

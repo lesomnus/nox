@@ -78,6 +78,11 @@ export type RichField = Details &
         fields: Readonly<Record<string, PropField>>;
         /** Something it needs can only come from code. */
         partial?: boolean;
+        /**
+         * One of several objects, which the value of the member `by` tells apart. `fields` has the
+         * members of all of them then, except those that differ too much from one to the other.
+         */
+        variants?: { by: string; cases: readonly Variant[] };
         min?: undefined;
       }
     | { kind: "list"; item: PropField; min?: undefined }
@@ -87,6 +92,11 @@ export type RichField = Details &
     | { kind: "function"; min?: undefined }
   );
 export type PropField = Field | RichField;
+export type Variant = {
+  value: string | number | boolean;
+  fields: Readonly<Record<string, PropField>>;
+  partial?: boolean;
+};
 
 /** Props of every member of a union, not only the shared ones. */
 export type KeysOf<T> = T extends unknown ? keyof T : never;

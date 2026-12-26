@@ -3,7 +3,7 @@ import { toggleAssistant } from "../agent/state";
 import { gestureActive } from "../canvas/gesture";
 import { insertText, nudge, shiftSelection } from "../canvas/edits";
 import { dom, inScreen } from "../canvas/dom";
-import { editText } from "../canvas/pick";
+import { enterSelection } from "../canvas/pick";
 import { zoomStep, zoomTo, zoomToFit, zoomToSelection } from "../canvas/view";
 import {
   activeLayer,
@@ -26,7 +26,6 @@ import {
 import {
   mod,
   renameSelected,
-  selectChildren,
   selectParent,
   unwrapSelection,
   wrapSelection,
@@ -60,15 +59,20 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [[mod, "O"], "Open a file"],
       [[mod, "Z"], "Undo"],
       [[mod, "Shift", "Z"], "Redo"],
+      [[mod, "Y"], "Redo"],
+      [["?"], "Show this list"],
     ],
   },
   {
     group: "View",
     keys: [
       [["Scroll"], "Pan"],
+      [["Shift", "Scroll"], "Pan sideways"],
       [["Space", "Drag"], "Pan"],
       [["Middle button", "Drag"], "Pan"],
       [[mod, "Scroll"], "Zoom at the pointer"],
+      [[mod, "="], "Zoom in"],
+      [[mod, "-"], "Zoom out"],
       [[mod, "0"], "Zoom to 100%"],
       [["Shift", "1"], "Zoom to fit"],
       [["Shift", "2"], "Zoom to selection"],
@@ -85,6 +89,8 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [["Drag on empty canvas"], "Select everything in an area"],
       [[mod, "A"], "Select all siblings"],
       [["Enter"], "Select the children, or edit text"],
+      [["↑ ↓"], "Previous or next row in Layers"],
+      [["← →"], "Close or open a row in Layers"],
       [["Shift", "Enter"], "Select the parent"],
       [["Esc"], "Select the parent"],
       [["Tab"], "Next sibling, and after the last one the next control"],
@@ -97,6 +103,7 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
     group: "Edit",
     keys: [
       [["Arrows"], "Reorder among siblings, or offset a LayerItem"],
+      [["Shift", "Arrows"], "Offset a LayerItem by 10"],
       [[mod, "[ ]"], "Move towards the start or the end"],
       [["Alt", "↑ ↓"], "Reorder in Layers"],
       [
@@ -107,6 +114,7 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [["Alt", "Drag"], "Drag a copy of the selection"],
       [[mod, "Drag"], "Resize or space without snapping"],
       [["Shift", "Drag"], "Turn dragged spacing into a token"],
+      [["Shift", "Drag"], "Keep the proportions while you resize or draw"],
       [["Shift", "A"], "Wrap in a Stack"],
       [[mod, "G"], "Group in a Stack"],
       [[mod, "Shift", "G"], "Ungroup"],
@@ -116,6 +124,7 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [["F2"], "Rename"],
       [[mod, "R"], "Rename"],
       [["Del"], "Delete"],
+      [["⌫"], "Delete"],
       [["↑ ↓"], "Change a number by 1"],
       [["Shift", "↑ ↓"], "Change a number by 10"],
       [["Enter / Esc"], "Finish typing on the canvas, which saves the text"],
@@ -244,9 +253,7 @@ export function handleShortcut(e: KeyboardEvent) {
       return run(selectParent);
     case "Enter":
       if (e.shiftKey) return run(selectParent);
-      return run(() => {
-        if (!selectChildren()) editText(layer.id);
-      });
+      return run(enterSelection);
     case "Tab":
       if (step(e.shiftKey ? -1 : 1)) e.preventDefault();
       return;

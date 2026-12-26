@@ -1,4 +1,5 @@
 import { getState, setState, type Rect, type View } from "../state/store";
+import { isEmpty } from "../state/nesting";
 import { dom, frameStarts, nodeOf, rectOf, toClient, union } from "./dom";
 
 export const minZoom = 0.1;
@@ -66,7 +67,12 @@ function show(rect: Rect, limit: number, margin = 64) {
   };
   setState({ view, viewReady: true });
 }
-const heightOf = (frame: number) => dom.links[frame]?.height.shown ?? 80;
+/** The card with templates hangs over the frame of an empty screen. See `EmptyScreen`. */
+const CARD = 300;
+const heightOf = (frame: number) => {
+  const shown = dom.links[frame]?.height.shown ?? 80;
+  return isEmpty(getState().model) ? Math.max(shown, CARD) : shown;
+};
 /** The area with every frame. */
 function framesRect(): Rect {
   const { frames } = getState();

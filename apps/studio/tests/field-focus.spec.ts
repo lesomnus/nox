@@ -149,7 +149,7 @@ test("what is typed waits while another window drags", async ({
   await page.keyboard.type("4");
   await page.keyboard.press("Enter");
   await expect(gap).toHaveValue("244");
-  await expect(status(page)).toContainText("What you typed is saved when");
+  await expect(status(page)).toContainText("What you typed is saved then");
   // Esc takes it back as always, and another value can wait instead.
   await page.keyboard.press("Escape");
   await expect(gap).toHaveValue("8");
@@ -256,7 +256,7 @@ test.describe("while an agent has the file", () => {
     await page.keyboard.type("8");
     await page.keyboard.press("Enter");
     await expect(gap).toHaveValue("28");
-    await expect(status(page)).toContainText("What you typed is saved when");
+    await expect(status(page)).toContainText("What you typed is saved then");
     expect(studio.read()).toBe(source);
     await review.getByRole("button", { name: "Discard" }).click();
     await studio.saved(source.replace("gap={8}", "gap={28}"));

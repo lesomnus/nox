@@ -1,4 +1,5 @@
 import type { Model, WireModel } from "../../../../tooling/catalog";
+import { hot } from "./hot";
 import { modelOf } from "./models";
 
 /** What Studio shows beside the canvas while a version of the screen is on it. */
@@ -6,15 +7,21 @@ export type ScreenVersion = { model: Model; source: string };
 /** The same as the dev server sends it. */
 export type SentVersion = { model: WireModel; source: string };
 export const VERSION_EVENT = "nox:screen-version";
+/** Another screen is open. Its first version comes along. */
+export const SCREEN_EVENT = "nox:screen";
+export type ScreenOpened = { path: string; version?: SentVersion };
 /** The dev server learned something about the app. */
 export const APP_EVENT = "nox:app";
 
 const LIMIT = 200;
+/** The screen that all of this is about. Two files with the same text have the same revision. */
+let file: string | undefined;
 let latest = "";
 const known = new Map<string, ScreenVersion>();
 const asked = new Map<string, Promise<ScreenVersion | undefined>>();
 function remember({ model, source }: SentVersion) {
   const version: ScreenVersion = { model: modelOf(model, source), source };
+  file ??= model.file;
   const { revision } = version.model;
   known.delete(revision);
   known.set(revision, version);
@@ -23,7 +30,8 @@ function remember({ model, source }: SentVersion) {
   return version;
 }
 const listeners = new Set<() => void>();
-import.meta.hot?.on(VERSION_EVENT, (version: SentVersion) => {
+hot?.on(VERSION_EVENT, (version: SentVersion) => {
+  if (file !== undefined && version.model.file !== file) return;
   remember(version);
   for (const notify of listeners) notify();
 });
@@ -36,6 +44,13 @@ export function onVersion(listener: () => void) {
 export function forgetVersions() {
   known.clear();
   asked.clear();
+}
+/** Goes on with the versions of another screen. */
+export function followVersionsOf(path: string, first?: SentVersion) {
+  forgetVersions();
+  file = path;
+  latest = "";
+  return first?.model.file === path ? remember(first) : undefined;
 }
 /** The version that came last. It is a frame's next one, if that does not show it yet. */
 export const latestVersion = () => latest;
@@ -53,7 +68,7 @@ export function fetchVersion(revision?: string) {
     .then((sent?: SentVersion) => {
       // An answer about an old version must not count as news.
       const before = latest;
-      if (!sent) return;
+      if (!sent || (file !== undefined && sent.model.file !== file)) return;
       const version = remember(sent);
       if (revision && before) latest = before;
       return version;

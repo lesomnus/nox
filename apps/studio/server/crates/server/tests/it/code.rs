@@ -601,6 +601,120 @@ async fn a_submitted_task_waits_for_its_approver_even_if_the_ai_is_gone() {
 }
 
 #[tokio::test]
+async fn the_approver_edits_a_submitted_draft_by_hand() {
+    // The scope of the AI session does not bind the person.
+    let it = delegated(
+        ExecutionPolicy::Ask,
+        json!({ "review": true, "operations": ["set"], "code": [] }),
+    )
+    .await;
+    let set = |name: &str, value: Value| json!([{ "type": "set", "id": "n0", "name": name, "value": value }]);
+    let (_, draft) = it.batch(&it.file, set("gap", json!(12))).await;
+    let amend = |file: &Document, commands: Value, gesture: Value| {
+        json!({
+            "task": it.task,
+            "summary": "By hand",
+            "edits": edits(file, commands),
+            "gesture": gesture,
+        })
+    };
+    let hand = amend(&draft, set("padding", json!(3)), Value::Null);
+    assert_eq!(
+        it.human.err("task.amend", hand.clone()).await,
+        "document_busy"
+    );
+    it.ai.ok("task.submit", it.step(1)).await;
+    assert_eq!(it.ai.err("task.amend", hand.clone()).await, "forbidden");
+    let stale = amend(&it.file, set("padding", json!(3)), Value::Null);
+    assert_eq!(it.human.err("task.amend", stale).await, "revision_conflict");
+
+    let done = it.human.ok("task.amend", hand).await;
+    assert_eq!(done["task"]["state"], "submitted");
+    assert_eq!(done["task"]["byHand"]["done"], json!(["By hand"]));
+    let first = Document {
+        id: draft.id.clone(),
+        revision: done["files"][0]["revision"].as_str().unwrap().to_owned(),
+        ..draft.clone()
+    };
+    // The positions of a drag are one step, and are all made for the version before it.
+    for value in [20, 21, 22] {
+        let drag = amend(&first, set("gap", json!(value)), json!("g1"));
+        it.human.ok("task.amend", drag).await;
+    }
+    let shown = it.shown().await["source"].as_str().unwrap().to_owned();
+    assert!(shown.contains("gap={22}") && shown.contains("padding={3}"));
+    assert_eq!(
+        it.view().await["byHand"]["done"].as_array().unwrap().len(),
+        2
+    );
+    // The answer to an earlier step does not save what nobody has seen.
+    assert_eq!(
+        it.human.err("task.commit", it.step(1)).await,
+        "not_previewed"
+    );
+
+    let task = json!({ "task": it.task });
+    it.human.ok("task.amend.undo", task.clone()).await;
+    assert_eq!(it.shown().await["revision"], first.revision);
+    // Another drag that is cancelled leaves everything as it was, also what can be redone.
+    let drag = amend(&first, set("gap", json!(40)), json!("g2"));
+    it.human.ok("task.amend", drag).await;
+    let cancel = json!({ "task": it.task, "gesture": "g2" });
+    it.human.ok("task.amend.undo", cancel.clone()).await;
+    it.human.ok("task.amend.undo", cancel).await;
+    assert_eq!(it.shown().await["revision"], first.revision);
+    it.human.ok("task.amend.redo", task.clone()).await;
+    assert_eq!(it.shown().await["source"], shown);
+
+    // The AI session goes on from there, and the steps are part of the draft then.
+    let current = Document {
+        revision: it.shown().await["revision"].as_str().unwrap().to_owned(),
+        ..draft.clone()
+    };
+    it.batch(&current, set("gap", json!(30))).await;
+    assert_eq!(
+        it.view().await["byHand"],
+        json!({ "done": [], "undone": [] })
+    );
+    let step = it.view().await["step"].as_u64().unwrap();
+    it.ai.ok("task.submit", it.step(step)).await;
+    it.human.ok("task.commit", it.step(step)).await;
+    let saved = it.server.text(PATH);
+    assert!(saved.contains("gap={30}") && saved.contains("padding={3}"));
+    let state = it.human.ok("state.read", json!({})).await;
+    assert_eq!(state["history"]["entries"].as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_draft_with_code_that_may_not_run_is_not_edited_by_hand() {
+    let it = delegated(ExecutionPolicy::Ask, json!({ "review": true })).await;
+    let (_, draft) = it.batch(&it.file, follow()).await;
+    it.ai.ok("task.submit", it.step(1)).await;
+    let gap = json!([{ "type": "set", "id": "n0", "name": "gap", "value": 9 }]);
+    let hand = json!({ "task": it.task, "summary": "Gap", "edits": edits(&draft, gap) });
+    assert_eq!(
+        it.human.err("task.amend", hand.clone()).await,
+        "execution_pending"
+    );
+    it.human
+        .ok("task.execution.resolve", it.answer(1, false))
+        .await;
+    assert_eq!(
+        it.human.err("task.amend", hand.clone()).await,
+        "execution_denied"
+    );
+    it.human
+        .ok("task.execution.resolve", it.answer(1, true))
+        .await;
+    it.human.ok("task.amend", hand).await;
+    assert_eq!(it.view().await["execution"], "approved");
+    it.human
+        .ok("task.rollback", json!({ "task": it.task }))
+        .await;
+    assert_eq!(it.server.text(PATH), PROFILE);
+}
+
+#[tokio::test]
 async fn a_wider_scope_can_come_with_the_lease_of_the_new_file() {
     let it = delegated(
         ExecutionPolicy::Ask,

@@ -9,13 +9,8 @@ import {
 } from "@lesomnus/nox";
 import { Glyph } from "../icons";
 import { componentIn, sourceOf, templates } from "../palette/templates";
-import {
-  getSession,
-  getState,
-  openScreen,
-  setState,
-  useStudio,
-} from "../state/store";
+import { getSession, getState, setState, useStudio } from "../state/store";
+import { openScreen } from "../state/screens";
 import "./new-screen.css";
 
 const folderOf = (path: string) => path.split("/").slice(0, -1).join("/");
@@ -72,7 +67,6 @@ export function NewScreenDialog() {
         path,
         source: sourceOf(jsx, componentIn(file), getState().source),
       });
-      // The page reloads with the new screen.
       await openScreen(path);
       close();
     } catch (e) {

@@ -4,11 +4,13 @@ import {
   hover,
   isLocked,
   layerById,
+  notify,
   select,
   setFrame,
   startText,
   type Rect,
 } from "../state/store";
+import { selectChildren } from "../state/actions";
 import { parentOf, pathTo } from "../state/tree";
 import { isContent, runsOf } from "../state/runs";
 import {
@@ -22,6 +24,7 @@ import {
   rectOf,
 } from "./dom";
 import type { FrameNode } from "./mirror";
+import { reveal } from "./view";
 
 type Press = { clientX: number; clientY: number };
 
@@ -135,6 +138,28 @@ export function rectOfText(node: FrameNode, text: string): Rect {
   return spot
     ? { ...spot, x: rectOf(node).x + spot.x - node.box.x }
     : rectOf(node);
+}
+/**
+ * What Enter does, on the canvas and in Layers: selects the children, or else edits the text of
+ * the layer on the canvas.
+ */
+export function enterSelection() {
+  if (selectChildren()) return;
+  const { selected: id, instance } = getState();
+  if (!id) return;
+  const type = () => {
+    const [field] = textFields(id);
+    if (!field) return;
+    // Nobody could see what they type.
+    if (!nodeOf(id, instance)) return notify("This text is not on the canvas.");
+    reveal(id);
+    editText(id, field.name);
+  };
+  const shared = layerById(getState(), id)?.fields.some(
+    (f) => isContent(f.name) && f.unlock,
+  );
+  if (shared) void consented([id], false, type);
+  else type();
 }
 /** Type into a layer. The property defaults to the first text it has. */
 export function editText(id: string, name = textFields(id)[0]?.name) {

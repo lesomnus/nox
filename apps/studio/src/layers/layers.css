@@ -21,6 +21,9 @@
   line-height: 18px;
   color: var(--ui-muted);
 }
+.layer-list:has(+ .panel-empty) {
+  padding-bottom: 0;
+}
 .layer-list {
   padding: 0 6px 24px;
   overflow-anchor: none;

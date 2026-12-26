@@ -5,6 +5,7 @@ import type {
   PropField,
   Property,
   Scalar,
+  Variant,
 } from "../../../../tooling/catalog";
 
 /**
@@ -29,6 +30,25 @@ export const track: PropField = { kind: "number", unit: "px", tracks: true };
 export const responsiveFields = (field: Property) =>
   field.kind === "breakpoints" ? field.fields : {};
 
+/** The variant that the parts of an object are, if they say so. */
+export function variantOf(
+  spec: PropField | undefined,
+  parts: readonly Part[] | undefined,
+): Variant | undefined {
+  if (spec?.kind !== "object" || !spec.variants) return;
+  const { by, cases } = spec.variants;
+  const value = parts?.find((p) => p.name === by)?.value;
+  return cases.find((c) => c.value === value);
+}
+/** The members that an object with these parts can have. */
+export const membersOf = (
+  spec: PropField | undefined,
+  parts: readonly Part[] | undefined,
+): Readonly<Record<string, PropField>> =>
+  spec?.kind !== "object"
+    ? {}
+    : (variantOf(spec, parts)?.fields ?? spec.fields);
+
 const at = (parts: readonly Part[] | undefined, step: string | number) =>
   typeof step === "number"
     ? parts?.[step]
@@ -47,12 +67,13 @@ export function partOf(
   let part: Part | undefined = { parts: field.parts };
   let spec: PropField | undefined = field;
   for (const step of path) {
+    const members = membersOf(spec, part?.parts);
     part = at(part?.parts, step);
     if (typeof step === "string")
       spec =
         spec?.kind === "object"
-          ? Object.hasOwn(spec.fields, step)
-            ? spec.fields[step]
+          ? Object.hasOwn(members, step)
+            ? members[step]
             : undefined
           : step === "width"
             ? width

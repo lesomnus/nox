@@ -335,16 +335,16 @@ async fn the_list_has_what_can_be_opened_and_says_why_something_cannot() {
     assert_eq!(
         list["files"],
         json!([
-            { "path": "src/again.tsx" },
+            { "path": "src/again.tsx", "screen": true },
             { "path": "src/home.stories.tsx", "problem": "It describes stories for Storybook, not a screen." },
-            { "path": "src/home.tsx" },
+            { "path": "src/home.tsx", "screen": true },
             { "path": "src/list.tsx" },
-            { "path": "src/pages/named.tsx" },
+            { "path": "src/pages/named.tsx", "screen": true },
             { "path": "src/panel.tsx" },
             { "path": "src/part.tsx", "problem": none },
             { "path": "src/twin.tsx", "problem": "The file has more than one hard link and cannot be edited safely." },
-            { "path": "studio/fixtures/a.tsx" },
-            { "path": "studio/srcs/a.tsx" },
+            { "path": "studio/fixtures/a.tsx", "screen": true },
+            { "path": "studio/srcs/a.tsx", "screen": true },
         ])
     );
     let reply = a
@@ -364,7 +364,7 @@ async fn the_list_has_what_can_be_opened_and_says_why_something_cannot() {
     let list = a.ok("workspace.list", json!({})).await;
     let files = list["files"].as_array().unwrap();
     assert_eq!(files.len(), 9);
-    assert!(files.contains(&json!({ "path": "src/part.tsx" })));
+    assert!(files.contains(&json!({ "path": "src/part.tsx", "screen": true })));
 }
 
 #[tokio::test]

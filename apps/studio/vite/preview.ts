@@ -52,6 +52,8 @@ export class WorkingFiles {
   private versions = new Map<string, SentVersion>();
   private running: Promise<void> | undefined;
   private again = false;
+  /** A frame loads these anew, so it does not have to hear of them as well. */
+  private opening = new Set<string>();
   private stop: () => void;
   private closed = false;
 
@@ -74,7 +76,7 @@ export class WorkingFiles {
   }
 
   /** The module ID of a document. */
-  private id(path: string) {
+  idOf(path: string) {
     return normalizePath(resolve(this.root, path));
   }
 
@@ -93,7 +95,7 @@ export class WorkingFiles {
 
   /** The module ID of the screen. */
   get screenId() {
-    return this.id(this.screen.path);
+    return this.idOf(this.screen.path);
   }
 
   /** The version of the screen that browsers get. */
@@ -122,12 +124,24 @@ export class WorkingFiles {
     const before = this.screenId;
     this.screen = screen;
     this.versions.clear();
-    for (const id of [before, this.screenId]) {
+    const now = Date.now();
+    this.opening = new Set([before, this.screenId]);
+    for (const id of this.opening) {
       this.files.delete(id);
       this.tried.delete(id);
       this.failing.delete(id);
+      // Only the open screen has marks. Whoever imports the file has to get the other form under
+      // another address, because the frame may still have this one.
+      for (const module of this.modules(id))
+        this.vite.environments.client.moduleGraph.invalidateModule(
+          module,
+          new Set(),
+          now,
+          true,
+        );
     }
     await this.update();
+    this.opening.clear();
   }
 
   /** Waits until browsers have everything the server announced so far. */
@@ -173,14 +187,15 @@ export class WorkingFiles {
     if (!state) return;
     const changed: string[] = [];
     for (const { id: document, path } of Object.values(state.documents)) {
-      const id = this.id(path);
+      const id = this.idOf(path);
       const now = working(state, document);
       if (!now || this.tried.get(id) === now.revision) continue;
       const screen = document === this.screen.document;
       // Vite already has the content on disk of a file that is only read.
       if (!screen && !now.task && !this.files.has(id)) continue;
       try {
-        if (await this.prepare(id, document, screen, now)) changed.push(id);
+        if (await this.prepare(id, document, screen, now))
+          if (!this.opening.has(id)) changed.push(id);
       } catch {
         // The file went away or the server did. An event follows.
       }

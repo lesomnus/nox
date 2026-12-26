@@ -25,6 +25,7 @@ import {
   holderOf,
   nameOf,
   selectAll,
+  settleEdits,
   travel,
   useStudio,
 } from "../state/store";
@@ -221,7 +222,12 @@ function Decision({ task }: { task: TaskWithDrafts }) {
               <Glyph name="check" size={14} />
               {countOf(task)}
             </strong>
-            <small>Not saved to the file yet.</small>
+            <small>
+              Not saved to the file yet.{" "}
+              {yoursOf(task)
+                ? `Includes ${yoursOf(task)}.`
+                : !needsRun(task) && "You can change it by hand, too."}
+            </small>
           </div>
           <Decide task={task} />
         </section>
@@ -254,12 +260,17 @@ export function Decide({ task }: { task: TaskWithDrafts }) {
                 ? "Saved code runs. Allow it first."
                 : undefined
             }
-            onClick={act(() => commitTask(getSession().client, task))}
+            onClick={act(() => saveDraft(task))}
           >
             Save
           </Button>
           <Button
             type="button"
+            title={
+              yoursOf(task)
+                ? `Discards the ${yoursOf(task)} as well`
+                : undefined
+            }
             onClick={act(() => discardTask(getSession().client, task))}
           >
             Discard
@@ -268,6 +279,19 @@ export function Decide({ task }: { task: TaskWithDrafts }) {
       )}
     </Actions>
   );
+}
+
+/** Saves the draft as it is once the edits by hand have arrived in it. */
+async function saveDraft({ id }: TaskWithDrafts) {
+  const { client } = getSession();
+  await settleEdits();
+  const task = client.state?.tasks.find((t) => t.id === id);
+  if (task && isActive(task)) await commitTask(client, task);
+}
+/** Says what became of what the person changed in the draft. */
+export function yoursOf({ byHand }: TaskWithDrafts) {
+  const { length } = byHand.done;
+  return length ? `${length} ${length === 1 ? "edit" : "edits"} by you` : "";
 }
 
 const Elsewhere = () => (

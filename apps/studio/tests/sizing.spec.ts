@@ -103,10 +103,7 @@ test("another screen opens without restarting", async ({ studio, page }) => {
   const before = readFileSync(fixture, "utf8");
   await page.getByRole("combobox", { name: "Screen" }).click();
   await page.getByRole("option", { name: /^detail/ }).click();
-  // The page loads again with the other screen, which takes long on a busy machine.
-  await expect(page.locator(".save-state")).toHaveText("Saved to detail.tsx", {
-    timeout: 20_000,
-  });
+  await expect(page.locator(".save-state")).toHaveText("Saved to detail.tsx");
   await expect(page.getByRole("combobox", { name: "Screen" })).toContainText(
     "detail",
   );

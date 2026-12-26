@@ -35,8 +35,6 @@ it("mentions no shortcut that Studio does not have", () => {
   const known = new Set(
     shortcuts.flatMap(({ keys }) => keys.map(([combo]) => write(combo))),
   );
-  // Both work, but the list in Studio leaves them out.
-  known.add("?").add("Ctrl+Y");
   const mentioned = [...guide.matchAll(/`([^`\n]+)`/g)]
     .map(([, code]) => code)
     .filter((code) =>

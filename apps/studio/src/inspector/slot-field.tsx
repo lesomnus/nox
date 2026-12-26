@@ -19,7 +19,7 @@ export function SlotField({ layer, field }: FieldProps) {
   const name = spokenName(field.name);
   const put = () => openInsert({ parent: layer.id, slot: field.name });
   return (
-    <Row label={labelOf(field.name)}>
+    <Row label={labelOf(field.name, layer)}>
       {inside ? (
         <>
           <button

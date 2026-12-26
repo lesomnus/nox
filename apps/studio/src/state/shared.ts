@@ -103,7 +103,7 @@ export function definitionOf(layers: readonly Layer[], layer: Layer) {
   return { line: at.line, name: use.name, root };
 }
 
-/** Only for tests, which would otherwise keep what an earlier one agreed to. */
+/** Another screen has other lists and components. Tests also start without what an earlier one agreed to. */
 export function forgetConsent() {
   given.clear();
   known = new WeakMap();

@@ -258,6 +258,12 @@ export const listChats = async (options: AgentOptions = {}) =>
 /** Removes a conversation with its pictures. Refused while its task is open. */
 export const deleteChat = (id: string, options: AgentOptions = {}) =>
   request<object>(options, `/chats/${id}`, undefined, "DELETE");
+/** The first request is the title of a conversation until it gets another one. */
+export const renameChat = (
+  id: string,
+  title: string,
+  options: AgentOptions = {},
+) => request<object>(options, `/chats/${id}/title`, { title });
 export const pictureUrl = (chat: string, name: string) =>
   `${PATH}/chats/${chat}/images/${name}`;
 

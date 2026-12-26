@@ -1,7 +1,8 @@
 import { Button } from "@lesomnus/nox";
 import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import { Glyph } from "../icons";
-import { nameOf, setState, stepElsewhere, useStudio } from "../state/store";
+import { stepElsewhere } from "../state/screens";
+import { nameOf, setState, useStudio } from "../state/store";
 
 /** Undo and redo stay in the open file. Tells what comes next, and offers to go there. */
 export function StuckNotice() {

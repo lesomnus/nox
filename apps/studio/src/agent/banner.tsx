@@ -4,25 +4,31 @@ import { Glyph } from "../icons";
 import {
   getSession,
   holderOf,
+  lockedBy as whyLocked,
   notify,
   useStudio,
   type Holder,
 } from "../state/store";
 import { toggleMarks, useMarks, useMarksShown } from "../state/marks";
 import { showAssistant } from "./state";
-import { countOf, Decide, useServer } from "./task-card";
+import { countOf, Decide, useServer, yoursOf } from "./task-card";
 
 const who = ({ label }: Holder) => label;
 
 /** Says who has the file while this page cannot edit, and how to get it back. */
 export function HolderBanner() {
   const holder = useStudio(holderOf);
+  const lockedBy = useStudio(whyLocked);
   const connected = useStudio((s) => s.edit.connected);
   const aside = useStudio((s) => s.panels.aside.open);
+  const agentTask = useStudio((s) => s.agentTask);
   // The task as the server has it, with its drafts.
   const task = useServer()?.tasks.find((t) => t.id === holder?.task?.id);
   if (!holder || !connected) return null;
-  const phase = task && taskPhase(task);
+  // The agent can go on with a draft that it finished before.
+  const works = !!task && task.id === agentTask;
+  const phase =
+    works && taskPhase(task) === "review" ? "working" : task && taskPhase(task);
   const { mine } = holder;
   const pending = task?.execution === "pending" && phase !== "asks_scope";
   const text =
@@ -35,7 +41,7 @@ export function HolderBanner() {
         : phase === "asks_scope" && mine
           ? `${who(holder)} asks for permission`
           : mine
-            ? `${who(holder)} is editing. You can look around, or stop it.`
+            ? `${who(holder)} is working. You can edit when it is done.`
             : `${who(holder)} is editing. View only.`;
   if (phase === "review" && mine && task)
     return (
@@ -43,6 +49,10 @@ export function HolderBanner() {
         className="holder-banner review-banner"
         role="group"
         aria-label="Draft on the canvas"
+        title={
+          lockedBy ??
+          "Edits by hand go into this draft. Save keeps all of it, and Discard takes all of it back."
+        }
         data-kind={holder.kind}
       >
         <Glyph name="agent" size={14} />
@@ -51,7 +61,7 @@ export function HolderBanner() {
             ? "New code waits for you"
             : task.execution === "denied"
               ? "Shown without its new code"
-              : countOf(task)}
+              : [countOf(task), yoursOf(task)].filter(Boolean).join(" · ")}
         </span>
         {pending ? (
           <Button type="button" className="primary" onClick={showAssistant}>

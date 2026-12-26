@@ -36,6 +36,19 @@ export async function stageStudio(directory) {
       filter: (from) => !LEFT_OUT.test(from.replaceAll("\\", "/")),
     });
   await rm(join(directory, "apps/studio/package/package.json"));
+  // The browser loads this instead of a module for each file of `apps/studio/src`.
+  execFileSync(
+    process.execPath,
+    [
+      join(root, "apps/studio/vite/build-part.mjs"),
+      "page",
+      join(directory, "apps/studio/page"),
+    ],
+    {
+      env: { ...process.env, NODE_ENV: "production" },
+      stdio: ["ignore", "ignore", "inherit"],
+    },
+  );
   await cp(
     join(root, "apps/studio/package/README.md"),
     join(directory, "README.md"),

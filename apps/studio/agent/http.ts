@@ -135,6 +135,10 @@ export async function handleAgent(
       if (!id) return reply(201, await runner.start(messageOf(given)));
       if (action === "messages")
         return reply(200, await runner.send(id, messageOf(given)));
+      if (action === "title") {
+        runner.rename(id, given.title);
+        return reply(200, {});
+      }
       if (action === "cancel") {
         await runner.cancel(id);
         return reply(200, {});

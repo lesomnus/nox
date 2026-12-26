@@ -106,6 +106,18 @@ export class FrameLink {
     return !!snapshot?.revision && snapshot.viewport === this.height.viewport;
   }
 
+  /** Forgets the screen, because the frame shows another one from now on. */
+  reset() {
+    clearTimeout(this.flying?.timer);
+    this.next = this.flying = undefined;
+    this.mirror = undefined;
+    this.height = newHeight;
+    this.typing = false;
+    this.stale = false;
+    this.settle();
+    this.events.resized();
+  }
+
   /**
    * Draws a position of a drag. If the frame still draws the last one, only the latest position
    * follows when it is done.

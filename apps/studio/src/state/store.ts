@@ -11,6 +11,7 @@ import {
 import { dom } from "../canvas/dom";
 import { clearPreview, draw, drawLive } from "../canvas/preview";
 import { cancelGesture, gestureActive } from "../canvas/gesture";
+import { isAmendable } from "../client/state";
 import type {
   EditResult,
   EditSession,
@@ -32,6 +33,7 @@ import {
   type Place,
 } from "./arrange";
 import { ownItem } from "./app";
+import { summarize } from "./summary";
 import { isRun, keepEdges } from "./runs";
 import { isUtility, liftUtilities, sourceName, withUtilities } from "./html";
 import {
@@ -49,6 +51,7 @@ import { load, save } from "./persist";
 import { textTaken } from "./guard";
 import {
   allow,
+  forgetConsent,
   missingConsent,
   openModel,
   potentialModel,
@@ -225,6 +228,8 @@ export type StudioState = {
    * or it is `gone` because a file was saved outside Studio.
    */
   stuck?: { op: "undo" | "redo"; entry: HistoryEntry; gone: boolean };
+  /** The draft that the agent of the open conversation works on now, also after it finished one. */
+  agentTask?: string;
   /** Where the app wanted to go. The canvas stays. */
   away?: { url: string; newTab: boolean };
 };
@@ -404,6 +409,8 @@ export type Holder = {
   task?: Task;
   /** This page handed the file over, so it may take it back. */
   mine: boolean;
+  /** The agent is done, and this page can go on with its draft by hand. */
+  open?: boolean;
 };
 const holders = new WeakMap<EditState, Holder | null>();
 function findHolder({ lease, pendingTask: task }: EditState): Holder | null {
@@ -414,6 +421,7 @@ function findHolder({ lease, pendingTask: task }: EditState): Holder | null {
       label: speakerOf(task.by.label),
       task,
       mine: task.approver === client.session,
+      open: isAmendable(task, client.session),
     };
   if (!lease || lease.mine) return null;
   const owner = client.state?.sessions[lease.owner];
@@ -429,16 +437,34 @@ export function holderOf({ edit }: StudioState): Holder | undefined {
   return holder ?? undefined;
 }
 /** Whether this page may not change the open file now. */
-export const isLocked = (s: StudioState) => !!holderOf(s);
+export function isLocked(s: StudioState) {
+  const holder = holderOf(s);
+  return !!holder && !isReviewing(s);
+}
+/** Whether edits go into the finished draft of an agent instead of the file. */
+export function isReviewing(s: StudioState) {
+  const { open, task } = holderOf(s) ?? {};
+  return !!open && task!.id !== s.agentTask;
+}
+/** Who keeps this page from editing, and why. */
+export function lockedBy(s: StudioState): string | undefined {
+  const holder = holderOf(s);
+  if (!holder || isReviewing(s)) return;
+  const { label, task, mine } = holder;
+  if (task?.state === "submitted" && task.id !== s.agentTask)
+    return !mine
+      ? `A draft of ${label} waits for the window that asked for it.`
+      : task.execution === "denied"
+        ? `The canvas does not show the draft of ${label}, because you did not run its code. Run it or discard the draft to edit.`
+        : `${label} wrote new code. Decide whether to run it, then you can edit.`;
+  return mine
+    ? `${label} is working on this file. You can edit when it is done, or stop it.`
+    : `${label} is editing this file. You can edit when that is done.`;
+}
 /** Tells why nothing happened, instead of trying an edit that has to fail. */
 function denied() {
-  const holder = holderOf(state);
-  if (!holder) return false;
-  const who = holder.label;
-  const text =
-    holder.task?.state === "submitted" && holder.mine
-      ? `Save or discard the changes of ${who} first.`
-      : `${who} is editing this file. ${holder.mine ? "Stop it to take over." : "You can edit when it is done."}`;
+  const text = lockedBy(state);
+  if (!text) return false;
   setState({ notice: { tone: "info", text, held: true } });
   return true;
 }
@@ -453,14 +479,12 @@ export async function whenFree(
   act: () => Promise<boolean>,
   wanted: () => boolean = () => true,
 ): Promise<boolean> {
+  const screen = session;
+  const { file } = state.model;
   for (;;) {
-    const holder = holderOf(state);
-    if (holder) {
-      const until =
-        holder.task?.state === "submitted" && holder.mine
-          ? "you save or discard its changes"
-          : "it is done";
-      const text = `${holder.label} is editing this file. What you typed is saved when ${until}.`;
+    const reason = lockedBy(state);
+    if (reason) {
+      const text = `${reason} What you typed is saved then.`;
       // The quick edit of another window is not worth a word.
       const tell = setTimeout(
         () => setState({ notice: { tone: "info", text, held: true } }),
@@ -468,17 +492,25 @@ export async function whenFree(
       );
       await new Promise<void>((resolve) => {
         const stop = subscribe(() => {
-          if (holderOf(state)) return;
+          if (isLocked(state) && session === screen) return;
           stop();
           resolve();
         });
       });
       clearTimeout(tell);
       // The canvas can still show a draft, whose layers may not be those of the file.
-      const saved = () => state.model.revision === state.edit.savedRevision;
-      for (let i = 0; i < 100 && !saved() && !isLocked(state); i++)
+      const shown = () =>
+        isReviewing(state) || state.model.revision === state.edit.savedRevision;
+      for (let i = 0; i < 100 && !shown() && !isLocked(state); i++)
         await new Promise((resolve) => setTimeout(resolve, 20));
       if (!wanted()) return false;
+      if (session !== screen) {
+        notify(
+          `Another screen was opened before ${nameOf(file)} was free. What you typed there is not saved.`,
+          "error",
+        );
+        return false;
+      }
     }
     if (await act()) return true;
     // Somebody took the file at the same moment, or else the edit itself was refused.
@@ -580,11 +612,18 @@ function forgetRefusal({ conflict, error, savedRevision, busy }: EditState) {
   else refused.revision = savedRevision;
 }
 
-/** Follow the edit server. Call it before the first `showScreen`. */
+let disconnect = () => {};
+/**
+ * Follow the edits of one file. Call it before the first `showScreen`, and before `replaceScreen`
+ * with the session of the next screen.
+ */
 export function connect(edit: EditSession) {
+  disconnect();
   session = edit;
+  edit.describe = (commands, layers = []) =>
+    summarize(commands, layers, labelOfItem);
   const { client } = edit;
-  edit.subscribe(() => {
+  const unsubscribe = edit.subscribe(() => {
     if (!state) return;
     const { conflict, error } = edit.getState();
     // The person holds the pointer, so tell them why the drag stops, not that a save failed.
@@ -610,11 +649,11 @@ export function connect(edit: EditSession) {
       staged: staging(next, state.model),
       ...settled(next),
     });
-    if (state.notice?.held && !holderOf(state)) setState({ notice: undefined });
+    if (state.notice?.held && !isLocked(state)) setState({ notice: undefined });
     forgetRefusal(next);
   });
   let epoch = client.state?.epoch;
-  client.listen((message) => {
+  const forget = client.listen((message) => {
     if (!state) return;
     if (client.state && client.state.epoch !== epoch) {
       if (epoch)
@@ -648,6 +687,10 @@ export function connect(edit: EditSession) {
       },
     });
   });
+  disconnect = () => {
+    unsubscribe();
+    forget();
+  };
 }
 
 /** What the selected layers are called in the version on the canvas. */
@@ -695,52 +738,90 @@ function settled({ busy }: EditState) {
   if (!busy) anchor = { ids: state.selection, revision };
 }
 
+/** What belongs to one screen, as somebody left it the last time. */
+function stateOf(model: Model, source: string) {
+  const saved = load<SavedScreen>("screen:" + model.file);
+  const selected = model.layers.find(
+    (l) => l.id === saved.selected && l.name === saved.name,
+  );
+  const { x, y, zoom } = saved.view ?? {};
+  const restored = [x, y, zoom].every(Number.isFinite) && !!zoom;
+  anchor = { ids: selected ? [selected.id] : [], revision: model.revision };
+  const frameWidth = number(saved.frameWidth, 480);
+  const frame = Math.max(0, number(saved.frame, 0));
+  const frames = (saved.frames ?? []).filter(Number.isFinite);
+  const several = frames[frame] === frameWidth;
+  return {
+    model,
+    source,
+    edit: session.getState(),
+    ...selecting(anchor.ids),
+    instance: 0,
+    hovered: "",
+    shownState: saved.shownState,
+    frameStates:
+      several && saved.frameStates?.length === frames.length
+        ? saved.frameStates
+        : undefined,
+    passing: false,
+    view: restored ? saved.view! : { x: 0, y: 0, zoom: 1 },
+    viewReady: restored,
+    frameWidth,
+    frames: several ? frames : [frameWidth],
+    frame: several ? frame : 0,
+    opened: { ids: [], lent: [], revision: model.revision },
+  } satisfies Partial<StudioState>;
+}
+/**
+ * Goes on with another screen. The window stays as it is, and everything about the screen before
+ * goes away. Call it after `connect`, which has to have the session of the new one.
+ */
+export function replaceScreen({ model: shown, source }: ScreenVersion) {
+  answer?.(false);
+  answer = undefined;
+  forgetConsent();
+  plain = shown;
+  doomed = [];
+  refused = undefined;
+  picks++;
+  state = {
+    ...state,
+    ...stateOf(shown, source),
+    pick: state.pick + 1,
+    below: undefined,
+    dialog: undefined,
+    asking: undefined,
+    insertAt: undefined,
+    renaming: undefined,
+    menu: undefined,
+    editing: undefined,
+    tool: undefined,
+    drag: undefined,
+    staged: undefined,
+    notice: undefined,
+    away: undefined,
+  };
+  for (const notify of listeners) notify();
+}
+
 /** Show a version of the screen that is about to be, or already is, on the canvas. */
 export function showScreen({ model: shown, source }: ScreenVersion) {
   plain = shown;
   const model = openModel(shown);
   const edit = session.getState();
   if (!state) {
-    const saved = load<SavedScreen>("screen:" + model.file);
-    const selected = model.layers.find(
-      (l) => l.id === saved.selected && l.name === saved.name,
-    );
-    const { x, y, zoom } = saved.view ?? {};
-    const restored = [x, y, zoom].every(Number.isFinite) && !!zoom;
-    anchor = { ids: selected ? [selected.id] : [], revision: model.revision };
-    const frameWidth = number(saved.frameWidth, 480);
-    const frame = Math.max(0, number(saved.frame, 0));
-    const frames = (saved.frames ?? []).filter(Number.isFinite);
-    const several = frames[frame] === frameWidth;
     const canvas = load<{ rulers: boolean; screenTheme: Theme }>("canvas");
     state = {
-      model,
-      source,
-      edit,
-      ...selecting(anchor.ids),
-      instance: 0,
-      hovered: "",
+      ...stateOf(model, source),
       pick: 0,
       previewStates: {},
-      shownState: saved.shownState,
-      frameStates:
-        several && saved.frameStates?.length === frames.length
-          ? saved.frameStates
-          : undefined,
       mode: "design",
-      passing: false,
-      view: restored ? saved.view! : { x: 0, y: 0, zoom: 1 },
-      viewReady: restored,
-      frameWidth,
-      frames: several ? frames : [frameWidth],
-      frame: several ? frame : 0,
       rulers: canvas.rulers ?? true,
       screenTheme: (["light", "dark"] as const).find(
         (theme) => theme === canvas.screenTheme,
       ),
       bare: false,
       panels: restorePanels(),
-      opened: { ids: [], lent: [], revision: model.revision },
       split: load<{ split: boolean }>("dock").split === true,
     };
     return;
@@ -777,7 +858,7 @@ export function showScreen({ model: shown, source }: ScreenVersion) {
  * A field saves what was typed when it loses the focus. That has to happen before the selection
  * or the mode changes, because the field goes away with them.
  */
-function settleInput() {
+export function settleInput() {
   const { activeElement: input } = document;
   if (input instanceof HTMLElement && input.dataset.idle === "false")
     input.blur();
@@ -1009,6 +1090,13 @@ export async function undo() {
   await waiting;
   await takeStep("undo");
 }
+/** Ends when every edit that was asked for is saved, or refused. */
+export async function settleEdits() {
+  settleInput();
+  await unsent();
+  await waiting;
+  await session.settled();
+}
 export const redo = () => takeStep("redo");
 type Travel = "undo" | "redo";
 /**
@@ -1016,13 +1104,20 @@ type Travel = "undo" | "redo";
  * there is only offered.
  */
 async function takeStep(op: Travel) {
+  const reviewing = isReviewing(state);
   const { canUndo, canRedo, busy } = state.edit;
-  if (!(op === "undo" ? canUndo : canRedo) && !busy) return noStep(op);
+  if (!(op === "undo" ? canUndo : canRedo) && !busy) {
+    if (denied()) return;
+    if (!reviewing) return noStep(op);
+    if (op === "undo")
+      notify("Nothing of yours to undo. Discard takes back the whole draft.");
+    return;
+  }
   if (denied()) return;
   const going = session[op]();
   if (!(await finish(alsoIn(op, going), here()))) return;
   if ((await going).entry) setState({ stuck: undefined });
-  else noStep(op);
+  else if (!reviewing) noStep(op);
 }
 /** Says why the open file stays as it is. */
 function noStep(op: Travel) {
@@ -1039,19 +1134,14 @@ function noStep(op: Travel) {
   const entry = (!over && gone) || session.stepElsewhere(op);
   if (entry) setState({ stuck: { op, entry, gone: entry === gone } });
 }
-/** Take the step that `takeStep` offered, and show its file. */
-export async function stepElsewhere() {
+/** Takes the step that `takeStep` offered, and returns the file to show. */
+export async function takeOffered() {
   const { stuck } = state;
-  if (!stuck || stuck.gone) return;
+  if (!stuck || stuck.gone || heldByDraft()) return;
   const { op, entry } = stuck;
   setState({ stuck: undefined });
   // It can be over since, or somebody else has the file. The edit server tells why then.
-  if (!(await finish(session[op](entry), here()))) return;
-  try {
-    await openScreen(entry.documents[0].path);
-  } catch (e) {
-    notify(e instanceof Error ? e.message : String(e), "error");
-  }
+  if (await finish(session[op](entry), here())) return entry.documents[0].path;
 }
 /** Tells about the files of a step that the canvas does not show. */
 function alsoIn(op: Travel, going: Promise<EditResult>) {
@@ -1075,13 +1165,19 @@ export function undoAnyway() {
   const entry = session.client.state?.history.entries.find(
     (e) => e.id === anyway?.entry,
   );
-  if (!anyway || !entry || denied()) return;
+  if (!anyway || !entry || heldByDraft() || denied()) return;
   return finish(session[anyway.op](entry, true), here());
+}
+/** Steps from before a draft can only be taken back once somebody decided about it. */
+function heldByDraft() {
+  if (!isReviewing(state)) return false;
+  notify("Save or discard the draft first.");
+  return true;
 }
 /** Undo or redo one entry of the history with everything it changed. */
 export function travel(entry: HistoryEntry) {
   const shown = entry.documents.some((d) => d.document === session.document);
-  if (shown && denied()) return;
+  if (shown && (heldByDraft() || denied())) return;
   const going = entry.undone ? session.redo(entry) : session.undo(entry);
   return finish(going, here());
 }
@@ -1672,7 +1768,7 @@ export const retagLayers = (given: readonly string[], name: string) =>
   onOutermost(given, false, (ids) =>
     run(
       ids.map((id) => ({ type: "retag", id, name })),
-      { summary: `${summaryOf("Change", ids)} to ${name}` },
+      { summary: `${summaryOf("Change", ids)} to ${labelOfItem(name)}` },
     ),
   );
 export const labelOfItem = (name: string) => {
@@ -1682,19 +1778,3 @@ export const labelOfItem = (name: string) => {
     own?.presetLabels[preset] ?? own?.label ?? paletteItem(name)?.label ?? name
   );
 };
-type Recent = { files: string[] };
-export const recentFiles = () => load<Recent>("recent").files ?? [];
-/** Open another TSX file of the workspace. The dev server reloads every Studio page then. */
-export async function openScreen(path: string) {
-  const response = await fetch("/__nox/screens", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ path }),
-  });
-  if (!response.ok) throw new Error(await response.text());
-  const { current }: { current: string } = await response.json();
-  const before = [state.model.file, ...recentFiles()];
-  const files = [...new Set([current, ...before])];
-  save("recent", { files: files.slice(0, 8) });
-  return current;
-}

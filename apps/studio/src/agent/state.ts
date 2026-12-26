@@ -10,6 +10,7 @@ import {
   openTask,
   pictureUrl,
   publishSelection,
+  renameChat,
   startChat,
   StudioError,
   type AgentStatus,
@@ -27,6 +28,8 @@ import {
   getSession,
   getState,
   setPanel,
+  setState as setStudio,
+  settleEdits,
   subscribe as onStudio,
   nameOfLayer,
 } from "../state/store";
@@ -210,12 +213,26 @@ function show(chat: Chat | undefined) {
   save("assistant", { chat: chat?.id });
   if (state.chat !== chat) {
     unfollow();
-    if (chat) unfollow = chat.subscribe(() => advance(chat));
+    unfollow = () => {};
+    if (chat)
+      unfollow = chat.subscribe(() => {
+        tellWork(chat);
+        advance(chat);
+      });
+    tellWork(chat);
     set({ queue: [], editing: undefined });
   }
   set({ chat, external: "", problem: undefined, browsing: false });
 }
 let unfollow = () => {};
+/** A draft that waits for review is locked again while the agent goes on with it. */
+function tellWork(chat: Chat | undefined) {
+  const now = chat?.getState();
+  const agentTask = now?.running
+    ? openTask(getSession().client, now)?.id
+    : undefined;
+  if (agentTask !== getState().agentTask) setStudio({ agentTask });
+}
 /** Sends what waits once the agent is done, unless the person stopped it. */
 function advance(chat: Chat) {
   const { turns, running } = chat.getState();
@@ -234,6 +251,15 @@ function advance(chat: Chat) {
     mentions: [...state.queue.flatMap((q) => q.mentions), ...state.mentions],
     pictures: [...state.queue.flatMap((q) => q.pictures), ...state.pictures],
   });
+}
+export async function retitleChat(id: string, title: string) {
+  try {
+    await renameChat(id, title);
+    set({ problem: undefined });
+  } catch (e) {
+    set({ problem: problemOf(e) });
+  }
+  await refreshChats();
 }
 export async function removeChat(id: string) {
   try {
@@ -421,6 +447,8 @@ export async function send(
       replaces,
       again,
     };
+    // The agent has to find what was changed by hand a moment ago.
+    if (open) await settleEdits();
     if (external) {
       const points = mentions.map((m) =>
         m.kind === "file" ? m.path : `${m.name} (${m.node})`,

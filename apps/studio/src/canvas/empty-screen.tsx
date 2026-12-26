@@ -1,8 +1,10 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@lesomnus/nox";
 import { Glyph } from "../icons";
+import { frameStarts } from "./dom";
 import { templates, type Template } from "../palette/templates";
 import { useProblems } from "../state/issues";
-import { isBare, ROOT } from "../state/nesting";
+import { isEmpty, ROOT } from "../state/nesting";
 import { openInsert, run, useStudio } from "../state/store";
 
 const start = ({ jsx, label }: Template) =>
@@ -12,21 +14,66 @@ const start = ({ jsx, label }: Template) =>
   );
 const [blank, ...others] = templates;
 
+/** Around the card. */
+const EDGE = 16;
+/** The label above a frame, with the space below it. */
+const LABEL = 30;
+
+/**
+ * Hangs the card over the active frame, below the names of the frames. Without enough room there
+ * it goes above them.
+ */
+function usePlace() {
+  const card = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0, room: 0, high: 0 });
+  useLayoutEffect(() => {
+    const { current } = card;
+    const area = current?.parentElement;
+    if (!current || !area) return;
+    const measure = () =>
+      setSize({
+        width: current.offsetWidth,
+        height: current.offsetHeight,
+        room: area.clientWidth,
+        high: area.clientHeight,
+      });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(current);
+    observer.observe(area);
+    return () => observer.disconnect();
+  }, []);
+  const view = useStudio((s) => s.view);
+  const width = useStudio((s) => s.frameWidth);
+  const start = useStudio((s) => frameStarts(s.frames)[s.frame] ?? 0);
+  const within = (at: number, length: number, room: number) =>
+    Math.round(Math.max(EDGE, Math.min(at, room - length - EDGE)));
+  const middle = view.x + (start + width / 2) * view.zoom;
+  const below = view.y + EDGE;
+  const above = view.y - LABEL - size.height;
+  const fits = below + size.height + EDGE <= size.high;
+  return {
+    card,
+    style: {
+      left: within(middle - size.width / 2, size.width, size.room),
+      top: within(fits || above < EDGE ? below : above, size.height, size.high),
+    },
+  };
+}
+
 /** Where to start when the screen shows nothing. Components can be dropped on it as well. */
 export function EmptyScreen() {
   const empty = useStudio(
-    (s) =>
-      (!!s.model.empty ||
-        (s.model.layers.length > 0 && isBare(s.model.layers))) &&
-      s.mode === "design" &&
-      !s.tool &&
-      !s.drag,
+    (s) => isEmpty(s.model) && s.mode === "design" && !s.tool && !s.drag,
   );
   const problems = useProblems();
-  if (!empty || problems.length) return null;
+  return empty && !problems.length ? <Card /> : null;
+}
+function Card() {
+  const { card, style } = usePlace();
   return (
     <section className="empty-screen" aria-label="Empty screen">
-      <div onPointerDown={(e) => e.stopPropagation()}>
+      <div ref={card} style={style} onPointerDown={(e) => e.stopPropagation()}>
         <strong>This screen is empty</strong>
         <p>Start with a Stack, pick a template, or drag in a component.</p>
         <Button type="button" variant="solid" onClick={() => void start(blank)}>

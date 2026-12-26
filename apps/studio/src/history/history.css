@@ -92,6 +92,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.history-place {
+  flex: 0 10 auto;
+  min-width: 40px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--ui-hover);
+  color: var(--ui-muted);
+  font-size: 11px;
+}
 .history-entry em {
   flex: 0 100 auto;
   min-width: 0;
