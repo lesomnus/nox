@@ -1325,6 +1325,8 @@ export type RunOptions = {
   summary?: string;
   /** The step in the history that this completes. */
   extend?: string;
+  /** A file that comes with it, for `runCode`. */
+  create?: { path: string; source: string };
 };
 
 /** How long the canvas may take to show what an edit selects. It never does if the app throws. */
@@ -1391,7 +1393,11 @@ async function settleEdit(
   const { notice } = state;
   if (notice?.tone === "error") setState({ notice: undefined });
   try {
-    const { revision, nodes } = await saving;
+    const { revision, nodes, kept } = await saving;
+    if (kept)
+      notify(
+        `${nameOf(kept)} stays, because it was changed or something else uses it.`,
+      );
     if (started !== picks || !follow) return true;
     const after = modelAt(revision);
     if (follow !== "new") anchor = { ids: follow, revision: before.at };
@@ -1469,15 +1475,15 @@ export function runCode(
   commands: readonly AnyCommand[],
   summary: string,
   at = state.model.revision,
-  options: Pick<RunOptions, "follow" | "extend"> = {},
+  options: Pick<RunOptions, "follow" | "extend" | "create"> = {},
 ): Promise<boolean> {
   const later = onceFree([], () => runCode(commands, summary, at, options));
   if (later) return later;
-  const { follow, extend } = options;
+  const { follow, extend, create } = options;
   const { layers } = session.modelOf(at) ?? state.model;
   if (denied()) return Promise.resolve(false);
   return finish(
-    session.applyCode(commands, { at, summary, extend }),
+    session.applyCode(commands, { at, summary, extend, create }),
     { layers, at },
     follow,
   );

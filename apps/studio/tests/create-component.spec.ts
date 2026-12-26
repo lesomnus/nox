@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { expect, test, type Studio } from "./studio";
 
 const source = `import { useState } from "react";
@@ -92,11 +92,41 @@ export function OrderCount({ title, count }: { title: string; count: number }) {
       page.getByRole("navigation", { name: "Open component" }),
     ).toContainText("OrderCountUsed in 1 place");
     await page.getByRole("button", { name: "Close component" }).click();
+    await expect(studio.layers()).toHaveCount(3);
+    await expect(
+      page.locator('[role="treeitem"][aria-selected="true"]'),
+    ).toContainText("OrderCount");
     await studio.loaded();
-    // One step takes it back. The new file stays.
+    // One step takes both back, and brings both again.
+    const part = readFileSync(file, "utf8");
     await page.keyboard.press("Control+z");
     await studio.saved(source);
+    expect(existsSync(file)).toBe(false);
+    await expect(studio.screen().getByText("Orders")).toBeVisible();
+    await page.keyboard.press("Control+Shift+z");
+    await studio.saved(saved);
+    expect(readFileSync(file, "utf8")).toBe(part);
+    await expect(studio.screen().getByText("Orders")).toBeVisible();
+    // Whatever was written since is not thrown away.
+    writeFileSync(file, `${part}// Mine\n`);
+    await page.keyboard.press("Control+z");
+    await studio.saved(source);
+    await expect(page.getByText("order-count.tsx stays")).toBeVisible();
     expect(existsSync(file)).toBe(true);
+
+    await studio.selectLayer(1);
+    await page.locator(".viewport").focus();
+    await page.keyboard.press("Control+/");
+    await page
+      .getByRole("combobox", { name: "Find an action" })
+      .fill("create component");
+    await page.keyboard.press("Enter");
+    await dialog(page).getByLabel("Name").fill("OrderCount");
+    await submit(page);
+    await expect(dialog(page).getByRole("alert")).toContainText(
+      "order-count.tsx exists already",
+    );
+    expect(studio.read()).toBe(source);
   } finally {
     rmSync(file, { force: true });
   }

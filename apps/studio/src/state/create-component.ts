@@ -1,8 +1,16 @@
 import { fileNameFor } from "../palette/templates";
 import { runOf } from "./arrange";
 import { scopeOf } from "./shared";
-import { StudioError } from "../client/protocol";
-import { getSession, getState, layerById, run, settleEdits } from "./store";
+import type { NodeCommand } from "../client/protocol";
+import {
+  getSession,
+  getState,
+  isReviewing,
+  layerById,
+  run,
+  runCode,
+  settleEdits,
+} from "./store";
 
 /** Where a component goes that is made of layers. */
 export type Home = "file" | "here";
@@ -25,42 +33,44 @@ export async function createComponent(
   const { revision: at, layers, file } = state.model;
   const [id, to] = runOf(layers, state.selection) ?? [];
   if (id === undefined) return "Select layers next to each other first.";
-  const command = {
-    type: "extract" as const,
+  const scope = scopeOf(layerById(state, id));
+  const command: NodeCommand = {
+    type: "extract",
     id,
     name,
     ...(to !== id && { to }),
+    ...(scope && { scope }),
   };
-  const save = async (module?: string) => {
-    const saved = await run(
-      { ...command, ...(module && { module }) },
-      { at, follow: "new", summary: `Create component ${name}` },
-    );
-    if (saved) return;
-    const { error } = getSession().getState();
-    getSession().dismiss();
-    return error?.message ?? "The screen was changed meanwhile. Try again.";
-  };
-  if (home === "here") return save();
-  const { client, document } = getSession();
+  const summary = `Create component ${name}`;
   const own = fileFor(name, file);
-  try {
-    const scope = scopeOf(layerById(state, id));
-    const { source } = await client.call("document.extract", {
-      document,
-      revision: at,
-      ...{ id, to, name },
-      ...(scope && { scope }),
-    });
-    // The screen never names a file that is not there.
-    await client.call("document.create", {
-      path: folderOf(file) + own,
-      source,
-    });
-  } catch (e) {
-    return e instanceof StudioError || e instanceof Error
-      ? e.message
-      : String(e);
+  let done: boolean;
+  if (home === "here")
+    done = await run(command, { at, follow: "new", summary });
+  else {
+    // A draft is about files that are there.
+    if (isReviewing(state))
+      return "Save or discard the draft first, or put the component in this file.";
+    const path = folderOf(file) + own;
+    try {
+      const { client, document } = getSession();
+      const { source } = await client.call("document.extract", {
+        document,
+        revision: at,
+        ...{ id, to, name, scope },
+      });
+      const module = `./${own.replace(/\.tsx$/, "")}`;
+      done = await runCode([{ ...command, module }], summary, at, {
+        follow: "new",
+        create: { path, source },
+      });
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
   }
-  return save(`./${own.replace(/\.tsx$/, "")}`);
+  if (done) return;
+  const { error } = getSession().getState();
+  getSession().dismiss();
+  if (error?.code === "already_exists")
+    return `${own} exists already and is another one. Choose another name.`;
+  return error?.message ?? "The screen was changed meanwhile. Try again.";
 }

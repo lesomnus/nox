@@ -296,6 +296,28 @@ impl Workspace {
     /// The TSX files to choose from, and whether there are more. Hidden and ignored files,
     /// dependencies, build output, links and Studio's own sources are left out.
     pub fn list(&self) -> (Vec<Candidate>, bool) {
+        let mut found = self.walk().filter_map(|entry| {
+            let path = entry.path();
+            let tsx = path.extension().is_some_and(|e| e == "tsx");
+            // A link is another name of a file that is listed itself, or leads outside.
+            let file = entry.file_type().is_some_and(|t| t.is_file());
+            let relative = relative(path.strip_prefix(&self.root).ok()?)?;
+            (tsx && file).then(|| {
+                let Look { screen, problem } = self.look(path, &relative);
+                Candidate {
+                    path: relative,
+                    screen,
+                    problem,
+                }
+            })
+        });
+        let files: Vec<_> = found.by_ref().take(LIST_LIMIT).collect();
+        let truncated = found.next().is_some();
+        (files, truncated)
+    }
+
+    /// Everything in the project that is not hidden, ignored, built or of somebody else.
+    fn walk(&self) -> impl Iterator<Item = ignore::DirEntry> + use<> {
         let root = self.root.clone();
         let own = self.own.clone();
         let walk = WalkBuilder::new(&self.root)
@@ -319,24 +341,29 @@ impl Workspace {
                             .is_some_and(|path| own.contains(&path)))
             })
             .build();
-        let mut found = walk.flatten().filter_map(|entry| {
-            let path = entry.path();
-            let tsx = path.extension().is_some_and(|e| e == "tsx");
-            // A link is another name of a file that is listed itself, or leads outside.
-            let file = entry.file_type().is_some_and(|t| t.is_file());
-            let relative = relative(path.strip_prefix(&self.root).ok()?)?;
-            (tsx && file).then(|| {
-                let Look { screen, problem } = self.look(path, &relative);
-                Candidate {
-                    path: relative,
-                    screen,
-                    problem,
-                }
-            })
-        });
-        let files: Vec<_> = found.by_ref().take(LIST_LIMIT).collect();
-        let truncated = found.next().is_some();
-        (files, truncated)
+        walk.flatten()
+    }
+
+    /// Whether the code of the project seems to import a file. Text that only looks like it counts.
+    pub fn is_imported(&self, path: &Path) -> bool {
+        let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+            return true;
+        };
+        let name = format!("/{stem}");
+        self.walk().any(|entry| {
+            let other = entry.path();
+            let code = other
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| ["ts", "tsx", "js", "jsx", "mts", "mjs", "mdx"].contains(&e));
+            code && other != path
+                && std::fs::read_to_string(other).is_ok_and(|text| {
+                    text.match_indices(&name).any(|(at, _)| {
+                        let rest = &text[at + name.len()..];
+                        rest.starts_with(['"', '\'', '`', '.', '?'])
+                    })
+                })
+        })
     }
 
     /// Whether a file can be shown as a screen, as far as that can be told without running it.

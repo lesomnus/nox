@@ -15,7 +15,7 @@ use crate::engine_api::{ChangeSummary, guarded};
 use crate::error::{Code, Failure, Outcome};
 use crate::kept::{Loaded, State};
 use crate::merge::{hunks, merge, parts};
-use crate::protocol::{HistoryRead, HistoryStep, SessionKind};
+use crate::protocol::{HistoryRead, HistoryStep, NewFile, SessionKind};
 use crate::sessions::hashed;
 use crate::studio::{Actor, Core};
 use crate::workspace::revision;
@@ -43,6 +43,9 @@ pub struct Entry {
     at: u64,
     commands: Vec<Value>,
     files: Vec<FileChange>,
+    /// The file that came with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) created: Option<NewFile>,
     /// Set while the entry is undone. Later undos have higher numbers.
     pub(crate) undone: Option<u64>,
     /// Another number whenever the entry got other content, for `kept.rs`.
@@ -71,6 +74,7 @@ impl Entry {
             at,
             commands,
             files,
+            created: None,
             undone: None,
             version: 0,
         }
@@ -92,6 +96,7 @@ impl Entry {
         self.files
             .iter()
             .map(|f| f.before.len() + f.after.len())
+            .chain(self.created.iter().map(|f| f.source.len()))
             .sum()
     }
 
@@ -292,6 +297,7 @@ impl Core {
             // It becomes the latest one, with its own name.
             entry.id = first.id;
             entry.summary = first.summary;
+            entry.created = entry.created.or(first.created);
             entry.commands.splice(0..0, first.commands);
             for (file, old) in entry.files.iter_mut().zip(first.files) {
                 file.before = old.before;
@@ -306,6 +312,18 @@ impl Core {
         self.history.record(entry, entries, bytes);
         self.announce_history();
         self.history.entries.back().map(Entry::name)
+    }
+
+    /// Has the entry take a new file with it. Called before anybody else can take a step.
+    pub(crate) fn with_file(&mut self, name: &str, file: NewFile) {
+        self.history.versions += 1;
+        let version = self.history.versions;
+        let mut entries = self.history.entries.iter_mut();
+        if let Some(entry) = entries.find(|e| e.name() == name) {
+            entry.created = Some(file);
+            entry.version = version;
+            self.keep_history();
+        }
     }
 
     pub(crate) fn forget_history(&mut self, document: &str) {
@@ -505,10 +523,24 @@ impl Core {
                 .with(json!({ "entry": name, "others": others, "force": fits, "op": kind })));
         }
         let id = entry.id;
-        self.write(
-            changes,
-            json!({ "kind": kind, "session": actor.id, "entry": name }),
-        )?;
+        let created = entry.created.clone();
+        let back = match &created {
+            Some(file) if direction == Direction::Redo => self.add_file(file, true)?,
+            _ => false,
+        };
+        let origin = json!({ "kind": kind, "session": actor.id, "entry": name });
+        if let Err(failure) = self.write(changes, origin) {
+            if let (Some(file), true) = (&created, back) {
+                self.take_file(file);
+            }
+            return Err(failure);
+        }
+        let kept = match &created {
+            Some(file) if direction == Direction::Undo => {
+                (!self.take_file(file)).then(|| file.path.clone())
+            }
+            _ => None,
+        };
         self.history.mark(id, direction);
         self.announce_history();
         let entry = self.history.get(&name).ok_or_else(gone)?;
@@ -517,7 +549,7 @@ impl Core {
             let revision = &self.document(document)?.revision;
             revisions.push(json!({ "document": document, "revision": revision }));
         }
-        Ok(json!({ "entry": entry.view(), "documents": revisions }))
+        Ok(json!({ "entry": entry.view(), "documents": revisions, "kept": kept }))
     }
 }
 

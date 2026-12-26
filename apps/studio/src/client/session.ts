@@ -38,6 +38,8 @@ export type EditResult = {
   nodes: NodeRemap[];
   /** The step that was undone or redone. Its files need not include the open one. */
   entry?: HistoryEntry;
+  /** The file that came with that step and could not be taken away with it. */
+  kept?: string;
 };
 export type EditOptions = {
   /** The revision the node IDs come from. Default: `state.revision`. */
@@ -46,6 +48,8 @@ export type EditOptions = {
   summary?: string;
   /** The step in the history that this edit completes. One undo then takes both back. */
   extend?: string;
+  /** A file that the edit needs. Undo takes it away again. Only for `applyCode`, outside of drafts. */
+  create?: { path: string; source: string };
   /** Ends once nobody else has the file. The edit then waits for that instead of failing. */
   free?: () => Promise<void>;
 };
@@ -504,7 +508,7 @@ export class EditSession {
    */
   async applyCode(
     commands: readonly AnyCommand[],
-    { at = this.state.revision, summary, extend, free }: EditOptions,
+    { at = this.state.revision, summary, extend, create, free }: EditOptions,
   ) {
     this.conflict = this.error = null;
     const pending: Pending = { base: at, commands: [] };
@@ -512,6 +516,7 @@ export class EditSession {
       const done = await this.runWhole(commands, pending, {
         summary,
         extend,
+        create,
         free,
       });
       if (!done) throw interrupted();
@@ -1202,8 +1207,9 @@ export class EditSession {
         this.modelOf(pending.base)?.layers,
       ),
       extend,
+      create,
       free,
-    }: Pick<EditOptions, "summary" | "extend" | "free">,
+    }: Pick<EditOptions, "summary" | "extend" | "create" | "free">,
   ): Promise<EditResult | undefined> {
     const { client, document } = this;
     const patience = Date.now() + HELD_MS;
@@ -1248,6 +1254,7 @@ export class EditSession {
                 summary,
                 edits,
                 ...(extend && { extend }),
+                ...(create && { create }),
               }),
         );
         this.meant(done.files[0].revision);
@@ -1341,7 +1348,12 @@ export class EditSession {
       if (before) this.leave(before);
       this.left.delete(revision);
       this.sync();
-      return { revision, nodes: [], entry };
+      return {
+        revision,
+        nodes: [],
+        entry,
+        ...(done.kept && { kept: done.kept }),
+      };
     });
   }
 
