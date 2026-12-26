@@ -148,3 +148,12 @@ export function changeContent(
     text: rewriteText(source, text, value, style, alone ? element : undefined),
   };
 }
+
+/** The text that is all an element has, as it is in the source, and what stands for it. */
+export function soleText(node: Element): Range | undefined {
+  if (!ts.isJsxElement(node)) return;
+  const [piece, ...others] = pieces(node);
+  if (!piece || others.length) return;
+  if (piece.kind === "string" || piece.kind === "text")
+    return { start: piece.node.getFullStart(), end: piece.node.end };
+}

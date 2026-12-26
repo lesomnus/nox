@@ -46,6 +46,8 @@ enum Relocation {
         start: usize,
         inner: Vec<Change>,
         around: Vec<Change>,
+        /// Whether the code around it is new, and not only in another place.
+        written: bool,
     },
 }
 
@@ -120,6 +122,7 @@ impl Edited {
                 start,
                 inner,
                 around,
+                written: false,
             },
         }
     }
@@ -158,11 +161,43 @@ impl Edited {
                 start,
                 inner,
                 around,
+                written: false,
             },
         }
     }
 
-    /// Where the element that `extract` moved is now.
+    /// Moves what is in `range` to a place that the change with this index already has it at, with
+    /// `offset` bytes of new code in front of it. The changes are in order, and those in `inner` are
+    /// about what moves.
+    pub fn carry(
+        source: &str,
+        range: Range,
+        offset: usize,
+        inner: Vec<Change>,
+        around: Vec<Change>,
+        holder: usize,
+    ) -> Self {
+        let before = around[..holder].iter();
+        let to = around[holder].range.start + offset;
+        let start = before.fold(to, |at, c| at + c.text.len() - c.range.len());
+        Self {
+            source: apply(source, &around),
+            renamed: None,
+            touched: Vec::new(),
+            fresh: None,
+            added: Vec::new(),
+            laid: None,
+            relocation: Relocation::Element {
+                range,
+                start,
+                inner,
+                around,
+                written: true,
+            },
+        }
+    }
+
+    /// Where the element that `extract` or `carry` moved is now.
     pub fn target(&self) -> Option<usize> {
         match &self.relocation {
             Relocation::Element { start, .. } => Some(*start),
@@ -208,7 +243,13 @@ impl Edited {
 
     /// Where the new source has text that an edit wrote, or no longer has some.
     pub fn written(&self) -> Vec<Range> {
-        let Relocation::Changes(changes) = &self.relocation else {
+        let (Relocation::Changes(changes)
+        | Relocation::Element {
+            around: changes,
+            written: true,
+            ..
+        }) = &self.relocation
+        else {
             return Vec::new();
         };
         let (mut added, mut removed) = (0, 0);

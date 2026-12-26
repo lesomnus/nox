@@ -659,7 +659,7 @@ pub fn read_import(import: &ImportDeclaration) -> Option<Import> {
 
 /// Collects the names an import could collide with. Property names and exported names are not bindings.
 #[derive(Default)]
-struct Names(HashSet<String>);
+pub struct Names(pub HashSet<String>);
 
 impl<'a> Visit<'a> for Names {
     fn visit_identifier_reference(&mut self, it: &IdentifierReference<'a>) {

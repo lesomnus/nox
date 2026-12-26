@@ -312,6 +312,18 @@ export type NodeCommand =
       scope?: LayerScope;
     }
   /**
+   * Makes a value of an element a property of the component around it, called `as`, which is the
+   * same as long as nobody passes another one. With `children` as both names it is what is inside
+   * of the element.
+   */
+  | {
+      type: "expose";
+      id: string;
+      name: string;
+      as: string;
+      scope?: LayerScope;
+    }
+  /**
    * Insert elements written as JSX. They can only be catalog components, under their own names,
    * with literal properties.
    */

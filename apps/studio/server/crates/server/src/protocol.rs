@@ -371,6 +371,7 @@ pub enum Operation {
     Duplicate,
     Remove,
     Extract,
+    Expose,
 }
 
 /// Kinds of code a task may write.
@@ -483,6 +484,7 @@ impl Operation {
             Action::Duplicate { .. } => Self::Duplicate,
             Action::Remove { .. } => Self::Remove,
             Action::Extract { .. } => Self::Extract,
+            Action::Expose { .. } => Self::Expose,
             Action::Batch { .. } | Action::Undo | Action::Redo => return None,
         })
     }

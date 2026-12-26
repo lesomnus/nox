@@ -164,6 +164,14 @@ impl<'d> Content<'d> {
         (fields, label)
     }
 
+    /// The text that is all an element has, as it is in the source, and what stands for it.
+    pub fn sole(&self) -> Option<Range> {
+        match self.pieces.as_slice() {
+            [piece] if piece.value().is_some() => Some(piece.range),
+            _ => None,
+        }
+    }
+
     /// Replaces the text of a content field that is not locked.
     pub fn change(&self, name: &str, value: &str, style: &Style) -> Result<Change, EditError> {
         let inner = self.inner.ok_or(EditError::LockedProperty)?;

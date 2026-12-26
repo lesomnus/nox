@@ -445,6 +445,17 @@ pub enum Action {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scope: Option<LayerScope>,
     },
+    /// Makes a value of an element a property of the component around it, called `prop`, which is the
+    /// same as long as nobody passes another one. With `children` as both names it is what is inside
+    /// of the element.
+    Expose {
+        id: String,
+        name: String,
+        #[serde(rename = "as")]
+        prop: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scope: Option<LayerScope>,
+    },
     /// Removes a container and keeps what is inside.
     Unwrap {
         id: String,
