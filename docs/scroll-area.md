@@ -20,8 +20,10 @@ import "@lesomnus/nox/styles.css";
 its visual handle's center. Positive values move the handles inside the
 container; negative values move them outside. Zero centers each handle on its
 corresponding edge. Fractional values
-are supported. Omitting the prop retains the existing internal placement and
-content clearance.
+are supported. By default the vertical handle is centered 8px outside the
+viewport and takes no space from the content. The horizontal handle stays
+inside the bottom edge. Leave room for the vertical rail outside its parent
+or use a positive offset inside a clipping container.
 
 `scrollbarSide="left"` moves the vertical rail and its content clearance to the
 left edge. The default is `"right"`. Offset signs have the same meaning on either

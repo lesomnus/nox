@@ -52,3 +52,47 @@ and EditableValue retain their existing compact layout.
 
 See `Components/Form/Default` for the fields and `Components/Form/InCard`
 for a dialog-style form with a pair of value menus and full-width text fields.
+
+## Spacing before actions
+
+Keep Cancel and Save together in a final row. Leave more space above that row
+than between fields. For example, with 12px between fields, use
+`var(--ui-form-actions-gap)` (24px by default) between the last field and the
+action row. Keep the gap between the buttons small.
+
+```tsx
+<div className="settings">
+  <Form id="settings" onSubmit={save}>
+    <FormField label="Name" htmlFor="name">
+      <input id="name" name="name" />
+    </FormField>
+  </Form>
+  <div className="actions">
+    <Button type="reset" form="settings">
+      Cancel
+    </Button>
+    <Button type="submit" form="settings">
+      Save
+    </Button>
+  </div>
+</div>
+```
+
+```css
+.settings {
+  display: grid;
+  row-gap: var(--ui-form-actions-gap);
+}
+.settings > form {
+  margin-block: 0;
+  row-gap: calc(3 * var(--ui-space));
+}
+.settings > .actions {
+  display: flex;
+  justify-content: end;
+  gap: var(--ui-space);
+}
+```
+
+Count any existing section gap and form margins toward the total. Keep dialog
+actions in the dialog footer.

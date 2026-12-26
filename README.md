@@ -205,6 +205,10 @@ from a fixed center outside its left edge. The bordered variant uses the shared
 narrow control inset. Value, timing and animation state belong to the host.
 See [progress indicators](docs/progress.md) and **Components/Progress**.
 
+`PageTransition` fades and shifts a page region while its toolbar stays in place.
+Use React state or provide transition types to your router. See
+[page transitions](docs/page-transition.md) and **Components/PageTransition**.
+
 `SlidingPages` and `SlidingPage` keep a multi-step form inside one clipped
 viewport. Control the active value, preserve page drafts and choose fixed size,
 animated height or animated width and height. They support directional slides,
@@ -270,7 +274,7 @@ The component has no application dependencies or idle animation loop. See
 [SVG effects on HTML](https://developer.mozilla.org/en-US/docs/Web/SVG/Guides/Applying_SVG_effects_to_HTML_content)
 describes the underlying mask mechanism.
 
-The public core entry exports Button/ButtonAnchor/ButtonContent, BorderTrailButton, BadgedIcon, ConfirmButton, ActionMenu, ValueMenu, SegmentedControl, Switch, Dialog/DialogHeader/DialogTitle/DialogDescription/DialogBody/DialogFooter, EditableValue, FloatingCard, SettingField, SettingSlider, ElapsedTime, CompactNumber, DurationDisplay, DialogReveal, SplitLayout, ResizeHandle, ScrollArea and UIProvider. Button's `toolbar` variant provides the compact rectangular shape. [ButtonAnchor](docs/button-anchor.md) and PanelItemAnchor share its native-link press feedback. Button defaults to `effect="sparkle"`; use `effect="none"` to opt out or `effectOptions` to customize ink color/timing. Callbacks and selected values belong to the consuming application; Application adapters handle persistence and session operations separately.
+The public core entry exports Button/ButtonAnchor/ButtonContent, BorderTrailButton, Avatar, BadgedIcon, ConfirmButton, ActionMenu, ValueMenu, SegmentedControl, Switch, Dialog/DialogHeader/DialogTitle/DialogDescription/DialogBody/DialogFooter, EditableValue, FloatingCard, SettingField, SettingSlider, ElapsedTime, CompactNumber, DurationDisplay, DialogReveal, SplitLayout, ResizeHandle, ScrollArea and UIProvider. Button's `toolbar` variant provides the compact rectangular shape. [ButtonAnchor](docs/button-anchor.md) and PanelItemAnchor share its native-link press feedback. Button defaults to `effect="sparkle"`; use `effect="none"` to opt out or `effectOptions` to customize ink color/timing. Callbacks and selected values belong to the consuming application; Application adapters handle persistence and session operations separately.
 
 [BorderTrailButton](docs/border-trail-button.md) moves configurable colored segments
 along the button outline. Use a count and palette or individual lengths, offsets
@@ -369,7 +373,8 @@ the containing surface and its fades; rail geometry, handle appearance and
 fade limits use the other `--ui-scroll-area-*` CSS tokens. Defaults live in
 `src/theme/tokens.css`. Use signed `scrollbarOffset` values to move handle centers relative to the
 container edge: positive goes inside, negative outside, and zero sits on the edge.
-Omitting it preserves existing placement. Leave room in the parent for outside
+The default vertical handle sits 8px outside without reducing content width.
+The horizontal handle stays inside the bottom edge. Leave room in the parent for outside
 handles and avoid clipping ancestors. See [ScrollArea](docs/scroll-area.md)
 and **Layout/ScrollArea** for placement, short/long overflow, growing content
 and no-overflow examples. Content fetching and
