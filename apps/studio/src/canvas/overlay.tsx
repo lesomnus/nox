@@ -54,6 +54,7 @@ import {
 import {
   editable,
   fieldOf,
+  gapOf,
   HOLD_MS,
   slotAt,
   startResize,
@@ -296,7 +297,7 @@ function Regions({
               data-near={near(padding.length + index)}
               data-axis={axis}
               data-active={part === "gap"}
-              data-locked={!editable(layer, "gap")}
+              data-locked={!editable(layer, gapOf(layer, axis))}
               aria-label={`Gap ${index + 1}`}
               onPointerDown={press({ gap: axis })}
             />

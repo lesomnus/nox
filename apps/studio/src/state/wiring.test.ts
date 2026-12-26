@@ -5,6 +5,8 @@ import { readModel } from "./html";
 import { lintSource } from "./lint";
 import {
   addState,
+  clickName,
+  clicksOf,
   freeName,
   hrefProblem,
   idleHandlers,
@@ -123,6 +125,43 @@ describe("connecting controls", () => {
     ]);
   });
 
+  it("knows which elements have a click", () => {
+    const { named, layers, source } = read(sources.elements);
+    const [button, link] = [named("button"), named("a")];
+    expect(clicksOf(button)).toEqual(["onClick"]);
+    expect(clicksOf(link)).toEqual(["onClick"]);
+    expect(clicksOf(named("main"))).toEqual([]);
+    expect(clicksOf(named("Card"))).toEqual([]);
+    const card = {
+      ...named("Card"),
+      project: "/card#Card",
+      fields: [
+        { name: "onClick", kind: "function" },
+        { name: "onRetryPress", kind: "function" },
+        { name: "onButtonClick", kind: "function", returns: true },
+        { name: "onChange", kind: "function" },
+        { name: "onClicked", kind: "function" },
+        { name: "onPress", kind: "text" },
+      ] as never,
+    };
+    expect(clicksOf(card)).toEqual(["onClick", "onRetryPress"]);
+    expect(clickName("onRetryPress")).toBe("on retry press");
+    const open = [{ name: "open", setter: "setOpen" }];
+    expect(interactionOf(link, layers, open)).toEqual({
+      kind: "toggle",
+      state: "open",
+    });
+    expect(interactionOf(card, layers, open, "onRetryPress")).toEqual({
+      kind: "none",
+    });
+    const [toggle] = targetsOf(card, layers, open, source, "onRetryPress");
+    expect(toggle.wiring).toMatchObject({
+      summary: "Toggle open on retry press",
+      lines: ["<Card onRetryPress={() => setOpen((value) => !value)}>"],
+      commands: [{ type: "connect_event", event: "onRetryPress" }],
+    });
+  });
+
   it("reads a call that is too long for one line", () => {
     const { layers, named } = controls;
     const button = named("Button");
@@ -146,10 +185,8 @@ describe("connecting controls", () => {
         kind: "navigate",
         href: `/?a="1"'\\`,
       });
-      expect(call("setOn", "(value) => !value")).toEqual({
-        kind: "toggle",
-        state: "on",
-      });
+      for (const flip of ["(value) => !value", "value => !value"])
+        expect(call("setOn", flip)).toEqual({ kind: "toggle", state: "on" });
     }
     expect(doing(`() => window.location.assign("/" + "a")`).kind).toBe(
       "custom",

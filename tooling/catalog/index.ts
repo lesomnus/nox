@@ -129,7 +129,8 @@ export type {
 } from "./model";
 export { expand, fillSlots } from "./expand";
 
-export const { nestingProblem, lintScreen } = rules(components);
+export const { nestingProblem, htmlProblem, insideProblem, lintScreen } =
+  rules(components);
 
 /** Components that can be inserted directly into a parent, which may be one the catalog does not know. */
 export function available(parent: string): string[] {

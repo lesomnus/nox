@@ -192,7 +192,8 @@ function connect(layer: Layer, name: string, init?: string): AnyCommand {
   };
 }
 
-const call = /^\(\) =>\s+([\w$]+)\(\s*(true|false|\(value\) => !value),?\s*\)$/;
+const call =
+  /^\(\) =>\s+([\w$]+)\(\s*(true|false|(?:\(\s*value,?\s*\)|value) =>\s+!value),?\s*\)$/;
 /**
  * Gives layers and what is inside them states of their own, instead of those that they share with
  * the layers they were copied from. A button among them then turns on the copy.
@@ -221,21 +222,15 @@ export function ownStates(
     names.set(state.name, name);
     return [connect(layer, name, state.init)];
   });
-  const buttons = alone.flatMap((layer): AnyCommand[] => {
-    const [, setter, how] = call.exec(codeOf(layer, "onClick") ?? "") ?? [];
-    const own = [...names].find(([name]) => setterOf(name) === setter)?.[1];
-    if (!own) return [];
-    const to = how === "true" ? "on" : how === "false" ? "off" : "toggle";
-    return [
-      {
-        type: "connect_event",
-        id: layer.id,
-        event: "onClick",
-        state: own,
-        to,
-      },
-    ];
-  });
+  const buttons = alone.flatMap((layer) =>
+    clicksOf(layer).flatMap((event): AnyCommand[] => {
+      const [, setter, how] = call.exec(codeOf(layer, event) ?? "") ?? [];
+      const own = [...names].find(([name]) => setterOf(name) === setter)?.[1];
+      if (!own) return [];
+      const to = how === "true" ? "on" : how === "false" ? "off" : "toggle";
+      return [{ type: "connect_event", id: layer.id, event, state: own, to }];
+    }),
+  );
   return { names: [...names.values()], commands: [...commands, ...buttons] };
 }
 
@@ -415,6 +410,27 @@ export function flagsAround(
   });
 }
 
+/** The clicks that Studio can say something about, by the property for each. */
+export function clicksOf(layer: Layer): string[] {
+  if (layer.html)
+    return ["button", "a"].includes(layer.name) ? ["onClick"] : [];
+  if (layer.name === "Button" && !layer.local && !layer.external)
+    return ["onClick"];
+  if (layer.project === undefined) return [];
+  return layer.fields.flatMap((field) =>
+    field.kind === "function" &&
+    !field.returns &&
+    /^on([A-Z]\w*)?(Click|Press|Tap)$/.test(field.name)
+      ? [field.name]
+      : [],
+  );
+}
+/** `on click` for `onClick`, and `on retry press` for `onRetryPress`. */
+export const clickName = (event: string) =>
+  event.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
+/** Whether the element goes to an address anyway. */
+export const isLink = (layer: Layer) => !!layer.html && layer.name === "a";
+
 /** What a click on a button does. */
 export type Interaction =
   | { kind: "none" }
@@ -436,8 +452,9 @@ export function interactionOf(
   button: Layer,
   layers: readonly Layer[],
   flags: readonly Flag[],
+  event = "onClick",
 ): Interaction {
-  const code = codeOf(button, "onClick");
+  const code = codeOf(button, event);
   if (isIdle(code)) return { kind: "none" };
   // A long call has breaks and maybe a comma.
   const href =
@@ -486,8 +503,10 @@ export function targetsOf(
   layers: readonly Layer[],
   flags: readonly Flag[],
   source: string,
+  event = "onClick",
 ): Target[] {
-  const { id } = button;
+  const { id, name: tag } = button;
+  const on = clickName(event);
   const click = (
     flag: Flag,
     to: "on" | "off" | "toggle",
@@ -497,11 +516,11 @@ export function targetsOf(
     return {
       lines: [
         ...(before?.lines ?? []),
-        `<Button onClick={() => ${flag.setter}(${how})}>`,
+        `<${tag} ${event}={() => ${flag.setter}(${how})}>`,
       ],
       commands: [
         ...(before?.commands ?? []),
-        { type: "connect_event", id, event: "onClick", state: flag.name, to },
+        { type: "connect_event", id, event, state: flag.name, to },
       ] satisfies AnyCommand[],
     };
   };
@@ -524,10 +543,10 @@ export function targetsOf(
       value: `open:${layer.id}`,
       label: `Open ${label}`,
       ...(wiring
-        ? { wiring: { summary: `Open ${label} on click`, ...wiring } }
+        ? { wiring: { summary: `Open ${label} ${on}`, ...wiring } }
         : {
             problem: own
-              ? "The button is inside of it."
+              ? "This is inside of it."
               : "Code decides when this opens.",
           }),
     };
@@ -550,7 +569,7 @@ export function targetsOf(
               value: `off:${target.name}`,
               label: `Close ${label}`,
               wiring: {
-                summary: `Close ${label} on click`,
+                summary: `Close ${label} ${on}`,
                 ...click(target, "off", before),
               },
             },
@@ -567,7 +586,7 @@ export function targetsOf(
             {
               value: `switch:${layer.id}`,
               label: `Toggle ${label}`,
-              wiring: { summary: `Toggle ${label} on click`, ...wiring },
+              wiring: { summary: `Toggle ${label} ${on}`, ...wiring },
             },
           ]
         : [];
@@ -577,7 +596,7 @@ export function targetsOf(
       value: `toggle:${flag.name}`,
       label: `Toggle ${flag.name}`,
       wiring: {
-        summary: `Toggle ${flag.name} on click`,
+        summary: `Toggle ${flag.name} ${on}`,
         ...click(flag, "toggle"),
       },
     }),
@@ -585,10 +604,10 @@ export function targetsOf(
   return [...opens, ...closes, ...switches, ...toggles];
 }
 
-export const disconnect = ({ id }: Layer): Wiring => ({
-  summary: "Do nothing on click",
-  lines: ["<Button>"],
-  commands: [{ type: "connect_event", id, event: "onClick" }],
+export const disconnect = ({ id, name }: Layer, event = "onClick"): Wiring => ({
+  summary: `Do nothing ${clickName(event)}`,
+  lines: [`<${name}>`],
+  commands: [{ type: "connect_event", id, event }],
 });
 /** Why an address cannot be used. The edit server refuses the same ones. */
 export function hrefProblem(href: string) {
@@ -604,8 +623,12 @@ const quoted = (text: string) => {
   );
   return quote + escaped + quote;
 };
-export const navigate = ({ id }: Layer, href: string): Wiring => ({
-  summary: `Go to ${href} on click`,
-  lines: [`<Button onClick={() => window.location.assign(${quoted(href)})}>`],
-  commands: [{ type: "connect_event", id, event: "onClick", href }],
+export const navigate = (
+  { id, name }: Layer,
+  href: string,
+  event = "onClick",
+): Wiring => ({
+  summary: `Go to ${href} ${clickName(event)}`,
+  lines: [`<${name} ${event}={() => window.location.assign(${quoted(href)})}>`],
+  commands: [{ type: "connect_event", id, event, href }],
 });

@@ -14,6 +14,7 @@ import {
 import type { StudioConfig } from "../package/index.mjs";
 import type { ExecutionPolicy } from "../src/client/protocol";
 import { checkNox } from "./app";
+import { searchingIn } from "./tailwind";
 import { base, packageRoot, studioRoot } from "./config";
 import { noxStudio } from "./index";
 import { LiveApp } from "./live-app";
@@ -45,12 +46,15 @@ async function load<T>(file: string) {
 }
 
 /** The parts of the app's configuration that its modules need to run. */
-function partsOf(app: UserConfig, directory: string): UserConfig {
+async function partsOf(
+  app: UserConfig,
+  directory: string,
+): Promise<UserConfig> {
   const { plugins, resolve: names, css, define, json, assetsInclude } = app;
   const from = resolve(directory, app.root ?? "");
   const { envPrefix, publicDir, optimizeDeps, server } = app;
   const parts = {
-    plugins,
+    plugins: plugins && (await searchingIn(from, plugins)),
     resolve: names,
     css,
     define,
@@ -205,7 +209,10 @@ export async function projectConfig(
     throw new Error("The port has to be a number.");
 
   return mergeConfig<InlineConfig, InlineConfig>(
-    mergeConfig<InlineConfig, InlineConfig>(partsOf(app, appDirectory), base),
+    mergeConfig<InlineConfig, InlineConfig>(
+      await partsOf(app, appDirectory),
+      base,
+    ),
     {
       configFile: false,
       cacheDir,

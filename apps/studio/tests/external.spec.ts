@@ -1,171 +1,18 @@
-import { test as base } from "@playwright/test";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import {
-  cpSync,
   existsSync,
-  mkdtempSync,
   readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { createInterface } from "node:readline";
+import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
-import { stripVTControlCharacters } from "node:util";
+import { built, layer, open, test } from "./external";
 import { expectFreshLooks } from "./looks";
-import { expect, Studio } from "./studio";
-
-// Studio as a dev tool of an app that is not in this repository. The app is a copy of
-// `examples/studio-app` in a temporary directory and has nothing but its own packages, with the
-// next major version of Vite.
-const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-
-class App {
-  readonly root = mkdtempSync(join(tmpdir(), "nox-external-app-"));
-
-  run(command: string, ...args: string[]) {
-    return execFileSync(command, args, { cwd: this.root, encoding: "utf8" });
-  }
-  git = (...args: string[]) =>
-    this.run(
-      "git",
-      ...["user.name=Test", "user.email=test@localhost", "core.autocrlf=false"]
-        .map((setting) => ["-c", setting])
-        .flat(),
-      ...args,
-    );
-  /** The changed lines, without the ones around them. */
-  diff = () =>
-    this.git("diff", "-U0")
-      .split("\n")
-      .filter((line) => /^[-+](?![-+])/.test(line));
-  read = (file: string) => readFileSync(join(this.root, file), "utf8");
-
-  install() {
-    cpSync(resolve("examples/studio-app"), this.root, { recursive: true });
-    const packages = join(this.root, "packages");
-    execFileSync(npm, ["run", "build"], { stdio: "ignore" });
-    execFileSync("node", ["scripts/pack-studio.mjs", packages]);
-    const pack = ["pack", "--ignore-scripts", "--pack-destination", packages];
-    execFileSync(npm, pack, { stdio: "ignore" });
-    const { version, devDependencies } = JSON.parse(
-      readFileSync("package.json", "utf8"),
-    );
-    // What the scripted agent needs, which stands in for a model.
-    const mcp = "@modelcontextprotocol/client";
-    this.run(
-      npm,
-      "install",
-      "--no-save",
-      "--no-package-lock",
-      "--no-audit",
-      "--no-fund",
-      "--ignore-scripts",
-      process.env.NOX_VERSION
-        ? `@lesomnus/nox@${process.env.NOX_VERSION}`
-        : `./packages/lesomnus-nox-${version}.tgz`,
-      `./packages/lesomnus-nox-studio-${version}.tgz`,
-      `${mcp}@${devDependencies[mcp]}`,
-    );
-    rmSync(packages, { recursive: true });
-    this.git("init", "--quiet");
-    this.git("add", ".");
-    this.git("commit", "--quiet", "--message", "The app");
-  }
-
-  /** The program behind `npx nox-studio`. */
-  readonly cli = join(
-    this.root,
-    "node_modules/@lesomnus/nox-studio/apps/studio/package/cli.mjs",
-  );
-  /** Starts Studio and returns its address. */
-  async start(server: string) {
-    const child = spawn("node", [this.cli, "--port", "0"], {
-      cwd: this.root,
-      env: {
-        ...process.env,
-        NOX_STUDIO_SERVER: server,
-        NOX_STUDIO_AGENT: "scripted",
-        NOX_STUDIO_STATE_DIR: "",
-      },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    let log = "";
-    child.stderr.on("data", (text) => (log += text));
-    const ended = new Promise<void>((done) => child.once("exit", () => done()));
-    const stop = async () => {
-      child.kill("SIGTERM");
-      await ended;
-    };
-    const url = await new Promise<string>((found, failed) => {
-      createInterface({ input: child.stdout }).on("line", (line) => {
-        const text = stripVTControlCharacters(line);
-        log += text + "\n";
-        const [address] = /http:\/\/127\.0\.0\.1:\d+\//.exec(text) ?? [];
-        if (address) found(address);
-      });
-      void ended.then(() => failed(new Error(`Studio ended:\n${log}`)));
-    });
-    return { url, stop };
-  }
-}
-
-const built = (name: string) =>
-  resolve(
-    "apps/studio/server/target/debug",
-    process.platform === "win32" ? `${name}.exe` : name,
-  );
-
-const test = base.extend<{ studio: Studio }, { app: App }>({
-  app: [
-    // eslint-disable-next-line no-empty-pattern
-    async ({}, use) => {
-      const app = new App();
-      try {
-        app.install();
-        await use(app);
-      } finally {
-        rmSync(app.root, { recursive: true, force: true });
-      }
-    },
-    { scope: "worker", timeout: 300_000 },
-  ],
-  studio: async ({ app, page }, use) => {
-    app.git("checkout", "--quiet", ".");
-    const { url, stop } = await app.start(
-      process.env.NOX_STUDIO_SERVER ?? built("nox-studio-server"),
-    );
-    const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(e.message));
-    try {
-      await page.goto(url);
-      const file = join(app.root, "src/screens/account.tsx");
-      const studio = new Studio(page, url, file);
-      await expect(studio.layers().first()).toBeVisible({ timeout: 60_000 });
-      await studio.loaded();
-      page.setDefaultTimeout(10_000);
-      await use(studio);
-      expect(errors).toEqual([]);
-    } finally {
-      await stop();
-    }
-  },
-});
-
-/** The first layer with this name, or with this text beside it. */
-const layer = (studio: Studio, hasText: string | RegExp) =>
-  studio.layers().filter({ hasText }).first();
-async function open(studio: Studio, name: string) {
-  await studio.page.getByRole("combobox", { name: "Screen" }).click();
-  await studio.page.getByRole("option", { name, exact: true }).click();
-  await expect(
-    studio.page.getByRole("combobox", { name: "Screen" }),
-  ).toContainText(name);
-  await expect(studio.layers().first()).toBeVisible({ timeout: 60_000 });
-}
+import { expect } from "./studio";
 
 test("a screen runs with the app's providers, properties and styles", async ({
   app,

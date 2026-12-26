@@ -5,6 +5,7 @@ import type {
 } from "../../../../tooling/catalog";
 import { EditError } from "./error";
 import { applyChanges, type Edited } from "./layout";
+import { places } from "./nesting";
 import { editSheet, isSheet } from "./sheet";
 import type { Format } from "./style";
 import { inspect, revision, ROOT } from "./tsx";
@@ -237,6 +238,12 @@ export function applyBatch(
     // Swapping two equal siblings keeps the text but still moves the nodes.
     if (edited.source !== code)
       ({ edited, after: next } = arrange(file, edited, read));
+    if (places.has(command.type) && next !== file) {
+      const before = file.nesting();
+      for (const [problem, count] of next.nesting())
+        if (count > (before.get(problem) ?? 0))
+          throw new EditError("unavailable_component", problem);
+    }
     const moved = new Map(remap(file, edited, next).map((n) => [n.from, n.to]));
     nodes = nodes.map(({ from, to }) => ({
       from,

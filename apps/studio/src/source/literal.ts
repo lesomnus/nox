@@ -48,6 +48,27 @@ const membersOf = (field: PropField): Record<string, PropField> =>
     : field.kind === "style" || field.kind === "object"
       ? field.fields
       : {};
+/** One of several objects, once the member that tells them apart has one of its values. */
+function resolved(field: PropField, now: AnyValue | undefined): PropField {
+  if (field.kind !== "object" || !field.variants) return field;
+  const own = field.variants.cases.find((c) => c.value === now);
+  return own
+    ? { kind: "object", fields: own.fields, partial: own.partial }
+    : field;
+}
+/** The same for a value of the property, or for what a file has. */
+const resolvedFor = (field: PropField, value: object) => {
+  const by = field.kind === "object" ? field.variants?.by : undefined;
+  return by !== undefined && Object.hasOwn(value, by)
+    ? resolved(field, (value as Record<string, AnyValue>)[by])
+    : field;
+};
+const resolvedAt = (field: PropField, parts: readonly Part[]) => {
+  const by = field.kind === "object" ? field.variants?.by : undefined;
+  return by === undefined
+    ? field
+    : resolved(field, parts.find((p) => p.name === by)?.value);
+};
 const takesTracks = (field: PropField) => "tracks" in field && !!field.tracks;
 const track: PropField = { kind: "number", unit: "px", tracks: true };
 
@@ -124,10 +145,21 @@ export function partsOf(
   field: PropField,
   node: ts.ArrayLiteralExpression | ts.ObjectLiteralExpression,
 ): Part[] {
-  const members = (object: ts.ObjectLiteralExpression) =>
-    object.properties.map((member) =>
-      memberPart(membersOf(field), member, [...object.properties]),
-    );
+  const members = (object: ts.ObjectLiteralExpression) => {
+    const all = [...object.properties];
+    const read = (field: PropField) =>
+      all.map((member) => memberPart(membersOf(field), member, all));
+    const parts = read(field);
+    const own = resolvedAt(field, parts);
+    // A member of another variant is still a value that can go away.
+    return own === field
+      ? parts
+      : read(own).map((part, i) =>
+          part.name !== undefined && Object.hasOwn(membersOf(own), part.name)
+            ? part
+            : parts[i],
+        );
+  };
   if (isNamed(field)) return members(node as ts.ObjectLiteralExpression);
   const items = ts.isArrayLiteralExpression(node) ? node.elements : [node];
   if (field.kind === "breakpoints")
@@ -172,7 +204,7 @@ export function normal(field: PropField, value: AnyValue): AnyValue {
   if (field.kind !== "breakpoints" && !isNamed(field)) return value;
   if (Array.isArray(value))
     return value.map((rule) => normal(field, rule)) as AnyValue;
-  const fields = membersOf(field);
+  const fields = membersOf(resolvedFor(field, value));
   // JSON does not promise an order, so a new rule has the one of the catalog.
   const order = Object.keys(fields);
   const place = (name: string) =>
@@ -208,8 +240,13 @@ export function check(field: PropField, value: AnyValue) {
     return checkMembers(field, value);
   }
   if (field.kind === "object") {
+    if (Array.isArray(value)) throw refuse();
+    const own = resolvedFor(field, value);
+    // Without a variant it is none of the objects that the property takes.
+    if (own.kind !== "object" || own.variants) throw refuse();
+    field = own;
     // Only code can give a part of it.
-    if (Array.isArray(value) || field.partial) throw refuse();
+    if (field.partial) throw refuse();
     for (const [name, { required }] of Object.entries(field.fields))
       if (required && !Object.hasOwn(value, name)) throw refuse();
     return checkMembers(field, value);
@@ -348,7 +385,10 @@ const fromCode = () =>
 
 type Literal = ts.ArrayLiteralExpression | ts.ObjectLiteralExpression;
 type Place = {
+  /** Of several objects the one that is there. */
   field: PropField;
+  /** All of them. */
+  whole: PropField;
   /** The literal the last step of the path is in. */
   list: Literal;
   parts: Part[];
@@ -358,10 +398,12 @@ type Place = {
 
 /** Follows a path up to its last step. A single rule counts as the first of a list. */
 function follow(field: PropField, literal: Literal, path: Path) {
+  const parts = partsOf(field, literal);
   let place: Place = {
-    field,
+    field: resolvedAt(field, parts),
+    whole: field,
     list: literal,
-    parts: partsOf(field, literal),
+    parts,
     rule: isNamed(field),
   };
   for (const step of path.slice(0, -1)) {
@@ -369,9 +411,11 @@ function follow(field: PropField, literal: Literal, path: Path) {
     const part = place.parts[index];
     if (part?.locked !== undefined) throw fromCode();
     if (!part?.parts || !node) throw noPart();
-    const inner = within(place.field, step)!;
+    const inner = within(place.field, step);
+    if (!inner) throw noPart();
     place = {
-      field: inner,
+      field: resolvedAt(inner, part.parts),
+      whole: inner,
       list: node as Literal,
       parts: part.parts,
       rule: isNamed(inner, typeof step === "number"),
@@ -379,10 +423,12 @@ function follow(field: PropField, literal: Literal, path: Path) {
   }
   return place;
 }
-function child({ field, list, parts, rule }: Place, step: string | number) {
+function child({ whole, field, ...place }: Place, step: string | number) {
+  const { list, parts, rule } = place;
   if (rule !== (typeof step === "string")) throw noPart();
   if (typeof step === "string") {
-    if (!Object.hasOwn(membersOf(field), step)) throw noPart();
+    if (![field, whole].some((f) => Object.hasOwn(membersOf(f), step)))
+      throw noPart();
     const index = parts.findIndex((p) => p.name === step);
     const member = (list as ts.ObjectLiteralExpression).properties[index];
     return {
@@ -401,6 +447,30 @@ function child({ field, list, parts, rule }: Place, step: string | number) {
   };
 }
 
+/**
+ * Throws unless an object is still one of those that the property takes once the member that tells
+ * them apart has another value.
+ */
+function checkTurn({ whole, parts }: Place, by: string, value: AnyValue) {
+  const own = resolved(whole, value);
+  const refuse = () =>
+    new EditError(
+      "invalid_value",
+      "This value is not allowed for the property.",
+    );
+  if (own.kind !== "object" || own === whole) throw refuse();
+  const others = parts.filter((p) => p.name !== by);
+  // Nobody knows whether code fits.
+  if (others.some(hasLock)) throw fromCode();
+  for (const part of others) {
+    if (!Object.hasOwn(own.fields, part.name!)) throw refuse();
+    check(own.fields[part.name!], valueOf(part)!);
+  }
+  for (const [name, { required }] of Object.entries(own.fields))
+    if (required && name !== by && !others.some((p) => p.name === name))
+      throw refuse();
+}
+
 /** Changes one part of a literal, or adds a member to a rule. */
 export function setPart(
   source: string,
@@ -412,13 +482,20 @@ export function setPart(
   const place = follow(field, literal, path);
   const step = path.at(-1)!;
   const { index, node } = child(place, step);
-  const fields = membersOf(place.field);
+  const { whole } = place;
+  const turns =
+    whole.kind === "object" && whole.variants && whole.variants.by === step;
+  const fields = membersOf(turns ? whole : place.field);
+  // It is a member of another variant.
+  if (typeof step === "string" && !Object.hasOwn(fields, step)) throw noPart();
   value =
     typeof step === "string"
       ? normal(fields[step], value)
       : normalItem(place.field, value);
   if (typeof step === "string") check(fields[step], value);
   else checkItem(place.field, value);
+  if (turns && value !== place.parts[index]?.value)
+    checkTurn(place, String(step), value);
   const part = place.parts[index];
   if (!part) {
     const object = place.list as ts.ObjectLiteralExpression;
@@ -467,7 +544,8 @@ export function unsetPart(
   const { index } = child(place, step);
   if (index < 0) return;
   if (hasLock(place.parts[index])) throw fromCode();
-  if (membersOf(place.field)[step].required)
+  // One of another variant is not needed.
+  if (membersOf(place.field)[step]?.required)
     throw new EditError(
       "required_property",
       "This component needs the property.",

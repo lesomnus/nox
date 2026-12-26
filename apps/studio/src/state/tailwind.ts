@@ -40,6 +40,8 @@ const spaced: Record<string, readonly string[]> = {
     ]),
   ),
   gap: ["gap"],
+  "gap-x": ["columnGap"],
+  "gap-y": ["rowGap"],
   size: ["width", "height"],
   w: ["width"],
   h: ["height"],
@@ -353,14 +355,10 @@ export function readUtilities(
 }
 /** The classes that say something about a style which this module does not read. */
 export function unreadable(classes: readonly string[], prop: string) {
-  const sides =
-    prop === "gap"
-      ? /^(\w+[-:])?gap-[xy]-/
-      : prop === "borderWidth"
-        ? /^(\w+[-:])?border-[xytrblse](-|$)/
-        : undefined;
-  if (!sides) return;
-  const found = classes.filter((name) => sides.test(name));
+  if (prop !== "borderWidth") return;
+  const found = classes.filter((name) =>
+    /^(\w+[-:])?border-[xytrblse](-|$)/.test(name),
+  );
   return found.length ? found.join(" ") : undefined;
 }
 
@@ -517,19 +515,20 @@ export function stylesOf(
   classes: readonly string[],
   theme: TailwindTheme,
   counts: (name: string) => boolean,
-): Record<string, Value> {
-  return Object.fromEntries(
-    [...readUtilities(classes, theme)].flatMap(([prop, { value, utility }]) =>
+): { name: string; value: Value; utility: string }[] {
+  return [...readUtilities(classes, theme)].flatMap(
+    ([name, { value, utility }]) =>
       counts(utility)
         ? [
-            [
-              prop,
-              (prop === "boxShadow"
-                ? own(theme.shadows ?? {}, String(value))
-                : paletteColor(theme.colors, String(value))) ?? value,
-            ],
+            {
+              name,
+              value:
+                (name === "boxShadow"
+                  ? own(theme.shadows ?? {}, String(value))
+                  : paletteColor(theme.colors, String(value))) ?? value,
+              utility,
+            },
           ]
         : [],
-    ),
   );
 }

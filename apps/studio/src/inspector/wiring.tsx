@@ -16,10 +16,13 @@ import {
 import { intendedStates, intendState } from "../state/shared-states";
 import {
   addState,
+  clickName,
+  clicksOf,
   disconnect,
   flagsAround,
   hrefProblem,
   interactionOf,
+  isLink,
   navigate,
   needsState,
   separate,
@@ -37,8 +40,8 @@ export function Wiring({ layer }: { layer: Layer }) {
   const source = useStudio((s) => s.source);
   if (needsState(layer)) return <State layer={layer} />;
   if (wiredTo(layer, source)) return <SharedState layer={layer} />;
-  if (layer.name === "Button" && !layer.local && !layer.external)
-    return <Interaction layer={layer} />;
+  const events = clicksOf(layer);
+  if (events.length) return <Interactions layer={layer} events={events} />;
   return null;
 }
 
@@ -174,16 +177,42 @@ function useOutline() {
   return outline?.source === source ? outline.symbols : undefined;
 }
 
-function Interaction({ layer }: { layer: Layer }) {
+function Interactions({ layer, events }: { layer: Layer; events: string[] }) {
+  const symbols = useOutline();
+  return (
+    <section className="inspector-section" aria-label="Interaction">
+      <h3>Interaction</h3>
+      {events.map((event) => (
+        <Interaction key={event} {...{ layer, event, symbols }} />
+      ))}
+      {isLink(layer) && (
+        <p className="inspector-hint">
+          A click also goes to the address in <code>href</code>.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Interaction({
+  layer,
+  event,
+  symbols,
+}: {
+  layer: Layer;
+  event: string;
+  symbols?: OutlineSymbol[];
+}) {
   const layers = useStudio(layersOf);
   const source = useStudio((s) => s.source);
-  const symbols = useOutline();
+  const words = clickName(event);
+  const label = words[0].toUpperCase() + words.slice(1);
   const [edit, plan] = useState<Planned>();
   const setEdit = (next?: Edit) => plan(next && planned(next));
   const [typing, setTyping] = useState(false);
   const flags = flagsAround(symbols ?? [], source, layer);
-  const now = interactionOf(layer, layers, flags);
-  const targets = targetsOf(layer, layers, flags, source);
+  const now = interactionOf(layer, layers, flags, event);
+  const targets = targetsOf(layer, layers, flags, source, event);
   const href = now.kind === "navigate" ? now.href : "";
   // What a layer or a state is called in the menu.
   const current =
@@ -203,7 +232,8 @@ function Interaction({ layer }: { layer: Layer }) {
       label,
       ...(problem && { description: problem, disabled: true }),
     })),
-    { value: "navigate", label: "Go to a page…" },
+    // A link has a property for that, which also works in a new tab.
+    ...(isLink(layer) ? [] : [{ value: "navigate", label: "Go to a page…" }]),
   ];
   if (!options.some((o) => o.value === current))
     options.push({
@@ -211,9 +241,11 @@ function Interaction({ layer }: { layer: Layer }) {
       label:
         now.kind === "on" || now.kind === "off"
           ? `Turn ${now.kind} ${now.state}`
-          : symbols
-            ? "Custom code"
-            : "…",
+          : now.kind === "navigate"
+            ? "Go to a page…"
+            : symbols
+              ? "Custom code"
+              : "…",
     });
   const choose = (value: string) => {
     setTyping(value === "navigate");
@@ -221,16 +253,15 @@ function Interaction({ layer }: { layer: Layer }) {
       value === current || value === "navigate"
         ? undefined
         : value === "none"
-          ? disconnect(layer)
+          ? disconnect(layer, event)
           : targets.find((t) => t.value === value)?.wiring,
     );
   };
   return (
-    <section className="inspector-section" aria-label="Interaction">
-      <h3>Interaction</h3>
-      <Row label="On click">
+    <>
+      <Row label={label}>
         <ValueMenu
-          label="On click"
+          label={label}
           variant="compact"
           value={typing ? "navigate" : current}
           options={options}
@@ -240,7 +271,7 @@ function Interaction({ layer }: { layer: Layer }) {
       {(typing || now.kind === "navigate") && !edit && (
         <Address
           href={href}
-          onSubmit={(next) => setEdit(navigate(layer, next))}
+          onSubmit={(next) => setEdit(navigate(layer, next, event))}
         />
       )}
       {now.kind === "custom" && symbols && !edit && !typing && (
@@ -270,7 +301,7 @@ function Interaction({ layer }: { layer: Layer }) {
           }}
         />
       )}
-    </section>
+    </>
   );
 }
 

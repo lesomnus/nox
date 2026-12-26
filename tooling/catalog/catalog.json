@@ -1981,6 +1981,7 @@
       "container": true,
       "open": true,
       "text": true,
+      "controls": true,
       "fields": [
         {
           "name": "as",
@@ -2007,6 +2008,7 @@
       "container": true,
       "open": false,
       "text": true,
+      "controls": true,
       "fields": [
         { "name": "label", "kind": "text", "required": true },
         { "name": "htmlFor", "kind": "text" },
@@ -2058,6 +2060,7 @@
       "container": true,
       "open": true,
       "text": true,
+      "controls": true,
       "fields": [
         { "name": "dismissible", "kind": "boolean", "default": true },
         { "name": "frame", "kind": "boolean", "default": true },
@@ -2120,6 +2123,7 @@
       "container": true,
       "open": true,
       "text": true,
+      "controls": true,
       "fields": [
         {
           "name": "side",
@@ -2709,6 +2713,8 @@
           },
           "gridTemplateColumns": { "kind": "text" },
           "gap": { "kind": "number", "unit": "px", "css": true, "values": 2 },
+          "rowGap": { "kind": "number", "unit": "px", "css": true },
+          "columnGap": { "kind": "number", "unit": "px", "css": true },
           "width": {
             "kind": "number",
             "unit": "px",

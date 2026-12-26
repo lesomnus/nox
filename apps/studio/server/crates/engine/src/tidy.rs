@@ -164,13 +164,13 @@ impl<'t> Tidy<'t> {
                         _ => 0,
                     }))
             }
-            _ => has_break(
-                Range {
+            _ => {
+                let open = Range {
                     start: range.start,
                     end: first.start,
-                }
-                .of(self.source),
-            ),
+                };
+                self.style.keeps_breaks && has_break(open.of(self.source))
+            }
         };
         let is_numbers = matches!(literal, Literal::List(items) if items.len() > 1
             && items.iter().all(|(_, item)| matches!(item, Literal::Number(_))));
@@ -308,21 +308,51 @@ impl<'t> Tidy<'t> {
     }
 
     /// A handler that is one call, which can go below its parameters and have its arguments below.
-    fn handler(&self, attribute: Range, outer: Range, it: &Handler) -> Option<Printed<'_>> {
+    fn handler(&self, attribute: Range, outer: Range, it: &'t Handler) -> Option<Printed<'_>> {
         let source = self.source;
         let text = |start, end| Range { start, end }.of(source);
-        let head = text(attribute.start, it.call.start).trim_end_matches(is_space);
-        let called = it.callee.of(source);
-        let parts: Vec<&str> = it.args.iter().map(|arg| arg.of(source)).collect();
+        let head = text(attribute.start, it.body.start).trim_end_matches(is_space);
+        if !head.ends_with("=>") || has_break(head) {
+            return None;
+        }
+        let newline = newline(source);
+        let style = &self.style;
+        let names: Vec<&str> = it.parameters.iter().map(|name| name.of(source)).collect();
+        let list = format!("({}) =>", names.join(", "));
+        let named = head.strip_suffix(&list).filter(|_| !names.is_empty());
+        // The start with the parameters below it, if they have no room next to it.
+        let head_at = move |indent: &str| match named {
+            Some(before) if style.columns(indent) + style.columns(head) > style.width => {
+                let inner = format!("{newline}{indent}{}", style.step(indent));
+                let names = names.join(&format!(",{inner}"));
+                format!("{before}({inner}{names}{}{newline}{indent}) =>", style.last)
+            }
+            _ => head.into(),
+        };
+        let Some(call) = &it.call else {
+            if !is_blank(text(it.body.end, outer.end - 1)) {
+                return None;
+            }
+            let value = it.body.of(source);
+            return Some(Printed {
+                flat: Some(format!("{head} {value}}}")),
+                broken: Box::new(move |indent| {
+                    let (head, step) = (head_at(indent), style.step(indent));
+                    format!("{head}{newline}{indent}{step}{value}{newline}{indent}}}")
+                }),
+            });
+        };
+        let called = call.callee.of(source);
+        let parts: Vec<&str> = (call.args.iter()).map(|(arg, _)| arg.of(source)).collect();
         let is_gap = |text: &str| text.chars().all(|c| c == ',' || is_space(c));
         // Comments keep their place.
-        let mut end = it.callee.end;
+        let mut end = call.callee.end;
         let mut gaps = Vec::new();
-        for arg in &it.args {
+        for (arg, _) in &call.args {
             gaps.push(text(end, arg.start));
             end = arg.end;
         }
-        gaps.push(text(end, it.call.end));
+        gaps.push(text(end, it.body.end));
         let last = gaps.len() - 1;
         let is_plain = (gaps.iter().enumerate()).all(|(index, gap)| {
             let gap = if index == 0 {
@@ -339,30 +369,39 @@ impl<'t> Tidy<'t> {
             });
             gap.is_some_and(is_gap)
         });
-        if !head.ends_with("=>")
-            || !is_plain
-            || !is_gap(text(it.call.end, outer.end - 1))
-            || [head, called]
-                .iter()
-                .chain(&parts)
-                .any(|part| has_break(part))
+        if !is_plain
+            || !is_gap(text(it.body.end, outer.end - 1))
+            || [called].iter().chain(&parts).any(|part| has_break(part))
         {
             return None;
         }
+        let args = &call.args;
         let call = format!("{called}({})", parts.join(", "));
         let flat = Some(format!("{head} {call}}}"));
-        let newline = newline(source);
-        let style = &self.style;
         let broken = move |indent: &str| {
+            let head = head_at(indent);
             let inner = format!("{indent}{}", style.step(indent));
             if parts.is_empty() || style.columns(&inner) + style.columns(&call) <= style.width {
                 return format!("{head}{newline}{inner}{call}{newline}{indent}}}");
             }
             let deeper = format!("{inner}{}", style.step(&inner));
-            let args = parts.join(&format!(",{newline}{deeper}"));
+            let lines = args.iter().enumerate().map(|(index, (range, body))| {
+                let is_last = index + 1 == args.len();
+                let end = if is_last { style.last } else { "," };
+                let line = format!("{deeper}{}{end}", range.of(source));
+                match body {
+                    Some(body) if style.columns(&line) > style.width => {
+                        let sign = text(range.start, *body).trim_end_matches(is_space);
+                        let step = style.step(&deeper);
+                        let body = text(*body, range.end);
+                        format!("{deeper}{sign}{newline}{deeper}{step}{body}{end}")
+                    }
+                    _ => line,
+                }
+            });
+            let lines = lines.collect::<Vec<_>>().join(newline);
             format!(
-                "{head}{newline}{inner}{called}({newline}{deeper}{args}{}{newline}{inner}){newline}{indent}}}",
-                style.last
+                "{head}{newline}{inner}{called}({newline}{lines}{newline}{inner}){newline}{indent}}}"
             )
         };
         Some(Printed {
@@ -448,7 +487,8 @@ impl<'t> Tidy<'t> {
         // The bracket can be behind the last one.
         let is_bracket = self.style.same_line && close == ">";
         for (index, Printed { flat, broken }) in parts.iter().enumerate() {
-            let bracket = usize::from(is_bracket && index + 1 == parts.len());
+            let is_last = is_bracket && index + 1 == parts.len();
+            let bracket = if is_last { 1 + after } else { 0 };
             let fits = |flat: &&String| {
                 self.style.columns(&inner) + self.style.columns(flat) + bracket <= self.style.width
             };
@@ -684,32 +724,82 @@ impl<'t> Tidy<'t> {
             }
             between.push((*gap, false));
         }
-        let print = |filled: &Filled, used: usize| {
+        let element_of = |piece: Piece| match piece {
+            Piece::Child(child) => match &node.children[child] {
+                Child::Element(range) => self.parsed.element_at(range.start),
+                _ => None,
+            },
+            _ => None,
+        };
+        // With `next`, the piece is laid out on its own for that many columns behind it.
+        let print = |filled: &Filled, used: usize, next: Option<usize>| {
             let lead = if filled.before { &space } else { "" };
             let text = match filled.piece {
                 Piece::Nothing => String::new(),
                 Piece::Word(range) => range.of(self.source).into(),
                 Piece::Child(child) => {
-                    let element = match &node.children[child] {
-                        Child::Element(range) => self.parsed.element_at(range.start),
-                        _ => None,
-                    };
                     let used = used + style.columns(lead);
-                    (element.and_then(|e| self.element(e, indent, used, 0, visits)))
-                        .unwrap_or_else(|| self.moved(node.places[child], indent))
+                    let element = element_of(filled.piece);
+                    let visits =
+                        |other: usize| (next.is_some() && Some(other) == element) || visits(other);
+                    (element
+                        .and_then(|e| self.element(e, indent, used, next.unwrap_or(0), &visits)))
+                    .unwrap_or_else(|| self.moved(node.places[child], indent))
                 }
             };
             format!("{lead}{text}{}", if filled.after { &space } else { "" })
         };
+        // What Prettier can break inside of.
+        let is_group = |filled: &Filled| match filled.piece {
+            Piece::Child(_) => element_of(filled.piece).is_none_or(|index| {
+                let element = &self.parsed.elements[index];
+                element.fragment || !element.children.is_empty() || !element.attributes.is_empty()
+            }),
+            _ => false,
+        };
+        let fits_at =
+            |text: &str, used: usize| !has_break(text) && used + style.columns(text) <= style.width;
+        let wide = style.columns(&space);
+        // What has to be on the line behind a piece that ends at `used`.
+        let behind = |index: usize, used: usize| {
+            let (Some((gap, _)), Some(next)) = (between.get(index), filled.get(index + 1)) else {
+                return 0;
+            };
+            if filled[index].after {
+                return 0;
+            }
+            let after = used + gap.flat().len();
+            let text = print(next, after, None);
+            if *gap == Gap::Line || !fits_at(&text, after) {
+                return if *gap == Gap::Space { wide } else { 0 };
+            }
+            if is_group(next) {
+                return 0;
+            }
+            let is_space = !next.after && matches!(between.get(index + 1), Some((Gap::Space, _)));
+            gap.flat().len() + style.columns(&text) + if is_space { wide } else { 0 }
+        };
+        // A piece that has room on its line, but not together with what is behind it. Prettier only
+        // looks at that for the first group after a line that it breaks for sure.
+        let crowded = |index: usize, used: usize| {
+            let flat = print(&filled[index], used, Some(0));
+            if !fits_at(&flat, used) {
+                return None;
+            }
+            let end = used + style.columns(&flat);
+            let next = behind(index, end);
+            (end + next > style.width).then(|| print(&filled[index], used, Some(next)))
+        };
         let newline = newline(self.source);
         let start = style.columns(indent);
         let (mut text, mut used) = (String::new(), start);
+        let mut is_first = false;
         for (index, piece) in filled.iter().enumerate() {
-            let printed = print(piece, used);
-            let is_flat = |text: &str, used: usize| {
-                !has_break(text) && used + style.columns(text) <= style.width
-            };
-            let fits = is_flat(&printed, used);
+            let is_measured = is_first && is_group(piece);
+            is_first &= !is_measured;
+            let printed = (is_measured.then(|| crowded(index, used)).flatten())
+                .unwrap_or_else(|| print(piece, used, None));
+            let fits = fits_at(&printed, used);
             used = match printed.rsplit_once('\n') {
                 Some((_, last)) => style.columns(last),
                 None => used + style.columns(&printed),
@@ -720,7 +810,12 @@ impl<'t> Tidy<'t> {
                 break;
             };
             let after = used + gap.flat().len();
-            if *gap != Gap::Line && fits && is_flat(&print(next, after), after) {
+            is_first |= *gap == Gap::Line && fits;
+            let has_room = || {
+                fits_at(&print(next, after, None), after)
+                    || (is_first && is_group(next) && crowded(index + 1, after).is_some())
+            };
+            if *gap != Gap::Line && fits && has_room() {
                 text += gap.flat();
                 used = after;
             } else {
@@ -987,6 +1082,8 @@ impl<'t> Tidy<'t> {
             && let Some(flat) =
                 self.element(index, indent, self.style.columns(before), after, visits)
             && !has_break(&flat)
+            // A tag with nothing but a string never breaks, but its parentheses do.
+            && self.style.columns(before) + self.style.columns(&flat) + after <= self.style.width
         {
             return Some(change(region, flat));
         }

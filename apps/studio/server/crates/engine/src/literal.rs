@@ -70,6 +70,35 @@ fn member_of<'s>(spec: &'s Spec, name: &str) -> Option<&'s Spec> {
         .map(|(_, spec)| spec)
 }
 
+/// One of several objects, once the member that tells them apart has one of its values.
+fn resolved<'s>(spec: &'s Spec, now: Option<&Value>) -> &'s Spec {
+    let Some(variants) = &spec.variants else {
+        return spec;
+    };
+    let mut cases = variants.cases.iter();
+    cases
+        .find(|(value, _)| Some(value) == now)
+        .map_or(spec, |(_, own)| own)
+}
+
+/// The same for a value of the property.
+fn resolved_for<'s>(spec: &'s Spec, members: &[(String, Value)]) -> &'s Spec {
+    let now = spec.variants.as_ref().and_then(|variants| {
+        let mut members = members.iter();
+        members.find(|(name, _)| *name == variants.by)
+    });
+    resolved(spec, now.map(|(_, value)| value))
+}
+
+/// The same for what a file has.
+fn resolved_at<'s>(spec: &'s Spec, parts: &[Part]) -> &'s Spec {
+    let now = spec.variants.as_ref().and_then(|variants| {
+        let mut parts = parts.iter();
+        parts.find(|part| part.name.as_ref() == Some(&variants.by))
+    });
+    resolved(spec, now.and_then(|part| part.value.as_ref()))
+}
+
 /// The place of a member in the catalog.
 fn order_of(spec: &Spec, name: &str) -> Option<usize> {
     if name == "width" && spec.kind == Kind::Breakpoints {
@@ -111,6 +140,7 @@ pub fn normal(spec: &Spec, value: &Value) -> Value {
             Value::List(items.iter().map(|item| normal_item(spec, item)).collect())
         }
         Value::Record(Members(members)) if is_named(spec, true) => {
+            let spec = resolved_for(spec, members);
             let member = |(name, value): &(String, Value)| {
                 let value = member_of(spec, name)
                     .map_or_else(|| value.clone(), |member| normal(member, value));
@@ -145,6 +175,11 @@ pub fn check(spec: &Spec, value: &Value, catalog: &Catalog) -> Result<(), EditEr
             check_members(spec, members, catalog)
         }
         Value::Record(Members(members)) if spec.kind == Kind::Object => {
+            let spec = resolved_for(spec, members);
+            // Without a variant it is none of the objects that the property takes.
+            if spec.variants.is_some() {
+                return Err(EditError::InvalidValue);
+            }
             let has = |name: &String| members.iter().any(|(n, _)| n == name);
             if spec.partial || (spec.fields.iter()).any(|(name, spec)| spec.required && !has(name))
             {
@@ -238,7 +273,10 @@ pub struct Structure<'d> {
 
 /// The literal the last step of a path is in.
 struct Holder<'d> {
+    /// Of several objects it has the spec of the one that is there.
     inner: Structure<'d>,
+    /// The spec of all of them.
+    whole: &'d Spec,
     parts: Vec<Part>,
     /// Whether the parts are the members of a rule, which have names.
     rule: bool,
@@ -270,11 +308,11 @@ impl<'d> Structure<'d> {
         if is_named(self.spec, false) {
             return self.members(self.literal);
         }
-        let items: Vec<(Range, &Literal)> = match self.literal {
+        let items: Vec<(Range, &'d Literal)> = match self.literal {
             Literal::List(items) => items.iter().map(|(range, item)| (*range, item)).collect(),
             _ => vec![(self.range, self.literal)],
         };
-        let part = |(range, item): (Range, &Literal)| {
+        let part = |(range, item): (Range, &'d Literal)| {
             if self.spec.kind == Kind::Breakpoints {
                 return match item {
                     Literal::Object(_) => Part {
@@ -316,12 +354,31 @@ impl<'d> Structure<'d> {
         items.into_iter().map(part).collect()
     }
 
-    /// The members of a rule or a style.
-    fn members(&self, rule: &Literal) -> Vec<Part> {
+    /// The members of a rule, a style or an object.
+    fn members(&self, rule: &'d Literal) -> Vec<Part> {
+        let parts = self.members_as(self.spec, rule);
+        let own = resolved_at(self.spec, &parts);
+        if self.spec.variants.is_none() || own.variants.is_some() {
+            return parts;
+        }
+        // A member of another variant is still a value that can go away.
+        let pairs = self.members_as(own, rule).into_iter().zip(parts);
+        let choose = |(part, other): (Part, Part)| {
+            let name = part.name.as_ref();
+            if name.is_some_and(|name| member_of(own, name).is_some()) {
+                part
+            } else {
+                other
+            }
+        };
+        pairs.map(choose).collect()
+    }
+
+    fn members_as(&self, spec: &'d Spec, rule: &'d Literal) -> Vec<Part> {
         let Literal::Object(members) = rule else {
             return Vec::new();
         };
-        let part = |member: &crate::parse::Member| {
+        let part = |member: &'d crate::parse::Member| {
             let mut lock = self.locked(member.range);
             lock.name.clone_from(&member.name);
             let Some(name) = &member.name else {
@@ -343,7 +400,7 @@ impl<'d> Structure<'d> {
                 name: Some(name.clone()),
                 ..Part::default()
             };
-            if let Some(spec) = member_of(self.spec, name) {
+            if let Some(spec) = member_of(spec, name) {
                 let value = scalar(literal).filter(|value| spec.accepts(value, self.catalog));
                 if value.is_some() {
                     found.value = value;
@@ -384,9 +441,14 @@ impl<'d> Structure<'d> {
 
     /// Follows a path up to its last step. A single rule counts as the first of a list.
     fn follow(self, path: &[Step]) -> Result<Holder<'d>, EditError> {
+        let parts = self.parts();
         let mut holder = Holder {
-            parts: self.parts(),
-            inner: self,
+            inner: Self {
+                spec: resolved_at(self.spec, &parts),
+                ..self
+            },
+            whole: self.spec,
+            parts,
             rule: is_named(self.spec, false),
         };
         let steps = path.len().saturating_sub(1);
@@ -402,7 +464,8 @@ impl<'d> Structure<'d> {
             };
             let spec = within(holder.inner.spec, step).ok_or(EditError::InvalidPath)?;
             holder = Holder {
-                inner: self.at(spec, node),
+                inner: self.at(resolved_at(spec, &parts), node),
+                whole: spec,
                 parts,
                 rule: is_named(spec, matches!(step, Step::Index(_))),
             };
@@ -415,7 +478,13 @@ impl<'d> Structure<'d> {
         let holder = self.follow(path)?;
         let step = path.last().ok_or(EditError::InvalidPath)?;
         let (index, node) = holder.child(step)?;
-        let spec = holder.inner.spec;
+        let by = holder.whole.variants.as_ref().map(|variants| &variants.by);
+        let turns = matches!(step, Step::Name(name) if Some(name) == by);
+        let spec = if turns {
+            holder.whole
+        } else {
+            holder.inner.spec
+        };
         let value = &match step {
             Step::Name(name) => {
                 let member = member_of(spec, name).ok_or(EditError::InvalidPath)?;
@@ -429,6 +498,9 @@ impl<'d> Structure<'d> {
                 value
             }
         };
+        if turns && index.and_then(|i| holder.parts[i].value.as_ref()) != Some(value) {
+            holder.check_turn(value)?;
+        }
         let Some(part) = index.map(|i| &holder.parts[i]) else {
             let Step::Name(name) = step else {
                 return Err(EditError::InvalidPath);
@@ -476,6 +548,7 @@ impl<'d> Structure<'d> {
         if holder.parts[index].has_lock() {
             return Err(EditError::LockedProperty);
         }
+        // One of another variant is not needed.
         if member_of(holder.inner.spec, name).is_some_and(|s| s.required) {
             return Err(EditError::RequiredProperty);
         }
@@ -740,10 +813,45 @@ impl<'d> Structure<'d> {
 }
 
 impl<'d> Holder<'d> {
+    /// Refuses unless an object is still one of those that the property takes once the member that
+    /// tells them apart has another value.
+    fn check_turn(&self, value: &Value) -> Result<(), EditError> {
+        let own = resolved(self.whole, Some(value));
+        let Some(variants) = (self.whole.variants.as_ref()).filter(|_| own.variants.is_none())
+        else {
+            return Err(EditError::InvalidValue);
+        };
+        let is_other = |part: &&Part| part.name.as_ref() != Some(&variants.by);
+        let others: Vec<&Part> = self.parts.iter().filter(is_other).collect();
+        // Nobody knows whether code fits.
+        if others.iter().any(|part| part.has_lock()) {
+            return Err(EditError::LockedProperty);
+        }
+        for part in &others {
+            let member = part.name.as_ref().and_then(|name| member_of(own, name));
+            let value = part.whole().ok_or(EditError::InvalidValue)?;
+            check(
+                member.ok_or(EditError::InvalidValue)?,
+                &value,
+                self.inner.catalog,
+            )?;
+        }
+        let is_missing = |(name, spec): &(String, Spec)| {
+            spec.required
+                && *name != variants.by
+                && !others.iter().any(|part| part.name.as_ref() == Some(name))
+        };
+        if own.fields.iter().any(is_missing) {
+            return Err(EditError::InvalidValue);
+        }
+        Ok(())
+    }
+
     fn child(&self, step: &Step) -> Result<Found<'d>, EditError> {
         match (step, self.rule) {
             (Step::Name(name), true) => {
-                member_of(self.inner.spec, name).ok_or(EditError::InvalidPath)?;
+                (member_of(self.inner.spec, name).or_else(|| member_of(self.whole, name)))
+                    .ok_or(EditError::InvalidPath)?;
                 let index = (self.parts.iter()).position(|p| p.name.as_ref() == Some(name));
                 let node = match (index, self.inner.literal) {
                     (Some(index), Literal::Object(members)) => members[index]

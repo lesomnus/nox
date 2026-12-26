@@ -15,6 +15,7 @@
     "shapes": "import { Stack, Switch } from \"@lesomnus/nox\";\n\nexport const Arrow = () => <Switch label=\"A\" checked={false} onChange={() => {}} />;\n\nexport function List({ all }: { all: string[] }) {\n  return (\n    <Stack>\n      {all.map((name) => (\n        <Switch key={name} label={name} checked={false} onChange={() => {}} />\n      ))}\n    </Stack>\n  );\n}\n\nconst row = <Switch label=\"B\" checked={false} onChange={() => {}} />;\n\nexport class Old {\n  render() {\n    return <Switch label=\"C\" checked={false} onChange={() => {}} />;\n  }\n}\n",
     "tabs": "import * as React from 'react'\nimport { Switch } from '@lesomnus/nox'\n\nexport function A() {\n\tconst id = React.useId()\n\treturn <Switch label='A' checked={false} onChange={(_) => {}} />\n}\n",
     "wide": "import {\n  Button,\n  Dialog,\n  Stack,\n  Switch,\n  Text,\n  useSomethingElse,\n} from \"@lesomnus/nox\";\nimport { useCallback, useEffect, useReducer, useRef } from \"react\";\n\nexport default function Settings() {\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Weekly digest of all orders\" />\n      <LinkButton variant=\"outline\">Details</LinkButton>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+    "elements": "import { useState } from \"react\";\n\nimport { Card } from \"./card\";\n\nexport default function Page() {\n  const [open, setOpen] = useState(false);\n  return (\n    <main>\n      <button type=\"button\">One</button>\n      <a href=\"/a\" onClick={() => setOpen(value => !value)}>\n        Two\n      </a>\n      <Card onRetryPress={() => {}} />\n    </main>\n  );\n}\n",
     "shared": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nconst track = (value: object) => console.log(value);\n\nexport function Page() {\n  const [setting, setSetting] = useState(false);\n  const [open, setOpen] = useState(false);\n  track({ open });\n  return (\n    <Stack>\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n      <Switch label=\"Other\" checked={[1].some((value) => !!value)} />\n    </Stack>\n  );\n}\n"
   },
   "scopes": {
@@ -4635,42 +4636,6 @@
       }
     },
     {
-      "name": "connect: replaces a state that only the control used",
-      "source": "connected",
-      "scope": "file",
-      "commands": [
-        {
-          "type": "connect_state",
-          "id": "n1",
-          "name": "digest",
-          "init": "false",
-          "value": "checked",
-          "event": "onChange"
-        }
-      ],
-      "expect": {
-        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nexport function Page({ save }: { save: () => void }) {\n  const [open, setOpen] = useState(false);\n  const [digest, setDigest] = useState(false);\n  return (\n    <Stack>\n      <Switch label=\"On\" checked={digest} onChange={setDigest} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Button onClick={save}>Save</Button>\n      <Button\n        type=\"button\"\n        onClick={() => {}}\n      >\n        Idle\n      </Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n    </Stack>\n  );\n}\n",
-        "summary": {
-          "symbolsChanged": [
-            {
-              "name": "Page.digest",
-              "change": "added"
-            },
-            {
-              "name": "Page.jsx",
-              "change": "modified"
-            },
-            {
-              "name": "Page.on",
-              "change": "removed"
-            }
-          ],
-          "jsxNodesChanged": 1,
-          "bytesChanged": 102
-        }
-      }
-    },
-    {
       "name": "connect: refuses a handler of the app",
       "source": "connected",
       "scope": "file",
@@ -5269,6 +5234,156 @@
           ],
           "jsxNodesChanged": 1,
           "bytesChanged": 90
+        }
+      }
+    },
+    {
+      "name": "connect: a button of HTML toggles without parentheses",
+      "source": "elements",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "h1",
+          "event": "onClick",
+          "state": "open",
+          "to": "toggle"
+        }
+      ],
+      "format": {
+        "arrowParens": "avoid"
+      },
+      "expect": {
+        "output": "import { useState } from \"react\";\n\nimport { Card } from \"./card\";\n\nexport default function Page() {\n  const [open, setOpen] = useState(false);\n  return (\n    <main>\n      <button type=\"button\" onClick={() => setOpen(value => !value)}>\n        One\n      </button>\n      <a href=\"/a\" onClick={() => setOpen(value => !value)}>\n        Two\n      </a>\n      <Card onRetryPress={() => {}} />\n    </main>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Page.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 43
+        }
+      }
+    },
+    {
+      "name": "connect: a button of HTML toggles with parentheses",
+      "source": "elements",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "h1",
+          "event": "onClick",
+          "state": "open",
+          "to": "toggle"
+        }
+      ],
+      "format": {
+        "arrowParens": "always"
+      },
+      "expect": {
+        "output": "import { useState } from \"react\";\n\nimport { Card } from \"./card\";\n\nexport default function Page() {\n  const [open, setOpen] = useState(false);\n  return (\n    <main>\n      <button type=\"button\" onClick={() => setOpen((value) => !value)}>\n        One\n      </button>\n      <a href=\"/a\" onClick={() => setOpen(value => !value)}>\n        Two\n      </a>\n      <Card onRetryPress={() => {}} />\n    </main>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Page.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 43
+        }
+      }
+    },
+    {
+      "name": "connect: a toggle without parentheses is replaced",
+      "source": "elements",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "h2",
+          "event": "onClick",
+          "state": "open",
+          "to": "on"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\n\nimport { Card } from \"./card\";\n\nexport default function Page() {\n  const [open, setOpen] = useState(false);\n  return (\n    <main>\n      <button type=\"button\">One</button>\n      <a href=\"/a\" onClick={() => setOpen(true)}>\n        Two\n      </a>\n      <Card onRetryPress={() => {}} />\n    </main>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Page.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 15
+        }
+      }
+    },
+    {
+      "name": "connect: a component of the app with an event of its own",
+      "source": "elements",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_event",
+          "id": "x0",
+          "event": "onRetryPress",
+          "state": "open",
+          "to": "off"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\n\nimport { Card } from \"./card\";\n\nexport default function Page() {\n  const [open, setOpen] = useState(false);\n  return (\n    <main>\n      <button type=\"button\">One</button>\n      <a href=\"/a\" onClick={() => setOpen(value => !value)}>\n        Two\n      </a>\n      <Card onRetryPress={() => setOpen(false)} />\n    </main>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Page.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 16
+        }
+      }
+    },
+    {
+      "name": "connect: replaces a state that only the control used",
+      "source": "connected",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n1",
+          "name": "digest",
+          "init": "false",
+          "value": "checked",
+          "event": "onChange"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nexport function Page({ save }: { save: () => void }) {\n  const [open, setOpen] = useState(false);\n  const [digest, setDigest] = useState(false);\n  return (\n    <Stack>\n      <Switch label=\"On\" checked={digest} onChange={setDigest} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Button onClick={save}>Save</Button>\n      <Button\n        type=\"button\"\n        onClick={() => {}}\n      >\n        Idle\n      </Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Page.digest",
+              "change": "added"
+            },
+            {
+              "name": "Page.jsx",
+              "change": "modified"
+            },
+            {
+              "name": "Page.on",
+              "change": "removed"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 102
         }
       }
     },

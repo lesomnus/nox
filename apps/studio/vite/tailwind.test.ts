@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { readTheme, themeFromCss } from "./tailwind";
+import type { Plugin, ResolvedConfig } from "vite";
+import { readTheme, searchingIn, themeFromCss } from "./tailwind";
 
 let root = "";
 beforeEach(() => {
@@ -16,6 +17,26 @@ const write = (name: string, text: string) => {
 };
 const pack = (version: string) =>
   write("node_modules/tailwindcss/package.json", JSON.stringify({ version }));
+
+it("has Tailwind look for classes in the app instead of in Studio", async () => {
+  const seen: string[] = [];
+  const plugin = (name: string): Plugin => ({
+    name,
+    configResolved: ({ root, base }) => void seen.push(name, root, base),
+  });
+  const plugins = (await searchingIn("/app", [
+    [Promise.resolve(plugin("@tailwindcss/vite:scan")), false],
+    plugin("other"),
+  ])) as [[Plugin, false], Plugin];
+  const config = { root: "/studio", base: "/" } as ResolvedConfig;
+  for (const { configResolved } of [plugins[0][0], plugins[1]])
+    if (typeof configResolved === "function")
+      await configResolved.call({} as never, config);
+  expect(seen).toEqual([
+    ...["@tailwindcss/vite:scan", "/app", "/"],
+    ...["other", "/studio", "/"],
+  ]);
+});
 
 describe("the theme of Tailwind", () => {
   it("comes from CSS since version 4", async () => {
@@ -90,7 +111,7 @@ describe("the theme of Tailwind", () => {
       `module.exports = { prefix: "tw-", theme: {
   spacing: { 0: "0px", 4: "1rem", px: "1px", half: "50%" },
   maxWidth: { 4: "1rem", md: "28rem" },
-  colors: { white: "#fff", red: { DEFAULT: "#f00", 500: "rgb(1 2 3 / <alpha-value>)" }, f: () => "x" },
+  colors: { white: "#fff", red: { DEFAULT: "#f00", 500: "rgb(1 2 3 / <alpha-value>)" }, ink: ({ opacityValue }) => "rgb(var(--ink) / " + opacityValue + ")", deep: { 1: () => "teal" }, odd: () => 1, bad: (o) => o.a.b },
   fontSize: { lg: ["1.125rem", { lineHeight: "1.75rem" }] },
   fontWeight: { bold: "700" },
   borderRadius: { DEFAULT: "0.25rem", full: "9999px" },
@@ -104,7 +125,13 @@ describe("the theme of Tailwind", () => {
       spacing: { 0: 0, 4: 16, px: 1 },
       sizes: { md: 448 },
       sizesForMax: true,
-      colors: { white: "#fff", red: "#f00", "red-500": "rgb(1 2 3)" },
+      colors: {
+        white: "#fff",
+        red: "#f00",
+        "red-500": "rgb(1 2 3)",
+        ink: "rgb(var(--ink) / 1)",
+        "deep-1": "teal",
+      },
       text: { lg: 18 },
       weights: { bold: 700 },
       radius: { DEFAULT: 4, full: 9999 },

@@ -310,7 +310,7 @@ describe("nesting", () => {
   });
   it("keeps what holds controls out of a control", () => {
     for (const outer of ["a", "button", "Button", "LinkButton"])
-      for (const name of ["FormField", "Form", "Dialog", "Drawer", "form"])
+      for (const name of ["FormField", "Form", "Dialog", "Drawer"])
         expect(nestingProblem(name, [outer])).toBeTruthy();
     expect(nestingProblem("Dialog", ["a", "Stack"])).toBe(
       "Dialog cannot be inside a. A control cannot contain another control.",

@@ -5,7 +5,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json};
 
 use crate::css::{LARGEST, Syntax, is_css, is_extreme};
+use crate::error::EditError;
 use crate::model::Value;
+use crate::nesting::Placed;
 use crate::print::{is_control, is_space};
 use crate::project::Project;
 use crate::style::Formats;
@@ -58,6 +60,9 @@ pub struct Component {
     /// Takes input, so it cannot contain another one that does.
     #[serde(default)]
     pub interactive: bool,
+    /// Usually holds something that takes input, so it cannot be inside of that either.
+    #[serde(default)]
+    pub controls: bool,
     /// Whether it takes the `className` and the `style` of HTML.
     #[serde(default)]
     styled: bool,
@@ -166,6 +171,10 @@ pub struct Spec {
     /// Something it needs can only come from code.
     #[serde(default)]
     pub partial: bool,
+    /// One of several objects. `fields` has the members of all of them, and an object takes those of
+    /// its own.
+    #[serde(default)]
+    pub variants: Option<Variants>,
     /// What every item of a list is.
     #[serde(default)]
     pub item: Option<Box<Spec>>,
@@ -175,6 +184,34 @@ pub struct Spec {
     /// The only numbers it takes.
     #[serde(default)]
     pub allowed: Option<Vec<f64>>,
+}
+
+/// Several objects that the value of the member `by` tells apart.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Variants {
+    pub by: String,
+    #[serde(deserialize_with = "cases")]
+    pub cases: Vec<(Value, Spec)>,
+}
+
+fn cases<'de, D: serde::Deserializer<'de>>(json: D) -> Result<Vec<(Value, Spec)>, D::Error> {
+    #[derive(Deserialize)]
+    struct Case {
+        value: Value,
+        #[serde(deserialize_with = "members")]
+        fields: Vec<(String, Spec)>,
+        #[serde(default)]
+        partial: bool,
+    }
+    let object = |case: Case| {
+        let spec = Spec {
+            fields: case.fields,
+            partial: case.partial,
+            ..Spec::new(Kind::Object)
+        };
+        (case.value, spec)
+    };
+    Ok(Vec::deserialize(json)?.into_iter().map(object).collect())
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -219,6 +256,7 @@ impl Spec {
             unit: None,
             fields: Vec::new(),
             partial: false,
+            variants: None,
             item: None,
             limits: Limits {
                 min: None,
@@ -477,58 +515,54 @@ impl Catalog {
         by_id.or_else(|| self.presets.iter().find(|preset| preset.name == name))
     }
 
-    fn html(&self, name: Option<&str>) -> Option<&Component> {
+    pub(crate) fn html(&self, name: Option<&str>) -> Option<&Component> {
         self.tag(name?).map(|index| &self.html.tags[index])
     }
 
-    /// Whether HTML allows it. A component of Nox goes wherever content does. What any other
-    /// component shows is unknown, so it can be anywhere.
-    fn allows(&self, parent: Option<&str>, child: Option<&str>) -> bool {
-        let (outer, inner) = (self.html(parent), self.html(child));
-        if (parent, child) == (Some("form"), Some("form")) {
-            return false;
-        }
-        let (Some(parent), Some(child)) = (parent, child) else {
-            return true;
-        };
-        let takes_input = |tag: Option<&Component>, name: &str| {
-            tag.or_else(|| self.component(name))
-                .is_some_and(|it| it.interactive)
-        };
-        if (outer.is_some() || inner.is_some())
-            && takes_input(outer, parent)
-            && takes_input(inner, child)
-        {
-            return false;
-        }
-        match (outer, inner) {
-            (Some(outer), Some(inner)) => (outer.content.holds.iter())
-                .any(|held| held == child || inner.content.is.contains(held)),
-            (Some(outer), None) => (outer.content.holds.iter())
-                .any(|held| matches!(held.as_str(), "flow" | "phrasing")),
-            (None, Some(inner)) => !inner.content.is.is_empty(),
-            (None, None) => true,
-        }
-    }
-
-    /// Whether `parent` can directly contain `child`. Either is missing when nothing is known about
+    /// Why `parent` cannot directly contain `child`. Either has no name when nothing is known about
     /// it.
-    pub(crate) fn accepts(&self, parent: Option<&str>, child: Option<&str>) -> bool {
-        if !self.allows(parent, child) {
-            return false;
+    pub(crate) fn accepts(&self, parent: Option<Placed>, child: &Placed) -> Result<(), EditError> {
+        let problem = self.html_problem(child, parent, false);
+        if problem.is_some() {
+            return Err(EditError::UnavailableComponent(problem));
         }
-        let parent = parent.filter(|name| self.tag(name).is_none());
-        let child = child.filter(|name| self.tag(name).is_none());
-        match (parent, child) {
+        let of_nox = |name: Option<&'_ str>| name.is_some_and(|name| self.tag(name).is_none());
+        let parent = parent.and_then(|parent| parent.name);
+        let parent = parent.filter(|name| of_nox(Some(name)));
+        let child = child.name.filter(|name| of_nox(Some(name)));
+        let fits = match (parent, child) {
             (_, Some(child)) => self.preset(child).is_some_and(|preset| preset.fits(parent)),
             (Some(parent), None) => self.component(parent).is_some_and(|c| c.open),
             (None, None) => true,
+        };
+        if fits {
+            Ok(())
+        } else {
+            Err(EditError::UnavailableComponent(None))
         }
     }
 
-    /// Whether a component can be the value of a property of `parent`. What the catalog does not
+    /// Why a component cannot be the value of a property of `parent`. What the catalog does not
     /// know can be an icon as well as anything else.
-    pub(crate) fn fits_slot(&self, parent: Option<&str>, prop: &str, child: Option<&str>) -> bool {
+    pub(crate) fn accepts_in(
+        &self,
+        parent: Option<Placed>,
+        prop: &str,
+        child: &Placed,
+    ) -> Result<(), EditError> {
+        if child.name.is_none_or(|name| self.component(name).is_none()) {
+            return Ok(());
+        }
+        let problem = self.html_problem(child, parent, true);
+        let name = parent.and_then(|parent| parent.name);
+        if problem.is_none() && self.fits_slot(name, prop, child.name) {
+            Ok(())
+        } else {
+            Err(EditError::UnavailableComponent(problem))
+        }
+    }
+
+    fn fits_slot(&self, parent: Option<&str>, prop: &str, child: Option<&str>) -> bool {
         let Some(child) = child.and_then(|name| self.component(name)) else {
             return true;
         };

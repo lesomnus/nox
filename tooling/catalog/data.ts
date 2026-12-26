@@ -33,6 +33,7 @@ export const catalogData = () => ({
     text: holdsText(name),
     ...(components[name].parents && { parents: components[name].parents }),
     ...(components[name].interactive && { interactive: true }),
+    ...(components[name].controls && { controls: true }),
     // It takes the `className` and the `style` of HTML, before the name of the layer.
     ...(components[name].props.style && { styled: true }),
     fields: Object.entries(fieldsOf(components[name])).flatMap(

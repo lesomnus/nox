@@ -1,3 +1,5 @@
+import { writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import type { Page } from "@playwright/test";
 import { format } from "prettier";
 import { expect, test, type Studio } from "./studio";
@@ -191,6 +193,88 @@ test.describe("controls without a state", () => {
     await apply(page);
     await expect.poll(studio.read).toContain("checked={weeklyDigest}");
     await expect(fixes).toHaveCount(1);
+  });
+});
+
+test.describe("other elements with a click", () => {
+  const plain = `import { Stack, Text } from "@lesomnus/nox";
+import { useState } from "react";
+
+export default function Page() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Stack>
+      <button type="button">Details</button>
+      <a href="#more">More</a>
+      {open && <Text>All about it</Text>}
+    </Stack>
+  );
+}
+`;
+  const withCard = plain
+    .replace('"react";\n', '"react";\nimport { Card } from "./card";\n')
+    .replace("      {open", "      <Card />\n      {open");
+  test.use({ source: plain, types: true });
+
+  test("are a button and a link of HTML, and a component of the app", async ({
+    studio,
+    page,
+  }) => {
+    await layer(studio, "Details").click();
+    await pick(page, "Toggle open");
+    await expect(review(page)).toContainText("<button onClick=");
+    await apply(page);
+    await expect
+      .poll(studio.read)
+      .toContain(
+        '<button type="button" onClick={() => setOpen((value) => !value)}>',
+      );
+    await formatted(studio);
+
+    // The address of a link is a property of its own.
+    await layer(studio, "More").click();
+    await page.getByRole("combobox", { name: "On click" }).click();
+    await expect(page.getByRole("option")).toHaveText([
+      "Nothing",
+      "Toggle open",
+    ]);
+    await page.keyboard.press("Escape");
+    await expect(section(page, "Interaction")).toContainText(
+      "goes to the address in href",
+    );
+
+    writeFileSync(
+      resolve(dirname(studio.file), "card.tsx"),
+      `export function Card({ onRetryPress, onLoad, onAskClick }: {
+  onRetryPress?: () => void;
+  onLoad?: () => void;
+  onAskClick?: () => boolean;
+}) {
+  onLoad?.();
+  void onAskClick;
+  return <button type="button" onClick={onRetryPress}>Retry</button>;
+}
+`,
+    );
+    studio.write(withCard);
+    await expect(
+      studio.screen().getByRole("button", { name: "Retry" }),
+    ).toBeVisible();
+    await layer(studio, "Card").click();
+    const event = page.getByRole("combobox", { name: "On retry press" });
+    await expect(event).toBeVisible({ timeout: 60_000 });
+    await expect(
+      section(page, "Interaction").getByRole("combobox"),
+    ).toHaveCount(1);
+    await event.click();
+    await page.getByRole("option", { name: "Toggle open" }).click();
+    await apply(page);
+    await expect
+      .poll(studio.read)
+      .toContain("<Card onRetryPress={() => setOpen((value) => !value)} />");
+    await page.keyboard.press("p");
+    await studio.screen().getByRole("button", { name: "Retry" }).click();
+    await expect(studio.screen().getByText("All about it")).toBeVisible();
   });
 });
 

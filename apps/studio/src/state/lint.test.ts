@@ -73,6 +73,24 @@ describe("nesting", () => {
     expect(homeless(layers, "LayerItem")).toMatch(/inside Layer/);
     expect(homeless(layers, "Text")).toBeUndefined();
   });
+  it("checks what comes along with a layer that moves", () => {
+    const { layers } = inspect(
+      nox(
+        `<div><a href="#"><div><i /></div></a><Stack><Text>One</Text></Stack><Stack><Button>Go</Button></Stack><p>Two</p></div>`,
+        "Button, Stack, Text",
+      ),
+    ).model;
+    const named = (name: string) => layers.filter((l) => l.name === name);
+    const [, link] = named("div");
+    const [plain, control] = named("Stack");
+    expect(refusal(layers, link, plain)).toBeUndefined();
+    expect(refusal(layers, link, control)).toMatch(
+      /Button cannot be inside a\./,
+    );
+    expect(refusal(layers, layers[0], control)).toBeUndefined();
+    expect(refusal(layers, link, "form")).toBeUndefined();
+    expect(refusal(layers, link, "button")).toMatch(/another control/);
+  });
 });
 
 describe("a state of several controls", () => {

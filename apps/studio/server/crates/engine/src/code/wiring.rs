@@ -212,6 +212,7 @@ fn call(setter: &str, to: Turn) -> String {
     match to {
         Turn::On => format!("() => {setter}(true)"),
         Turn::Off => format!("() => {setter}(false)"),
+        // The settings of the project decide whether the parentheses stay.
         Turn::Toggle => format!("() => {setter}((value) => !value)"),
     }
 }
@@ -361,7 +362,7 @@ fn turns(file: &File, owner: &str, element: &Element, name: &str) -> bool {
     let Some(text) = code(file, element, name) else {
         return false;
     };
-    let text = unbroken(text);
+    let text = unbroken(text).replace("(value => !value)", "((value) => !value)");
     let visits = text
         .strip_prefix(VISIT.0)
         .and_then(|t| t.strip_suffix(VISIT.1))

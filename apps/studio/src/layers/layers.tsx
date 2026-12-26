@@ -293,12 +293,15 @@ export function Layers() {
       JSON.stringify(before) === JSON.stringify(next) ? before : next,
     );
   /** Where a component could go at the pointer, other than among its siblings. */
-  function locateNest(e: React.DragEvent, name: string): Nest | undefined {
+  function locateNest(
+    e: React.DragEvent,
+    item: string | Layer,
+  ): Nest | undefined {
     const target = e.target as Element;
     const slot = target.closest<HTMLElement>("[data-into]")?.dataset.into;
     if (slot !== undefined) {
       const into = rows.find((l) => l.id === holder);
-      if (!into || !fits(layers, into, name, slot)) return;
+      if (!into || !fits(layers, into, item, slot)) return;
       const around = pathTo(layers, into.id);
       if (around.some((l) => drag?.ids.includes(l.id))) return;
       return { parent: into.id, slot, row: "", edge: "inside" };
@@ -311,7 +314,7 @@ export function Layers() {
     const box = row.getBoundingClientRect();
     const place = (e.clientY - box.top) / box.height;
     const parent = parentOf(layers, layer.id);
-    const holds = fits(layers, layer, name);
+    const holds = fits(layers, layer, item);
     const inside: Nest = { parent: layer.id, row: layer.id, edge: "inside" };
     if (holds && place > 0.25 && place < 0.75) return inside;
     if (canDrop(index)) return;
@@ -320,7 +323,7 @@ export function Layers() {
       childrenOf(layers, layer.id).length && !isClosed(collapsed, layer);
     if (holds && place >= 0.75 && open)
       return { parent: layer.id, index: 0, row: layer.id, edge: "after" };
-    if (parent && isLoose(layer) && fits(layers, parent, name)) {
+    if (parent && isLoose(layer) && fits(layers, parent, item)) {
       const after = place >= 0.5;
       return {
         parent: parent.id,
@@ -333,7 +336,7 @@ export function Layers() {
     // Rows that cannot hold the component stand for their container.
     const ancestor = pathTo(layers, layer.id)
       .reverse()
-      .find((l) => fits(layers, l, name));
+      .find((l) => fits(layers, l, item));
     return (
       ancestor && { parent: ancestor.id, row: ancestor.id, edge: "inside" }
     );
@@ -357,7 +360,7 @@ export function Layers() {
     if (!moving) return;
     const movers = layers.filter((l) => drag!.ids.includes(l.id));
     const places = movers.every(isMovable)
-      ? movers.map((l) => locateNest(e, l.name))
+      ? movers.map((l) => locateNest(e, l))
       : [];
     const same = new Set(places.map((p) => JSON.stringify(p))).size === 1;
     const place = same ? places[0] : undefined;

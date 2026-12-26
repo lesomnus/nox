@@ -139,6 +139,15 @@ const textOf = (node: ts.JsxChild | undefined) =>
       : isSpace(node)
         ? " "
         : undefined;
+/** What Prettier can break inside of. */
+const isGroup = (piece: Piece | undefined) =>
+  !!piece &&
+  typeof piece !== "string" &&
+  (!isElement(piece) ||
+    ts.isJsxFragment(piece) ||
+    (ts.isJsxElement(piece) && piece.children.length > 0) ||
+    (ts.isJsxElement(piece) ? piece.openingElement : piece).attributes
+      .properties.length > 0);
 /** Text that is more than a line break between two elements. */
 const isMeant = (text: string | undefined): text is string =>
   text !== undefined && !(isBlank(text) && hasBreak(text));
@@ -278,7 +287,8 @@ export function tidier(
     const forced = isList
       ? items.length > 1 &&
         items.every((i) => i.kind === items[0].kind && size(i) > 1)
-      : hasBreak(source.slice(node.getStart(ast), items[0].getStart(ast)));
+      : style.keepsBreaks &&
+        hasBreak(source.slice(node.getStart(ast), items[0].getStart(ast)));
     const flats = parts.flatMap((p) => p.flat ?? []);
     const [open, close] = isList
       ? ["[", "]"]
@@ -312,15 +322,56 @@ export function tidier(
     };
   }
 
+  /** The names of parameters between parentheses, which can have lines of their own. */
+  function parametersOf({
+    parameters: all,
+    equalsGreaterThanToken: arrow,
+  }: ts.ArrowFunction) {
+    if (!all.length) return;
+    const names = all.map((p) => p.getText(ast));
+    const start = source.lastIndexOf("(", all[0].getStart(ast));
+    const text = source.slice(start, arrow.end);
+    return text === `(${names.join(", ")}) =>` &&
+      all.every(
+        (p) => ts.isIdentifier(p.name) && p.getText(ast) === p.name.text,
+      )
+      ? { start, names }
+      : undefined;
+  }
   /** A handler that is one call, which can go below its parameters and have its arguments below. */
   function handler(attr: ts.JsxAttributeLike): Printed | undefined {
     const init = ts.isJsxAttribute(attr) ? attr.initializer : undefined;
     const expr = init && ts.isJsxExpression(init) ? init.expression : undefined;
     if (!expr || !ts.isArrowFunction(expr)) return;
     const { body, equalsGreaterThanToken: arrow } = expr;
+    const start = attr.getStart(ast);
+    const head = source.slice(start, arrow.end);
+    const parameters = parametersOf(expr);
+    /** The start with the parameters below it, if they have no room next to it. */
+    const headAt = (indent: string) => {
+      if (!parameters || columns(indent + head) <= width) return head;
+      const inner = newline + indent + style.step(indent);
+      const names = parameters.names.join("," + inner);
+      const before = source.slice(start, parameters.start + 1);
+      return `${before}${inner}${names}${style.last}${newline}${indent}) =>`;
+    };
+    if (
+      !ts.isBlock(body) &&
+      !ts.isArrowFunction(body) &&
+      isShort(body) &&
+      isBlank(source.slice(arrow.end, body.getStart(ast))) &&
+      isBlank(source.slice(body.end, init!.end - 1)) &&
+      !hasBreak(head)
+    ) {
+      const value = body.getText(ast);
+      return {
+        flat: `${head} ${value}}`,
+        broken: (indent) =>
+          `${headAt(indent)}${newline}${indent}${style.step(indent)}${value}${newline}${indent}}`,
+      };
+    }
     if (!ts.isCallExpression(body) || body.questionDotToken) return;
     const { expression: callee, arguments: args } = body;
-    const head = source.slice(attr.getStart(ast), arrow.end);
     const called = source.slice(callee.getStart(ast), callee.end);
     const parts = args.map((arg) => arg.getText(ast));
     const between = [
@@ -354,13 +405,19 @@ export function tidier(
             ? call
             : [
                 `${called}(`,
-                ...parts.map(
-                  (part, i) =>
-                    deeper + part + (i < parts.length - 1 ? "," : style.last),
-                ),
+                ...args.map((arg, i) => {
+                  const end = i < parts.length - 1 ? "," : style.last;
+                  const line = deeper + parts[i] + end;
+                  if (!ts.isArrowFunction(arg) || columns(line) <= width)
+                    return line;
+                  const start = arg.body.getStart(ast);
+                  const sign = source.slice(arg.getStart(ast), start).trimEnd();
+                  const below = newline + deeper + style.step(deeper);
+                  return deeper + sign + below + arg.body.getText(ast) + end;
+                }),
                 `${inner})`,
               ].join(newline);
-        return `${head}${newline}${inner}${text}${newline}${indent}}`;
+        return `${headAt(indent)}${newline}${inner}${text}${newline}${indent}}`;
       },
     };
   }
@@ -444,7 +501,7 @@ export function tidier(
     const bracket = style.sameLine && close === ">" ? parts.length - 1 : -1;
     const lines = parts.map(({ flat, broken }, i) =>
       flat !== undefined &&
-      columns(inner + flat) + Number(i === bracket) <= width
+      columns(inner + flat) + (i === bracket ? 1 + after : 0) <= width
         ? flat
         : broken(inner),
     );
@@ -492,24 +549,60 @@ export function tidier(
       between.push({ gap: part });
       pieces.push({});
     });
+    /** With `next`, the piece is laid out on its own for that many columns behind it. */
     const print = (
       { before, piece, after }: (typeof pieces)[0],
       used: number,
+      next?: number,
     ) => {
       const lead = before ? space : "";
+      const start = used + columns(lead);
+      const isOwn = (node: Element) => next !== undefined && node === piece;
       const text =
         piece === undefined || typeof piece === "string"
           ? (piece ?? "")
           : ((isElement(piece)
-              ? element(piece, indent, used + columns(lead), 0, visits)
+              ? element(
+                  ...([piece, indent, start, next ?? 0] as const),
+                  (node) => isOwn(node) || visits(node),
+                )
               : undefined) ?? moved(range(piece), indent));
       return lead + text + (after ? space : "");
     };
+    const fitsAt = (text: string, used: number) =>
+      !hasBreak(text) && used + columns(text) <= width;
+    /** What has to be on the line behind a piece that ends at `used`. */
+    const behind = (i: number, used: number) => {
+      if (pieces[i].after || i === between.length) return 0;
+      const { gap } = between[i];
+      const next = print(pieces[i + 1], used + columns(gaps[gap]));
+      if (gap === "line" || !fitsAt(gaps[gap] + next, used))
+        return gap === "space" ? columns(space) : 0;
+      if (isGroup(pieces[i + 1].piece)) return 0;
+      const isSpace = !pieces[i + 1].after && between[i + 1]?.gap === "space";
+      return columns(gaps[gap] + next) + (isSpace ? columns(space) : 0);
+    };
+    /**
+     * A piece that has room on its line, but not together with what is behind it. Prettier only
+     * looks at that for the first group after a line that it breaks for sure.
+     */
+    const crowded = (i: number, used: number) => {
+      const flat = print(pieces[i], used, 0);
+      if (!fitsAt(flat, used)) return;
+      const next = behind(i, used + columns(flat));
+      return used + columns(flat) + next > width
+        ? print(pieces[i], used, next)
+        : undefined;
+    };
     let text = "";
     let used = columns(indent);
+    let isFirst = false;
     pieces.forEach((piece, i) => {
-      const printed = print(piece, used);
-      const fits = !hasBreak(printed) && used + columns(printed) <= width;
+      const isMeasured = isFirst && isGroup(piece.piece);
+      if (isMeasured) isFirst = false;
+      const printed =
+        (isMeasured ? crowded(i, used) : undefined) ?? print(piece, used);
+      const fits = fitsAt(printed, used);
       text += printed;
       used = hasBreak(printed)
         ? columns(printed.slice(printed.lastIndexOf("\n") + 1))
@@ -517,13 +610,13 @@ export function tidier(
       if (i === between.length) return;
       const { gap, code } = between[i];
       const start = used + columns(gaps[gap]);
-      const next = print(pieces[i + 1], start);
-      const joins =
-        gap !== "line" &&
-        fits &&
-        !hasBreak(next) &&
-        start + columns(next) <= width;
-      if (joins) {
+      if (gap === "line" && fits) isFirst = true;
+      const hasRoom = () =>
+        fitsAt(print(pieces[i + 1], start), start) ||
+        (isFirst &&
+          isGroup(pieces[i + 1].piece) &&
+          crowded(i + 1, start) !== undefined);
+      if (gap !== "line" && fits && hasRoom()) {
         text += gaps[gap];
         used = start;
       } else {
@@ -734,7 +827,13 @@ export function tidier(
     const flat = always
       ? undefined
       : element(node, indent, columns(before), columns(after), visits);
-    if (flat !== undefined && !hasBreak(flat)) return at(region, flat);
+    // A tag with nothing but a string never breaks, but its parentheses do.
+    if (
+      flat !== undefined &&
+      !hasBreak(flat) &&
+      columns(before + flat + after) <= width
+    )
+      return at(region, flat);
     const inner = indent + style.step(indent);
     const text = element(node, inner, columns(inner), 0, visits);
     return at(region, text && `(${newline}${inner}${text}${newline}${indent})`);

@@ -47,6 +47,8 @@ export const styleFields = {
   ),
   gridTemplateColumns: text,
   gap: { ...length, values: 2 },
+  rowGap: length,
+  columnGap: length,
   width: size,
   height: size,
   minWidth: length,
@@ -342,7 +344,13 @@ const several = (names: readonly string[]) =>
  * Why HTML does not allow a tag directly inside another, or undefined. A component of Nox goes
  * wherever content does. What any other component shows is unknown, so it can be anywhere.
  */
-export function contentProblem(child: string, parent: string, nox: boolean) {
+export function contentProblem(
+  child: string,
+  parent: string,
+  nox: boolean,
+  /** What a person calls the child. */
+  title = child,
+) {
   const inner = htmlInfo(child);
   const outer = htmlInfo(parent);
   if (!inner && !nox) return;
@@ -355,12 +363,12 @@ export function contentProblem(child: string, parent: string, nox: boolean) {
   }
   if (inner && !inner.is.length) {
     const homes = [...infos].filter(([, tag]) => tag.holds.includes(child));
-    return `${child} belongs directly inside ${several(homes.map(([name]) => name))}.`;
+    return `${title} belongs directly inside ${several(homes.map(([name]) => name))}.`;
   }
   const { holds } = outer!;
   if (!holds.length) return `${parent} holds nothing else.`;
   return holds.includes("phrasing")
-    ? `${parent} holds only text and what goes on a line of text, and ${child} is a block.`
+    ? `${parent} holds only text and what goes on a line of text, and ${title} is a block.`
     : `${parent} holds only ${several(holds)}.`;
 }
 

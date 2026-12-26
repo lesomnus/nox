@@ -172,9 +172,13 @@ export function noxStudio({
       await files?.openModule(id);
       return files?.load(id);
     },
-    hotUpdate({ file }) {
-      // The edit server tells about these files, before and after they are written.
-      if (files?.manages(file)) return [];
+    hotUpdate({ file, modules }) {
+      // The edit server tells about these files, before and after they are written. Tailwind reads
+      // them itself and writes its style sheet anew, which depends on them.
+      if (files?.manages(file))
+        return modules
+          .flatMap((module) => [...module.importers])
+          .filter(({ id }) => id && /\.css(\?|$)/.test(id));
       files?.retry();
     },
     async configureServer(vite) {

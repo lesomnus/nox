@@ -32,7 +32,8 @@ pub enum EditError {
     OccupiedSlot,
     OwnDescendant,
     DifferentScope,
-    UnavailableComponent,
+    /// With the reason, if it is one of HTML.
+    UnavailableComponent(Option<String>),
     NameConflict(String),
     NotSiblings,
     UnsupportedCommand,
@@ -61,7 +62,7 @@ impl EditError {
             Self::OccupiedSlot => "occupied_slot",
             Self::OwnDescendant => "own_descendant",
             Self::DifferentScope => "different_scope",
-            Self::UnavailableComponent => "unavailable_component",
+            Self::UnavailableComponent(_) => "unavailable_component",
             Self::NameConflict(_) => "name_conflict",
             Self::NotSiblings => "not_siblings",
             Self::UnsupportedCommand => "unsupported_command",
@@ -100,7 +101,9 @@ impl fmt::Display for EditError {
             Self::DifferentScope => {
                 "This layer may use values that do not exist there. Move it in the source."
             }
-            Self::UnavailableComponent => "This component cannot be added here.",
+            Self::UnavailableComponent(reason) => {
+                (reason.as_deref()).unwrap_or("This component cannot be added here.")
+            }
             Self::NameConflict(name) => {
                 return write!(
                     f,
