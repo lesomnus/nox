@@ -99,6 +99,7 @@ Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `d
 | `document.create`        | `path`, `source`                                                                                   | The same, for a [new file](#new-files)                                                                                     |
 | `document.read`          | `document`                                                                                         | The same, after checking the disk                                                                                          |
 | `document.preview`       | `document`, `revision`?                                                                            | The [working content](#working-content) as the development server should run it                                            |
+| `document.extract`       | `document`, `revision`, `id`, `to`?, `name`, `scope`?                                              | `document` and the `source` of the file for a [new component](#new-components). Nothing is written.                        |
 | `document.outline`       | `document`, `task`?                                                                                | `outline`: the declarations and their parts, in the draft of the task or the working content                               |
 | `document.ranges`        | `document`, `task`                                                                                 | `revision` and the `ranges` the task may replace: `id`, `kind`, `symbol`, `node`, `range` and `text`                       |
 | `document.save`          | `document`, `token`, `baseRevision`, `source`                                                      | `document`, `revision`, `changed`, `entry`. Replaces the whole text. Human sessions only.                                  |
@@ -184,6 +185,12 @@ The list leaves out hidden files, what a `.gitignore` or `.ignore` below the roo
 
 `document.create` writes `source` to `path` and opens the file. Only a session of a person may do that. The path is relative to the root and its folder has to exist. The name starts with a letter or a digit, has only ASCII letters, digits, `.`, `-` and `_`, and ends with `.tsx`. The folders that `document.open` refuses are refused here too, and so is a link that leads outside. A file that exists is never replaced (`already_exists`). The history has no entry for a new file, because there is no version before it.
 
+### New components
+
+`extract` moves an element, or siblings from `id` to `to`, into a component called `name`, and leaves an instance of it with what the elements use from around them. Without `module` the component is added to the same file. With `module`, the command adds an import of `name` from there and nothing else, so the file has to exist: a client asks for it with `document.extract`, writes it with `document.create`, and then sends the command for the same `revision`. `document.extract` fails with `revision_conflict` if the document has moved on, and with `edit_rejected` for the reasons that the command has: `invalid_name` (it does not start with a capital letter), `name_taken`, `not_siblings` and `needs_scope`, whose message names what cannot be passed on.
+
+The `components` of a model are those that the file declares: `name`, `line`, `start` and `end` of the code, `top` if nothing is around it, and the `exports` that other files import it by. An instance of one is a layer with `local` and the same `definition.start`.
+
 ## Leases
 
 One session at a time may change a file. All components of a file share its lease. Other sessions keep reading, receiving events and previewing.
@@ -229,14 +236,14 @@ A task records what was asked, who works on it, and what it may change. It is al
 
 **Scope.** A task without permission for a change cannot make it, whichever command it uses.
 
-| Field                  | Allows                                                                                                                                                              |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `targets[].components` | These top-level components, with everything inside them                                                                                                             |
-| `targets[].functions`  | These functions, or handlers by their path, such as `ProfileCard.toggleFollow`                                                                                      |
-| `targets[].jsx`        | The JSX of these components and nothing else of them                                                                                                                |
-| `operations`           | Design commands by `type`: `set` (also for `list` and `renumber`), `unset`, `insert`, `move`, `reparent`, `wrap`, `unwrap`, `retag`, `paste`, `duplicate`, `remove` |
-| `code`                 | `jsx`: elements, attributes and the expressions in them. `logic`: state, handlers and other code of a component.                                                    |
-| `imports`              | Modules whose imports may change, by exact specifier. `*` allows every module.                                                                                      |
+| Field                  | Allows                                                                                                                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `targets[].components` | These top-level components, with everything inside them                                                                                                                        |
+| `targets[].functions`  | These functions, or handlers by their path, such as `ProfileCard.toggleFollow`                                                                                                 |
+| `targets[].jsx`        | The JSX of these components and nothing else of them                                                                                                                           |
+| `operations`           | Design commands by `type`: `set` (also for `list` and `renumber`), `unset`, `insert`, `move`, `reparent`, `wrap`, `unwrap`, `retag`, `paste`, `duplicate`, `remove`, `extract` |
+| `code`                 | `jsx`: elements, attributes and the expressions in them. `logic`: state, handlers and other code of a component.                                                               |
+| `imports`              | Modules whose imports may change, by exact specifier. `*` allows every module.                                                                                                 |
 
 A target without `components`, `functions` and `jsx` is the whole file, and a task shows `components: null` for it. The server refuses a command whose type is not allowed. The engine then compares the file before and after each command, so a `replace_body` that also changes the JSX needs the permission for JSX. Importing a Nox component that a design command inserts needs no permission of its own. Design commands do not lend their permission to code: without `code: ["jsx"]`, send them in a batch of their own.
 
@@ -306,7 +313,7 @@ The other types are listed in `tooling/catalog/index.ts`. A `batch` holds `comma
 
 **Dragging and scrubbing.** With `fromBase: true` the edits start again from the content the task began with, and replace what the task did to their documents so far. Their `revision` and node IDs are those of that content, so a client can send the current position of a drag without knowing the drafts in between. The history entry then lists only the last commands.
 
-**Refusals.** `out_of_scope`, `operation_denied` and `import_denied` mean that the task may not do this. `edit_rejected` means that the edit is wrong, with the engine's reason in `details.reason`. The design reasons are `syntax`, `unknown_node`, `stale_node`, `unknown_property`, `locked_property`, `required_property`, `invalid_value`, `invalid_css`, `out_of_range`, `invalid_path`, `invalid_index`, `invalid_snippet`, `not_container`, `not_child`, `shared_node`, `own_descendant`, `different_scope`, `unavailable_component`, `name_conflict` and `not_siblings`. Code has reasons such as `invalid_snippet`, `stale_range` or `unknown_symbol`. CODE_API.md explains them all.
+**Refusals.** `out_of_scope`, `operation_denied` and `import_denied` mean that the task may not do this. `edit_rejected` means that the edit is wrong, with the engine's reason in `details.reason`. The design reasons are `syntax`, `unknown_node`, `stale_node`, `unknown_property`, `locked_property`, `required_property`, `invalid_value`, `invalid_css`, `out_of_range`, `invalid_path`, `invalid_index`, `invalid_snippet`, `not_container`, `not_child`, `shared_node`, `own_descendant`, `different_scope`, `unavailable_component`, `name_conflict`, `not_siblings`, `invalid_name`, `name_taken` and `needs_scope`. Code has reasons such as `invalid_snippet`, `stale_range` or `unknown_symbol`. CODE_API.md explains them all.
 
 **Commit.** The commit names the `step` that was previewed, so nothing is saved that was not shown. A human session can leave out `task.preview` in its own task: `shown: true` says that the answer to its last batch showed the step. Any session may call `task.preview` to look at a draft; only the actor's call changes the state. When a task of an AI session ends for any reason, its leases return as described above.
 

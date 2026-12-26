@@ -36,7 +36,7 @@ The page imports the screen from `@screen`. While someone edits, that module is 
 
    `useOverlay(edit, art, screen)` draws what the screen does not show yet. It returns a ref; call its `current` as the `leave` of step 2, because a drawn move changes elements that React is about to update. `applyOverlay` does the same outside React.
 
-4. **Edit** with `edit.set`, `unset`, `insert`, `move`, `reparent`, `wrap`, `unwrap`, `retag`, `paste`, `duplicate`, `remove`, or `edit.apply` for several commands in one step.
+4. **Edit** with `edit.set`, `unset`, `insert`, `move`, `reparent`, `wrap`, `unwrap`, `retag`, `paste`, `duplicate`, `remove`, or `edit.apply` for several commands in one step and for `extract`.
 
    Pass the revision the IDs come from as `at`, because `edit` can be one step ahead of the screen. The promises reject with a `StudioError`. The state has the same error, so an event handler can end with `.catch(() => {})`.
 
