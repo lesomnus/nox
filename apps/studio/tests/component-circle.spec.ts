@@ -135,6 +135,7 @@ test.describe("without a loop yet", () => {
     // The use that starts it can be removed right here.
     await studio.selectLayer(2);
     await page.keyboard.press("Delete");
+    await expect(studio.layers()).toHaveCount(3);
     await studio.selectLayer(2);
     await page.keyboard.press("Delete");
     await expect(problem(page)).toHaveCount(0);
