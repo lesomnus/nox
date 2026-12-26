@@ -373,3 +373,23 @@ for (const [name, size] of [
       await expect(box).toHaveCount(0);
     }
   });
+
+test("the box has the keyboard at once, also if the page is slow", async ({
+  studio,
+  page,
+}) => {
+  const { box, field } = parts(page);
+  await studio.selectLayer(1);
+  // What the page puts off comes long after the next key.
+  await page.evaluate(() => {
+    const { setTimeout: real } = window;
+    window.setTimeout = ((run: () => void, ms = 0) =>
+      real(run, ms + 1000)) as typeof setTimeout;
+  });
+  await page.keyboard.press("Control+k");
+  await page.keyboard.press("p");
+  await expect(field).toHaveValue("p");
+  await page.keyboard.press("Escape");
+  await expect(box).toHaveCount(0);
+  await expect(studio.layers().nth(1)).toHaveAttribute("aria-selected", "true");
+});
