@@ -50,7 +50,7 @@ test("a field of Studio stands out from its panel in the dark theme", async ({
 
   // Studio lightens its own fields, which 17 on a panel of 16 would hide.
   await studio.selectLayer(2);
-  const label = page.getByRole("textbox", { name: "label", exact: true });
+  const label = page.getByRole("textbox", { name: "Label", exact: true });
   await expect(label).toHaveValue("Name");
   expect(
     (await shade(label)) - (await shadeOf("--ui-shade-16")),

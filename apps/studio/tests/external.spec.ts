@@ -198,7 +198,7 @@ test("edits touch only their own characters, and undo restores the file", async 
       "+\t\t\t<Stack gap={20} padding={8}   width={360}>",
     ]);
   await layer(studio, "Save").click();
-  await page.getByRole("textbox", { name: "Content" }).fill("Save changes");
+  await page.getByRole("textbox", { name: "Text", exact: true }).fill("Save changes");
   await page.keyboard.press("Enter");
   await expect.poll(app.diff).toEqual([
     "-\t\t\t<Stack gap={16} padding={8}   width={360}>",
@@ -385,7 +385,7 @@ test("the app's own components have an inspector and a place in the palette", as
   await expect(studio.screen().getByText("Next steps")).toBeVisible();
   await studio.click(studio.screen().getByText("Next steps"));
   await expect(studio.selection()).toHaveAttribute("data-layer", "Card");
-  const title = page.getByRole("textbox", { name: "title", exact: true });
+  const title = page.getByRole("textbox", { name: "Title", exact: true });
   await title.fill("What is next");
   await title.press("Enter");
   await expect
@@ -493,7 +493,7 @@ test("the inspector follows the types of the app while Studio is open", async ({
     await expect(studio.screen().getByText("New here")).toBeVisible();
     await studio.click(studio.screen().getByText("New here"));
     await expect(
-      page.getByRole("textbox", { name: "words", exact: true }),
+      page.getByRole("textbox", { name: "Words", exact: true }),
     ).toHaveValue("New here", { timeout: 30_000 });
   } finally {
     rmSync(added, { force: true });
@@ -606,7 +606,7 @@ export function Plan({ steps, about, columns = 1, progress = 0 }: Props) {
     await page.getByRole("button", { name: "About Progress" }).click();
     await expect(page.getByText("How far it is.")).toBeVisible();
     await expect(page.getByText("Use tone instead.")).toBeVisible();
-    await page.getByRole("combobox", { name: "columns", exact: true }).click();
+    await page.getByRole("combobox", { name: "Columns", exact: true }).click();
     await page.getByRole("option", { name: "3" }).click();
     await expect.poll(written).toContain("columns={3}");
     if (process.env.SHOTS)

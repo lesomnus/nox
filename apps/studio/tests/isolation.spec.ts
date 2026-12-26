@@ -206,7 +206,7 @@ test.describe("overlays of the app", () => {
     const box = await studio.box(text);
     for (const side of ["x", "y", "width", "height"] as const)
       expect(marked[side]).toBeCloseTo(box[side], 0);
-    const content = page.getByRole("textbox", { name: "content" });
+    const content = page.getByRole("textbox", { name: "Text", exact: true });
     await content.fill("Who else joins?");
     await content.press("Enter");
     const edited = overlays.replace("Who joins the team?", "Who else joins?");

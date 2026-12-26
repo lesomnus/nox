@@ -95,7 +95,7 @@ test("the inspector reads and writes utilities", async ({ studio, page }) => {
   await size.press("Enter");
   now = now.replace('"text-lg"', '"text-[13px]"');
   await studio.saved(now);
-  const color = page.getByRole("combobox", { name: "color", exact: true });
+  const color = page.getByRole("combobox", { name: "Color", exact: true });
   await color.fill("red-500");
   await color.press("Enter");
   now = now.replace('"text-[13px]"', '"text-[13px] text-red-500"');

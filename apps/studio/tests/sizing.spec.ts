@@ -39,7 +39,7 @@ test("colors take a theme token, a value or nothing", async ({
 }) => {
   await studio.selectLayer(0);
   await studio.button("Choose background").click();
-  await studio.button("background raised").click();
+  await studio.button("Background raised").click();
   const token = profile.replace('"#232427"', '"raised"');
   await studio.saved(token);
   const input = page.getByRole("textbox", { name: "background" });
@@ -91,9 +91,9 @@ test.describe("responsive rules", () => {
     await studio.selectLayer(0);
     await expect(studio.field("rule 1 width")).toHaveValue("360");
     await expect(
-      page.getByRole("combobox", { name: "rule 1 direction", exact: true }),
+      page.getByRole("combobox", { name: "Rule 1 direction", exact: true }),
     ).toHaveText("row");
-    const gap = page.getByRole("combobox", { name: /^rule 1 gap/ });
+    const gap = page.getByRole("combobox", { name: /^Rule 1 gap/ });
     await expect(gap).toContainText("sm");
   });
 });

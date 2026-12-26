@@ -45,7 +45,7 @@ const parts = (page: Page) => ({
   banner: page.locator(".holder-banner"),
   badge: page.locator(".editor-badge"),
   art: page.frameLocator(".art iframe"),
-  gap: page.getByRole("spinbutton", { name: "gap", exact: true }),
+  gap: page.getByRole("spinbutton", { name: "Gap", exact: true }),
   button: (name: string) => page.getByRole("button", { name, exact: true }),
 });
 async function ask(page: Page, prompt: string) {

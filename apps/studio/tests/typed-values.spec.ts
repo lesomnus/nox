@@ -174,7 +174,7 @@ test("Enter and Escape do the same in the text of a layer", async ({
   page,
 }) => {
   await studio.selectLayer(3);
-  const content = page.getByRole("textbox", { name: "content" });
+  const content = page.getByRole("textbox", { name: "Text", exact: true });
   await content.fill("Better");
   await content.press("Enter");
   await studio.saved(board().replace("Beta", "Better"));

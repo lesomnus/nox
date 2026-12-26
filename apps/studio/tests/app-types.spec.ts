@@ -95,7 +95,7 @@ test("a property that is one of several objects changes from one to another", as
 }) => {
   await add(studio);
   const action = page.getByRole("group", { name: "Action" });
-  const href = action.getByRole("textbox", { name: "action href" });
+  const href = action.getByRole("textbox", { name: "Action href" });
   await href.fill("/order");
   await href.press("Enter");
   const ordered = source.replace("/buy", "/order");

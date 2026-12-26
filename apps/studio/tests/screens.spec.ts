@@ -189,7 +189,7 @@ test.describe("search and list", () => {
   test.use({ source });
   test("change without touching data and events", async ({ studio, page }) => {
     await pick(studio, '<Text variant="subheading">Projects');
-    await page.getByRole("textbox", { name: "Content" }).fill("All projects");
+    await page.getByRole("textbox", { name: "Text", exact: true }).fill("All projects");
     await page.keyboard.press("Enter");
     let text = change(source, [
       '"subheading">Projects<',

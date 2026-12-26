@@ -251,7 +251,7 @@ async function edits(studio: Studio, page: Page) {
     await page.waitForFunction((value) => {
       const state = document.querySelector(".save-state")!;
       const input = document.querySelector<HTMLInputElement>(
-        '[role="spinbutton"][aria-label="gap"]',
+        '[role="spinbutton"][aria-label="Gap"]',
       );
       return (
         input?.value === value &&

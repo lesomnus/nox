@@ -72,7 +72,10 @@ export function spoken(name: string) {
     alt: "Alt text",
     href: "Link",
     src: "URL",
+    boxShadow: "Shadow",
   };
+  // A primitive says the rest in its style, under the label alone.
+  name = name.replace(/^style /, "");
   const [first] = name.split(" ");
   if (Object.hasOwn(labels, first))
     return labels[first] + name.slice(first.length);

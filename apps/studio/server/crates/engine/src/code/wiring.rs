@@ -73,12 +73,12 @@ pub fn steps(file: &File, node: usize, action: &CodeAction) -> Result<Vec<CodeAc
             steps.push(set(id, value, name.clone()));
             steps.push(set(id, event, changes(name)));
             // Nobody may use the one it had any more.
-            if let Some(before) = before.filter(|before| before != name) {
-                if is_state(file, &owner, before) {
-                    steps.push(CodeAction::RemoveDeclaration {
-                        symbol: format!("{owner}.{before}"),
-                    });
-                }
+            if let Some(before) = before.filter(|before| before != name)
+                && is_state(file, &owner, before)
+            {
+                steps.push(CodeAction::RemoveDeclaration {
+                    symbol: format!("{owner}.{before}"),
+                });
             }
             Ok(steps)
         }
