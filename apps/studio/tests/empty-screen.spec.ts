@@ -164,8 +164,11 @@ test.describe("a new screen", () => {
     await expect(dialog(page).getByRole("alert")).toContainText(
       "profile.tsx exists already",
     );
+    // A path is no name, so it leads nowhere else.
     await name.fill("../order");
-    await expect(dialog(page).getByRole("alert")).toContainText("Use letters");
+    await expect(name).toHaveAccessibleDescription(
+      "The file will be order.tsx.",
+    );
     await name.fill("order-list");
     const folder = dialog(page).getByLabel("Folder");
     const own = await folder.inputValue();

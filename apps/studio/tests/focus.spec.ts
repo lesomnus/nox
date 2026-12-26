@@ -104,9 +104,9 @@ test("leaving an empty field keeps the value, and Enter clears it", async ({
   const status = page.locator(".studio-status > p[role=status]");
   const fields: [number, () => ReturnType<Page["locator"]>, string][] = [
     [0, () => studio.field("gap"), "24"],
-    [2, () => editor(page, "background"), "surface"],
-    [1, () => editor(page, "content"), "Alpha"],
-    [4, () => editor(page, "label"), "City"],
+    [2, () => editor(page, "Background"), "surface"],
+    [1, () => editor(page, "Text"), "Alpha"],
+    [4, () => editor(page, "Label"), "City"],
     [5, () => editor(page, "padding of .card"), "12px"],
   ];
   for (const [layer, field, value] of fields) {
@@ -130,8 +130,8 @@ test("leaving an empty field keeps the value, and Enter clears it", async ({
   let now = source.replace("gap={24} ", "");
   await studio.saved(now);
   await studio.selectLayer(2);
-  await editor(page, "background").fill("");
-  await editor(page, "background").press("Enter");
+  await editor(page, "Background").fill("");
+  await editor(page, "Background").press("Enter");
   now = now.replace(' background="surface"', "");
   await studio.saved(now);
   await expect(canvas(page)).toBeFocused();
@@ -143,9 +143,9 @@ test("Enter leads to the canvas from every kind of field", async ({
 }) => {
   const fields: [number, () => ReturnType<Page["locator"]>, string][] = [
     [0, () => studio.field("width"), "310"],
-    [2, () => editor(page, "background"), "brand"],
-    [1, () => editor(page, "content"), "Beta"],
-    [4, () => editor(page, "label"), "Town"],
+    [2, () => editor(page, "Background"), "brand"],
+    [1, () => editor(page, "Text"), "Beta"],
+    [4, () => editor(page, "Label"), "Town"],
     [5, () => editor(page, "padding of .card"), "14px"],
   ];
   for (const [layer, field, value] of fields) {

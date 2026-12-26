@@ -52,7 +52,7 @@ test("an edit of a repeated row asks once and changes every row", async ({
   await expect(badge).toContainText("Repeated by .map (line 17)");
   // Nothing can be changed by accident.
   await expect(studio.field("gap")).toHaveCount(0);
-  await page.getByRole("button", { name: /^gap is shared/ }).click();
+  await page.getByRole("button", { name: /^Gap is shared/ }).click();
   await expect(dialog(page)).toContainText("This affects all 3 rows");
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
   await expect(studio.field("gap")).toHaveCount(0);

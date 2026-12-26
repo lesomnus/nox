@@ -231,22 +231,28 @@ test("a color of the theme can be typed by its name", async ({
     .toBe(css.replace("  color: #333333; /* ink */", "  /* ink */"));
 });
 
-test("a syntax error says on which line it is", async ({ studio, page }) => {
-  await select(studio, "section");
-  const section = page.getByRole("region", { name: "Style sheet" });
-  await expect(section.getByRole("group").first()).toBeVisible();
-  writeFileSync(
-    sheetOf(studio),
-    css.replace("  border-radius: 4px;", "  border-radius 4px;"),
-  );
-  await expect(section).toContainText("has a syntax error on line 4.");
-  // The message of Vite is above it.
-  await section.getByRole("button", { name: "line 4" }).dispatchEvent("click");
-  await expect(
-    page
-      .getByLabel(/^Source of .*card\.module\.css$/)
-      .locator('[data-selected="true"]'),
-  ).toContainText("border-radius 4px");
+test.describe("a syntax error", () => {
+  // Vite cannot load it either.
+  test.use({ logs: /card\.module\.css|^\[vite\]/ });
+  test("says on which line it is", async ({ studio, page }) => {
+    await select(studio, "section");
+    const section = page.getByRole("region", { name: "Style sheet" });
+    await expect(section.getByRole("group").first()).toBeVisible();
+    writeFileSync(
+      sheetOf(studio),
+      css.replace("  border-radius: 4px;", "  border-radius 4px;"),
+    );
+    await expect(section).toContainText("has a syntax error on line 4.");
+    // The message of Vite is above it.
+    await section
+      .getByRole("button", { name: "line 4" })
+      .dispatchEvent("click");
+    await expect(
+      page
+        .getByLabel(/^Source of .*card\.module\.css$/)
+        .locator('[data-selected="true"]'),
+    ).toContainText("border-radius 4px");
+  });
 });
 
 test("nothing can be edited before its uses are counted", async ({

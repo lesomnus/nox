@@ -300,7 +300,7 @@ test("values from code are locked and say why", async ({ studio }) => {
   await expect(studio.field("gap")).toHaveValue("16");
   await page.getByRole("treeitem", { name: "Set in code: gap" }).click();
   await expect(
-    page.getByRole("button", { name: /^gap is set in code, line \d+$/ }),
+    page.getByRole("button", { name: /^Gap is set in code, line \d+$/ }),
   ).toContainText("{gap}");
 });
 
@@ -572,7 +572,7 @@ export function Plan({ steps, about, columns = 1, progress = 0 }: Props) {
       .poll(written)
       .toMatch(/\{ label: 'Draw', tone: ["']calm["'] \}, \/\/ first/);
     await expect(
-      steps.getByRole("button", { name: /steps item 3 label is set in code/ }),
+      steps.getByRole("button", { name: /Steps item 3 label is set in code/ }),
     ).toBeVisible();
 
     // Items move with their comments and with what code computes in them.
@@ -615,7 +615,7 @@ export function Plan({ steps, about, columns = 1, progress = 0 }: Props) {
       await page.screenshot({ path: `${process.env.SHOTS}/structure.png` });
 
     await page
-      .getByRole("button", { name: /^onPick is handled in code, line/ })
+      .getByRole("button", { name: /^On pick is handled in code, line/ })
       .click();
     await expect(page.locator(".code")).toBeVisible();
   } finally {
