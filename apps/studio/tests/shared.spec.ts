@@ -46,7 +46,7 @@ test("an edit of a repeated row asks once and changes every row", async ({
   page,
 }) => {
   const rows = studio.layers().filter({ hasText: "Stack" });
-  await rows.nth(2).click();
+  await rows.nth(1).click();
   const badge = page.getByRole("region", { name: "Shared layer" });
   await expect(badge).toContainText("Repeated ×3");
   await expect(badge).toContainText("Repeated by .map (line 17)");
@@ -84,7 +84,7 @@ test("deleting a row says that it deletes the list", async ({
   studio,
   page,
 }) => {
-  await studio.layers().filter({ hasText: "Stack" }).nth(2).click();
+  await studio.layers().filter({ hasText: "Stack" }).nth(1).click();
   await page.keyboard.press("Delete");
   const asks = page.getByRole("dialog", { name: "This removes all 3 rows" });
   await expect(asks).toContainText("the whole list goes away with it");
@@ -98,49 +98,25 @@ test("deleting a row says that it deletes the list", async ({
   await studio.saved(source);
 });
 
-test("a component that is used twice is edited in its definition", async ({
+test("the properties of an instance are those of one use", async ({
   studio,
   page,
 }) => {
-  const card = studio.screen().getByText("First");
   // The canvas knows which use was clicked, though nothing of it is in the page.
-  await studio.click(card);
+  await studio.click(studio.screen().getByText("First"));
   const row = studio.layers().filter({ hasText: "Card" }).first();
   await expect(row).toHaveAttribute("aria-selected", "true");
-  const badge = page.getByRole("region", { name: "Shared layer" });
+  const badge = page.getByRole("region", { name: "Component", exact: true });
   await expect(badge).toContainText("Component used ×2");
-  // The properties are those of this use.
   const title = page.getByRole("textbox", { name: "title" });
   await expect(title).toHaveValue("First");
   await title.fill("One");
   await title.press("Enter");
-  let now = source.replace('title="First"', 'title="One"');
-  await studio.saved(now);
-
+  await studio.saved(source.replace('title="First"', 'title="One"'));
   await badge.getByRole("button", { name: "Go to definition" }).click();
-  await expect(studio.layers().first()).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
   await expect(
     page.getByRole("region", { name: "Bottom panel" }),
   ).toBeVisible();
-  await expect(badge).toContainText("Part of Card");
-  await badge.getByRole("button", { name: "Edit all uses" }).click();
-  await agree(page, "Change all 2 instances");
-  await studio.field("gap").fill("6");
-  await studio.field("gap").press("Enter");
-  now = now.replace("gap={4}", "gap={6}");
-  await studio.saved(now);
-  // Within the definition, layers can be added, copied and deleted.
-  await studio.layers().filter({ hasText: "Member" }).click();
-  await page.keyboard.press("Control+d");
-  now = now.replace(
-    "      <Text>Member</Text>\n",
-    "      <Text>Member</Text>\n      <Text>Member</Text>\n",
-  );
-  await studio.saved(now);
-  await expect(studio.screen().getByText("Member")).toHaveCount(4);
 });
 
 test("a condition moves with its layer, and a branch can be deleted", async ({

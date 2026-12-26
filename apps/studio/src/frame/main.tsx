@@ -21,7 +21,12 @@ import {
   type RunningScreen,
   type ScreenHost,
 } from "../client/screen";
-import { giveProps, loadSetup, type ScreenModule } from "../client/setup";
+import {
+  giveProps,
+  loadSetup,
+  setupOf,
+  type ScreenModule,
+} from "../client/setup";
 import { isInline } from "../state/nesting";
 import { followLayer } from "../state/tree";
 import { forgetClasses, withoutShown } from "./classes";
@@ -315,6 +320,7 @@ const snapshot = () => {
   changes?.();
   return takeSnapshot(container, {
     file,
+    shows: setupOf(file)?.export,
     revision: screen.model.revision,
     rendered,
     slot,

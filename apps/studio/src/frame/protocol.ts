@@ -89,6 +89,10 @@ export type Snapshot = {
   serial: number;
   /** The screen that is shown, by its path in the workspace. */
   file: string;
+  /** The component of the file that is shown by itself, instead of the screen. */
+  component?: string;
+  /** The export that the setup of the app shows for the file. */
+  shows?: string;
   /** The version of the screen that is shown. Empty before any version was loaded. */
   revision: string;
   /** The version rendered without an error. */

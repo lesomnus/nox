@@ -19,6 +19,7 @@ import {
   hitPath,
   identify,
   inside,
+  layerAt,
   nodeOf,
   pointIn,
   rectOf,
@@ -31,7 +32,7 @@ type Press = { clientX: number; clientY: number };
 /** An element and the layers around it, outermost first. */
 function around(node: FrameNode) {
   const path: FrameNode[] = [];
-  for (let n = node.layer(); n; n = n.parent?.layer()) path.unshift(n);
+  for (let n = layerAt(node); n; n = layerAt(n.parent)) path.unshift(n);
   return path;
 }
 /**

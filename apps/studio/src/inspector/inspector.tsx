@@ -58,7 +58,7 @@ import {
   type SectionName,
 } from "./sections";
 import { AppliesTo } from "./responsive";
-import { SharedBadge } from "./shared";
+import { InstanceBadge, SharedBadge } from "./shared";
 import "./inspector.css";
 
 export function Inspector() {
@@ -318,6 +318,7 @@ function Properties({
   return (
     <>
       <Title chosen={chosen} layers={layers} locked={!!locked} />
+      {!several && <InstanceBadge layer={chosen[0]} />}
       {!several && <SharedBadge layer={chosen[0]} />}
       {locked && (
         <p

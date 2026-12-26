@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Layer, Model } from "../../../../tooling/catalog";
+import { viewOf } from "./component";
 import { readModel } from "./html";
 import { load, save } from "./persist";
 import { getSession, holderOf, useStudio } from "./store";
@@ -194,6 +195,9 @@ export function useLayerChanges(): readonly LayerChange[] {
   const revision = useStudio((s) =>
     holderOf(s)?.kind === "ai" ? s.edit.savedRevision : "",
   );
+  const component = useStudio((s) => s.component);
+  const shows = useStudio((s) => s.shows);
+  const focus = { component, shows };
   const [, fetched] = useState(0);
   const base = revision ? baseOf(revision) : undefined;
   useEffect(() => {
@@ -206,7 +210,7 @@ export function useLayerChanges(): readonly LayerChange[] {
     );
     return () => void (active = false);
   }, [revision, base]);
-  return base ? changesOf(base, model) : none;
+  return base ? changesOf(viewOf(base, focus), model) : none;
 }
 
 let shown: boolean | undefined;
