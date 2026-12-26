@@ -1,6 +1,6 @@
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import type { StudioSetup } from "../../package/index.mjs";
-import { componentOf, loadSetup } from "./setup";
+import { componentOf, giveProps, loadSetup, setupOf, showAlone } from "./setup";
 
 const A = () => null;
 const B = () => null;
@@ -39,4 +39,25 @@ test("a setup that throws is the reason instead of a missing provider", async ()
     throw new Error("No session");
   });
   expect(componentOf({ default: A }, "a.tsx")).toMatch(/No session/);
+});
+
+test("shows a component by itself, without what the setup says about the screen", async () => {
+  await applySetup({
+    screens: { "a.tsx": { export: "A", props: { open: true } } },
+  });
+  vi.stubGlobal("__noxScreen", { parts: { Row: B } });
+  showAlone("Row");
+  try {
+    expect(componentOf({ default: A, A }, "a.tsx")).toBe(B);
+    expect(setupOf("a.tsx")).toBeUndefined();
+    giveProps({ title: "One" });
+    expect(setupOf("a.tsx")).toEqual({ props: { title: "One" } });
+    showAlone("Gone");
+    expect(componentOf({ default: A }, "a.tsx")).toMatch(/Gone is not in/);
+  } finally {
+    showAlone(undefined);
+    giveProps(undefined);
+    vi.unstubAllGlobals();
+  }
+  expect(setupOf("a.tsx")?.export).toBe("A");
 });

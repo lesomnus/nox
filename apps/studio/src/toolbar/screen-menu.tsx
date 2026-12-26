@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ValueMenu } from "@lesomnus/nox";
-import { goToScreen, recentFiles, useGone } from "../state/screens";
+import {
+  goToScreen,
+  leaveComponent,
+  recentFiles,
+  useGone,
+} from "../state/screens";
 import { nameOf, setState, useStudio } from "../state/store";
 
 type Screens = { current: string; screens: string[] };
@@ -11,7 +16,8 @@ const create = "\0new";
 /** Switch to another screen the dev server offers, or open any other file. */
 export function ScreenMenu() {
   const [list, setList] = useState<Screens>();
-  const file = useStudio((s) => s.model.file);
+  const file = useStudio((s) => s.trail[0]?.file ?? s.model.file);
+  const inside = useStudio((s) => !!s.component);
   const gone = useGone();
   const latest = useRef(0);
   // Files come and go outside of Studio. Nothing tells about those that nobody opened yet.
@@ -69,7 +75,7 @@ export function ScreenMenu() {
         choose={async (path) => {
           if (path === create) return setState({ dialog: "new" });
           if (path === other) return setState({ dialog: "open" });
-          if (path === file) return;
+          if (path === file) return inside ? leaveComponent(0) : undefined;
           await goToScreen(path);
         }}
       />

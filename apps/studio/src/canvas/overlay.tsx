@@ -14,13 +14,13 @@ import { Glyph } from "../icons";
 import { keyOf, useLayerChanges, useMarksShown } from "../state/marks";
 import { colorOf, useOthers } from "../state/others";
 import { takesAny } from "../palette/components";
+import { titleOf } from "../state/component";
 import { fits, isInline } from "../state/nesting";
 import {
   current,
   dragShown,
   getState,
   isLocked,
-  nameOf,
   labelOfItem,
   layerById,
   layersOf,
@@ -553,7 +553,7 @@ const FrameChrome = memo(function FrameChrome({
   // Up to the next frame. A single one has all the space.
   const room = several ? (width + FRAME_GAP) * zoom - 8 : undefined;
   const active = useStudio((s) => s.frame === index);
-  const file = useStudio((s) => s.model.file);
+  const name = useStudio((s) => titleOf(s.model.file, s.component));
   const none = useStudio((s) => !s.selected);
   const heightNow = () => dom.links[index]?.height.shown ?? 0;
   const height = useMeasured(heightNow);
@@ -570,10 +570,7 @@ const FrameChrome = memo(function FrameChrome({
       edge.current!.style.height = length;
   });
   const state = useStudio((s) => s.frameStates?.[index]);
-  const title =
-    state === undefined
-      ? nameOf(file).replace(/\.tsx$/, "")
-      : state || "As set up";
+  const title = state === undefined ? name : state || "As set up";
   // Frames with states have the same width.
   const which = !several
     ? ""

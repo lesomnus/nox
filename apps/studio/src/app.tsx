@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { ResizeHandle } from "@lesomnus/nox";
 import { AwayNotice } from "./canvas/away-notice";
+import { ComponentPath } from "./canvas/component-path";
 import { AskBox } from "./agent/ask-box";
 import { HolderBanner } from "./agent/banner";
 import { LostBanner } from "./agent/lost";
@@ -137,6 +138,7 @@ export function Studio() {
         >
           <div className="canvas-area">
             <Canvas />
+            <ComponentPath />
             <AwayNotice />
             <StuckNotice />
             <ProblemNotice />

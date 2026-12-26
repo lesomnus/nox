@@ -11,6 +11,7 @@ import {
   type Rect,
 } from "../state/store";
 import { selectChildren } from "../state/actions";
+import { editComponent } from "../state/screens";
 import { parentOf, pathTo } from "../state/tree";
 import { isContent, runsOf } from "../state/runs";
 import {
@@ -164,7 +165,7 @@ export function rectOfText(node: FrameNode, text: string): Rect {
 }
 /**
  * What Enter does, on the canvas and in Layers: selects the children, or else edits the text of
- * the layer on the canvas.
+ * the layer on the canvas. A component of the app without both opens by itself.
  */
 export function enterSelection() {
   if (selectChildren()) return;
@@ -172,7 +173,7 @@ export function enterSelection() {
   if (!id) return;
   const type = () => {
     const [field] = textFields(id);
-    if (!field) return;
+    if (!field) return void editComponent(id);
     // Nobody could see what they type.
     if (!nodeOf(id, instance)) return notify("This text is not on the canvas.");
     reveal(id);

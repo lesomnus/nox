@@ -18,6 +18,7 @@ import { isOwnPage, PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
 import { hasTraces, loadedBy, loaderCode, stylesOf } from "./screen-module";
 import { handleFormat, Screens } from "./screens";
 import { handleStyleUses } from "./style-uses";
+import { handleComponents } from "./component-home";
 
 export type StudioOptions = {
   /** Only TSX files and CSS Modules below this directory can be edited. */
@@ -313,6 +314,16 @@ export function noxStudio({
             resolve(workspace),
             infoOf(app).project,
           ),
+      );
+      vite.middlewares.use(
+        "/__nox/component",
+        (req, res) =>
+          void handleComponents(
+            req.url,
+            res,
+            resolve(workspace),
+            infoOf(app).project,
+          ).catch(() => res.writeHead(500).end()),
       );
       vite.middlewares.use(
         "/__nox/format",

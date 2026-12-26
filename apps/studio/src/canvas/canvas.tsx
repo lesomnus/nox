@@ -9,6 +9,7 @@ import {
   setState,
   toggleSelected,
   useStudio,
+  placeNow,
 } from "../state/store";
 import { insertShown } from "../state/overlays";
 import { load, save } from "../state/persist";
@@ -204,14 +205,14 @@ export function Canvas() {
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const { alt, space, over, pointing } = useModifiers();
 
-  const file = useStudio((s) => s.model.file);
+  const place = useStudio(placeNow);
   useLayoutEffect(() => {
     // The view of last time can be from a larger window. What was cut off then stays so.
     const now = dom.viewport?.clientWidth ?? 0;
     const { width: last = Infinity } = load<{ width: number }>("pane");
     const cut = now < last && frameFits(last) && !frameFits(now);
     if (!getState().viewReady || cut) fitWhenLoaded();
-  }, [file]);
+  }, [place]);
   useLayoutEffect(() => {
     // A window that changes its size keeps a centered frame in the center.
     const sizeNow = () => ({
@@ -257,16 +258,16 @@ export function Canvas() {
   }, []);
   const frames = useStudio((s) => s.frames);
   const frame = useStudio((s) => s.frame);
-  const last = useRef({ file, frames, frame });
+  const last = useRef({ place, frames, frame });
   useLayoutEffect(() => {
     const before = last.current;
-    last.current = { file, frames, frame };
-    if (before.file !== file) return;
+    last.current = { place, frames, frame };
+    if (before.place !== place) return;
     // Another frame, or a drag of the edge, which would run away from the pointer.
     if (before.frame !== frame || before.frames.length !== frames.length)
       return;
     if (before.frames[frame] !== frames[frame] && !gestureActive()) keepFrame();
-  }, [file, frames, frame]);
+  }, [place, frames, frame]);
   useEffect(() => {
     const node = viewport.current;
     const wheel = (e: WheelEvent) => {
@@ -479,8 +480,8 @@ export function Canvas() {
       >
         <Artboard />
       </div>
-      <Overlay key={file} alt={alt} />
-      <EmptyScreen key={`empty ${file}`} />
+      <Overlay key={place} alt={alt} />
+      <EmptyScreen key={`empty ${place}`} />
       <PointerBadge />
     </div>
   );

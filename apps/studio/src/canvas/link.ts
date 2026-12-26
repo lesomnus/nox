@@ -285,7 +285,7 @@ export class FrameLink {
     // It never told about them, so it is not a frame of Studio that speaks.
     if (!page || sent.boxes?.length !== boxCount(page) * 4) return done();
     // The frame has not heard yet that another screen is open, and Vite forgot this one.
-    if (sent.file !== this.state?.file) return done();
+    if (!this.isOpen(sent)) return done();
     const snapshot: Snapshot = { ...sent, page };
     const { revision } = snapshot;
     const version = knownVersion(revision);
@@ -300,12 +300,17 @@ export class FrameLink {
     this.queue = turn;
   }
 
+  private isOpen({ file, component }: Pick<Snapshot, "file" | "component">) {
+    const { state } = this;
+    return file === state?.file && component === state.component?.key;
+  }
+
   private accept(
     snapshot: Snapshot,
     version: ScreenVersion | undefined,
     done: () => void,
   ) {
-    if (snapshot.file !== this.state?.file) return done();
+    if (!this.isOpen(snapshot)) return done();
     // The frame made it up, or Vite is about to announce the version again.
     if (snapshot.revision && !version) {
       this.unknown = snapshot;

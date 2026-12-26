@@ -50,6 +50,10 @@ export function outermost({ components = [] }: Model, inner: SourceComponent) {
   );
 }
 
+/** What the canvas calls a file or what is open of it. */
+export const titleOf = (file: string, component?: string) =>
+  component ?? file.replace(/^.*\//, "").replace(/\.tsx$/, "");
+
 /** How often the file itself uses one of its components. */
 export const usesIn = (
   layers: readonly Layer[],

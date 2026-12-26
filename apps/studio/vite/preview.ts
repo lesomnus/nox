@@ -368,7 +368,16 @@ const keyOf = (path: string, revision: string) => `${revision} ${path}`;
 const register = (model: WireModel, source: string) =>
   // Engines parse a string much faster than the same objects in code.
   `\n;if ((globalThis.__noxOpen ?? ${JSON.stringify(model.file)}) === ${JSON.stringify(model.file)}) globalThis.__noxScreen = { model: JSON.parse(${JSON.stringify(JSON.stringify(model))}), source: ${JSON.stringify(source)}, ` +
-  `url: import.meta.url, count: (globalThis.__noxScreen?.count ?? 0) + 1 };\n`;
+  `parts: ${partsOf(model)}, url: import.meta.url, count: (globalThis.__noxScreen?.count ?? 0) + 1 };\n`;
+/** The components of the module, also those that it does not export, to render one by itself. */
+const partsOf = ({ components = [] }: WireModel) => {
+  const names = components.flatMap(({ top, name }) => (top ? name : []));
+  // Studio can have a model for code that could not be compiled.
+  const parts = names.map(
+    (name) => `${name}: typeof ${name} === "undefined" ? undefined : ${name}`,
+  );
+  return `{ ${parts.join(", ")} }`;
+};
 
 /**
  * The marked source with the model beside it. It is no export, because React only keeps the

@@ -272,7 +272,11 @@ impl<'a> Document<'a> {
     fn components(&self, units: &Units) -> Vec<Declared> {
         let found = self.parsed.declarations.iter().filter(|d| d.is_component);
         let exports = |name: &str| {
-            let own = self.parsed.exports.iter().filter(|(local, _)| local == name);
+            let own = self
+                .parsed
+                .exports
+                .iter()
+                .filter(|(local, _)| local == name);
             own.map(|(_, exported)| exported.clone()).collect()
         };
         found
@@ -282,7 +286,11 @@ impl<'a> Document<'a> {
                 start: units.at(it.at),
                 end: units.at(it.range.end),
                 top: it.is_top,
-                exports: if it.is_top { exports(&it.name) } else { Vec::new() },
+                exports: if it.is_top {
+                    exports(&it.name)
+                } else {
+                    Vec::new()
+                },
             })
             .collect()
     }

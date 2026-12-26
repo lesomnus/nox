@@ -15,6 +15,7 @@ import {
   writeClipboard,
 } from "./clipboard";
 import { canBecome, componentOf, kindsFor, refusal } from "./nesting";
+import { editComponent, isEditable } from "./screens";
 import {
   consented,
   duplicateLayers,
@@ -233,6 +234,21 @@ export function selectionActions(): ActionMenuGroup[] {
         },
       ],
     },
+    ...(single && isEditable(layer)
+      ? [
+          {
+            label: "",
+            items: [
+              {
+                label: "Edit component",
+                shortcut: ["Enter"],
+                disabled: state.mode !== "design",
+                run: () => void editComponent(layer.id),
+              },
+            ],
+          },
+        ]
+      : []),
     {
       label: "",
       items: [

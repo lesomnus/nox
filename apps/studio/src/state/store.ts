@@ -58,6 +58,7 @@ import { speakerOf } from "./speaker";
 import { load, save } from "./persist";
 import { textTaken } from "./guard";
 import { componentNamed, viewOf, type Focus } from "./component";
+import type { Alone } from "../frame/protocol";
 import {
   allow,
   forgetConsent,
@@ -163,13 +164,25 @@ export type TextEdit = {
 };
 export type PanelState = { size: number; open: boolean; tab: string };
 /** What was open before a component, to go back there. */
-export type Stop = { file: string; component?: string; selected: string };
+export type Stop = {
+  file: string;
+  component?: string;
+  opening?: Opening;
+  /** The layer that was selected in a version of the file. */
+  selected: string;
+  revision: string;
+};
+/** How a component came to be open by itself. See `Alone`. */
+export type Opening = Pick<Alone, "key" | "sample" | "from">;
+/** What of a file is open by itself, and the way there. */
+export type InFile = Pick<StudioState, "component" | "opening" | "trail">;
 export type StudioState = Focus & {
   /** The layers and the text of the version on the canvas, which can be a draft. */
   model: Model;
   source: string;
   /** The places that lead to the open component, the first one first. */
   trail: readonly Stop[];
+  opening?: Opening;
   /** What the edit server knows about the file. It can be a step ahead of the canvas. */
   edit: EditState;
   /** The layer selected last. Empty when nothing is selected. */
@@ -1025,8 +1038,7 @@ function stateOf(model: Model, source: string, component?: string) {
  */
 export function replaceScreen(
   { model: shown, source }: ScreenVersion,
-  component?: string,
-  trail: readonly Stop[] = [],
+  { component, opening, trail = [] }: Partial<InFile> = {},
 ) {
   answer?.(false);
   answer = undefined;
@@ -1037,10 +1049,14 @@ export function replaceScreen(
   doomed = [];
   refused = undefined;
   picks++;
+  // The same file goes on, with what is still on its way to it.
+  const same = state.model.file === shown.file;
+  const { choices, heldLong } = state;
   state = {
     ...state,
     ...stateOf(viewed(shown, { component }), source, component),
     trail,
+    opening,
     pick: state.pick + 1,
     below: undefined,
     dialog: undefined,
@@ -1053,8 +1069,8 @@ export function replaceScreen(
     drag: undefined,
     staged: undefined,
     notice: undefined,
-    choices: [],
-    heldLong: false,
+    choices: same ? choices : [],
+    heldLong: same && heldLong,
     away: undefined,
   };
   for (const notify of listeners) notify();

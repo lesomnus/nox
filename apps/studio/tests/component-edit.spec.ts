@@ -1,4 +1,6 @@
-import { expect, test } from "./studio";
+import type { Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { expect, test, type Studio } from "./studio";
 
 const source = `import { Button, Stack, Text } from "@lesomnus/nox";
 import type { ReactNode } from "react";
@@ -87,4 +89,243 @@ test("what the screen passes in stays its own", async ({ studio, page }) => {
   await page.locator(".viewport").focus();
   await page.keyboard.press("Delete");
   await studio.saved(now.replace('      <Card title="Last" />\n', ""));
+});
+
+const path = (page: Page) =>
+  page.getByRole("navigation", { name: "Open component" });
+/** Selects an instance by a text in it and opens its component with the button in Properties. */
+async function edit(studio: Studio, text: string) {
+  await studio.click(studio.screen().getByText(text, { exact: true }).first());
+  await studio.button("Edit component").click();
+  await studio.loaded();
+}
+
+test("a component of the file opens by itself, with what its use gets", async ({
+  studio,
+  page,
+}) => {
+  await edit(studio, "Second");
+  await expect(path(page)).toContainText("profileCard");
+  await expect(path(page)).toContainText("Used in 2 places");
+  // Only the component is there, and its elements are layers like those of a screen.
+  await expect(studio.screen().getByText("Second")).toHaveCount(1);
+  await expect(studio.screen().getByText("First")).toHaveCount(0);
+  await expect(studio.layers()).toHaveCount(3);
+  await studio.click(studio.screen().getByText("Member"));
+  // Nobody has to agree to anything any more.
+  await page.getByRole("textbox", { name: "Text", exact: true }).fill("Guest");
+  await page.keyboard.press("Enter");
+  let now = source.replace("Member", "Guest");
+  await studio.saved(now);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await studio.selectLayer(0);
+  await studio.field("gap").fill("8");
+  await studio.field("gap").press("Enter");
+  now = now.replace("gap={4} padding={16}", "gap={8} padding={16}");
+  await studio.saved(now);
+
+  // Escape leads out of the layers and then back to the screen, with the instance selected.
+  await studio.selectLayer(1);
+  await page.locator(".viewport").focus();
+  await page.keyboard.press("Escape");
+  await expect(studio.layers().first()).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page.keyboard.press("Escape");
+  await expect(path(page)).toHaveCount(0);
+  await studio.loaded();
+  await expect(studio.screen().getByText("Guest")).toHaveCount(2);
+  await expect(
+    page.locator('[role="treeitem"][aria-selected="true"]'),
+  ).toContainText("Card");
+  // The history is that of the file.
+  await page.keyboard.press("Control+z");
+  await studio.saved(now.replace("gap={8} padding", "gap={4} padding"));
+  await page.keyboard.press("Control+z");
+  await studio.saved(source);
+});
+
+test("a component goes on with elements and functions of its use", async ({
+  studio,
+  page,
+}) => {
+  await edit(studio, "First");
+  await expect(studio.screen().getByText("Invite")).toBeVisible();
+  // They belong to the screen, so they are not selected here.
+  await studio.click(studio.screen().getByText("Invite"), {
+    modifiers: ["ControlOrMeta"],
+  });
+  await expect(
+    page.locator('[role="treeitem"][aria-selected="true"]'),
+  ).toContainText("Stack");
+  // After a reload it is still open, with something in the place of what only the app has.
+  await page.reload();
+  await expect(path(page)).toContainText("Card", { timeout: 20_000 });
+  await studio.loaded();
+  await expect(studio.screen().getByText("First")).toBeVisible();
+  await expect(studio.screen().getByText("children")).toBeVisible();
+  await page.getByRole("button", { name: "Close component" }).click();
+  await studio.loaded();
+  await expect(studio.screen().getByText("Second")).toBeVisible();
+  await expect(studio.layers()).toHaveCount(6);
+});
+
+test("a component of another file opens in that file", async ({
+  studio,
+  page,
+}) => {
+  const other = studio.file.replace("profile.tsx", "price.tsx");
+  const read = () => readFileSync(other, "utf8");
+  await studio.click(studio.screen().getByText("Price"), { button: "right" });
+  await page.getByRole("menuitem", { name: "Edit component" }).click();
+  await expect(path(page)).toContainText("Price");
+  await studio.loaded();
+  await expect(studio.screen().getByText("12")).toBeVisible();
+  await expect(path(page)).toContainText("Used in 1 place");
+  await expect(studio.layers()).toHaveCount(3);
+  // It is a part of the screen and none of its own.
+  const screens = page.getByRole("region", { name: "Screens" });
+  await expect(screens.getByRole("listitem")).toHaveCount(1);
+  await studio.selectLayer(0);
+  await studio.field("gap").fill("6");
+  await studio.field("gap").press("Enter");
+  await expect.poll(read).toBe(price.replace("gap={4}", "gap={6}"));
+  await page.keyboard.press("Control+z");
+  await expect.poll(read).toBe(price);
+  expect(studio.read()).toBe(source);
+  // The screen in the list is one click away.
+  await screens.getByRole("button", { name: "profile" }).click();
+  await expect(path(page)).toHaveCount(0);
+  await studio.loaded();
+  await expect(studio.screen().getByText("Second")).toBeVisible();
+});
+
+test("Enter and the command finder open a component", async ({
+  studio,
+  page,
+}) => {
+  await studio.click(studio.screen().getByText("Only here"));
+  await page.locator(".viewport").focus();
+  await page.keyboard.press("Enter");
+  await expect(path(page)).toContainText("Once");
+  await studio.loaded();
+  await expect(studio.screen().getByText("Member")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(path(page)).toHaveCount(0);
+  await studio.loaded();
+  await studio.click(studio.screen().getByText("Only here"));
+  await page.keyboard.press("Control+/");
+  await page
+    .getByRole("combobox", { name: "Find an action" })
+    .fill("edit component");
+  await page.keyboard.press("Enter");
+  await expect(path(page)).toContainText("Once");
+});
+
+test.describe("components in components", () => {
+  test.use({
+    source: `import { Box, Stack, Text } from "@lesomnus/nox";
+function Badge({ text }: { text: string }) {
+  return <Text weight="bold">{text}</Text>;
+}
+function Row({ name, pick }: { name: string; pick: (name: string) => string }) {
+  return (
+    <Stack direction="row" gap={8}>
+      <Badge text={pick(name)} />
+      <Text>Row</Text>
+    </Stack>
+  );
+}
+export default function Screen() {
+  const Local = () => <Text>Local</Text>;
+  return (
+    <Stack padding={20} gap={12}>
+      <Row name="ada" pick={(name) => name.toUpperCase()} />
+      <Box padding={8}>
+        <Local />
+      </Box>
+    </Stack>
+  );
+}
+`,
+  });
+  test("open one after the other, and the path leads back", async ({
+    studio,
+    page,
+  }) => {
+    await edit(studio, "Row");
+    // The function of the screen is the real one.
+    await edit(studio, "ADA");
+    await expect(path(page).getByRole("listitem")).toHaveText([
+      "profile",
+      "Row",
+      "Badge",
+    ]);
+    await expect(studio.screen().getByText("ADA")).toBeVisible();
+    await expect(studio.screen().getByText("Row")).toHaveCount(0);
+    await path(page).getByRole("button", { name: "Row" }).click();
+    await studio.loaded();
+    await expect(path(page).getByRole("listitem")).toHaveCount(2);
+    await expect(studio.screen().getByText("ADA")).toBeVisible();
+    await path(page).getByRole("button", { name: "profile" }).click();
+    await studio.loaded();
+    await expect(studio.screen().getByText("Local")).toBeVisible();
+  });
+  test("one that is declared in another one is edited where that is", async ({
+    studio,
+    page,
+  }) => {
+    const before = studio.read();
+    await studio.click(studio.screen().getByText("Local"), {
+      modifiers: ["ControlOrMeta"],
+    });
+    await studio.button("Edit component").click();
+    await expect(path(page)).toContainText("Local");
+    // It needs the code around it, so the rest is there and cannot be selected.
+    await expect(studio.screen().getByText("ADA")).toBeVisible();
+    await expect(studio.layers()).toHaveCount(1);
+    await studio.click(studio.screen().getByText("ADA"));
+    await expect(studio.selection()).toHaveCount(0);
+    await studio.click(studio.screen().getByText("Local"));
+    await page.getByRole("textbox", { name: "Text", exact: true }).fill("Near");
+    await page.keyboard.press("Enter");
+    await studio.saved(before.replace(">Local<", ">Near<"));
+    await page.getByRole("button", { name: "Close component" }).click();
+    await expect(studio.layers()).toHaveCount(4);
+  });
+  test("every window has its own", async ({ studio, page }) => {
+    const other = await studio.another();
+    try {
+      await edit(studio, "Row");
+      await expect(path(other.page)).toHaveCount(0);
+      await expect(other.layers()).toHaveCount(4);
+      const before = studio.read();
+      // What changes in the component is on the screen of the other window at once.
+      await studio.click(studio.screen().getByText("Row"));
+      const text = page.getByRole("textbox", { name: "Text", exact: true });
+      await text.fill("Line");
+      await text.press("Enter");
+      await studio.saved(before.replace(">Row<", ">Line<"));
+      await expect(other.screen().getByText("Line")).toBeVisible();
+      await expect(path(page)).toContainText("Row");
+    } finally {
+      await other.page.context().close();
+    }
+  });
+  test("preview states give a component other properties", async ({
+    studio,
+    page,
+  }) => {
+    await edit(studio, "Row");
+    await studio.button("Add a preview state…").click();
+    await page
+      .getByRole("textbox", { name: "Props as JSON" })
+      .fill('{ "name": "ben" }');
+    await studio.button("Apply").click();
+    await expect(studio.screen().getByText("BEN")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await studio.loaded();
+    await expect(studio.screen().getByText("ADA")).toBeVisible();
+  });
 });

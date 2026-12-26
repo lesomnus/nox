@@ -41,8 +41,8 @@ pub use css::Syntax;
 pub use document::revision;
 pub use error::EditError;
 pub use model::{
-    Action, Command, Declared, Definition, Layer, LayerScope, ListChange, Members, Model, NodeRemap, Part,
-    Placement, Problem, Property, Step, Value,
+    Action, Command, Declared, Definition, Layer, LayerScope, ListChange, Members, Model,
+    NodeRemap, Part, Placement, Problem, Property, Step, Value,
 };
 pub use project::{Project, ProjectComponent};
 pub use sheet::{is_broken as is_broken_sheet, is_sheet};

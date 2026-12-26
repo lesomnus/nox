@@ -21,7 +21,9 @@ import {
   useStudio,
   wholeModel,
 } from "../state/store";
+import { useApp } from "../state/app";
 import { usesIn } from "../state/component";
+import { editComponent, isEditable } from "../state/screens";
 import { missingConsent, scopeOf } from "../state/shared";
 
 /** How often a layer is on the screen, or 0 if the app shows none of them now. */
@@ -73,26 +75,41 @@ export function SharedBadge({ layer }: { layer: Layer }) {
 
 /** Says that a layer is one use of a component, whose inside is edited elsewhere. */
 export function InstanceBadge({ layer }: { layer: Layer }) {
-  const model = useStudio((s) => s.model);
+  const file = useStudio((s) => nameOf(s.model.file));
+  const locked = useStudio((s) => s.mode !== "design");
+  useApp();
   const { definition } = layer;
-  if (!definition) return null;
-  const uses = usesIn(wholeModel().layers, definition);
+  if (!isEditable(layer)) return null;
+  const uses = definition ? usesIn(wholeModel().layers, definition) : 0;
   return (
     <section className="shared-badge" aria-label="Component">
       <Glyph name="Layer" size={14} />
       <div>
         <strong>Component used{times(uses)}</strong>
         <p>
-          {`${layer.name} is defined in line ${definition.line} of ${nameOf(model.file)}. The properties here are those of this use.`}
+          {definition
+            ? `${layer.name} is defined in line ${definition.line} of ${file}.`
+            : `${layer.name} comes from ${layer.module}.`}{" "}
+          The properties here are those of this use.
         </p>
         <div className="shared-actions">
           <Button
             type="button"
-            variant="toolbar"
-            onClick={() => showCode(definition.line)}
+            disabled={locked}
+            title="Open the component by itself (Enter)"
+            onClick={() => void editComponent(layer.id)}
           >
-            Go to definition
+            Edit component
           </Button>
+          {definition && (
+            <Button
+              type="button"
+              variant="toolbar"
+              onClick={() => showCode(definition.line)}
+            >
+              Go to definition
+            </Button>
+          )}
         </div>
       </div>
     </section>
