@@ -1,0 +1,922 @@
+/*
+ * What is over what on the canvas. Every z-index there is one of these.
+ *
+ * The pane has the viewport with everything in it, and boxes of Studio over that. `.overlay` is a
+ * context of its own, so its numbers matter only inside of it. What has no number there is at the
+ * bottom, in the order of `Overlay`: the titles of the frames, where the agent works, what others
+ * have selected, and the outlines of twins.
+ *
+ * A thing that is small and that a person has to hit is over a large one that reacts as well. The
+ * spacing covers most of a container, so it is under all others. A mark is there for one draft
+ * and has no other place to go, so it is over everything that belongs to the selection.
+ */
+.canvas-area {
+  /* The empty screen, the frame of the focus, and the badge at the pointer. */
+  --z-viewport-front: 1;
+  /* The banner, the other notices and the card of a change. */
+  --z-notice: 3;
+  --z-ask: 4;
+  /* Nothing can be done without the server. */
+  --z-offline: 5;
+}
+.overlay {
+  --z-spacing: 10;
+  /* The button that fills an empty element, which can be as large as the element. */
+  --z-fill: 15;
+  --z-radius: 20;
+  /* With the handles for the size, the size itself and the button of the assistant. */
+  --z-selection: 30;
+  --z-insert: 40;
+  --z-insert-open: 41;
+  /* Names and distances, which let every click through. */
+  --z-hover: 50;
+  --z-mark: 60;
+  /* Where a drag leads. */
+  --z-drag: 70;
+  --z-guide: 80;
+  --z-text-editor: 90;
+  --z-text-lost: 91;
+  --z-ruler: 100;
+}
+.viewport {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: var(--studio-canvas);
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  cursor: default;
+}
+/* Only for somebody who looks for the focus. */
+.viewport[data-tabbed]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-viewport-front);
+  box-shadow: inset 0 0 0 2px var(--studio-accent);
+  pointer-events: none;
+}
+.viewport[data-hand] {
+  cursor: grab;
+}
+.viewport[data-mode="preview"] {
+  touch-action: auto;
+  user-select: text;
+  box-shadow: inset 0 2px 0 var(--studio-live);
+}
+.viewport[data-tool] {
+  cursor: crosshair;
+}
+.viewport:is([data-hand], [data-tool]) .overlay * {
+  pointer-events: none;
+}
+.world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+.art {
+  position: absolute;
+  top: 0;
+  overflow: hidden;
+  background: var(--studio-frame);
+  box-shadow: 0 0 0 1px var(--studio-line);
+}
+.art > iframe {
+  display: block;
+  border: 0;
+}
+/* A document that has not answered yet is white, also in the dark theme. */
+.art[data-blank] > iframe {
+  opacity: 0;
+}
+.art > iframe[inert] {
+  pointer-events: none;
+}
+.frame-silent {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 16px;
+  color: var(--ui-muted);
+  font: 13px/1.5 var(--ui-font-sans);
+}
+.world:has(.art + .art) .art[data-active="true"] {
+  box-shadow: 0 0 0 1px
+    color-mix(in srgb, var(--studio-accent) 70%, transparent);
+}
+.viewport[data-passing] {
+  box-shadow: inset 0 2px 0 var(--studio-live);
+}
+.viewport[data-passing] .overlay * {
+  pointer-events: none;
+}
+.empty-screen {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-viewport-front);
+  pointer-events: none;
+}
+.empty-screen > div {
+  position: absolute;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  box-sizing: border-box;
+  width: min(320px, calc(100% - 32px));
+  padding: 20px;
+  border: 1px solid var(--studio-line-strong);
+  border-radius: 12px;
+  background: var(--studio-panel);
+  font-size: 12px;
+  line-height: 17px;
+  text-align: center;
+  cursor: default;
+  pointer-events: auto;
+}
+.empty-screen strong {
+  font-size: 14px;
+}
+.empty-screen p {
+  margin: 0;
+  color: var(--ui-muted);
+  text-wrap: balance;
+}
+.empty-screen [role="group"] {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+.empty-screen [role="group"] button,
+.empty-screen-more {
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.empty-screen [role="group"] button {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  padding: 10px 4px;
+  border: 1px solid var(--studio-line-strong);
+  border-radius: 8px;
+}
+.empty-screen [role="group"] button:hover {
+  background: var(--ui-shade-40);
+}
+.empty-screen .empty-screen-more {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--ui-muted);
+}
+.empty-screen-more:hover {
+  background: var(--ui-shade-40);
+}
+.problem-notice,
+.away-notice {
+  position: absolute;
+  z-index: var(--z-notice);
+  left: 50%;
+  top: 32px;
+  translate: -50% 0;
+  display: flex;
+  gap: 10px;
+  width: max-content;
+  max-width: min(560px, calc(100% - 32px));
+  box-sizing: border-box;
+  padding: 10px 14px;
+  border: 1px solid var(--ui-action-error-color);
+  border-radius: 8px;
+  background: var(--studio-panel);
+  font-size: 12px;
+  line-height: 17px;
+}
+.away-notice {
+  border-color: var(--studio-line-strong);
+}
+.away-notice code {
+  overflow-wrap: anywhere;
+  font-family: var(--ui-font-mono);
+  font-size: 11px;
+}
+.away-notice a {
+  color: var(--studio-accent-text);
+}
+.problem-notice > .glyph {
+  flex: none;
+  margin-top: 1px;
+  color: var(--ui-action-error-color);
+}
+.problem-notice > div,
+.away-notice > div {
+  min-width: 0;
+}
+.problem-notice p,
+.away-notice p {
+  margin: 0;
+  color: var(--ui-muted);
+}
+.problem-notice ul {
+  display: grid;
+  gap: 2px;
+  margin: 6px 0 2px -6px;
+  padding: 0;
+  list-style: none;
+}
+.problem-notice li button {
+  display: flex;
+  gap: 8px;
+  max-width: 100%;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.problem-notice li button:hover {
+  background: var(--ui-hover);
+}
+.problem-notice b {
+  flex: none;
+  color: var(--studio-accent-text);
+}
+.problem-notice li span {
+  overflow-wrap: anywhere;
+  font-family: var(--ui-font-mono);
+  font-size: 11px;
+}
+.problem-notice div > button {
+  margin-top: 6px;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font: 500 11px/16px var(--ui-font-sans);
+}
+.overlay > *,
+.guides > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+}
+.overlay > .guides {
+  z-index: var(--z-guide);
+}
+.overlay > .spacing {
+  z-index: var(--z-spacing);
+}
+.overlay > .radius-handle {
+  z-index: var(--z-radius);
+}
+.overlay > .selection {
+  z-index: var(--z-selection);
+}
+.overlay > :is(.hover, .measured, .distance) {
+  z-index: var(--z-hover);
+}
+.overlay > :is(.agent-mark, .agent-gone) {
+  z-index: var(--z-mark);
+}
+.overlay
+  > :is(.drop-target, .beside, .drawn, .drop-slot, .drop-line, .marquee) {
+  z-index: var(--z-drag);
+}
+.overlay > .text-editor {
+  z-index: var(--z-text-editor);
+}
+/* What follows a drag is painted apart from the rest. */
+.overlay {
+  contain: layout style;
+}
+.overlay > :is(.selection, .drop-slot, .guides) {
+  will-change: transform;
+}
+.overlay button {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+}
+.selection,
+.hover,
+.twin,
+.member,
+.drop-target,
+.measured {
+  outline: 1px solid var(--studio-accent);
+}
+.selection {
+  outline-width: 1.5px;
+}
+.agent-mark {
+  border-radius: 2px;
+  outline: 1.5px solid var(--studio-agent);
+  outline-offset: 1px;
+}
+/* Above the corner, which has a handle while the layer is selected. */
+.mark-open.mark-open {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--studio-agent);
+  color: #1a1a1a;
+  box-shadow: 0 0 0 1.5px var(--studio-frame);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.mark-open.mark-open[data-kind="added"] {
+  border-radius: 4px;
+  background: var(--studio-added);
+}
+.mark-open.mark-open[data-kind="removed"] {
+  background: var(--studio-removed);
+}
+.mark-open[aria-expanded="true"] {
+  outline: 2px solid var(--studio-accent);
+}
+.change .mark-open.mark-open {
+  position: static;
+  flex: none;
+  box-shadow: none;
+  cursor: default;
+}
+/* Where the agent is at work. */
+.agent-work {
+  border-radius: 3px;
+  outline: 1.5px solid var(--studio-agent);
+  outline-offset: 1px;
+  background: color-mix(in srgb, var(--studio-agent) 8%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .agent-work {
+    overflow: hidden;
+  }
+  .agent-work::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      100deg,
+      transparent 30%,
+      color-mix(in srgb, var(--studio-agent) 34%, transparent) 50%,
+      transparent 70%
+    );
+    animation: agent-work 1.4s linear infinite;
+  }
+}
+@keyframes agent-work {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+.overlay .ask-open {
+  position: absolute;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--studio-panel);
+  color: var(--studio-agent-text);
+  box-shadow: 0 0 0 1px var(--studio-line-strong);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.ask-open[data-side="below"] {
+  top: calc(100% + 9px);
+}
+.ask-open[data-side="above"] {
+  bottom: calc(100% + 9px);
+}
+.twin,
+.selection[data-locked="true"] {
+  outline-style: dashed;
+}
+.hover {
+  outline-width: 1.5px;
+}
+.drop-target {
+  outline-width: 2px;
+  background: color-mix(in srgb, var(--studio-accent) 10%, transparent);
+}
+.drop-target[data-refused="true"] {
+  outline-color: var(--studio-measure);
+  background: color-mix(in srgb, var(--studio-measure) 10%, transparent);
+}
+.drop-target[data-refused="true"] .name-tag {
+  background: var(--studio-measure-strong);
+}
+.measured {
+  outline-color: var(--studio-measure);
+}
+.name-tag,
+.size-badge,
+.distance span,
+.pointer-badge {
+  position: absolute;
+  white-space: nowrap;
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: var(--studio-on-accent);
+  background: var(--studio-accent-strong);
+  font-variant-numeric: tabular-nums;
+}
+.name-tag {
+  left: -1px;
+  bottom: calc(100% + 3px);
+}
+.size-badge {
+  /* Beyond the handles. */
+  --away: calc(100% + 11.5px - var(--in-y, 4.5px) + var(--clear, 0px));
+  left: 50%;
+  top: var(--away);
+  translate: -50% 0;
+}
+.size-badge[data-side="above"] {
+  top: auto;
+  bottom: var(--away);
+}
+.size-badge[data-side="inside"] {
+  top: auto;
+  bottom: 5px;
+}
+.pointer-badge {
+  left: 0;
+  top: 0;
+  z-index: var(--z-viewport-front);
+  pointer-events: none;
+  font: 500 11px/16px var(--ui-font-sans);
+  background: var(--studio-spacing-strong);
+}
+
+.handle {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+}
+.handle[data-corner="false"][data-x="0"] {
+  left: 0;
+  right: 0;
+  height: var(--size-y);
+  cursor: ns-resize;
+}
+.handle[data-corner="false"][data-y="0"] {
+  top: 0;
+  bottom: 0;
+  width: var(--size-x);
+  cursor: ew-resize;
+}
+/* `--size-x` and `--in-x` tell how thick they are and how far they reach inside. See `handleRoom`. */
+.handle[data-x="-1"] {
+  left: calc(var(--in-x) - var(--size-x));
+}
+.handle[data-x="1"] {
+  right: calc(var(--in-x) - var(--size-x));
+}
+.handle[data-y="-1"] {
+  top: calc(var(--in-y) - var(--size-y));
+}
+.handle[data-y="1"] {
+  bottom: calc(var(--in-y) - var(--size-y));
+}
+.handle[data-corner="true"] {
+  width: var(--size-x);
+  height: var(--size-y);
+  cursor: nwse-resize;
+}
+.handle[data-corner="true"]:is(
+    [data-x="1"][data-y="-1"],
+    [data-x="-1"][data-y="1"]
+  ) {
+  cursor: nesw-resize;
+}
+.overlay .handle[data-corner="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  background: var(--studio-on-accent);
+  border: 1px solid var(--studio-accent);
+  border-radius: 1px;
+}
+/* A single dimension has no corners, so mark the edges that can be dragged. */
+.selection:not(:has([data-corner="true"])) .handle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 5px;
+  height: 14px;
+  background: var(--studio-on-accent);
+  border: 1px solid var(--studio-accent);
+  border-radius: 3px;
+}
+.selection:not(:has([data-corner="true"])) .handle[data-x="0"]::after {
+  width: 14px;
+  height: 5px;
+}
+
+.overlay .radius-handle {
+  padding: 0;
+  pointer-events: auto;
+  touch-action: none;
+  border: 1px solid var(--studio-accent);
+  border-radius: 50%;
+  background: var(--studio-on-accent);
+  cursor: default;
+}
+.overlay .radius-handle:hover {
+  background: var(--studio-accent);
+}
+
+.overlay .spacing {
+  --ink: color-mix(in srgb, var(--studio-spacing) 45%, transparent);
+  pointer-events: auto;
+  touch-action: none;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--ink) 0 1px,
+    transparent 1px 5px
+  );
+  opacity: 0;
+}
+.overlay .spacing[data-near="true"] {
+  opacity: 0.45;
+}
+.overlay .spacing[data-kind="padding"] {
+  --ink: color-mix(in srgb, var(--studio-accent) 45%, transparent);
+}
+.overlay .spacing:hover,
+.overlay .spacing[data-active="true"] {
+  opacity: 1;
+  background-color: color-mix(in srgb, var(--ink) 40%, transparent);
+}
+.overlay .spacing[data-closed="true"]:not(:hover, [data-active="true"]) {
+  opacity: 0;
+}
+.spacing[data-axis="x"] {
+  cursor: ew-resize;
+}
+.spacing[data-axis="y"] {
+  cursor: ns-resize;
+}
+.spacing[data-locked="true"] {
+  cursor: default;
+}
+.spacing[data-kind="gap"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 14px;
+  height: 2px;
+  max-width: 60%;
+  border-radius: 1px;
+  background: var(--studio-spacing);
+}
+.spacing[data-kind="gap"][data-axis="x"]::after {
+  width: 2px;
+  height: 14px;
+  max-width: none;
+  max-height: 60%;
+}
+
+.distance {
+  background: var(--studio-measure);
+}
+.distance[data-axis="x"] {
+  height: 1px !important;
+}
+.distance[data-axis="y"] {
+  width: 1px !important;
+}
+.distance span {
+  background: var(--studio-measure-strong);
+  left: 50%;
+  top: 5px;
+  translate: -50% 0;
+}
+.distance[data-axis="y"] span {
+  left: 5px;
+  top: 50%;
+  translate: 0 -50%;
+}
+.drop-slot {
+  border-radius: 2px;
+  outline: 1.5px dashed var(--studio-accent);
+  background: color-mix(in srgb, var(--studio-accent) 12%, transparent);
+}
+.beside {
+  outline: 1px dashed var(--studio-accent);
+}
+/** Fills up until holding still leads inside the container. */
+.hold {
+  display: block;
+  height: 3px;
+  margin: 1px 0 2px;
+  border-radius: 2px;
+  background: var(--studio-on-accent);
+  transform-origin: 0 0;
+  animation: hold linear both;
+}
+@keyframes hold {
+  from {
+    transform: scaleX(0);
+  }
+}
+.drawn {
+  outline: 1.5px solid var(--studio-accent);
+  background: color-mix(in srgb, var(--studio-accent) 12%, transparent);
+}
+.visitor {
+  outline: 1.5px solid var(--person);
+  outline-offset: 1px;
+}
+.visitor .name-tag {
+  left: auto;
+  right: -2px;
+  color: var(--studio-canvas);
+  background: var(--person);
+}
+.size-badge[data-covered] {
+  visibility: hidden;
+}
+.drop-line {
+  border-radius: 1px;
+  background: var(--studio-accent);
+}
+.drop-line[data-axis="x"] {
+  width: 3px !important;
+  margin-left: -1.5px;
+}
+.drop-line[data-axis="y"] {
+  height: 3px !important;
+  margin-top: -1.5px;
+}
+
+.frame-title {
+  display: flex;
+  gap: 4px;
+}
+.overlay .frame-label {
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+  padding: 2px 0;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--ui-muted);
+  pointer-events: auto;
+  cursor: default;
+}
+.overlay .frame-close {
+  width: 18px;
+  height: 20px;
+  border-radius: 4px;
+  font-size: 14px;
+  color: var(--ui-muted);
+  pointer-events: auto;
+}
+.overlay .frame-close:hover {
+  background: var(--ui-hover);
+  color: var(--ui-shade-237);
+}
+.frame-title[data-active="true"] .frame-label,
+.overlay .frame-label:is(:hover, [aria-pressed="true"]) {
+  color: var(--studio-accent-text);
+}
+.frame-label .frame-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.frame-label .frame-size {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.frame-edge {
+  width: 16px;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: ew-resize;
+  outline: none;
+}
+.frame-edge::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  width: 4px;
+  height: min(40px, 60%);
+  translate: 0 -50%;
+  border-radius: 2px;
+  background: var(--ui-shade-119);
+}
+.frame-edge:is(:hover, :focus-visible)::after {
+  background: var(--studio-accent);
+}
+.frame-edge:focus-visible::after {
+  outline: 2px solid var(--studio-accent);
+  outline-offset: 2px;
+}
+.overlay .text-editor {
+  pointer-events: auto;
+  user-select: text;
+  transform-origin: 0 0;
+  resize: none;
+  overflow: hidden;
+  margin: 0;
+  border: 0;
+  box-sizing: border-box;
+  background: var(--studio-frame);
+  outline: 1.5px solid var(--studio-accent);
+}
+.overlay .text-editor[data-lost] {
+  outline-color: var(--ui-action-error-color);
+}
+.text-lost {
+  z-index: var(--z-text-lost);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: 420px;
+  padding: 6px 8px;
+  translate: 0 calc(-100% - 8px);
+  border: 1px solid var(--ui-action-error-color);
+  border-radius: 6px;
+  background: var(--studio-panel);
+  pointer-events: auto;
+  cursor: default;
+}
+.text-lost p {
+  margin: 0 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.overlay .text-lost button {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--ui-hover);
+  cursor: pointer;
+}
+.overlay .text-lost button:focus-visible {
+  outline: 1.5px solid var(--studio-accent);
+}
+[data-studio-dragging],
+[data-studio-dragging] * {
+  user-select: none !important;
+}
+[data-studio-dragging] .viewport,
+[data-studio-dragging] .viewport * {
+  cursor: inherit !important;
+}
+/* The drop target speaks while something is dragged into it. */
+.overlay:has(.drop-target) :is(.size-badge, .handle) {
+  visibility: hidden;
+}
+.echo {
+  opacity: 0.6;
+}
+.overlay .marquee {
+  outline: 1px solid var(--studio-accent);
+  background: color-mix(in srgb, var(--studio-accent) 12%, transparent);
+}
+.equal {
+  background: color-mix(in srgb, var(--studio-measure) 30%, transparent);
+  outline: 1px solid var(--studio-measure);
+}
+
+.overlay .insert-slot {
+  --dot: 5px;
+  z-index: var(--z-insert);
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  pointer-events: auto;
+}
+.insert-slot span {
+  display: grid;
+  place-items: center;
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  background: var(--studio-accent);
+  color: transparent;
+  opacity: 0;
+  font: 600 13px/1 var(--ui-font-sans);
+}
+.insert-slot[data-near="true"] span {
+  opacity: 1;
+}
+.insert-slot:hover {
+  --dot: 18px;
+  z-index: var(--z-insert-open);
+}
+.insert-slot:hover span {
+  opacity: 1;
+  color: var(--studio-on-accent);
+  background: var(--studio-accent-strong);
+}
+.insert-slot:hover::before {
+  content: "";
+  position: absolute;
+  left: 18px;
+  top: 8px;
+  width: calc(var(--length) - 9px);
+  height: 2px;
+  background: var(--studio-accent);
+  pointer-events: none;
+}
+.insert-slot[data-axis="x"]:hover::before {
+  left: 8px;
+  top: 18px;
+  width: 2px;
+  height: calc(var(--length) - 9px);
+}
+.overlay .insert-empty {
+  z-index: var(--z-fill);
+  translate: -50% -50%;
+  padding: 2px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+  background: var(--studio-accent-strong);
+  color: var(--studio-on-accent);
+  pointer-events: auto;
+}
+
+.rulers,
+.ruler {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.rulers {
+  inset: 0;
+  z-index: var(--z-ruler);
+  overflow: hidden;
+}
+.rulers > i {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  background: var(--studio-panel);
+  border: solid var(--studio-line);
+  border-width: 0 1px 1px 0;
+  box-sizing: border-box;
+}
+.ruler rect:not(.ruler-mark) {
+  fill: var(--studio-panel);
+}
+.ruler path {
+  stroke: var(--ui-shade-119);
+  stroke-width: 1;
+}
+.ruler text {
+  font: 9px var(--ui-font-sans);
+  font-variant-numeric: tabular-nums;
+  fill: var(--ui-muted);
+}
+.ruler text[data-mark] {
+  fill: var(--studio-accent-text);
+  font-weight: 600;
+}
+.ruler-mark {
+  fill: color-mix(in srgb, var(--studio-accent) 28%, transparent);
+}
+.context-menu {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+.context-menu button[aria-haspopup] {
+  opacity: 0;
+  pointer-events: none;
+}

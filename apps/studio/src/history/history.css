@@ -1,0 +1,185 @@
+.history {
+  --ui-scroll-area-content-inset: 0px;
+  container-type: inline-size;
+  font-size: 12px;
+  line-height: 18px;
+}
+.history-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+}
+.history-columns > :first-child {
+  padding: 8px 8px 16px;
+  border-right: 1px solid var(--studio-line);
+}
+.history-side {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 8px 16px 16px;
+}
+@container (max-width: 620px) {
+  .history-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .history-columns > :first-child {
+    border: 0;
+  }
+  .history-columns[data-task="true"] > :first-child {
+    order: 1;
+  }
+}
+.history h3 {
+  margin: 4px 0 6px;
+  font: 600 11px/16px var(--ui-font-sans);
+  color: var(--ui-muted);
+}
+.history-columns > :first-child > :is(h3, p) {
+  margin-inline: 8px;
+}
+.history-empty {
+  max-width: 52ch;
+  margin: 0;
+  color: var(--ui-muted);
+}
+.history-list,
+.history-files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.history-entry > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+}
+.history-entry > div:first-child > button:first-child {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.history-entry button:not(:disabled) {
+  cursor: pointer;
+}
+.history-entry > div:first-child > button:first-child:not(:disabled):hover {
+  background: var(--ui-hover);
+}
+.history-entry .glyph {
+  flex: none;
+  color: var(--ui-muted);
+}
+.history-entry button[aria-expanded="true"] > .glyph:first-child {
+  rotate: 90deg;
+}
+.history-entry[data-gone] button > .glyph:first-child {
+  visibility: hidden;
+}
+.history-summary {
+  flex: 0 1 auto;
+  min-width: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-place {
+  flex: 0 10 auto;
+  min-width: 40px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--ui-hover);
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+.history-entry em {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-style: normal;
+  color: var(--ui-muted);
+}
+.history-entry em::before {
+  content: "· ";
+}
+.history-entry button > small {
+  flex: none;
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--ui-muted);
+}
+.history-entry[data-undone] .history-summary,
+.history-entry[data-gone] .history-summary {
+  color: var(--ui-muted);
+  text-decoration: line-through;
+}
+.history-entry > .changes {
+  max-width: 720px;
+  margin: 2px 8px 10px 28px;
+}
+.current-task h4 {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0 0 6px;
+  font: 500 12px/18px var(--ui-font-sans);
+  overflow-wrap: anywhere;
+}
+.current-task h4 > * {
+  flex: none;
+  margin-top: 1px;
+  color: var(--studio-agent-text);
+}
+.current-task dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 12px;
+  margin: 0;
+}
+.current-task dt {
+  color: var(--ui-muted);
+}
+.current-task dd {
+  margin: 0;
+}
+.current-task dd span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.history-files li {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  min-height: 22px;
+}
+.history-files li > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-files small {
+  flex: none;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--ui-muted);
+}
+.history-files small[data-who="ai"] {
+  color: var(--studio-agent-text);
+}
+.history-files small[data-who="me"] {
+  color: var(--studio-accent-text);
+}

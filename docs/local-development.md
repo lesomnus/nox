@@ -70,6 +70,26 @@ If a sibling checkout is outside Vite's permitted filesystem, add that checkout
 to `server.fs.allow` while retaining the app workspace allowance. Submodules
 inside the app normally avoid that extra filesystem setup.
 
+## Compare existing components with main
+
+`e2e/existing-components.spec.ts` compares the stories of every component with the ones of an earlier commit. It reads the box and the computed styles of each element, not pixels, and allows a difference of 1px in a box. It also compares the values of all theme tokens. `e2e/baseline` holds what it expects, and `commit.txt` in it names the commit. A new component is left out until a baseline has it.
+
+```sh
+npm run build-storybook
+npm run test:browser -- existing-components
+```
+
+The browser of this test does not see the fonts of the machine. Form controls, `monospace` and characters that Geist lacks, such as Hangul, are in the font of `e2e/baseline/font` instead. It has a box of the same width for every character, so sizes are the same on every Linux machine. This works through Fontconfig, so run the test and record the baseline on Linux.
+
+A failure names the story, the element and the property. If the change is on purpose, commit it and record the baseline again. Review the diff together with the change:
+
+```sh
+npm run baseline:record            # origin/main
+npm run baseline:record -- HEAD    # or another commit
+```
+
+This builds Storybook of that commit in a temporary worktree and takes a few minutes. The script leaves nothing behind but the files in `e2e/baseline`.
+
 ## Bring Nox into an app as a submodule
 
 ```sh

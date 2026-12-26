@@ -1,0 +1,326 @@
+import type { Category } from "./component";
+import type { components } from "./components";
+import type { primitives } from "./primitives";
+
+type Name = keyof typeof primitives | keyof typeof components;
+type Snippet = (tag: string) => string;
+
+const element =
+  (attributes = "", content = ""): Snippet =>
+  (tag) =>
+    content
+      ? `<${tag}${attributes && ` ${attributes}`}>${content}</${tag}>`
+      : empty(attributes)(tag);
+const empty =
+  (attributes = ""): Snippet =>
+  (tag) =>
+    `<${tag}${attributes && ` ${attributes}`} />`;
+
+/**
+ * One insertable starting point per component. Snippets import nothing but the
+ * component itself. A required callback starts as a no-op for the app to bind. A
+ * length that is the same as a token is that token, and a default is left out.
+ */
+export const presets = {
+  Text: element("", "Text"),
+  Stack: element('gap="sm"'),
+  Box: element('padding="md"'),
+  Grid: element('columns={2} gap="sm"'),
+  GridItem: element(),
+  Divider: empty(),
+  Spacer: empty(),
+  Button: element('type="button"', "Button"),
+  Layer: element("height={120}"),
+  LayerItem: element('anchor="top-right" padding="sm"'),
+  AspectRatio: element('ratio="16 / 9"'),
+  Image: empty('alt="" width={96} height={96}'),
+  Icon: empty('name="add"'),
+  Container: element("maxWidth={720}"),
+  LinkButton: element('href="#"', "Link"),
+  Checkbox: empty('aria-label="Option"'),
+  Radio: empty('aria-label="Option"'),
+  Switch: empty('label="Setting" checked={false} onChange={() => {}}'),
+  SegmentedControl: empty(
+    'label="View" value="one" options={[{ value: "one", label: "One" }, { value: "two", label: "Two" }]} onChange={() => {}}',
+  ),
+  ValueMenu: empty(
+    'label="Option" value="one" options={[{ value: "one", label: "One" }, { value: "two", label: "Two" }]} choose={() => {}}',
+  ),
+  DatePicker: empty('label="Date" placeholder="Choose a date"'),
+  Form: element("columns={2}"),
+  FormField: element('label="Label"', "<input />"),
+  Dialog: element("open={false} onClose={() => {}}"),
+  DialogHeader: element(),
+  DialogTitle: element("", "Title"),
+  DialogDescription: element("", "Description"),
+  DialogBody: element(),
+  DialogFooter: element(),
+  Drawer: element("open={false} onClose={() => {}}"),
+  Tabs: empty(
+    'aria-label="Views" value="one" items={[{ id: "one", label: "One" }, { id: "two", label: "Two" }]} onValueChange={() => {}}',
+  ),
+  AppShell: element(),
+  PageToolbar: element("", "Title"),
+  PageSearch: empty('aria-label="Search"'),
+  ListPage: element(),
+  DetailPage: element(),
+  SectionLayout: element(),
+  SectionGroup: element(),
+  Section: element('aria-label="Section"'),
+  SectionHeading: empty('title="Section"'),
+  SectionScrollArea: element('scrollbarLabel="Scroll section"', "Content"),
+  TableSection: element('aria-label="Records"'),
+  TableScrollArea: element('scrollbarLabel="Scroll records"', "{null}"),
+  Table: element('aria-label="Records"'),
+  TableCaption: element("", "Records"),
+  TableHeader: element(),
+  TableBody: element(),
+  TableFooter: element(),
+  TableRow: element(),
+  TableHead: element("", "Name"),
+  TableCell: element("", "Value"),
+  ResourceTable: element(
+    'label="Records" columns={[{ key: "name", header: "Name", width: 200, grow: true }]}',
+  ),
+  ResourceLink: element('href="#"', "Record"),
+  ScrollArea: element('scrollbarLabel="Scroll content"', "Content"),
+  SplitLayout: empty(
+    'node={{ kind: "pane", id: "main" }} renderPane={(id) => id} onResize={() => {}}',
+  ),
+  Skeleton: empty('width="60%"'),
+  Progress: empty('aria-label="Progress" value={40}'),
+} satisfies Record<Name, Snippet>;
+
+/**
+ * What an inserted component holds at first, where an empty one would show nothing. Catalog
+ * components with literal properties, as in a `paste`, or with a handler that does nothing yet.
+ */
+export const starters: Partial<Record<Name, string>> = {
+  Dialog: `<DialogHeader>
+  <DialogTitle>Dialog title</DialogTitle>
+</DialogHeader>
+<DialogBody>
+  <Text>Say what this dialog is about.</Text>
+</DialogBody>
+<DialogFooter>
+  <Button type="button">Close</Button>
+</DialogFooter>`,
+  Drawer: `<Stack gap="md" padding="lg">
+  <Text weight="semibold">Drawer title</Text>
+  <Text>Say what this drawer is about.</Text>
+</Stack>`,
+  Section: `<SectionHeading title="Section" />
+<Stack gap="sm">
+  <Text>Say what this section is about.</Text>
+</Stack>`,
+  Table: `<TableHeader>
+  <TableRow>
+    <TableHead>Name</TableHead>
+    <TableHead>Owner</TableHead>
+    <TableHead>Status</TableHead>
+  </TableRow>
+</TableHeader>
+<TableBody>
+  <TableRow>
+    <TableCell>Atlas</TableCell>
+    <TableCell>Lin Park</TableCell>
+    <TableCell>Active</TableCell>
+  </TableRow>
+  <TableRow>
+    <TableCell>Beacon</TableCell>
+    <TableCell>Noor Aziz</TableCell>
+    <TableCell>Active</TableCell>
+  </TableRow>
+  <TableRow>
+    <TableCell>Cinder</TableCell>
+    <TableCell>Sam Rivera</TableCell>
+    <TableCell>Archived</TableCell>
+  </TableRow>
+</TableBody>`,
+};
+
+export type PaletteItem = {
+  id: string;
+  label: string;
+  /** Export to import and insert. */
+  component: Name;
+  category: Category;
+  description?: string;
+  snippet: Snippet;
+  /** What it holds after an `insert`. A `wrap` puts something else inside. */
+  starter?: string;
+};
+const item = (
+  id: string,
+  label: string,
+  component: Name,
+  description: string,
+  snippet: Snippet,
+  category: Category = "Layout",
+  starter?: string,
+): PaletteItem => ({
+  id: `nox.preset.${id}`,
+  label,
+  component,
+  category,
+  description,
+  snippet,
+  ...(starter && { starter }),
+});
+
+/** Familiar names for arrangements that need no component of their own. */
+export const layoutPresets: readonly PaletteItem[] = [
+  item(
+    "row",
+    "Row",
+    "Stack",
+    "Children side by side",
+    element('direction="row" align="center" gap="sm"'),
+  ),
+  item(
+    "column",
+    "Column",
+    "Stack",
+    "Children from top to bottom",
+    element('gap="sm"'),
+  ),
+  item(
+    "wrap",
+    "Wrap",
+    "Stack",
+    "A row that continues on new lines, with separate gaps",
+    element('direction="row" wrap rowGap="sm" columnGap="xs"'),
+  ),
+  item(
+    "center",
+    "Center",
+    "Stack",
+    "Content in the middle of an area",
+    element('align="center" justify="center" height={160}'),
+  ),
+  item(
+    "align",
+    "Align",
+    "Stack",
+    "Content at one edge of an area",
+    element('direction="row" align="start" justify="end"'),
+  ),
+  item(
+    "padding",
+    "Padding",
+    "Box",
+    "Space around content",
+    element('padding="md"'),
+  ),
+  item(
+    "sized-box",
+    "Fixed size",
+    "Box",
+    "A fixed width and height",
+    element("width={96} height={96}"),
+  ),
+  item(
+    "expanded",
+    "Fill",
+    "Box",
+    "Always takes its share of the free space",
+    element('width="fill"'),
+  ),
+  item(
+    "flexible",
+    "Shrink",
+    "Box",
+    "Hugs its content and shrinks when space runs out",
+    element("shrink={1} minWidth={0}"),
+  ),
+  item(
+    "split",
+    "Split 1:2",
+    "Grid",
+    "Two columns that become one below 480px",
+    element(
+      'columns={["1fr", "2fr"]} gap="md" below={{ width: 480, columns: 1 }}',
+    ),
+  ),
+  item(
+    "card",
+    "Card",
+    "Box",
+    "A surface with a border that sets its content apart",
+    element('padding="lg" radius="lg" background="surface" border="line"'),
+    "Layout",
+    `<Stack gap="xs">
+  <Text variant="subheading">Card title</Text>
+  <Text variant="muted">Say what this card is about.</Text>
+</Stack>`,
+  ),
+  item(
+    "badge",
+    "Badge",
+    "Box",
+    "A short word about the state of something",
+    element(
+      'width="hug" paddingX="sm" radius="full" background="raised" border="line"',
+    ),
+    "Text",
+    `<Text variant="caption">New</Text>`,
+  ),
+  item(
+    "price",
+    "Price",
+    "Text",
+    "A number that stands out",
+    element('size="2xl" weight="semibold"', "$29"),
+    "Text",
+  ),
+  item(
+    "avatar",
+    "Avatar",
+    "Image",
+    "A round picture of somebody",
+    empty('alt="" width={40} height={40} radius="full" placeholder="raised"'),
+    "Media",
+  ),
+  item(
+    "title",
+    "Title",
+    "Text",
+    "The name of the page, as its first heading",
+    element('variant="title" as="h1"', "Title"),
+    "Text",
+  ),
+  item(
+    "heading",
+    "Heading",
+    "Text",
+    "The heading of a section",
+    element('variant="heading" as="h2"', "Heading"),
+    "Text",
+  ),
+  item(
+    "text-field",
+    "Text field",
+    "FormField",
+    "A labeled native text input",
+    presets.FormField,
+    "Controls",
+  ),
+  item(
+    "text-area",
+    "Text area",
+    "FormField",
+    "A labeled native input for several lines",
+    element('label="Label"', "<textarea rows={3} />"),
+    "Controls",
+  ),
+  item(
+    "setting-row",
+    "Setting row",
+    "Stack",
+    "A switch with a label that everybody sees",
+    element('direction="row" align="center" justify="space-between" gap="md"'),
+    "Controls",
+    `<Text>Setting</Text>
+<Switch label="Setting" checked={false} onChange={() => {}} />`,
+  ),
+];

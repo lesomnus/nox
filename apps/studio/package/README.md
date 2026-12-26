@@ -1,0 +1,163 @@
+# Nox Studio
+
+Edits the TSX screens of an app that uses `@lesomnus/nox`. Studio runs next to the app as a dev tool. It writes to the files of the app and adds nothing to its code or its build.
+
+## Set it up
+
+Studio is not on npm yet. In a checkout of Nox, run `npm run build`, `npm pack` and `node scripts/pack-studio.mjs .`, and install both archives in the app:
+
+```sh
+npm install ./lesomnus-nox-0.1.0.tgz
+npm install --save-dev ./lesomnus-nox-studio-0.1.0.tgz
+npx nox-studio
+```
+
+- Use the Studio of the same version as Nox where you can. With another version, Studio offers what the catalog of the app's Nox lists (`@lesomnus/nox/catalog.json`), or leaves out what an older one lacks. It says so in the terminal and in Issues. It starts with every Nox that has the components Studio itself is made of, and otherwise names what is missing.
+- The app needs Vite 7 or later, `@vitejs/plugin-react` and React 19.
+- The first start compiles the edit server, which needs [Rust](https://rustup.rs). `NOX_STUDIO_SERVER` names a server that is already built.
+- Studio keeps the journal of unfinished edits in `.nox-studio`, which git ignores by itself.
+
+## Tell it about the app
+
+Studio takes plugins, aliases, styles, variables and proxies from the `vite.config.*` of the app. The rest is in an optional `nox-studio.config.ts` next to it:
+
+```ts
+import { defineConfig } from "@lesomnus/nox-studio";
+
+export default defineConfig({
+  screens: "src/screens/**/*.tsx",
+  setup: "studio/setup.tsx",
+});
+```
+
+| Option       | Meaning                                                                        |
+| ------------ | ------------------------------------------------------------------------------ |
+| `root`       | Only files below it can be opened. Default: the directory of the configuration |
+| `screens`    | Patterns for the menu of screens. Default: every TSX file                      |
+| `screen`     | The screen to start with. `npx nox-studio <file>` does the same                |
+| `setup`      | The module described below                                                     |
+| `vite`       | Another Vite configuration, as a path or an object. `false` for none           |
+| `port`       | Default: 6010, or the next free port. Also `--port`                            |
+| `stateDir`   | Default: `.nox-studio` in `root`                                               |
+| `components` | What to say about components of the app. See below                             |
+
+The setup module runs in the browser, together with the screen. It gives screens what the app has around them: global styles, a session, a router, a theme and data.
+
+```tsx
+import { defineSetup } from "@lesomnus/nox-studio";
+import "../src/app.css";
+import { SessionProvider } from "../src/session";
+
+export default defineSetup({
+  wrapper: ({ children }) => (
+    <SessionProvider session={example}>{children}</SessionProvider>
+  ),
+  screens: {
+    "src/screens/account.tsx": { props: { account: { id: "1" } } },
+    "src/screens/orders.tsx": { export: "Orders" },
+  },
+});
+```
+
+### Screens that need something
+
+A screen that throws because the app passes it something can be fixed in two ways:
+
+- **In Studio** — **Preview states…** in the error, or in the inspector while nothing is selected, takes JSON for any number of named situations, such as _Empty_, _Loading_ and _Error_. The dialog lists the properties with their types. The menu in the toolbar switches between the states, and **Compare states** shows them side by side. They are kept in `preview-states.json` in the state directory, for this machine only. Their values win over those of the setup, and over what `render` passes to `Screen`.
+- **In the setup module** — For everybody who works on the app, and for values that JSON does not have.
+
+Replace providers that load data with ones that hold an example. A session, a router and a query cache look like this:
+
+```tsx
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
+
+const queries = new QueryClient({
+  defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+});
+queries.setQueryData(["orders"], [{ id: 1, name: "Paper" }]);
+
+export default defineSetup({
+  wrapper: ({ children }) => (
+    <QueryClientProvider client={queries}>
+      <MemoryRouter initialEntries={["/orders"]}>
+        <SessionProvider session={{ user: "Ada", call: async () => {} }}>
+          {children}
+        </SessionProvider>
+      </MemoryRouter>
+    </QueryClientProvider>
+  ),
+});
+```
+
+Use `render` in place of `props` for properties that need hooks. **Preview** runs the app's event code, so give the setup example data and not a real account.
+
+## The app's own components
+
+Studio reads the types of every component that a screen imports, with the TypeScript of the app, or with its own if that is version 7, which other programs cannot use yet. They are in Components under **This project** and have an inspector: strings, numbers, booleans and unions of strings become fields, and `children` decides whether something can be put inside. Studio makes up what is required, such as `title="Title"` or `onClose={() => {}}`. If it cannot, the component says what is missing. In a large app that takes some seconds, during which Studio is ready for everything else. The answer is kept in the state directory for the next start. While Studio runs, it follows the source files, `tsconfig.json` and the lock file: a component or a property that you add is there a moment after you save.
+
+`components` in the configuration adds what types do not tell, and components that no screen imports yet:
+
+```ts
+export default defineConfig({
+  components: {
+    "src/ui/card.tsx#Card": {
+      label: "Card",
+      group: "Cards",
+      props: { title: "New card" },
+      parents: ["Stack", "Grid", "main"],
+      hidden: ["testId"],
+      presets: [{ label: "Loud card", props: { title: "Look", tone: "loud" } }],
+    },
+    // The default export of a module.
+    "src/ui/tag.tsx": { children: "text" },
+    "@acme/ui#Badge": { insert: false },
+  },
+});
+```
+
+| Entry      | Meaning                                                                                       |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| `label`    | Its name in Components                                                                        |
+| `group`    | Its section there. Default: This project                                                      |
+| `props`    | Properties of a new one                                                                       |
+| `children` | What can be put inside: `any`, `text` or `none`. Default: what the type of `children` says    |
+| `parents`  | The only layers it can be put into, by name                                                   |
+| `hidden`   | Properties that the inspector leaves out                                                      |
+| `insert`   | `false` leaves it out of Components                                                           |
+| `presets`  | More entries, with a `label` and `props`, `content` or `jsx` with `<{tag}>` for the component |
+
+Properties for elements, such as `icon` or `header` with the type `ReactNode`, are rows in Layers, below the component. Insert or drag an element into one.
+
+## Tailwind
+
+If the app has Tailwind, the inspector and the handles on the canvas read and write classes on HTML elements: layout, spacing, size, color and typography. Dragging the padding of `p-4` makes it `p-6`, and a value that the theme has no name for becomes `p-[13px]`. The theme comes from `@theme` in the style sheets of the project, or from `tailwind.config.*` before version 4.
+
+- What an element has in `style` stays there. An element with a `style` and no class gets further styles there as well.
+- Classes with a variant, such as `md:p-4` or `hover:underline`, are chips that Studio leaves alone. They can still win over what the inspector says.
+- `gap-x-2` and `gap-y-2` are **columnGap** and **rowGap** in the inspector. A gap that you drag on the canvas changes the one of its direction if the element has it, and `gap-2` otherwise.
+- A class list that code puts together is locked as a whole.
+- Tailwind writes the CSS of a class when a file has it. Until it arrives, Studio draws what the class stands for. If it has not come after 15 seconds, the page shows the element without it, for example because Tailwind does not read that file.
+- Tailwind 4 looks for classes below the root of the app's Vite configuration, as it does in the app itself.
+- Colors that a `tailwind.config.*` writes as a function are shown the way they are without transparency.
+
+## Ask an AI agent
+
+The assistant needs one more package in the app and an API key. `npx nox-studio` then has the same assistant as in the repository of Nox:
+
+```sh
+npm install --save-dev @anthropic-ai/claude-agent-sdk
+ANTHROPIC_API_KEY=… npx nox-studio
+```
+
+An agent that you already use can connect instead. `npx nox-studio mcp --config` prints the entry for its configuration, and needs no key.
+
+## Limits
+
+- Studio shows one component of a file: the one in `export`, or else the default export, the one named like the file, or the first one.
+- Objects and arrays can be edited while they are literals. A union of objects can too, if a member with a constant in each, such as `kind`, tells them apart. Choosing another one keeps what both need and writes the rest anew. A function is shown as **Handled in code**, with a way to its line.
+- Of the style sheets, Studio reads CSS Modules (`*.module.css`), plain CSS that the screen or the setup imports, and the theme of Tailwind. Rules for a state, a media query, a `@layer` or several classes are only shown. A class of plain CSS has to be a text in `className`. Sass and Less are not read, and their classes are text.
+- New code follows the Prettier configuration of the project, or `.editorconfig`. `overrides` and configurations that are not JSON, such as `prettier.config.js`, need Prettier installed in the project. Without it, Studio says so in the terminal and in Issues, and names the file.
+- Studio knows what a component of the app renders if its source always returns the same element of HTML, such as a `tr`. Then the rules of that element hold for it. Any other component can be put anywhere in a table or a list.
+- A value that code decides is locked and names its line.
+- Lists of `screens` are read again when the menu is loaded, but new dependencies can make the page start over once.

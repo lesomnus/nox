@@ -1,0 +1,1021 @@
+.inspector {
+  --ui-scroll-area-content-inset: 0px;
+  --ui-form-control-radius: 6px;
+  min-height: 0;
+}
+.inspector-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 8px 0 16px;
+}
+.inspector-title h2 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0;
+  font: 600 13px/20px var(--ui-font-sans);
+}
+.inspector-title small {
+  padding-right: 8px;
+  color: var(--ui-muted);
+}
+.inspector-title > .glyph {
+  color: var(--studio-accent-text);
+}
+.inspector-path {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0 16px 10px;
+  margin-top: -6px;
+  font-size: 11px;
+}
+.inspector-path button {
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  font: inherit;
+  color: var(--ui-muted);
+  cursor: pointer;
+}
+.inspector-path button:hover {
+  color: inherit;
+}
+.inspector-path button:not(:last-child)::after {
+  content: "›";
+  margin-inline: 5px;
+}
+.inspector-section {
+  display: grid;
+  gap: 8px;
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--studio-line);
+}
+.inspector-section h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 2px;
+  font: 600 11px/16px var(--ui-font-sans);
+}
+.inspector-hint,
+.inspector-note p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 17px;
+  color: var(--ui-muted);
+}
+.inspector-note {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 16px;
+}
+.inspector kbd {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--ui-shade-48);
+  color: var(--ui-shade-237);
+  font: 10px var(--ui-font-sans);
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: center;
+  min-height: 28px;
+  font-size: 11px;
+}
+.field-label {
+  color: var(--ui-muted);
+  user-select: none;
+}
+.field-label > [data-scrub="true"],
+.number-prefix {
+  cursor: ew-resize;
+  touch-action: none;
+}
+.field-label > [data-scrub="true"]:hover {
+  color: inherit;
+}
+.field-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.field-control > .value-menu {
+  flex: 1;
+  min-width: 0;
+}
+.field-control .segmented-control {
+  flex: 1;
+}
+.field-control .segment {
+  min-height: 24px;
+}
+.field-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.inspector input[type="text"] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  outline: none;
+  background: var(--ui-form-control-background);
+  color: inherit;
+  font: 12px var(--ui-font-sans);
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+.inspector input::-webkit-inner-spin-button {
+  display: none;
+}
+.inspector input::placeholder {
+  color: var(--ui-shade-136);
+}
+.inspector :is(.number, .field-control > input[type="text"]) {
+  box-shadow: 0 0 0 1px transparent;
+  border-radius: 6px;
+}
+.inspector :is(.number, .field-control > input[type="text"]):hover {
+  box-shadow: 0 0 0 1px var(--studio-line-strong);
+}
+.inspector :is(.number, .field-control > input[type="text"]):focus-within {
+  box-shadow: 0 0 0 1px var(--studio-accent);
+}
+.number {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  background: var(--ui-form-control-background);
+}
+.number input {
+  flex: 1;
+  width: 0;
+}
+.number-prefix {
+  flex: none;
+  width: 24px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 28px;
+  color: var(--ui-muted);
+  user-select: none;
+}
+.inspector .number-prefix + input {
+  padding-left: 0;
+}
+.number-unit {
+  flex: none;
+  padding-right: 8px;
+  font-size: 11px;
+  color: var(--ui-muted);
+  pointer-events: none;
+}
+.number > .value-menu {
+  flex: none;
+  padding-right: 2px;
+}
+.number[data-token="true"] input {
+  color: var(--studio-accent-text);
+}
+
+.locked {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px dashed var(--studio-line-strong);
+  border-radius: 6px;
+  background: none;
+  color: var(--ui-muted);
+  font: 11px var(--ui-font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.locked .glyph {
+  flex: none;
+}
+.locked > :is(code, span) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.locked code {
+  color: var(--ui-shade-237);
+}
+.locked small {
+  flex: none;
+  font-size: 10px;
+}
+.locked:hover {
+  background: var(--ui-hover);
+}
+
+/* What a property such as `icon` holds. */
+.slot-value {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  background: var(--ui-form-control-background);
+  font: inherit;
+  text-align: start;
+}
+.slot-value[data-empty] {
+  border: 1px dashed var(--studio-line-strong);
+  color: var(--ui-muted);
+  background: none;
+}
+.slot-value > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.slot-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  color: var(--ui-muted);
+  background: none;
+}
+:is(.slot-value, .slot-button):hover {
+  color: inherit;
+  background: var(--ui-hover);
+}
+
+.alignment {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  flex: 1;
+  padding: 3px;
+  border-radius: 6px;
+  background: var(--ui-form-control-background);
+}
+.alignment button {
+  display: grid;
+  place-items: center;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  outline: none;
+}
+.alignment button::before {
+  content: "";
+  grid-area: 1/1;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--ui-shade-122);
+}
+.alignment button > span {
+  grid-area: 1/1;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+}
+.alignment button i {
+  width: 2px;
+  height: 10px;
+  border-radius: 1px;
+  background: var(--studio-accent);
+}
+.alignment button i:nth-child(2) {
+  height: 6px;
+}
+.alignment[data-row="false"] button i {
+  width: 10px;
+  height: 2px;
+}
+.alignment[data-row="false"] button i:nth-child(2) {
+  width: 6px;
+}
+.alignment button:hover > span {
+  opacity: 0.5;
+}
+.alignment button:is(:hover, [aria-checked="true"])::before {
+  opacity: 0;
+}
+.alignment button[aria-checked="true"] > span {
+  opacity: 1;
+}
+.alignment button[data-near="true"]::before {
+  background: var(--studio-accent);
+}
+.alignment button:focus-visible {
+  box-shadow: 0 0 0 1px var(--studio-accent);
+}
+.source h3 button {
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  font: 400 11px var(--ui-font-mono);
+  color: var(--studio-accent-text);
+  cursor: pointer;
+}
+.source h3 button:hover {
+  text-decoration: underline;
+}
+.source pre {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--ui-form-control-background);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 11px/17px var(--ui-font-mono);
+  color: var(--ui-shade-204);
+}
+
+/* The input already shows the resolved size of the current token. */
+.number .setting-trigger :has(> small) {
+  display: none;
+}
+
+.field-label {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.field-label {
+  padding-right: 6px;
+}
+.field-label > :first-child {
+  overflow: hidden;
+  line-height: 13px;
+  text-overflow: ellipsis;
+}
+.field-label > button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--ui-muted);
+  cursor: pointer;
+  opacity: 0;
+}
+.field:is(:hover, :focus-within) .field-label > button,
+.field-label > button:focus-visible {
+  opacity: 1;
+}
+.field-label > button:hover {
+  background: var(--ui-hover);
+  color: inherit;
+}
+.inspector .field input[aria-invalid="true"] {
+  color: var(--ui-action-error-color);
+}
+.field-control > .number ~ .segmented-control {
+  flex: none;
+  width: 78px;
+}
+.segmented-control[data-value="auto"] .segment-indicator {
+  opacity: 0;
+}
+.inspector-section h3 .more {
+  padding: 0 4px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--ui-muted);
+  font: 400 11px/16px var(--ui-font-sans);
+  cursor: pointer;
+}
+.inspector-section h3 .more:hover {
+  color: inherit;
+  background: var(--ui-hover);
+}
+
+.swatch {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--studio-line-strong);
+  border-radius: 4px;
+  /* Checks show through translucent colors. */
+  background: repeating-conic-gradient(#9995 0 25%, #fff5 0 50%) 0 0/8px 8px;
+  cursor: pointer;
+}
+.swatch > i {
+  position: absolute;
+  inset: 0;
+}
+.swatch[data-empty="true"] {
+  background: linear-gradient(
+    to top right,
+    transparent 47%,
+    var(--ui-action-error-color) 47% 53%,
+    transparent 53%
+  );
+}
+.swatch[aria-pressed="true"] {
+  outline: 2px solid var(--studio-accent);
+  outline-offset: 1px;
+}
+.color-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--ui-shade-32);
+}
+.color-panel > [role="group"] {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+.color-panel [role="group"] > .swatch {
+  width: auto;
+  height: 24px;
+  margin: 0;
+}
+
+/* What the element has from somewhere else, such as a style sheet. */
+.swatch[data-inherited] {
+  border-style: dashed;
+}
+.swatch[data-inherited] > i {
+  opacity: 0.5;
+}
+.color-panel > .tokens[role="group"] {
+  max-height: 220px;
+  overflow-y: auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 6px;
+}
+.token {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 4px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font: 11px var(--ui-font-sans);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.token > .swatch {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.token:hover,
+.token[aria-pressed="true"] {
+  background: var(--ui-hover);
+}
+.token[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--studio-accent);
+}
+
+.inspector-hint .link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--studio-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.rules,
+.rule,
+.tracks {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.override {
+  display: contents;
+}
+.rule {
+  padding: 8px;
+  border: 1px solid var(--studio-line-strong);
+  border-radius: 6px;
+}
+.rule > header,
+.track {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.rule > header > span {
+  flex: none;
+  color: var(--ui-shade-237);
+  font: 500 11px/16px var(--ui-font-sans);
+}
+.rule > header > :is(div, .locked):not(.action-menu),
+.track > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.rule > .inspector-hint {
+  margin: 0;
+}
+.split {
+  justify-self: end;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-muted);
+  font: 11px/16px var(--ui-font-sans);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.split:hover {
+  color: var(--ui-shade-237);
+}
+.inspector .field-control > .value-menu {
+  --value-row-height: 28px;
+  height: 28px;
+}
+.inspector .field-control > .value-menu > [role="combobox"] {
+  min-height: 28px;
+  height: 28px;
+  padding-block: 0;
+  font-size: 12px;
+}
+.field-reason {
+  margin: 0 0 4px 84px;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--studio-warning);
+}
+.field-pair .field-reason {
+  margin-left: 0;
+}
+.inspector-locked {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--studio-line);
+  color: var(--ui-muted);
+  font-size: 12px;
+  line-height: 17px;
+  /* A quick edit of another session is over before this could be read. */
+  animation: locked-in 160ms 400ms backwards;
+}
+.inspector-locked > .glyph {
+  flex: none;
+  margin-top: 1px;
+}
+@keyframes locked-in {
+  from {
+    display: none;
+    opacity: 0;
+  }
+}
+.inspector-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  /* Longer than a quick edit of another session. */
+  transition: opacity 120ms;
+}
+.inspector-fields:disabled {
+  opacity: 0.6;
+  transition-delay: 250ms;
+}
+/* The field that somebody types in stays as it is, and everything around it waits. */
+.inspector-fields[data-locked]:enabled .field:not(:focus-within),
+.inspector-fields[data-locked]:enabled .number:not(:focus-within, .field *) {
+  opacity: 0.6;
+  transition: opacity 120ms 250ms;
+}
+/* A choice that is saved in a moment. */
+.field-waits {
+  margin-left: 6px;
+  color: var(--studio-accent-text);
+  font-size: 10px;
+}
+.inspector-fields[data-locked]:enabled .field[data-waiting] {
+  opacity: 1;
+}
+.inspector-fields[data-locked] label {
+  pointer-events: none;
+}
+
+.inspector-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--studio-accent-text);
+  font: inherit;
+  cursor: pointer;
+}
+.inspector-link:hover {
+  text-decoration: underline;
+}
+.address button {
+  flex: none;
+  min-height: 24px;
+  padding: 2px 8px;
+  font-size: 11px;
+}
+.inspector textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  max-height: 160px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  outline: none;
+  resize: none;
+  field-sizing: content;
+  background: var(--ui-form-control-background);
+  color: inherit;
+  font: 12px/16px var(--ui-font-sans);
+}
+.inspector textarea:hover {
+  box-shadow: 0 0 0 1px var(--studio-line-strong);
+}
+.inspector textarea:focus {
+  box-shadow: 0 0 0 1px var(--studio-accent);
+}
+.field:has(textarea) {
+  align-items: start;
+}
+.field:has(textarea) .field-label > :first-child {
+  line-height: 28px;
+}
+.content-runs {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+.content-code {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  gap: 5px;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px dashed var(--studio-line-strong);
+  border-radius: 6px;
+  background: none;
+  color: var(--ui-muted);
+  cursor: pointer;
+}
+.content-code:hover {
+  background: var(--ui-hover);
+}
+.content-code .glyph {
+  flex: none;
+}
+.content-code code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.shared-badge {
+  display: flex;
+  gap: 8px;
+  margin: 0 12px 12px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--studio-accent) 13%, transparent);
+  font-size: 11px;
+  line-height: 16px;
+}
+.shared-badge > .glyph {
+  flex: none;
+  margin-top: 1px;
+  color: var(--studio-accent-text);
+}
+.shared-badge > div {
+  min-width: 0;
+}
+.shared-badge p {
+  margin: 1px 0 0;
+  color: var(--ui-muted);
+}
+.shared-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+}
+.shared-actions button {
+  white-space: nowrap;
+}
+.shared-dialog p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+.shared-dialog p + p {
+  margin-top: 8px;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.placement {
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.placement:hover {
+  color: var(--ui-shade-237);
+}
+.classes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 6px;
+  background: var(--ui-shade-16);
+}
+.classes ul {
+  display: contents;
+}
+.classes li {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  border-radius: 4px;
+  background: var(--ui-shade-44);
+}
+.classes code {
+  overflow: hidden;
+  padding-left: 6px;
+  font: 11px/20px var(--ui-font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.classes li[data-fixed] {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--studio-line-strong);
+}
+.classes li[data-fixed] code {
+  padding-right: 6px;
+  color: var(--ui-muted);
+}
+.classes button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 20px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-muted);
+}
+.classes button:hover {
+  color: inherit;
+}
+.inspector .classes input[type="text"] {
+  flex: 1;
+  min-width: 72px;
+  height: 20px;
+  padding: 0 4px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: 11px/20px var(--ui-font-mono);
+}
+.classes:focus-within {
+  outline: 1px solid var(--studio-accent);
+}
+
+/* Objects and lists, one inside the other. */
+.structure,
+.structure-item {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.structure {
+  padding: 4px 0;
+}
+.structure > header,
+.structure-line {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 28px;
+  font-size: 11px;
+}
+.structure > header > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ui-muted);
+}
+.structure > header > small {
+  color: var(--ui-muted);
+  font-size: 10px;
+}
+.structure-item > :not(.structure-line),
+.structure > :not(header, .structure-item) {
+  margin-left: 6px;
+  padding-left: 8px;
+  border-left: 1px solid var(--studio-line);
+}
+.structure-line > .icon-button {
+  flex: none;
+  width: 22px;
+}
+.structure-title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 5px;
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-align: start;
+}
+.structure-title:hover {
+  background: var(--ui-hover);
+}
+.structure-title > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.structure-title[data-open="true"] > .glyph {
+  rotate: 90deg;
+}
+.structure-value {
+  flex: 1;
+  min-width: 0;
+}
+.structure-value > .field {
+  /* The numbers are not equally wide. */
+  grid-template-columns: minmax(42px, max-content) minmax(0, 1fr);
+}
+.structure-value .field-label > * {
+  /* A number with its word never gets long, and says nothing without either. */
+  overflow: visible;
+  white-space: nowrap;
+}
+.table-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  margin-inline: -6px;
+}
+.structure-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--ui-muted);
+  background: none;
+  font: inherit;
+  font-size: 11px;
+}
+.structure-add:hover {
+  color: inherit;
+  background: var(--ui-hover);
+}
+.locked[data-unset] {
+  opacity: 0.7;
+}
+
+/* What the types of the app say about a property. */
+.field-label > .field-help {
+  color: var(--ui-muted);
+  font: 500 10px/14px var(--ui-font-sans);
+}
+.field[data-deprecated] .field-label > :first-child {
+  text-decoration: line-through;
+}
+.field-about {
+  color: var(--ui-muted);
+  font-size: 11px;
+  line-height: 16px;
+}
+.field-about > p {
+  margin: 0 0 4px;
+  white-space: pre-line;
+}
+
+.sheet-uses {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: var(--ui-hover);
+  color: var(--ui-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.sheet-rule {
+  display: grid;
+  gap: 8px;
+}
+.sheet-rule + .sheet-rule {
+  padding-top: 10px;
+  border-top: 1px solid var(--studio-line);
+}
+.sheet-rule > p {
+  margin: 0;
+}
+.sheet-rule > p:first-child {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 11px;
+}
+.sheet-rule > p > code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sheet-rule > p > button,
+.sheet-add > button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-muted);
+  font: 11px var(--ui-font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sheet-rule > p > button:hover,
+.sheet-add > button:hover {
+  color: var(--studio-accent);
+}
+.sheet-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}

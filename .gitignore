@@ -1,5 +1,6 @@
 node_modules/
 dist/
+apps/studio/server/target/
 storybook-static/
 test-results/
 playwright-report/
@@ -7,3 +8,6 @@ coverage/
 *.tgz
 core.*
 .env.local
+apps/studio/.screen-*/
+apps/studio/server/target/
+.nox-studio/

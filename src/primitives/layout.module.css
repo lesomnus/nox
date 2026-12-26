@@ -1,0 +1,234 @@
+/* Every class writes only the property its prop asked for, so a host class of
+   equal specificity wins by source order and an inline style always wins.
+   Values travel in custom properties set together with their class. An element
+   without a prop therefore never picks up a value inherited from an ancestor. */
+.box {
+  box-sizing: border-box;
+  /* Let truncated or wrapping descendants follow a narrow grid cell or section
+     instead of widening it to their longest line. */
+  min-width: 0;
+}
+/* Items in a row keep their content's minimum unless a prop says otherwise. */
+:where(.row) > .box {
+  min-width: auto;
+}
+.stack {
+  display: flex;
+}
+.row {
+  flex-direction: row;
+}
+.column {
+  flex-direction: column;
+}
+.wrap {
+  flex-wrap: wrap;
+}
+.grid {
+  display: grid;
+}
+.columns {
+  grid-template-columns: var(--nox-columns);
+}
+.rows {
+  grid-template-rows: var(--nox-rows);
+}
+.gap {
+  gap: var(--nox-gap);
+}
+.rowGap {
+  row-gap: var(--nox-row-gap);
+}
+.columnGap {
+  column-gap: var(--nox-column-gap);
+}
+.align {
+  align-items: var(--nox-align);
+}
+.justify {
+  justify-content: var(--nox-justify);
+}
+.justifyItems {
+  justify-items: var(--nox-justify-items);
+}
+.spacer {
+  flex: 1 1 0;
+}
+.divider {
+  align-self: stretch;
+  flex-shrink: 0;
+  background: var(--ui-shade-48);
+}
+.horizontal {
+  height: 1px;
+}
+.vertical {
+  width: 1px;
+}
+.layer {
+  position: relative;
+  isolation: isolate;
+}
+.layerItem {
+  position: absolute;
+  inset: var(--nox-inset);
+  /* Without this a centered item could use only half of the layer. */
+  width: max-content;
+  max-width: var(--nox-layer-max);
+}
+.shift {
+  transform: translate(var(--nox-shift));
+}
+.container {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: var(--nox-gutter);
+  max-width: calc(var(--nox-content-max) + 2 * var(--nox-gutter));
+}
+.image {
+  display: block;
+  max-width: 100%;
+  object-fit: var(--nox-fit);
+  object-position: var(--nox-position);
+}
+.loading {
+  background: var(--nox-placeholder);
+}
+.ratio {
+  aspect-ratio: var(--nox-ratio);
+}
+.icon {
+  flex: none;
+  vertical-align: middle;
+  width: var(--nox-icon-size);
+  height: var(--nox-icon-size);
+}
+
+/* Shared surface props. */
+.padding {
+  padding: var(--nox-padding);
+}
+.paddingX {
+  padding-inline: var(--nox-padding-x);
+}
+.paddingY {
+  padding-block: var(--nox-padding-y);
+}
+/* After the axes, so that a side wins. */
+.paddingTop {
+  padding-top: var(--nox-padding-top);
+}
+.paddingRight {
+  padding-right: var(--nox-padding-right);
+}
+.paddingBottom {
+  padding-bottom: var(--nox-padding-bottom);
+}
+.paddingLeft {
+  padding-left: var(--nox-padding-left);
+}
+.radius {
+  border-radius: var(--nox-radius);
+}
+.background {
+  background: var(--nox-background);
+}
+.border {
+  border: var(--nox-border);
+}
+.overflow {
+  overflow: var(--nox-overflow);
+}
+.color {
+  color: var(--nox-color);
+}
+
+/* Shared sizing props. Fixed and hug sizes describe the element itself. */
+.width {
+  width: var(--nox-width);
+}
+.height {
+  height: var(--nox-height);
+}
+.widthHug {
+  width: fit-content;
+}
+.heightHug {
+  height: fit-content;
+}
+/* Fill depends on how the parent lays out the axis. */
+.widthFill {
+  width: 100%;
+  min-width: 0;
+}
+.heightFill {
+  height: 100%;
+  min-height: 0;
+}
+:where(.row) > .widthFill {
+  width: auto;
+  flex: 1 1 0;
+}
+:where(.column) > .heightFill {
+  height: auto;
+  flex: 1 1 0;
+}
+:where(.row, .grid) > .heightFill {
+  height: auto;
+  align-self: stretch;
+}
+/* A fixed size stays fixed when siblings compete for the main axis. */
+:where(.row) > .widthFixed,
+:where(.column) > .heightFixed {
+  flex-shrink: 0;
+}
+.grow {
+  flex-grow: var(--nox-grow);
+}
+.shrink {
+  flex-shrink: var(--nox-shrink);
+}
+.basis {
+  flex-basis: var(--nox-basis);
+}
+.alignSelf {
+  align-self: var(--nox-align-self);
+}
+.justifySelf {
+  justify-self: var(--nox-justify-self);
+}
+.minWidth {
+  min-width: var(--nox-min-width);
+}
+.maxWidth {
+  max-width: var(--nox-max-width);
+}
+.minHeight {
+  min-height: var(--nox-min-height);
+}
+.maxHeight {
+  max-height: var(--nox-max-height);
+}
+
+.gridItem {
+  min-width: 0;
+}
+/* The nearest Grid publishes its column count. A span wider than the grid would
+   create extra columns and make it scroll sideways. */
+.columnSpan {
+  grid-column-end: span
+    min(var(--nox-span), var(--nox-column-count, var(--nox-span)));
+}
+.columnStart {
+  grid-column-start: var(--nox-column-start);
+}
+.rowSpan {
+  grid-row-end: span var(--nox-row-span);
+}
+.rowStart {
+  grid-row-start: var(--nox-row-start);
+}
+/* A breakpoint left one column, so explicit cells would overlap. */
+:where(.collapsed) > .gridItem {
+  grid-area: auto;
+}

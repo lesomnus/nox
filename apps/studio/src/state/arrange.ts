@@ -1,0 +1,132 @@
+import type { Layer, NodeCommand } from "../../../../tooling/catalog";
+import { indexOf, outermost, parentOf } from "./tree";
+
+type Layers = readonly Layer[];
+/** `index` counts the JSX elements of the parent before the edit. The end when omitted. */
+export type Place = {
+  parent: string;
+  index?: number;
+  /** A property that takes one element, such as `icon`. */
+  slot?: string;
+};
+
+const byId = (layers: Layers, id: string) => layers[indexOf(layers, id)];
+/** The places of these layers in one parent, or undefined if they have different ones. */
+function placesIn(layers: Layers, ids: readonly string[]) {
+  const parent = ids.length ? parentOf(layers, ids[0])?.id : undefined;
+  const places = ids.map((id) => byId(layers, id)?.index);
+  if (!parent || ids.some((id) => parentOf(layers, id)?.id !== parent)) return;
+  if (places.includes(undefined)) return;
+  return { parent, places: places as number[] };
+}
+/** Whether an edit can treat these layers as one group. */
+export const areSiblings = (layers: Layers, ids: readonly string[]) =>
+  !!placesIn(layers, outermost(layers, ids));
+
+/** Commands of one batch run in order, so each index counts what the earlier ones did. */
+export function moveCommands(
+  layers: Layers,
+  given: readonly string[],
+  { parent, index, slot }: Place,
+): NodeCommand[] {
+  const ids = outermost(layers, given);
+  if (slot !== undefined)
+    return ids.length === 1
+      ? [{ type: "reparent", id: ids[0], parent, slot }]
+      : [];
+  const own = placesIn(layers, ids);
+  if (own?.parent === parent && index !== undefined) {
+    const [first] = own.places;
+    const together = own.places.every((place, i) => place === first + i);
+    if (together && index >= first && index <= first + ids.length) return [];
+  }
+  let left = 0;
+  return ids.map((id, i) => {
+    const at = index === undefined ? undefined : index + i - left;
+    const layer = byId(layers, id);
+    if (
+      index !== undefined &&
+      parentOf(layers, id)?.id === parent &&
+      layer.index! < index
+    )
+      left++;
+    return { type: "reparent", id, parent, index: at };
+  });
+}
+
+/**
+ * Copies elements to a place. The copy stays where the element was and the element itself moves,
+ * so its ID, the selection and a drag follow the copy the designer is looking at.
+ */
+export function copyCommands(
+  layers: Layers,
+  given: readonly string[],
+  { parent, index }: Place,
+): NodeCommand[] {
+  return outermost(layers, given).flatMap((id, i): NodeCommand[] => {
+    const inside = parentOf(layers, id)?.id === parent;
+    const shift =
+      inside && index !== undefined && byId(layers, id).index! < index ? 1 : 0;
+    return [
+      { type: "duplicate", id },
+      {
+        type: "reparent",
+        id,
+        parent,
+        index: index === undefined ? undefined : index + i + shift,
+      },
+    ];
+  });
+}
+
+/** Puts one container around several layers of the same parent, at the place of the first. */
+export function wrapCommands(
+  layers: Layers,
+  given: readonly string[],
+  name: string,
+  /** The container as JSX, if it should not start like in the palette. */
+  source?: string,
+): NodeCommand[] | undefined {
+  const ids = outermost(layers, given);
+  const wrap = { type: "wrap" as const, id: ids[0], name, source };
+  if (ids.length === 1) return [wrap];
+  const own = placesIn(layers, ids);
+  if (!own) return;
+  const [first] = own.places;
+  const gather = ids.flatMap((id, i): NodeCommand[] =>
+    own.places[i] === first + i
+      ? []
+      : [{ type: "reparent", id, parent: own.parent, index: first + i }],
+  );
+  return [...gather, { ...wrap, to: ids.at(-1)! }];
+}
+
+/** The first and the last of siblings with nothing between them, or one layer twice. */
+export function runOf(layers: Layers, given: readonly string[]) {
+  const ids = outermost(layers, given);
+  if (ids.length < 2) return ids.length ? [ids[0], ids[0]] : undefined;
+  const places = placesIn(layers, ids)?.places;
+  return places?.every((place, i) => place === places[0] + i)
+    ? [ids[0], ids.at(-1)!]
+    : undefined;
+}
+
+/** Moves siblings some places towards the start or the end of their parent, as far as it goes. */
+export function shiftCommands(
+  layers: Layers,
+  given: readonly string[],
+  by: number,
+) {
+  const own = placesIn(layers, outermost(layers, given));
+  if (!own) return [];
+  const end = Math.max(
+    ...layers
+      .filter((l) => parentOf(layers, l.id)?.id === own.parent)
+      .map((l) => l.index ?? 0),
+  );
+  const last = own.places.at(-1)!;
+  if (by < 0 ? !own.places[0] : last >= end) return [];
+  const index =
+    by < 0 ? Math.max(0, own.places[0] + by) : Math.min(end, last + by) + 1;
+  return moveCommands(layers, given, { parent: own.parent, index });
+}

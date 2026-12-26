@@ -1,0 +1,388 @@
+import { realpathSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { normalizePath, type Plugin, type ViteDevServer } from "vite";
+import { AGENT_PREFIX, handleAgent } from "../agent/http";
+import { AgentRunner } from "../agent/runner";
+import { StudioClient } from "../src/client/client";
+import type { ExecutionPolicy } from "../src/client/protocol";
+import { useEditServer } from "./edit-server";
+import { findImporter } from "./links";
+import { infoOf, type LiveApp } from "./live-app";
+import { separateOrigins } from "./origins";
+import { APP_EVENT } from "../src/client/version";
+import { JSX_SOURCE, WorkingFiles } from "./preview";
+import { PreviewStates } from "./preview-states";
+import { PAGE, Prebuilt } from "./prebuilt";
+import { isOwnPage, PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
+import {
+  hasTraces,
+  loadedBy,
+  loaderCode,
+  plainSheets,
+  stylesOf,
+} from "./screen-module";
+import { classesOfSheet } from "../src/source/sheet-names";
+import { handleFormat, Screens } from "./screens";
+import { handleStyleUses } from "./style-uses";
+import { handleComponents } from "./component-home";
+
+export type StudioOptions = {
+  /** Only TSX and CSS files below this directory can be edited. */
+  workspace: string;
+  /** The screen to start with. */
+  screen: string;
+  /** Patterns for the screens to offer in addition, from the workspace. */
+  screens?: readonly string[];
+  /** A module that default-exports a `StudioSetup`. */
+  setup?: string;
+  /** What is known about the app that the workspace belongs to. */
+  app?: LiveApp;
+  /** Where the edit server keeps its journal. Default: `.nox-studio` in the workspace. */
+  stateDir?: string;
+  /** When code of an AI session may run before it is committed. Default: `ask`. */
+  executionPolicy?: ExecutionPolicy;
+  /** The screens are those of this repository, and import the Nox of this repository. */
+  ownNox?: boolean;
+};
+
+const noSetup = fileURLToPath(
+  new URL("../src/client/no-setup.ts", import.meta.url),
+);
+
+/** Editing these would change Studio under the hands of whoever does it. */
+const own = ["agent", "server", "src", "tests", "vite"].map((name) =>
+  fileURLToPath(new URL("../" + name, import.meta.url)),
+);
+/** What a frame runs besides the screen. */
+const frame = normalizePath(
+  fileURLToPath(new URL("../src/frame/main.tsx", import.meta.url)),
+);
+/** Replaces React's JSX runtime in the screen module. See `WorkingFiles`. */
+const runtime = fileURLToPath(
+  new URL("../src/frame/jsx-dev-runtime.ts", import.meta.url),
+);
+
+/** Runs the edit server next to Vite and previews its working documents. */
+export function noxStudio({
+  workspace,
+  screen,
+  screens: patterns = [],
+  setup,
+  stateDir,
+  app,
+  executionPolicy,
+  ownNox,
+}: StudioOptions): Plugin[] {
+  let files: WorkingFiles | undefined;
+  let screens: Screens | undefined;
+  let runner: AgentRunner | undefined;
+  let prebuilt: Prebuilt | undefined;
+  let close = async () => {};
+  /** What pages know. The layers of the screens are those that follow from it. */
+  let told = infoOf(app);
+  /** What Vite serves files from. */
+  let root = "";
+
+  async function start(vite: ViteDevServer) {
+    const { logger } = vite.config;
+    const log = {
+      info: (text: string) => logger.info(text, { timestamp: true }),
+      error: (text: string) => logger.error(text, { timestamp: true }),
+    };
+    const root = realpathSync(workspace);
+    const path = relative(root, realpathSync(screen)).split(sep).join("/");
+    const { server, release } = await useEditServer({
+      root,
+      own,
+      stateDir,
+      executionPolicy,
+      catalog: app?.catalog,
+      log,
+    });
+    const client = new StudioClient({
+      // The address changes when the server is started again.
+      url: () => server.current?.url ?? "http://127.0.0.1:0",
+      token: () => server.current?.token ?? "",
+      kind: "tool",
+      label: "Vite",
+    });
+    close = async () => {
+      await app?.close();
+      files?.close();
+      await runner?.close();
+      await client.close({ end: true });
+      await release();
+    };
+    try {
+      await client.connect();
+      files = new WorkingFiles(vite, client, root);
+      screens = await Screens.open(client, files, root, path, patterns);
+      // Starts nothing before somebody chats.
+      runner = new AgentRunner({
+        server,
+        stateDir: stateDir ? resolve(stateDir) : join(root, ".nox-studio"),
+        log,
+      });
+      const shown = files;
+      app?.include(path);
+      app?.follow(vite, log, async (info) => {
+        await client.call("catalog.reload", {});
+        await shown.refresh();
+        told = info;
+        // Last, because a page asks for the version on the canvas again.
+        vite.ws.send({ type: "custom", event: APP_EVENT, data: info });
+      });
+      return { server, files, screens };
+    } catch (e) {
+      await close();
+      throw e;
+    }
+  }
+
+  const studio: Plugin = {
+    name: "nox-studio",
+    enforce: "pre",
+    apply: "serve",
+    config: () => ({
+      server: {
+        fs: {
+          // The directory has the address and the token of the edit server for AI agents. The
+          // rest are Vite's defaults, which a list replaces.
+          deny: [
+            ".env",
+            ".env.*",
+            "*.{crt,pem}",
+            "**/.git/**",
+            "**/.nox-studio/**",
+            ...(stateDir ? [normalizePath(resolve(stateDir)) + "/**"] : []),
+          ],
+        },
+      },
+    }),
+    resolveId(id) {
+      if (id === `${JSX_SOURCE}/jsx-dev-runtime`) return normalizePath(runtime);
+      const built = prebuilt?.resolve(id);
+      if (built) return built;
+      if (id === "@screen") return screens && files?.screenIdOf(screens.latest);
+      if (loadedBy(id) !== undefined) return id;
+      const open = files?.resolve(id);
+      if (open) return open;
+      if (id === "@studio-setup") return normalizePath(setup ?? noSetup);
+    },
+    transformIndexHtml: {
+      order: "pre",
+      handler: (html, { path }) =>
+        path === "/index.html"
+          ? (prebuilt?.withoutSources(html) ?? html)
+          : html,
+    },
+    async load(id) {
+      const path = loadedBy(id);
+      if (path !== undefined) return loaderCode(root, path, files!.idOf(path));
+      await files?.openModule(id);
+      return files?.load(id);
+    },
+    hotUpdate({ file, modules }) {
+      // The edit server tells about these files, before and after they are written. Tailwind reads
+      // them itself and writes its style sheet anew, which depends on them.
+      if (files?.manages(file))
+        return modules
+          .flatMap((module) => [...module.importers])
+          .filter(({ id }) => id && /\.css(\?|$)/.test(id));
+      files?.retry();
+    },
+    async configureServer(vite) {
+      root = vite.config.root;
+      const { logger } = vite.config;
+      const [{ server, files, screens }, parts] = await Promise.all([
+        start(vite),
+        Prebuilt.open(
+          {
+            info: (text) => logger.info(text, { timestamp: true }),
+            error: (text) => logger.error(text, { timestamp: true }),
+          },
+          ownNox,
+        ),
+      ]);
+      prebuilt = parts;
+      if (parts.sources.length) {
+        vite.watcher.add(parts.sources);
+        vite.watcher.on("all", (_, file) => {
+          if (!parts.outdated(normalizePath(file))) return;
+          vite.moduleGraph.invalidateAll();
+          vite.ws.send({ type: "full-reload" });
+        });
+      }
+      vite.middlewares.use(
+        PAGE.slice(0, -1),
+        (req, res) => void parts.serve(req, res),
+      );
+      vite.middlewares.use(
+        (req, res, next) =>
+          void separateOrigins(vite, screens.latest, req, res, next),
+      );
+      // Tells a page that it hears about changes from now on. See `keepFresh`.
+      vite.ws.on("nox:connected", (_, page) => page.send("nox:connected"));
+      vite.middlewares.use(PREFIX, (req, res) =>
+        proxyRequest(req, res, server.current),
+      );
+      vite.httpServer?.on("upgrade", (req, socket, head) =>
+        proxyUpgrade(req, socket, head, server.current),
+      );
+      vite.middlewares.use(
+        AGENT_PREFIX,
+        (req, res) => void handleAgent(req, res, runner!),
+      );
+      // The layers and the text of a version that a frame shows. Studio does not take the frame's
+      // word for them.
+      vite.middlewares.use("/__nox/screen/version", (req, res) => {
+        const { searchParams } = new URL(req.url ?? "", "http://localhost");
+        // It can be one that was forgotten. That is no error, and a browser would write one into the
+        // console.
+        const version = files.version(
+          searchParams.get("path") ?? screens.latest,
+          searchParams.get("revision"),
+        );
+        res
+          .writeHead(200, {
+            "content-type": "application/json",
+            "cache-control": "no-store",
+          })
+          .end(JSON.stringify(version ?? null));
+      });
+      // Where something is imported that its module does not export.
+      vite.middlewares.use("/__nox/screen/importer", async (req, res) => {
+        const { searchParams } = new URL(req.url ?? "", "http://localhost");
+        const found = await findImporter(
+          vite,
+          realpathSync(workspace),
+          (id) => files.load(id),
+          searchParams.get("module") ?? "",
+          searchParams.get("name") ?? "",
+        ).catch(() => undefined);
+        res
+          .writeHead(200, {
+            "content-type": "application/json",
+            "cache-control": "no-store",
+          })
+          .end(JSON.stringify(found ?? null));
+      });
+      const states = new PreviewStates(
+        resolve(stateDir ?? join(workspace, ".nox-studio")),
+      );
+      vite.middlewares.use(
+        "/__nox/preview-states",
+        (req, res) => void states.handle(req, res),
+      );
+      vite.middlewares.use("/__nox/app", (_, res) =>
+        res
+          .writeHead(200, { "content-type": "application/json" })
+          .end(JSON.stringify(told)),
+      );
+      vite.middlewares.use("/__nox/screen", async (req, res) => {
+        const { searchParams } = new URL(req.url ?? "", "http://localhost");
+        const left = searchParams.get("left");
+        const path = searchParams.get("path") ?? left ?? screens.latest;
+        const setupId = normalizePath(setup ?? noSetup);
+        res.writeHead(200, { "content-type": "application/json" }).end(
+          JSON.stringify({
+            path,
+            revision: files.revisionOf(path),
+            styles: stylesOf(vite, [frame, setupId, files.screenIdOf(path)]),
+            // For a frame that is about to leave a screen.
+            ...(left !== null && {
+              traces: await hasTraces(
+                vite,
+                files.screenIdOf(left),
+                [frame, setupId],
+                (id) => files.load(id),
+              ).catch(() => true),
+            }),
+          }),
+        );
+      });
+      // Tells a page whether waiting for the edit server makes sense. `POST` starts it again.
+      vite.middlewares.use("/__nox/edit-server", async (req, res) => {
+        if (req.method !== "GET" && !(req.method === "POST" && isOwnPage(req)))
+          return void res.writeHead(403).end();
+        let error: string | undefined;
+        if (req.method === "POST")
+          await server.restart().catch((e: Error) => {
+            error = e.message;
+          });
+        res
+          .writeHead(200, { "content-type": "application/json" })
+          .end(JSON.stringify({ status: server.status, error }));
+      });
+      vite.middlewares.use(
+        "/__nox/style-uses",
+        (req, res) =>
+          void handleStyleUses(
+            req.url,
+            res,
+            resolve(workspace),
+            infoOf(app).project,
+          ),
+      );
+      // The files of plain CSS that a screen uses, with the classes that they have rules for.
+      vite.middlewares.use("/__nox/style-sheets", async (req, res) => {
+        const { searchParams } = new URL(req.url ?? "", "http://localhost");
+        const base = realpathSync(workspace);
+        const path = searchParams.get("path") ?? screens.latest;
+        const found = await Promise.all(
+          plainSheets(vite, base, [
+            normalizePath(setup ?? noSetup),
+            files.screenIdOf(path),
+          ]).map(async (path) => ({
+            path,
+            // It can be gone by now.
+            classes: classesOfSheet(
+              await readFile(join(base, path), "utf8").catch(() => ""),
+            ),
+          })),
+        );
+        res
+          .writeHead(200, {
+            "content-type": "application/json",
+            "cache-control": "no-store",
+          })
+          .end(JSON.stringify(found));
+      });
+      vite.middlewares.use(
+        "/__nox/component",
+        (req, res) =>
+          void handleComponents(
+            req.url,
+            res,
+            resolve(workspace),
+            infoOf(app).project,
+          ).catch(() => res.writeHead(500).end()),
+      );
+      vite.middlewares.use(
+        "/__nox/format",
+        (req, res) => void handleFormat(req, res, resolve(workspace)),
+      );
+      vite.middlewares.use("/__nox/screens", (req, res) =>
+        screens.handle(req, res).then(() => app?.include(screens.latest)),
+      );
+    },
+    closeBundle: () => close(),
+  };
+  const models: Plugin = {
+    name: "nox-studio-model",
+    enforce: "post",
+    apply: "serve",
+    // Vite looks for the modules of a page before this.
+    transformIndexHtml: {
+      order: "post",
+      handler: (html) => prebuilt?.withPage(html) ?? html,
+    },
+    transform(code, id) {
+      const tail = files?.tail(id);
+      if (tail) return { code: code + tail, map: null };
+    },
+  };
+  return [studio, models];
+}

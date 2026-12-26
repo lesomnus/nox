@@ -8,6 +8,11 @@ Package: `@lesomnus/nox` · Repository: [lesomnus/nox](https://github.com/lesomn
 
 [Browse Storybook](https://lesomnus.github.io/nox/)
 
+Try the [layout primitives](docs/primitives.md) with `npm run dev:studio` in a checkout.
+[Nox Studio](https://github.com/lesomnus/nox/tree/main/apps/studio) writes changes directly to the selected TSX file. You make them on the canvas or ask an AI assistant, and review its result in the running screen before it is saved.
+
+The [component contract](docs/contract.md) says what an app can rely on, and the [changelog](CHANGELOG.md) what is new.
+
 Start a console with [App layout and resource pages](docs/app-layout.md). The guide includes a checklist for developers and coding agents.
 
 Use semantic icons for actions and shape names for illustrations.

@@ -1,0 +1,250 @@
+import { existsSync, globSync, realpathSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
+import {
+  loadConfigFromFile,
+  mergeConfig,
+  searchForWorkspaceRoot,
+  type InlineConfig,
+  type PluginOption,
+  type UserConfig,
+} from "vite";
+import type { StudioConfig } from "../package/index.mjs";
+import type { ExecutionPolicy } from "../src/client/protocol";
+import { checkNox } from "./app";
+import { searchingIn } from "./tailwind";
+import { base, packageRoot, studioRoot } from "./config";
+import { noxStudio } from "./index";
+import { LiveApp } from "./live-app";
+import { findScreens } from "./screens";
+
+export type ProjectOptions = {
+  /** Where the command runs. */
+  directory: string;
+  config?: string;
+  screen?: string;
+  port?: number;
+};
+
+const STATE_DIR = ".nox-studio";
+const EXTENSIONS = ["ts", "mts", "js", "mjs"];
+const env = { command: "serve", mode: "development" } as const;
+
+function found(directory: string, name: string) {
+  return EXTENSIONS.map((e) => join(directory, `${name}.${e}`)).find(
+    existsSync,
+  );
+}
+
+async function load<T>(file: string) {
+  if (!existsSync(file)) throw new Error(`${file} does not exist.`);
+  const loaded = await loadConfigFromFile(env, file, dirname(file));
+  if (!loaded) throw new Error(`${file} could not be read.`);
+  return loaded.config as T;
+}
+
+/** The parts of the app's configuration that its modules need to run. */
+async function partsOf(
+  app: UserConfig,
+  directory: string,
+): Promise<UserConfig> {
+  const { plugins, resolve: names, css, define, json, assetsInclude } = app;
+  const from = resolve(directory, app.root ?? "");
+  const { envPrefix, publicDir, optimizeDeps, server } = app;
+  const parts = {
+    plugins: plugins && (await searchingIn(from, plugins)),
+    resolve: names,
+    css,
+    define,
+    json,
+    assetsInclude,
+    envPrefix,
+    envDir:
+      app.envDir === false ? (false as const) : resolve(from, app.envDir ?? ""),
+    publicDir:
+      publicDir === false
+        ? (false as const)
+        : resolve(from, publicDir ?? "public"),
+    optimizeDeps,
+    server: server?.proxy && { proxy: server.proxy },
+  };
+  return Object.fromEntries(
+    Object.entries(parts).filter(([, value]) => value !== undefined),
+  );
+}
+
+async function names(plugins: PluginOption[] | undefined): Promise<string[]> {
+  const all = await Promise.all(
+    (plugins ?? []).map(async (plugin) => {
+      const now = await plugin;
+      if (!now) return [];
+      return Array.isArray(now) ? names(now) : [now.name];
+    }),
+  );
+  return all.flat();
+}
+
+/** The React plugin of the app, unless its configuration has one already. */
+async function react(root: string, app: UserConfig) {
+  if ((await names(app.plugins)).some((name) => /^vite:react/.test(name)))
+    return [];
+  const from = createRequire(join(root, "package.json"));
+  try {
+    const path = from.resolve("@vitejs/plugin-react");
+    return [
+      (await import(/* @vite-ignore */ pathToFileURL(path).href)).default(),
+    ];
+  } catch {
+    throw new Error(
+      "Nox Studio needs a React plugin. Install @vitejs/plugin-react, or name the Vite configuration that has one as `vite` in nox-studio.config.ts.",
+    );
+  }
+}
+
+/** What the page of Studio itself takes from Nox. */
+async function uiNames() {
+  const files = globSync("src/**/*.tsx", { cwd: studioRoot });
+  const names = await Promise.all(
+    files.map(async (file) => {
+      const code = await readFile(join(studioRoot, file), "utf8");
+      const imports = code.matchAll(
+        /^import \{([^}]*)\} from "@lesomnus\/nox";/gm,
+      );
+      return [...imports].flatMap(([, list]) =>
+        list
+          .split(",")
+          .map((name) => name.trim().split(/\s+as\s+/)[0])
+          .filter((name) => name && !name.startsWith("type ")),
+      );
+    }),
+  );
+  return new Set(names.flat());
+}
+
+/** What a project says about itself, and where it is. */
+async function readProject(from: string, named?: string) {
+  const file = named ? resolve(from, named) : found(from, "nox-studio.config");
+  const config = file ? await load<StudioConfig>(file) : {};
+  const directory = file ? dirname(file) : from;
+  const root = realpathSync(resolve(directory, config.root ?? ""));
+  const stateDir =
+    process.env.NOX_STUDIO_STATE_DIR ||
+    (config.stateDir && resolve(directory, config.stateDir)) ||
+    undefined;
+  return { config, directory, root, stateDir };
+}
+/** Where an agent finds the edit server of a project. `agent/mcp.mjs` asks. */
+export async function projectPlace(from: string) {
+  const { root, stateDir } = await readProject(from);
+  return { root, stateDir };
+}
+
+/** The Vite configuration that opens Studio on the project of somebody else. */
+export async function projectConfig(
+  options: ProjectOptions,
+): Promise<InlineConfig> {
+  const { config, directory, root, stateDir } = await readProject(
+    options.directory,
+    options.config,
+  );
+  const inside = (path: string) => {
+    const from = relative(root, path);
+    if (from.startsWith("..") || isAbsolute(from))
+      throw new Error(`${path} is outside of ${root}.`);
+    return path;
+  };
+
+  const nox = await checkNox(root, await uiNames());
+  const patterns = [config.screens ?? "**/*.tsx"].flat();
+  const first =
+    (options.screen && resolve(options.directory, options.screen)) ??
+    (config.screen && resolve(directory, config.screen)) ??
+    findScreens(root, patterns)
+      .map((path) => join(root, path))
+      .at(0);
+  if (!first)
+    throw new Error(`No TSX file in ${root} matches ${patterns.join(", ")}.`);
+  if (!existsSync(first)) throw new Error(`${first} does not exist.`);
+  const screen = inside(realpathSync(first));
+
+  let app: UserConfig = {};
+  let appDirectory = directory;
+  if (typeof config.vite === "object") app = config.vite;
+  else if (config.vite !== false) {
+    const path = config.vite
+      ? resolve(directory, config.vite)
+      : found(directory, "vite.config");
+    if (path) {
+      app = await load<UserConfig>(path);
+      appDirectory = dirname(path);
+    }
+  }
+  const setup = config.setup && resolve(directory, config.setup);
+  if (setup && !existsSync(setup)) throw new Error(`${setup} does not exist.`);
+  // Away from the cache of the app, whose own server may be running.
+  const cacheDir = join(root, "node_modules/.vite-nox-studio");
+  const screens = () => [
+    ...new Set([
+      relative(root, screen).split(sep).join("/"),
+      ...findScreens(root, patterns),
+    ]),
+  ];
+  const about = await LiveApp.open({
+    screen,
+    screens,
+    request: {
+      root,
+      screens: screens(),
+      configured: config.components,
+      viteAlias: app.resolve?.alias,
+    },
+    directory: stateDir ?? join(root, STATE_DIR),
+    nox,
+  });
+  for (const notice of about.info.notices) console.warn(notice);
+  const port = options.port ?? config.port;
+  if (port !== undefined && !(Number.isInteger(port) && port >= 0))
+    throw new Error("The port has to be a number.");
+
+  return mergeConfig<InlineConfig, InlineConfig>(
+    mergeConfig<InlineConfig, InlineConfig>(
+      await partsOf(app, appDirectory),
+      base,
+    ),
+    {
+      configFile: false,
+      cacheDir,
+      server: {
+        ...(port !== undefined && { port }),
+        fs: {
+          allow: [packageRoot, root, searchForWorkspaceRoot(root)],
+        },
+      },
+      optimizeDeps: {
+        // Found now, or else the page starts over when a screen imports something new.
+        entries: [
+          join(studioRoot, "index.html"),
+          join(studioRoot, "src/frame/frame.html"),
+          screen,
+          ...findScreens(root, patterns).map((path) => join(root, path)),
+          ...(setup ? [setup] : []),
+        ],
+      },
+      plugins: [
+        await react(root, app),
+        noxStudio({
+          workspace: root,
+          screen,
+          screens: patterns,
+          setup,
+          stateDir,
+          app: about,
+          executionPolicy: (process.env.NOX_STUDIO_EXECUTION_POLICY ||
+            undefined) as ExecutionPolicy | undefined,
+        }),
+      ],
+    },
+  );
+}

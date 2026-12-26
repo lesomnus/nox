@@ -1,0 +1,81 @@
+import type { ComponentType, ReactNode } from "react";
+import type { UserConfig } from "vite";
+
+/** `nox-studio.config.ts` at the root of an app. Paths are relative to that file. */
+export type StudioConfig = {
+  /** Only TSX files below this directory can be opened. Default: the directory of this file. */
+  root?: string;
+  /** Files to offer in the menu of screens. Default: every TSX file. */
+  screens?: string | readonly string[];
+  /** The screen to start with. Default: the first of `screens`. */
+  screen?: string;
+  /** A module that default-exports `defineSetup({ … })`. It runs in the browser, around each screen. */
+  setup?: string;
+  /**
+   * The Vite configuration of the app: the path of its file, or the configuration itself. Studio
+   * uses the plugins, aliases, styles, variables and proxies, and nothing about ports or builds.
+   * Default: `vite.config.*` next to this file.
+   */
+  vite?: string | UserConfig | false;
+  /** Default: 6010, or the next free port. */
+  port?: number;
+  /** Where the edit server keeps its journal. Default: `.nox-studio` in `root`. */
+  stateDir?: string;
+  /**
+   * What to say about components of the app, by module and export: `src/ui/card.tsx#Card`,
+   * `src/ui/tag.tsx` for a default export, `@acme/ui#Badge`. Those that a screen imports are found
+   * without this.
+   */
+  components?: Readonly<Record<string, ComponentSetup>>;
+};
+
+/** How Studio offers one component. Everything not named here comes from its types. */
+export type ComponentSetup = {
+  /** Its name in the palette. */
+  label?: string;
+  /** Its section in the palette. Default: `This project`. */
+  group?: string;
+  /** Properties of a new one, as JSON. */
+  props?: Readonly<Record<string, unknown>>;
+  /** What it can hold. Default: what the type of its `children` says. */
+  children?: "any" | "text" | "none";
+  /** The only layers it can be put into, by name. Default: any container. */
+  parents?: readonly string[];
+  /** Properties that the inspector leaves out. */
+  hidden?: readonly string[];
+  /** `false` keeps it out of the palette. */
+  insert?: false;
+  /** Further entries of the palette. `jsx` can use `<{tag}>` for the component, and HTML. */
+  presets?: readonly {
+    label: string;
+    props?: Readonly<Record<string, unknown>>;
+    content?: string;
+    jsx?: string;
+  }[];
+};
+
+/** How to show the component of one file. */
+export type ScreenSetup = {
+  /** The export to show. Default: the default export, or else the first component. */
+  export?: string;
+  /** Values for the properties that the app passes to it. */
+  props?: Readonly<Record<string, unknown>>;
+  /**
+   * Renders `Screen` in its place, for properties that need hooks. `props` are those above with the
+   * ones of the preview state. The latter reach `Screen` in any case, and win over what it gets here.
+   */
+  render?: ComponentType<{
+    Screen: ComponentType<any>;
+    props: Readonly<Record<string, unknown>>;
+  }>;
+};
+
+export type StudioSetup = {
+  /** Providers, a router and a theme that every screen expects around it. */
+  wrapper?: ComponentType<{ children: ReactNode }>;
+  /** By path from `root`. */
+  screens?: Readonly<Record<string, ScreenSetup>>;
+};
+
+export function defineConfig(config: StudioConfig): StudioConfig;
+export function defineSetup(setup: StudioSetup): StudioSetup;

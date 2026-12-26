@@ -26,6 +26,7 @@
       "nox-source": "./src/theme/tokens.css",
       "default": "./dist/style.css"
     },
+    "./catalog.json": "./dist/catalog.json",
     "./terminal": {
       "nox-source": {
         "types": "./src/terminal/index.ts",
@@ -67,8 +68,14 @@
     "build": "vite build && npm run build:types",
     "build:types": "tsc -p tsconfig.build.json && node scripts/finalize-build.mjs",
     "dev": "node scripts/watch.mjs",
+    "dev:studio": "vite --config apps/studio/vite.config.ts",
+    "build:studio:server": "node apps/studio/vite/build-server.mjs",
+    "studio:mcp": "node apps/studio/agent/mcp.mjs",
+    "dev:studio:server": "cargo run --manifest-path apps/studio/server/Cargo.toml -p nox-studio-server -- --root . --port 6011",
+    "pretest:studio": "node apps/studio/vite/prebuild.mjs",
+    "test:studio": "playwright test --config apps/studio/playwright.config.ts",
     "check": "tsc --noEmit",
-    "test": "vitest run src",
+    "test": "vitest run",
     "test:browser": "playwright test",
     "test:package": "node scripts/check-package.mjs",
     "storybook": "storybook dev -p 6008 --host 0.0.0.0 --no-open",
@@ -78,14 +85,17 @@
     "example:dist": "vite --config examples/consumer/vite.config.ts --mode dist",
     "example:build:source": "vite build --config examples/consumer/vite.config.ts --mode source",
     "example:build:dist": "vite build --config examples/consumer/vite.config.ts --mode dist",
-    "format": "prettier --write src .storybook e2e scripts examples docs *.ts *.json README.md",
-    "format:check": "prettier --check src .storybook e2e scripts examples docs *.ts *.json README.md",
-    "prepack": "npm run build"
+    "format": "prettier --write src apps tooling .storybook e2e scripts examples docs *.ts *.json README.md",
+    "format:check": "prettier --check src apps tooling .storybook e2e scripts examples docs *.ts *.json README.md",
+    "prepack": "npm run build",
+    "api:update": "vitest run tooling/api --update",
+    "baseline:record": "node scripts/record-baseline.mjs",
+    "test:studio:browsers": "playwright test --config apps/studio/playwright.browsers.config.ts"
   },
   "peerDependencies": {
+    "monaco-editor": "^0.55.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "monaco-editor": "^0.55.0"
+    "react-dom": "^19.0.0"
   },
   "peerDependenciesMeta": {
     "monaco-editor": {
@@ -107,20 +117,24 @@
   },
   "packageManager": "npm@11.19.0",
   "devDependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.358",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@playwright/test": "1.58.2",
     "@storybook/addon-docs": "10.6.1",
     "@storybook/react-vite": "10.6.1",
     "@types/node": "24.19.2",
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.2",
+    "@vitejs/plugin-react": "5.2.0",
+    "monaco-editor": "0.55.1",
     "prettier": "3.6.2",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
     "storybook": "10.6.1",
     "typescript": "5.9.3",
     "vite": "7.3.6",
-    "vitest": "5.0.3",
-    "react": "19.2.0",
-    "react-dom": "19.2.0",
-    "monaco-editor": "0.55.1"
+    "vitest": "5.0.3"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",

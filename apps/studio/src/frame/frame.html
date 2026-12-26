@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Screen</title>
+    <!-- The one to begin with. -->
+    <meta name="nox-screen" content="%SCREEN%" />
+    <script>
+      // Tells Studio that this is its document and not one that the app went to.
+      parent.postMessage({ nox: { type: "document" } }, "*");
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/frame/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,239 @@
+import type { Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { expect, test, type Studio } from "./studio";
+
+const source = `import { Stack, Text } from "@lesomnus/nox";
+import { Offer } from "./offer";
+
+function Note({ title }: { title: string }) {
+  return (
+    <Stack gap={4} padding={16}>
+      <Text weight="bold">{title}</Text>
+      <Text id="hint">Members only</Text>
+      <Stack gap={2}>
+        <Text>Nothing yet</Text>
+      </Stack>
+    </Stack>
+  );
+}
+
+export default function Screen() {
+  return (
+    <Stack padding={20} gap={12} width={360}>
+      <Note title="First" />
+      <Note title="Second" />
+      <Offer />
+    </Stack>
+  );
+}
+`;
+const offer = `import { Button, Stack } from "@lesomnus/nox";
+
+export function Offer() {
+  return (
+    <Stack gap={4}>
+      <Button type="button" variant="solid">
+        Buy
+      </Button>
+    </Stack>
+  );
+}
+`;
+test.use({ source, files: { "offer.tsx": offer } });
+
+const dialog = (page: Page) =>
+  page.getByRole("dialog", { name: "Make a property" });
+const submit = (page: Page) =>
+  dialog(page).getByRole("button", { name: "Make property" }).click();
+/** Opens the component of an instance that shows this text. */
+async function edit(studio: Studio, text: string, name: string) {
+  await studio.click(studio.screen().getByText(text, { exact: true }).first());
+  await studio.button("Edit component").click();
+  await expect(
+    studio.page.getByRole("navigation", { name: "Open component" }),
+  ).toContainText(name);
+  await studio.loaded();
+}
+const leave = async (studio: Studio, page: Page) => {
+  await page.getByRole("button", { name: "Close component" }).click();
+  await studio.loaded();
+};
+test("a text of a component becomes a property that each use can set", async ({
+  studio,
+  page,
+}) => {
+  // On a screen there is no component to give it to.
+  await studio.click(studio.screen().getByText("First"), { button: "right" });
+  await expect(
+    page.getByRole("menuitem", { name: "Create component…" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("menuitem", { name: "Make a property…" }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await edit(studio, "Members only", "Note");
+  await studio.click(studio.screen().getByText("Members only"));
+  await studio.button("Make a property…").click();
+  await expect(dialog(page)).toContainText("Members only");
+  await expect(
+    dialog(page).getByRole("radio", { name: "Text", exact: true }),
+  ).toBeChecked();
+  await expect(dialog(page).getByLabel("Name")).toHaveValue("text");
+  await expect(dialog(page).getByLabel("Name")).toBeFocused();
+  await dialog(page).getByLabel("Name").fill("Hint");
+  await expect(dialog(page).getByRole("alert")).toContainText("small letter");
+  // What the component has already is refused, and nothing changes.
+  await dialog(page).getByLabel("Name").fill("title");
+  await submit(page);
+  await expect(dialog(page).getByRole("alert")).toContainText("title");
+  expect(studio.read()).toBe(source);
+  await dialog(page).getByLabel("Name").fill("hint");
+  await page.keyboard.press("Enter");
+  await expect(dialog(page)).toHaveCount(0);
+  const now = `import { Stack, Text } from "@lesomnus/nox";
+import { Offer } from "./offer";
+
+function Note({
+  title,
+  hint = "Members only",
+}: {
+  title: string;
+  hint?: string;
+}) {`;
+  const made = source
+    .replace(/^[\s\S]*?\) \{/, now)
+    .replace(">Members only<", ">{hint}<");
+  await studio.saved(made);
+  await expect(studio.screen().getByText("Members only")).toBeVisible();
+
+  // Every use still shows it, and one gets its own.
+  await leave(studio, page);
+  await expect(studio.screen().getByText("Members only")).toHaveCount(2);
+  await studio.click(studio.screen().getByText("Second"));
+  await page.getByRole("textbox", { name: "hint" }).fill("Everyone");
+  await page.keyboard.press("Enter");
+  await studio.saved(
+    made.replace('title="Second"', 'title="Second" hint="Everyone"'),
+  );
+  await expect(studio.screen().getByText("Members only")).toHaveCount(1);
+  await expect(studio.screen().getByText("Everyone")).toHaveCount(1);
+  await page.locator(".viewport").focus();
+  await page.keyboard.press("Control+z");
+  await studio.saved(made);
+  await page.keyboard.press("Control+z");
+  await studio.saved(source);
+});
+
+test("what is inside of an element becomes the content of the component", async ({
+  studio,
+  page,
+}) => {
+  await edit(studio, "Members only", "Note");
+  await studio.selectLayer(3);
+  await page.keyboard.press("Control+/");
+  await page
+    .getByRole("combobox", { name: "Find an action" })
+    .fill("make a property");
+  await page.keyboard.press("Enter");
+  await dialog(page).getByRole("radio", { name: "What is inside" }).check();
+  await expect(dialog(page).getByLabel("Name")).toHaveValue("children");
+  await expect(dialog(page).getByLabel("Name")).not.toBeEditable();
+  await submit(page);
+  await expect(dialog(page)).toHaveCount(0);
+  await studio.saved(
+    source
+      .replace(
+        "function Note({ title }: { title: string }) {",
+        `function Note({
+  title,
+  children = <Text>Nothing yet</Text>,
+}: {
+  title: string;
+  children?: React.ReactNode;
+}) {`,
+      )
+      .replace(
+        /<Stack gap=\{2\}>[\s\S]*?<\/Stack>/,
+        "<Stack gap={2}>{children}</Stack>",
+      ),
+  );
+  await expect(studio.screen().getByText("Nothing yet")).toBeVisible();
+  // There is one place for it only.
+  await studio.selectLayer(0);
+  await studio.button("Make a property…").click();
+  await expect(
+    dialog(page).getByRole("radio", { name: "What is inside" }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await leave(studio, page);
+  await expect(studio.screen().getByText("Nothing yet")).toHaveCount(2);
+});
+
+test.describe("with the types of the app", () => {
+  test.use({ types: true });
+
+  test("a look and the content of a component in another file are set by its use", async ({
+    studio,
+    page,
+  }) => {
+    const other = studio.file.replace("profile.tsx", "offer.tsx");
+    const read = () => readFileSync(other, "utf8");
+    await edit(studio, "Buy", "Offer");
+    await studio.click(studio.screen().getByText("Buy"), { button: "right" });
+    await page.getByRole("menuitem", { name: "Make a property…" }).click();
+    await dialog(page).getByRole("radio", { name: "Variant" }).check();
+    await expect(dialog(page).getByLabel("Name")).toHaveValue("variant");
+    await submit(page);
+    await expect(dialog(page)).toHaveCount(0);
+    const first = offer
+      .replace(
+        "Offer()",
+        `Offer({
+  variant = "solid",
+}: {
+  variant?: React.ComponentProps<typeof Button>["variant"];
+})`,
+      )
+      .replace('variant="solid">', "variant={variant}>");
+    await expect.poll(read).toBe(first);
+    await studio.click(studio.screen().getByText("Buy"));
+    await studio.button("Make a property…").click();
+    await dialog(page).getByRole("radio", { name: "What is inside" }).check();
+    await submit(page);
+    await expect(dialog(page)).toHaveCount(0);
+    const second = first
+      .replace('"solid",\n}', '"solid",\n  children = "Buy",\n}')
+      .replace(
+        '["variant"];\n',
+        '["variant"];\n  children?: React.ReactNode;\n',
+      )
+      .replace(/\n +Buy\n +/, "\n        {children}\n      ");
+    await expect.poll(read).toBe(second);
+
+    // Studio offers both on the screen, the way the button itself has them.
+    await leave(studio, page);
+    await expect(
+      page.locator('[role="treeitem"][aria-selected="true"]'),
+    ).toContainText("Offer");
+    await expect(
+      page.getByRole("combobox", { name: "Variant", exact: true }),
+    ).toBeVisible({ timeout: 60_000 });
+    await studio.choose("variant", "outline");
+    let now = source.replace("<Offer />", '<Offer variant="outline" />');
+    await studio.saved(now);
+    await page.locator(".viewport").focus();
+    await page.keyboard.press("/");
+    const find = page.getByRole("combobox", { name: "Find a component" });
+    await find.fill("text");
+    await find.press("Enter");
+    now = now.replace(
+      '<Offer variant="outline" />',
+      `<Offer variant="outline">
+        <Text>Text</Text>
+      </Offer>`,
+    );
+    await studio.saved(now);
+    await expect(studio.screen().getByRole("button")).toHaveText("Text");
+  });
+});

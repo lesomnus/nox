@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+# Studio runs the dev build. Without optimization a screen with hundreds of layers takes seconds
+# per edit, and dependencies are compiled only once.
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false

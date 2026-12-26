@@ -1,0 +1,67 @@
+.text {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.block {
+  display: block;
+}
+.body {
+  font-size: inherit;
+}
+.title {
+  font-size: 1.5em;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.heading {
+  font-size: 1.2em;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.subheading {
+  font-size: 1em;
+  line-height: 1.4;
+  font-weight: 600;
+}
+.muted {
+  color: var(--ui-muted);
+}
+.caption {
+  font-size: 0.85em;
+  color: var(--ui-muted);
+}
+.mono {
+  font-family: var(--ui-font-mono);
+}
+.size {
+  font-size: var(--nox-font-size);
+}
+.weight {
+  font-weight: var(--nox-font-weight);
+}
+.font {
+  font-family: var(--nox-font);
+}
+.align {
+  text-align: var(--nox-text-align);
+}
+.wrap {
+  text-wrap: var(--nox-text-wrap);
+}
+.truncate {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lines {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--nox-lines);
+  overflow: hidden;
+  /* A single long word must break before the clamp can hide it. */
+  overflow-wrap: anywhere;
+}

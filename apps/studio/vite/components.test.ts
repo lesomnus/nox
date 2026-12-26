@@ -1,0 +1,429 @@
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { aliasesOf, keepFound, readFound } from "./components";
+import { findComponents, Scanner } from "./scan";
+
+// Reading the types of a project takes a few seconds on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
+
+const root = mkdtempSync(join(tmpdir(), "nox-components-"));
+const files = {
+  "package.json": '{ "imports": { "#app/*": "./src/*" } }',
+  "tsconfig.json":
+    '{ "compilerOptions": { "strict": true, "jsx": "preserve", "module": "esnext", "moduleResolution": "bundler", "paths": { "@/*": ["./src/*"] } } }',
+  // Stands in for the types of React.
+  "src/react.ts": `export type Element = { type: string; props: object };
+export type ReactNode = Element | string | number | boolean | null | undefined;
+`,
+  "src/ui/card.tsx": `import type { Element, ReactNode } from "../react";
+export type Tone = "calm" | "loud";
+type Leaf = { label: string; inner?: Leaf[] };
+export function Card(props: {
+  /** Shown in bold.
+   * @default 'Card' */
+  title: string; tone?: Tone; level?: number; open: boolean; icon?: ReactNode;
+  onClose: () => void; save: () => Promise<void>; rows: string[];
+  at: { x: number; name: string }; tree?: Leaf; since?: Date;
+  /** @min 0
+   * @max 5.5
+   * @deprecated Use level. */
+  stars?: number;
+  size?: 1 | 2 | "auto"; footer?: Element; links?: { href: string; run: () => void }[];
+  action?: { kind: "link"; href: string; note: string } | { kind: "close" | "back"; confirm?: boolean; note: number };
+  state?: { ok: true; value: number } | { ok: false; error: string };
+  plain?: { a: string } | { b: string };
+  children?: ReactNode; "data-id"?: string;
+}): Element { return props as never; }
+export function helper(a: string) { return a; }
+export const Context = { Provider: 1 };
+`,
+  "src/ui/tag.tsx": `import type { Element } from "../react";
+export default function Tag(props: { children: string }): Element { return props as never; }
+export function Chart(props: { node: HTMLCanvasElement; symbol: symbol }): Element { return props as never; }
+export function Spare(props: { size?: number }): Element { return props as never; }
+`,
+  "src/ui/cells/index.ts": 'export { default as Cell } from "./cell";\n',
+  "src/ui/cells/cell.tsx": `import type { Element } from "../../react";
+export default function Cell(props: { title?: string }): Element { return <td />; }
+`,
+  "src/ui/roots.tsx": `import type { Element, ReactNode } from "../react";
+import { Cell } from "./cells";
+declare const Fragment: (props: { children?: ReactNode }) => Element;
+declare const memo: <P>(render: (props: P) => Element) => (props: P) => Element;
+export function Row(props: { title: string }): Element { return (<tr><td>{props.title}</td></tr>) as never; }
+export const Item = (props: { title?: string }): Element | null => props.title ? <li /> : null;
+export const Press = memo((props: { title?: string }): Element => <button>{[1].map(() => { return <i /> })}</button>);
+export function Either(props: { title?: string }): Element { if (props.title) return <p />; return <div />; }
+export function Outer(props: { title?: string }): Element { return <Row title="One" />; }
+export function Many(props: { title?: string }): Element { return <><li /><li /></>; }
+export function Wrapped(props: { title?: string }): Element { return <>{/* note */}<li /></>; }
+export function Shown(props: { title?: string }): Element { return <Fragment>{props.title && <><li /></>}</Fragment>; }
+export function Spoken(props: { title?: string }): Element { return <>Text <li /></>; }
+export function Blank(props: { title?: string }): Element { return <></>; }
+export function Same(props: { title?: string }): Element | null {
+  if (!props.title) return null;
+  switch (props.title) { case "a": return <Item title="a" />; case "b": return <Wrapped />; }
+  return <li />;
+}
+export function Differs(props: { title?: string }): Element { return props.title ? <Row title="One" /> : <Item />; }
+export function Tree(props: { title?: string }): Element { return props.title ? <Tree /> : <ul><Tree /></ul>; }
+export function Loop(props: { title?: string }): Element { return <Loop />; }
+export function Far(props: { title?: string }): Element { return <Cell />; }
+export const Renamed = memo(Cell);
+export function Slot(props: { children?: ReactNode }): Element { return <>{props.children}</>; }
+export function InSlot(props: { title?: string }): Element { return <Slot><li /></Slot>; }
+export function Free(props: { as?: "li" | "a" }): Element { const Tag = props.as ?? "a"; return <Tag />; }
+let Late = (props: { title?: string }): Element => <li />;
+export function Changed(props: { title?: string }): Element { return <Late />; }
+function Hidden(props: { title?: string }): Element { return <section />; }
+export default Hidden;
+`,
+  "src/screens/roots.tsx":
+    'import Hidden, { Row, Item, Press, Either, Outer, Many, Wrapped, Shown, Spoken, Blank, Same, Differs, Tree, Loop, Far, Renamed, Slot, InSlot, Free, Changed } from "../ui/roots";\n',
+  "src/ui/index.ts": 'export * from "./card";\n',
+  "src/screens/home.tsx": `import type { Element } from "../react";
+import { Card, helper, Context } from "@/ui";
+import Label, { Chart } from "../ui/tag";
+export default function Home(props: { user: { name: string }; note?: string }): Element { return props as never; }
+`,
+  "src/screens/other.tsx": 'import { Card } from "../ui/card";\n',
+};
+beforeAll(() => {
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, name)), { recursive: true });
+    writeFileSync(join(root, name), text);
+  }
+});
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+const screens = ["src/screens/home.tsx", "src/screens/other.tsx"];
+
+it("tells from the source what a component renders around everything else", async () => {
+  const { project } = await findComponents({
+    root,
+    screens: ["src/screens/roots.tsx"],
+  });
+  const roots = project.components.map((c) => [c.name, c.root]);
+  expect(Object.fromEntries(roots)).toEqual({
+    Hidden: "section",
+    Row: "tr",
+    Item: "li",
+    Press: "button",
+    Either: undefined,
+    Outer: "tr",
+    Many: undefined,
+    Wrapped: "li",
+    Shown: "li",
+    Spoken: undefined,
+    Blank: undefined,
+    Same: "li",
+    Differs: undefined,
+    Tree: "ul",
+    Loop: undefined,
+    // From another file, through an index.
+    Far: "td",
+    Renamed: "td",
+    Slot: undefined,
+    InSlot: undefined,
+    Free: undefined,
+    Changed: undefined,
+  });
+});
+it("tells from the types what the components of the app take", async () => {
+  const { project, notices } = await findComponents({ root, screens });
+  expect(notices).toEqual([]);
+  expect(project.aliases).toEqual([
+    ["#app/", "/src/"],
+    ["@/", "/src/"],
+  ]);
+  const [card, tag, chart] = project.components;
+  expect(project.components).toHaveLength(3);
+  // The one import is through a barrel, and the other one is not.
+  expect(card).toMatchObject({
+    id: "/src/ui#Card",
+    modules: ["/src/ui", "/src/ui/card"],
+    from: "/src/ui",
+    container: true,
+    text: true,
+    label: "Card",
+    group: "This project",
+  });
+  expect(card.fields).toEqual([
+    {
+      name: "title",
+      kind: "text",
+      required: true,
+      description: "Shown in bold.",
+      default: "Card",
+    },
+    { name: "tone", kind: "choice", options: ["calm", "loud"] },
+    { name: "level", kind: "number", signed: true },
+    { name: "open", kind: "boolean", required: true },
+    { name: "icon", kind: "text", slot: true },
+    { name: "onClose", kind: "function", required: true },
+    { name: "save", kind: "function", returns: true, required: true },
+    { name: "rows", kind: "list", item: { kind: "text" }, required: true },
+    {
+      name: "at",
+      kind: "object",
+      required: true,
+      fields: {
+        x: { kind: "number", signed: true, required: true },
+        name: { kind: "text", required: true },
+      },
+    },
+    {
+      name: "tree",
+      kind: "object",
+      // It holds itself, so there is an end to what is described.
+      fields: { label: { kind: "text", required: true } },
+    },
+    {
+      name: "stars",
+      kind: "number",
+      signed: true,
+      limits: { min: 0, max: 5.5 },
+      deprecated: "Use level.",
+    },
+    {
+      name: "size",
+      kind: "number",
+      signed: true,
+      keywords: ["auto"],
+      allowed: [1, 2],
+    },
+    { name: "footer", kind: "slot" },
+    {
+      name: "links",
+      kind: "list",
+      item: {
+        kind: "object",
+        // An editor cannot make up what `run` does.
+        partial: true,
+        fields: {
+          href: { kind: "text", required: true },
+          run: { kind: "function", required: true },
+        },
+      },
+    },
+    {
+      name: "action",
+      kind: "object",
+      // Only the variants know that `note` is a text in one of them and a number in the others.
+      fields: {
+        kind: {
+          kind: "choice",
+          options: ["link", "close", "back"],
+          required: true,
+        },
+        href: { kind: "text" },
+        confirm: { kind: "boolean" },
+      },
+      variants: {
+        by: "kind",
+        cases: ["link", "close", "back"].map((value) => ({
+          value,
+          fields: {
+            kind: {
+              kind: "choice",
+              options: value === "link" ? ["link"] : ["close", "back"],
+              required: true,
+            },
+            ...(value === "link"
+              ? {
+                  href: { kind: "text", required: true },
+                  note: { kind: "text", required: true },
+                }
+              : {
+                  confirm: { kind: "boolean" },
+                  note: { kind: "number", signed: true, required: true },
+                }),
+          },
+        })),
+      },
+    },
+    {
+      name: "state",
+      kind: "object",
+      fields: {
+        ok: { kind: "boolean", required: true },
+        value: { kind: "number", signed: true },
+        error: { kind: "text" },
+      },
+      variants: {
+        by: "ok",
+        cases: [
+          {
+            value: true,
+            fields: {
+              ok: { kind: "boolean", required: true },
+              value: { kind: "number", signed: true, required: true },
+            },
+          },
+          {
+            value: false,
+            fields: {
+              ok: { kind: "boolean", required: true },
+              error: { kind: "text", required: true },
+            },
+          },
+        ],
+      },
+    },
+    { name: "data-id", kind: "text" },
+  ]);
+  expect(card.template).toBe(
+    '<{tag} title="Title" open={false} onClose={() => {}} save={async () => {}} rows={[]} at={{ x: 0, name: "Name" }} />',
+  );
+  expect(card.problem).toBeUndefined();
+  expect(tag).toMatchObject({
+    id: "/src/ui/tag#default",
+    name: "Tag",
+    export: "default",
+    container: false,
+    text: true,
+    template: "<{tag}>Tag</{tag}>",
+  });
+  expect(chart.problem).toContain("Chart needs");
+});
+
+it("takes the configuration into account", async () => {
+  const { project, notices } = await findComponents({
+    root,
+    screens,
+    configured: {
+      "src/ui/card.tsx#Card": {
+        label: "Panel",
+        group: "Cards",
+        props: { title: "New", tone: "loud" },
+        parents: ["Stack"],
+        hidden: ["level"],
+        children: "none",
+        presets: [{ label: "Calm", props: { tone: "calm" } }],
+      },
+      "src/ui/tag.tsx#Spare": { insert: false },
+      "src/nowhere.tsx": {},
+    },
+  });
+  const [card, spare] = project.components;
+  expect(card).toMatchObject({
+    id: "/src/ui/card#Card",
+    label: "Panel",
+    group: "Cards",
+    container: false,
+    text: false,
+    parents: ["Stack"],
+    hiddenProps: ["level"],
+    presetLabels: ["Calm"],
+  });
+  expect(card.template).toContain('title="New" open={false}');
+  expect(card.presets?.[0].id).toBe("/src/ui/card#Card:0");
+  expect(card.presets?.[0].template).toContain('tone="calm"');
+  expect(spare).toMatchObject({ name: "Spare", hidden: true });
+  expect(notices).toEqual([expect.stringContaining("src/nowhere.tsx")]);
+});
+
+it("says what a screen takes, and keeps the answer until a file changes", async () => {
+  const cache = join(root, "cache");
+  const request = { root, screens };
+  expect(await readFound(cache, request)).toBeUndefined();
+  const scanner = new Scanner(root);
+  const scanned = scanner.scan(request);
+  const { found: first } = scanned;
+  await keepFound(cache, request, scanned);
+  expect(first.screenProps["src/screens/home.tsx"]).toEqual([
+    { name: "user", type: "{ name: string; }", optional: false },
+    { name: "note", type: "string | undefined", optional: true },
+  ]);
+  expect(await readFound(cache, request)).toMatchObject({
+    found: first,
+    fresh: true,
+  });
+  // Touching a file is no change.
+  utimesSync(join(root, "src/ui/card.tsx"), new Date(), new Date());
+  expect(await readFound(cache, request)).toMatchObject({ fresh: true });
+  const more = { root, screens: [...screens, "src/new.tsx"] };
+  expect(await readFound(cache, more)).toMatchObject({ fresh: false });
+  writeFileSync(
+    join(root, "src/ui/tag.tsx"),
+    files["src/ui/tag.tsx"].replace("children: string", "wide: boolean"),
+  );
+  // The old answer does until there is another one, which is quick to find.
+  expect(await readFound(cache, request)).toMatchObject({
+    found: first,
+    fresh: false,
+  });
+  const next = scanner.scan(request, false).found;
+  expect(next.project.components[1].fields).toEqual([
+    { name: "wide", kind: "boolean", required: true },
+  ]);
+});
+
+it("knows what the files declare and what renders what", () => {
+  const dir = mkdtempSync(join(tmpdir(), "nox-circle-"));
+  const element = `declare const memo: <P>(render: (props: P) => Element) => (props: P) => Element;\n`;
+  const parts = {
+    "src/react.ts": files["src/react.ts"],
+    "tsconfig.json": files["tsconfig.json"],
+    "src/home.tsx": `import type { Element } from "./react";
+import { Outer } from "./parts";
+${element}function Plain(props: { look?: "a" | "b"; children?: string }): Element { return <Outer />; }
+export default function Home() { return <Plain look="a" />; }
+`,
+    "src/parts/index.ts":
+      'export { Outer } from "./outer";\nexport * from "./inner";\n',
+    "src/parts/outer.tsx": `import type { Element } from "../react";
+import { Inner } from ".";
+${element}export const Outer = memo((props: { size?: number }) => <Inner />);
+`,
+    "src/parts/inner.tsx": `import type { Element } from "../react";
+export function Inner(props: { size?: number }): Element { return <p />; }
+`,
+  };
+  for (const [name, text] of Object.entries(parts)) {
+    mkdirSync(dirname(join(dir, name)), { recursive: true });
+    writeFileSync(join(dir, name), text);
+  }
+  try {
+    const { project } = findComponents({
+      root: dir,
+      screens: ["src/home.tsx"],
+    });
+    expect(project.locals).toMatchObject([
+      {
+        name: "Plain",
+        modules: ["/src/home"],
+        hidden: true,
+        fields: [{ name: "look", kind: "choice", options: ["a", "b"] }],
+      },
+    ]);
+    expect(project.renders).toMatchObject({
+      "/src/home#Home": ["/src/home#Plain"],
+      "/src/home#Plain": ["/src/parts/outer#Outer"],
+      "/src/parts/outer#Outer": ["/src/parts/inner#Inner"],
+    });
+    // One that comes through another file is still the one that `renders` tells about.
+    expect(project.components).toMatchObject([
+      { name: "Outer", declared: "/src/parts/outer#Outer" },
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+it("reads aliases of Vite, and none that leave the root", () => {
+  expect(
+    aliasesOf("/nowhere/app", {
+      "~": "/nowhere/app/lib",
+      "@else": "/nowhere/else",
+      react: "preact/compat",
+    }),
+  ).toEqual([["~/", "/lib/"]]);
+});

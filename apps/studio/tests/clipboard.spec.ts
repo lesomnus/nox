@@ -1,0 +1,195 @@
+import { alpha, board, line } from "./board";
+import { expect, test } from "./studio";
+
+test.use({
+  source: board(),
+  permissions: ["clipboard-read", "clipboard-write"],
+});
+const clipboard = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => navigator.clipboard.readText());
+
+test("copy puts TSX on the clipboard and paste follows the selection", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(2);
+  await page.keyboard.press("Control+c");
+  expect(await clipboard(page)).toBe('<Text size="sm">Alpha</Text>');
+  await page.keyboard.press("Control+v");
+  await studio.saved(board(alpha + alpha + line("Beta") + line("Gamma")));
+  await expect(studio.layers().nth(3)).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Control+z");
+  await studio.saved(board());
+
+  // A selected container takes the copy at its end.
+  await studio.selectLayer(5);
+  await page.keyboard.press("Control+v");
+  await studio.saved(board(undefined, line("Delta") + alpha));
+  await page.keyboard.press("Control+z");
+  await studio.saved(board());
+
+  // A container with its own copy gets it as a neighbor.
+  await studio.selectLayer(5);
+  await page.keyboard.press("Control+c");
+  expect(await clipboard(page)).toBe(
+    "<Box padding={16}>\n  <Text>Delta</Text>\n</Box>",
+  );
+  await page.keyboard.press("Control+v");
+  const box = "      <Box padding={16}>\n" + line("Delta") + "      </Box>\n";
+  await studio.saved(board().replace(box, box + box));
+});
+
+test("cut moves several layers to another container", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(2);
+  await studio
+    .layers()
+    .nth(3)
+    .click({ modifiers: ["Shift"] });
+  await page.keyboard.press("Control+x");
+  await studio.saved(board(line("Gamma")));
+  await studio.selectLayer(3);
+  await page.keyboard.press("Control+v");
+  await studio.saved(
+    board(line("Gamma"), line("Delta") + alpha + line("Beta")),
+  );
+  await expect(
+    page.locator('[role="treeitem"][aria-selected="true"]'),
+  ).toHaveCount(2);
+});
+
+test("a snippet from another screen brings its imports", async ({
+  studio,
+  page,
+}) => {
+  const paste = async (text: string) => {
+    await page.evaluate((t) => navigator.clipboard.writeText(t), text);
+    await page.locator(".viewport").focus();
+    await page.keyboard.press("Control+v");
+  };
+  await studio.selectLayer(6);
+  await paste('<Button variant="solid">Go</Button>');
+  await studio.saved(
+    board(
+      undefined,
+      line("Delta") + '        <Button variant="solid">Go</Button>\n',
+      "Box, Stack, Text, Button",
+    ),
+  );
+  await page.keyboard.press("Control+z");
+  await studio.saved(board());
+
+  // Plain text becomes a Text, with characters that JSX would read as code.
+  await studio.selectLayer(6);
+  await paste("a < b\n{c}");
+  await studio.saved(board(undefined, line("Delta") + line('{"a < b {c}"}')));
+  await page.keyboard.press("Control+z");
+  await studio.saved(board());
+
+  for (const [text, reason] of [
+    ["<script>x</script>", "Only Nox components can be pasted."],
+    ["<Text>{name}</Text>", "uses its code"],
+    ["<GridItem />", "GridItem"],
+  ]) {
+    await paste(text);
+    await expect(page.locator("p[role=status]")).toContainText(reason);
+  }
+  expect(studio.read()).toBe(board());
+});
+
+test("Alt+drag leaves the original and places a copy", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(3);
+  const from = await studio.center(studio.node(3));
+  const delta = await studio.box(studio.node(6));
+  await page.mouse.move(from.x, from.y);
+  await page.keyboard.down("Alt");
+  await page.mouse.down();
+  await page.mouse.move(delta.x + 5, delta.y + delta.height - 2, { steps: 8 });
+  await expect(page.locator(".drop-target .name-tag")).toHaveText(
+    "Copy Text → Box",
+  );
+  await expect(studio.node(1)).toHaveText("AlphaBetaGamma");
+  await page.mouse.up();
+  await page.keyboard.up("Alt");
+  await studio.saved(board(undefined, line("Delta") + line("Beta")));
+  await expect(studio.layers().nth(7)).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Control+z");
+  await studio.saved(board());
+});
+
+test.describe("layers with code", () => {
+  test.use({
+    source: board()
+      .replace("  return (", '  const name = "Lin";\n  return (')
+      .replace(">Beta<", ">{name}<"),
+  });
+  test("are copied with it on the same screen and not cut", async ({
+    studio,
+    page,
+  }) => {
+    const before = studio.read();
+    await studio.selectLayer(3);
+    await page.keyboard.press("Control+x");
+    await expect(page.locator("p[role=status]")).toContainText("uses code");
+    expect(studio.read()).toBe(before);
+    await page.keyboard.press("Control+c");
+    await studio.selectLayer(5);
+    await page.keyboard.press("Control+v");
+    await studio.saved(
+      before.replace(line("Delta"), line("Delta") + line("{name}")),
+    );
+  });
+});
+
+test("Ctrl+A is about layers and never about the text of the interface", async ({
+  studio,
+  page,
+}) => {
+  const chosen = page.locator('[role="treeitem"][aria-selected="true"]');
+  const text = () => page.evaluate(() => String(getSelection()));
+  const { x, y } = (await page.locator(".viewport").boundingBox())!;
+  await page.mouse.click(x + 12, y + 60);
+  await expect(chosen).toHaveCount(0);
+  await page.keyboard.press("Control+a");
+  await expect(chosen).toHaveCount(1);
+  await expect(studio.layers().first()).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(await text()).toBe("");
+  // Next to a selected layer, it is the others around it.
+  await studio.click(studio.node(3));
+  await studio.selectLayer(3);
+  await page.keyboard.press("Control+a");
+  await expect(chosen).toHaveCount(3);
+  await studio.selectLayer(2);
+  await page.keyboard.press("Control+c");
+  expect(await clipboard(page)).toBe('<Text size="sm">Alpha</Text>');
+
+  // The browser can still select all of the page, for example from its menu.
+  await page.evaluate(() => document.execCommand("selectAll"));
+  expect(await text()).not.toContain("Undo");
+  expect(await text()).not.toContain("Properties");
+  await page.evaluate(() => getSelection()!.removeAllRanges());
+
+  // Code is text. A press on a layer is about the layer again.
+  await page.keyboard.press("c");
+  const code = page.getByRole("region", { name: "Source code" });
+  await code.focus();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Control+c");
+  await expect.poll(() => clipboard(page)).toContain("export default function");
+  await studio.selectLayer(3);
+  expect(await text()).toBe("");
+  await page.keyboard.press("Control+c");
+  await expect.poll(() => clipboard(page)).toBe("<Text>Beta</Text>");
+  await page.keyboard.press("Control+v");
+  await studio.saved(
+    board(alpha + line("Beta") + line("Beta") + line("Gamma")),
+  );
+});

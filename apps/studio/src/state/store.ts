@@ -1,0 +1,2347 @@
+import { useSyncExternalStore } from "react";
+import {
+  type Scalar,
+  type Value as CatalogValue,
+  nameAttribute,
+  paletteItem,
+  type EditCommand,
+  type Layer,
+  type Model,
+} from "../../../../tooling/catalog";
+import { copyNear, dom, nodeOf } from "../canvas/dom";
+import { clearPreview, draw, drawLive } from "../canvas/preview";
+import { cancelGesture, gestureActive } from "../canvas/gesture";
+import { isAmendable } from "../client/state";
+import type {
+  EditResult,
+  EditSession,
+  EditState,
+  HistoryEntry,
+  NodeCommand,
+  Session,
+  Task,
+  AnyCommand,
+} from "../client";
+import { matchLayers, type Matches } from "../client/match";
+import { knownVersion, type ScreenVersion } from "../client/version";
+import type { PanelSlot } from "../panels/registry";
+import {
+  areSiblings,
+  copyCommands,
+  moveCommands,
+  wrapCommands,
+  type Place,
+} from "./arrange";
+import { ownItem } from "./app";
+import { summarize } from "./summary";
+import { isRun, keepEdges } from "./runs";
+import {
+  fromSource,
+  isUtility,
+  liftUtilities,
+  sourceName,
+  toSource,
+  withUtilities,
+} from "./html";
+import {
+  layerBelow,
+  partName,
+  partOf,
+  responsiveFields,
+  rulesOf,
+  splitName,
+  withPart,
+} from "./parts";
+import { wholeValues } from "./shorthand";
+import { ownStates, renamesFor, twinsOf } from "./wiring";
+import { speakerOf } from "./speaker";
+import { load, save } from "./persist";
+import { textTaken } from "./guard";
+import { tellOpen } from "./circle";
+import { componentNamed, viewOf, type Focus } from "./component";
+import type { Alone } from "../frame/protocol";
+import {
+  allow,
+  forgetConsent,
+  missingConsent,
+  openModel,
+  potentialModel,
+  withScope,
+  type Consent,
+} from "./shared";
+import {
+  childrenOf,
+  followLayer,
+  indexOf,
+  newLayers,
+  outermost,
+  parentOf,
+  pathTo,
+  siblingsOf,
+  stageMove,
+  type StagedMove,
+} from "./tree";
+
+export type Mode = "design" | "preview";
+export type Theme = "light" | "dark";
+export type View = { x: number; y: number; zoom: number };
+export type Rect = { x: number; y: number; width: number; height: number };
+export type Value = Scalar;
+/** What a property can be set to. */
+type AnyValue = CatalogValue | undefined;
+/** A line that something being dragged lines up with, or a distance worth telling. */
+export type Guide = {
+  /** The direction in which positions are compared. The line of an `x` guide is vertical. */
+  axis: "x" | "y";
+  at: number;
+  start: number;
+  end: number;
+  label?: string;
+};
+export type Drag =
+  /** A size, spacing or position drag of the selection. `setHint` tells what it comes to. */
+  | { kind: "value"; part?: string }
+  /** Selecting everything in a rectangle. */
+  | { kind: "marquee"; rect: Rect }
+  /** `parent` is set when the element would leave its container. */
+  | {
+      kind: "move";
+      name: string;
+      parent?: string;
+      /** The version `parent` belongs to. The canvas moves on during the drag. */
+      at: string;
+      copy?: boolean;
+      /** Where it goes, counted without the layers in `skip`. */
+      place?: { parent: string; position: number; skip: readonly string[] };
+      /** The canvas shows the arrangement at once and not with the next version. */
+      instant?: boolean;
+      /** The container it goes next to instead of inside. */
+      beside?: {
+        id: string;
+        text: string;
+        /** Holding still leads inside, and counts since then. */
+        since?: number;
+      };
+    }
+  /** Drawing a container. `parent` takes it, at the line. */
+  | {
+      kind: "draw";
+      name: string;
+      rect: Rect;
+      parent?: string;
+      line?: Rect;
+      reason?: string;
+    }
+  /** `reason` tells why the container under the pointer refuses the element. */
+  | {
+      kind: "insert";
+      name: string;
+      parent?: string;
+      line?: Rect;
+      reason?: string;
+    };
+/** A container that is drawn on the canvas. */
+export type Tool = "Stack" | "Box";
+/** Text that is typed on the canvas. It outlives every version of the file until it is saved. */
+export type TextEdit = {
+  /** Another number is another editor. */
+  key: number;
+  /** The layer in the version on the canvas. Empty if it is gone. */
+  id: string;
+  field: string;
+  instance: number;
+  /** The text in the file when the edit started. */
+  value: string;
+  /** The step in the history that added the layer. The first text is a part of it. */
+  added?: string;
+  /** What to start with, if that is not the text in the file. */
+  draft?: string;
+  /**
+   * Why it cannot be saved. Somebody changed the text to `now`, the layer is gone, the edit was
+   * refused, or it `waits` for somebody else who has the file.
+   */
+  lost?: "changed" | "gone" | "refused" | "waits";
+  now?: string;
+};
+export type PanelState = { size: number; open: boolean; tab: string };
+/** What was open before a component, to go back there. */
+export type Stop = {
+  file: string;
+  component?: string;
+  opening?: Opening;
+  /** The layer that was selected in a version of the file. */
+  selected: string;
+  revision: string;
+};
+/** How a component came to be open by itself. See `Alone`. */
+export type Opening = Pick<Alone, "key" | "sample" | "from">;
+/** What of a file is open by itself, and the way there. */
+export type InFile = Pick<StudioState, "component" | "opening" | "trail">;
+export type StudioState = Focus & {
+  /** The layers and the text of the version on the canvas, which can be a draft. */
+  model: Model;
+  source: string;
+  /** The places that lead to the open component, the first one first. */
+  trail: readonly Stop[];
+  opening?: Opening;
+  /** What the edit server knows about the file. It can be a step ahead of the canvas. */
+  edit: EditState;
+  /** The layer selected last. Empty when nothing is selected. */
+  selected: string;
+  /** Every selected layer, with `selected` at the end. None is inside another one. */
+  selection: readonly string[];
+  /** Which rendered copy was picked when one element renders several times. */
+  instance: number;
+  hovered: string;
+  mode: Mode;
+  /** Clicks reach the app while designing, for as long as Alt is held. */
+  passing: boolean;
+  view: View;
+  /** Set once the canvas has fitted or restored its view. */
+  viewReady: boolean;
+  /** The width of the frame that is being edited. */
+  frameWidth: number;
+  /** The widths of all frames. Each shows the same screen. */
+  frames: readonly number[];
+  /** Which frame is being edited. */
+  frame: number;
+  /** Edits of responsive properties go to the rule for elements below this width. */
+  below?: number;
+  rulers: boolean;
+  /** The theme of the screen, unless it is the one of Studio. */
+  screenTheme?: Theme;
+  /** Only the canvas is shown. */
+  bare: boolean;
+  panels: Record<PanelSlot, PanelState>;
+  /** The assistant gets its own column next to the properties, where there is room. */
+  split: boolean;
+  dialog?:
+    | "help"
+    | "insert"
+    | "open"
+    | "new"
+    | "component"
+    | "property"
+    | "actions"
+    | "shared"
+    | "sheet"
+    | "states";
+  /** What somebody has to agree to, because an edit of this layer changes more than one element. */
+  asking?: {
+    layer: string;
+    consent: readonly Consent[];
+    place: boolean;
+    remove: boolean;
+  };
+  /** What somebody has to agree to, because an edit of this rule changes more than one element. */
+  rule?: { title: string; text: string; yes: string };
+  /** Where the insert dialog adds a component, unless it follows the selection. */
+  insertAt?: Place;
+  /** The layer whose name is being typed in Layers. The canvas gets the focus back if it had it. */
+  renaming?: { id: string; canvas?: boolean };
+  /** The menu for the selection, at this point of the page. */
+  menu?: { x: number; y: number };
+  /** The text that is being edited on the canvas. */
+  editing?: TextEdit;
+  /** What the next drag on the canvas draws. */
+  tool?: Tool;
+  /** Counts the selections that somebody made. A layer that only gets another ID is no news. */
+  pick: number;
+  drag?: Drag;
+  /** A sibling move that the canvas does not show yet. */
+  staged?: StagedMove;
+  /** What the canvas can pass to each screen, by path. Typed in Studio, and in no file of the app. */
+  previewStates: Readonly<Record<string, readonly PreviewState[]>>;
+  /** The name of the one that is shown. Empty: only what the setup gives. Default: the first. */
+  shownState?: string;
+  /** The one of every frame, while they show several. */
+  frameStates?: readonly string[];
+  notice?: {
+    tone: "error" | "info";
+    text: string;
+    /** It tells that somebody else has the file, so it goes away when they are done. */
+    held?: boolean;
+  };
+  /** Dialogs, drawers and menus that are shown open while designing. The source says nothing of it. */
+  opened: {
+    ids: readonly string[];
+    revision: string;
+    /** Those that are open only while something is dragged into them. */
+    lent: readonly string[];
+  };
+  /**
+   * Why undo or redo stopped. The next step is in another file, and somebody has to agree to that,
+   * or it is `gone` because a file was saved outside Studio.
+   */
+  stuck?: { op: "undo" | "redo"; entry: HistoryEntry; gone: boolean };
+  /** The draft that the agent of the open conversation works on now, also after it finished one. */
+  agentTask?: string;
+  /** Choices that are saved once nobody else has the file, oldest first. */
+  choices: readonly Choice[];
+  /** Somebody else has the file, and for longer than a choice waits. */
+  heldLong: boolean;
+  /** Where the app wanted to go. The canvas stays. */
+  away?: { url: string; newTab: boolean };
+};
+
+/** Commands for one version of the file. */
+type Choice = { commands: EditCommand[]; at: string; options: RunOptions };
+
+/** What the app would pass to a screen in one situation. */
+export type PreviewState = {
+  name: string;
+  props: Readonly<Record<string, unknown>>;
+};
+/** Names what is on the canvas: a screen by its path, or a component of a file. */
+export const placeNow = (s: StudioState) =>
+  s.component ? `${s.model.file}#${s.component}` : s.model.file;
+/** What a frame passes to the screen. */
+export function shownPreview(
+  s: StudioState,
+  frame = s.frame,
+): PreviewState | undefined {
+  const states = s.previewStates[placeNow(s)] ?? [];
+  const name = s.frameStates?.[frame] ?? s.shownState;
+  return name === ""
+    ? undefined
+    : (states.find((state) => state.name === name) ?? states[0]);
+}
+
+let state: StudioState;
+const listeners = new Set<() => void>();
+export const getState = () => state;
+export function setState(patch: Partial<StudioState>) {
+  const before = state;
+  state = { ...state, ...patch };
+  if (patch.frameWidth && !patch.frames) {
+    const width = patch.frameWidth;
+    // Several states are easier to compare at one width.
+    state.frames = state.frames.map((w, i) =>
+      state.frameStates || i === state.frame ? width : w,
+    );
+  }
+  if (
+    patch.view ||
+    patch.frameWidth ||
+    "shownState" in patch ||
+    "frameStates" in patch ||
+    patch.rulers !== undefined ||
+    "screenTheme" in patch ||
+    patch.panels ||
+    patch.split !== undefined ||
+    patch.selected !== undefined
+  )
+    persist(before);
+  for (const notify of listeners) notify();
+}
+export const subscribe = (notify: () => void) => {
+  listeners.add(notify);
+  return () => void listeners.delete(notify);
+};
+/** Selectors must return a stable value for an unchanged state. */
+export function useStudio<T>(select: (state: StudioState) => T): T {
+  return useSyncExternalStore(subscribe, () => select(state));
+}
+
+export const layersOf = (s: StudioState): Layer[] =>
+  s.staged?.next ?? s.model.layers;
+export const layerById = (s: StudioState, id: string): Layer | undefined =>
+  layersOf(s)[indexOf(layersOf(s), id)];
+export const nameField = (layer: Layer) =>
+  layer.fields.find((f) => f.name === nameAttribute);
+/** What people call a layer: its own name, or else its component. */
+export const nameOfLayer = (layer: Layer) =>
+  String(nameField(layer)?.value || layer.name);
+export const activeLayer = (s: StudioState) => layerById(s, s.selected);
+export const isBusy = (s: StudioState) =>
+  s.edit.busy || s.edit.overlay.length > 0;
+/** Whether undo does something, which can also be to offer a step in another file. */
+export const canUndo = ({ edit }: StudioState) =>
+  edit.canUndo || edit.busy || edit.elsewhere.undo;
+export const canRedo = ({ edit }: StudioState) =>
+  edit.canRedo || edit.elsewhere.redo;
+/** The path of the screen in the workspace without its directories. */
+export const nameOf = (file: string) => file.split("/").at(-1)!;
+
+/** Values of a layer that are being changed and that `model` does not have yet. */
+export function pendingValues(overlay: readonly NodeCommand[], id: string) {
+  const values: Record<string, Value | undefined> = {};
+  for (const command of overlay)
+    if (command.id !== id) continue;
+    else if ("path" in command && command.path) {
+      const name = partName(command.name, ...command.path);
+      if (command.type === "unset") values[name] = undefined;
+      else if (command.type === "set" && typeof command.value !== "object")
+        values[name] = command.value;
+    } else if (command.type === "set" && typeof command.value !== "object")
+      values[command.name] = command.value;
+    else if (command.type === "unset") values[command.name] = undefined;
+  return values;
+}
+let chosen: { from: readonly Choice[]; model: Model; made: NodeCommand[] };
+/** The choices that wait for somebody else, for the version on the canvas. */
+function chosenNow({ choices, model }: StudioState) {
+  if (chosen?.from !== choices || chosen.model !== model)
+    chosen = {
+      from: choices,
+      model,
+      made: choices.flatMap(({ commands, at }) =>
+        (commands as NodeCommand[]).flatMap((command) => {
+          if (command.type !== "set" && command.type !== "unset") return [];
+          const id = nameIn(command.id, at, model.revision, model);
+          return id ? [{ ...command, id }] : [];
+        }),
+      ),
+    };
+  return chosen.made;
+}
+let merged: { overlay: unknown; waiting: unknown; all: NodeCommand[] };
+/** What is not saved yet: edits on their way, and choices that wait for somebody else. */
+export function unsaved(s: StudioState): readonly NodeCommand[] {
+  const { overlay } = s.edit;
+  const waiting = chosenNow(s);
+  if (!waiting.length) return overlay;
+  if (merged?.overlay !== overlay || merged.waiting !== waiting)
+    merged = { overlay, waiting, all: [...overlay, ...waiting] };
+  return merged.all;
+}
+/** Whether a property of a layer, or of one in a group, waits for somebody else. */
+export const isWaiting = (s: StudioState, id: string, name: string) =>
+  s.choices.length > 0 &&
+  chosenNow(s).some(
+    (c) =>
+      idsOf(id).includes(c.id) &&
+      "name" in c &&
+      c.name === sourceName(layerById(s, c.id), splitName(name).name),
+  );
+
+/** A layer with the values that are still being saved. */
+export function withPending(
+  layer: Layer,
+  overlay: readonly NodeCommand[] = unsaved(state),
+): Layer {
+  const values = pendingValues(overlay, layer.id);
+  if (!Object.keys(values).length) return layer;
+  const fields = layer.fields.map((f) =>
+    sourceName(layer, f.name) in values
+      ? ({
+          ...f,
+          value: fromSource(layer, f.name, values[sourceName(layer, f.name)]),
+          parts: undefined,
+        } as typeof f)
+      : f,
+  );
+  for (const [given, value] of Object.entries(values)) {
+    const { name, path } = splitName(given);
+    const index = path.length ? fields.findIndex((f) => f.name === name) : -1;
+    if (index >= 0)
+      fields[index] = {
+        ...fields[index],
+        parts: withPart(fields[index].parts, path, value),
+      };
+  }
+  const next = { ...layer, fields };
+  return "className" in values ? liftUtilities(next) : next;
+}
+
+type SavedScreen = {
+  view: View;
+  frameWidth: number;
+  frames: number[];
+  frame: number;
+  shownState: string;
+  frameStates: string[];
+  selected: string;
+  name: string;
+};
+function persist(before: StudioState) {
+  if (state.panels !== before.panels) save("panels", state.panels);
+  if (state.split !== before.split) save("dock", { split: state.split });
+  const { rulers, screenTheme } = state;
+  if (rulers !== before.rulers || screenTheme !== before.screenTheme)
+    save("canvas", { rulers, screenTheme });
+  const { view, viewReady, frameWidth, frames, frame, selected } = state;
+  const { shownState, frameStates } = state;
+  save("screen:" + placeNow(state), {
+    view: viewReady ? view : undefined,
+    frameWidth,
+    frames,
+    frame,
+    shownState,
+    frameStates,
+    selected,
+    name: activeLayer(state)?.name,
+  });
+}
+const number = (value: unknown, fallback: number) =>
+  typeof value === "number" && Number.isFinite(value) ? value : fallback;
+function restorePanels(): StudioState["panels"] {
+  const saved = load<StudioState["panels"]>("panels");
+  const panel = (
+    slot: PanelSlot,
+    size: number,
+    open: boolean,
+    tab: string,
+  ) => ({
+    size: number(saved[slot]?.size, size),
+    open: !!(saved[slot]?.open ?? open),
+    tab: String(saved[slot]?.tab ?? tab),
+  });
+  return {
+    left: panel("left", 248, true, "layers"),
+    right: panel("right", 300, true, "design"),
+    bottom: panel("bottom", 220, false, "code"),
+    aside: panel("aside", 340, false, "assistant"),
+  };
+}
+
+/** Somebody else who has the open file, so that this page can only look. */
+export type Holder = {
+  kind: Session["kind"];
+  label: string;
+  task?: Task;
+  /** This page handed the file over, so it may take it back. */
+  mine: boolean;
+  /** The agent is done, and this page can go on with its draft by hand. */
+  open?: boolean;
+};
+const holders = new WeakMap<EditState, Holder | null>();
+function findHolder({ lease, pendingTask: task }: EditState): Holder | null {
+  const { client } = session;
+  if (task && task.actor !== client.session)
+    return {
+      kind: task.by.kind,
+      label: speakerOf(task.by.label),
+      task,
+      mine: task.approver === client.session,
+      open: isAmendable(task, client.session),
+    };
+  if (!lease || lease.mine) return null;
+  const owner = client.state?.sessions[lease.owner];
+  return {
+    kind: owner?.kind ?? "human",
+    label: speakerOf(owner?.label ?? "Somebody"),
+    mine: false,
+  };
+}
+export function holderOf({ edit }: StudioState): Holder | undefined {
+  let holder = holders.get(edit);
+  if (holder === undefined) holders.set(edit, (holder = findHolder(edit)));
+  return holder ?? undefined;
+}
+/** Whether this page may not change the open file now. */
+export function isLocked(s: StudioState) {
+  const holder = holderOf(s);
+  return !!holder && !isReviewing(s);
+}
+/**
+ * Whether only values can be changed. Without the server nobody can tell what becomes of the
+ * layers, so everything about their order and number waits for it, while a value is kept.
+ */
+export const isStill = (s: StudioState) => isLocked(s) || !s.edit.connected;
+/** Whether edits go into the finished draft of an agent instead of the file. */
+export function isReviewing(s: StudioState) {
+  const { open, task } = holderOf(s) ?? {};
+  return !!open && task!.id !== s.agentTask;
+}
+/** Who keeps this page from editing, and why. */
+export function lockedBy(s: StudioState): string | undefined {
+  const holder = holderOf(s);
+  if (!holder || isReviewing(s)) return;
+  const { label, task, mine } = holder;
+  if (task?.unattended)
+    return `The window that asked for this work of ${label} is closed. Take it over or discard it to edit.`;
+  if (task?.state === "submitted" && task.id !== s.agentTask)
+    return !mine
+      ? `A draft of ${label} waits for the window that asked for it.`
+      : task.execution === "denied"
+        ? `The canvas does not show the draft of ${label}, because you did not run its code. Run it or discard the draft to edit.`
+        : `${label} wrote new code. Decide whether to run it, then you can edit.`;
+  return mine
+    ? `${label} is working on this file. You can edit when it is done, or stop it.`
+    : `${label} is editing this file. You can edit when that is done.`;
+}
+const OFFLINE =
+  "Studio is disconnected, so nothing was changed. Only values that you type in Properties are kept until it is back.";
+/** Refuses what cannot wait for the connection, and says so. */
+export function deniedOffline() {
+  if (state.edit.connected) return false;
+  setState({ notice: { tone: "info", text: OFFLINE, held: true } });
+  return true;
+}
+/** Tells why nothing happened, instead of trying an edit that has to fail. */
+function denied(values = false) {
+  if (!values && deniedOffline()) return true;
+  const text = lockedBy(state);
+  if (!text) return false;
+  setState({ notice: { tone: "info", text, held: true } });
+  return true;
+}
+
+/** Whether an edit made now would be saved, at once or in a moment. Says why not. */
+export const mayEdit = () => comesFree() || comesBack() || !denied();
+/** How long a connection may be lost before anybody hears of it. */
+export const BLIP_MS = 600;
+/** When the connection was lost. */
+let lost: number | undefined;
+function followConnection() {
+  if (!state) return;
+  lost = state.edit.connected ? undefined : (lost ?? Date.now());
+}
+listeners.add(followConnection);
+/** Whether Studio only just lost the connection, which is mostly back at once. */
+export const comesBack = () =>
+  !state.edit.connected && Date.now() - (lost ?? Date.now()) < BLIP_MS;
+/** Ends when Studio is connected again, or when that takes too long. */
+const back = () =>
+  new Promise<void>((resolve) => {
+    const end = () => {
+      stop();
+      clearTimeout(late);
+      resolve();
+    };
+    const stop = subscribe(() => state.edit.connected && end());
+    const late = setTimeout(end, (lost ?? Date.now()) + BLIP_MS - Date.now());
+  });
+/** Whether another window has the file for a moment. Nobody knows that without the server. */
+const comesFree = () =>
+  isLocked(state) && !state.heldLong && state.edit.connected;
+/**
+ * Does something to layers once another window is done, whose drag takes a moment, or once a lost
+ * connection is back. `act` gets their IDs of then. Undefined if there is nothing to wait for, or if
+ * it would take too long.
+ */
+function onceFree(
+  ids: readonly string[],
+  act: (ids: string[]) => unknown,
+): Promise<boolean> | undefined {
+  if (leaving || !(comesFree() || comesBack())) return;
+  const { revision } = state.model;
+  const screen = session;
+  const go = async () =>
+    (await act(
+      ids.flatMap((id) => nameIn(id, revision, state.model.revision) || []),
+    )) !== false;
+  // `act` looks again, and says why nothing happens if the connection is still lost.
+  if (comesBack()) return back().then(() => session === screen && go());
+  return whenFree(go, undefined, { what: "Your change", limit: LONG_MS });
+}
+
+const QUICK_MS = 300;
+/** Somebody who has the file for longer than this is not done in a moment. */
+export const LONG_MS = 4000;
+/** What waits for the file, to be saved even if this window goes on with another screen. */
+const waiters = new Set<() => void>();
+/** An edit of the screen that is about to be left. It waits by itself, whatever is open then. */
+let leaving: (() => Promise<void>) | undefined;
+/**
+ * Does something that a person did as soon as nobody else has the file. An edit of another
+ * window takes a moment, and that of an agent can take minutes. `wanted` tells whether it still
+ * makes sense then, and `limit` for how long.
+ */
+export async function whenFree(
+  act: () => Promise<boolean>,
+  wanted: () => boolean = () => true,
+  { what = "What you typed", limit = Infinity } = {},
+): Promise<boolean> {
+  const end = Date.now() + limit;
+  const screen = session;
+  for (;;) {
+    const reason = lockedBy(state);
+    if (reason) {
+      const text = `${reason} ${what} is saved then.`;
+      // The quick edit of another window is not worth a word.
+      const tell = setTimeout(
+        () => setState({ notice: { tone: "info", text, held: true } }),
+        QUICK_MS,
+      );
+      /** Set if another screen is opened meanwhile. */
+      let left: Promise<boolean> | undefined;
+      let wake = () => {};
+      const leave = () => {
+        left = wanted() ? act() : Promise.resolve(false);
+        wake();
+      };
+      waiters.add(leave);
+      await new Promise<void>((resolve) => {
+        const look = () => {
+          if (!isLocked(state)) wake();
+        };
+        const stop = subscribe(look);
+        const late =
+          limit === Infinity
+            ? undefined
+            : setTimeout(() => wake(), end - Date.now());
+        wake = () => {
+          stop();
+          clearTimeout(late);
+          resolve();
+        };
+      });
+      clearTimeout(tell);
+      const held = isLocked(state);
+      // The canvas can still show a draft, whose layers may not be those of the file.
+      const shown = () =>
+        isReviewing(state) || state.model.revision === state.edit.savedRevision;
+      for (let i = 0; i < 100 && !left && !shown() && !isLocked(state); i++)
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      waiters.delete(leave);
+      if (left) return left;
+      if (!wanted()) return false;
+      if (held) {
+        notify(`${reason} ${what} was not saved.`, "error");
+        return false;
+      }
+      // `leaveWaiting` leaves nothing behind, so this is for what came after it.
+      if (session !== screen) return false;
+    }
+    if (await act()) return true;
+    // Somebody took the file at the same moment, or else the edit itself was refused.
+    if (session !== screen || !isLocked(state)) return false;
+    session.dismiss();
+  }
+}
+/**
+ * Hands everything that waits for the file to its session, which saves it once nobody else has
+ * the file. Call it before another screen takes the place of this one. `text` does the same with
+ * a text on the canvas. Returns whether somebody else has the file.
+ */
+export function leaveWaiting(text?: () => unknown) {
+  const screen = session;
+  const seen = state;
+  const isHeld = () => isLocked({ ...seen, edit: screen.getState() });
+  leaving = async () => {
+    if (!isHeld()) return;
+    await new Promise<void>((resolve) => {
+      const stop = screen.subscribe(() => {
+        if (isHeld()) return;
+        stop();
+        resolve();
+      });
+    });
+  };
+  try {
+    text?.();
+    for (const leave of [...waiters]) leave();
+  } finally {
+    leaving = undefined;
+  }
+  return isHeld();
+}
+
+let long: ReturnType<typeof setTimeout> | undefined;
+/** Finds out who will not be done in a moment. */
+function followHolder() {
+  if (!state) return;
+  const holder = isLocked(state) ? holderOf(state) : undefined;
+  // An agent takes a while, and somebody has to decide about what it wrote.
+  if (!holder || (holder.kind === "ai" && holder.task)) {
+    clearTimeout(long);
+    long = undefined;
+    if (state.heldLong !== !!holder) setState({ heldLong: !!holder });
+  } else
+    long ??= setTimeout(() => {
+      if (isLocked(state)) setState({ heldLong: true });
+    }, LONG_MS);
+}
+listeners.add(followHolder);
+
+/** Runs commands once nobody else has the file. Several that wait are one step. */
+function choose(next: Choice): Promise<boolean> {
+  const { choices } = state;
+  const last = choices.at(-1);
+  const joins =
+    last?.at === next.at && !last.options.extend && !next.options.extend;
+  setState({
+    choices: joins
+      ? [
+          ...choices.slice(0, -1),
+          {
+            at: last.at,
+            commands: [...last.commands, ...next.commands],
+            // The history finds words for all of them.
+            options: {},
+          },
+        ]
+      : [...choices, next],
+  });
+  return (choosing ??= saveChoices().finally(() => (choosing = undefined)));
+}
+let choosing: Promise<boolean> | undefined;
+async function saveChoices() {
+  const act = async () => {
+    const { choices } = state;
+    setState({ choices: [] });
+    const saving = choices.map(({ commands, at, options }) =>
+      runNow(commands, { ...options, at }),
+    );
+    return (await Promise.all(saving)).every(Boolean);
+  };
+  const saved = await whenFree(act, () => state.choices.length > 0, {
+    what: "Your change",
+    limit: LONG_MS,
+  });
+  // After a refusal the inspector shows what the file has.
+  if (state.choices.length) setState({ choices: [] });
+  return saved;
+}
+/** Like `run`, but waits for a moment if somebody else has the file. */
+export function runChoice(
+  command: EditCommand | EditCommand[],
+  options: RunOptions = {},
+) {
+  const { at = state.model.revision } = options;
+  return isLocked(state) && !state.heldLong && !leaving
+    ? choose({ commands: [command].flat(), at, options })
+    : run(command, options);
+}
+
+let session: EditSession;
+/** For what the state does not have, such as who else is connected. */
+export const getSession = () => session;
+// Counts selections made by hand, which win over the one an edit suggests.
+let picks = 0;
+// The selected layer with the version its ID belongs to. IDs are positions in one version, and
+// the canvas moves through many of them.
+let anchor: { ids: readonly string[]; revision: string } = {
+  ids: [],
+  revision: "",
+};
+const selecting = (selection: readonly string[]) => ({
+  selection,
+  selected: selection.at(-1) ?? "",
+});
+
+/** The model of the whole file, without what the consent to edit shared layers makes possible. */
+let plain: Model;
+/** Every layer and component of the file, also those that are locked in another component. */
+export const wholeModel = () => plain;
+tellOpen(() => {
+  const { component, shows } = state;
+  return { model: plain, component, shows };
+});
+/** What can be changed in a version of the file now. */
+const viewed = (model: Model, focus: Focus = state ?? {}) =>
+  viewOf(openModel(model), focus);
+const modelAt = (revision: string) => {
+  const model = session.modelOf(revision);
+  return model && viewed(model);
+};
+/** The layers as they would be if every shared one could be edited, to say what is possible. */
+export const potentialLayers = () =>
+  viewOf(potentialModel(plain), state).layers;
+let answer: ((yes: boolean) => void) | undefined;
+/** Answers `consentTo`. */
+export function settleConsent(yes: boolean) {
+  const { asking } = state;
+  if (yes && asking) allow(asking.consent);
+  setState({
+    dialog: undefined,
+    asking: undefined,
+    model: viewed(plain),
+    staged: staging(state.edit, viewed(plain)),
+  });
+  answer?.(yes);
+  answer = undefined;
+}
+/**
+ * Asks once in a session before an edit changes every row of a list or every use of a component.
+ * `place` is for moving, copying or deleting. Undefined if there is nothing to ask.
+ */
+export function consentTo(
+  ids: readonly string[],
+  place = false,
+  remove = false,
+) {
+  const missing = ids.flatMap((id) => {
+    const layer = layerById(state, id);
+    const consent = missingConsent(layer, place, remove);
+    return layer && consent.length
+      ? [{ layer: layer.id, consent, place, remove }]
+      : [];
+  });
+  if (!missing.length) return;
+  answer?.(false);
+  const consent = [...new Set(missing.flatMap((m) => m.consent))];
+  setState({ dialog: "shared", asking: { ...missing[0], consent } });
+  return new Promise<boolean>((resolve) => (answer = resolve));
+}
+/** Does something to layers, after asking if they are shared. */
+export async function consented(
+  ids: readonly string[],
+  place: boolean,
+  act: () => unknown,
+  remove = false,
+): Promise<boolean> {
+  const later = onceFree(ids, (ids) => consented(ids, place, act, remove));
+  if (later) return later;
+  if (denied()) return false;
+  // Without a question the edit starts at once, so that keys pressed in a row stay in order.
+  const asked = consentTo(ids, place, remove);
+  if (asked && !(await asked)) return false;
+  return (await act()) !== false;
+}
+
+const staging = (
+  { overlay }: EditState,
+  { layers }: Model,
+): StagedMove | undefined => {
+  const [move] = overlay
+    .flatMap((c) => (c.type === "move" && c.id !== c.to ? [c] : []))
+    .slice(-1);
+  if (!move) return;
+  if (indexOf(layers, move.id) < 0 || indexOf(layers, move.to) < 0) return;
+  return stageMove(layers, move.id, move.to);
+};
+
+// When a refusal appeared, and for which version of the file.
+let refused: { since: number; revision: string } | undefined;
+/** A refusal explains one version of the file. Drop it once a later one is saved. */
+function forgetRefusal({ conflict, error, savedRevision, busy }: EditState) {
+  if (!conflict && !error) return (refused = undefined);
+  // Nobody watched that edit, so it is explained until somebody has read it.
+  if ((conflict ?? error)!.late) return;
+  const now = Date.now();
+  refused ??= { since: now, revision: savedRevision };
+  if (refused.revision === savedRevision || busy) return;
+  // The change that caused a conflict can be announced after it.
+  if (now - refused.since > 1000) session.dismiss();
+  else refused.revision = savedRevision;
+}
+
+const waitsFor = (task: Task, session: string) =>
+  task.state === "submitted" && task.approver === session;
+let disconnect = () => {};
+/**
+ * Follow the edits of one file. Call it before the first `showScreen`, and before `replaceScreen`
+ * with the session of the next screen.
+ */
+export function connect(edit: EditSession) {
+  disconnect();
+  session = edit;
+  edit.describe = (commands, layers = []) =>
+    summarize(commands, layers, labelOfItem);
+  const { client } = edit;
+  const unsubscribe = edit.subscribe(() => {
+    if (!state) return;
+    const { conflict, error } = edit.getState();
+    // The person holds the pointer, so tell them why the drag stops, not that a save failed.
+    if ((conflict || error) && gestureActive()) {
+      cancelGesture();
+      edit.dismiss();
+      if (error) notify(error.message);
+      else notify("The file changed during the drag, so it was cancelled.");
+    }
+    const next = edit.getState();
+    const { stuck } = state;
+    // Something else is next by now.
+    const over =
+      stuck &&
+      (next.savedRevision !== state.edit.savedRevision ||
+        (!stuck.gone &&
+          !client.state?.history.entries.some(
+            (e) => e.id === stuck.entry.id && e.undone === stuck.entry.undone,
+          )));
+    setState({
+      ...(over && { stuck: undefined }),
+      edit: next,
+      staged: staging(next, state.model),
+      ...settled(next),
+    });
+    if (state.notice?.held && !isStill(state)) setState({ notice: undefined });
+    forgetRefusal(next);
+  });
+  let epoch = client.state?.epoch;
+  let steps = client.state?.history.entries ?? [];
+  const moves = new Map(client.state?.tasks.map((t) => [t.id, t.rebased]));
+  const forget = client.listen((message) => {
+    if (!state) return;
+    if (client.state && client.state.epoch !== epoch) {
+      const { entries } = client.state.history;
+      const kept = new Set(entries.map((e) => e.id));
+      const lost = steps.filter((e) => !kept.has(e.id)).length;
+      if (epoch)
+        notify(
+          [
+            "The edit server restarted.",
+            client.state.tasks.some((t) => waitsFor(t, client.session)) &&
+              "Your draft is still there.",
+            steps.length &&
+              (!lost
+                ? "The undo history is still there."
+                : `${lost === 1 ? "One step" : `${lost} steps`} in the history cannot be undone any more, because files changed meanwhile.`),
+          ]
+            .filter(Boolean)
+            .join(" "),
+        );
+      epoch = client.state.epoch;
+    }
+    steps = client.state?.history.entries ?? [];
+    if (message.type !== "event") return;
+    if (message.event === "task.draft") {
+      const { task: id, rebased } = message.data;
+      const before = moves.get(id) ?? 0;
+      moves.set(id, rebased);
+      const task = client.state?.tasks.find((t) => t.id === id);
+      if (rebased <= before || !task?.attached.includes(edit.document)) return;
+      return notify(
+        `${nameOf(state.model.file)} was saved outside Studio. ${task.approver === client.session ? "Your draft" : "The draft"} is on top of the new version now.`,
+      );
+    }
+    if (message.event === "task.changed") {
+      const { approver, reason, attached, by, changes } = message.data.task;
+      if (
+        reason === "discarded_elsewhere" &&
+        approver === client.session &&
+        [...attached, ...changes.map((c) => c.document)].includes(edit.document)
+      )
+        notify(`Another window discarded the draft of ${speakerOf(by.label)}.`);
+      return;
+    }
+    if (message.event !== "document.changed") return;
+    const { document, origin } = message.data;
+    if (document.id !== edit.document) return;
+    if ("session" in origin && origin.session === client.session) return;
+    // What is typed goes on in the new version. See `followText` and `EditSession.trace`.
+    cancelGesture();
+    // This page saved the result of an agent itself, which is no news.
+    const own = client.state?.tasks.some(
+      (t) =>
+        "session" in origin &&
+        t.actor === origin.session &&
+        t.approver === client.session,
+    );
+    if (own) return;
+    const file = nameOf(document.path);
+    const who =
+      "session" in origin && client.state?.sessions[origin.session]?.label;
+    setState({
+      notice: {
+        tone: "info",
+        text: who
+          ? `${who} changed ${file}. Showing the latest version.`
+          : `${file} changed on disk. Showing the latest version.`,
+      },
+    });
+  });
+  disconnect = () => {
+    unsubscribe();
+    forget();
+  };
+}
+
+// What was selected in each version since the last selection made by hand. A draft can remove a
+// selected layer, and whoever discards it wants to go on with that layer.
+let selectedIn = { picks, ids: new Map<string, readonly string[]>() };
+const VERSIONS = 50;
+function rememberSelection() {
+  if (selectedIn.picks !== picks) selectedIn = { picks, ids: new Map() };
+  const { ids } = selectedIn;
+  if (!state.selection.length) return;
+  ids.delete(state.model.revision);
+  ids.set(state.model.revision, state.selection);
+  if (ids.size > VERSIONS) ids.delete(ids.keys().next().value!);
+}
+const selectedBefore = (revision: string) =>
+  selectedIn.picks === picks ? selectedIn.ids.get(revision) : undefined;
+
+/** What the selected layers are called in the version on the canvas. */
+function selectionIn(model: Model): readonly string[] {
+  const { ids, revision } = anchor;
+  if (revision === model.revision) return ids;
+  const known = (ids: readonly string[], from: string) =>
+    ids.flatMap((id) => session.resolve(id, from, model.revision) ?? []);
+  if (session.connects(revision, model.revision)) return known(ids, revision);
+  const before = state.model.revision;
+  if (session.connects(before, model.revision))
+    return known(state.selection, before);
+  // The canvas can be faster than the answer to an edit. A drag only reorders.
+  const { staged } = state;
+  if (staged && model.layers.length === staged.next.length)
+    return state.selection.flatMap(
+      (id) => model.layers[indexOf(staged.next, id)]?.id ?? [],
+    );
+  return state.selection.flatMap(
+    (id) => follow(state.model.layers, model.layers, id) || [],
+  );
+}
+let matched:
+  | { before: readonly Layer[]; after: readonly Layer[]; found: Matches }
+  | undefined;
+/** The same layer in a version that somebody else wrote, as well as that can be told. */
+function follow(before: readonly Layer[], after: readonly Layer[], id: string) {
+  if (matched?.before !== before || matched.after !== after)
+    matched = { before, after, found: matchLayers(before, after) };
+  const { found } = matched;
+  const match = found.get(id);
+  if (match) return match.to;
+  const near = followLayer(before, after, id);
+  // One that is known to be another layer is not this one.
+  return [...found.values()].some(({ to }) => to === near) ? "" : near;
+}
+/** Correct a selection that was guessed because the canvas was faster than the edit server. */
+function settled({ busy }: EditState) {
+  const { revision } = state.model;
+  if (anchor.revision === revision) return;
+  if (session.connects(anchor.revision, revision)) {
+    const next = selectionIn(state.model);
+    return next.join() === state.selection.join() ? undefined : selecting(next);
+  }
+  if (!busy) anchor = { ids: state.selection, revision };
+}
+
+/** What belongs to one screen, as somebody left it the last time. */
+function stateOf(model: Model, source: string, component?: string) {
+  const saved = load<SavedScreen>(
+    "screen:" + model.file + (component ? `#${component}` : ""),
+  );
+  const selected = model.layers.find(
+    (l) => l.id === saved.selected && l.name === saved.name,
+  );
+  const { x, y, zoom } = saved.view ?? {};
+  const restored = [x, y, zoom].every(Number.isFinite) && !!zoom;
+  anchor = { ids: selected ? [selected.id] : [], revision: model.revision };
+  const frameWidth = number(saved.frameWidth, 480);
+  const frame = Math.max(0, number(saved.frame, 0));
+  const frames = (saved.frames ?? []).filter(Number.isFinite);
+  const several = frames[frame] === frameWidth;
+  return {
+    model,
+    source,
+    component,
+    shows: undefined,
+    edit: session.getState(),
+    ...selecting(anchor.ids),
+    instance: 0,
+    hovered: "",
+    shownState: saved.shownState,
+    frameStates:
+      several && saved.frameStates?.length === frames.length
+        ? saved.frameStates
+        : undefined,
+    passing: false,
+    view: restored ? saved.view! : { x: 0, y: 0, zoom: 1 },
+    viewReady: restored,
+    frameWidth,
+    frames: several ? frames : [frameWidth],
+    frame: several ? frame : 0,
+    opened: { ids: [], lent: [], revision: model.revision },
+  } satisfies Partial<StudioState>;
+}
+/**
+ * Goes on with another screen. The window stays as it is, and everything about the screen before
+ * goes away. Call it after `connect`, which has to have the session of the new one.
+ */
+export function replaceScreen(
+  { model: shown, source }: ScreenVersion,
+  { component, opening, trail = [] }: Partial<InFile> = {},
+) {
+  answer?.(false);
+  answer = undefined;
+  forgetConsent();
+  // Whoever opened the component by itself knows that its uses change.
+  if (component) allow(["definition"]);
+  plain = shown;
+  doomed = [];
+  refused = undefined;
+  picks++;
+  // The same file goes on, with what is still on its way to it.
+  const same = state.model.file === shown.file;
+  const { choices, heldLong } = state;
+  state = {
+    ...state,
+    ...stateOf(viewed(shown, { component }), source, component),
+    trail,
+    opening,
+    pick: state.pick + 1,
+    below: undefined,
+    dialog: undefined,
+    asking: undefined,
+    insertAt: undefined,
+    renaming: undefined,
+    menu: undefined,
+    editing: undefined,
+    tool: undefined,
+    drag: undefined,
+    staged: undefined,
+    notice: undefined,
+    choices: same ? choices : [],
+    heldLong: same && heldLong,
+    away: undefined,
+  };
+  for (const notify of listeners) notify();
+}
+
+/** The setup of the app shows this export of the file, which only a frame knows. */
+export function showsExport(shows: string | undefined) {
+  if (shows === state.shows) return;
+  const model = viewed(plain, { component: state.component, shows });
+  const isThere = (id: string) => indexOf(model.layers, id) >= 0;
+  setState({
+    shows,
+    model,
+    staged: staging(state.edit, model),
+    ...selecting(state.selection.filter(isThere)),
+  });
+}
+
+/** Show a version of the screen that is about to be, or already is, on the canvas. */
+export function showScreen({ model: shown, source }: ScreenVersion) {
+  plain = shown;
+  const model = viewed(shown);
+  const edit = session.getState();
+  if (!state) {
+    const canvas = load<{ rulers: boolean; screenTheme: Theme }>("canvas");
+    state = {
+      ...stateOf(model, source),
+      trail: [],
+      pick: 0,
+      choices: [],
+      heldLong: false,
+      previewStates: {},
+      mode: "design",
+      rulers: canvas.rulers ?? true,
+      screenTheme: (["light", "dark"] as const).find(
+        (theme) => theme === canvas.screenTheme,
+      ),
+      bare: false,
+      panels: restorePanels(),
+      split: load<{ split: boolean }>("dock").split === true,
+    };
+    return;
+  }
+  rememberSelection();
+  // What is inside of another component now cannot stay selected.
+  const isThere = (id: string) => indexOf(model.layers, id) >= 0;
+  const found = selectionIn(model).filter(isThere);
+  const had = found.length ? undefined : selectedBefore(model.revision);
+  if (had) anchor = { ids: had, revision: model.revision };
+  const selection = had ?? found;
+  const openedIn = (ids: readonly string[]) =>
+    ids.flatMap(
+      (id) => nameIn(id, state.opened.revision, model.revision, model) || [],
+    );
+  // Follow from here if the way from the original anchor is not known, and will not be.
+  if (!session.connects(anchor.revision, model.revision) && !edit.busy)
+    anchor = { ids: selection, revision: model.revision };
+  const same = model.revision === state.model.revision;
+  setState({
+    model,
+    source,
+    edit,
+    staged: staging(edit, model),
+    ...selecting(selection),
+    ...(state.editing && { editing: followText(state.editing, model) }),
+    ...(state.renaming && { renaming: followName(state.renaming, model) }),
+    hovered: same ? state.hovered : "",
+    ...(!same && {
+      opened: {
+        ids: openedIn(state.opened.ids),
+        lent: openedIn(state.opened.lent),
+        revision: model.revision,
+      },
+    }),
+  });
+}
+
+/**
+ * A field saves what was typed when it loses the focus. That has to happen before the selection
+ * or the mode changes, because the field goes away with them.
+ */
+export function settleInput() {
+  const { activeElement: input } = document;
+  if (input instanceof HTMLElement && input.dataset.idle === "false")
+    input.blur();
+}
+export const select = (selected: string, instance = 0) =>
+  selectAll(selected ? [selected] : [], instance);
+/** Select several layers. What is inside another one of them is left out. */
+export function selectAll(ids: readonly string[], instance = 0) {
+  settleInput();
+  const last = ids.at(-1);
+  const outer = outermost(layersOf(state), ids);
+  const selection =
+    last && outer.includes(last)
+      ? [...outer.filter((id) => id !== last), last]
+      : outer;
+  picks++;
+  anchor = { ids: selection, revision: state.model.revision };
+  if (
+    selection.join() !== state.selection.join() ||
+    instance !== state.instance
+  )
+    setState({
+      ...selecting(selection),
+      instance,
+      pick: state.pick + 1,
+      editing: keptText(),
+      below: undefined,
+    });
+}
+/** Add a layer to the selection or take it out. It replaces layers around and inside it. */
+export function toggleSelected(id: string, instance = 0) {
+  const { selection } = state;
+  if (selection.includes(id))
+    return selectAll(selection.filter((other) => other !== id));
+  const layers = layersOf(state);
+  const above = pathTo(layers, id).map((l) => l.id);
+  selectAll(
+    [...selection.filter((other) => !above.includes(other)), id],
+    instance,
+  );
+}
+export const isSelected = (id: string) => state.selection.includes(id);
+/** Selects a layer around, in or next to the selected one, in the same item of a list. */
+export const selectNear = (id: string) => select(id, copyNear(id));
+/** Work in another frame. The same element stays selected. */
+export function setFrame(frame: number) {
+  if (frame !== state.frame && state.frames[frame])
+    setState({
+      below: undefined,
+      frame,
+      frames: state.frames,
+      frameWidth: state.frames[frame],
+    });
+}
+/** Show the screen at several widths. The frame closest to the current width stays active. */
+export function setFrames(
+  frames: readonly number[],
+  frame?: number,
+  frameStates?: readonly string[],
+) {
+  const { frameWidth } = state;
+  const nearest = frames.reduce(
+    (best, width, i) =>
+      Math.abs(width - frameWidth) < Math.abs(frames[best] - frameWidth)
+        ? i
+        : best,
+    0,
+  );
+  const next = frame ?? nearest;
+  setState({
+    below: undefined,
+    frames,
+    frame: next,
+    frameWidth: frames[next],
+    frameStates,
+  });
+}
+export const hover = (hovered: string) => {
+  if (hovered !== state.hovered) setState({ hovered });
+};
+export const setMode = (mode: Mode) => {
+  if (mode === state.mode) return;
+  settleInput();
+  setState({
+    mode,
+    hovered: "",
+    editing: keptText(),
+    tool: undefined,
+    passing: false,
+  });
+  // The app had the keyboard. Now the single letters are shortcuts again.
+  if (mode === "design" && document.activeElement?.matches("iframe"))
+    document.querySelector<HTMLElement>(".viewport")?.focus();
+};
+export const setPanel = (slot: PanelSlot, patch: Partial<PanelState>) =>
+  setState({
+    panels: { ...state.panels, [slot]: { ...state.panels[slot], ...patch } },
+  });
+/** Choose a component to insert here, or next to the selection. */
+export function openInsert(insertAt?: Place) {
+  if (!denied()) setState({ dialog: "insert", insertAt });
+}
+export const notify = (text: string, tone: "error" | "info" = "info") =>
+  setState({ notice: { tone, text } });
+
+/** Layers of the version before the edit to select afterwards, or what the edit added. */
+type Follow = "new" | readonly string[] | undefined;
+export type RunOptions = {
+  /** The version the IDs belong to. */
+  at?: string;
+  follow?: Follow;
+  summary?: string;
+  /** The step in the history that this completes. */
+  extend?: string;
+  /** A file that comes with it, for `runCode`. */
+  create?: { path: string; source: string };
+};
+
+/** How long the canvas may take to show what an edit selects. It never does if the app throws. */
+const ARRIVAL_MS = 3000;
+/** Ends when the canvas shows what the last edit selects. */
+let arriving: Promise<void> | undefined;
+/** Actions that wait for that, the last one at the end. */
+let waiting: Promise<void> | undefined;
+/** Another screen that is on its way. */
+let coming: Promise<void> | undefined;
+/** Until this ends, the keys are about the screen that somebody chose, and not about the last one. */
+export function screenComes(done: Promise<unknown>) {
+  const mine: Promise<void> = done
+    .then(
+      () => {},
+      () => {},
+    )
+    .then(() => {
+      if (coming === mine) coming = undefined;
+    });
+  coming = mine;
+}
+/** Whether something else will be selected in a moment, also if nothing is now. */
+export const selectionArrives = () => !!(waiting ?? coming ?? arriving);
+/**
+ * Does something with the selection once the canvas shows what the last edit selects, in the order
+ * of the calls. A key right after Ctrl/Cmd+G is about the new group, not about what is in it now.
+ */
+export function onSelection(action: () => unknown) {
+  if (!selectionArrives()) return void action();
+  const mine = (waiting ?? Promise.resolve())
+    .then(() => coming)
+    .then(() => arriving)
+    .then(action)
+    .then(
+      () => {},
+      () => {},
+    )
+    .then(() => {
+      if (waiting === mine) waiting = undefined;
+    });
+  waiting = mine;
+}
+/** Ends when the canvas shows this version, or a selection made by hand makes that pointless. */
+async function shownOnCanvas(revision: string, picked: number) {
+  const end = Date.now() + ARRIVAL_MS;
+  const shows = () =>
+    state.model.revision === revision ||
+    session.getState().revision !== revision;
+  while (!shows() && picked === picks && Date.now() < end)
+    await new Promise((resolve) => setTimeout(resolve, 10));
+}
+/** Wait for an edit and keep the selection, which moves to something else with `follow`. */
+function finish(
+  saving: Promise<EditResult>,
+  before: { layers: Layer[]; at: string },
+  follow?: Follow,
+) {
+  const done = settleEdit(saving, before, follow);
+  if (!follow) return done;
+  const picked = picks;
+  const shown = done
+    .then(async (saved) => {
+      if (saved) await shownOnCanvas((await saving).revision, picked);
+    })
+    .then(() => {
+      if (arriving === shown) arriving = undefined;
+    });
+  arriving = shown;
+  return done;
+}
+/** Wait for an edit and keep the selection. The edit server explains a refusal in `state.edit`. */
+async function settleEdit(
+  saving: Promise<EditResult>,
+  before: { layers: Layer[]; at: string },
+  follow?: Follow,
+) {
+  const started = picks;
+  const { notice } = state;
+  if (notice?.tone === "error") setState({ notice: undefined });
+  try {
+    const { revision, nodes, kept } = await saving;
+    if (kept)
+      notify(
+        `${nameOf(kept)} stays, because it was changed or something else uses it.`,
+      );
+    if (started !== picks || !follow) return true;
+    const after = modelAt(revision);
+    if (follow !== "new") anchor = { ids: follow, revision: before.at };
+    else if (after)
+      anchor = {
+        ids: newLayers(before.layers, after.layers, nodes).filter(Boolean),
+        revision,
+      };
+    setState({
+      ...selecting(selectionIn(state.model)),
+      instance: 0,
+      pick: state.pick + 1,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** An edit waits for the drag of another window, and for nothing that takes longer. */
+export function run(
+  command: EditCommand | EditCommand[],
+  options: RunOptions = {},
+) {
+  const { at = state.model.revision } = options;
+  // The session keeps values by itself until it is connected again.
+  if (!state.edit.connected && setsValues(command))
+    return runNow(command, options);
+  return (
+    onceFree([], () => runNow(command, { ...options, at })) ??
+    runNow(command, options)
+  );
+}
+const flat = (command: EditCommand | EditCommand[]) =>
+  [command]
+    .flat()
+    .flatMap((c) => (c.type === "batch" ? c.commands : [c])) as NodeCommand[];
+const setsValues = (command: EditCommand | EditCommand[]) =>
+  flat(command).every((c) => c.type === "set" || c.type === "unset");
+// Edits run one at a time. Each may use the IDs of the version it was made for.
+function runNow(
+  command: EditCommand | EditCommand[],
+  options: RunOptions = {},
+): Promise<boolean> {
+  const { at = state.model.revision, follow, summary, extend } = options;
+  const { layers } = modelAt(at) ?? state.model;
+  const twins = twinsOf(flat(command), layers);
+  const all = twins.length ? [...flat(command), ...twins] : command;
+  const scoped = Array.isArray(all)
+    ? all.map((c) => withScope(c, layers))
+    : withScope(all, layers);
+  // The name of a state goes with the label that it was made from.
+  const single = flat(scoped);
+  const renames = renamesFor(single, layers, sourceAt(at));
+  const values = !renames.length && setsValues(single);
+  if (!leaving && denied(values)) return Promise.resolve(false);
+  return finish(
+    renames.length
+      ? session.applyCode([...single, ...renames], {
+          at,
+          summary: summary ?? session.describe(single, layers),
+          extend,
+          free: leaving,
+        })
+      : session.apply(scoped, { at, summary, extend, free: leaving }),
+    { layers, at },
+    follow,
+  );
+}
+/** Empty if nobody knows it any more. */
+const sourceAt = (revision: string) =>
+  revision === state.model.revision
+    ? state.source
+    : (knownVersion(revision)?.source ?? "");
+
+/** Write code that Studio made up from a choice in the interface. */
+export function runCode(
+  commands: readonly AnyCommand[],
+  summary: string,
+  at = state.model.revision,
+  options: Pick<RunOptions, "follow" | "extend" | "create"> = {},
+): Promise<boolean> {
+  const later = onceFree([], () => runCode(commands, summary, at, options));
+  if (later) return later;
+  const { follow, extend, create } = options;
+  const { layers } = session.modelOf(at) ?? state.model;
+  if (denied()) return Promise.resolve(false);
+  return finish(
+    session.applyCode(commands, { at, summary, extend, create }),
+    { layers, at },
+    follow,
+  );
+}
+
+let unsent: () => Promise<unknown> | undefined = () => undefined;
+/** Tells about edits that were asked for and not sent yet, which undo has to wait for. */
+export const beforeUndo = (wait: typeof unsent) => void (unsent = wait);
+// Edits that are still being saved can be undone as well. The session waits for them.
+export async function undo() {
+  await unsent();
+  // So is what still waits for its selection.
+  await waiting;
+  await coming;
+  await takeStep("undo");
+}
+/** Ends when every edit that was asked for is saved, or refused. */
+export async function settleEdits() {
+  settleInput();
+  await unsent();
+  await waiting;
+  await session.settled();
+}
+export async function redo() {
+  if (coming) await coming;
+  await takeStep("redo");
+}
+type Travel = "undo" | "redo";
+/**
+ * Undo and redo stay in the open file, because a change of another one would go unnoticed. A step
+ * there is only offered.
+ */
+async function takeStep(op: Travel): Promise<void> {
+  const later = onceFree([], () => takeStep(op));
+  if (later) return void (await later);
+  const reviewing = isReviewing(state);
+  const { canUndo, canRedo, busy } = state.edit;
+  if (!(op === "undo" ? canUndo : canRedo) && !busy) {
+    if (denied()) return;
+    if (!reviewing) return noStep(op);
+    if (op === "undo")
+      notify("Nothing of yours to undo. Discard takes back the whole draft.");
+    return;
+  }
+  if (denied()) return;
+  const going = session[op]();
+  if (!(await finish(alsoIn(op, going), here()))) return;
+  if ((await going).entry) setState({ stuck: undefined });
+  else if (!reviewing) noStep(op);
+}
+/** Says why the open file stays as it is. */
+function noStep(op: Travel) {
+  const mine = (e: HistoryEntry) =>
+    e.owner === session.client.session &&
+    e.documents.some((d) => d.document === session.document);
+  const { entries, lost } = session.client.state!.history;
+  const gone = lost
+    .filter((e) => mine(e) && e.undone === (op === "redo"))
+    .at(-1);
+  // There would be nothing to redo after a later edit anyway.
+  const over =
+    op === "redo" && entries.some((e) => mine(e) && e.at > (gone?.at ?? 0));
+  const entry = (!over && gone) || session.stepElsewhere(op);
+  if (entry) setState({ stuck: { op, entry, gone: entry === gone } });
+}
+/** Takes the step that `takeStep` offered, and returns the file to show. */
+export async function takeOffered() {
+  const { stuck } = state;
+  if (!stuck || stuck.gone || heldByDraft() || deniedOffline()) return;
+  const { op, entry } = stuck;
+  setState({ stuck: undefined });
+  // It can be over since, or somebody else has the file. The edit server tells why then.
+  if (await finish(session[op](entry), here())) return entry.documents[0].path;
+}
+/** Tells about the files of a step that the canvas does not show. */
+function alsoIn(op: Travel, going: Promise<EditResult>) {
+  going.then(
+    ({ entry }) => {
+      const others = entry?.documents.filter(
+        (d) => d.document !== session.document,
+      );
+      if (!others?.length) return;
+      const files = others.map((d) => nameOf(d.path)).join(", ");
+      const what = op === "undo" ? "Undid" : "Redid";
+      const also = entry!.documents.length > others.length ? "also " : "";
+      notify(`${what} “${entry!.summary}” ${also}in ${files}.`);
+    },
+    () => {},
+  );
+  return going;
+}
+/** Do what the edit server refused because somebody else changed the same layers since. */
+export function undoAnyway() {
+  const { anyway } = state.edit.error ?? {};
+  const entry = session.client.state?.history.entries.find(
+    (e) => e.id === anyway?.entry,
+  );
+  if (!anyway || !entry || heldByDraft() || denied()) return;
+  return finish(session[anyway.op](entry, true), here());
+}
+/** Steps from before a draft can only be taken back once somebody decided about it. */
+function heldByDraft() {
+  if (!isReviewing(state)) return false;
+  notify("Save or discard the draft first.");
+  return true;
+}
+/** Undo or redo one entry of the history with everything it changed. */
+export function travel(entry: HistoryEntry) {
+  const shown = entry.documents.some((d) => d.document === session.document);
+  if (deniedOffline() || (shown && (heldByDraft() || denied()))) return;
+  const going = entry.undone ? session.redo(entry) : session.undo(entry);
+  return finish(going, here());
+}
+const here = () => ({ layers: state.model.layers, at: state.model.revision });
+export const dismiss = () => {
+  session.dismiss();
+  setState({ notice: undefined });
+};
+
+function command(id: string, given: string, value: AnyValue): NodeCommand {
+  const { name, path } = splitName(given);
+  const at = path.length ? { path } : {};
+  return value === undefined
+    ? { type: "unset", id, name, ...at }
+    : { type: "set", id, name, value, ...at };
+}
+const paintOf = (id: string) => nodeOf(id)?.look.paint;
+/**
+ * The commands that set properties of a layer. While editing for narrow elements, responsive ones
+ * go to the rule for them, which is made or removed as needed. `at` is the version that `id` and
+ * `layer` are from.
+ */
+export function propCommands(
+  id: string,
+  given: Record<string, AnyValue>,
+  at = state.model.revision,
+  layer = layerById(state, current(id, at)),
+): NodeCommand[] {
+  const { below } = state;
+  // A class list and a border are written as a whole. The rest of them is as it is now, or an edit
+  // that was saved since `at` would be undone.
+  const newest = layerById(state, current(id, at));
+  const now = newest ? withPending(newest) : layer;
+  const values = wholeValues(now, given, () => paintOf(newest?.id ?? id));
+  const field = layer?.fields.find((f) => f.kind === "breakpoints");
+  const known = field && !field.locked ? responsiveFields(field) : {};
+  const all = Object.entries(values);
+  const own = all.filter(
+    ([name]) => below !== undefined && Object.hasOwn(known, name),
+  );
+  const named = all.filter(([name]) => !isUtility(layer, name));
+  const said = all.filter((entry) => !named.includes(entry));
+  const rest = named
+    .filter((entry) => !own.includes(entry))
+    .map(([name, value]) =>
+      command(id, sourceName(layer, name), toSource(layer, name, value)),
+    );
+  if (layer && said.length)
+    rest.push(
+      command(
+        id,
+        "className",
+        withUtilities(
+          now ?? layer,
+          Object.fromEntries(said) as Record<string, Value | undefined>,
+        ),
+      ),
+    );
+  if (!own.length || !field) return rest;
+  const { name } = field;
+  const rule = rulesOf(layer).find((r) => r.width === below);
+  const wanted = own.filter(([, value]) => value !== undefined);
+  if (!rule)
+    return wanted.length
+      ? [
+          ...rest,
+          {
+            type: "list",
+            id,
+            name,
+            op: "insert",
+            value: {
+              width: below!,
+              ...Object.fromEntries(wanted),
+            } as CatalogValue,
+          },
+        ]
+      : rest;
+  const left = (rule.part.parts ?? []).filter(
+    (p) =>
+      p.name !== "width" &&
+      !own.some(([n, value]) => n === p.name && value === undefined),
+  );
+  // A rule that changes nothing goes away.
+  if (!left.length && !wanted.length)
+    return [
+      ...rest,
+      { type: "list", id, name, op: "remove", index: rule.index },
+    ];
+  return [
+    ...rest,
+    ...own.flatMap(([prop, value]) =>
+      value === undefined && !rule.part.parts?.some((p) => p.name === prop)
+        ? []
+        : [command(id, partName(name, rule.index, prop), value)],
+    ),
+  ];
+}
+/** A layer as the inspector edits it now, which can be the one of a rule. */
+export const layerNow = (layer: Layer, below = state.below) =>
+  below === undefined ? layer : layerBelow(layer, below);
+
+/**
+ * Properties of several layers are edited through one layer that stands for all of them. Its ID
+ * lists theirs, and everything that sets properties accepts it.
+ */
+export const groupId = (ids: readonly string[]) => ids.join(",");
+export const idsOf = (id: string) => id.split(",");
+
+/**
+ * Write properties of one element, or of a group, as a single undo step. An undefined value
+ * returns the property to its default.
+ */
+export const setProps = (
+  id: string,
+  values: Record<string, AnyValue>,
+  at = state.model.revision,
+  extend?: string,
+) =>
+  setEach(
+    idsOf(id).map((id) => [id, values]),
+    at,
+    extend,
+  );
+/** Write different values to several elements as a single undo step. */
+export function setEach(
+  entries: readonly (readonly [id: string, values: Record<string, AnyValue>])[],
+  at = state.model.revision,
+  extend?: string,
+) {
+  const { layers } = modelAt(at) ?? state.model;
+  const commands = entries.flatMap(([id, given]) => {
+    const layer = layers.find((l) => l.id === id);
+    // The rest of a border is as it is now. It can be newer than what somebody began to type in.
+    const newest = layerById(state, current(id, at));
+    const now = newest ? withPending(newest) : layer;
+    const values = wholeValues(now, given, () => paintOf(newest?.id ?? id));
+    const pending =
+      at === state.model.revision ? pendingValues(unsaved(state), id) : {};
+    const shown = layer && layerNow(layer);
+    const changed = Object.entries(values).flatMap(([name, chosen]) => {
+      const field = partOf(shown, name);
+      // Choosing what applies anyway leaves nothing in the code, unless it undoes something else.
+      const usual =
+        state.below === undefined &&
+        // In a rule it overrides what the element has otherwise.
+        !splitName(name).path.length &&
+        (field?.kind === "choice" || field?.kind === "boolean") &&
+        field.default !== undefined &&
+        chosen === field.default;
+      const value = usual ? undefined : chosen;
+      const given = sourceName(layer, name);
+      const before =
+        given in pending
+          ? fromSource(layer, name, pending[given])
+          : isUtility(layer, name)
+            ? partOf(now, name)?.value
+            : field?.value;
+      return field && !field.locked && (before !== value || field.parts)
+        ? [[name, value] as const]
+        : [];
+    });
+    return changed.length
+      ? propCommands(id, Object.fromEntries(changed), at, layer)
+      : [];
+  });
+  clearPreview();
+  return commands.length
+    ? runChoice(commands, { at, extend })
+    : Promise.resolve(true);
+}
+
+let returning: Promise<void> | undefined;
+let restoring: Promise<void> | undefined;
+/** Ends when the source is what it was before a drag that was cancelled. */
+export const rollback = () => restoring;
+/** Ends when the canvas no longer shows a drag that was cancelled, or undefined if it does not. */
+export const cancelling = () => returning;
+function abandon(gesture: { cancel(): Promise<void> }) {
+  // An edit can go on without a rollback that failed. It hears of the reason itself.
+  const back: Promise<void> = gesture
+    .cancel()
+    .catch(() => {})
+    .then(() => {
+      if (restoring === back) restoring = undefined;
+      // No other draft of the drag comes now, so the frames can show whatever does.
+      draw();
+    });
+  restoring = back;
+  const mine = back.then(async () => {
+    const shown = () => state.model.revision === state.edit.savedRevision;
+    // The screen may never get there, for example if it throws now.
+    for (let i = 0; i < 50 && !shown(); i++)
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    // The frame may still draw the drag, and then its measurements are those of the drag.
+    draw();
+    await dom.link?.measure();
+    if (returning === mine) returning = undefined;
+  });
+  returning = mine;
+}
+
+export type PropsDrag = {
+  touch(): void;
+  /** Show these values, which replace the earlier ones of this drag. */
+  update(values: Record<string, Value>): void;
+  commit(): Promise<boolean>;
+  cancel(): void;
+  /** Whether there was anything to show yet. */
+  started(): boolean;
+};
+/** Change properties of one element or a group many times and save once. */
+export function dragProps(id: string, summary?: string): PropsDrag {
+  const at = state.model.revision;
+  const drag = dragEdit(summary, true);
+  return {
+    ...drag,
+    update: (values) =>
+      drag.update(idsOf(id).flatMap((id) => propCommands(id, values, at))),
+  };
+}
+
+/** A drag that nobody may do now. */
+const still = {
+  update() {},
+  touch() {},
+  commit: async () => false,
+  cancel() {},
+  started: () => false,
+};
+let shows = () => true;
+/** Whether the canvas shows what a drag asked for last. */
+export const dragShown = () => shows();
+/**
+ * Try arrangements in the running app and save the last one. IDs are those from the start. With
+ * `live`, only the canvas follows the pointer. The state has the first position and those where
+ * the pointer rests.
+ */
+export function dragEdit(summary?: string, live = false) {
+  if (denied()) return still;
+  const before = here();
+  let gesture: ReturnType<EditSession["gesture"]> | undefined;
+  shows = () => gesture?.shown() ?? true;
+  return {
+    update(commands: NodeCommand[]) {
+      const quiet = live && !!gesture;
+      gesture ??= session.gesture({ at: before.at, summary, drawn: true });
+      gesture.update(
+        commands.map((c) => withScope(c, before.layers)),
+        { quiet },
+      );
+      if (live) drawLive();
+    },
+    /** The same arrangement, with what is dragged elsewhere under the pointer. */
+    touch() {
+      gesture?.touch();
+      drawLive();
+    },
+    commit: () =>
+      gesture ? finish(gesture.commit(), before) : Promise.resolve(true),
+    cancel() {
+      if (gesture) abandon(gesture);
+    },
+    started: () => !!gesture,
+  };
+}
+/** What a layer of an earlier version is called on the canvas. */
+export function current(id: string, revision: string) {
+  if (revision === state.model.revision) return id;
+  if (session.connects(revision, state.model.revision))
+    return session.resolve(id, revision, state.model.revision) ?? "";
+  // See `selectionIn`. Whoever is dragged is selected.
+  const index = anchor.revision === revision ? anchor.ids.indexOf(id) : -1;
+  if (index >= 0 || state.edit.busy) return state.selection[index] ?? "";
+  const before = (session.modelOf(revision) ?? knownVersion(revision)?.model)
+    ?.layers;
+  return before ? follow(before, state.model.layers, id) : "";
+}
+/** What a layer of one version is called in another one, which a frame can show already. */
+export function nameIn(id: string, from: string, to: string, next?: Model) {
+  if (from === to) return id;
+  if (to === state.model.revision) return current(id, from);
+  if (session.connects(from, to)) return session.resolve(id, from, to) ?? "";
+  const layers = (revision: string) =>
+    revision === next?.revision
+      ? next.layers
+      : (session.modelOf(revision) ?? knownVersion(revision)?.model)?.layers;
+  const [before, after] = [layers(from), layers(to)];
+  return before && after ? follow(before, after, id) : "";
+}
+/** Show a dialog, drawer or menu open while designing, or stop that. */
+export function toggleOpened(id: string) {
+  const { ids, revision } = state.opened;
+  setState({
+    opened: {
+      lent: [],
+      ids: ids.includes(id) ? ids.filter((o) => o !== id) : [...ids, id],
+      revision,
+    },
+  });
+}
+/**
+ * Open the dialogs around a container that something is dragged into, so that its place can be
+ * seen, and close those of the last call again. `keepOpened` leaves them open.
+ */
+export function lendOpened(container?: string, at = state.model.revision) {
+  const { ids, lent, revision } = state.opened;
+  const { layers } = session.modelOf(at) ?? state.model;
+  const own = ids.filter((id) => !lent.includes(id));
+  const next = (container ? pathTo(layers, container) : [])
+    .filter((l) => l.name === "Dialog" || l.name === "Drawer")
+    .flatMap((l) => nameIn(l.id, at, state.model.revision) || [])
+    .filter((id) => !own.includes(id));
+  if (next.join() !== lent.join())
+    setState({ opened: { ids: [...own, ...next], lent: next, revision } });
+}
+export function keepOpened() {
+  if (state.opened.lent.length)
+    setState({ opened: { ...state.opened, lent: [] } });
+}
+/** A name as part of a line in the history. */
+const short = (name: string) => name.slice(0, 60);
+const calledLayer = (id: string) => {
+  const layer = layerById(state, id);
+  return layer ? short(nameOfLayer(layer)) : "a layer";
+};
+const summaryOf = (what: string, ids: readonly string[]) =>
+  `${what} ${ids.length > 1 ? `${ids.length} layers` : calledLayer(ids[0])}`;
+/** Move layers into a container. */
+export function moveInto(ids: readonly string[], place: Place) {
+  const commands = moveCommands(state.model.layers, ids, place);
+  if (commands.length)
+    return run(commands, { summary: summaryOf("Move", ids) });
+}
+/** Copy layers of this screen to a container and select the copies. */
+export function copyInto(
+  ids: readonly string[],
+  place: Place,
+  summary = summaryOf("Copy", ids),
+) {
+  const { layers } = state.model;
+  const copies = copyCommands(layers, ids, place);
+  const follow = outermost(layers, ids);
+  // The IDs are those of the copies by then.
+  const own = ownStates(layers, ids, state.source);
+  if (!own.commands.length) return run(copies, { follow, summary });
+  const scoped = copies.map((c) => withScope(c, layers));
+  const done = runCode(
+    [...scoped, ...own.commands],
+    summary,
+    state.model.revision,
+    { follow },
+  );
+  void done.then((saved) => saved && tellOwn(own.names));
+  return done;
+}
+const tellOwn = (names: readonly string[]) =>
+  notify(
+    `The copy has ${names.length > 1 ? "states" : "a state"} of its own: ${names.join(", ")}. To share one, choose it under State.`,
+  );
+/**
+ * Goes on after copies were dragged to their place: they get states of their own in the same step
+ * of the history.
+ */
+export async function separateCopies(
+  ids: readonly string[],
+  at: string,
+  saved: Promise<boolean>,
+) {
+  if (!(await saved)) return;
+  const { id: extend, documents } = session.nextStep("undo") ?? {};
+  const revision = session.getState().revision;
+  const model = session.modelOf(revision);
+  const source = documents && session.client.state?.documents[session.document];
+  if (!model || source?.revision !== revision) return;
+  const copies = ids.flatMap((id) => session.resolve(id, at, revision) ?? []);
+  const own = ownStates(model.layers, copies, source.source);
+  if (!own.commands.length) return;
+  const summary = summaryOf("Copy", ids);
+  if (await runCode(own.commands, summary, revision, { extend }))
+    tellOwn(own.names);
+}
+
+/** Add a palette item to a container and select it. A closed dialog opens to show it. */
+export function insert(
+  parent: string,
+  name: string,
+  index?: number,
+  slot?: string,
+) {
+  if (!isStill(state)) {
+    lendOpened(parent);
+    keepOpened();
+  }
+  return run(
+    { type: "insert", id: parent, name, index, slot },
+    { follow: "new" },
+  );
+}
+
+/** Whether an element can be removed or moved without changing other code. */
+export const isLoose = (layer: Layer | undefined) => layer?.index !== undefined;
+/** Whether it can be deleted, which also works for one of the two branches of a condition. */
+export const isRemovable = (layer: Layer | undefined) =>
+  isLoose(layer) || !!layer?.removable || layer?.prop !== undefined;
+/** Whether it can move to another container, which also works for the value of a property. */
+export const isMovable = (layer: Layer | undefined) =>
+  isLoose(layer) || layer?.prop !== undefined;
+
+/** Why a layer cannot be moved, copied or deleted. */
+export function whyFixed(layer: Layer | undefined) {
+  const { by, reason } = layer?.placement ?? {};
+  if (layer?.prop !== undefined)
+    return `It is the ${layer.prop} of the layer around it, which holds one element. Drag it to another container in Layers first.`;
+  if (by === "drawing")
+    return "This is a part of a drawing. Select the drawing to change its size and colors, and the source to change its shapes.";
+  if (by === "root")
+    return `This is ${reason![0].toLowerCase()}${reason!.slice(1)}, so it stays where it is.`;
+  return `Code decides where this layer appears${reason ? `: ${reason[0].toLowerCase()}${reason.slice(1)}` : ""}. Change it in the source instead.`;
+}
+/**
+ * Whether these layers can be moved and copied, or something else that `can` tells. If not, it
+ * tells why, or asks when a consent is all that is missing.
+ */
+export function areLoose(ids: readonly string[], can = isLoose) {
+  const fixed = ids.find((id) => !can(layerById(state, id)));
+  if (ids.length && fixed === undefined) return true;
+  const open = potentialLayers();
+  if (ids.length && ids.every((id) => can(open.find((l) => l.id === id))))
+    void consentTo(ids, true);
+  else notify(whyFixed(layerById(state, fixed ?? "")));
+  return false;
+}
+/** Type a name in Layers, if the name is not up to code. */
+export function startRename(id: string, canvas = false) {
+  const layer = layerById(state, id);
+  if (!layer || state.mode !== "design" || denied()) return;
+  if (nameField(layer)?.locked)
+    return notify("Code decides this layer's properties, so it has no name.");
+  const { left } = state.panels;
+  if (!left.open || left.tab !== "layers" || state.bare)
+    setState({
+      bare: false,
+      panels: {
+        ...state.panels,
+        left: { ...left, open: true, tab: "layers" },
+      },
+    });
+  setState({ renaming: { id, canvas } });
+}
+/** Give a layer a name. Without one it is called like its component. */
+export function nameLayer(id: string, name: string) {
+  const layer = layerById(state, id);
+  const { revision } = state.model;
+  const next = name.trim().replace(/\s+/g, " ");
+  if (!layer || next === (nameField(layer)?.value ?? "")) return;
+  const own = next && next !== layer.name ? next : undefined;
+  if (own === undefined && nameField(layer)?.value === undefined) return;
+  const summary = own
+    ? `Rename ${calledLayer(id)} to ${short(own)}`
+    : `Remove the name ${calledLayer(id)}`;
+  return whenFree(async () => {
+    const now = nameIn(id, revision, state.model.revision);
+    if (now) return runNow(command(now, nameAttribute, own), { summary });
+    notify(`The layer is gone, so it is not called “${short(next)}”.`, "error");
+    return false;
+  });
+}
+/** Layers that are being removed. The canvas shows them until that is saved. */
+let doomed: { ids: readonly string[]; revision: string }[] = [];
+const isDoomed = (id: string) =>
+  doomed.some(({ ids, revision }) =>
+    ids.some((d) => nameIn(d, revision, state.model.revision) === id),
+  );
+/**
+ * Remove layers and select nothing, or `next`. The selection changes at once, so that pressing
+ * Delete again does not reach the same layer, and never the container around it.
+ */
+export const removeLayers = (
+  given: readonly string[],
+  next: readonly string[] = [],
+) =>
+  onOutermost(
+    given.filter((id) => !isDoomed(id)),
+    true,
+    async (all) => {
+      const { revision } = state.model;
+      // Pressing Delete twice while another window had the file is about the same layers.
+      const ids = all.filter((id) => !isDoomed(id));
+      if (!ids.length || denied() || !areLoose(ids, isRemovable)) return false;
+      const mine = { ids, revision };
+      doomed.push(mine);
+      selectAll(next);
+      const chosen = picks;
+      const removed = await run(
+        ids.map((id) => ({ type: "remove", id })),
+        { at: revision, summary: summaryOf("Remove", ids) },
+      );
+      doomed = doomed.filter((d) => d !== mine);
+      if (!removed && chosen === picks)
+        selectAll(
+          ids.flatMap((id) => nameIn(id, revision, state.model.revision) || []),
+        );
+      return removed;
+    },
+    true,
+  );
+/** The sibling to go on with after layers are removed: the next one, or else the one before. */
+export function neighborOf(given: readonly string[]) {
+  const { layers } = state.model;
+  const ids = outermost(layers, given);
+  const siblings = siblingsOf(layers, ids.at(-1) ?? "");
+  const last = siblings.findIndex((l) => l.id === ids.at(-1));
+  const stays = ({ id }: Layer) => !ids.includes(id) && !isDoomed(id);
+  return (
+    siblings.slice(last + 1).find(stays) ??
+    siblings.slice(0, Math.max(0, last)).reverse().find(stays)
+  );
+}
+
+let editors = 0;
+/** What is in the editor now. Every key would be too much for the state. */
+let typed: { key: number; text: string } | undefined;
+export const typeText = (key: number, text: string) =>
+  void (typed = { key, text });
+export const typedIn = ({ key, draft, value }: TextEdit) =>
+  typed?.key === key ? typed.text : (draft ?? value);
+const textIn = (model: Model, id: string, name: string) => {
+  const field = model.layers[indexOf(model.layers, id)]?.fields.find(
+    (f) => f.name === name,
+  );
+  if (!field || field.locked) return undefined;
+  const text = String(field.value ?? "");
+  // The spaces that separate it from what is next to it stay as they are.
+  return isRun(name) ? text.trim() : text;
+};
+/** Type into a text of a layer on the canvas. */
+export function startText(
+  id: string,
+  field: string,
+  draft?: string,
+  added?: string,
+) {
+  const value = textIn(state.model, id, field);
+  if (value === undefined) return;
+  const { instance } = state;
+  setState({
+    editing: { key: ++editors, id, field, instance, value, draft, added },
+  });
+}
+/** The name that is being typed belongs to the same layer in another version of the file. */
+function followName(
+  renaming: NonNullable<StudioState["renaming"]>,
+  model: Model,
+) {
+  const { revision } = state.model;
+  const id = nameIn(renaming.id, revision, model.revision, model);
+  return id === renaming.id ? renaming : id ? { ...renaming, id } : undefined;
+}
+/** What cannot be saved now stays until somebody decides about it. */
+const keptText = () => (state.editing?.lost ? state.editing : undefined);
+/** Goes on with an edit in another version of the file. */
+function followText(edit: TextEdit, model: Model): TextEdit | undefined {
+  const { revision } = state.model;
+  if (revision === model.revision) return edit;
+  const id = edit.id && nameIn(edit.id, revision, model.revision, model);
+  const now = id ? textIn(model, id, edit.field) : undefined;
+  const untouched = typedIn(edit) === edit.value;
+  if (now === undefined) {
+    if (untouched) return void textTaken();
+    return { ...edit, id: "", lost: "gone", now };
+  }
+  if (now === edit.value)
+    return {
+      ...edit,
+      id,
+      now: undefined,
+      lost: edit.lost === "waits" ? "waits" : undefined,
+    };
+  if (untouched) return { ...edit, id, key: ++editors, value: now };
+  return { ...edit, id, lost: "changed", now };
+}
+/** Save a text. If that fails, the editor comes back with it. */
+export async function saveText(edit: TextEdit, text: string) {
+  const { revision } = state.model;
+  setState({ editing: undefined });
+  const { id, field } = edit;
+  if (text === (edit.now ?? edit.value)) return;
+  const raw = layerById(state, id)?.fields.find((f) => f.name === field)?.value;
+  const next = isRun(field) ? keepEdges(String(raw ?? ""), text) : text;
+  if (await setProps(id, { [field]: next }, revision, edit.added)) return;
+  const there = nameIn(id, revision, state.model.revision);
+  const now = there ? textIn(state.model, there, field) : undefined;
+  const lost =
+    now === undefined ? "gone" : now === edit.value ? "refused" : "changed";
+  // The editor explains it, next to what was typed.
+  if (lost !== "refused") session.dismiss();
+  if (state.editing) return;
+  setState({
+    editing: { ...edit, key: ++editors, id: there, draft: text, lost, now },
+  });
+}
+/** What an action on layers starts with: the outermost ones, and the consent to change them. */
+function onOutermost(
+  given: readonly string[],
+  place: boolean,
+  act: (ids: string[], layers: Layer[]) => unknown,
+  remove = false,
+): Promise<boolean> | undefined {
+  const later = onceFree(given, (ids) => onOutermost(ids, place, act, remove));
+  if (later) return later;
+  const ids = outermost(state.model.layers, given);
+  const open = potentialLayers();
+  const fixed = ids.find((id) => {
+    const layer = open[indexOf(open, id)];
+    return place && !isLoose(layer) && !isRemovable(layer);
+  });
+  // Nobody has to agree to something that does not work anyway.
+  if (fixed !== undefined) {
+    notify(whyFixed(layerById(state, fixed)));
+    return;
+  }
+  return consented(ids, place, () => act(ids, state.model.layers), remove);
+}
+/** Copy layers next to themselves and select the copies. */
+export const duplicateLayers = (given: readonly string[]) =>
+  onOutermost(given, true, (ids, layers) => {
+    if (!areLoose(ids)) return;
+    const places = ids.map((id) => layerById(state, id)!.index!);
+    const parent = parentOf(layers, ids[0])?.id;
+    const { commands } = ownStates(layers, ids, state.source);
+    if (
+      parent &&
+      (commands.length || ids.length > 1) &&
+      areSiblings(layers, ids)
+    )
+      return copyInto(
+        ids,
+        { parent, index: Math.max(...places) + 1 },
+        summaryOf("Duplicate", ids),
+      );
+    return run(
+      ids.map((id) => ({ type: "duplicate", id })),
+      { follow: "new", summary: summaryOf("Duplicate", ids) },
+    );
+  });
+/** Put a new container around layers of one parent. */
+export const wrapLayers = (
+  given: readonly string[],
+  name: string,
+  source?: string,
+) =>
+  onOutermost(given, false, (ids, layers) => {
+    const commands = wrapCommands(layers, ids, name, source);
+    if (commands)
+      return run(commands, {
+        follow: "new",
+        summary: `${summaryOf("Wrap", ids)} in ${labelOfItem(name)}`,
+      });
+  });
+/** Ask for the name of a component that these layers become. */
+export const askComponent = (given: readonly string[]) =>
+  onOutermost(given, false, () => setState({ dialog: "component" }));
+/** Ask which value of a layer becomes a property of the open component. */
+export const askProperty = (id: string) =>
+  consented([id], false, () => {
+    select(id);
+    setState({ dialog: "property" });
+  });
+/** Remove a container and leave its children in its place. */
+export const unwrapLayer = (id: string) =>
+  onOutermost([id], false, ([id], layers) =>
+    run(
+      { type: "unwrap", id },
+      {
+        follow: childrenOf(layers, id).map((l) => l.id),
+        summary: `Unwrap ${calledLayer(id)}`,
+      },
+    ),
+  );
+/** Turn containers into another kind. Properties that both have stay. */
+export const retagLayers = (given: readonly string[], name: string) =>
+  onOutermost(given, false, (ids) =>
+    run(
+      ids.map((id) => ({ type: "retag", id, name })),
+      { summary: `${summaryOf("Change", ids)} to ${labelOfItem(name)}` },
+    ),
+  );
+export const labelOfItem = (name: string) => {
+  const own = ownItem(name);
+  const preset = own?.presets?.findIndex((p) => p.id === name) ?? -1;
+  return (
+    own?.presetLabels[preset] ?? own?.label ?? paletteItem(name)?.label ?? name
+  );
+};

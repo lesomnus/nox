@@ -1,0 +1,5574 @@
+{
+  "version": "1.3.0",
+  "module": "@lesomnus/nox",
+  "spacing": { "xs": 1, "sm": 2, "md": 3, "lg": 4, "xl": 6 },
+  "tokens": {
+    "space": ["xs", "sm", "md", "lg", "xl"],
+    "color": [
+      "text",
+      "value",
+      "muted",
+      "subtle",
+      "brand",
+      "success",
+      "danger",
+      "canvas",
+      "surface",
+      "raised",
+      "field",
+      "selected",
+      "line",
+      "line-strong"
+    ],
+    "radius": ["xs", "sm", "md", "lg", "xl", "full"],
+    "fontSize": ["xs", "sm", "md", "lg", "xl", "2xl"],
+    "font": ["sans", "mono"],
+    "iconSize": ["sm", "md", "lg"]
+  },
+  "colors": [
+    "aliceblue",
+    "antiquewhite",
+    "aqua",
+    "aquamarine",
+    "azure",
+    "beige",
+    "bisque",
+    "black",
+    "blanchedalmond",
+    "blue",
+    "blueviolet",
+    "brown",
+    "burlywood",
+    "cadetblue",
+    "chartreuse",
+    "chocolate",
+    "coral",
+    "cornflowerblue",
+    "cornsilk",
+    "crimson",
+    "cyan",
+    "darkblue",
+    "darkcyan",
+    "darkgoldenrod",
+    "darkgray",
+    "darkgreen",
+    "darkgrey",
+    "darkkhaki",
+    "darkmagenta",
+    "darkolivegreen",
+    "darkorange",
+    "darkorchid",
+    "darkred",
+    "darksalmon",
+    "darkseagreen",
+    "darkslateblue",
+    "darkslategray",
+    "darkslategrey",
+    "darkturquoise",
+    "darkviolet",
+    "deeppink",
+    "deepskyblue",
+    "dimgray",
+    "dimgrey",
+    "dodgerblue",
+    "firebrick",
+    "floralwhite",
+    "forestgreen",
+    "fuchsia",
+    "gainsboro",
+    "ghostwhite",
+    "gold",
+    "goldenrod",
+    "gray",
+    "green",
+    "greenyellow",
+    "grey",
+    "honeydew",
+    "hotpink",
+    "indianred",
+    "indigo",
+    "ivory",
+    "khaki",
+    "lavender",
+    "lavenderblush",
+    "lawngreen",
+    "lemonchiffon",
+    "lightblue",
+    "lightcoral",
+    "lightcyan",
+    "lightgoldenrodyellow",
+    "lightgray",
+    "lightgreen",
+    "lightgrey",
+    "lightpink",
+    "lightsalmon",
+    "lightseagreen",
+    "lightskyblue",
+    "lightslategray",
+    "lightslategrey",
+    "lightsteelblue",
+    "lightyellow",
+    "lime",
+    "limegreen",
+    "linen",
+    "magenta",
+    "maroon",
+    "mediumaquamarine",
+    "mediumblue",
+    "mediumorchid",
+    "mediumpurple",
+    "mediumseagreen",
+    "mediumslateblue",
+    "mediumspringgreen",
+    "mediumturquoise",
+    "mediumvioletred",
+    "midnightblue",
+    "mintcream",
+    "mistyrose",
+    "moccasin",
+    "navajowhite",
+    "navy",
+    "oldlace",
+    "olive",
+    "olivedrab",
+    "orange",
+    "orangered",
+    "orchid",
+    "palegoldenrod",
+    "palegreen",
+    "paleturquoise",
+    "palevioletred",
+    "papayawhip",
+    "peachpuff",
+    "peru",
+    "pink",
+    "plum",
+    "powderblue",
+    "purple",
+    "rebeccapurple",
+    "red",
+    "rosybrown",
+    "royalblue",
+    "saddlebrown",
+    "salmon",
+    "sandybrown",
+    "seagreen",
+    "seashell",
+    "sienna",
+    "silver",
+    "skyblue",
+    "slateblue",
+    "slategray",
+    "slategrey",
+    "snow",
+    "springgreen",
+    "steelblue",
+    "tan",
+    "teal",
+    "thistle",
+    "tomato",
+    "turquoise",
+    "violet",
+    "wheat",
+    "white",
+    "whitesmoke",
+    "yellow",
+    "yellowgreen",
+    "transparent",
+    "currentcolor"
+  ],
+  "components": [
+    {
+      "name": "Layer",
+      "container": true,
+      "open": true,
+      "text": true,
+      "styled": true,
+      "fields": [
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "padding",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 4
+        },
+        {
+          "name": "radius",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "radius",
+          "values": 4
+        },
+        {
+          "name": "paddingX",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 2
+        },
+        {
+          "name": "paddingY",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 2
+        },
+        {
+          "name": "paddingTop",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingRight",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingBottom",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingLeft",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "background",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "background"
+        },
+        {
+          "name": "border",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        { "name": "color", "kind": "color", "tokens": "color", "css": true },
+        {
+          "name": "overflow",
+          "kind": "choice",
+          "options": ["visible", "hidden", "clip", "auto", "scroll"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "grow", "kind": "number", "unit": "ratio" },
+        { "name": "shrink", "kind": "number", "unit": "ratio" },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "LayerItem",
+      "container": true,
+      "open": true,
+      "text": true,
+      "parents": ["Layer"],
+      "styled": true,
+      "fields": [
+        {
+          "name": "anchor",
+          "kind": "choice",
+          "options": [
+            "top-left",
+            "top",
+            "top-right",
+            "left",
+            "center",
+            "right",
+            "bottom-left",
+            "bottom",
+            "bottom-right"
+          ],
+          "default": "top-left"
+        },
+        {
+          "name": "x",
+          "kind": "number",
+          "unit": "px",
+          "default": 0,
+          "signed": true
+        },
+        {
+          "name": "y",
+          "kind": "number",
+          "unit": "px",
+          "default": 0,
+          "signed": true
+        },
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "padding",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 4
+        },
+        {
+          "name": "radius",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "radius",
+          "values": 4
+        },
+        {
+          "name": "paddingX",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 2
+        },
+        {
+          "name": "paddingY",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 2
+        },
+        {
+          "name": "paddingTop",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingRight",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingBottom",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingLeft",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "background",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "background"
+        },
+        {
+          "name": "border",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        { "name": "color", "kind": "color", "tokens": "color", "css": true },
+        {
+          "name": "overflow",
+          "kind": "choice",
+          "options": ["visible", "hidden", "clip", "auto", "scroll"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "grow", "kind": "number", "unit": "ratio" },
+        { "name": "shrink", "kind": "number", "unit": "ratio" },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "AspectRatio",
+      "container": true,
+      "open": true,
+      "text": true,
+      "styled": true,
+      "fields": [
+        {
+          "name": "ratio",
+          "kind": "choice",
+          "options": ["1 / 1", "4 / 3", "3 / 2", "16 / 9", "9 / 16"],
+          "required": true,
+          "css": true,
+          "syntax": "ratio"
+        },
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "padding",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 4
+        },
+        {
+          "name": "radius",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "radius",
+          "values": 4
+        },
+        {
+          "name": "paddingX",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 2
+        },
+        {
+          "name": "paddingY",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 2
+        },
+        {
+          "name": "paddingTop",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingRight",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingBottom",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingLeft",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "background",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "background"
+        },
+        {
+          "name": "border",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        { "name": "color", "kind": "color", "tokens": "color", "css": true },
+        {
+          "name": "overflow",
+          "kind": "choice",
+          "options": ["visible", "hidden", "clip", "auto", "scroll"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "grow", "kind": "number", "unit": "ratio" },
+        { "name": "shrink", "kind": "number", "unit": "ratio" },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "Image",
+      "container": false,
+      "open": false,
+      "text": false,
+      "styled": true,
+      "fields": [
+        { "name": "src", "kind": "text" },
+        { "name": "alt", "kind": "text", "required": true },
+        {
+          "name": "fit",
+          "kind": "choice",
+          "options": ["cover", "contain", "fill", "none", "scale-down"],
+          "default": "cover"
+        },
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        { "name": "position", "kind": "text", "default": "center" },
+        {
+          "name": "ratio",
+          "kind": "choice",
+          "options": ["1 / 1", "4 / 3", "3 / 2", "16 / 9", "9 / 16"],
+          "css": true,
+          "syntax": "ratio"
+        },
+        {
+          "name": "radius",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "radius",
+          "values": 4
+        },
+        {
+          "name": "placeholder",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "background"
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "grow", "kind": "number", "unit": "ratio" },
+        { "name": "shrink", "kind": "number", "unit": "ratio" },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        },
+        { "name": "loading", "kind": "choice", "options": ["lazy", "eager"] },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "Stack",
+      "container": true,
+      "open": true,
+      "text": true,
+      "styled": true,
+      "fields": [
+        {
+          "name": "direction",
+          "kind": "choice",
+          "options": ["row", "column"],
+          "default": "column",
+          "responsive": true
+        },
+        {
+          "name": "gap",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 2,
+          "responsive": true,
+          "default": 0
+        },
+        {
+          "name": "align",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"],
+          "default": "stretch",
+          "responsive": true
+        },
+        {
+          "name": "justify",
+          "kind": "choice",
+          "options": [
+            "start",
+            "center",
+            "end",
+            "space-between",
+            "space-around",
+            "space-evenly"
+          ],
+          "default": "start",
+          "responsive": true
+        },
+        {
+          "name": "wrap",
+          "kind": "boolean",
+          "default": false,
+          "responsive": true
+        },
+        {
+          "name": "rowGap",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "responsive": true
+        },
+        {
+          "name": "columnGap",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "responsive": true
+        },
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "padding",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 4
+        },
+        {
+          "name": "radius",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "radius",
+          "values": 4
+        },
+        {
+          "name": "paddingX",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 2
+        },
+        {
+          "name": "paddingY",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 2
+        },
+        {
+          "name": "paddingTop",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingRight",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingBottom",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingLeft",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "background",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "background"
+        },
+        {
+          "name": "border",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        { "name": "color", "kind": "color", "tokens": "color", "css": true },
+        {
+          "name": "overflow",
+          "kind": "choice",
+          "options": ["visible", "hidden", "clip", "auto", "scroll"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "grow", "kind": "number", "unit": "ratio" },
+        { "name": "shrink", "kind": "number", "unit": "ratio" },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        },
+        {
+          "name": "below",
+          "kind": "breakpoints",
+          "fields": {
+            "direction": {
+              "kind": "choice",
+              "options": ["row", "column"],
+              "default": "column",
+              "responsive": true
+            },
+            "gap": {
+              "kind": "space",
+              "unit": "px",
+              "tokens": "space",
+              "css": true,
+              "values": 2,
+              "responsive": true,
+              "default": 0
+            },
+            "align": {
+              "kind": "choice",
+              "options": ["start", "center", "end", "stretch", "baseline"],
+              "default": "stretch",
+              "responsive": true
+            },
+            "justify": {
+              "kind": "choice",
+              "options": [
+                "start",
+                "center",
+                "end",
+                "space-between",
+                "space-around",
+                "space-evenly"
+              ],
+              "default": "start",
+              "responsive": true
+            },
+            "wrap": { "kind": "boolean", "default": false, "responsive": true },
+            "rowGap": {
+              "kind": "space",
+              "unit": "px",
+              "tokens": "space",
+              "css": true,
+              "responsive": true
+            },
+            "columnGap": {
+              "kind": "space",
+              "unit": "px",
+              "tokens": "space",
+              "css": true,
+              "responsive": true
+            }
+          }
+        },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "Box",
+      "container": true,
+      "open": true,
+      "text": true,
+      "styled": true,
+      "fields": [
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "padding",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 4
+        },
+        {
+          "name": "radius",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "radius",
+          "values": 4
+        },
+        {
+          "name": "paddingX",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 2
+        },
+        {
+          "name": "paddingY",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 2
+        },
+        {
+          "name": "paddingTop",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingRight",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingBottom",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingLeft",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "background",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "background"
+        },
+        {
+          "name": "border",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        { "name": "color", "kind": "color", "tokens": "color", "css": true },
+        {
+          "name": "overflow",
+          "kind": "choice",
+          "options": ["visible", "hidden", "clip", "auto", "scroll"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "grow", "kind": "number", "unit": "ratio" },
+        { "name": "shrink", "kind": "number", "unit": "ratio" },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "Text",
+      "container": true,
+      "open": false,
+      "text": true,
+      "styled": true,
+      "fields": [
+        {
+          "name": "variant",
+          "kind": "choice",
+          "options": [
+            "body",
+            "title",
+            "heading",
+            "subheading",
+            "muted",
+            "caption",
+            "mono"
+          ],
+          "default": "body"
+        },
+        { "name": "truncate", "kind": "boolean", "default": false },
+        {
+          "name": "as",
+          "kind": "choice",
+          "options": [
+            "span",
+            "p",
+            "div",
+            "strong",
+            "em",
+            "small",
+            "code",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "h5",
+            "h6"
+          ],
+          "default": "span"
+        },
+        { "name": "color", "kind": "color", "tokens": "color", "css": true },
+        {
+          "name": "size",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "fontSize"
+        },
+        {
+          "name": "weight",
+          "kind": "choice",
+          "options": ["regular", "medium", "semibold", "bold"]
+        },
+        {
+          "name": "font",
+          "kind": "choice",
+          "options": ["sans", "mono"],
+          "tokens": "font"
+        },
+        {
+          "name": "align",
+          "kind": "choice",
+          "options": ["start", "center", "end"]
+        },
+        {
+          "name": "wrap",
+          "kind": "choice",
+          "options": ["wrap", "nowrap", "balance", "pretty"]
+        },
+        { "name": "lines", "kind": "number", "unit": "count", "min": 1 },
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "grow", "kind": "number", "unit": "ratio" },
+        { "name": "shrink", "kind": "number", "unit": "ratio" },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        },
+        { "name": "id", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "Grid",
+      "container": true,
+      "open": true,
+      "text": true,
+      "styled": true,
+      "fields": [
+        {
+          "name": "columns",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "default": 1,
+          "tracks": true,
+          "responsive": true
+        },
+        {
+          "name": "gap",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 2,
+          "responsive": true
+        },
+        {
+          "name": "rows",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "tracks": true,
+          "responsive": true
+        },
+        {
+          "name": "rowGap",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "responsive": true
+        },
+        {
+          "name": "columnGap",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "responsive": true
+        },
+        {
+          "name": "align",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"],
+          "responsive": true
+        },
+        {
+          "name": "justify",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"],
+          "responsive": true
+        },
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "padding",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 4
+        },
+        {
+          "name": "radius",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "radius",
+          "values": 4
+        },
+        {
+          "name": "paddingX",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 2
+        },
+        {
+          "name": "paddingY",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 2
+        },
+        {
+          "name": "paddingTop",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingRight",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingBottom",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingLeft",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "background",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "background"
+        },
+        {
+          "name": "border",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        { "name": "color", "kind": "color", "tokens": "color", "css": true },
+        {
+          "name": "overflow",
+          "kind": "choice",
+          "options": ["visible", "hidden", "clip", "auto", "scroll"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "grow", "kind": "number", "unit": "ratio" },
+        { "name": "shrink", "kind": "number", "unit": "ratio" },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        },
+        {
+          "name": "below",
+          "kind": "breakpoints",
+          "fields": {
+            "columns": {
+              "kind": "number",
+              "unit": "count",
+              "min": 1,
+              "default": 1,
+              "tracks": true,
+              "responsive": true
+            },
+            "gap": {
+              "kind": "space",
+              "unit": "px",
+              "tokens": "space",
+              "css": true,
+              "values": 2,
+              "responsive": true
+            },
+            "rows": {
+              "kind": "number",
+              "unit": "count",
+              "min": 1,
+              "tracks": true,
+              "responsive": true
+            },
+            "rowGap": {
+              "kind": "space",
+              "unit": "px",
+              "tokens": "space",
+              "css": true,
+              "responsive": true
+            },
+            "columnGap": {
+              "kind": "space",
+              "unit": "px",
+              "tokens": "space",
+              "css": true,
+              "responsive": true
+            },
+            "align": {
+              "kind": "choice",
+              "options": ["start", "center", "end", "stretch", "baseline"],
+              "responsive": true
+            },
+            "justify": {
+              "kind": "choice",
+              "options": ["start", "center", "end", "stretch"],
+              "responsive": true
+            }
+          }
+        },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "GridItem",
+      "container": true,
+      "open": true,
+      "text": true,
+      "parents": ["Grid"],
+      "styled": true,
+      "fields": [
+        {
+          "name": "span",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "default": 1
+        },
+        {
+          "name": "rowSpan",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "default": 1
+        },
+        { "name": "column", "kind": "number", "unit": "count", "min": 1 },
+        { "name": "row", "kind": "number", "unit": "count", "min": 1 },
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "padding",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 4
+        },
+        {
+          "name": "radius",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "radius",
+          "values": 4
+        },
+        {
+          "name": "paddingX",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 2
+        },
+        {
+          "name": "paddingY",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 2
+        },
+        {
+          "name": "paddingTop",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingRight",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingBottom",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingLeft",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "background",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "background"
+        },
+        {
+          "name": "border",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        { "name": "color", "kind": "color", "tokens": "color", "css": true },
+        {
+          "name": "overflow",
+          "kind": "choice",
+          "options": ["visible", "hidden", "clip", "auto", "scroll"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "grow", "kind": "number", "unit": "ratio" },
+        { "name": "shrink", "kind": "number", "unit": "ratio" },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "Spacer",
+      "container": false,
+      "open": false,
+      "text": false,
+      "parents": ["Stack"],
+      "styled": true,
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
+    {
+      "name": "Divider",
+      "container": false,
+      "open": false,
+      "text": false,
+      "styled": true,
+      "fields": [
+        { "name": "vertical", "kind": "boolean", "default": false },
+        { "name": "decorative", "kind": "boolean", "default": false },
+        { "name": "color", "kind": "color", "tokens": "color", "css": true },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "Icon",
+      "container": false,
+      "open": false,
+      "text": false,
+      "styled": true,
+      "fields": [
+        {
+          "name": "name",
+          "kind": "choice",
+          "options": [
+            "add",
+            "edit",
+            "erase",
+            "close",
+            "cancel",
+            "confirm",
+            "back",
+            "more",
+            "filter",
+            "search",
+            "revoke",
+            "suspend",
+            "enable",
+            "plus",
+            "pencil",
+            "trash",
+            "x",
+            "check",
+            "arrow-left",
+            "ellipsis",
+            "funnel",
+            "magnifying-glass",
+            "ban",
+            "pause",
+            "play"
+          ],
+          "required": true
+        },
+        {
+          "name": "size",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "iconSize",
+          "default": "md"
+        },
+        { "name": "color", "kind": "color", "tokens": "color", "css": true },
+        { "name": "label", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "Container",
+      "container": true,
+      "open": true,
+      "text": true,
+      "styled": true,
+      "fields": [
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "padding",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 4
+        },
+        {
+          "name": "radius",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "tokens": "radius",
+          "values": 4
+        },
+        {
+          "name": "paddingX",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 2
+        },
+        {
+          "name": "paddingY",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true,
+          "values": 2
+        },
+        {
+          "name": "paddingTop",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingRight",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingBottom",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "paddingLeft",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "background",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "background"
+        },
+        {
+          "name": "border",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        { "name": "color", "kind": "color", "tokens": "color", "css": true },
+        {
+          "name": "overflow",
+          "kind": "choice",
+          "options": ["visible", "hidden", "clip", "auto", "scroll"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "grow", "kind": "number", "unit": "ratio" },
+        { "name": "shrink", "kind": "number", "unit": "ratio" },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        },
+        {
+          "name": "gutter",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "Button",
+      "container": true,
+      "open": false,
+      "text": true,
+      "interactive": true,
+      "fields": [
+        {
+          "name": "variant",
+          "kind": "choice",
+          "options": ["default", "solid", "outline", "toolbar"],
+          "default": "default"
+        },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        {
+          "name": "type",
+          "kind": "choice",
+          "options": ["button", "submit", "reset"]
+        },
+        { "name": "loading", "kind": "boolean", "default": false },
+        {
+          "name": "effect",
+          "kind": "choice",
+          "options": ["sparkle", "none"],
+          "default": "sparkle"
+        },
+        { "name": "aria-label", "kind": "text" },
+        { "name": "name", "kind": "text" },
+        { "name": "value", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "LinkButton",
+      "container": true,
+      "open": false,
+      "text": true,
+      "interactive": true,
+      "fields": [
+        { "name": "href", "kind": "text", "required": true },
+        {
+          "name": "variant",
+          "kind": "choice",
+          "options": ["inline", "table"],
+          "default": "inline"
+        },
+        { "name": "inactive", "kind": "boolean", "default": false },
+        {
+          "name": "detail",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        { "name": "aria-label", "kind": "text" },
+        { "name": "target", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" },
+        {
+          "name": "trailing",
+          "kind": "slot",
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "icon",
+          "kind": "slot",
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "leading",
+          "kind": "slot",
+          "accepts": ["Text", "Icon", "Skeleton"]
+        }
+      ]
+    },
+    {
+      "name": "Checkbox",
+      "container": false,
+      "open": false,
+      "text": false,
+      "interactive": true,
+      "fields": [
+        { "name": "aria-label", "kind": "text" },
+        { "name": "defaultChecked", "kind": "boolean", "default": false },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "indeterminate", "kind": "boolean", "default": false },
+        { "name": "name", "kind": "text" },
+        { "name": "value", "kind": "text" },
+        { "name": "required", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "Radio",
+      "container": false,
+      "open": false,
+      "text": false,
+      "interactive": true,
+      "fields": [
+        { "name": "aria-label", "kind": "text" },
+        { "name": "defaultChecked", "kind": "boolean", "default": false },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "name", "kind": "text" },
+        { "name": "value", "kind": "text" },
+        { "name": "required", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "Switch",
+      "container": false,
+      "open": false,
+      "text": false,
+      "interactive": true,
+      "fields": [
+        { "name": "label", "kind": "text", "required": true },
+        {
+          "name": "variant",
+          "kind": "choice",
+          "options": ["default", "compact"],
+          "default": "default"
+        },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "pending", "kind": "boolean", "default": false },
+        { "name": "checked", "kind": "boolean", "required": true },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "SegmentedControl",
+      "container": false,
+      "open": false,
+      "text": false,
+      "interactive": true,
+      "fields": [
+        { "name": "label", "kind": "text", "required": true },
+        {
+          "name": "size",
+          "kind": "choice",
+          "options": ["default", "compact", "inline"],
+          "default": "default"
+        },
+        { "name": "iconOnly", "kind": "boolean", "default": false },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "value", "kind": "text", "required": true },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "ValueMenu",
+      "container": false,
+      "open": false,
+      "text": false,
+      "interactive": true,
+      "fields": [
+        { "name": "label", "kind": "text", "required": true },
+        {
+          "name": "variant",
+          "kind": "choice",
+          "options": ["default", "compact", "section"],
+          "default": "default"
+        },
+        { "name": "display", "kind": "text" },
+        { "name": "muted", "kind": "boolean", "default": false },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "disabledReason", "kind": "text" },
+        { "name": "searchable", "kind": "boolean", "default": false },
+        { "name": "hideSelected", "kind": "boolean", "default": false },
+        {
+          "name": "minMenuWidth",
+          "kind": "number",
+          "unit": "px",
+          "default": 140
+        },
+        {
+          "name": "columns",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "default": 1
+        },
+        {
+          "name": "reserveDescriptionSpace",
+          "kind": "boolean",
+          "default": false
+        },
+        { "name": "alignItemWithTrigger", "kind": "boolean", "default": false },
+        { "name": "awaitAction", "kind": "boolean", "default": false },
+        { "name": "filterOptions", "kind": "boolean", "default": true },
+        { "name": "value", "kind": "text", "required": true },
+        { "name": "searchError", "kind": "text" },
+        { "name": "dirty", "kind": "boolean", "default": false },
+        { "name": "searchLoading", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "header", "kind": "slot" },
+        { "name": "footer", "kind": "slot" },
+        {
+          "name": "valueIcon",
+          "kind": "slot",
+          "accepts": ["Text", "Icon", "Skeleton"]
+        }
+      ]
+    },
+    {
+      "name": "DatePicker",
+      "container": false,
+      "open": false,
+      "text": false,
+      "interactive": true,
+      "fields": [
+        { "name": "label", "kind": "text", "required": true },
+        { "name": "placeholder", "kind": "text" },
+        {
+          "name": "mode",
+          "kind": "choice",
+          "options": ["single", "multiple", "range"],
+          "default": "single"
+        },
+        { "name": "min", "kind": "text" },
+        { "name": "max", "kind": "text" },
+        { "name": "locale", "kind": "text" },
+        { "name": "clearable", "kind": "boolean", "default": false },
+        { "name": "readOnly", "kind": "boolean", "default": false },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "closeOnSelect", "kind": "boolean" },
+        { "name": "awaitAction", "kind": "boolean", "default": false },
+        { "name": "name", "kind": "text" },
+        { "name": "value", "kind": "text" },
+        { "name": "defaultValue", "kind": "text" },
+        { "name": "weekStartsOn", "kind": "number", "unit": "count", "min": 0 },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "Form",
+      "container": true,
+      "open": true,
+      "text": true,
+      "controls": true,
+      "fields": [
+        {
+          "name": "as",
+          "kind": "choice",
+          "options": ["form", "fieldset"],
+          "default": "form"
+        },
+        {
+          "name": "columns",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "default": 2
+        },
+        { "name": "name", "kind": "text" },
+        { "name": "action", "kind": "text" },
+        { "name": "method", "kind": "text" },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "FormField",
+      "container": true,
+      "open": false,
+      "text": true,
+      "controls": true,
+      "fields": [
+        { "name": "label", "kind": "text", "required": true },
+        { "name": "htmlFor", "kind": "text" },
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        { "name": "fullWidth", "kind": "boolean", "default": false },
+        { "name": "required", "kind": "boolean", "default": false },
+        { "name": "dirty", "kind": "boolean", "default": false },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "grow", "kind": "number", "unit": "ratio" },
+        { "name": "shrink", "kind": "number", "unit": "ratio" },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "Dialog",
+      "container": true,
+      "open": true,
+      "text": true,
+      "controls": true,
+      "fields": [
+        { "name": "dismissible", "kind": "boolean", "default": true },
+        { "name": "frame", "kind": "boolean", "default": true },
+        { "name": "anchored", "kind": "boolean", "default": false },
+        { "name": "aria-label", "kind": "text" },
+        { "name": "aria-labelledby", "kind": "text" },
+        { "name": "open", "kind": "boolean", "required": true },
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "decoration", "kind": "slot" }
+      ]
+    },
+    {
+      "name": "DialogHeader",
+      "container": true,
+      "open": true,
+      "text": true,
+      "parents": ["Dialog"],
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
+    {
+      "name": "DialogTitle",
+      "container": true,
+      "open": false,
+      "text": true,
+      "parents": ["Dialog", "DialogHeader", "DialogBody"],
+      "fields": [
+        { "name": "id", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "DialogDescription",
+      "container": true,
+      "open": false,
+      "text": true,
+      "parents": ["Dialog", "DialogHeader", "DialogBody"],
+      "fields": [
+        { "name": "id", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "DialogBody",
+      "container": true,
+      "open": true,
+      "text": true,
+      "parents": ["Dialog"],
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
+    {
+      "name": "DialogFooter",
+      "container": true,
+      "open": true,
+      "text": true,
+      "parents": ["Dialog"],
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
+    {
+      "name": "Drawer",
+      "container": true,
+      "open": true,
+      "text": true,
+      "controls": true,
+      "fields": [
+        {
+          "name": "side",
+          "kind": "choice",
+          "options": ["left", "right", "top", "bottom"],
+          "default": "right"
+        },
+        {
+          "name": "presentation",
+          "kind": "choice",
+          "options": ["drawer", "page-sheet"],
+          "default": "drawer"
+        },
+        { "name": "width", "kind": "number", "unit": "px", "css": true },
+        { "name": "height", "kind": "number", "unit": "px", "css": true },
+        {
+          "name": "align",
+          "kind": "choice",
+          "options": ["start", "center", "end"]
+        },
+        { "name": "inset", "kind": "number", "unit": "px", "css": true },
+        { "name": "modal", "kind": "boolean", "default": true },
+        { "name": "dismissible", "kind": "boolean", "default": true },
+        { "name": "restoreFocus", "kind": "boolean", "default": true },
+        { "name": "aria-label", "kind": "text" },
+        { "name": "aria-labelledby", "kind": "text" },
+        { "name": "open", "kind": "boolean", "required": true },
+        { "name": "activePanel", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "Tabs",
+      "container": false,
+      "open": false,
+      "text": false,
+      "interactive": true,
+      "fields": [
+        { "name": "aria-label", "kind": "text" },
+        {
+          "name": "orientation",
+          "kind": "choice",
+          "options": ["horizontal", "vertical"],
+          "default": "horizontal"
+        },
+        {
+          "name": "effect",
+          "kind": "choice",
+          "options": ["sparkle", "none"],
+          "default": "sparkle"
+        },
+        { "name": "value", "kind": "text", "required": true },
+        { "name": "prefix", "kind": "text" },
+        { "name": "panelId", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "AppShell",
+      "container": true,
+      "open": true,
+      "text": true,
+      "fields": [
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "navigation", "kind": "slot" }
+      ]
+    },
+    {
+      "name": "PageToolbar",
+      "container": true,
+      "open": true,
+      "text": true,
+      "fields": [
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "center", "kind": "slot" },
+        { "name": "actions", "kind": "slot" }
+      ]
+    },
+    {
+      "name": "PageSearch",
+      "container": false,
+      "open": false,
+      "text": false,
+      "interactive": true,
+      "fields": [
+        { "name": "aria-label", "kind": "text" },
+        { "name": "placeholder", "kind": "text" },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "value", "kind": "text" },
+        { "name": "defaultValue", "kind": "text" },
+        { "name": "name", "kind": "text" },
+        { "name": "readOnly", "kind": "boolean", "default": false },
+        { "name": "required", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "ListPage",
+      "container": true,
+      "open": true,
+      "text": true,
+      "fields": [
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "toolbar", "kind": "slot", "accepts": ["PageToolbar"] }
+      ]
+    },
+    {
+      "name": "DetailPage",
+      "container": true,
+      "open": true,
+      "text": true,
+      "fields": [
+        { "name": "scrollbarLabel", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "toolbar", "kind": "slot", "accepts": ["PageToolbar"] }
+      ]
+    },
+    {
+      "name": "SectionLayout",
+      "container": true,
+      "open": true,
+      "text": true,
+      "fields": [
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        {
+          "name": "align",
+          "kind": "choice",
+          "options": ["start", "center"],
+          "default": "center"
+        },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "SectionGroup",
+      "container": true,
+      "open": false,
+      "text": false,
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
+    {
+      "name": "Section",
+      "container": true,
+      "open": true,
+      "text": true,
+      "fields": [
+        { "name": "aria-label", "kind": "text" },
+        {
+          "name": "as",
+          "kind": "choice",
+          "options": ["section", "button"],
+          "default": "section"
+        },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "aria-labelledby", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "SectionHeading",
+      "container": false,
+      "open": false,
+      "text": false,
+      "parents": ["Section", "TableSection"],
+      "fields": [
+        {
+          "name": "title",
+          "kind": "text",
+          "slot": true,
+          "required": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "titleAs",
+          "kind": "choice",
+          "options": ["h1", "h2", "h3", "h4", "h5", "h6"],
+          "default": "h2"
+        },
+        { "name": "titleId", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "actions", "kind": "slot" }
+      ]
+    },
+    {
+      "name": "SectionScrollArea",
+      "container": true,
+      "open": true,
+      "text": true,
+      "parents": ["Section"],
+      "fields": [
+        { "name": "scrollbarLabel", "kind": "text", "default": "Scroll" },
+        {
+          "name": "scrollbarOffset",
+          "kind": "number",
+          "unit": "px",
+          "signed": true
+        },
+        {
+          "name": "scrollbarSide",
+          "kind": "choice",
+          "options": ["left", "right"],
+          "default": "right"
+        },
+        {
+          "name": "horizontalScrollbarLabel",
+          "kind": "text",
+          "default": "Scroll horizontally"
+        },
+        {
+          "name": "wheelBehavior",
+          "kind": "choice",
+          "options": ["native", "instant"],
+          "default": "native"
+        },
+        {
+          "name": "wheelSmoothing",
+          "kind": "number",
+          "unit": "ratio",
+          "default": 70
+        },
+        { "name": "horizontalScrollbar", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "TableSection",
+      "container": true,
+      "open": false,
+      "text": false,
+      "fields": [
+        { "name": "aria-label", "kind": "text" },
+        { "name": "fillHeight", "kind": "boolean", "default": false },
+        { "name": "aria-labelledby", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "TableScrollArea",
+      "container": true,
+      "open": false,
+      "text": false,
+      "fields": [
+        { "name": "scrollbarLabel", "kind": "text", "default": "Scroll" },
+        {
+          "name": "scrollbarOffset",
+          "kind": "number",
+          "unit": "px",
+          "signed": true
+        },
+        {
+          "name": "scrollbarSide",
+          "kind": "choice",
+          "options": ["left", "right"],
+          "default": "right"
+        },
+        {
+          "name": "horizontalScrollbarLabel",
+          "kind": "text",
+          "default": "Scroll horizontally"
+        },
+        {
+          "name": "wheelBehavior",
+          "kind": "choice",
+          "options": ["native", "instant"],
+          "default": "native"
+        },
+        {
+          "name": "wheelSmoothing",
+          "kind": "number",
+          "unit": "ratio",
+          "default": 70
+        },
+        { "name": "horizontalScrollbar", "kind": "boolean", "default": true },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "Table",
+      "container": true,
+      "open": false,
+      "text": false,
+      "fields": [
+        { "name": "aria-label", "kind": "text" },
+        { "name": "stickyHeader", "kind": "boolean", "default": true },
+        { "name": "aria-labelledby", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "TableCaption",
+      "container": true,
+      "open": false,
+      "text": true,
+      "parents": ["Table"],
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
+    {
+      "name": "TableHeader",
+      "container": true,
+      "open": false,
+      "text": false,
+      "parents": ["Table"],
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
+    {
+      "name": "TableBody",
+      "container": true,
+      "open": false,
+      "text": false,
+      "parents": ["Table"],
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
+    {
+      "name": "TableFooter",
+      "container": true,
+      "open": false,
+      "text": false,
+      "parents": ["Table"],
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
+    {
+      "name": "TableRow",
+      "container": true,
+      "open": false,
+      "text": false,
+      "parents": ["TableHeader", "TableBody", "TableFooter", "ResourceTable"],
+      "fields": [
+        { "name": "selected", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "TableHead",
+      "container": true,
+      "open": true,
+      "text": true,
+      "parents": ["TableRow"],
+      "fields": [
+        {
+          "name": "scope",
+          "kind": "choice",
+          "options": ["col", "row"],
+          "default": "col"
+        },
+        {
+          "name": "colSpan",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "default": 1
+        },
+        {
+          "name": "rowSpan",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "default": 1
+        },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "TableCell",
+      "container": true,
+      "open": true,
+      "text": true,
+      "parents": ["TableRow"],
+      "fields": [
+        {
+          "name": "colSpan",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "default": 1
+        },
+        {
+          "name": "rowSpan",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "default": 1
+        },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "ResourceTable",
+      "container": true,
+      "open": false,
+      "text": false,
+      "fields": [
+        { "name": "label", "kind": "text", "required": true },
+        { "name": "empty", "kind": "text", "slot": true },
+        { "name": "error", "kind": "text", "slot": true },
+        { "name": "pending", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "ResourceLink",
+      "container": true,
+      "open": false,
+      "text": true,
+      "interactive": true,
+      "fields": [
+        { "name": "href", "kind": "text", "required": true },
+        {
+          "name": "direction",
+          "kind": "choice",
+          "options": ["right", "up-right"],
+          "default": "right"
+        },
+        { "name": "inactive", "kind": "boolean", "default": false },
+        {
+          "name": "detail",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        { "name": "aria-label", "kind": "text" },
+        { "name": "target", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" },
+        {
+          "name": "icon",
+          "kind": "slot",
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "leading",
+          "kind": "slot",
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "trailing",
+          "kind": "slot",
+          "accepts": ["Text", "Icon", "Skeleton"]
+        }
+      ]
+    },
+    {
+      "name": "ScrollArea",
+      "container": true,
+      "open": true,
+      "text": true,
+      "fields": [
+        { "name": "scrollbarLabel", "kind": "text", "default": "Scroll" },
+        {
+          "name": "scrollbarOffset",
+          "kind": "number",
+          "unit": "px",
+          "signed": true
+        },
+        {
+          "name": "scrollbarSide",
+          "kind": "choice",
+          "options": ["left", "right"],
+          "default": "right"
+        },
+        {
+          "name": "horizontalScrollbarLabel",
+          "kind": "text",
+          "default": "Scroll horizontally"
+        },
+        {
+          "name": "wheelBehavior",
+          "kind": "choice",
+          "options": ["native", "instant"],
+          "default": "native"
+        },
+        {
+          "name": "wheelSmoothing",
+          "kind": "number",
+          "unit": "ratio",
+          "default": 70
+        },
+        { "name": "horizontalScrollbar", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "SplitLayout",
+      "container": false,
+      "open": false,
+      "text": false,
+      "fields": [
+        { "name": "separatorLabel", "kind": "text" },
+        { "name": "junctionLabel", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "Skeleton",
+      "container": false,
+      "open": false,
+      "text": false,
+      "fields": [
+        {
+          "name": "variant",
+          "kind": "choice",
+          "options": ["text", "rect", "circle"],
+          "default": "text"
+        },
+        { "name": "width", "kind": "number", "unit": "px", "css": true },
+        { "name": "height", "kind": "number", "unit": "px", "css": true },
+        { "name": "animated", "kind": "boolean", "default": true },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "Progress",
+      "container": false,
+      "open": false,
+      "text": false,
+      "fields": [
+        { "name": "aria-label", "kind": "text" },
+        {
+          "name": "variant",
+          "kind": "choice",
+          "options": ["default", "bordered"],
+          "default": "default"
+        },
+        { "name": "animated", "kind": "boolean", "default": true },
+        { "name": "max", "kind": "number", "unit": "ratio", "default": 100 },
+        {
+          "name": "value",
+          "kind": "number",
+          "unit": "ratio",
+          "required": true
+        },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    }
+  ],
+  "html": {
+    "common": [
+      { "name": "className", "kind": "text" },
+      { "name": "id", "kind": "text" },
+      { "name": "title", "kind": "text" },
+      { "name": "aria-label", "kind": "text" },
+      { "name": "hidden", "kind": "boolean", "default": false },
+      { "name": "data-nox-name", "kind": "text" },
+      {
+        "name": "style",
+        "kind": "style",
+        "fields": {
+          "display": {
+            "kind": "choice",
+            "options": [
+              "block",
+              "flex",
+              "grid",
+              "inline",
+              "inline-block",
+              "inline-flex",
+              "none"
+            ]
+          },
+          "flexDirection": {
+            "kind": "choice",
+            "options": ["row", "column", "row-reverse", "column-reverse"]
+          },
+          "flexWrap": { "kind": "choice", "options": ["nowrap", "wrap"] },
+          "alignItems": {
+            "kind": "choice",
+            "options": [
+              "stretch",
+              "start",
+              "center",
+              "end",
+              "flex-start",
+              "flex-end",
+              "baseline"
+            ]
+          },
+          "justifyContent": {
+            "kind": "choice",
+            "options": [
+              "start",
+              "center",
+              "end",
+              "flex-start",
+              "flex-end",
+              "space-between",
+              "space-around",
+              "space-evenly"
+            ]
+          },
+          "gridTemplateColumns": { "kind": "text" },
+          "gap": { "kind": "number", "unit": "px", "css": true, "values": 2 },
+          "rowGap": { "kind": "number", "unit": "px", "css": true },
+          "columnGap": { "kind": "number", "unit": "px", "css": true },
+          "width": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "keywords": ["auto", "fit-content", "max-content", "min-content"]
+          },
+          "height": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "keywords": ["auto", "fit-content", "max-content", "min-content"]
+          },
+          "minWidth": { "kind": "number", "unit": "px", "css": true },
+          "maxWidth": { "kind": "number", "unit": "px", "css": true },
+          "minHeight": { "kind": "number", "unit": "px", "css": true },
+          "maxHeight": { "kind": "number", "unit": "px", "css": true },
+          "flexGrow": { "kind": "number", "unit": "ratio" },
+          "flexShrink": { "kind": "number", "unit": "ratio" },
+          "padding": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "values": 4
+          },
+          "paddingTop": { "kind": "number", "unit": "px", "css": true },
+          "paddingRight": { "kind": "number", "unit": "px", "css": true },
+          "paddingBottom": { "kind": "number", "unit": "px", "css": true },
+          "paddingLeft": { "kind": "number", "unit": "px", "css": true },
+          "margin": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "signed": true,
+            "keywords": ["auto"],
+            "values": 4
+          },
+          "marginTop": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "signed": true,
+            "keywords": ["auto"]
+          },
+          "marginRight": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "signed": true,
+            "keywords": ["auto"]
+          },
+          "marginBottom": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "signed": true,
+            "keywords": ["auto"]
+          },
+          "marginLeft": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "signed": true,
+            "keywords": ["auto"]
+          },
+          "position": {
+            "kind": "choice",
+            "options": ["static", "relative", "absolute", "fixed", "sticky"]
+          },
+          "top": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "signed": true
+          },
+          "right": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "signed": true
+          },
+          "bottom": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "signed": true
+          },
+          "left": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "signed": true
+          },
+          "zIndex": { "kind": "number", "unit": "ratio", "signed": true },
+          "overflow": {
+            "kind": "choice",
+            "options": ["visible", "hidden", "clip", "auto", "scroll"]
+          },
+          "color": { "kind": "color", "css": true },
+          "background": {
+            "kind": "color",
+            "css": true,
+            "syntax": "background"
+          },
+          "backgroundColor": { "kind": "color", "css": true },
+          "border": { "kind": "color", "css": true, "syntax": "border" },
+          "borderWidth": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "values": 4
+          },
+          "borderStyle": {
+            "kind": "choice",
+            "options": ["none", "solid", "dashed", "dotted", "double"]
+          },
+          "borderColor": { "kind": "color", "css": true },
+          "borderRadius": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "values": 4
+          },
+          "borderTopLeftRadius": {
+            "kind": "number",
+            "unit": "px",
+            "css": true
+          },
+          "borderTopRightRadius": {
+            "kind": "number",
+            "unit": "px",
+            "css": true
+          },
+          "borderBottomRightRadius": {
+            "kind": "number",
+            "unit": "px",
+            "css": true
+          },
+          "borderBottomLeftRadius": {
+            "kind": "number",
+            "unit": "px",
+            "css": true
+          },
+          "boxShadow": { "kind": "text" },
+          "opacity": {
+            "kind": "number",
+            "unit": "ratio",
+            "limits": { "min": 0, "max": 1 }
+          },
+          "fontSize": { "kind": "number", "unit": "px", "css": true },
+          "fontWeight": {
+            "kind": "number",
+            "unit": "ratio",
+            "keywords": ["normal", "bold"]
+          },
+          "lineHeight": { "kind": "number", "unit": "ratio", "css": true },
+          "letterSpacing": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "signed": true
+          },
+          "textAlign": {
+            "kind": "choice",
+            "options": ["start", "center", "end", "left", "right", "justify"]
+          }
+        }
+      }
+    ],
+    "tags": [
+      {
+        "name": "div",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "swap": "section",
+        "template": "<div />",
+        "fields": []
+      },
+      {
+        "name": "section",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "swap": "section",
+        "template": "<section />",
+        "fields": []
+      },
+      {
+        "name": "article",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "swap": "section",
+        "template": "<article />",
+        "fields": []
+      },
+      {
+        "name": "main",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "swap": "section",
+        "template": "<main />",
+        "fields": []
+      },
+      {
+        "name": "aside",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "swap": "section",
+        "template": "<aside />",
+        "fields": []
+      },
+      {
+        "name": "header",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "swap": "section",
+        "template": "<header />",
+        "fields": []
+      },
+      {
+        "name": "footer",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "swap": "section",
+        "template": "<footer />",
+        "fields": []
+      },
+      {
+        "name": "nav",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "swap": "section",
+        "template": "<nav />",
+        "fields": []
+      },
+      {
+        "name": "address",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "fields": []
+      },
+      {
+        "name": "blockquote",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "fields": []
+      },
+      {
+        "name": "figure",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "fields": []
+      },
+      {
+        "name": "fieldset",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["legend", "flow"],
+        "fields": []
+      },
+      {
+        "name": "details",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["summary", "flow"],
+        "fields": []
+      },
+      {
+        "name": "figcaption",
+        "container": true,
+        "text": true,
+        "is": [],
+        "holds": ["flow"],
+        "fields": []
+      },
+      {
+        "name": "ul",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["li"],
+        "swap": "list",
+        "template": "<ul><li>One</li><li>Two</li><li>Three</li></ul>",
+        "fields": []
+      },
+      {
+        "name": "ol",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["li"],
+        "swap": "list",
+        "template": "<ol><li>One</li><li>Two</li><li>Three</li></ol>",
+        "fields": []
+      },
+      {
+        "name": "li",
+        "container": true,
+        "text": true,
+        "is": [],
+        "holds": ["flow"],
+        "template": "<li>Item</li>",
+        "fields": []
+      },
+      {
+        "name": "dl",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["dt", "dd", "div"],
+        "fields": []
+      },
+      {
+        "name": "dt",
+        "container": true,
+        "text": true,
+        "is": [],
+        "holds": ["flow"],
+        "swap": "term",
+        "fields": []
+      },
+      {
+        "name": "dd",
+        "container": true,
+        "text": true,
+        "is": [],
+        "holds": ["flow"],
+        "swap": "term",
+        "fields": []
+      },
+      {
+        "name": "p",
+        "container": false,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "template": "<p>Text</p>",
+        "fields": []
+      },
+      {
+        "name": "h1",
+        "container": false,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "template": "<h1>Heading</h1>",
+        "fields": []
+      },
+      {
+        "name": "h2",
+        "container": false,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "template": "<h2>Heading</h2>",
+        "fields": []
+      },
+      {
+        "name": "h3",
+        "container": false,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "template": "<h3>Heading</h3>",
+        "fields": []
+      },
+      {
+        "name": "h4",
+        "container": false,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "template": "<h4>Heading</h4>",
+        "fields": []
+      },
+      {
+        "name": "h5",
+        "container": false,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "template": "<h5>Heading</h5>",
+        "fields": []
+      },
+      {
+        "name": "h6",
+        "container": false,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "template": "<h6>Heading</h6>",
+        "fields": []
+      },
+      {
+        "name": "pre",
+        "container": false,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["phrasing"],
+        "fields": []
+      },
+      {
+        "name": "span",
+        "container": false,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "template": "<span>Text</span>",
+        "fields": []
+      },
+      {
+        "name": "strong",
+        "container": false,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "em",
+        "container": false,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "b",
+        "container": false,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "i",
+        "container": false,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "u",
+        "container": false,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "s",
+        "container": false,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "small",
+        "container": false,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "mark",
+        "container": false,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "code",
+        "container": false,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "swap": "text",
+        "fields": []
+      },
+      {
+        "name": "legend",
+        "container": false,
+        "text": true,
+        "is": [],
+        "holds": ["phrasing"],
+        "fields": []
+      },
+      {
+        "name": "summary",
+        "container": false,
+        "text": true,
+        "is": [],
+        "holds": ["phrasing"],
+        "fields": []
+      },
+      {
+        "name": "caption",
+        "container": false,
+        "text": true,
+        "is": [],
+        "holds": ["flow"],
+        "template": "<caption>Records</caption>",
+        "fields": []
+      },
+      {
+        "name": "form",
+        "container": true,
+        "text": true,
+        "is": ["flow"],
+        "holds": ["flow"],
+        "fields": [
+          { "name": "action", "kind": "text" },
+          { "name": "name", "kind": "text" }
+        ]
+      },
+      {
+        "name": "a",
+        "container": true,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["flow"],
+        "interactive": true,
+        "template": "<a href=\"#\">Link</a>",
+        "fields": [
+          { "name": "href", "kind": "text" },
+          {
+            "name": "target",
+            "kind": "choice",
+            "options": ["_self", "_blank"]
+          },
+          { "name": "rel", "kind": "text" }
+        ]
+      },
+      {
+        "name": "button",
+        "container": true,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "interactive": true,
+        "template": "<button type=\"button\">Button</button>",
+        "fields": [
+          {
+            "name": "type",
+            "kind": "choice",
+            "options": ["button", "submit", "reset"]
+          },
+          { "name": "name", "kind": "text" },
+          { "name": "value", "kind": "text" },
+          { "name": "disabled", "kind": "boolean", "default": false }
+        ]
+      },
+      {
+        "name": "label",
+        "container": true,
+        "text": true,
+        "is": ["flow", "phrasing"],
+        "holds": ["phrasing"],
+        "template": "<label>Label</label>",
+        "fields": [{ "name": "htmlFor", "kind": "text" }]
+      },
+      {
+        "name": "img",
+        "container": false,
+        "text": false,
+        "is": ["flow", "phrasing"],
+        "holds": [],
+        "template": "<img alt=\"\" width={96} height={96} />",
+        "fields": [
+          { "name": "src", "kind": "text" },
+          { "name": "alt", "kind": "text" },
+          { "name": "width", "kind": "number", "unit": "px" },
+          { "name": "height", "kind": "number", "unit": "px" },
+          { "name": "loading", "kind": "choice", "options": ["eager", "lazy"] }
+        ]
+      },
+      {
+        "name": "input",
+        "container": false,
+        "text": false,
+        "is": ["flow", "phrasing"],
+        "holds": [],
+        "interactive": true,
+        "template": "<input aria-label=\"Label\" />",
+        "fields": [
+          {
+            "name": "type",
+            "kind": "choice",
+            "options": [
+              "text",
+              "email",
+              "password",
+              "number",
+              "search",
+              "tel",
+              "url",
+              "date",
+              "time",
+              "checkbox",
+              "radio",
+              "range",
+              "color",
+              "file",
+              "hidden",
+              "submit"
+            ]
+          },
+          { "name": "name", "kind": "text" },
+          { "name": "value", "kind": "text" },
+          { "name": "defaultValue", "kind": "text" },
+          { "name": "placeholder", "kind": "text" },
+          { "name": "disabled", "kind": "boolean", "default": false },
+          { "name": "required", "kind": "boolean", "default": false },
+          { "name": "readOnly", "kind": "boolean", "default": false },
+          { "name": "defaultChecked", "kind": "boolean", "default": false }
+        ]
+      },
+      {
+        "name": "textarea",
+        "container": false,
+        "text": false,
+        "is": ["flow", "phrasing"],
+        "holds": [],
+        "interactive": true,
+        "fields": [
+          { "name": "name", "kind": "text" },
+          { "name": "value", "kind": "text" },
+          { "name": "defaultValue", "kind": "text" },
+          { "name": "placeholder", "kind": "text" },
+          { "name": "disabled", "kind": "boolean", "default": false },
+          { "name": "required", "kind": "boolean", "default": false },
+          { "name": "readOnly", "kind": "boolean", "default": false },
+          { "name": "rows", "kind": "number", "unit": "count", "min": 1 }
+        ]
+      },
+      {
+        "name": "select",
+        "container": false,
+        "text": false,
+        "is": ["flow", "phrasing"],
+        "holds": [],
+        "interactive": true,
+        "fields": [
+          { "name": "name", "kind": "text" },
+          { "name": "disabled", "kind": "boolean", "default": false }
+        ]
+      },
+      {
+        "name": "hr",
+        "container": false,
+        "text": false,
+        "is": ["flow"],
+        "holds": [],
+        "template": "<hr />",
+        "fields": []
+      },
+      {
+        "name": "br",
+        "container": false,
+        "text": false,
+        "is": ["flow", "phrasing"],
+        "holds": [],
+        "still": true,
+        "template": "<br />",
+        "fields": []
+      },
+      {
+        "name": "svg",
+        "container": false,
+        "text": false,
+        "is": ["flow", "phrasing"],
+        "holds": [],
+        "fields": [
+          { "name": "width", "kind": "number", "unit": "px", "css": true },
+          { "name": "height", "kind": "number", "unit": "px", "css": true },
+          { "name": "viewBox", "kind": "text" },
+          {
+            "name": "fill",
+            "kind": "color",
+            "css": true,
+            "keywords": ["none"]
+          },
+          {
+            "name": "stroke",
+            "kind": "color",
+            "css": true,
+            "keywords": ["none"]
+          },
+          { "name": "strokeWidth", "kind": "number", "unit": "ratio" }
+        ]
+      },
+      {
+        "name": "table",
+        "container": true,
+        "text": false,
+        "is": ["flow"],
+        "holds": ["caption", "thead", "tbody", "tfoot"],
+        "template": "<table><thead><tr><th>Name</th><th>Owner</th><th>Status</th></tr></thead><tbody><tr><td>Atlas</td><td>Lin Park</td><td>Active</td></tr><tr><td>Beacon</td><td>Noor Aziz</td><td>Active</td></tr><tr><td>Cinder</td><td>Sam Rivera</td><td>Archived</td></tr></tbody></table>",
+        "fields": []
+      },
+      {
+        "name": "thead",
+        "container": true,
+        "text": false,
+        "is": [],
+        "holds": ["tr"],
+        "swap": "rows",
+        "template": "<thead />",
+        "fields": []
+      },
+      {
+        "name": "tbody",
+        "container": true,
+        "text": false,
+        "is": [],
+        "holds": ["tr"],
+        "swap": "rows",
+        "template": "<tbody />",
+        "fields": []
+      },
+      {
+        "name": "tfoot",
+        "container": true,
+        "text": false,
+        "is": [],
+        "holds": ["tr"],
+        "swap": "rows",
+        "template": "<tfoot />",
+        "fields": []
+      },
+      {
+        "name": "tr",
+        "container": true,
+        "text": false,
+        "is": [],
+        "holds": ["th", "td"],
+        "template": "<tr />",
+        "fields": []
+      },
+      {
+        "name": "th",
+        "container": true,
+        "text": true,
+        "is": [],
+        "holds": ["flow"],
+        "swap": "cell",
+        "template": "<th>Name</th>",
+        "fields": [
+          { "name": "colSpan", "kind": "number", "unit": "count", "min": 1 },
+          { "name": "rowSpan", "kind": "number", "unit": "count", "min": 1 }
+        ]
+      },
+      {
+        "name": "td",
+        "container": true,
+        "text": true,
+        "is": [],
+        "holds": ["flow"],
+        "swap": "cell",
+        "template": "<td>Value</td>",
+        "fields": [
+          { "name": "colSpan", "kind": "number", "unit": "count", "min": 1 },
+          { "name": "rowSpan", "kind": "number", "unit": "count", "min": 1 }
+        ]
+      }
+    ]
+  },
+  "presets": [
+    {
+      "id": "nox.preset.row",
+      "name": "nox.preset.row",
+      "component": "Stack",
+      "template": "<{tag} direction=\"row\" align=\"center\" gap=\"sm\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.preset.column",
+      "name": "nox.preset.column",
+      "component": "Stack",
+      "template": "<{tag} gap=\"sm\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.preset.wrap",
+      "name": "nox.preset.wrap",
+      "component": "Stack",
+      "template": "<{tag} direction=\"row\" wrap rowGap=\"sm\" columnGap=\"xs\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.preset.center",
+      "name": "nox.preset.center",
+      "component": "Stack",
+      "template": "<{tag} align=\"center\" justify=\"center\" height={160} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.preset.align",
+      "name": "nox.preset.align",
+      "component": "Stack",
+      "template": "<{tag} direction=\"row\" align=\"start\" justify=\"end\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.preset.padding",
+      "name": "nox.preset.padding",
+      "component": "Box",
+      "template": "<{tag} padding=\"md\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.preset.sized-box",
+      "name": "nox.preset.sized-box",
+      "component": "Box",
+      "template": "<{tag} width={96} height={96} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.preset.expanded",
+      "name": "nox.preset.expanded",
+      "component": "Box",
+      "template": "<{tag} width=\"fill\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.preset.flexible",
+      "name": "nox.preset.flexible",
+      "component": "Box",
+      "template": "<{tag} shrink={1} minWidth={0} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.preset.split",
+      "name": "nox.preset.split",
+      "component": "Grid",
+      "template": "<{tag} columns={[\"1fr\", \"2fr\"]} gap=\"md\" below={{ width: 480, columns: 1 }} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.preset.card",
+      "name": "nox.preset.card",
+      "component": "Box",
+      "template": "<{tag} padding=\"lg\" radius=\"lg\" background=\"surface\" border=\"line\" />",
+      "starter": "<Stack gap=\"xs\">\n  <Text variant=\"subheading\">Card title</Text>\n  <Text variant=\"muted\">Say what this card is about.</Text>\n</Stack>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.preset.badge",
+      "name": "nox.preset.badge",
+      "component": "Box",
+      "template": "<{tag} width=\"hug\" paddingX=\"sm\" radius=\"full\" background=\"raised\" border=\"line\" />",
+      "starter": "<Text variant=\"caption\">New</Text>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.preset.price",
+      "name": "nox.preset.price",
+      "component": "Text",
+      "template": "<{tag} size=\"2xl\" weight=\"semibold\">$29</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Text",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Button",
+        "LinkButton",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogTitle",
+        "DialogDescription",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableCaption",
+        "TableHead",
+        "TableCell",
+        "ResourceLink",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.preset.avatar",
+      "name": "nox.preset.avatar",
+      "component": "Image",
+      "template": "<{tag} alt=\"\" width={40} height={40} radius=\"full\" placeholder=\"raised\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.preset.title",
+      "name": "nox.preset.title",
+      "component": "Text",
+      "template": "<{tag} variant=\"title\" as=\"h1\">Title</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Text",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Button",
+        "LinkButton",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogTitle",
+        "DialogDescription",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableCaption",
+        "TableHead",
+        "TableCell",
+        "ResourceLink",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.preset.heading",
+      "name": "nox.preset.heading",
+      "component": "Text",
+      "template": "<{tag} variant=\"heading\" as=\"h2\">Heading</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Text",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Button",
+        "LinkButton",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogTitle",
+        "DialogDescription",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableCaption",
+        "TableHead",
+        "TableCell",
+        "ResourceLink",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.preset.text-field",
+      "name": "nox.preset.text-field",
+      "component": "FormField",
+      "template": "<{tag} label=\"Label\"><input /></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.preset.text-area",
+      "name": "nox.preset.text-area",
+      "component": "FormField",
+      "template": "<{tag} label=\"Label\"><textarea rows={3} /></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.preset.setting-row",
+      "name": "nox.preset.setting-row",
+      "component": "Stack",
+      "template": "<{tag} direction=\"row\" align=\"center\" justify=\"space-between\" gap=\"md\" />",
+      "starter": "<Text>Setting</Text>\n<Switch label=\"Setting\" checked={false} onChange={() => {}} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.layer",
+      "name": "Layer",
+      "template": "<{tag} height={120} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.layer-item",
+      "name": "LayerItem",
+      "template": "<{tag} anchor=\"top-right\" padding=\"sm\" />",
+      "parents": ["Layer"],
+      "bound": true
+    },
+    {
+      "id": "nox.aspect-ratio",
+      "name": "AspectRatio",
+      "template": "<{tag} ratio=\"16 / 9\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.image",
+      "name": "Image",
+      "template": "<{tag} alt=\"\" width={96} height={96} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.stack",
+      "name": "Stack",
+      "template": "<{tag} gap=\"sm\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.box",
+      "name": "Box",
+      "template": "<{tag} padding=\"md\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.text",
+      "name": "Text",
+      "template": "<{tag}>Text</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Text",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Button",
+        "LinkButton",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogTitle",
+        "DialogDescription",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableCaption",
+        "TableHead",
+        "TableCell",
+        "ResourceLink",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.grid",
+      "name": "Grid",
+      "template": "<{tag} columns={2} gap=\"sm\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.grid-item",
+      "name": "GridItem",
+      "template": "<{tag} />",
+      "parents": ["Grid"],
+      "bound": true
+    },
+    {
+      "id": "nox.spacer",
+      "name": "Spacer",
+      "template": "<{tag} />",
+      "parents": ["Stack"],
+      "bound": true
+    },
+    {
+      "id": "nox.divider",
+      "name": "Divider",
+      "template": "<{tag} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.icon",
+      "name": "Icon",
+      "template": "<{tag} name=\"add\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Text",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Button",
+        "LinkButton",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogTitle",
+        "DialogDescription",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableCaption",
+        "TableHead",
+        "TableCell",
+        "ResourceLink",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.container",
+      "name": "Container",
+      "template": "<{tag} maxWidth={720} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.button",
+      "name": "Button",
+      "template": "<{tag} type=\"button\">Button</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.link-button",
+      "name": "LinkButton",
+      "template": "<{tag} href=\"#\">Link</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Text",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.checkbox",
+      "name": "Checkbox",
+      "template": "<{tag} aria-label=\"Option\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.radio",
+      "name": "Radio",
+      "template": "<{tag} aria-label=\"Option\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.switch",
+      "name": "Switch",
+      "template": "<{tag} label=\"Setting\" checked={false} onChange={() => {}} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.segmented-control",
+      "name": "SegmentedControl",
+      "template": "<{tag} label=\"View\" value=\"one\" options={[{ value: \"one\", label: \"One\" }, { value: \"two\", label: \"Two\" }]} onChange={() => {}} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.value-menu",
+      "name": "ValueMenu",
+      "template": "<{tag} label=\"Option\" value=\"one\" options={[{ value: \"one\", label: \"One\" }, { value: \"two\", label: \"Two\" }]} choose={() => {}} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.date-picker",
+      "name": "DatePicker",
+      "template": "<{tag} label=\"Date\" placeholder=\"Choose a date\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.form",
+      "name": "Form",
+      "template": "<{tag} columns={2} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.form-field",
+      "name": "FormField",
+      "template": "<{tag} label=\"Label\"><input /></{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.dialog",
+      "name": "Dialog",
+      "template": "<{tag} open={false} onClose={() => {}} />",
+      "starter": "<DialogHeader>\n  <DialogTitle>Dialog title</DialogTitle>\n</DialogHeader>\n<DialogBody>\n  <Text>Say what this dialog is about.</Text>\n</DialogBody>\n<DialogFooter>\n  <Button type=\"button\">Close</Button>\n</DialogFooter>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.dialog-header",
+      "name": "DialogHeader",
+      "template": "<{tag} />",
+      "parents": ["Dialog"],
+      "bound": true
+    },
+    {
+      "id": "nox.dialog-title",
+      "name": "DialogTitle",
+      "template": "<{tag}>Title</{tag}>",
+      "parents": ["Dialog", "DialogHeader", "DialogBody"],
+      "bound": true
+    },
+    {
+      "id": "nox.dialog-description",
+      "name": "DialogDescription",
+      "template": "<{tag}>Description</{tag}>",
+      "parents": ["Dialog", "DialogHeader", "DialogBody"],
+      "bound": true
+    },
+    {
+      "id": "nox.dialog-body",
+      "name": "DialogBody",
+      "template": "<{tag} />",
+      "parents": ["Dialog"],
+      "bound": true
+    },
+    {
+      "id": "nox.dialog-footer",
+      "name": "DialogFooter",
+      "template": "<{tag} />",
+      "parents": ["Dialog"],
+      "bound": true
+    },
+    {
+      "id": "nox.drawer",
+      "name": "Drawer",
+      "template": "<{tag} open={false} onClose={() => {}} />",
+      "starter": "<Stack gap=\"md\" padding=\"lg\">\n  <Text weight=\"semibold\">Drawer title</Text>\n  <Text>Say what this drawer is about.</Text>\n</Stack>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.tabs",
+      "name": "Tabs",
+      "template": "<{tag} aria-label=\"Views\" value=\"one\" items={[{ id: \"one\", label: \"One\" }, { id: \"two\", label: \"Two\" }]} onValueChange={() => {}} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.app-shell",
+      "name": "AppShell",
+      "template": "<{tag} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.page-toolbar",
+      "name": "PageToolbar",
+      "template": "<{tag}>Title</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.page-search",
+      "name": "PageSearch",
+      "template": "<{tag} aria-label=\"Search\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.list-page",
+      "name": "ListPage",
+      "template": "<{tag} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.detail-page",
+      "name": "DetailPage",
+      "template": "<{tag} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.section-layout",
+      "name": "SectionLayout",
+      "template": "<{tag} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.section-group",
+      "name": "SectionGroup",
+      "template": "<{tag} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.section",
+      "name": "Section",
+      "template": "<{tag} aria-label=\"Section\" />",
+      "starter": "<SectionHeading title=\"Section\" />\n<Stack gap=\"sm\">\n  <Text>Say what this section is about.</Text>\n</Stack>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "SectionGroup",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.section-heading",
+      "name": "SectionHeading",
+      "template": "<{tag} title=\"Section\" />",
+      "parents": ["Section", "TableSection"],
+      "bound": true
+    },
+    {
+      "id": "nox.section-scroll-area",
+      "name": "SectionScrollArea",
+      "template": "<{tag} scrollbarLabel=\"Scroll section\">Content</{tag}>",
+      "parents": ["Section"],
+      "bound": true
+    },
+    {
+      "id": "nox.table-section",
+      "name": "TableSection",
+      "template": "<{tag} aria-label=\"Records\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "SectionGroup",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.table-scroll-area",
+      "name": "TableScrollArea",
+      "template": "<{tag} scrollbarLabel=\"Scroll records\">{null}</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableSection",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.table",
+      "name": "Table",
+      "template": "<{tag} aria-label=\"Records\" />",
+      "starter": "<TableHeader>\n  <TableRow>\n    <TableHead>Name</TableHead>\n    <TableHead>Owner</TableHead>\n    <TableHead>Status</TableHead>\n  </TableRow>\n</TableHeader>\n<TableBody>\n  <TableRow>\n    <TableCell>Atlas</TableCell>\n    <TableCell>Lin Park</TableCell>\n    <TableCell>Active</TableCell>\n  </TableRow>\n  <TableRow>\n    <TableCell>Beacon</TableCell>\n    <TableCell>Noor Aziz</TableCell>\n    <TableCell>Active</TableCell>\n  </TableRow>\n  <TableRow>\n    <TableCell>Cinder</TableCell>\n    <TableCell>Sam Rivera</TableCell>\n    <TableCell>Archived</TableCell>\n  </TableRow>\n</TableBody>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableSection",
+        "TableScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.table-caption",
+      "name": "TableCaption",
+      "template": "<{tag}>Records</{tag}>",
+      "parents": ["Table"],
+      "bound": true
+    },
+    {
+      "id": "nox.table-header",
+      "name": "TableHeader",
+      "template": "<{tag} />",
+      "parents": ["Table"],
+      "bound": true
+    },
+    {
+      "id": "nox.table-body",
+      "name": "TableBody",
+      "template": "<{tag} />",
+      "parents": ["Table"],
+      "bound": true
+    },
+    {
+      "id": "nox.table-footer",
+      "name": "TableFooter",
+      "template": "<{tag} />",
+      "parents": ["Table"],
+      "bound": true
+    },
+    {
+      "id": "nox.table-row",
+      "name": "TableRow",
+      "template": "<{tag} />",
+      "parents": ["TableHeader", "TableBody", "TableFooter", "ResourceTable"],
+      "bound": true
+    },
+    {
+      "id": "nox.table-head",
+      "name": "TableHead",
+      "template": "<{tag}>Name</{tag}>",
+      "parents": ["TableRow"],
+      "bound": true
+    },
+    {
+      "id": "nox.table-cell",
+      "name": "TableCell",
+      "template": "<{tag}>Value</{tag}>",
+      "parents": ["TableRow"],
+      "bound": true
+    },
+    {
+      "id": "nox.resource-table",
+      "name": "ResourceTable",
+      "template": "<{tag} label=\"Records\" columns={[{ key: \"name\", header: \"Name\", width: 200, grow: true }]} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.resource-link",
+      "name": "ResourceLink",
+      "template": "<{tag} href=\"#\">Record</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.scroll-area",
+      "name": "ScrollArea",
+      "template": "<{tag} scrollbarLabel=\"Scroll content\">Content</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.split-layout",
+      "name": "SplitLayout",
+      "template": "<{tag} node={{ kind: \"pane\", id: \"main\" }} renderPane={(id) => id} onResize={() => {}} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.skeleton",
+      "name": "Skeleton",
+      "template": "<{tag} width=\"60%\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Button",
+        "LinkButton",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogTitle",
+        "DialogDescription",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableCaption",
+        "TableHead",
+        "TableCell",
+        "ResourceLink",
+        "ScrollArea"
+      ]
+    },
+    {
+      "id": "nox.progress",
+      "name": "Progress",
+      "template": "<{tag} aria-label=\"Progress\" value={40} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea"
+      ]
+    }
+  ]
+}

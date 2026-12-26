@@ -1,0 +1,123 @@
+:root {
+  --studio-accent: var(--ui-aurora-color-2);
+  --studio-accent-strong: color-mix(in srgb, var(--studio-accent) 72%, black);
+  --studio-accent-text: color-mix(
+    in srgb,
+    var(--studio-accent) 70%,
+    var(--ui-shade-255)
+  );
+  --studio-on-accent: white;
+  --studio-spacing: var(--ui-aurora-color-3);
+  --studio-spacing-strong: color-mix(in srgb, var(--studio-spacing) 80%, black);
+  --studio-measure: var(--ui-action-error-color);
+  --studio-measure-strong: color-mix(in srgb, var(--studio-measure) 72%, black);
+  --studio-live: var(--ui-aurora-color-1);
+  --studio-agent: #d97757;
+  --studio-agent-text: color-mix(
+    in srgb,
+    var(--studio-agent) 78%,
+    var(--ui-shade-255)
+  );
+  --studio-added: var(--ui-aurora-color-1);
+  --studio-removed: var(--ui-action-error-color);
+  --studio-warning: color-mix(in srgb, #e5a000 78%, var(--ui-shade-255));
+  --studio-person-0: #4c8dff;
+  --studio-person-1: #f0803c;
+  --studio-person-2: #2fb67c;
+  --studio-person-3: #c26be0;
+  --studio-person-4: #e5b100;
+  --studio-person-5: #e0527a;
+  --studio-person-6: #17b3c4;
+  --studio-person-7: #9a8468;
+  --studio-panel: var(--ui-shade-24);
+  --studio-canvas: var(--ui-shade-36);
+  --studio-frame: var(--ui-shade-16);
+  --studio-line: var(--ui-shade-44);
+  --studio-line-strong: var(--ui-shade-60);
+  --studio-empty: var(--ui-shade-115);
+}
+/* Only what somebody would quote is text to select. Everything else is a control or its name. */
+body {
+  user-select: none;
+}
+:is(
+  input,
+  textarea,
+  [contenteditable],
+  pre,
+  code,
+  .code,
+  .diff-body,
+  [role="log"],
+  [role="alert"],
+  .markdown,
+  .diff,
+  .diff-table,
+  .code-review,
+  .studio-status p
+) {
+  user-select: text;
+}
+.studio {
+  display: grid;
+  /* Nothing in a bar may make the window wider than it is. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--studio-panel);
+  color: var(--ui-shade-237);
+  font: 13px/1.45 var(--ui-font-sans);
+}
+.studio[data-bare] {
+  grid-template-rows: minmax(0, 1fr);
+}
+.workspace {
+  display: grid;
+  min-height: 0;
+}
+.workspace > * {
+  min-width: 0;
+  min-height: 0;
+}
+.center {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+.canvas-area {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+.studio-failed {
+  max-width: 520px;
+  margin: 20vh auto;
+  padding: 0 24px;
+  font: 14px/1.5 var(--ui-font-sans);
+  color: var(--ui-shade-237);
+}
+.studio-failed h1 {
+  font-size: 18px;
+}
+
+/*
+ * Dialogs go away at once. A closed one that fades out is still modal, so it would take the clicks
+ * and the keys that are meant for the page.
+ */
+dialog.dialog[data-closing="true"] {
+  --ui-dialog-exit-duration: 0s;
+}
+dialog.dialog[data-closing="true"]::backdrop {
+  animation: none;
+}
+
+/*
+ * Fields of Studio itself stand on its panels, where the background that Nox
+ * gives a form control can hardly be told from the panel in the dark theme.
+ * The screen has a document of its own and keeps the value of Nox.
+ */
+html:root {
+  --ui-form-control-background: var(--ui-shade-32);
+}

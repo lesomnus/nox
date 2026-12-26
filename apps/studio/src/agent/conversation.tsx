@@ -1,0 +1,578 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ActivityDots, Button, Dialog, ScrollArea } from "@lesomnus/nox";
+import {
+  aiTasks,
+  isActive,
+  pictureUrl,
+  taskOfTurn,
+  taskPhase,
+  type Chat,
+  type ChatPart,
+  type ChatSelection,
+  type ChatTurn,
+  type Mention,
+  type Places,
+  type Usage,
+} from "../client";
+import { useChat } from "../client/react";
+import { speakerOf } from "../state/speaker";
+import { Glyph } from "../icons";
+import { Inline, Markdown } from "./markdown";
+import { reveal } from "../canvas/view";
+import {
+  current,
+  getState,
+  hover,
+  layerById,
+  notify,
+  selectAll,
+  useStudio,
+} from "../state/store";
+import { timeText } from "./progress";
+import { editTurn, refreshChats, retryTurn, useAssistant } from "./state";
+import { isMine, TaskCard, useServer } from "./task-card";
+
+type ToolPart = Extract<ChatPart, { type: "tool" }>;
+
+/** Scrolls with the newest message until the person scrolls up. */
+export function Thread({
+  children,
+  label,
+  latest,
+}: {
+  /** Another value brings the newest message into view, wherever the person was. */
+  latest?: number;
+  children: React.ReactNode;
+  label: string;
+}) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  /** Where the pane was, to tell which way it went. */
+  const last = useRef(0);
+  const [behind, setBehind] = useState(false);
+  useLayoutEffect(() => {
+    const pane = viewport.current;
+    if (!pane || !content.current) return;
+    const down = () => {
+      if (follow.current) pane.scrollTop = pane.scrollHeight;
+    };
+    const sizes = new ResizeObserver(down);
+    sizes.observe(content.current);
+    sizes.observe(pane);
+    down();
+    return () => sizes.disconnect();
+  }, []);
+  const toEnd = () => {
+    follow.current = true;
+    setBehind(false);
+    const pane = viewport.current;
+    if (pane) pane.scrollTop = pane.scrollHeight;
+  };
+  useLayoutEffect(toEnd, [latest]);
+  return (
+    <div className="thread-area">
+      <ScrollArea
+        viewportRef={viewport}
+        scrollbarLabel="Scroll conversation"
+        className="thread"
+        onScroll={(e) => {
+          const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+          // The event can come after the text has grown, which nobody did by scrolling.
+          if (scrollHeight - scrollTop - clientHeight < 40)
+            follow.current = true;
+          else if (scrollTop < last.current) follow.current = false;
+          last.current = scrollTop;
+          setBehind(!follow.current);
+        }}
+      >
+        <div ref={content} role="log" aria-label={label}>
+          {children}
+        </div>
+      </ScrollArea>
+      {behind && (
+        <Button
+          type="button"
+          className="to-latest"
+          aria-label="Go to the latest message"
+          title="Go to the latest message"
+          onClick={toEnd}
+        >
+          <Glyph name="down" size={14} />
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function Conversation({ chat }: { chat: Chat }) {
+  const state = useChat(chat);
+  const server = useServer();
+  const { turns, running } = state;
+  useEffect(() => void refreshChats(), [running]);
+  const cards = turns.map((turn) => server && taskOfTurn(server, turns, turn));
+  return (
+    <Thread label="Conversation" latest={turns.at(-1)?.turn}>
+      {turns.map((turn, index) => {
+        // A task goes on over several messages. Its card is under the last one.
+        const task = cards[index];
+        const last = !cards.slice(index + 1).includes(task);
+        return (
+          <Turn
+            key={turn.turn}
+            chat={chat.id}
+            turn={turn}
+            saved={task?.state === "committed"}
+            latest={index === turns.length - 1}
+            canRetry={!state.running}
+          >
+            {task && last && (
+              <TaskCard task={task} answered={turn.outcome === "answered"} />
+            )}
+          </Turn>
+        );
+      })}
+      <OtherTasks known={cards.map((t) => t?.id)} />
+    </Thread>
+  );
+}
+
+/** Results that wait for this person and belong to no message on the screen. */
+export function OtherTasks({ known }: { known: (string | undefined)[] }) {
+  const server = useServer();
+  if (!server) return null;
+  return aiTasks(server)
+    .filter((t) => isActive(t) && isMine(t) && !known.includes(t.id))
+    .map((task) => (
+      <article key={task.id} className="turn">
+        <p className="turn-divider">
+          {speakerOf(task.by.label)} · {task.summary}
+        </p>
+        <TaskCard task={task} note />
+      </article>
+    ));
+}
+
+export function Request({
+  text,
+  selection,
+  mentions = [],
+  pictures = [],
+  children,
+}: {
+  text: string;
+  selection?: ChatSelection | null;
+  mentions?: Mention[];
+  /** Addresses of attached pictures. */
+  pictures?: string[];
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="request-area">
+      <div className="request">
+        {pictures.length > 0 && (
+          <div className="pictures">
+            {pictures.map((url, index) => (
+              <Picture
+                key={url}
+                url={url}
+                label={`Attached picture ${index + 1}`}
+              />
+            ))}
+          </div>
+        )}
+        {selection?.name && (
+          <small title={selection.path}>
+            <Glyph name={selection.name} size={12} />
+            {selection.label ?? selection.name}
+            {selection.component && ` in ${selection.component}`}
+          </small>
+        )}
+        {mentions.map((m) => (
+          <small key={JSON.stringify(m)} title={m.path}>
+            <Glyph name={m.kind === "layer" ? m.name : "code"} size={12} />
+            {m.kind === "layer"
+              ? m.name
+              : `${m.path.split("/").at(-1)} (${m.write ? "may change" : "read only"})`}
+          </small>
+        ))}
+        <p>{text}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** A small picture that opens at its full size. */
+function Picture({ url, label }: { url: string; label: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="picture"
+        data-nox-focus-ring=""
+        aria-label={`Open ${label.toLowerCase()}`}
+        onClick={() => setOpen(true)}
+      >
+        <img src={url} alt={label} />
+      </button>
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        className="picture-dialog"
+        aria-label={label}
+      >
+        <button type="button" aria-label="Close" onClick={() => setOpen(false)}>
+          <img src={url} alt={label} />
+        </button>
+      </Dialog>
+    </>
+  );
+}
+
+const endings: Partial<Record<NonNullable<ChatTurn["outcome"]>, string>> = {
+  cancelled: "Stopped. Nothing was changed.",
+  interrupted: "Studio restarted during this request. Its draft was discarded.",
+};
+function Turn({
+  chat,
+  turn,
+  saved,
+  latest,
+  canRetry,
+  children,
+}: {
+  /** The ID of the conversation. */
+  chat: string;
+  turn: ChatTurn;
+  /** What it did is in the file, so asking again would do it twice. */
+  saved: boolean;
+  latest: boolean;
+  canRetry: boolean;
+  children?: React.ReactNode;
+}) {
+  const { parts, prompt, selection, status, outcome, usage, thought } = turn;
+  const { startedAt, endedAt } = turn;
+  const took =
+    startedAt !== null && endedAt !== null && timeText(endedAt - startedAt);
+  const running = status !== "done";
+  const busy = parts.some((p) => p.type === "tool" && p.state === "running");
+  const ending = outcome && endings[outcome];
+  return (
+    <article className="turn">
+      <Request
+        text={prompt}
+        selection={selection}
+        mentions={turn.mentions}
+        pictures={turn.images.map((name) => pictureUrl(chat, name))}
+      >
+        {latest && canRetry && !saved && (
+          <div className="request-tools">
+            <Button
+              type="button"
+              className="icon-button"
+              aria-label="Change this message"
+              title="Change this message. What it did is taken back."
+              onClick={() => editTurn(turn)}
+            >
+              <Glyph name="pencil" size={13} />
+            </Button>
+            <Button
+              type="button"
+              className="icon-button"
+              aria-label="Send this message again"
+              title="Send this message again. What it did is taken back."
+              onClick={() => retryTurn(turn)}
+            >
+              <Glyph name="repeat" size={13} />
+            </Button>
+          </div>
+        )}
+      </Request>
+      {groups(parts).map((group, index) =>
+        Array.isArray(group) ? (
+          <Lookups key={index} parts={group} chat={chat} />
+        ) : group.type === "text" ? (
+          <Markdown key={index} text={group.text} />
+        ) : group.type === "tool" ? (
+          <Edit key={group.call} part={group} open={latest} />
+        ) : (
+          <div key={index} className="turn-error" role="alert">
+            <Glyph name="alert" size={14} />
+            <div>
+              <strong>This did not work</strong>
+              <p>{group.message}</p>
+              {latest && canRetry && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => retryTurn(turn)}
+                >
+                  Try again
+                </Button>
+              )}
+            </div>
+          </div>
+        ),
+      )}
+      {running && !busy && (
+        <p className="card-line" role="status">
+          <ActivityDots className="working-dots" />
+          {thought.trim() ? (
+            <span className="thought" role="presentation" aria-hidden="true">
+              <Inline text={thought.trim()} />
+            </span>
+          ) : status === "waiting" ? (
+            "Starting…"
+          ) : (
+            "Thinking…"
+          )}
+        </p>
+      )}
+      {children}
+      {!children && ending && <p className="card-line">{ending}</p>}
+      {usage && status === "done" && (
+        <p className="usage" title={usageTitle(usage)}>
+          {count(usage.input + usage.output)} tokens
+          {usage.cost !== undefined && ` · ${money(usage.cost)}`}
+          {took && ` · ${took}`}
+        </p>
+      )}
+    </article>
+  );
+}
+
+const count = (tokens: number) =>
+  tokens < 1000 ? String(tokens) : `${(tokens / 1000).toFixed(1)}k`;
+const money = (dollars: number) =>
+  dollars < 0.01 ? "under $0.01" : `about $${dollars.toFixed(2)}`;
+const usageTitle = ({ input, output }: Usage) =>
+  `${input.toLocaleString("en")} tokens read and ${output.toLocaleString("en")} written, as the provider counts them`;
+
+const alone = new Set(["studio_edit", "studio_request_scope"]);
+/** Edits stand on their own. Reading and checking between them is one line. */
+function groups(parts: ChatPart[]) {
+  const result: (ChatPart | ToolPart[])[] = [];
+  for (const part of parts) {
+    const last = result.at(-1);
+    if (part.type !== "tool" || alone.has(part.name)) result.push(part);
+    else if (Array.isArray(last)) last.push(part);
+    else result.push([part]);
+  }
+  return result;
+}
+
+function Row({
+  state,
+  title,
+  open: initial,
+  children,
+}: {
+  state: ToolPart["state"];
+  title: React.ReactNode;
+  open?: boolean;
+  children?: React.ReactNode;
+}) {
+  const [chosen, setChosen] = useState<boolean>();
+  const open = !!children && (chosen ?? !!initial);
+  const Head = children ? "button" : "div";
+  return (
+    <div className="tool" data-state={state}>
+      <Head
+        className="tool-head"
+        {...(children && {
+          type: "button",
+          "data-nox-focus-ring": "",
+          "aria-expanded": open,
+          onClick: () => setChosen(!open),
+        })}
+      >
+        {state === "running" ? (
+          <ActivityDots className="working-dots" />
+        ) : (
+          <Glyph
+            name={
+              state === "failed"
+                ? "alert"
+                : state === "stopped"
+                  ? "stop"
+                  : "check"
+            }
+            size={14}
+          />
+        )}
+        <span>{title}</span>
+        {children && <Glyph name="chevron" size={12} />}
+      </Head>
+      {open && <div className="tool-detail">{children}</div>}
+    </div>
+  );
+}
+
+/** Selects the layer a step was about, if it still is on the canvas. */
+function StepLink({
+  places,
+  index,
+  children,
+}: {
+  places: Places | undefined;
+  index: number;
+  children: React.ReactNode;
+}) {
+  const node = places?.nodes[index];
+  const file = useStudio((s) => s.model.file);
+  // One that goes away under the pointer says no goodbye.
+  const pointed = useRef(false);
+  useEffect(() => () => void (pointed.current && hover("")), []);
+  if (!node || places!.path !== file) return children;
+  const point = (on: boolean) => {
+    pointed.current = on;
+    const id = on ? current(node, places!.revision) : "";
+    hover(layerById(getState(), id) ? id : "");
+  };
+  return (
+    <button
+      type="button"
+      className="step-link"
+      data-nox-focus-ring=""
+      title="Select it on the canvas"
+      onPointerEnter={() => point(true)}
+      onPointerLeave={() => point(false)}
+      onFocus={() => point(true)}
+      onBlur={() => point(false)}
+      onClick={() => {
+        const id = current(node, places!.revision);
+        if (!layerById(getState(), id))
+          return notify("This element is not there any more.");
+        selectAll([id]);
+        reveal(id);
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Edit({ part, open }: { part: ToolPart; open: boolean }) {
+  const { places } = part;
+  const { state, title, steps = [], detail } = part;
+  const several = steps.length > 1;
+  if (part.name === "studio_request_scope")
+    return <Row state={state} title={detail ? `${title} ${detail}.` : title} />;
+  return (
+    <Row
+      state={state}
+      open={open}
+      title={
+        several ? (
+          title
+        ) : (
+          <StepLink places={detail ? undefined : places} index={0}>
+            <Inline text={steps[0] ?? title} />
+          </StepLink>
+        )
+      }
+    >
+      {several || detail ? (
+        <>
+          {detail && <p className="tool-problem">{detail}</p>}
+          {several && (
+            <ul>
+              {steps.map((step, index) => (
+                <li key={index}>
+                  <StepLink places={places} index={index}>
+                    <Inline text={step} />
+                  </StepLink>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : undefined}
+    </Row>
+  );
+}
+
+function Lookups({ parts, chat }: { parts: ToolPart[]; chat: string }) {
+  const running = parts.find((p) => p.state === "running");
+  const ended =
+    (["failed", "stopped"] as const).find((state) =>
+      parts.some((p) => p.state === state),
+    ) ?? "done";
+  const line = (p: ToolPart) =>
+    p.detail ? `${p.title}. ${p.detail}` : p.title;
+  const pictures = parts.flatMap((p) =>
+    p.image ? [{ url: pictureUrl(chat, p.image), label: p.title }] : [],
+  );
+  const shots = pictures.length > 0 && (
+    <div className="pictures">
+      {pictures.map((picture) => (
+        <Picture key={picture.url} {...picture} />
+      ))}
+    </div>
+  );
+  if (parts.length === 1)
+    return (
+      <>
+        <Row state={parts[0].state} title={line(parts[0])} />
+        {shots}
+      </>
+    );
+  return (
+    <>
+      <Row
+        state={running ? "running" : ended}
+        title={running?.title ?? `Looked around in ${parts.length} steps`}
+      >
+        <ul>
+          {parts.map((part) => (
+            <li key={part.call} data-state={part.state}>
+              {line(part)}
+            </li>
+          ))}
+        </ul>
+      </Row>
+      {shots}
+    </>
+  );
+}
+
+/** The requests somebody else's agent got from this page. */
+export function ExternalThread() {
+  const actor = useAssistant((s) => s.external);
+  const server = useServer();
+  const tasks = server ? aiTasks(server).reverse() : [];
+  const own = tasks.filter((t) => t.actor === actor);
+  const session = server?.sessions[actor];
+  const label = session?.label ?? own.at(-1)?.by.label ?? "The agent";
+  return (
+    <Thread label={`Requests to ${label}`}>
+      {!own.length && (
+        <div className="empty">
+          <h3>Hand a request to {label}</h3>
+          <p>
+            It gets the file with the permissions below, and you review what it
+            did here.
+          </p>
+        </div>
+      )}
+      {own.map((task) => (
+        <article key={task.id} className="turn">
+          <Request text={task.summary} />
+          {taskPhase(task) === "working" && !task.changes.length && (
+            <p className="card-line" role="status">
+              <ActivityDots className="working-dots" />
+              {label} has the file
+            </p>
+          )}
+          <TaskCard task={task} note />
+        </article>
+      ))}
+      {!session && (
+        <p className="card-line">{label} is not connected any more.</p>
+      )}
+      <OtherTasks known={own.map((t) => t.id)} />
+    </Thread>
+  );
+}
