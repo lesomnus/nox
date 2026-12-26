@@ -8,6 +8,11 @@ import { slashes } from "./components";
 
 /** The settings of the formatter for most files, and those for the files with others. */
 export type Formats = { default: Format; files?: Record<string, Format> };
+export type FoundFormats = {
+  format: Formats;
+  /** What the person at the screen should know about settings that Studio cannot follow. */
+  notices: string[];
+};
 
 /** The files that hold such settings. */
 export const isFormatFile = (file: string) =>
@@ -35,11 +40,20 @@ const usual: Format = {
   semi: true,
   singleQuote: false,
   jsxSingleQuote: false,
+  arrowParens: "always",
+  quoteProps: "as-needed",
 };
+/** What a setting can be, where it is one of several words. */
+const words = {
+  trailingComma: ["all", "es5", "none"],
+  arrowParens: ["always", "avoid"],
+  objectWrap: ["preserve", "collapse"],
+  quoteProps: ["as-needed", "consistent", "preserve"],
+} as const;
 /** What Studio follows, without values that Prettier would refuse. */
 function known(config: Record<string, unknown>): Format {
   const format: Format = {};
-  const { printWidth, tabWidth, trailingComma } = config;
+  const { printWidth, tabWidth } = config;
   // `off` in an .editorconfig stands for no limit.
   if (printWidth === Infinity) format.printWidth = 1000;
   if (Number.isInteger(printWidth) && (printWidth as number) >= 20)
@@ -48,8 +62,9 @@ function known(config: Record<string, unknown>): Format {
     format.tabWidth = Math.min(tabWidth as number, 16);
   for (const name of flags)
     if (typeof config[name] === "boolean") format[name] = config[name];
-  if (["all", "es5", "none"].includes(trailingComma as string))
-    format.trailingComma = trailingComma as Format["trailingComma"];
+  for (const [name, all] of Object.entries(words))
+    if (all.some((word) => word === config[name]))
+      Object.assign(format, { [name]: config[name] });
   return format;
 }
 
@@ -75,7 +90,8 @@ async function prettierOf(root: string): Promise<Prettier | undefined> {
 export async function readFormats(
   root: string,
   files: readonly string[],
-): Promise<Formats> {
+): Promise<FoundFormats> {
+  const notices = new Set<string>();
   const prettier = await prettierOf(root);
   await prettier?.clearConfigCache();
   const configs = new Map<string, Promise<EditorConfig | undefined>>();
@@ -83,14 +99,30 @@ export async function readFormats(
     if (!prettier) {
       const own = await plainSettings(file);
       const settings = known(await editorSettings(file, configs));
-      return own ? { ...usual, ...settings, ...known(own) } : settings;
+      if (!own) return settings;
+      const name = slashes(relative(root, own.path));
+      if (!own.settings) {
+        notices.add(
+          `Studio cannot read the Prettier settings in ${name}, because Prettier is not installed in this project. New code follows the file it is written to. Install \`prettier\` to have your settings.`,
+        );
+        return settings;
+      }
+      if (own.settings.overrides)
+        notices.add(
+          `Studio ignores the \`overrides\` in ${name}, because Prettier is not installed in this project. The other settings count for all files. Install \`prettier\` to have all of them.`,
+        );
+      return { ...usual, ...settings, ...known(own.settings) };
     }
     try {
       const config = await prettier.resolveConfig(file, { editorconfig: true });
       // Without any settings, nobody may be using Prettier.
       return config ? { ...usual, ...known(config) } : {};
-    } catch {
-      // Settings that Prettier refuses.
+    } catch (e) {
+      // Only what is wrong, without the code around it.
+      const [problem] = (e as Error).message.split("\n");
+      notices.add(
+        `Prettier refuses the settings of this project, so new code follows the file it is written to: ${problem}`,
+      );
       return {};
     }
   };
@@ -102,8 +134,11 @@ export async function readFormats(
       : [[slashes(relative(root, files[i + 1])), format]],
   );
   return {
-    default: first,
-    ...(special.length && { files: Object.fromEntries(special) }),
+    format: {
+      default: first,
+      ...(special.length && { files: Object.fromEntries(special) }),
+    },
+    notices: [...notices],
   };
 }
 
@@ -127,16 +162,45 @@ export async function formatted(root: string, file: string, source: string) {
   }
 }
 
-/** The settings of Prettier in JSON, where it is not installed. Overrides need Prettier itself. */
-async function plainSettings(file: string) {
+/** Where Prettier looks for settings, in this order. */
+const places = [
+  "package.json",
+  ".prettierrc",
+  ".prettierrc.json",
+  ...["yaml", "yml", "json5"].map((type) => `.prettierrc.${type}`),
+  ...["js", "ts", "mjs", "mts", "cjs", "cts"].flatMap((type) => [
+    `.prettierrc.${type}`,
+    `prettier.config.${type}`,
+  ]),
+  ".prettierrc.toml",
+];
+/**
+ * The settings of Prettier where it is not installed, or only the file with them if they are not
+ * plain JSON.
+ */
+async function plainSettings(
+  file: string,
+): Promise<{ path: string; settings?: Record<string, unknown> } | undefined> {
   for (let directory = dirname(file); ; directory = dirname(directory)) {
-    for (const name of [".prettierrc.json", ".prettierrc"])
+    for (const name of places) {
+      const path = join(directory, name);
+      const text = await readFile(path, "utf8").catch(() => undefined);
+      if (text === undefined) continue;
+      let settings: unknown;
       try {
-        const text = await readFile(join(directory, name), "utf8");
-        return JSON.parse(text) as Record<string, unknown>;
+        settings = JSON.parse(text);
+        if (name === "package.json")
+          settings = (settings as { prettier?: unknown } | null)?.prettier;
       } catch {
-        // There is none, or it is not JSON.
+        // YAML or code, or a file that is broken.
+        if (name === "package.json") continue;
       }
+      if (name === "package.json" && settings === undefined) continue;
+      // The name of a package with settings is no object.
+      return settings && typeof settings === "object"
+        ? { path, settings: settings as Record<string, unknown> }
+        : { path };
+    }
     if (dirname(directory) === directory || existsSync(join(directory, ".git")))
       return;
   }

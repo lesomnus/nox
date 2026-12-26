@@ -30,11 +30,12 @@ const usePrettier = () => {
     "junction",
   );
 };
-const read = (...names: string[]) =>
+const readAll = (...names: string[]) =>
   readFormats(
     root,
     names.map((name) => join(root, name)),
   );
+const read = async (...names: string[]) => (await readAll(...names)).format;
 
 describe("the settings of the formatter", () => {
   it("come from Prettier, with its defaults and overrides for some files", async () => {
@@ -56,6 +57,8 @@ describe("the settings of the formatter", () => {
       semi: false,
       singleQuote: true,
       jsxSingleQuote: false,
+      arrowParens: "always",
+      quoteProps: "as-needed",
       printWidth: 100,
     };
     expect(await read("src/a.tsx", "src/b.tsx", "src/old/c.tsx")).toEqual({
@@ -113,7 +116,53 @@ max_line_length = off
       semi: true,
       singleQuote: true,
       jsxSingleQuote: false,
+      arrowParens: "always",
+      quoteProps: "as-needed",
     });
+  });
+
+  it("come from package.json without Prettier as well", async () => {
+    write("package.json", '{ "prettier": { "arrowParens": "avoid" } }');
+    write(".prettierrc.yaml", "semi: false");
+    const { format, notices } = await readAll("src/a.tsx");
+    expect(format.default).toMatchObject({ arrowParens: "avoid", semi: true });
+    expect(notices).toEqual([]);
+  });
+
+  it("say what needs Prettier where it is not installed", async () => {
+    write(
+      ".prettierrc.json",
+      '{ "semi": false, "overrides": [{ "files": "*.tsx", "options": {} }] }',
+    );
+    const some = await readAll("src/a.tsx", "src/b.tsx");
+    expect(some.format.default.semi).toBe(false);
+    expect(some.notices).toEqual([
+      "Studio ignores the `overrides` in .prettierrc.json, because Prettier is not installed in this project. The other settings count for all files. Install `prettier` to have all of them.",
+    ]);
+    // The file next to the screen is the one that counts.
+    write("src/prettier.config.mjs", "export default { semi: false }");
+    const none = await readAll("src/a.tsx");
+    expect(none.format).toEqual({ default: {} });
+    expect(none.notices).toEqual([
+      "Studio cannot read the Prettier settings in src/prettier.config.mjs, because Prettier is not installed in this project. New code follows the file it is written to. Install `prettier` to have your settings.",
+    ]);
+    write("lib/.prettierrc", "semi: false\n");
+    expect((await readAll("lib/a.tsx")).notices[0]).toContain(
+      "lib/.prettierrc,",
+    );
+    usePrettier();
+    const all = await readAll("src/a.tsx");
+    expect(all.notices).toEqual([]);
+    expect(all.format.default.semi).toBe(false);
+  });
+
+  it("say why Prettier refuses them", async () => {
+    usePrettier();
+    write(".prettierrc.json", "{ nothing that anybody can read");
+    const [notice, ...others] = (await readAll("src/a.tsx")).notices;
+    expect(notice).toMatch(/^Prettier refuses the settings of this project/);
+    expect(notice).not.toContain("\n");
+    expect(others).toEqual([]);
   });
 
   it("reads the patterns of .editorconfig", () => {

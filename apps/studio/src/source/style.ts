@@ -14,6 +14,9 @@ export type Format = {
   bracketSpacing?: boolean;
   bracketSameLine?: boolean;
   singleAttributePerLine?: boolean;
+  arrowParens?: "always" | "avoid";
+  objectWrap?: "preserve" | "collapse";
+  quoteProps?: "as-needed" | "consistent" | "preserve";
 };
 
 /** How new code is written. What the project does not say follows the code around it. */
@@ -33,8 +36,12 @@ export class Style {
   readonly semi?: boolean;
   readonly sameLine: boolean;
   readonly single: boolean;
+  /** Whether an object stays on lines of its own after its brace is on one. */
+  readonly keepsBreaks: boolean;
   private readonly quote?: string;
   private readonly jsxQuote?: string;
+  private readonly parens: Format["arrowParens"];
+  private readonly names: Format["quoteProps"];
 
   constructor(format: Format = {}) {
     const { useTabs, tabWidth, singleQuote, jsxSingleQuote } = format;
@@ -49,6 +56,9 @@ export class Style {
     this.semi = format.semi;
     this.sameLine = !!format.bracketSameLine;
     this.single = !!format.singleAttributePerLine;
+    this.keepsBreaks = format.objectWrap !== "collapse";
+    this.parens = format.arrowParens;
+    this.names = format.quoteProps;
     if (singleQuote !== undefined) this.quote = singleQuote ? "'" : '"';
     if (jsxSingleQuote !== undefined)
       this.jsxQuote = jsxSingleQuote ? "'" : '"';
@@ -73,7 +83,9 @@ export class Style {
     const changes: Change[] = [];
     const isNew = (start: number, end: number) =>
       written.some((r) => r.start <= start && end <= r.end);
-    const { quote, jsxQuote, pad } = this;
+    const { quote, jsxQuote, pad, parens } = this;
+    /** The names of members that get their quotes from the setting for them. */
+    const named = new Set<ts.Node>();
     const squeeze = (start: number, end: number) => {
       if (/^[ \t]+$/.test(ast.text.slice(start, end)))
         changes.push({ start, end, text: "" });
@@ -82,7 +94,25 @@ export class Style {
       // Most of a file is older.
       if (!written.some((r) => node.pos < r.end && r.start < node.end)) return;
       const start = node.getStart(ast);
-      if (ts.isStringLiteral(node) && isNew(start, node.end)) {
+      if (ts.isObjectLiteralExpression(node))
+        for (const { name, text } of this.renamed(ast, node, isNew, written)) {
+          named.add(name);
+          const range = { start: name.getStart(ast), end: name.end };
+          changes.push({ ...range, text });
+        }
+      if (
+        parens &&
+        ts.isArrowFunction(node) &&
+        isNew(start, node.equalsGreaterThanToken.end)
+      ) {
+        const change = parenthesized(ast, node, parens);
+        if (change) changes.push(change);
+      }
+      if (
+        ts.isStringLiteral(node) &&
+        !named.has(node) &&
+        isNew(start, node.end)
+      ) {
         const old = node.getText(ast);
         const text = ts.isJsxAttribute(node.parent)
           ? jsxQuote && requoteAttribute(old, jsxQuote)
@@ -103,6 +133,76 @@ export class Style {
     visit(ast);
     return changes;
   }
+
+  /** The names in an object that an edit wrote in, as far as they get or lose quotes. */
+  private renamed(
+    ast: ts.SourceFile,
+    node: ts.ObjectLiteralExpression,
+    isNew: (start: number, end: number) => boolean,
+    written: readonly Range[],
+  ): { name: ts.Node; text: string }[] {
+    if (!this.names || this.names === "preserve") return [];
+    const start = node.getStart(ast);
+    if (!written.some((r) => start < r.end && r.start < node.end)) return [];
+    const members = node.properties.flatMap((member) => {
+      const { name } = member;
+      if (!name || ts.isShorthandPropertyAssignment(member)) return [];
+      if (!ts.isIdentifier(name) && !ts.isStringLiteral(name)) return [];
+      const text = name.getText(ast);
+      const plain = ts.isStringLiteral(name) ? text.slice(1, -1) : text;
+      const isQuoted = ts.isStringLiteral(name);
+      return [
+        {
+          ...{ name, text, plain, isQuoted },
+          needs: isQuoted && !isPlainName.test(plain),
+          fresh: isNew(name.getStart(ast), name.end),
+        },
+      ];
+    });
+    const bare = (all: typeof members) =>
+      all.flatMap(({ name, plain, isQuoted, needs }) =>
+        isQuoted && !needs ? [{ name, text: plain }] : [],
+      );
+    if (this.names === "as-needed") return bare(members.filter((m) => m.fresh));
+    const old = members.filter((m) => !m.fresh);
+    const isMixed = old.some((m) => m.isQuoted) && old.some((m) => !m.isQuoted);
+    // Nobody formats this file.
+    if (isMixed) return [];
+    if (!members.some((m) => m.needs)) return bare(members);
+    return members.flatMap(({ name, text, isQuoted }) =>
+      isQuoted ? [] : [{ name, text: this.quoted(text) }],
+    );
+  }
+}
+
+const isPlainName = /^[A-Za-z_$][\w$]*$/;
+/** Puts parentheses around the only parameter of a function, or takes them away. */
+function parenthesized(
+  ast: ts.SourceFile,
+  node: ts.ArrowFunction,
+  wanted: "always" | "avoid",
+): Change | undefined {
+  const [only, ...others] = node.parameters;
+  if (!only || others.length || node.typeParameters || node.type) return;
+  const { name } = only;
+  if (!ts.isIdentifier(name) || only.getText(ast) !== name.text) return;
+  const start = only.getStart(ast);
+  const arrow = node.equalsGreaterThanToken.getStart(ast);
+  const [, open] =
+    /^(?:async[ \t]+)?(\(?)[ \t]*$/.exec(
+      ast.text.slice(node.getStart(ast), start),
+    ) ?? [];
+  const [, close] =
+    /^[ \t]*,?[ \t]*(\)?)[ \t]*$/.exec(ast.text.slice(only.end, arrow)) ?? [];
+  // A comment keeps its place.
+  if (open === undefined || close === undefined || !open !== !close) return;
+  if (!open === (wanted === "avoid")) return;
+  const before = open ? ast.text.slice(0, start).lastIndexOf("(") : start;
+  return {
+    start: before,
+    end: arrow,
+    text: open ? `${name.text} ` : `(${name.text}) `,
+  };
 }
 
 const count = (text: string, quote: string) => text.split(quote).length - 1;

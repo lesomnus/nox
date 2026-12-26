@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use serde::Deserialize;
 
 use crate::edit::{BLANKS, Change, step, unit_of};
-use crate::parse::{Parsed, Range};
+use crate::parse::{Arrow, MemberName, Parsed, Range};
 use crate::print::quote_for;
 use crate::text::is_wide;
 
@@ -24,6 +24,34 @@ pub struct Format {
     bracket_spacing: Option<bool>,
     bracket_same_line: bool,
     single_attribute_per_line: bool,
+    arrow_parens: Option<Parens>,
+    object_wrap: Option<Wrap>,
+    quote_props: Option<Names>,
+}
+
+/// Whether the only parameter of a function has parentheses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Parens {
+    Always,
+    Avoid,
+}
+
+/// Whether an object stays on lines of its own after its brace is on one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Wrap {
+    Preserve,
+    Collapse,
+}
+
+/// Which members of an object have quotes around their names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum Names {
+    AsNeeded,
+    Consistent,
+    Preserve,
 }
 
 /// The settings of a project, which can have others for some of its files.
@@ -62,6 +90,10 @@ pub struct Style {
     pub semi: Option<bool>,
     pub same_line: bool,
     pub single: bool,
+    /// Whether an object stays on lines of its own after its brace is on one.
+    pub keeps_breaks: bool,
+    parens: Option<Parens>,
+    names: Option<Names>,
     quote: Option<char>,
     jsx_quote: Option<char>,
 }
@@ -96,6 +128,9 @@ impl Style {
             semi: format.semi,
             same_line: format.bracket_same_line,
             single: format.single_attribute_per_line,
+            keeps_breaks: format.object_wrap != Some(Wrap::Collapse),
+            parens: format.arrow_parens,
+            names: format.quote_props,
             quote: format.single_quote.map(quote),
             jsx_quote: format.jsx_single_quote.map(quote),
         }
@@ -144,8 +179,13 @@ impl Style {
         let is_new = |range: Range| {
             (written.iter()).any(|new| new.start <= range.start && range.end <= new.end)
         };
-        let mut changes = Vec::new();
+        let mut changes = self.renamed(source, parsed, written);
+        let names: Vec<usize> = changes.iter().map(|c: &Change| c.range.start).collect();
         for (range, is_jsx) in &parsed.strings {
+            // The names of members get their quotes from the setting for them.
+            if names.contains(&range.start) {
+                continue;
+            }
             let quote = if *is_jsx { self.jsx_quote } else { self.quote };
             let Some(quote) = quote.filter(|_| is_new(*range)) else {
                 continue;
@@ -179,9 +219,120 @@ impl Style {
                 }
             }
         }
+        if let Some(parens) = self.parens {
+            let new = |arrow: &&Arrow| {
+                is_new(Range {
+                    start: arrow.start,
+                    end: arrow.end,
+                })
+            };
+            let arrows = parsed.arrows.iter().filter(new);
+            changes.extend(arrows.filter_map(|arrow| parenthesized(source, arrow, parens)));
+        }
         changes.sort_by_key(|change| change.range.start);
         changes
     }
+
+    /// The names in the objects that an edit wrote in, as far as they get or lose quotes.
+    fn renamed(&self, source: &str, parsed: &Parsed, written: &[Range]) -> Vec<Change> {
+        let Some(setting) = self.names.filter(|names| *names != Names::Preserve) else {
+            return Vec::new();
+        };
+        let is_new = |range: Range| {
+            (written.iter()).any(|new| new.start <= range.start && range.end <= new.end)
+        };
+        let plain = |name: &MemberName| {
+            let text = name.range.of(source);
+            text.get(1..text.len() - 1).unwrap_or_default()
+        };
+        let needs = |name: &MemberName| name.quoted && !is_plain_name(plain(name));
+        let bare = |name: &MemberName| {
+            (name.quoted && !needs(name)).then(|| Change {
+                range: name.range,
+                text: plain(name).into(),
+            })
+        };
+        let mut changes = Vec::new();
+        for (object, names) in &parsed.objects {
+            let is_touched =
+                (written.iter()).any(|new| object.start < new.end && new.start < object.end);
+            if !is_touched {
+                continue;
+            }
+            if setting == Names::AsNeeded {
+                let new = names.iter().filter(|name| is_new(name.range));
+                changes.extend(new.filter_map(bare));
+                continue;
+            }
+            let mut old = names.iter().filter(|name| !is_new(name.range));
+            // Nobody formats this file.
+            if let Some(first) = old.next()
+                && old.any(|name| name.quoted != first.quoted)
+            {
+                continue;
+            }
+            if !names.iter().any(needs) {
+                changes.extend(names.iter().filter_map(bare));
+                continue;
+            }
+            let quote = self.quote.unwrap_or('"');
+            changes.extend(names.iter().filter(|name| !name.quoted).map(|name| Change {
+                range: name.range,
+                text: format!("{quote}{}{quote}", name.range.of(source)),
+            }));
+        }
+        changes
+    }
+}
+
+fn is_plain_name(name: &str) -> bool {
+    let is_word = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '$');
+    !name.is_empty() && !name.starts_with(|c: char| c.is_ascii_digit()) && name.chars().all(is_word)
+}
+
+/// Puts parentheses around the only parameter of a function, or takes them away.
+fn parenthesized(source: &str, arrow: &Arrow, wanted: Parens) -> Option<Change> {
+    let Arrow {
+        start,
+        parameter,
+        end,
+    } = *arrow;
+    let text = |start, end| Range { start, end }.of(source);
+    let before = text(start, parameter.start);
+    let head = match before.strip_prefix("async") {
+        Some(rest) if rest.starts_with(BLANKS) => rest.trim_start_matches(BLANKS),
+        _ => before,
+    };
+    let head = head.trim_end_matches(BLANKS);
+    let sign = end - "=>".len();
+    let tail = text(parameter.end, sign).trim_matches(BLANKS);
+    let tail = tail
+        .strip_prefix(',')
+        .unwrap_or(tail)
+        .trim_start_matches(BLANKS);
+    // A comment keeps its place.
+    let open = match (head, tail) {
+        ("(", ")") => true,
+        ("", "") => false,
+        _ => return None,
+    };
+    if open == (wanted == Parens::Always) {
+        return None;
+    }
+    let name = parameter.of(source);
+    let start = if open {
+        start + before.rfind('(')?
+    } else {
+        parameter.start
+    };
+    Some(Change {
+        range: Range { start, end: sign },
+        text: if open {
+            format!("{name} ")
+        } else {
+            format!("({name}) ")
+        },
+    })
 }
 
 fn requote(literal: &str, usual: char) -> String {
