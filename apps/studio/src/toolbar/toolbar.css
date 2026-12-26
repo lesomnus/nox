@@ -339,7 +339,7 @@
 }
 @media (max-width: 940px) {
   .studio-top .insert span,
-  .studio-mode .segment span,
+  .studio-mode .segment span:not(:has(svg)),
   .aside-toggle span span {
     display: none;
   }
