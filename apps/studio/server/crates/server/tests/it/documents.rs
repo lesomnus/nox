@@ -139,12 +139,9 @@ impl Disk for RacingDisk {
 #[tokio::test]
 async fn an_external_save_during_a_write_wins() {
     // The request looks at the file before it checks the lease, before it writes, and right before
-    // it replaces the file. The first look already ends the lease.
-    for (before_read, code) in [
-        (1, "lease_stale"),
-        (2, "revision_conflict"),
-        (3, "revision_conflict"),
-    ] {
+    // it replaces the file. The watcher can look in between, and then it is the one that finds the
+    // save. The answer is the same.
+    for before_read in 1..=3 {
         let dir = workspace(&[("card.tsx", "one")]);
         let disk = RacingDisk {
             before_read,
@@ -154,7 +151,8 @@ async fn an_external_save_during_a_write_wins() {
         let a = server.client("human").await;
         let document = a.open("card.tsx").await;
         let params = a.save_params(&document, "two").await;
-        assert_eq!(a.err("document.save", params).await, code, "{before_read}");
+        let code = a.err("document.save", params).await;
+        assert_eq!(code, "revision_conflict", "{before_read}");
         assert_eq!(server.text("card.tsx"), "from the IDE");
         assert_eq!(leftovers(server.dir.path()), 0);
     }

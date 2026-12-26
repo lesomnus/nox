@@ -691,7 +691,14 @@ impl Core {
             document: params.document.clone(),
             token: params.token,
         };
-        self.leases.check(&actor.id, &grant)?;
+        if let Err(failure) = self.leases.check(&actor.id, &grant) {
+            if failure.code == Code::LeaseStale {
+                // A save outside renews the token. Whoever noticed it first, this request or the
+                // one that watches the files, the reason is that the content changed.
+                self.expect(&params.document, &params.base_revision)?;
+            }
+            return Err(failure);
+        }
         self.expect_idle(&params.document)?;
         let written = self.write(
             vec![Change {

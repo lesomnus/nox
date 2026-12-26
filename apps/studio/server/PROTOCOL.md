@@ -201,7 +201,7 @@ The `components` of a model are those that the file declares: `name`, `line`, `s
 
 One session at a time may change a file. All components of a file share its lease. Other sessions keep reading, receiving events and previewing.
 
-A lease has `document`, `token`, `owner`, `delegatedFrom` and `expiresInMs`. The **token** is a number from one increasing counter. Every change of hands issues a new one, and every write is checked against the owner and the current token. A delayed request therefore fails even if the same session has regained the lease in the meantime: `lease_required` if nobody holds it, `lease_held` if another session does, and `lease_stale` if the token is old. Tokens are not secret, since using one also takes the owner's session key.
+A lease has `document`, `token`, `owner`, `delegatedFrom` and `expiresInMs`. The **token** is a number from one increasing counter. Every change of hands issues a new one, and every write is checked against the owner and the current token. A delayed request therefore fails even if the same session has regained the lease in the meantime: `lease_required` if nobody holds it, `lease_held` if another session does, and `lease_stale` if the token is old. A `document.save` whose token is old because the file changed fails with `revision_conflict`, as the save would with the new token. Tokens are not secret, since using one also takes the owner's session key.
 
 - **Acquire** takes all named documents or none. Acquiring a lease that the session already holds renews it and returns the current token.
 - **Renew** in time. The default duration is 60 seconds; `ttlMs` may be 1000 to 300000. Renewing every third of the duration works well. A renewal causes no event.

@@ -419,10 +419,12 @@ async fn an_external_save_fences_the_owner_without_freeing_the_file() {
     let old = x.acquire(&a.id).await;
     let mut events = x.subscribe().await;
     write(&server.path("a.tsx"), "external");
-    assert_eq!(
-        x.err("document.save", save(&a, old, "stale")).await,
-        "lease_stale"
-    );
+    // The watcher noticed it before the request came. The token is old because of that save.
+    server.studio.refresh();
+    let reply = x.call("document.save", save(&a, old, "stale")).await;
+    assert_eq!(reply["error"]["code"], "revision_conflict");
+    let now = x.read(&a.id).await.revision;
+    assert_eq!(reply["error"]["details"]["revision"], now);
     let changed = events.wait("lease.changed").await;
     assert_eq!(changed["reason"], "external_change");
     let new = changed["lease"]["token"].as_u64().unwrap();
