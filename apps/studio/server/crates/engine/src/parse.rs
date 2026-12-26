@@ -339,6 +339,8 @@ pub enum Literal {
     Object(Vec<Member>),
     Template,
     Handler(Handler),
+    /// A name that can be missing, and what is there instead.
+    Fallback(Range, Range),
     /// Something else that never breaks, such as a name.
     Short,
     Other,
@@ -976,6 +978,13 @@ fn literal(expression: &Expression) -> Literal {
             Some(text) => Literal::Text(text.into()),
             None => Literal::Other,
         },
+        Expression::LogicalExpression(it)
+            if it.operator == LogicalOperator::Coalesce
+                && is_path(&it.left)
+                && is_short(&it.right) =>
+        {
+            Literal::Fallback(it.left.span().into(), it.right.span().into())
+        }
         _ if is_short(expression) => Literal::Short,
         _ => Literal::Other,
     }
@@ -993,7 +1002,7 @@ fn handler(function: &ArrowFunctionExpression) -> Option<Handler> {
     let is_plain = !call.optional && call.type_arguments.is_none() && is_path(&call.callee);
     let args: Option<Vec<_>> = (call.arguments.iter())
         .map(|arg| {
-            let arg = arg.as_expression().filter(|arg| is_short(arg))?;
+            let arg = (arg.as_expression()).filter(|arg| is_short(arg) || is_sum(arg))?;
             let body = match arg {
                 Expression::ArrowFunctionExpression(it) => Some(Range::from(it.body.span()).start),
                 _ => None,
@@ -1038,6 +1047,19 @@ fn is_short(expression: &Expression) -> bool {
         }),
         _ => is_path(expression),
     }
+}
+
+/// A function that calculates something with one sign, which has to stay on a line.
+fn is_sum(expression: &Expression) -> bool {
+    let Expression::ArrowFunctionExpression(it) = expression else {
+        return false;
+    };
+    let (left, right) = match it.body.as_expression() {
+        Some(Expression::BinaryExpression(it)) => (&it.left, &it.right),
+        Some(Expression::LogicalExpression(it)) => (&it.left, &it.right),
+        _ => return false,
+    };
+    is_short(left) && is_short(right)
 }
 
 fn contained(container: &JSXExpressionContainer) -> (Range, Literal) {

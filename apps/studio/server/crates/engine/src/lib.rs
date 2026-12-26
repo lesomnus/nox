@@ -23,6 +23,7 @@ mod nesting;
 mod parse;
 mod print;
 mod project;
+mod prop_name;
 mod root;
 mod scope;
 mod sheet;
@@ -30,6 +31,8 @@ mod snippet;
 mod style;
 mod text;
 mod tidy;
+mod types;
+mod values;
 
 use std::borrow::Cow;
 use std::sync::LazyLock;

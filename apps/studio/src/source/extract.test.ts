@@ -136,6 +136,13 @@ describe("a component made of elements of a screen", () => {
     "chosen",
     "first",
     "fields",
+    "missing",
+    "narrow",
+    "setter",
+    "function",
+    "derived",
+    "asserted",
+    "compared",
   ];
   for (const [index, format] of settings.entries())
     it.each(good)(
@@ -155,10 +162,6 @@ describe("a component made of elements of a screen", () => {
         ).source;
         expect(own).toBe(await pretty(own, format));
         expect(problems({ "screen.tsx": own }, index)).toEqual([]);
-        if (id === "list") {
-          expect(() => extractFile(text, command, options)).toThrow(/Item is/);
-          return;
-        }
         const part = extractFile(text, command, options);
         const rest = applyBatch(
           text,
@@ -175,14 +178,7 @@ describe("a component made of elements of a screen", () => {
     );
 
   it.each([
-    ["missing", /type of tone/],
-    ["narrow", /type of user/],
-    ["setter", /^setText belongs/],
-    ["function", /type of save/],
-    ["derived", /type of total/],
-    ["asserted", /type of align/],
-    ["mutable", /type of changing/],
-    ["compared", /type of text/],
+    ["mutable", /changes changing/],
     ["hook", /^useId belongs/],
   ])("%s says why it stays", (id, reason) => {
     const command = { ...find(source, id), name: "NewPart" };

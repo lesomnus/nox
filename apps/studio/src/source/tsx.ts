@@ -47,21 +47,25 @@ import {
   MARK,
   checkProp,
   dependsOnOthers,
-  functionAround,
+  ownerAround,
   reactType,
+  type Added,
   type Prop,
 } from "./expose";
-import { checkName, componentAround } from "./extract";
+import { checkName, componentAround, exportTypes } from "./extract";
 import {
   carryImport,
   createImport,
   extendImport,
   importedNames,
+  importTypes,
   removeImport,
   removeName,
   usedNames,
 } from "./imports";
 import {
+  startsLine,
+  beforeOnLine,
   afterOnLine,
   applyChanges,
   closingOf,
@@ -117,6 +121,7 @@ import {
   type Slot,
 } from "./structure";
 import { Style, type Format } from "./style";
+import { word } from "./types";
 import { attributeOf, excerpt } from "./text";
 import { tidier, type Tidy } from "./tidy";
 import { illFormed, valid } from "./value";
@@ -780,7 +785,7 @@ export function inspect(
   /** The layer around an element, if it is a child of one. */
   const aroundOf = (info: Info) => info.slot && byElement.get(info.slot.parent);
   /** The elements in a range, which move with it. */
-  const startsIn = ({ start, end }: Range) =>
+  const startsIn = ({ start, end }: Range = { start: 0, end: 0 }) =>
     tidy().starts.filter((at) => start <= at && at < end);
   /** The children that are not blank text. */
   const visible = (node: Pair) =>
@@ -799,6 +804,23 @@ export function inspect(
         "Only elements next to each other can become one.",
       );
     return between;
+  }
+  /** What is between two siblings and both of them, with the code that decides about them. */
+  function stretchOf(node: Element, last: Element): Range {
+    if (last === node) return { start: node.getStart(ast), end: node.end };
+    const [one, two] = [node, last].map((n) => slots.get(n));
+    if (!one || !two || one.parent !== two.parent)
+      throw new EditError(
+        "not_siblings",
+        "Select elements that are next to each other.",
+      );
+    if (one.list || two.list)
+      throw new EditError(
+        "not_siblings",
+        "One of these elements is there for every item of a list. Select only that one, or the element around them.",
+      );
+    const [first, final] = one.start <= two.start ? [one, two] : [two, one];
+    return { start: first.start, end: final.end };
   }
   /** The `key` of an element with the space in front of it. */
   function keyOf(node: Element): Change | undefined {
@@ -1403,20 +1425,29 @@ export function inspect(
       const last = find(to).node;
       const info = open(id, scope);
       const { node } = info;
-      const run = runOf(node, last);
+      const range = stretchOf(node, last);
       checkName(ast, name, module);
       allow([{ name: "" }], (node) => problemAt(info, node));
-      const range = { start: run[0].getStart(ast), end: run.at(-1)!.end };
-      const several = run.length > 1;
+      const several = last !== node;
       // The instance is the one React looks for a key on now.
       const key = several ? undefined : keyOf(node);
-      const locals = new Locals(ast);
-      const { props } = locals.needs(
+      const locals = new Locals(ast, style.quoted);
+      const { props, moved, types } = locals.needs(
         range,
         key,
         exported || module !== undefined,
       );
-      const instance = `<${name}${key?.text ?? ""}${props.map(([p]) => ` ${p}={${p}}`).join("")} />`;
+      /** The code of a prop on the lines of the instance. */
+      const given = ({ name, value }: (typeof props)[number]) => {
+        const own = moved.find((m) => m.name === name)?.range;
+        if (!own) return ` ${name}={${value}}`;
+        const to = indentOf(source, range.start);
+        const changes = reindent(source, own, to, verbatim);
+        const text = applyChanges(source, changes).source;
+        const end = own.end + text.length - source.length;
+        return ` ${name}={${text.slice(own.start, end)}}`;
+      };
+      const instance = `<${name}${key?.text ?? ""}${props.map(given).join("")} />`;
       const { parent } = node;
       const touched = [
         ...tidy().around(range.start),
@@ -1425,7 +1456,11 @@ export function inspect(
       ];
       const cut: Change = { ...range, text: instance };
       if (module !== undefined) {
-        const changes = [cut, createImport(ast, module, [name], style)];
+        const changes = [
+          cut,
+          createImport(ast, module, [name], style),
+          ...exportTypes(ast, types, style),
+        ];
         const start = shift(changes.slice(1), range.start);
         return {
           ...applyChanges(source, changes),
@@ -1447,10 +1482,13 @@ export function inspect(
         style,
       );
       const inner = applyChanges(source, [
-        ...reindent(source, range, indent, verbatim).filter(
-          (c) => !key || c.end <= key.start || key.end <= c.start,
+        ...reindent(source, range, indent, verbatim).filter((c) =>
+          [...(key ? [key] : []), ...moved.map((m) => m.range)].every(
+            (own) => c.end <= own.start || own.end <= c.start,
+          ),
         ),
         ...(key ? [{ ...key, text: "" }] : []),
+        ...moved.map(({ range, name }) => ({ ...range, text: name })),
       ]);
       const end = range.end + inner.source.length - source.length;
       const text = inner.source.slice(range.start, end);
@@ -1486,11 +1524,6 @@ export function inspect(
     ): Edited {
       if (name === "children") return exposeChildren(id, as, scope);
       checkProp(as);
-      if (as === "children")
-        throw new EditError(
-          "invalid_name",
-          "This name is for what is inside of the component.",
-        );
       const info = property(id, name, scope);
       const { node, tag, field, attr, layer, specs } = info;
       // It belongs to the layer in Studio, and means nothing to the app.
@@ -1500,9 +1533,9 @@ export function inspect(
       const where = isText ? soleText(node) : attr;
       if (value === undefined || !where || (isText && name !== "content"))
         throw refuse("invalid_path");
-      const fn = functionAround(node);
-      if (node.pos < fn.body!.pos) throw refuse("locked_property");
-      let type = "string";
+      const owner = ownerAround(node);
+      if (node.pos < owner.fn.body!.pos) throw refuse("locked_property");
+      let type = word("string");
       if (!isText && !(layer.html && isPlainText(name))) {
         if (
           layer.local ||
@@ -1516,20 +1549,27 @@ export function inspect(
         const of = layer.html
           ? style.quoted(layer.name)
           : `typeof ${tag.tagName.getText(ast)}`;
-        type = `${reactType(ast, "ComponentProps")}<${of}>[${style.quoted(name)}]`;
+        const props = reactType(ast, "ComponentProps");
+        type = {
+          ...{ is: "index", key: style.quoted(name) },
+          of: { is: "generic", name: props, of: [word(of)] },
+        };
       }
       const prop: Prop = {
         ...{ name: as, type, tall: false },
         value: () => printLiteral(value),
       };
-      const text = isText ? `{${as}}` : `${name}={${as}}`;
       const range = isText
         ? (where as Range)
         : { start: attr!.getStart(ast), end: attr!.end };
-      const changes = [...addProp(ast, fn, prop, style), { ...range, text }];
+      const added = addProp(ast, owner, prop, style);
+      const given = added.value
+        ? `${added.value} ?? ${printLiteral(value)}`
+        : as;
+      const text = isText ? `{${given}}` : `${name}={${given}}`;
       return {
-        ...applyChanges(source, changes),
-        touched: [node.getStart(ast)],
+        ...applyChanges(source, withProp(added, { ...range, text })),
+        touched: [node.getStart(ast), ...startsIn(added.deeper)],
       };
     },
     unwrap(id: string, scope?: LayerScope): Edited {
@@ -1738,6 +1778,28 @@ export function inspect(
       };
     },
   };
+  /** The changes for a new prop with the one that uses it, and the code that they move. */
+  function withProp({ changes, deeper }: Added, ...own: Change[]): Change[] {
+    const all = [...changes, ...own];
+    if (!deeper) return all;
+    const { start, end } = deeper;
+    const line = start - beforeOnLine(source, start).length;
+    const indent = indentOf(source, line);
+    const moved = reindent(
+      source,
+      deeper,
+      indent + style.deeper(indent, source),
+      verbatim,
+    );
+    return [
+      ...all,
+      ...moved.filter(
+        (c) =>
+          c.start < end &&
+          own.every((o) => c.end <= o.start || o.end <= c.start),
+      ),
+    ];
+  }
   /** Tags that can stand in for each other have the same attributes, so all of them stay. */
   function exposeChildren(id: string, as: string, scope?: LayerScope): Edited {
     if (as !== "children")
@@ -1755,25 +1817,28 @@ export function inspect(
       layer.drawing
     )
       throw notContainer();
-    const fn = functionAround(node);
-    if (node.pos < fn.body!.pos) throw notContainer();
-    const type = reactType(ast, "ReactNode");
+    const owner = ownerAround(node);
+    if (node.pos < owner.fn.body!.pos) throw notContainer();
+    const type = word(reactType(ast, "ReactNode"));
     const only = layer.fields.find((f) => f.name === "content")?.value;
     const place = {
       start: tag.end,
       end: closingOf(node as Pair).getStart(ast),
     };
     if (typeof only === "string") {
+      const value = printLiteral(only);
       const prop: Prop = {
         ...{ name: as, type, tall: false },
-        value: () => printLiteral(only),
+        value: () => value,
       };
+      const added = addProp(ast, owner, prop, style);
+      const given = added.value ? `${added.value} ?? ${value}` : as;
       return {
-        ...applyChanges(source, [
-          ...addProp(ast, fn, prop, style),
-          { ...soleText(node)!, text: `{${as}}` },
-        ]),
-        touched: [node.getStart(ast)],
+        ...applyChanges(
+          source,
+          withProp(added, { ...soleText(node)!, text: `{${given}}` }),
+        ),
+        touched: [node.getStart(ast), ...startsIn(added.deeper)],
       };
     }
     const inside = source.slice(place.start, place.end);
@@ -1781,13 +1846,7 @@ export function inspect(
       start: place.start + /^[ \t\r\n]*/.exec(inside)![0].length,
       end: place.end - /[ \t\r\n]*$/.exec(inside)![0].length,
     };
-    const { props } = new Locals(ast).needs(range, undefined, false);
-    const [tied] = props;
-    if (tied)
-      throw new EditError(
-        "needs_scope",
-        `${tied[0]} belongs to the component. Choose something that does not use it.`,
-      );
+    const locals = new Locals(ast, style.quoted);
     const [first] = content;
     const one =
       content.length === 1 &&
@@ -1800,6 +1859,60 @@ export function inspect(
       (!one && (content.some(isElement) || braces.length > 1));
     const flat = MARK + source.slice(range.start, range.end);
     const newline = newlineOf(source);
+    const { fn, call } = owner;
+    const [param] = fn.parameters;
+    // A default in front of the body cannot use what is in there.
+    if (
+      call ||
+      owner.type ||
+      (param && ts.isIdentifier(param.name)) ||
+      !locals.isFree(range)
+    ) {
+      const hook = locals.hookIn(range);
+      if (hook)
+        throw new EditError(
+          "needs_scope",
+          `${hook} has to run every time, also when a use has other content. Move it to the top of the component first.`,
+        );
+      const added = addProp(ast, owner, { name: as, type, tall: false }, style);
+      const indent = indentOf(source, range.start);
+      const outer = startsLine(source, range.start)
+        ? indent
+        : indent + style.deeper(indent, source);
+      const unit = style.deeper(indent, source);
+      const inner = outer + unit;
+      const deep = one ? inner : inner + unit;
+      const open = `{${added.value ?? as} ?? `;
+      const [before, after] = one
+        ? [`(${newline}${inner}`, `${newline}${outer})}`]
+        : tall
+          ? [
+              `(${newline}${inner}<>${newline}${deep}`,
+              `${newline}${inner}</>${newline}${outer})}`,
+            ]
+          : ["<>", "</>}"];
+      const edited = applyChanges(
+        source,
+        withProp(
+          added,
+          { start: range.start, end: range.start, text: open + before },
+          ...(tall || one ? reindent(source, range, deep, verbatim) : []),
+          { start: range.end, end: range.end, text: after },
+        ),
+      );
+      const start = edited.locate(range.start)!;
+      return {
+        ...edited,
+        touched: [
+          node.getStart(ast),
+          ...startsIn(range),
+          ...startsIn(added.deeper),
+        ],
+        ...(!one && {
+          added: [start - before.length + before.indexOf("<>")],
+        }),
+      };
+    }
     let deep = "";
     const prop: Prop = {
       ...{ name: as, type, tall },
@@ -1814,7 +1927,7 @@ export function inspect(
         return `(${newline}${inner}${text}${newline}${indent})`;
       },
     };
-    const added = addProp(ast, fn, prop, style);
+    const { changes: added } = addProp(ast, owner, prop, style);
     const inner = applyChanges(source, reindent(source, range, deep, verbatim));
     const text = inner.source.slice(
       range.start,
@@ -1930,10 +2043,13 @@ export function inspect(
     /** What the component of an extraction needs of the imports. */
     carried(id: string, to = id) {
       const { node } = find(id);
-      const run = runOf(node, find(to).node);
-      const range = { start: run[0].getStart(ast), end: run.at(-1)!.end };
-      const key = run.length > 1 ? undefined : keyOf(node);
-      const { imports } = new Locals(ast).needs(range, key, true);
+      const range = stretchOf(node, find(to).node);
+      const key = to === id ? keyOf(node) : undefined;
+      const { imports, types } = new Locals(ast, style.quoted).needs(
+        range,
+        key,
+        true,
+      );
       const newline = newlineOf(source);
       const idle = this.idle();
       // The classic transform of JSX needs a name that nothing else seems to use.
@@ -1950,6 +2066,8 @@ export function inspect(
           ts.isImportDeclaration(s) && carryImport(ast, s, needs, style);
         return line ? [line + newline] : [];
       });
+      if (types.size)
+        lines.push(importTypes(ast, file, [...types], style) + newline);
       return `${directives.join("")}${lines.join("")}${lines.length ? newline : ""}`;
     },
     /** The source without the import of a component, which nothing may use. */

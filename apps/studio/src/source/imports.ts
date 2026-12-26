@@ -118,6 +118,24 @@ export function createImport(
   };
 }
 
+/** The import of types that a file next to this one has. */
+export function importTypes(
+  ast: ts.SourceFile,
+  file: string,
+  names: readonly string[],
+  style: Style,
+) {
+  const last = ast.statements.filter(ts.isImportDeclaration).at(-1);
+  const own = last?.moduleSpecifier.getText(ast) ?? style.quoted("");
+  const module = `./${file.slice(file.lastIndexOf("/") + 1).replace(/\.tsx$/, "")}`;
+  const line = (list: string) =>
+    `import type ${list} from ${own[0]}${module}${own[0]}${hasSemicolons(ast, style) ? ";" : ""}`;
+  const short = line(joined(names, style));
+  return style.columns(short) > style.width && names.length > 1
+    ? line(spread(ast.text, names, style))
+    : short;
+}
+
 /** Every name that the code outside of the imports uses. */
 export function usedNames(ast: ts.SourceFile) {
   const used = new Set<string>();

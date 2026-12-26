@@ -164,6 +164,8 @@ export const isLabel = (node: ts.Identifier) => {
   const { parent } = node;
   if (ts.isExportSpecifier(parent) || ts.isJsxNamespacedName(parent))
     return true;
+  if (isJsxTag(parent) || ts.isJsxClosingElement(parent))
+    return isIntrinsic(node.text);
   if (ts.isImportSpecifier(parent) || ts.isBindingElement(parent))
     return parent.propertyName === node;
   if (ts.isParameter(parent))
