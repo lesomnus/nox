@@ -478,8 +478,7 @@ export function Layers() {
       if (e.shiftKey) selectParent();
       else enterSelection();
       following.current = true;
-    } else if (e.key === "Escape") select("");
-    else if (e.key === "F2") startRename(layer.id);
+    } else if (e.key === "F2") startRename(layer.id);
     else if (e.key === "Delete" || e.key === "Backspace") {
       const ids = isSelected(layer.id) ? selection : [layer.id];
       const next = neighborOf(ids);

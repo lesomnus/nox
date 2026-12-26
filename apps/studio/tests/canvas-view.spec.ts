@@ -228,6 +228,36 @@ test.describe("a small window", () => {
     await page.setViewportSize({ width: 1024, height: 720 });
     await expect.poll(hidden).toBeLessThan(0);
   });
+  test("can be zoomed before the page hears of its new size", async ({
+    studio,
+    page,
+  }) => {
+    const middle = async (part: string) => {
+      const box = (await page.locator(part).boundingBox())!;
+      return box.x + box.width / 2;
+    };
+    const off = async () =>
+      Math.abs((await middle(".art")) - (await middle(".viewport")));
+    // The key is handled first, as happens now and then on a fast machine.
+    await page.addInitScript(() =>
+      window.addEventListener("resize", (e) => {
+        if (innerWidth !== 1440 || !e.isTrusted) return;
+        e.stopImmediatePropagation();
+        const key = { key: "0", code: "Digit0", ctrlKey: true, bubbles: true };
+        document.body.dispatchEvent(new KeyboardEvent("keydown", key));
+        setTimeout(() => window.dispatchEvent(new Event("resize")), 100);
+      }),
+    );
+    await page.reload();
+    await expect(studio.layers().first()).toBeVisible({ timeout: 20000 });
+    await studio.loaded();
+    await expect.poll(off).toBeLessThan(2);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(studio.button("Zoom 100%")).toBeVisible();
+    await expect.poll(off).toBeLessThan(2);
+    await page.waitForTimeout(300);
+    expect(await off()).toBeLessThan(2);
+  });
 });
 
 test.describe("Space and a drag", () => {

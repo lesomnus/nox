@@ -79,6 +79,7 @@ function Box({ chat }: { chat: Chat | undefined }) {
   useServer();
   const { since } = useAssistant((s) => s.ask)!;
   const sending = useAssistant((s) => s.sending);
+  const arriving = useAssistant((s) => s.arriving);
   const asked = useAssistant((s) => s.asked);
   const selection = useStudio((s) => s.selection);
   // The layers of a new version have other elements.
@@ -87,11 +88,13 @@ function Box({ chat }: { chat: Chat | undefined }) {
   useGeometry();
   const last: ChatTurn | undefined = turns.at(-1);
   // What another screen waits for is not about anything here.
-  const away = workElsewhere(chat);
   const begins = sending && !!asked && asked.path !== file;
+  // A request about this screen that is just starting has no conversation yet.
+  const other = workElsewhere(chat);
+  const away = sending && !begins ? undefined : other;
   const task =
-    chat && !away ? openTask(getSession().client, chat.getState()) : undefined;
-  const works = !away && !begins && (running || sending);
+    chat && !other ? openTask(getSession().client, chat.getState()) : undefined;
+  const works = !away && !begins && !arriving && (running || sending);
   const here = !last?.selection?.path || last.selection.path === file;
   const answered =
     !!last &&
@@ -131,7 +134,15 @@ function Box({ chat }: { chat: Chat | undefined }) {
       }}
     >
       <Head task={works ? undefined : task} />
-      {away && <Elsewhere {...away} />}
+      {arriving ? (
+        // The draft of this screen comes in a moment, and nobody means to save another one here.
+        <p className="ask-status">
+          <ActivityDots className="working-dots" />
+          <span role="status">Opening the draft of this screen…</span>
+        </p>
+      ) : (
+        away && <Elsewhere {...away} />
+      )}
       {works ? (
         <Working turn={running ? last : undefined} chat={chat} task={task} />
       ) : task ? (
@@ -145,7 +156,11 @@ function Box({ chat }: { chat: Chat | undefined }) {
       )}
       {task && <ChangeInBox />}
       <Waiting />
-      <Field works={works} task={task} waits={begins || !!away?.running} />
+      <Field
+        works={works || arriving}
+        task={task}
+        waits={begins || !!away?.running}
+      />
     </Anchored>
   );
 }

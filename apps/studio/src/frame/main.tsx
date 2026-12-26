@@ -1,6 +1,7 @@
 // The document inside a frame. It runs the screen and nothing of Studio: the edit server, the
 // session and the files are out of its reach. See `protocol.ts`.
 import { loaded } from "../client/light-react";
+import "./endless";
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";

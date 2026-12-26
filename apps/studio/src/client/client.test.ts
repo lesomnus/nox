@@ -556,6 +556,29 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
     });
   });
 
+  it("keeps the lease of a request whose screen opens before the agent has it", async () => {
+    const { client } = await open();
+    const path = `second-${file}`;
+    writeFileSync(join(root, path), SCREEN);
+    const { document } = await client.call("document.open", { path });
+    const { leases } = await client.call("lease.acquire", {
+      documents: [document.id],
+    });
+    await EditSession.open(client, path);
+    const { task } = await client.call("task.begin", {
+      summary: "Make the gap larger",
+      targets: [{ document: document.id }],
+      operations: ["set"],
+      leases: leases.map(({ document, token }) => ({ document, token })),
+    });
+    expect(task.attached).toEqual([document.id]);
+    // So does a screen that somebody comes back to.
+    await EditSession.open(client, path);
+    expect(client.state!.tasks.find((t) => t.id === task.id)?.state).toBe(
+      "editing",
+    );
+  });
+
   it("follows the server through a crash", async () => {
     const edit = await open();
     await edit.set("n0", "gap", 10);

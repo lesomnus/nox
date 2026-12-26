@@ -181,4 +181,51 @@ test.describe("while the agent works", () => {
       .toBe(second.replace("{16}", "{24}"));
     expect(studio.read()).toBe(source);
   });
+  test("a screen gets its own draft, and never another one to save meanwhile", async ({
+    studio,
+    page,
+  }) => {
+    const { box, in: button, away, dock } = parts(page);
+    await studio.selectLayer(0);
+    await page.keyboard.press("Control+k");
+    await ask(page, "Polish this card");
+    await expect(box).toHaveAttribute("data-phase", "working");
+    await open(page, studio, "second.tsx", "Other screen");
+    await studio.selectLayer(0);
+    await ask(page, "Make the gap larger");
+    // The list of conversations comes late, and before the agent knew of its task.
+    await page.evaluate(() => {
+      const { fetch } = window;
+      const held = new Promise<void>((resolve) =>
+        window.addEventListener("answer", () => resolve(), { once: true }),
+      );
+      window.fetch = async (url, init) => {
+        const response = await fetch(url, init);
+        if (init?.method === "POST" || !String(url).endsWith("/agent/chats"))
+          return response;
+        const { chats } = await response.json();
+        await held;
+        return Response.json({
+          chats: chats.map((c: { title: string }) =>
+            c.title === "Make the gap larger" ? { ...c, task: null } : c,
+          ),
+        });
+      };
+    });
+    await away.getByRole("button", { name: "Go to profile" }).click();
+    await expect(studio.screen().getByText("Lin Park")).toBeVisible();
+    await page.keyboard.press("Control+j");
+    await expect(dock).toHaveCount(2, { timeout: 40_000 });
+
+    await open(page, studio, "second.tsx", "Other screen");
+    await expect(box).toContainText("Opening the draft of this screen…");
+    await expect(button("Save")).toHaveCount(0);
+    await page.evaluate(() => window.dispatchEvent(new Event("answer")));
+    await expect(box).toContainText("The gap is 24px now");
+    await button("Save").click();
+    await expect
+      .poll(() => readFileSync(fileOf(studio, "second.tsx"), "utf8"))
+      .toBe(second.replace("{16}", "{24}"));
+    expect(studio.read()).toBe(source);
+  });
 });

@@ -5,6 +5,7 @@ import { join, relative, resolve } from "node:path";
 import type * as TS from "typescript";
 import {
   moduleOf,
+  moduleOfFile,
   noProject,
   type PropField,
   type Variant,
@@ -341,6 +342,13 @@ function describe(
       (isAlias ? checker.getAliasedSymbol(symbol) : symbol) ?? {};
     return declarations?.length === 1 ? declarations[0] : undefined;
   }
+  const nameOf = (node: TS.Declaration) =>
+    ts.getNameOfDeclaration(node)?.getText() ?? "";
+  const moduleAt = (file: string) =>
+    moduleOfFile(slashes(relative(root, file)));
+  /** What `renders` calls a declaration of the app. */
+  const keyOf = (node: TS.Declaration) =>
+    `${moduleAt(node.getSourceFile().fileName)}#${nameOf(node)}`;
   /** The function behind a component, also inside `memo` and `forwardRef`. */
   function bodyOf(node: TS.Node | undefined): TS.Node | undefined {
     if (!node) return;
@@ -797,9 +805,6 @@ function describe(
       same.modules = [...new Set([...same.modules, ...modules])];
       return same;
     }
-    const type = checker.getTypeOfSymbolAtLocation(target, at);
-    const props = propsOf(type);
-    if (!props) return;
     const shown =
       name === "default"
         ? [ownName(target), target.name, local, moduleName(module)].find((n) =>
@@ -807,6 +812,35 @@ function describe(
           )
         : name;
     if (!shown || !/^[A-Z]/.test(shown)) return;
+    const component = entryOf(target, at, shown, {
+      ...{ export: name, module, modules, from: source, setup },
+      hidden: known.length > 0,
+    });
+    if (!component) return;
+    components.push(component);
+    bySymbol.set(target, [...known, component]);
+    return component;
+  }
+  /** What the types say about a component, unless it is none. */
+  function entryOf(
+    target: TS.Symbol,
+    at: TS.Node,
+    shown: string,
+    {
+      export: name,
+      module,
+      modules,
+      from,
+      setup,
+      hidden,
+    }: Pick<AppComponent, "export" | "modules" | "from" | "hidden"> & {
+      module: string;
+      setup?: ComponentSetup;
+    },
+  ): AppComponent | undefined {
+    const type = checker.getTypeOfSymbolAtLocation(target, at);
+    const props = propsOf(type);
+    if (!props) return;
     const fields: Field[] = [];
     const needed: Record<string, string> = {};
     const unknown: string[] = [];
@@ -861,12 +895,13 @@ function describe(
     const isNeeded = children && !(children.flags & ts.SymbolFlags.Optional);
     const id = `${module}#${name}`;
     const rootTag = rootOf(target);
-    const component: AppComponent = {
+    const [declaration] = target.declarations ?? [];
+    return {
       id,
       name: shown,
       export: name,
       modules,
-      from: source,
+      from,
       container: holds === "any",
       text,
       fields,
@@ -899,16 +934,18 @@ function describe(
       }),
       label,
       group: setup?.group ?? "This project",
-      ...((known.length || setup?.insert === false) && { hidden: true }),
+      ...((hidden || setup?.insert === false) && { hidden: true }),
       hiddenProps,
+      ...(declaration &&
+        nameOf(declaration) &&
+        !isInstalled(declaration.getSourceFile().fileName) && {
+          declared: keyOf(declaration),
+        }),
       ...(missing.length && {
         problem: `${shown} needs ${missing.join(", ")}, which Studio cannot make up. Give it in the \`components\` of nox-studio.config.ts.`,
       }),
       presetLabels: (setup?.presets ?? []).map((p) => p.label),
     };
-    components.push(component);
-    bySymbol.set(target, [...known, component]);
-    return component;
   }
 
   for (const path of [extra, ...paths]) {
@@ -950,6 +987,67 @@ function describe(
       }
     }
   }
+  type Named = (TS.FunctionDeclaration | TS.ClassDeclaration) & {
+    name: TS.Identifier;
+  };
+  /** What a file declares outside of other code under the name of a component. */
+  const declaredIn = (file: TS.SourceFile) =>
+    file.statements
+      .flatMap((s): readonly TS.Node[] =>
+        ts.isVariableStatement(s) ? s.declarationList.declarations : [s],
+      )
+      .filter(
+        (d): d is Named | (TS.VariableDeclaration & { name: TS.Identifier }) =>
+          (ts.isFunctionDeclaration(d) ||
+            ts.isClassDeclaration(d) ||
+            ts.isVariableDeclaration(d)) &&
+          !!d.name &&
+          ts.isIdentifier(d.name) &&
+          /^[A-Z]/.test(d.name.text),
+      );
+  const locals = paths.flatMap((path) => {
+    const file = program.getSourceFile(path);
+    const module = moduleAt(path);
+    return (file ? declaredIn(file) : []).flatMap(({ name }) => {
+      const symbol = checker.getSymbolAtLocation(name);
+      return (
+        (symbol &&
+          entryOf(symbol, name, name.text, {
+            export: name.text,
+            ...{ module, modules: [module], from: module, hidden: true },
+          })) ??
+        []
+      );
+    });
+  });
+  const renders: Record<string, string[]> = {};
+  const known = new Set(files);
+  for (const path of files) {
+    const file = program.getSourceFile(path);
+    if (!file || file.isDeclarationFile) continue;
+    for (const declared of declaredIn(file)) {
+      const found = new Set<string>();
+      const follow = (name: TS.Node) => {
+        const target = declarationOf(name);
+        if (!target || !/^[A-Z]/.test(nameOf(target))) return;
+        const { fileName } = target.getSourceFile();
+        if (known.has(fileName)) found.add(keyOf(target));
+      };
+      const visit = (node: TS.Node): void => {
+        if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node))
+          follow(node.tagName);
+        // `memo(Card)` renders what it is given.
+        if (
+          ts.isCallExpression(node) &&
+          /^(React\.)?(memo|forwardRef)$/.test(node.expression.getText())
+        )
+          node.arguments.filter(ts.isIdentifier).forEach(follow);
+        ts.forEachChild(node, visit);
+      };
+      visit(declared);
+      if (found.size) renders[keyOf(declared)] = [...found];
+    }
+  }
   const screenProps: Record<string, ScreenProp[]> = {};
   for (const path of screens) {
     const file = program.getSourceFile(slashes(join(root, path)));
@@ -985,7 +1083,11 @@ function describe(
     if (list.length) screenProps[path] = list;
   }
   return {
-    found: { project: { components, aliases }, screenProps, notices },
+    found: {
+      project: { components, locals, aliases, renders },
+      screenProps,
+      notices,
+    },
     files: [...configs, ...files],
   };
 }

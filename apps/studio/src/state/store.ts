@@ -57,6 +57,7 @@ import { ownStates, renamesFor, twinsOf } from "./wiring";
 import { speakerOf } from "./speaker";
 import { load, save } from "./persist";
 import { textTaken } from "./guard";
+import { tellOpen } from "./circle";
 import { componentNamed, viewOf, type Focus } from "./component";
 import type { Alone } from "../frame/protocol";
 import {
@@ -815,6 +816,10 @@ const selecting = (selection: readonly string[]) => ({
 let plain: Model;
 /** Every layer and component of the file, also those that are locked in another component. */
 export const wholeModel = () => plain;
+tellOpen(() => {
+  const { component, shows } = state;
+  return { model: plain, component, shows };
+});
 /** What can be changed in a version of the file now. */
 const viewed = (model: Model, focus: Focus = state ?? {}) =>
   viewOf(openModel(model), focus);
