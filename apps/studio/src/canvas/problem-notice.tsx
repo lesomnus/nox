@@ -2,14 +2,18 @@ import { Button } from "@lesomnus/nox";
 import { showCode } from "../code/reveal";
 import { Glyph } from "../icons";
 import { nameOf, setState, useStudio } from "../state/store";
+import { dom, useMeasured } from "./dom";
 import { retry } from "./frames";
 import { useProblems } from "../state/issues";
 
-/** Explains why the canvas is behind the file. The screen under it is the last good version. */
+/** Explains why the canvas is behind the file. The screen under it is the last good version, if there was one. */
 export function ProblemNotice() {
   const problems = useProblems();
   const file = useStudio((s) => nameOf(s.model.file));
   const empty = useStudio((s) => !s.model.layers.length);
+  const shows = useMeasured(() =>
+    dom.link?.mirror?.nodes.some((node) => node.id) ? 1 : 0,
+  );
   if (!problems.length) return null;
   const { stage } = problems[0];
   const shown = problems.slice(0, 3);
@@ -24,7 +28,13 @@ export function ProblemNotice() {
               ? `${file} could not be loaded`
               : "This version could not render"}
         </strong>
-        {!empty && <p>The canvas shows the last version that worked.</p>}
+        {!empty && (
+          <p>
+            {shows
+              ? "The canvas shows the last version that worked."
+              : "The screen could not be shown yet, so the canvas is empty."}
+          </p>
+        )}
         <ul>
           {shown.map(({ message, line }, index) => (
             <li key={index}>

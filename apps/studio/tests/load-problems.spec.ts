@@ -29,6 +29,7 @@ test("an import that does not exist is named with its file and line", async ({
     "“./words” has no export “subtitle”. profile.tsx imports it.",
   );
   await expect(notice).toContainText("Line 2");
+  await expect(notice).toContainText("shows the last version that worked");
   await expect(studio.node(1)).toHaveText("Hello");
 
   studio.write(
@@ -75,6 +76,7 @@ test("a screen that opens with a wrong import says so, and recovers", async ({
     timeout: 20_000,
   });
   await expect(notice).toContainText("Line 2");
+  await expect(notice).toContainText("could not be shown yet");
   studio.write(good);
   await expect(studio.node(1)).toHaveText("Hello", { timeout: 20_000 });
   await expect(notice).toHaveCount(0);
