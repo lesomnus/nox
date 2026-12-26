@@ -63,6 +63,23 @@ const tags: CSSProperties = {
   rowGap: 8,
   columnGap: 4,
 };
+const card: CSSProperties = {
+  padding: 16,
+  border: "1px solid",
+  borderRadius: 10,
+};
+const badge: CSSProperties = {
+  width: "fit-content",
+  paddingInline: 8,
+  border: "1px solid",
+  borderRadius: 999,
+};
+const setting: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: 12,
+};
 const Block = ({ w, h = 20 }: { w: number; h?: number }) => (
   <div style={{ width: w, height: h }} />
 );
@@ -273,6 +290,59 @@ export const handwritten: Record<string, () => ReactNode> = {
         <input id="row" />
       </FormField>
       <Button type="button">Button</Button>
+    </div>
+  ),
+
+  card: () => (
+    <div style={card}>
+      <div style={{ ...column, gap: 4 }}>
+        <span style={{ fontWeight: 600, lineHeight: 1.4 }}>Card title</span>
+        <span>Say what this card is about.</span>
+      </div>
+    </div>
+  ),
+  "card with other content": () => (
+    <div style={card}>
+      <span>{long}</span>
+    </div>
+  ),
+  badge: () => (
+    <div style={row}>
+      <div style={badge}>
+        <span style={{ fontSize: "0.85em" }}>New</span>
+      </div>
+      <span>Inbox</span>
+    </div>
+  ),
+  "badge, long": () => (
+    <div style={badge}>
+      <span style={{ fontSize: "0.85em" }}>{long}</span>
+    </div>
+  ),
+  price: () => (
+    <div style={row}>
+      <span style={{ fontSize: "1.5rem", fontWeight: 600 }}>$29</span>
+      <span>a month</span>
+    </div>
+  ),
+  avatar: () => (
+    <div style={row}>
+      <img src={photo} alt="" style={{ width: 40, height: 40 }} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <span>{long}</span>
+      </div>
+    </div>
+  ),
+  "setting row": () => (
+    <div style={setting}>
+      <span>Setting</span>
+      <Switch label="Setting" checked={false} onChange={nothing} />
+    </div>
+  ),
+  "setting row, long": () => (
+    <div style={setting}>
+      <span>{long}</span>
+      <Switch label="Setting" checked={false} onChange={nothing} />
     </div>
   ),
 
