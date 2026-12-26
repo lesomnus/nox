@@ -1,6 +1,6 @@
 import { themeTokens } from "@lesomnus/nox";
 import { instancesIn, ROOTS } from "./instances";
-import type { Box, Look, Measured, Page, Snapshot } from "./protocol";
+import type { Box, Look, Measured, Page, Paint, Snapshot } from "./protocol";
 
 const px = (value: string) => parseFloat(value) || 0;
 export function boxOf(node: Element): Box {
@@ -35,6 +35,29 @@ const ignored = new Set([
   "TEMPLATE",
 ]);
 const none = { top: 0, right: 0, bottom: 0, left: 0 };
+const paintOf = (style: CSSStyleDeclaration): Paint => ({
+  background:
+    style.backgroundImage === "none"
+      ? style.backgroundColor
+      : style.backgroundImage,
+  color: style.color,
+  borderWidth: style.borderTopWidth,
+  borderStyle: style.borderTopStyle,
+  borderColor: style.borderTopColor,
+  radius: [
+    style.borderTopLeftRadius,
+    style.borderTopRightRadius,
+    style.borderBottomRightRadius,
+    style.borderBottomLeftRadius,
+  ],
+  shadow: style.boxShadow,
+  opacity: style.opacity,
+  fontSize: style.fontSize,
+  fontWeight: style.fontWeight,
+  lineHeight: style.lineHeight,
+  letterSpacing: style.letterSpacing,
+  textAlign: style.textAlign,
+});
 function lookOf(style: CSSStyleDeclaration, whole: boolean, text: boolean) {
   const look: Look = {
     display: style.display,
@@ -114,9 +137,11 @@ function readElement(node: Element): Known {
   // The text editor covers the element, including its padding.
   whole ||= texts.length > 0;
   const style = getComputedStyle(node);
+  const look = lookOf(style, whole, texts.length > 0 || !!id);
+  if (id) look.paint = paintOf(style);
   return {
     ...(id && { id }),
-    look: shared(lookOf(style, whole, texts.length > 0 || !!id)),
+    look: shared(look),
     ...(texts.length && { texts }),
     ...(texts.length && node.childNodes.length > 1 && { spots: true }),
     empty: !node.firstChild,
@@ -323,6 +348,16 @@ export function isMeasured({ target, borderBoxSize }: ResizeObserverEntry) {
   );
 }
 
+/** A skeleton that fades in and out without an end is no news, and it would never be over. */
+function isPulse(node: Element, before: Known, now: Known) {
+  const paint = now.look.paint;
+  return (
+    !!paint &&
+    node.getAnimations().length > 0 &&
+    alike({ ...before, look: shared({ ...before.look, paint }) }, now)
+  );
+}
+
 let checked = 0;
 /**
  * Reads elements again whose look may have changed without a sign, such as by a container query,
@@ -335,7 +370,7 @@ export function checkLooks(enough: () => boolean): boolean | undefined {
     const before = read.get(node);
     if (!before || !node.isConnected) continue;
     const now = readElement(node);
-    if (alike(before, now)) continue;
+    if (alike(before, now) || isPulse(node, before, now)) continue;
     read.set(node, now);
     return true;
   }

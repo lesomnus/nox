@@ -1,0 +1,141 @@
+import type { Page } from "@playwright/test";
+import type { TailwindTheme } from "../src/state/tailwind";
+import { expect, test, type Studio } from "./studio";
+
+const source = `import { Box, Stack, Text } from "@lesomnus/nox";
+
+export default function Page() {
+  return (
+    <Stack gap={16} padding={24}>
+      <Box background="surface" radius={8} padding={16}>
+        <Text>Card</Text>
+      </Box>
+      <p style={{ fontSize: 14 }}>Plain</p>
+    </Stack>
+  );
+}
+`;
+test.use({ source });
+
+const shot = async (page: Page, name: string) => {
+  if (process.env.SHOTS)
+    await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+};
+const select = (studio: Studio, name: string) =>
+  studio.layers().filter({ hasText: name }).first().click();
+const fill = async (studio: Studio, name: string, value: string) => {
+  await studio.field(name).fill(value);
+  await studio.field(name).press("Enter");
+};
+
+test("the look of a primitive goes to its properties, and the rest to its style", async ({
+  studio,
+  page,
+}) => {
+  await select(studio, "Box");
+  // A token of the theme, with the color that it has on the screen.
+  await studio.button("Choose background").click();
+  const raised = studio.button("background raised");
+  await expect(raised).toHaveAttribute("title", /^raised, #[0-9a-f]{6}/);
+  await shot(page, "tokens");
+  await raised.click();
+  await page.keyboard.press("Escape");
+  let now = source.replace('"surface"', '"raised"');
+  await studio.saved(now);
+
+  const border = page.getByRole("textbox", { name: "border", exact: true });
+  await border.fill("line");
+  await border.press("Enter");
+  now = now.replace(" radius={8}", ' border="line" radius={8}');
+  await expect.poll(studio.read).toContain('border="line"');
+  await fill(studio, "border width", "2");
+  await expect
+    .poll(studio.read)
+    .toContain('border="2px solid var(--ui-shade-48)"');
+  // Another color keeps the width.
+  await studio.button("Choose border").click();
+  await studio.button("border brand").click();
+  await page.keyboard.press("Escape");
+  await expect
+    .poll(studio.read)
+    .toContain('border="2px solid var(--ui-brand-color)"');
+
+  await page.getByRole("radio", { name: "Each corner" }).click();
+  await fill(studio, "radius top left", "0");
+  await expect.poll(studio.read).toContain('radius="0 8px 8px"');
+
+  // The component has no property for these.
+  await fill(studio, "opacity", "50");
+  await expect.poll(studio.read).toContain("style={{ opacity: 0.5 }}");
+  await studio.choose("box shadow", "Medium");
+  await expect.poll(studio.read).toContain('"0 4px 12px rgb(0 0 0 / 0.25)"');
+  await fill(studio, "box shadow blur", "20");
+  await expect.poll(studio.read).toContain('"0 4px 20px rgb(0 0 0 / 0.25)"');
+  const box = studio.screen().getByText("Card").locator("..");
+  await expect(box).toHaveCSS("opacity", "0.5");
+  await expect(box).toHaveCSS("border-radius", "0px 8px 8px");
+  await shot(page, "primitive");
+});
+
+test("an element shows what it has from elsewhere, and says the rest in its style", async ({
+  studio,
+  page,
+}) => {
+  await select(studio, "Plain");
+  const color = page.getByRole("textbox", { name: "color", exact: true });
+  await expect(color).toHaveValue("");
+  await expect(color).toHaveAttribute("placeholder", /^#[0-9a-f]{6}$/);
+  await expect(studio.field("opacity")).toHaveAttribute("placeholder", "100");
+  await expect(studio.field("lineHeight")).toHaveAttribute(
+    "placeholder",
+    /^[\d.]+$|Normal/,
+  );
+  await shot(page, "inherited");
+  await studio.button("Choose color").click();
+  await studio.button("color muted").click();
+  await page.keyboard.press("Escape");
+  let now = source.replace(
+    "fontSize: 14 ",
+    'fontSize: 14, color: "var(--ui-muted)" ',
+  );
+  await studio.saved(now);
+  await expect(color).toHaveValue("muted");
+  await fill(studio, "border radius", "6");
+  now = now.replace('muted)" }', 'muted)", borderRadius: 6 }');
+  await expect.poll(studio.read).toContain("borderRadius: 6");
+  await studio.button("Undo").click();
+  await studio.button("Undo").click();
+  await studio.saved(source);
+});
+
+test("a class is the place for it if the app has Tailwind", async ({
+  studio,
+  page,
+}) => {
+  const theme: TailwindTheme = {
+    ...{ step: 4, spacing: {}, sizes: {}, text: { sm: 14 }, weights: {} },
+    colors: { "red-500": "#ef4444", white: "#ffffff" },
+    radius: { DEFAULT: 4, md: 6 },
+    shadows: { md: "0 4px 6px rgb(0 0 0 / 0.1)" },
+  };
+  await page.route("**/__nox/app", (route) =>
+    route.fulfill({
+      json: {
+        project: { components: [], aliases: [] },
+        ...{ tailwind: true, utilities: theme, notices: [] },
+      },
+    }),
+  );
+  await page.reload();
+  await studio.loaded();
+  await select(studio, "Box");
+  await studio.choose("box shadow", "md");
+  // The property stays the first choice, and the class is for what has none.
+  await fill(studio, "radius", "4");
+  await expect.poll(studio.read).toContain("radius={4}");
+  await expect.poll(studio.read).toContain('className="shadow-md"');
+  // An element that says things with `style` goes on that way.
+  await select(studio, "Plain");
+  await fill(studio, "border radius", "6");
+  await expect.poll(studio.read).toContain("borderRadius: 6");
+});

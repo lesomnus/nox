@@ -1,10 +1,13 @@
 import {
   components,
+  infoOf,
   type Layer,
   type Path,
   type Property,
 } from "../../../../tooling/catalog";
-import { splitName } from "../state/parts";
+import { isPrimitive } from "../state/html";
+import { lastName, splitName } from "../state/parts";
+import { partOfShorthand } from "../state/shorthand";
 
 export const sections = [
   "Content",
@@ -47,6 +50,9 @@ const htmlSections = new Map([
   ),
   ...list("Appearance", "className style boxShadow opacity"),
 ]);
+/** What a primitive of Nox says with `className` and `style`, next to its own properties. */
+const isLook = (layer: Layer, name: string) =>
+  isPrimitive(layer) && /^(className$|style($|\/))/.test(name);
 /** The styles that stay hidden until they are set. */
 const quiet =
   "flexDirection flexWrap alignItems justifyContent gridTemplateColumns gap position top right bottom left zIndex minWidth maxWidth minHeight maxHeight flexGrow flexShrink overflow paddingTop paddingRight paddingBottom paddingLeft marginTop marginRight marginBottom marginLeft border borderRadius boxShadow opacity lineHeight letterSpacing title".split(
@@ -61,6 +67,11 @@ export function sectionOf(
   if (kind === "slot" || filled) return "Slots";
   if (isNox(layer) && layer.name === "Text" && text.split(" ").includes(name))
     return "Typography";
+  if (isLook(layer, name)) {
+    const own = lastName(name);
+    if (htmlSections.has(own)) return htmlSections.get(own)!;
+    name = own;
+  }
   if (layer.html && htmlSections.has(name)) return htmlSections.get(name)!;
   if (known.has(name)) return known.get(name)!;
   if (/width|height|size$|overflow|grow|shrink/i.test(name)) return "Size";
@@ -88,6 +99,7 @@ export const isRare = (layer: Layer, field: Property) =>
   !field.locked &&
   !field.filled &&
   ((layer.html && quiet.includes(field.name)) ||
+    isLook(layer, field.name) ||
     (sectionOf(layer, field) === "Behavior"
       ? field.name !== "disabled"
       : rare.has(field.name) &&
@@ -97,6 +109,8 @@ export const isRare = (layer: Layer, field: Property) =>
 const shared: Record<string, string> = {
   content: "Text",
   "aria-label": "Accessible label",
+  className: "Classes",
+  boxShadow: "Shadow",
 };
 const ofHtml: Record<string, string> = {
   src: "URL",
@@ -112,6 +126,13 @@ const ofNox: Record<string, string> = {
 /** Names that mean something else in every component. */
 const ofComponent: Record<string, Record<string, string>> = {
   Icon: { name: "Icon" },
+};
+const upper = (text: string) => text[0].toUpperCase() + text.slice(1);
+/** What a primitive calls a style that it has a property for. */
+const twins: Record<string, string> = {
+  ...{ borderRadius: "radius", backgroundColor: "background" },
+  ...{ fontSize: "size", fontWeight: "weight", textAlign: "align" },
+  ...{ alignItems: "align", justifyContent: "justify" },
 };
 const inWords = (name: string) =>
   name[0].toUpperCase() +
@@ -137,7 +158,18 @@ const isTrack = (name: string, path: Path) =>
 export function labelOf(given: string, layer: Layer) {
   const { name, path } = splitName(given);
   const last = path.at(-1);
+  const part = partOfShorthand(given);
+  if (part)
+    return inWords(
+      `${lastName(part.base).replace(/^borderR/, "r")}${upper(part.part)}`,
+    );
   if (last === undefined) return ownLabel(layer, name);
+  if (isLook(layer, given)) {
+    const label = ownLabel(layer, String(last));
+    return Object.hasOwn(infoOf(layer.name)!.props, twins[last] ?? last)
+      ? `${label} in style`
+      : label;
+  }
   if (typeof last === "number")
     return `${isTrack(name, path) ? "Track" : "Item"} ${last + 1}`;
   // Images and drawings also have an attribute with this name.
@@ -147,7 +179,10 @@ export function labelOf(given: string, layer: Layer) {
   return name === "below" ? ownLabel(layer, last) : inWords(last);
 }
 /** What a screen reader calls a field. It tells the parts of a layer apart. */
-export function spokenName(given: string) {
+export function spokenName(given: string): string {
+  const part = partOfShorthand(given);
+  if (part)
+    return `${spokenName(part.base)}${upper(part.part).replace(/[A-Z]/g, (c) => " " + c.toLowerCase())}`;
   const { name, path } = splitName(given);
   if (!path.length) return name;
   const words = path.map((step, i) =>

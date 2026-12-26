@@ -56,7 +56,12 @@ import { FunctionField, ListField, ObjectField } from "./structure";
 
 export type FieldProps = { layer: Layer; field: Property };
 
-type Shown = FieldProps & { prefix?: string; measured?: number | "mixed" };
+type Shown = FieldProps & {
+  prefix?: string;
+  measured?: number | "mixed";
+  /** What the element looks like where the property is not set, for the placeholder. */
+  inherited?: string;
+};
 /**
  * Whether a field has to be drawn again. A drag gives its layer a new object for each position,
  * and the other properties keep theirs.
@@ -65,6 +70,7 @@ const sameField = (a: Shown, b: Shown) =>
   a.field === b.field &&
   a.measured === b.measured &&
   a.prefix === b.prefix &&
+  a.inherited === b.inherited &&
   a.layer.id === b.layer.id &&
   a.layer.name === b.layer.name &&
   // What a new rule begins with depends on the other properties.
@@ -241,13 +247,16 @@ export function useDraft(layer: Layer, name: string) {
     draft,
     /** Whether the text is being typed, and not just shown until it is saved. */
     typing,
-    /** Show one of many values, such as while scrubbing. `save` or `cancel` ends it. */
-    scrub(shown: string, value: Value) {
+    /**
+     * Show one of many values, such as while scrubbing. `save` or `cancel` ends it. `part` names
+     * what changes, if that is not all of the property.
+     */
+    scrub(shown: string, value: Value, part = name) {
       setTyping(false);
       edits.current++;
       setDraft(shown);
       drag.current ??= dragProps(layer.id);
-      drag.current.update({ [name]: value });
+      drag.current.update({ [part]: value });
     },
     start(next: string) {
       if (draft === undefined || saving.current)
@@ -338,7 +347,7 @@ export function TextField({ layer, field }: FieldProps) {
   );
 }
 
-export function ChoiceField({ layer, field }: FieldProps) {
+export function ChoiceField({ layer, field, inherited }: Shown) {
   if (field.kind !== "choice") return null;
   const value = field.value ?? field.default;
   const mixed = isMixed(field);
@@ -352,7 +361,7 @@ export function ChoiceField({ layer, field }: FieldProps) {
       <ValueMenu
         label={spokenName(field.name)}
         value={own}
-        display={mixed ? "Mixed" : own ? undefined : "Auto"}
+        display={mixed ? "Mixed" : own ? undefined : inherited || "Auto"}
         muted={field.value === undefined}
         searchable={icons}
         options={options.map((value) => ({
@@ -469,6 +478,7 @@ export const NumberField = memo(function NumberField({
   field,
   prefix,
   measured: size,
+  inherited,
 }: Shown) {
   const measured = size === "mixed" ? undefined : size;
   const { name, value, tokens } = field;
@@ -481,7 +491,17 @@ export const NumberField = memo(function NumberField({
   const max = limits?.max ?? Infinity;
   const integer = least !== undefined;
   const ratio = field.unit === "ratio";
-  const small = ratio && !integer && name !== "wheelSmoothing" ? 0.1 : 1;
+  // People say 50%, and the file says 0.5.
+  const percent = isOpacity(name);
+  const small = percent
+    ? 0.01
+    : ratio && !integer && name !== "wheelSmoothing"
+      ? 0.1
+      : 1;
+  const inPercent = (text: string) =>
+    percent && text !== "" && Number.isFinite(Number(text))
+      ? String(Number((Number(text) * 100).toFixed(2)))
+      : text;
   const names = tokensOf(tokens);
   const token = isToken(value, tokens);
   const sized = !!field.keywords?.includes("fill");
@@ -504,11 +524,16 @@ export const NumberField = memo(function NumberField({
       ? ""
       : token && pixels !== undefined
         ? String(pixels)
-        : String(value);
+        : inPercent(String(value));
   const shown = draft ?? current;
   const parse = (text: string): Value | undefined => {
-    const typed = text.trim();
-    const result = calculate(typed);
+    const typed = percent ? text.trim().replace(/\s*%$/, "") : text.trim();
+    const amount = percent ? (calculate(typed) ?? Number(typed || NaN)) : NaN;
+    const result = percent
+      ? Number.isFinite(amount)
+        ? amount / 100
+        : undefined
+      : calculate(typed);
     if (result !== undefined) {
       const tidied = integer
         ? Math.round(result)
@@ -527,6 +552,7 @@ export const NumberField = memo(function NumberField({
   const objection = (text: string) => {
     const typed = text.trim();
     const number = calculate(typed) ?? Number(typed);
+    if (percent) return "Opacity goes from 0 to 100.";
     const limit = outside(field, number);
     if (limit) return limit;
     if (Number.isFinite(number))
@@ -583,7 +609,9 @@ export const NumberField = memo(function NumberField({
       return;
     }
     change(
-      String(tidy(round(origin() + direction * small * (large ? 10 : 1)))),
+      inPercent(
+        String(tidy(round(origin() + direction * small * (large ? 10 : 1)))),
+      ),
     );
   }
   function scrub(e: React.PointerEvent) {
@@ -596,7 +624,7 @@ export const NumberField = memo(function NumberField({
         const by = dx * small * (event.shiftKey ? 10 : 1);
         const number = tidy(round(from + (integer ? dx / 8 : by)));
         next = token ? nearestToken(number, tokens!) : number;
-        drag(String(token ? toPixels(next, tokens) : next), next);
+        drag(inPercent(String(token ? toPixels(next, tokens) : next)), next);
       },
       end: (moved) => {
         if (moved) void save(next);
@@ -613,13 +641,16 @@ export const NumberField = memo(function NumberField({
         ? String(Math.round(measured ?? 0))
         : fallback !== undefined
           ? String(fallback)
-          : measured !== undefined
-            ? String(Math.round(measured))
-            : (field.kind === "space" && name !== "basis") || name === "radius"
-              ? "0"
-              : /^(min|max)[WH]/.test(name)
-                ? "None"
-                : "Auto";
+          : inherited
+            ? inherited
+            : measured !== undefined
+              ? String(Math.round(measured))
+              : (field.kind === "space" && name !== "basis") ||
+                  name === "radius"
+                ? "0"
+                : /^(min|max)[WH]/.test(name)
+                  ? "None"
+                  : "Auto";
   const plain = draft === undefined && !token;
   const control = (
     <div className="number" data-token={token && draft === undefined}>
@@ -697,9 +728,11 @@ export const NumberField = memo(function NumberField({
       ) : (
         !sized && (
           <span className="number-unit">
-            {field.unit === "px" && typeof parse(shown || "0") === "number"
-              ? "px"
-              : ""}
+            {percent
+              ? "%"
+              : field.unit === "px" && typeof parse(shown || "0") === "number"
+                ? "px"
+                : ""}
           </span>
         )
       )}
@@ -755,6 +788,7 @@ export const NumberField = memo(function NumberField({
     </>
   );
 }, sameField);
+const isOpacity = (name: string) => /(^|\/)opacity$/.test(name);
 const describeToken = (name: string, kind: Property["tokens"]) => {
   const px = toPixels(name, kind);
   return px > 999 ? "" : px;

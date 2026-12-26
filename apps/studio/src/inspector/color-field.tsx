@@ -10,6 +10,7 @@ import {
   tokensOf,
 } from "../canvas/preview";
 import { valid } from "../source/value";
+import { borderOf } from "../state/shorthand";
 import { setProps, type Value } from "../state/store";
 import {
   leaveField,
@@ -19,8 +20,9 @@ import {
   useReason,
   type FieldProps,
 } from "./fields";
+import { paletteColor } from "../state/tailwind";
 import { isMixed } from "./merge";
-import { labelOf } from "./sections";
+import { labelOf, spokenName } from "./sections";
 
 /** Channels of a color as the browser draws it with the current theme. */
 function channels(value: Value | undefined) {
@@ -66,10 +68,22 @@ const inScreen = (value: string) => {
   return dom.link?.mirror?.snapshot.tokens[css] || css;
 };
 
+const isBorder = (name: string) => /(^|\/)border$/.test(name);
+/** `#1e90ff` for a computed color, and nothing for one that cannot be seen. */
+export function readableColor(css: string) {
+  if (/gradient|url\(/.test(css)) return "Image";
+  const color = channels(css);
+  return color?.a ? hex(color) : "";
+}
+
 /** A theme color, or any CSS color. Theme colors follow light and dark. */
-export function ColorField({ layer, field }: FieldProps) {
+export function ColorField({
+  layer,
+  field,
+  inherited,
+}: FieldProps & { inherited?: string }) {
   const { name, value } = field;
-  // An element of HTML does not know the colors of the theme.
+  const called = spokenName(name);
   const themed = "tokens" in field && !!field.tokens;
   const isThemed = (text: Value | undefined) =>
     themed && isToken(text, "color");
@@ -77,12 +91,12 @@ export function ColorField({ layer, field }: FieldProps) {
   const { draft, typing, start, scrub, cancel, save } = useDraft(layer, name);
   const { explain, reason } = useReason();
   const id = useId();
-  const property = name === "border" ? "border" : "background";
+  const property = isBorder(name) ? "border" : "background";
+  /** A new color of a border leaves its width and its style alone. */
+  const target =
+    property === "border" && borderOf(value) ? `${name}:color` : name;
   /** A color that a class has a name for. */
-  const paletteOf = (text: string) =>
-    field.palette && Object.hasOwn(field.palette, text)
-      ? field.palette[text]
-      : undefined;
+  const paletteOf = (text: string) => paletteColor(field.palette, text);
   // A lone color is a border of its own, which the component draws.
   const written = (text: string) =>
     themed && property === "border" && /\s/.test(text) ? spelled(text) : text;
@@ -105,6 +119,14 @@ export function ColorField({ layer, field }: FieldProps) {
         : themed
           ? inScreen(shown)
           : shown;
+  /** What the element has where the file says nothing. */
+  const usual = value === undefined && !isMixed(field) ? inherited : undefined;
+  const chosen =
+    property === "border" && value !== undefined
+      ? borderOf(value)?.color
+      : value === undefined
+        ? undefined
+        : String(value);
   const picked = useRef<string>(undefined);
   const commit = () => {
     if (picked.current === undefined) return;
@@ -139,21 +161,25 @@ export function ColorField({ layer, field }: FieldProps) {
             type="button"
             className="swatch"
             data-nox-focus-ring=""
-            aria-label={`Choose ${name}`}
+            aria-label={`Choose ${called}`}
             aria-expanded={open}
-            data-empty={!sample}
+            data-empty={!sample && !(usual && draft === undefined)}
+            data-inherited={(!sample && !!usual) || undefined}
             onClick={() => setOpen(!open)}
           >
-            <i style={{ background: sample }} />
+            <i style={{ background: sample ?? usual }} />
           </button>
           <input
             id={id}
-            aria-label={name}
+            aria-label={called}
             list={field.palette && `${id}-names`}
             type="text"
             maxLength={256}
             placeholder={
-              isMixed(field) ? "Mixed" : name === "color" ? "Inherit" : "None"
+              isMixed(field)
+                ? "Mixed"
+                : (usual && readableColor(usual)) ||
+                  (/color$/i.test(name) ? "Inherit" : "None")
             }
             data-idle={!typing}
             aria-invalid={
@@ -192,23 +218,56 @@ export function ColorField({ layer, field }: FieldProps) {
       {open && (
         <div className="color-panel">
           {themed && (
-            <div role="group" aria-label={`${name} theme colors`}>
+            <div
+              role="group"
+              className="tokens"
+              aria-label={`${called} theme colors`}
+            >
               {tokensOf("color").map((token) => (
                 <button
                   key={token}
                   type="button"
-                  className="swatch"
+                  className="token"
                   data-nox-focus-ring=""
-                  aria-label={`${name} ${token}`}
-                  aria-pressed={value === token}
-                  title={token}
+                  aria-label={`${called} ${token}`}
+                  aria-pressed={chosen === token}
+                  title={`${token}, ${readableColor(inScreen(token)) || "transparent"} in this theme`}
                   onPointerEnter={() =>
-                    previewProps(layer.id, { [name]: token })
+                    previewProps(layer.id, { [target]: token })
                   }
                   onPointerLeave={clearPreview}
-                  onClick={() => void setProps(layer.id, { [name]: token })}
+                  onClick={() => void setProps(layer.id, { [target]: token })}
                 >
-                  <i style={{ background: inScreen(token) }} />
+                  <span className="swatch">
+                    <i style={{ background: inScreen(token) }} />
+                  </span>
+                  {token}
+                </button>
+              ))}
+            </div>
+          )}
+          {field.palette && (
+            <div
+              role="group"
+              className="palette-colors"
+              aria-label={`${called} colors of the app`}
+            >
+              {Object.entries(field.palette).map(([color, css]) => (
+                <button
+                  key={color}
+                  type="button"
+                  className="swatch"
+                  data-nox-focus-ring=""
+                  aria-label={`${called} ${color}`}
+                  aria-pressed={value === color}
+                  title={color}
+                  onPointerEnter={() =>
+                    previewProps(layer.id, { [name]: color })
+                  }
+                  onPointerLeave={clearPreview}
+                  onClick={() => void setProps(layer.id, { [name]: color })}
+                >
+                  <i style={{ background: css }} />
                 </button>
               ))}
             </div>
@@ -220,13 +279,18 @@ export function ColorField({ layer, field }: FieldProps) {
             onLostPointerCapture={commit}
           >
             <ColorPicker
-              label={`Custom ${name}`}
-              value={channels(paletteOf(shown) ?? (shown || undefined))}
+              label={`Custom ${called}`}
+              value={channels(
+                paletteOf(shown) ??
+                  ((property === "border" ? chosen : shown) || usual),
+              )}
               onChange={(color) => {
                 const color6 = hex(color);
                 picked.current =
-                  property === "border" ? `1px solid ${color6}` : color6;
-                scrub(picked.current, picked.current);
+                  target === name && property === "border"
+                    ? `1px solid ${color6}`
+                    : color6;
+                scrub(picked.current, picked.current, target);
               }}
             />
           </div>

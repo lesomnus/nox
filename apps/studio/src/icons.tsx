@@ -2,6 +2,10 @@ import type { ReactNode } from "react";
 
 // Drawn on the same 16 px grid and stroke as @lesomnus/nox/icons.
 const paths = {
+  corners: (
+    <path d="M3 6V5a2 2 0 0 1 2-2h1M10 3h1a2 2 0 0 1 2 2v1M13 10v1a2 2 0 0 1-2 2h-1M6 13H5a2 2 0 0 1-2-2v-1" />
+  ),
+  corner: <path d="M3.5 12.5V8a4.5 4.5 0 0 1 4.5-4.5h4.5" />,
   Stack: <path d="M3 3.5h10v3.5H3zM3 9h10v3.5H3z" />,
   StackRow: <path d="M3.5 3v10H7V3zM9 3v10h3.5V3z" />,
   Box: <rect x="3" y="3" width="10" height="10" rx="1.5" />,
