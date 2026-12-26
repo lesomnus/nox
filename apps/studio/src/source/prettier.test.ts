@@ -10,6 +10,15 @@ import { inspect } from "./tsx";
 // An edit of formatted source leaves formatted source. Prettier is the judge.
 const pretty = (source: string, settings: Format) =>
   format(source, { parser: "typescript", ...settings });
+/** Prettier can change its own output again, which is no fault of an edit. */
+async function stable(source: string, settings: Format) {
+  let text = await pretty(source, settings);
+  for (let i = 0; i < 5; i++) {
+    const next = await pretty(text, settings);
+    if (next === text) return text;
+    text = next;
+  }
+}
 
 /** The same numbers every time. */
 function random(seed: number) {
@@ -140,6 +149,40 @@ function element(r: Random, depth: number): string {
     ? `<${open}>${children.join("\n")}</${name}>`
     : `<${open} />`;
 }
+/** Elements around nothing but code, whose lines depend on what is in there. */
+function nested(r: Random, depth: number): string {
+  const name = r.pick(["Stack", "Grid", "div", "PageToolbar", "Text"]);
+  if (depth > 1 + r.below(3)) {
+    const leaf = element(r, 4);
+    return leaf.startsWith("<Text")
+      ? leaf
+      : `<Box background="${r.pick(words)} ${r.pick(["", "linear-gradient(90deg, red, blue)"])}" ${r.pick(attributes.Stack)} />`;
+  }
+  const child = nested(r, depth + 1);
+  const code = r.pick([
+    `{open && ${child}}`,
+    `{open && ${child}}`,
+    `{open ? ${child} : null}`,
+    `{items.map((item) => ${child})}`,
+    `{list.item ?? ${child}}`,
+    child,
+  ]);
+  const attribute = r.pick(["", "", ` ${r.pick(attributes[name])}`]);
+  const beside = r.pick([
+    "",
+    "",
+    "",
+    "",
+    "{name}",
+    "Some text ",
+    element(r, 4),
+  ]);
+  return r.pick([
+    `<${name}${attribute}>${code}${beside}</${name}>`,
+    `<${name}${attribute}>${beside}${code}</${name}>`,
+    `<>${code}</>`,
+  ]);
+}
 const around = [
   (jsx: string) => `export default () => ${jsx};`,
   (jsx: string) => `export default function Page() { return ${jsx}; }`,
@@ -261,11 +304,28 @@ function command(r: Random, source: string): SourceCommand {
 
 const imports =
   'import { Stack, Text, Grid, Image, Box, PageToolbar, SectionHeading } from "@lesomnus/nox";\n';
-async function check(seed: number, given?: Format) {
+/** The lines from the first that differ to the last. */
+function difference(is: string, wanted: string) {
+  const [a, b] = [is, wanted].map((text) => text.split("\n"));
+  const start = a.findIndex((line, i) => line !== b[i]);
+  let same = 0;
+  while (same < Math.min(a.length, b.length) - start) {
+    if (a.at(-1 - same) !== b.at(-1 - same)) break;
+    same++;
+  }
+  const part = (lines: string[]) =>
+    lines
+      .slice(Math.max(0, start - 3), lines.length - Math.max(0, same - 3))
+      .join("\n");
+  return `is:\n${part(a)}\nPrettier:\n${part(b)}`;
+}
+async function check(seed: number, given?: Format, of = element) {
   const r = random(seed * 7919);
   const width = r.pick([80, 80, 100]);
   const format = given ?? { printWidth: width };
-  const source = await pretty(imports + r.pick(around)(element(r, 0)), format);
+  const code = imports + r.pick(around)(of(r, 0));
+  const source = await stable(code, format);
+  if (source === undefined) return false;
   const step = command(r, source);
   let output: string;
   const options = {
@@ -295,9 +355,9 @@ async function check(seed: number, given?: Format) {
     throw e;
   }
   dump({ output });
-  expect(output, `${seed} ${JSON.stringify([format, step])}\n${source}`).toBe(
-    await pretty(output, format),
-  );
+  const wanted = await pretty(output, format);
+  const about = `${seed} ${JSON.stringify([format, step])}\n${source}`;
+  expect(output, `${about}\n${difference(output, wanted)}`).toBe(wanted);
   return output !== source;
 }
 
@@ -328,26 +388,34 @@ function settings(seed: number): Format {
   };
 }
 
+/** Checks `EDITS` edits from `SEED` on, and tells of all that differ. */
+async function compare(check: (seed: number) => Promise<boolean>) {
+  let edits = 0;
+  const failed: string[] = [];
+  const from = Number(process.env.SEED ?? 0);
+  const count = Number(process.env.EDITS ?? 400);
+  for (let i = 0; i < count; i++)
+    try {
+      if (await check(from + i)) edits++;
+    } catch (e) {
+      failed.push((e as Error).message);
+    }
+  expect(failed.length, failed.slice(0, 6).join("\n\n")).toBe(0);
+  expect(edits).toBeGreaterThan(count / 4);
+}
+
 describe("layout", () => {
   it("follows the settings of the project", async () => {
-    let edits = 0;
-    const from = Number(process.env.SEED ?? 0);
-    const failed: string[] = [];
-    for (let i = 0; i < Number(process.env.EDITS ?? 400); i++)
-      try {
-        if (await check(from + i, settings(from + i))) edits++;
-      } catch (e) {
-        failed.push((e as Error).message);
-      }
-    expect(failed.length, failed.slice(0, 6).join("\n\n")).toBe(0);
-    expect(edits).toBeGreaterThan(100);
+    await compare((seed) => check(seed, settings(seed)));
   }, 600_000);
 
   it("leaves formatted source formatted", async () => {
-    let edits = 0;
-    const from = Number(process.env.SEED ?? 0);
-    for (let i = 0; i < Number(process.env.EDITS ?? 400); i++)
-      if (await check(from + i)) edits++;
-    expect(edits).toBeGreaterThan(100);
+    await compare((seed) => check(seed));
+  }, 600_000);
+
+  it("joins the lines around code that got shorter", async () => {
+    await compare((seed) =>
+      check(seed, seed % 2 ? settings(seed) : undefined, nested),
+    );
   }, 600_000);
 });

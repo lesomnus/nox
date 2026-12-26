@@ -355,6 +355,13 @@ export function tidier(
       const before = source.slice(start, parameters.start + 1);
       return `${before}${inner}${names}${style.last}${newline}${indent}) =>`;
     };
+    /** The body next to the parameters, if those are below their start and leave room. */
+    const beside = (indent: string, body: string) => {
+      const head = headAt(indent);
+      return hasBreak(head) && columns(`${indent}) => ${body}}`) <= width
+        ? `${head} ${body}}`
+        : undefined;
+    };
     if (
       !ts.isBlock(body) &&
       !ts.isArrowFunction(body) &&
@@ -367,6 +374,7 @@ export function tidier(
       return {
         flat: `${head} ${value}}`,
         broken: (indent) =>
+          beside(indent, value) ??
           `${headAt(indent)}${newline}${indent}${style.step(indent)}${value}${newline}${indent}}`,
       };
     }
@@ -398,6 +406,8 @@ export function tidier(
     return {
       flat: `${head} ${call}}`,
       broken(indent) {
+        const near = beside(indent, call);
+        if (near) return near;
         const inner = indent + style.step(indent);
         const deeper = inner + style.step(inner);
         const text =
@@ -457,6 +467,23 @@ export function tidier(
         flat: value.flat === undefined ? undefined : `${name}${value.flat}}`,
         broken: (indent) => `${name}${value.broken(indent)}}`,
       };
+    }
+    // Even a number goes below its braces where it has no room.
+    if (
+      expr &&
+      isShort(expr) &&
+      !ts.isArrowFunction(expr) &&
+      isBlank(source.slice(init!.getStart(ast) + 1, expr.getStart(ast))) &&
+      isBlank(source.slice(expr.end, init!.end - 1))
+    ) {
+      const name = source.slice(attr.getStart(ast), init!.getStart(ast) + 1);
+      const value = expr.getText(ast);
+      if (!hasBreak(name + value))
+        return {
+          flat: `${name}${value}}`,
+          broken: (indent) =>
+            `${name}${newline}${indent}${style.step(indent)}${value}${newline}${indent}}`,
+        };
     }
     return whole(attr);
   }
@@ -557,16 +584,22 @@ export function tidier(
     ) => {
       const lead = before ? space : "";
       const start = used + columns(lead);
-      const isOwn = (node: Element) => next !== undefined && node === piece;
-      const text =
+      // Prettier puts a space at the end and the piece in front of it together.
+      const behind = next ?? (after ? columns(space) : 0);
+      const laid = (own: boolean) =>
+        piece !== undefined && typeof piece !== "string" && isElement(piece)
+          ? element(
+              ...([piece, indent, start, behind] as const),
+              (node) => (own && node === piece) || visits(node),
+            )
+          : undefined;
+      const print = (own: boolean) =>
         piece === undefined || typeof piece === "string"
           ? (piece ?? "")
-          : ((isElement(piece)
-              ? element(
-                  ...([piece, indent, start, next ?? 0] as const),
-                  (node) => isOwn(node) || visits(node),
-                )
-              : undefined) ?? moved(range(piece), indent));
+          : (laid(own) ?? moved(range(piece), indent));
+      let text = print(next !== undefined);
+      if (after && !hasBreak(text) && start + columns(text) + behind > width)
+        text = print(true);
       return lead + text + (after ? space : "");
     };
     const fitsAt = (text: string, used: number) =>
@@ -883,7 +916,22 @@ export function tidier(
     return !!laid && laid.text === source.slice(laid.start, laid.end);
   }
 
-  /** The elements around one that start on the same line. */
+  /**
+   * Whether an element is in code whose length decides about the lines of the element around it:
+   * in a text, or with nothing next to it.
+   */
+  function decides(node: Element, at: number) {
+    if (!isPair(node)) return false;
+    const child = node.children.find((c) => c.pos <= at && at < c.end);
+    if (!child || !ts.isJsxExpression(child)) return false;
+    const content = contentOf(node);
+    return (
+      content.kind === "flow" ||
+      (content.kind === "items" && content.items.length === 1)
+    );
+  }
+
+  /** The elements around one that start on the same line, or that it can bring onto one. */
   function around(at: number) {
     const found: number[] = [];
     const line = at - beforeOnLine(source, at).length;
@@ -895,6 +943,7 @@ export function tidier(
         if (
           held ||
           p.getStart(ast) >= line ||
+          decides(p, at) ||
           (isElement(child!) && flows(child))
         )
           found.push(p.getStart(ast));

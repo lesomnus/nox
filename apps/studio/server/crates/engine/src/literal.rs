@@ -24,6 +24,7 @@ pub fn scalar(literal: &Literal) -> Option<Value> {
         | Literal::Object(_)
         | Literal::Template
         | Literal::Handler(_)
+        | Literal::Short
         | Literal::Other => None,
     }
 }

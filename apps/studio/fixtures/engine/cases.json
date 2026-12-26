@@ -24030,7 +24030,7 @@
     "options": { "format": { "printWidth": 50 } },
     "command": { "type": "wrap", "id": "n1", "name": "Box" },
     "expect": {
-      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <Box padding=\"md\">\n      <Text\n        onClick={(\n          theItemWithANameOfThirtyLetter,\n        ) =>\n          save(theItemWithANameOfThirtyLetter)\n        }\n      >\n        One\n      </Text>\n    </Box>\n  </Stack>\n);\n"
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8}>\n    <Box padding=\"md\">\n      <Text\n        onClick={(\n          theItemWithANameOfThirtyLetter,\n        ) => save(theItemWithANameOfThirtyLetter)}\n      >\n        One\n      </Text>\n    </Box>\n  </Stack>\n);\n"
     }
   },
   {
@@ -33836,6 +33836,102 @@
     "command": { "type": "extract", "id": "n0", "name": "Part" },
     "expectFile": {
       "output": "\"use strict\";\n\nimport { Text } from \"@lesomnus/nox\";\n\nexport function Part() {\n  return <Text>x</Text>;\n}\n"
+    }
+  },
+  {
+    "name": "joined: a condition that got shorter joins the only element around it",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <Grid>\n      {open && (\n        <Box\n          background=\"linear-gradient(90deg, red, blue, green, yellow, pink)\"\n          padding={4}\n        />\n      )}\n    </Grid>\n  </Stack>\n);\n",
+    "command": { "type": "unset", "id": "n2", "name": "background" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <Grid>{open && <Box padding={4} />}</Grid>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "joined: a choice that got shorter joins the only element around it",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <Grid>\n      {open ? (\n        <Box\n          background=\"linear-gradient(90deg, red, blue, green, yellow, pink)\"\n          padding={4}\n        />\n      ) : null}\n    </Grid>\n  </Stack>\n);\n",
+    "command": { "type": "unset", "id": "n2", "name": "background" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <Grid>{open ? <Box padding={4} /> : null}</Grid>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "joined: a fragment joins as well",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <>\n      {open && (\n        <Box\n          background=\"linear-gradient(90deg, red, blue, green, yellow, pink)\"\n          padding={4}\n        />\n      )}\n    </>\n  </Stack>\n);\n",
+    "command": { "type": "unset", "id": "n1", "name": "background" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <>{open && <Box padding={4} />}</>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "joined: several elements around code join",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    {a && (\n      <Grid>\n        {open && (\n          <Box\n            background=\"linear-gradient(90deg, red, blue, green, yellow, pink)\"\n            padding={4}\n          />\n        )}\n      </Grid>\n    )}\n  </Stack>\n);\n",
+    "command": { "type": "unset", "id": "n2", "name": "background" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    {a && <Grid>{open && <Box padding={4} />}</Grid>}\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "joined: a sibling keeps the lines",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <Grid>\n      {open && (\n        <Box\n          background=\"linear-gradient(90deg, red, blue, green, yellow, pink)\"\n          padding={4}\n        />\n      )}\n      {name}\n    </Grid>\n  </Stack>\n);\n",
+    "command": { "type": "unset", "id": "n2", "name": "background" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <Grid>\n      {open && <Box padding={4} />}\n      {name}\n    </Grid>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "joined: code in a text that got shorter fills the line",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <Text>\n      Some words{\" \"}\n      {open && (\n        <Box\n          background=\"linear-gradient(90deg, red, blue, green, yellow, pink)\"\n          padding={4}\n        />\n      )}{\" \"}\n      and more\n    </Text>\n  </Stack>\n);\n",
+    "command": { "type": "unset", "id": "n2", "name": "background" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <Text>Some words {open && <Box padding={4} />} and more</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "joined: an element that was not laid out before keeps its lines",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <Grid\n      gap={8}>\n      {open && (\n        <Box\n          background=\"linear-gradient(90deg, red, blue, green, yellow, pink)\"\n          padding={4}\n        />\n      )}\n    </Grid>\n  </Stack>\n);\n",
+    "command": { "type": "unset", "id": "n2", "name": "background" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <Grid\n      gap={8}>\n      {open && <Box padding={4} />}\n    </Grid>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "joined: a number and a name go below their braces",
+    "source": "import {\n    Box,\n    Grid,\n    Stack,\n    Text,\n} from \"@lesomnus/nox\";\nexport default () => (\n    <Stack\n        gap={8}\n        padding={8}\n    >\n        <Grid gap={8}>\n            <Text\n                variant=\"muted\"\n                lines={2}\n                width={abc}\n            >\n                One\n            </Text>\n        </Grid>\n    </Stack>\n);\n",
+    "options": { "format": { "printWidth": 28, "tabWidth": 4 } },
+    "command": { "type": "wrap", "id": "n2", "name": "Box" },
+    "expect": {
+      "output": "import {\n    Box,\n    Grid,\n    Stack,\n    Text,\n} from \"@lesomnus/nox\";\nexport default () => (\n    <Stack\n        gap={8}\n        padding={8}\n    >\n        <Grid gap={8}>\n            <Box padding=\"md\">\n                <Text\n                    variant=\"muted\"\n                    lines={\n                        2\n                    }\n                    width={\n                        abc\n                    }\n                >\n                    One\n                </Text>\n            </Box>\n        </Grid>\n    </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "joined: a number comes back next to its braces",
+    "source": "import {\n    Box,\n    Grid,\n    Stack,\n    Text,\n} from \"@lesomnus/nox\";\nexport default () => (\n    <Stack\n        gap={8}\n        padding={8}\n    >\n        <Grid gap={8}>\n            <Box\n                gap={2}\n                padding={3}\n            >\n                <Text\n                    variant=\"muted\"\n                    lines={\n                        2\n                    }\n                >\n                    One\n                </Text>\n            </Box>\n        </Grid>\n    </Stack>\n);\n",
+    "options": { "format": { "printWidth": 28, "tabWidth": 4 } },
+    "command": { "type": "unwrap", "id": "n2" },
+    "expect": {
+      "output": "import {\n    Grid,\n    Stack,\n    Text,\n} from \"@lesomnus/nox\";\nexport default () => (\n    <Stack\n        gap={8}\n        padding={8}\n    >\n        <Grid gap={8}>\n            <Text\n                variant=\"muted\"\n                lines={2}\n            >\n                One\n            </Text>\n        </Grid>\n    </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "joined: a value stays next to parameters that go below",
+    "source": "import {\n  Box,\n  Grid,\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <Box\n      onClick={(theItemWithALongName) =>\n        theItemWithALongName.id\n      }\n      padding={4}\n    />\n  </Stack>\n);\n",
+    "options": { "format": { "printWidth": 41 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Grid" },
+    "expect": {
+      "output": "import {\n  Box,\n  Grid,\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <Grid columns={2} gap=\"sm\">\n      <Box\n        onClick={(\n          theItemWithALongName,\n        ) => theItemWithALongName.id}\n        padding={4}\n      />\n    </Grid>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "joined: an element and the space at the end of a text have to fit together",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text variant=\"muted\">\n      {name}\n      <b title=\"One\">that some words of a text and a few more at it</b>{\" \"}\n    </Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "h0",
+      "name": "title",
+      "value": "One and two"
+    },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text variant=\"muted\">\n      {name}\n      <b title=\"One and two\">\n        that some words of a text and a few more at it\n      </b>{\" \"}\n    </Text>\n  </Stack>\n);\n"
     }
   }
 ]

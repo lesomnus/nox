@@ -304,6 +304,32 @@ impl<'t> Tidy<'t> {
         {
             return printed;
         }
+        // Even a number goes below its braces where it has no room.
+        if let Attribute::Named {
+            range,
+            value: Some((outer, Initializer::Expression(inner, literal))),
+            ..
+        } = attribute
+            && matches!(
+                literal,
+                Literal::Number(_) | Literal::Boolean(_) | Literal::Text(_) | Literal::Short
+            )
+        {
+            let text = |start, end| Range { start, end }.of(self.source);
+            let (name, value) = (text(range.start, outer.start + 1), inner.of(self.source));
+            let is_tight = is_blank(text(outer.start + 1, inner.start))
+                && is_blank(text(inner.end, outer.end - 1));
+            if is_tight && !has_break(name) && !has_break(value) {
+                let newline = newline(self.source);
+                return Printed {
+                    flat: Some(format!("{name}{value}}}")),
+                    broken: Box::new(move |indent| {
+                        let step = self.style.step(indent);
+                        format!("{name}{newline}{indent}{step}{value}{newline}{indent}}}")
+                    }),
+                };
+            }
+        }
         self.whole(attribute.range())
     }
 
@@ -329,6 +355,12 @@ impl<'t> Tidy<'t> {
             }
             _ => head.into(),
         };
+        // The body next to the parameters, if those are below their start and leave room.
+        let beside = move |head: &str, indent: &str, body: &str| {
+            let end = format!("{indent}) => {body}}}");
+            (has_break(head) && style.columns(&end) <= style.width)
+                .then(|| format!("{head} {body}}}"))
+        };
         let Some(call) = &it.call else {
             if !is_blank(text(it.body.end, outer.end - 1)) {
                 return None;
@@ -338,7 +370,9 @@ impl<'t> Tidy<'t> {
                 flat: Some(format!("{head} {value}}}")),
                 broken: Box::new(move |indent| {
                     let (head, step) = (head_at(indent), style.step(indent));
-                    format!("{head}{newline}{indent}{step}{value}{newline}{indent}}}")
+                    beside(&head, indent, value).unwrap_or_else(|| {
+                        format!("{head}{newline}{indent}{step}{value}{newline}{indent}}}")
+                    })
                 }),
             });
         };
@@ -380,6 +414,9 @@ impl<'t> Tidy<'t> {
         let flat = Some(format!("{head} {call}}}"));
         let broken = move |indent: &str| {
             let head = head_at(indent);
+            if let Some(near) = beside(&head, indent, &call) {
+                return near;
+            }
             let inner = format!("{indent}{}", style.step(indent));
             if parts.is_empty() || style.columns(&inner) + style.columns(&call) <= style.width {
                 return format!("{head}{newline}{inner}{call}{newline}{indent}}}");
@@ -734,20 +771,28 @@ impl<'t> Tidy<'t> {
         // With `next`, the piece is laid out on its own for that many columns behind it.
         let print = |filled: &Filled, used: usize, next: Option<usize>| {
             let lead = if filled.before { &space } else { "" };
-            let text = match filled.piece {
+            let used = used + style.columns(lead);
+            // Prettier puts a space at the end and the piece in front of it together.
+            let end = if filled.after { &space } else { "" };
+            let behind = next.unwrap_or_else(|| style.columns(end));
+            let text = |own: bool| match filled.piece {
                 Piece::Nothing => String::new(),
                 Piece::Word(range) => range.of(self.source).into(),
                 Piece::Child(child) => {
-                    let used = used + style.columns(lead);
                     let element = element_of(filled.piece);
-                    let visits =
-                        |other: usize| (next.is_some() && Some(other) == element) || visits(other);
-                    (element
-                        .and_then(|e| self.element(e, indent, used, next.unwrap_or(0), &visits)))
-                    .unwrap_or_else(|| self.moved(node.places[child], indent))
+                    let visits = |other: usize| (own && Some(other) == element) || visits(other);
+                    (element.and_then(|e| self.element(e, indent, used, behind, &visits)))
+                        .unwrap_or_else(|| self.moved(node.places[child], indent))
                 }
             };
-            format!("{lead}{text}{}", if filled.after { &space } else { "" })
+            let mut printed = text(next.is_some());
+            if filled.after
+                && !has_break(&printed)
+                && used + style.columns(&printed) + behind > style.width
+            {
+                printed = text(true);
+            }
+            format!("{lead}{printed}{end}")
         };
         // What Prettier can break inside of.
         let is_group = |filled: &Filled| match filled.piece {
@@ -1150,7 +1195,22 @@ impl<'t> Tidy<'t> {
             .is_some_and(|laid| laid.range.of(self.source) == laid.text)
     }
 
-    /// The elements around one that start on the same line, the innermost first.
+    /// Whether an element is in code whose length decides about the lines of the element around it:
+    /// in a text, or with nothing next to it.
+    fn decides(&self, node: &Element, at: usize) -> bool {
+        let mut children = node.children.iter().zip(&node.places);
+        let is_code = children
+            .any(|(child, range)| matches!(child, Child::Expression(..)) && range.contains(at));
+        is_code
+            && match self.content(node) {
+                Content::Flow(..) => true,
+                Content::Items(items) => items.len() == 1,
+                _ => false,
+            }
+    }
+
+    /// The elements around one that start on the same line, or that it can bring onto one. The
+    /// innermost is first.
     pub fn around(&self, at: usize) -> Vec<usize> {
         let Some(index) = self.parsed.element_at(at) else {
             return Vec::new();
@@ -1166,7 +1226,7 @@ impl<'t> Tidy<'t> {
                 let is_held = e
                     .opening
                     .contains(std::mem::replace(&mut inner, e.range.start));
-                is_held || is_flow || e.range.start >= line
+                is_held || is_flow || e.range.start >= line || self.decides(e, at)
             })
             .map(|(_, e)| e.range.start)
             .collect()

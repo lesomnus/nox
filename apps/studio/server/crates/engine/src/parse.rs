@@ -339,6 +339,8 @@ pub enum Literal {
     Object(Vec<Member>),
     Template,
     Handler(Handler),
+    /// Something else that never breaks, such as a name.
+    Short,
     Other,
 }
 
@@ -976,6 +978,7 @@ fn literal(expression: &Expression) -> Literal {
             Some(text) => Literal::Text(text.into()),
             None => Literal::Other,
         },
+        _ if is_short(expression) => Literal::Short,
         _ => Literal::Other,
     }
 }
