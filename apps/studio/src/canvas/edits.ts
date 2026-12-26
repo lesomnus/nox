@@ -53,6 +53,8 @@ import {
 } from "../state/tree";
 import { textArrived, textExpected } from "../state/guard";
 import { spotFor, valueAt, type Part } from "../state/spacing";
+import { holdRule, saveRule, type ClassRule } from "./class-rule";
+import { showSpacing, withSpacing, wordIn } from "./spacing-rule";
 import { lastName } from "../state/parts";
 import {
   bottom,
@@ -282,14 +284,17 @@ function spacingElsewhere(id: string, name: "gap" | "padding") {
 
 /**
  * Drag a gap or a padding region. It snaps to the spacing tokens and to spacing elsewhere on the
- * screen. A token stays a token, and Shift turns pixels into one.
+ * screen. A token stays a token, and Shift turns pixels into one. With a `rule` it changes the
+ * style sheet that the size comes from, and not the element.
  */
 export const startSpacing = (
   press: Press,
   layer: Layer,
   region: Region,
   click: () => void,
-) => onceBack(press, layer, (layer) => space(press, layer, region, click));
+  rule?: ClassRule,
+) =>
+  onceBack(press, layer, (layer) => space(press, layer, region, click, rule));
 type Region = Part;
 /** Pixels of a length that is the same everywhere, unlike `2em` or `5%`. */
 function fixedPixels(value: Value | undefined) {
@@ -336,7 +341,13 @@ export function spacingOf(given: Layer, region: Region, node?: FrameNode) {
 /** Whether code decides about a gap. */
 export const isGapLocked = (layer: Layer, axis: Axis, node: FrameNode) =>
   spacingOf(layer, { gap: axis }, node).spot.locked;
-function space(press: Press, layer: Layer, region: Region, click: () => void) {
+function space(
+  press: Press,
+  layer: Layer,
+  region: Region,
+  click: () => void,
+  rule: ClassRule | undefined,
+) {
   const { view, instance } = getState();
   const node = nodeOf(layer.id, instance);
   const { spot, px: start } = spacingOf(layer, region, node);
@@ -344,15 +355,18 @@ function space(press: Press, layer: Layer, region: Region, click: () => void) {
   const part = "gap" in region ? "gap" : region.padding;
   if (spot.locked) return click();
   const drag = dragProps(layer.id);
-  // An element of HTML does not know the tokens. Its scale is the one of the classes.
-  const token =
-    !layer.html &&
-    (isToken(spot.value, "space") || !!tokenOf(String(spot.value)));
+  const word = rule ? wordIn(rule, region) : spot.value;
+  const wasToken = isToken(word, "space") || !!tokenOf(String(word));
+  // An element of HTML does not know the tokens. Its scale is the one of the classes. A rule can
+  // use the variables of the theme, if the app has them.
+  const named = !layer.html || (!!rule && (wasToken || !!layer.themed));
+  const token = named && wasToken;
   const elsewhere = spacingElsewhere(
     layer.id,
     "gap" in region ? "gap" : "padding",
   );
-  const theme = isUtility(layer, name) ? appInfo().utilities : undefined;
+  const theme =
+    !rule && isUtility(layer, name) ? appInfo().utilities : undefined;
   const tokens = theme
     ? stepsOf(theme)
     : tokensOf("space").map((name) => ({ name, px: toPixels(name, "space") }));
@@ -364,6 +378,8 @@ function space(press: Press, layer: Layer, region: Region, click: () => void) {
     "padding" in region && ["right", "bottom"].includes(region.padding)
       ? -1
       : 1;
+  holdRule(rule);
+  let changed: Record<string, Value> | undefined;
   startGesture(press, {
     cursor: horizontal ? "ew-resize" : "ns-resize",
     move: (event, dx, dy) => {
@@ -373,30 +389,39 @@ function space(press: Press, layer: Layer, region: Region, click: () => void) {
       if (!free)
         px =
           nearest([...tokens, ...elsewhere], (s) => s.px - px, 1.5)?.px ?? px;
-      const named = !free && !layer.html && (token || event.shiftKey);
-      const value = named ? nearestToken(px, "space") : px;
-      const shown = named ? toPixels(value, "space") : px;
+      const asToken = !free && named && (token || event.shiftKey);
+      const value = asToken ? nearestToken(px, "space") : px;
+      const shown = asToken ? toPixels(value, "space") : px;
       const near = tokens.find((t) => t.px === px);
       dragging({ kind: "value", part });
+      const label =
+        near && !asToken && !free && named
+          ? `${px} · Shift for ${near.name}`
+          : near && theme
+            ? `${px} · ${utilityFor(lastName(name), px, theme)}`
+            : describe(value);
       setHint({
-        label:
-          near && !named && !free && !layer.html
-            ? `${px} · Shift for ${near.name}`
-            : near && theme
-              ? `${px} · ${utilityFor(lastName(name), px, theme)}`
-              : describe(value),
+        label: rule ? `${label} · .${rule.className}` : label,
         equal: elsewhere.find((s) => s.px === shown)?.rects,
       });
+      if (rule) {
+        changed = withSpacing(rule, region, value);
+        return showSpacing(layer.id, rule, changed);
+      }
       drag.update({
         [name]: valueAt(spot, value, (v) => (v ? cssOf(v, "space") : "0")),
       });
     },
     end: (moved) => {
       noDrag();
+      if (rule && changed && moved) return void saveRule(rule, changed);
+      holdRule(undefined);
       if (moved) void drag.commit();
       else click();
     },
     cancel: () => {
+      if (rule) clearPreview();
+      holdRule(undefined);
       drag.cancel();
       noDrag();
     },
