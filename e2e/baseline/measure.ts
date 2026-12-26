@@ -123,6 +123,12 @@ export async function openStory(page: Page, id: string) {
       currentRender?.phase ?? "",
     );
   });
+  // A storage can take a moment to tell the theme, and until then the default one is shown.
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('[aria-label="Theme storage status"]')].every(
+      (status) => status.textContent !== "Loading",
+    ),
+  );
   // The editor of Monaco comes in several files, long after the story has rendered.
   if (id.startsWith("editor-")) await page.waitForLoadState("networkidle");
   await page.evaluate(async () => {
