@@ -61,6 +61,8 @@ export class StudioClient {
   /** The key that the server does not know any more. */
   private last: string | undefined;
   private listeners = new Set<(message: ClientMessage) => void>();
+  /** What the server had done with its latest answer to this client. */
+  private answered: { epoch: string; seq: number } | undefined;
   private ready: Promise<void> | undefined;
 
   constructor(private options: ClientOptions) {
@@ -101,7 +103,12 @@ export class StudioClient {
     const body = JSON.stringify({ requestId, op, params });
     for (let attempt = 1; ; attempt++) {
       const reply = await this.post(body);
-      if (reply?.ok) return { ...(reply.result as Result<O>), seq: reply.seq };
+      if (reply?.ok) {
+        const { epoch, seq, result } = reply;
+        if (this.answered?.epoch !== epoch || this.answered.seq < seq)
+          this.answered = { epoch, seq };
+        return { ...(result as Result<O>), seq };
+      }
       if (reply?.error) {
         const { code, message, details } = reply.error;
         // Reconnecting opens a new session.
@@ -136,6 +143,16 @@ export class StudioClient {
         resolve();
       });
     });
+  }
+
+  /**
+   * Resolves when `state` includes everything that this client was told to have done. An answer can
+   * come long before its events.
+   */
+  async caughtUp() {
+    const { epoch, seq } = this.answered ?? {};
+    if (seq !== undefined && this.state?.epoch === epoch)
+      await this.reached(seq);
   }
 
   /** Stops listening. With `end`, the server also forgets the session and its leases. */

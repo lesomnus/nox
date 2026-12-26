@@ -635,7 +635,9 @@ export class AgentRunner {
       emit({ type: "error", message: failure });
       outcome = "failed";
     }
-    emit({ type: "done", outcome, at: Date.now() });
+    const { epoch, seq } = client.state ?? {};
+    const after = epoch && seq !== undefined ? { epoch, seq } : undefined;
+    emit({ type: "done", outcome, at: Date.now(), ...(after && { after }) });
   }
 
   /** What the model gets to see of the screen before it asks. It can still read it by itself. */

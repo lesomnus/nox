@@ -218,9 +218,11 @@ export const needsRun = ({ execution }: TaskWithDrafts) =>
   execution === "pending" || execution === "denied";
 
 function Decision({ task }: { task: TaskWithDrafts }) {
-  if (task.expansion) return <ScopeRequest task={task} />;
-  const review = task.state === "submitted";
+  // The agent can go on with a draft that it finished before, and that one is not the last then.
+  const works = useStudio((s) => s.agentTask === task.id);
   const file = useStudio((s) => s.model.file);
+  if (task.expansion) return <ScopeRequest task={task} />;
+  const review = task.state === "submitted" && !works;
   const paths = pathsOf(task);
   return (
     <>

@@ -696,6 +696,8 @@ export async function send(
   try {
     const { client } = getSession();
     const { external } = state;
+    // A draft that was saved or discarded a moment ago is not what this goes on with.
+    await client.caughtUp();
     const { selection, others } = away
       ? await publishFor(on)
       : { selection: await publishNow(), others: on.others };

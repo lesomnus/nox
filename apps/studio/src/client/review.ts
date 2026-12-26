@@ -59,6 +59,8 @@ export async function delegateTask(
   { summary, actor, scope, review = true }: Delegation,
 ) {
   const documents = [...new Set(scope.targets.map((t) => t.document))];
+  // One that was saved or discarded a moment ago is not in the way.
+  await client.caughtUp();
   const earlier = client.state?.tasks.find(
     (t) =>
       isActive(t) &&

@@ -104,7 +104,13 @@ type EventData =
     }
   | ({ type: "usage" } & Usage)
   | { type: "error"; message: string }
-  | { type: "done"; outcome: Outcome; at?: number };
+  | {
+      type: "done";
+      outcome: Outcome;
+      at?: number;
+      /** The last event of the edit server that the agent knew of. See `StudioClient.reached`. */
+      after?: { epoch: string; seq: number };
+    };
 /** Numbered from 1 within a chat. */
 export type ChatEvent = { id: number; turn: number } & EventData;
 export type NewChatEvent = EventData;
@@ -392,6 +398,16 @@ export class Chat {
     this.update({ turns, running: turns.at(-1)?.status !== "done" });
   }
 
+  /**
+   * The edit server tells of a draft on another connection. A turn only ends here once its last
+   * step is known, or else a draft could be saved that is not the one it became.
+   */
+  private async caughtUp(event: ChatEvent) {
+    if (event.type !== "done" || !event.after) return;
+    const { epoch, seq } = event.after;
+    if (this.client.state?.epoch === epoch) await this.client.reached(seq);
+  }
+
   private async follow() {
     const { signal } = this.stop;
     while (!signal.aborted) {
@@ -428,7 +444,11 @@ export class Chat {
       text = messages.pop()!;
       for (const message of messages) {
         const data = message.split("\n").find((l) => l.startsWith("data: "));
-        if (data) this.receive(JSON.parse(data.slice(6)));
+        if (!data) continue;
+        const event: ChatEvent = JSON.parse(data.slice(6));
+        await this.caughtUp(event);
+        if (signal.aborted) return;
+        this.receive(event);
       }
     }
   }

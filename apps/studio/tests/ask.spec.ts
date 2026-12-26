@@ -393,3 +393,60 @@ test("the box has the keyboard at once, also if the page is slow", async ({
   await expect(box).toHaveCount(0);
   await expect(studio.layers().nth(1)).toHaveAttribute("aria-selected", "true");
 });
+
+/** Clicks Save in the page at the very moment at which it can be. */
+const saveAtOnce = (page: Page, where: string) =>
+  page.evaluate((where) => {
+    const look = () => {
+      const save = [...document.querySelectorAll(`${where} button`)].find(
+        (b) => b.textContent === "Save",
+      ) as HTMLButtonElement | undefined;
+      if (!save || save.disabled) return;
+      seen.disconnect();
+      save.click();
+    };
+    const seen = new MutationObserver(look);
+    seen.observe(document.body, { subtree: true, childList: true });
+    look();
+  }, where);
+
+test("a draft can be saved at the moment it is finished", async ({
+  studio,
+  page,
+}) => {
+  // What the edit server tells is later than what the agent says.
+  await page.routeWebSocket(/\/v1\/events$/, (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((data) => void setTimeout(() => socket.send(data), 300));
+  });
+  await page.reload();
+  await studio.loaded();
+  const { box, field } = parts(page);
+  await studio.selectLayer(0);
+  await page.keyboard.press("Control+k");
+  await field.fill("Make the gap larger");
+  await field.press("Enter");
+  await expect(box).toHaveAttribute("data-phase", "working");
+  await saveAtOnce(page, ".ask-decide");
+  const first = source.replace("gap={16}", "gap={24}");
+  await expect.poll(studio.read, { timeout: 20_000 }).toBe(first);
+  // The box goes away once Studio knows that, too.
+  await expect(box).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  // The panel does the same when the agent goes on with a draft that waited.
+  const input = page.getByRole("textbox", { name: "Request" });
+  const review = page.getByRole("region", { name: "Ready for you to review" });
+  await page.keyboard.press("Control+j");
+  await input.fill("Change the title to Mina");
+  await input.press("Enter");
+  await expect(review).toBeVisible({ timeout: 20_000 });
+  await input.fill("Make the gap larger");
+  await input.press("Enter");
+  await expect(review).toHaveCount(0);
+  await saveAtOnce(page, ".review-bar");
+  await expect
+    .poll(studio.read, { timeout: 20_000 })
+    .toBe(first.replace("Lin Park", "Mina").replace("gap={24}", "gap={32}"));
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});

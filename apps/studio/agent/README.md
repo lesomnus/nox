@@ -90,7 +90,7 @@ If `task` is null, the page has 30 seconds to begin one with `session` as the ac
 
 - `text` and `thought` have a `delta`, at most one every 40 ms. A thought is a summary of what the model considers. It is about the moment: the page shows the newest until a text or a tool follows.
 - `tool` comes when a call begins, once more when its input is complete, and when it is done, always with the same `call`. `steps` says each command in words, and `places` which layer it is about, in the version named by `revision`.
-- `turn` and `done` have the time as `at`.
+- `turn` and `done` have the time as `at`. `after` of `done` is the last event of the edit server that the turn led to. The page has to know that one before it offers to save the draft.
 
 ## What this does not control
 
