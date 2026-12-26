@@ -103,10 +103,7 @@ export function InstanceBadge({ layer }: { layer: Layer }) {
             Edit component
           </Button>
           {definition && (
-            <Button
-              type="button"
-              onClick={() => showCode(definition.line)}
-            >
+            <Button type="button" onClick={() => showCode(definition.line)}>
               Go to definition
             </Button>
           )}
