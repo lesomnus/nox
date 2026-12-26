@@ -112,6 +112,8 @@ export type AssistantState = {
   browsing: boolean;
   scope: ScopeChoice;
   sending: boolean;
+  /** The conversation about the screen that was just opened is on its way. */
+  arriving: boolean;
   /** Why the last request could not start. */
   problem?: string;
   /** The box for a request on the canvas, while it is open. */
@@ -147,6 +149,7 @@ let state: AssistantState = {
   browsing: false,
   scope: initial,
   sending: false,
+  arriving: false,
 };
 const listeners = new Set<() => void>();
 export const getAssistant = () => state;
@@ -387,11 +390,20 @@ async function followScreen() {
       t.attached.includes(document),
   );
   if (!task || state.external || workOf(state.chat)?.task?.id === task.id)
-    return;
-  await refreshChats();
-  const chat = state.chats.find((c) => c.task === task.id);
-  if (chat && getSession().document === document && !state.sending)
-    openChat(chat.id);
+    return void (state.arriving && set({ arriving: false }));
+  // The agent says which task it has a moment after it got it, but its session is known before.
+  const about = () =>
+    state.chats.find((c) => c.task === task.id || c.session === task.actor);
+  if (!about()) {
+    set({ arriving: true });
+    await refreshChats();
+    // Another screen is open by now, and its own call goes on.
+    if (getSession().document !== document) return;
+  }
+  const chat = about();
+  // `send` shows the one that it is just starting.
+  if (chat && !state.sending) openChat(chat.id);
+  set({ arriving: false });
 }
 /** Goes on with what an agent did for a window that is closed, in its conversation. */
 export async function takeOver(task: Task) {
@@ -755,6 +767,11 @@ export async function send(
     if (started) {
       advance(started);
       release(started);
+    }
+    // Its screen can have opened while the agent was not known to have the request.
+    if (away && getSession().document === on.document) {
+      screen = "";
+      void followScreen();
     }
     for (const waited of [...followed.keys()]) advance(waited);
   }

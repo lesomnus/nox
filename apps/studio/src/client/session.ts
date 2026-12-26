@@ -336,6 +336,33 @@ function settle(before: EditState | undefined, next: EditState): EditState {
   };
 }
 
+/**
+ * What this session had open when the page began, which is from before a reload. Anything newer
+ * belongs to somebody on this page, such as a request that is on its way to an agent.
+ */
+const leftovers = new WeakMap<
+  StudioClient,
+  { epoch: string; tasks: Set<string>; tokens: Set<number> }
+>();
+function leftoversOf(client: StudioClient) {
+  const known = leftovers.get(client);
+  if (known) return known;
+  const { epoch, tasks, leases } = client.state!;
+  const left = {
+    epoch,
+    tasks: new Set(
+      tasks.filter((t) => t.actor === client.session).map((t) => t.id),
+    ),
+    tokens: new Set(
+      Object.values(leases)
+        .filter((lease) => lease?.owner === client.session)
+        .map((lease) => lease!.token),
+    ),
+  };
+  leftovers.set(client, left);
+  return left;
+}
+
 /** Edits one document the way a user interface does. */
 export class EditSession {
   private state!: EditState;
@@ -1530,9 +1557,13 @@ export class EditSession {
   /** Rolls back what this session left open before a reload. */
   private async abandon() {
     const { client, document } = this;
+    const { epoch, tasks, tokens } = leftoversOf(client);
+    // The server gives the same IDs again after a restart, which leaves nothing open.
+    if (client.state!.epoch !== epoch) return;
     for (const task of client.state!.tasks)
       if (
         isActive(task) &&
+        tasks.has(task.id) &&
         task.actor === client.session &&
         task.attached.includes(document)
       )
@@ -1541,8 +1572,8 @@ export class EditSession {
           .then(({ seq }) => client.reached(seq))
           .catch(() => {});
     const lease = client.state!.leases[document];
-    if (lease?.owner === client.session)
-      this.grants = [{ document, token: lease.token }];
+    if (lease?.owner !== client.session || !tokens.has(lease.token)) return;
+    this.grants = [{ document, token: lease.token }];
     await this.release();
   }
 
