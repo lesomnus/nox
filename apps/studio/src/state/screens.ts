@@ -20,6 +20,7 @@ import {
   connect,
   getSession,
   getState,
+  leaveWaiting,
   nameOf,
   notify,
   replaceScreen,
@@ -82,22 +83,47 @@ async function change({ path, version }: ScreenOpened) {
   cancelGesture();
   settleInput();
   const { editing } = getState();
-  if (editing && !editing.lost) void saveText(editing, typedIn(editing));
-  await Promise.race([
-    before.unlock(),
-    new Promise((resolve) => setTimeout(resolve, PATIENCE_MS)),
+  const typed = editing && (!editing.lost || editing.lost === "waits");
+  // Somebody else can have the file. What waits for it is saved there, also if that takes longer.
+  leaveWaiting(
+    typed ? () => void saveText(editing, typedIn(editing)) : undefined,
+  );
+  const inTime = await Promise.race([
+    before.unlock().then(() => true),
+    new Promise<boolean>((resolve) =>
+      setTimeout(() => resolve(false), PATIENCE_MS),
+    ),
   ]);
   const edit = await EditSession.open(before.client, path);
   const shown = followVersionsOf(path, version) ?? (await fetchVersion());
+  // Something can have been typed since.
+  settleInput();
+  const held = leaveWaiting();
   const problem = before.getState().error ?? before.getState().conflict;
   remember(path);
   leavePreview();
   connect(edit);
   resetFrames();
   replaceScreen(shown ?? edit.getState());
-  void before.close();
   // It was about the screen before, and nobody has seen it yet.
   if (problem) notify(problem.message, "error");
+  if (inTime) return void before.settled().then(() => before.close());
+  const file = nameOf(before.getState().model.file);
+  if (held)
+    notify(
+      `Somebody else is editing ${file}. What you changed there is saved when that is done.`,
+    );
+  void before.settled().then(() => {
+    const { error, conflict } = before.getState();
+    const failed = error ?? conflict;
+    if (failed)
+      notify(
+        `Your change of ${file} was not saved: ${failed.message}`,
+        "error",
+      );
+    else notify(`Your change of ${file} is saved.`);
+    void before.close();
+  });
 }
 
 let running: { path: string; done: Promise<void> } | undefined;

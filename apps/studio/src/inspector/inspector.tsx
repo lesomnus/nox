@@ -23,6 +23,7 @@ import {
   setMode,
   setState,
   shownPreview,
+  unsaved,
   useStudio,
   whyFixed,
   withPending,
@@ -145,7 +146,7 @@ function ScreenProperties() {
 
 /** Show values while they are dragged on the canvas or being written. */
 function useLive(chosen: readonly Layer[]) {
-  const overlay = useStudio((s) => s.edit.overlay);
+  const overlay = useStudio(unsaved);
   const below = useStudio((s) => s.below);
   return useMemo(
     () =>
@@ -291,15 +292,21 @@ function Properties({
   const auto = names.size === 1 && layer.name === "Stack";
   const mixed = !several && runsOf(layer).length > 0;
   const locked = useStudio(lockedBy);
+  const waiting = useStudio((s) => s.choices.length > 0);
   const hiddenProps = chosen.flatMap((l) => ownOf(l)?.hiddenProps ?? []);
   return (
     <>
       <Title chosen={chosen} layers={layers} locked={!!locked} />
       {!several && <SharedBadge layer={chosen[0]} />}
       {locked && (
-        <p className="inspector-locked" role="note">
+        <p
+          className="inspector-locked"
+          role="note"
+          data-waiting={waiting || undefined}
+        >
           <Glyph name="lock" size={14} />
           {locked}
+          {waiting && " Your change is saved then."}
         </p>
       )}
       {!several && (

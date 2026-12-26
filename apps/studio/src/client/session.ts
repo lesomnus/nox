@@ -46,6 +46,8 @@ export type EditOptions = {
   summary?: string;
   /** The step in the history that this edit completes. One undo then takes both back. */
   extend?: string;
+  /** Ends once nobody else has the file. The edit then waits for that instead of failing. */
+  free?: () => Promise<void>;
 };
 export type GestureOptions = EditOptions & {
   /**
@@ -487,7 +489,7 @@ export class EditSession {
   }
 
   /** Starts a drag or a scrub. The server hears of it with the first `update`. */
-  gesture({ at, summary, extend, drawn }: GestureOptions = {}): Gesture {
+  gesture({ at, summary, extend, free, drawn }: GestureOptions = {}): Gesture {
     const base = at ?? this.state.revision;
     const pending: Pending = { base, commands: [] };
     let commands = new Map<string, NodeCommand>();
@@ -562,6 +564,7 @@ export class EditSession {
       pending,
       summary,
       extend,
+      free,
       drawn,
       drafts,
       /** Whether these commands are the last ones. */
@@ -815,6 +818,7 @@ export class EditSession {
     pending: Pending;
     summary?: string;
     extend?: string;
+    free?: () => Promise<void>;
     drawn?: boolean;
     drafts?: Drafts;
     ends(): boolean;
@@ -1068,13 +1072,15 @@ export class EditSession {
         this.modelOf(pending.base)?.layers,
       ),
       extend,
-    }: Pick<EditOptions, "summary" | "extend">,
+      free,
+    }: Pick<EditOptions, "summary" | "extend" | "free">,
   ): Promise<EditResult | undefined> {
     const { client, document } = this;
     const patience = Date.now() + HELD_MS;
     const current = () =>
       this.reviewed()?.revision ?? client.state?.documents[document]?.revision;
     for (let tries = 1; ; tries++) {
+      await free?.();
       const open = this.reviewed();
       const base = current();
       if (!base) return undefined;
@@ -1103,7 +1109,7 @@ export class EditSession {
         const { code } = e as StudioError;
         if (code === "lease_held" || code === "document_busy") {
           // Two windows saved at the same moment. The other one is done soon.
-          if (Date.now() > patience) throw e;
+          if (!free && Date.now() > patience) throw e;
           await new Promise((resolve) => setTimeout(resolve, HELD_PAUSE_MS));
           tries--;
           continue;

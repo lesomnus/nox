@@ -22,7 +22,7 @@ import {
   splitName,
   variantOf,
 } from "../state/parts";
-import { nameOfLayer, run, setProps } from "../state/store";
+import { nameOfLayer, runChoice, setProps } from "../state/store";
 import { Field, LockedField, Row, type FieldProps } from "./fields";
 import { labelOf, spokenName } from "./sections";
 
@@ -89,7 +89,7 @@ function edit(layer: Layer, given: string, change: ListEdit) {
   const { name, path } = splitName(given);
   const what = labelOf(given, layer).toLowerCase();
   const done = { insert: "Add to", remove: "Remove from", move: "Reorder" };
-  return run(
+  return runChoice(
     {
       type: "list",
       id: layer.id,
