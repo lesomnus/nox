@@ -1,7 +1,7 @@
 //! Open TSX documents and their synchronization with the disk.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -9,12 +9,13 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+use crate::disk::sync_directory;
 use crate::engine_api::{Model, guarded};
 use crate::error::{Code, Failure, Outcome};
 use crate::history::FileChange;
-use crate::journal::{Entry, Record, Recovered, Recovery};
+use crate::journal::{Entry, Record, Recovered, Recovery, staged_name};
 use crate::protocol::{DocumentCreate, SessionKind};
-use crate::studio::{Actor, Core, secret};
+use crate::studio::{Actor, Core};
 use crate::workspace::{Location, revision};
 
 /// The largest source a document may have, in bytes.
@@ -322,21 +323,40 @@ impl Core {
                 "An earlier interrupted write has to be undone first.",
             ));
         }
+        let notes = self.journal.notes();
+        // Several files are one step only with the journal.
+        let journaled = files.len() > 1;
         let mut entries = Vec::new();
+        let mut waiting = BTreeSet::new();
         for file in &files {
+            let staged = match self.take_prepared(file) {
+                Some(name) => name,
+                None => {
+                    let name =
+                        staged_name().map_err(|e| Failure::io("name a temporary file", &e))?;
+                    if !journaled {
+                        notes.add(&name, &file.path);
+                    }
+                    waiting.insert(name.clone());
+                    name
+                }
+            };
             entries.push(Entry {
                 path: file.path.clone(),
-                staged: staged_name()?,
+                staged,
                 before: file.before.clone(),
                 after_revision: revision(&file.after),
             });
         }
         let record = Record::new(entries);
-        let result = self
-            .journal
-            .begin(&record)
-            .map_err(|e| Failure::io("write the journal", &e))
-            .and_then(|()| self.replace(&files, &record));
+        let begun = if journaled {
+            self.journal
+                .begin(&record)
+                .map_err(|e| Failure::io("write the journal", &e))
+        } else {
+            Ok(())
+        };
+        let result = begun.and_then(|()| self.replace(&files, &record, &waiting));
         if let Err(failure) = result {
             let undone = self.journal.recover(&*self.disk, &self.workspace, &record);
             // A step can report an error after it took effect.
@@ -344,6 +364,8 @@ impl Core {
             if !undone.as_ref().is_ok_and(done) {
                 if undone.is_err() {
                     self.interrupted = Some(record);
+                } else {
+                    record.files.iter().for_each(|f| notes.remove(&f.staged));
                 }
                 for file in &files {
                     // Announces an external save that got in the way.
@@ -351,18 +373,37 @@ impl Core {
                 }
                 return Err(failure);
             }
-        } else if self.journal.finish().is_err() {
-            self.interrupted = Some(record);
+        } else if journaled && self.journal.finish().is_err() {
+            self.interrupted = Some(record.clone());
         }
+        record.files.iter().for_each(|f| notes.remove(&f.staged));
         for file in &files {
             self.adopt(&file.document, file.after.clone(), origin.clone());
         }
         Ok(files)
     }
 
-    fn replace(&self, files: &[FileChange], record: &Record) -> Outcome<()> {
+    /// The name of the file that was prepared for this change before the request had the lock.
+    fn take_prepared(&mut self, file: &FileChange) -> Option<String> {
+        let at = self
+            .prepared
+            .iter()
+            .position(|p| p.document == file.document && p.text == file.after)?;
+        Some(self.prepared.swap_remove(at).staged)
+    }
+
+    /// `waiting` are the names of the files that nobody has prepared yet.
+    fn replace(
+        &self,
+        files: &[FileChange],
+        record: &Record,
+        waiting: &BTreeSet<String>,
+    ) -> Outcome<()> {
         let root = self.workspace.root();
         for (file, entry) in files.iter().zip(&record.files) {
+            if !waiting.contains(&entry.staged) {
+                continue;
+            }
             let path = root.join(&file.path);
             self.disk
                 .stage(
@@ -389,6 +430,20 @@ impl Core {
                 .publish(&path.with_file_name(&entry.staged), &path)
                 .map_err(|e| Failure::io("replace the file", &e))?;
         }
+        let directories: BTreeSet<_> = files
+            .iter()
+            .filter_map(|f| root.join(&f.path).parent().map(PathBuf::from))
+            .collect();
+        for directory in directories {
+            if files.len() > 1 {
+                // Before the journal goes. The files were replaced, so an error here is not one of
+                // the write.
+                let _ = sync_directory(&directory);
+            } else {
+                // Until then a power failure can bring back the version before, as a whole.
+                let _ = self.settling.send(directory);
+            }
+        }
         Ok(())
     }
 
@@ -407,11 +462,6 @@ fn conflict(document: &str, revision: &str) -> Failure {
         "The source changed. Review the latest version before editing.",
     )
     .with(json!({ "document": document, "revision": revision }))
-}
-
-fn staged_name() -> Outcome<String> {
-    let unique = secret().map_err(|e| Failure::io("name a temporary file", &e))?;
-    Ok(format!(".nox-{unique}.tmp"))
 }
 
 pub(crate) fn check_size(length: usize) -> Outcome<()> {

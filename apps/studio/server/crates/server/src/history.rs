@@ -7,16 +7,21 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::documents::Change;
 use crate::engine_api::{ChangeSummary, guarded};
 use crate::error::{Code, Failure, Outcome};
+use crate::kept::{Loaded, State};
 use crate::merge::{hunks, merge, parts};
 use crate::protocol::{HistoryRead, HistoryStep, SessionKind};
+use crate::sessions::hashed;
 use crate::studio::{Actor, Core};
 use crate::workspace::revision;
 
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FileChange {
     pub document: String,
     pub path: String,
@@ -26,8 +31,10 @@ pub struct FileChange {
     pub changes: Option<ChangeSummary>,
 }
 
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Entry {
-    id: u64,
+    pub(crate) id: u64,
     summary: String,
     task: Option<String>,
     actor: Actor,
@@ -37,7 +44,10 @@ pub struct Entry {
     commands: Vec<Value>,
     files: Vec<FileChange>,
     /// Set while the entry is undone. Later undos have higher numbers.
-    undone: Option<u64>,
+    pub(crate) undone: Option<u64>,
+    /// Another number whenever the entry got other content, for `kept.rs`.
+    #[serde(skip)]
+    pub(crate) version: u64,
 }
 
 impl Entry {
@@ -62,6 +72,7 @@ impl Entry {
             commands,
             files,
             undone: None,
+            version: 0,
         }
     }
 
@@ -110,7 +121,13 @@ pub struct History {
     entries: VecDeque<Entry>,
     issued: u64,
     undos: u64,
+    versions: u64,
+    /// What a save outside Studio ended, as clients see it, so that they can tell. Oldest first.
+    lost: VecDeque<Value>,
 }
+
+/// How many of the lost entries are kept.
+const LOST_LIMIT: usize = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Direction {
@@ -129,6 +146,7 @@ impl History {
             "entries": self.entries.iter().map(Entry::view).collect::<Vec<_>>(),
             "undo": next(Direction::Undo),
             "redo": next(Direction::Redo),
+            "lost": self.lost,
         })
     }
 
@@ -183,6 +201,8 @@ impl History {
             self.issued += 1;
             entry.id = self.issued;
         }
+        self.versions += 1;
+        entry.version = self.versions;
         self.drop_undone(entry.documents(), Some(&entry.owner));
         self.entries.push_back(entry);
         let mut bytes: usize = self.entries.iter().map(Entry::bytes).sum();
@@ -226,7 +246,7 @@ impl History {
     /// Drops every entry that cannot be applied again because this document changed outside:
     /// entries that contain it, and entries that can only be reached through those.
     fn forget(&mut self, document: &str) -> bool {
-        let count = self.entries.len();
+        let before: Vec<_> = self.entries.iter().map(|e| (e.id, e.view())).collect();
         let start = BTreeSet::from([document.to_owned()]);
         self.drop_undone(start.clone(), None);
         let mut lost = start;
@@ -239,7 +259,16 @@ impl History {
             }
         }
         self.entries = kept;
-        self.entries.len() != count
+        let gone = before
+            .into_iter()
+            .filter(|(id, _)| self.entries.iter().all(|e| e.id != *id));
+        let count = self.lost.len();
+        self.lost.extend(gone.map(|(_, view)| view));
+        let any = self.lost.len() != count;
+        while self.lost.len() > LOST_LIMIT {
+            self.lost.pop_front();
+        }
+        any
     }
 
     fn mark(&mut self, id: u64, direction: Direction) {
@@ -286,8 +315,71 @@ impl Core {
     }
 
     fn announce_history(&mut self) {
+        self.keep_history();
         let view = self.history.view();
         self.emit("history.changed", json!({ "history": view }));
+    }
+
+    /// Writes down what changed. Only sessions that still run have a key that is not known yet.
+    pub(crate) fn keep_history(&mut self) {
+        let owners: BTreeSet<_> = self.history.entries.iter().map(|e| &e.owner).collect();
+        let lost = self.history.lost.iter().filter_map(|e| e["owner"].as_str());
+        let owners: BTreeSet<_> = owners.into_iter().map(String::as_str).chain(lost).collect();
+        self.owners.retain(|id, _| owners.contains(id.as_str()));
+        for id in owners {
+            if let Some(session) = self.sessions.get(id) {
+                self.owners.insert(id.to_owned(), hashed(&session.key));
+            }
+        }
+        let documents: BTreeSet<_> = (self.history.entries.iter())
+            .flat_map(|e| e.files.iter().map(|f| &f.document))
+            .collect();
+        let state = State {
+            issued: self.history.issued,
+            sessions: self.sessions.issued(),
+            revisions: documents
+                .into_iter()
+                .filter_map(|id| Some((id.clone(), self.documents.get(id)?.revision.clone())))
+                .collect(),
+            owners: self.owners.clone(),
+        };
+        let lost = self.history.lost.iter().cloned().collect();
+        self.kept.save(self.history.entries.iter(), lost, state);
+    }
+
+    /// Takes over the history of the last run, without the entries of files that are different now.
+    pub(crate) fn restore_history(&mut self) {
+        let Loaded {
+            entries,
+            lost,
+            state,
+        } = self.kept.load();
+        self.sessions.skip(state.sessions);
+        self.owners = state.owners;
+        self.history.issued = state.issued;
+        self.history.lost = lost.into();
+        let mut files = BTreeMap::new();
+        for mut entry in entries {
+            // Tasks count from the beginning again.
+            entry.task = None;
+            self.history.issued = self.history.issued.max(entry.id);
+            self.history.undos = self.history.undos.max(entry.undone.unwrap_or(0));
+            self.history.versions += 1;
+            entry.version = self.history.versions;
+            for file in &entry.files {
+                files.insert(file.document.clone(), file.path.clone());
+            }
+            self.history.entries.push_back(entry);
+        }
+        for (document, path) in files {
+            // It stays open, so that a change from outside is noticed from now on.
+            let _ = self.open_document(&path);
+            let now = self.documents.get(&document).map(|d| &d.revision);
+            if now.is_none() || now != state.revisions.get(&document) {
+                self.history.forget(&document);
+            }
+        }
+        self.keep_history();
     }
 
     pub(crate) fn read_history(&self, params: &HistoryRead) -> Outcome<Value> {

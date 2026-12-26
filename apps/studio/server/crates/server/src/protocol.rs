@@ -144,6 +144,10 @@ pub struct SessionOpen {
     /// event stream.
     #[serde(default)]
     pub idle_ms: Option<u64>,
+    /// The key of a session of this client that ended, or that an earlier run of the server had.
+    /// The new session can undo what that one did.
+    #[serde(default)]
+    pub resume: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
