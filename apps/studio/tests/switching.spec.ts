@@ -263,3 +263,24 @@ test("what a frame still tells of the screen before is not looked for", async ({
   );
   expect([answer.status(), await answer.json()]).toEqual([200, null]);
 });
+
+test.describe("a screen that exports more than components", () => {
+  test.use({
+    source: board() + "export const people = ['Ada'];\n",
+    // Fast Refresh says so, and the frame shows the change nevertheless.
+    logs: /Could not Fast Refresh/,
+  });
+  test("is edited without loading Studio again", async ({ studio, page }) => {
+    await mark(page);
+    await studio.selectLayer(1);
+    await studio.field("gap").fill("12");
+    await studio.field("gap").press("Enter");
+    await expect(studio.node(1)).toHaveCSS("row-gap", "12px");
+    await studio.field("gap").fill("14");
+    await studio.field("gap").press("Enter");
+    await expect(studio.node(1)).toHaveCSS("row-gap", "14px");
+    await page.waitForTimeout(1000);
+    expect(await isSame(page)).toBe(true);
+    expect(studio.read()).toContain("gap={14}");
+  });
+});

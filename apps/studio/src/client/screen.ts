@@ -98,6 +98,8 @@ export function followScreen(
   // The latest run React has rendered.
   let drawn = runs;
   let paused = false;
+  /** Counts the modules that take the place of another. Only the last one is shown. */
+  let replacing = 0;
   const present = (now = evaluated()) =>
     show({
       component,
@@ -196,11 +198,22 @@ export function followScreen(
   return {
     replace(module) {
       if (!module || paused) return;
-      leave();
-      component = of(module as ScreenModule);
-      present();
+      const own = ++replacing;
+      const put = () => {
+        if (paused || own !== replacing) return;
+        leave();
+        component = of(module as ScreenModule);
+        present();
+      };
+      // As React does with a version that nobody wants to see.
+      const held = edit.hold?.();
+      if (held) void held.then(put);
+      else put();
     },
-    pause: () => void (paused = true),
+    pause() {
+      paused = true;
+      replacing++;
+    },
     open,
   };
 }

@@ -28,12 +28,15 @@ export function urlOf(root: string, id: string) {
  * The code of such a module. The frame stays the same document when another screen is opened, and
  * a browser runs a module only once for each address, so every opening needs an address of its own.
  * Vite finds out from the text of this module who has to hear of changes: it looks for the path in
- * `accept` and in an import, which never runs.
+ * `accept` and in an import, which never runs. A screen that exports more than components accepts
+ * its changes and then passes them on. Vite reloads every page unless this module takes them by
+ * itself. The frame has shown them by then.
  */
 export function loaderCode(root: string, path: string, id: string) {
   const file = JSON.stringify(id);
   return `export const load = (time) => import(/* @vite-ignore */ ${JSON.stringify(urlOf(root, id) + "?t=")} + time);
 import.meta.hot?.accept(${file}, (next) => globalThis.__noxReplaced?.(${JSON.stringify(path)}, next));
+import.meta.hot?.accept();
 if (0) import(${file});
 `;
 }
