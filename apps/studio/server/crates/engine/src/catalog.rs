@@ -355,13 +355,7 @@ impl Spec {
                 && !text.ends_with(is_space)
                 && text.encode_utf16().count() <= 256
                 && !text.contains(is_unsafe)
-                && is_css(
-                    text,
-                    syntax,
-                    self.values,
-                    self.signed,
-                    &catalog.colors,
-                )
+                && is_css(text, syntax, self.values, self.signed, &catalog.colors)
         })
     }
 

@@ -469,7 +469,13 @@ pub fn is_extreme(text: &str) -> bool {
 }
 
 /// Whether a browser would accept the text for a property with this syntax.
-pub fn is_css(text: &str, syntax: Syntax, values: Option<usize>, signed: bool, colors: &[String]) -> bool {
+pub fn is_css(
+    text: &str,
+    syntax: Syntax,
+    values: Option<usize>,
+    signed: bool,
+    colors: &[String],
+) -> bool {
     let Some(nodes) = Reader { rest: text }.nodes(None) else {
         return false;
     };
