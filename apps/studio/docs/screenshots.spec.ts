@@ -99,6 +99,37 @@ test("components", async ({ studio, page }) => {
   await shoot(page, "components");
 });
 
+test("a component", async ({ studio, page }) => {
+  await studio.click(studio.screen().getByText("Photographer"), {
+    modifiers: ["ControlOrMeta"],
+  });
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.press("Control+/");
+  await page
+    .getByRole("combobox", { name: "Find an action" })
+    .fill("create component");
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Create component" });
+  await dialog.getByLabel("Name").fill("Photographer");
+  await dialog.getByRole("radio", { name: "This file" }).check();
+  await shoot(page, "create-component");
+  await dialog.getByRole("button", { name: "Create component" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(studio.selection()).toHaveCount(1);
+  await expect(studio.button("Edit component")).toBeVisible();
+  await shoot(page, "instance");
+  await studio.button("Edit component").click();
+  await expect(
+    page.getByRole("navigation", { name: "Open component" }),
+  ).toContainText("Photographer");
+  await studio.loaded();
+  await studio.click(studio.screen().getByText("Seoul"), {
+    modifiers: ["ControlOrMeta"],
+  });
+  await expect(studio.selection()).toHaveCount(1);
+  await shoot(page, "edit-component");
+});
+
 test("open file", async ({ studio, page }) => {
   await expect(studio.layers().first()).toBeVisible();
   await page.keyboard.press("Control+o");
