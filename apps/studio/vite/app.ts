@@ -95,13 +95,17 @@ export async function checkNox(root: string, uiNames: ReadonlySet<string>) {
     `${NOX} ${version} of this app lacks ${missing.join(", ")}. Studio does not offer ${missing.length === 1 ? "it" : "them"}.`,
   );
   const gone = new Set<string>(missing);
-  const uses = (code: string) => missing.some((n) => code.includes(`<${n}`));
+  const uses = (code: string) =>
+    missing.some((n) => new RegExp(`<${n}\\b`).test(code));
   const catalog: CatalogData = {
     ...own,
     components: own.components.filter((c) => !gone.has(c.name)),
-    presets: own.presets.filter(
-      (p) => !gone.has(p.component ?? p.name) && !uses(p.template),
-    ),
+    presets: own.presets
+      .filter((p) => !gone.has(p.component ?? p.name) && !uses(p.template))
+      // Without what it usually comes with, the component itself is still there.
+      .map(({ starter, ...p }) =>
+        starter && !uses(starter) ? { ...p, starter } : p,
+      ),
   };
   return { notices, catalog };
 }

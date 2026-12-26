@@ -47,6 +47,8 @@ export const styleFields = {
   ),
   gridTemplateColumns: text,
   gap: { ...length, values: 2 },
+  rowGap: length,
+  columnGap: length,
   width: size,
   height: size,
   minWidth: length,

@@ -1,0 +1,112 @@
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { layer, test } from "./external";
+import { expect } from "./studio";
+
+// The CSS on the page is what Tailwind writes, which `tailwind.spec.ts` only has a stub for.
+test.use({
+  example: { name: "studio-tailwind", screen: "src/screens/projects.tsx" },
+});
+/** Tailwind has a program for every platform, which npm leaves out where there is none. */
+test.beforeEach(({ app }) => {
+  let problem = "";
+  try {
+    const from = createRequire(join(app.root, "package.json"));
+    const vite = createRequire(from.resolve("@tailwindcss/vite"));
+    createRequire(vite.resolve("@tailwindcss/node"))("@tailwindcss/oxide");
+  } catch (e) {
+    problem = String(e).split("\n")[0];
+  }
+  test.skip(
+    !!problem && !process.env.CI,
+    `Tailwind does not run on ${process.platform}-${process.arch}: ${problem}`,
+  );
+});
+/** The rules that Studio put on the page to draw something. */
+const drawn = (studio: { screen(): import("@playwright/test").FrameLocator }) =>
+  studio
+    .screen()
+    .locator("html")
+    .evaluate((html) =>
+      [
+        ...html.querySelectorAll<HTMLStyleElement>("style[data-nox-overlay]"),
+      ].flatMap((s) =>
+        [...(s.sheet?.cssRules ?? [])]
+          .map((rule) => rule.cssText)
+          .filter((text) => !text.includes(":empty")),
+      ),
+    );
+
+test("a value becomes a class, and Tailwind takes over from Studio", async ({
+  app,
+  studio,
+}) => {
+  const main = studio.screen().locator("main");
+  await expect(main).toHaveCSS("padding-top", "16px");
+  await expect(main).toHaveCSS("color", "rgb(29, 36, 51)");
+  await layer(studio, "main").click();
+  await expect(studio.field("padding")).toHaveValue("16");
+  await studio.field("padding").fill("44");
+  await studio.field("padding").press("Enter");
+  await expect(main).toHaveCSS("padding-top", "44px");
+  await expect
+    .poll(app.diff)
+    .toEqual([
+      '-\t\t<main className="flex flex-col gap-4 p-4 text-ink">',
+      '+\t\t<main className="flex flex-col gap-4 p-11 text-ink">',
+    ]);
+  // Nothing is left of what Studio drew once the CSS of the class is there.
+  await expect.poll(() => drawn(studio), { timeout: 30_000 }).toEqual([]);
+  await expect(main).toHaveCSS("padding-top", "44px");
+
+  await layer(studio, "h1").click();
+  const color = studio.page.getByRole("combobox", {
+    name: "color",
+    exact: true,
+  });
+  await color.fill("brand");
+  await color.press("Enter");
+  await expect
+    .poll(studio.read)
+    .toContain('<h1 className="text-lg font-bold text-brand">');
+  await expect(studio.screen().getByRole("heading")).toHaveCSS(
+    "color",
+    "rgb(59, 91, 219)",
+  );
+  await expect.poll(() => drawn(studio), { timeout: 30_000 }).toEqual([]);
+});
+
+test("the two axes of a gap are edited on their own", async ({
+  app,
+  studio,
+}) => {
+  const { page } = studio;
+  const card = studio.screen().locator(".card");
+  await layer(studio, "div").click();
+  await expect(studio.field("columnGap")).toHaveValue("8");
+  await expect(studio.field("rowGap")).toHaveValue("24");
+  await expect(studio.field("padding")).toHaveValue("18");
+  await studio.field("columnGap").fill("12");
+  await studio.field("columnGap").press("Enter");
+  await expect(card).toHaveCSS("column-gap", "12px");
+  await expect
+    .poll(studio.read)
+    .toContain("flex-wrap gap-x-3 gap-y-6 rounded-md");
+  // On the canvas as well.
+  const handle = page.locator('.spacing[data-kind="gap"][data-axis="y"]');
+  const box = (await handle.first().boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 4, { steps: 4 });
+  await page.mouse.move(x, y + 8, { steps: 4 });
+  await expect(card).toHaveCSS("row-gap", "32px");
+  await page.mouse.up();
+  await expect
+    .poll(studio.read)
+    .toContain("flex-wrap gap-x-3 gap-y-8 rounded-md");
+  await expect(card).toHaveCSS("column-gap", "12px");
+  await studio.button("Undo").click();
+  await studio.button("Undo").click();
+  await expect.poll(app.diff).toEqual([]);
+});

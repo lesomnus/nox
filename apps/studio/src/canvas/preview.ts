@@ -4,7 +4,7 @@ import type { NodeCommand } from "../client";
 import { appInfo } from "../state/app";
 import { splitClasses, stylesOf } from "../state/tailwind";
 import { knownVersion, latestVersion } from "../client/version";
-import type { Plan } from "../frame/protocol";
+import type { Drawn, Plan } from "../frame/protocol";
 import { cssOf, isToken } from "../frame/styles";
 import {
   getSession,
@@ -99,8 +99,11 @@ const built = {
   classes: new Set<string>(),
   fresh: new Set<string>(),
 };
-/** How long Tailwind may take after a save. */
-const BUILD_MS = 1500;
+/**
+ * The frame stops to draw a class when its CSS is there. Tailwind may never write it, for example
+ * because it does not read the file, and then the page has to show that.
+ */
+const NEVER_MS = 15_000;
 const layersAt = (revision: string) => {
   const { model } = getState();
   return model.revision === revision
@@ -120,7 +123,7 @@ function followSaved(revision: string) {
     for (const name of now)
       if (!built.classes.has(name)) {
         built.fresh.add(name);
-        setTimeout(() => built.fresh.delete(name) && draw(), BUILD_MS);
+        setTimeout(() => built.fresh.delete(name) && draw(), NEVER_MS);
       }
   Object.assign(built, { revision, classes: now });
 }
@@ -131,7 +134,7 @@ function followSaved(revision: string) {
 function classStyles(
   commands: readonly NodeCommand[],
   revision: string,
-): NodeCommand[] {
+): Drawn[] {
   const theme = appInfo().utilities;
   if (!theme) return [];
   const given = new Map(
@@ -156,11 +159,16 @@ function classStyles(
           f.value !== undefined &&
           f.utility === undefined,
       );
-    return Object.entries(stylesOf(classes, theme, isNew)).flatMap(
-      ([name, value]): NodeCommand[] =>
+    return stylesOf(classes, theme, isNew).flatMap(
+      ({ name, value, utility }): Drawn[] =>
         styled(name)
           ? []
-          : [{ type: "set", id: layer.id, name: "style", path: [name], value }],
+          : [
+              {
+                ...{ type: "set", id: layer.id, name: "style" },
+                ...{ path: [name], value, of: utility },
+              },
+            ],
     );
   });
 }

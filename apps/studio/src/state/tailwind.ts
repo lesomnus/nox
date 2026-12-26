@@ -35,6 +35,8 @@ const spaced: Record<string, readonly string[]> = {
     ]),
   ),
   gap: ["gap"],
+  "gap-x": ["columnGap"],
+  "gap-y": ["rowGap"],
   size: ["width", "height"],
   w: ["width"],
   h: ["height"],
@@ -259,13 +261,6 @@ export function readUtilities(
       uses.set(prop, { value, utility: name });
   return uses;
 }
-/** The classes that say something about a style which this module does not read. */
-export function unreadable(classes: readonly string[], prop: string) {
-  if (prop !== "gap") return;
-  const found = classes.filter((name) => /^(\w+[-:])?gap-[xy]-/.test(name));
-  return found.length ? found.join(" ") : undefined;
-}
-
 const bracketed = (value: Value) =>
   `[${typeof value === "number" ? `${value}px` : String(value).trim().replace(/\s+/g, "_")}]`;
 
@@ -386,12 +381,11 @@ export function stylesOf(
   classes: readonly string[],
   theme: TailwindTheme,
   counts: (name: string) => boolean,
-): Record<string, Value> {
-  return Object.fromEntries(
-    [...readUtilities(classes, theme)].flatMap(([prop, { value, utility }]) =>
+): { name: string; value: Value; utility: string }[] {
+  return [...readUtilities(classes, theme)].flatMap(
+    ([name, { value, utility }]) =>
       counts(utility)
-        ? [[prop, own(theme.colors, String(value)) ?? value]]
+        ? [{ name, value: own(theme.colors, String(value)) ?? value, utility }]
         : [],
-    ),
   );
 }

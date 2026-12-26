@@ -13,7 +13,6 @@ import { partName } from "./parts";
 import {
   readUtilities,
   splitClasses,
-  unreadable,
   utilityProps,
   writeUtilities,
   type TailwindTheme,
@@ -127,14 +126,12 @@ export function liftUtilities(layer: Layer): Layer {
     )
       return field;
     const use = uses.get(name);
-    const other = unreadable(classes, name);
-    if (use || other)
+    if (use)
       return {
         ...field,
         ...color,
-        value: other ? undefined : use!.value,
-        utility: use?.utility ?? other,
-        ...(other && { locked: other, unlock: undefined }),
+        value: use.value,
+        utility: use.utility,
       } as Property;
     return (
       isUtility(plain, field.name) ? { ...field, ...color } : field

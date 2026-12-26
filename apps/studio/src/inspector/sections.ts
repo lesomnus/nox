@@ -38,7 +38,7 @@ const known = new Map([
 const htmlSections = new Map([
   ...list(
     "Layout",
-    "display flexDirection flexWrap alignItems justifyContent gridTemplateColumns gap position top right bottom left zIndex",
+    "display flexDirection flexWrap alignItems justifyContent gridTemplateColumns gap rowGap columnGap position top right bottom left zIndex",
   ),
   ...list("Size", "flexGrow flexShrink width height"),
   ...list(
@@ -49,7 +49,7 @@ const htmlSections = new Map([
 ]);
 /** The styles that stay hidden until they are set. */
 const quiet =
-  "flexDirection flexWrap alignItems justifyContent gridTemplateColumns gap position top right bottom left zIndex minWidth maxWidth minHeight maxHeight flexGrow flexShrink overflow paddingTop paddingRight paddingBottom paddingLeft marginTop marginRight marginBottom marginLeft border borderRadius boxShadow opacity lineHeight letterSpacing title".split(
+  "flexDirection flexWrap alignItems justifyContent gridTemplateColumns gap rowGap columnGap position top right bottom left zIndex minWidth maxWidth minHeight maxHeight flexGrow flexShrink overflow paddingTop paddingRight paddingBottom paddingLeft marginTop marginRight marginBottom marginLeft border borderRadius boxShadow opacity lineHeight letterSpacing title".split(
     " ",
   );
 const text = "variant as font size weight align wrap lines truncate color";

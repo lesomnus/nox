@@ -62,6 +62,7 @@ describe("utilities of Tailwind", () => {
     ],
     ["text-[13px] bg-[#abc]", { fontSize: 13, backgroundColor: "#abc" }],
     ["text-[#123456]", { color: "#123456" }],
+    ["gap-4 gap-x-2 gap-y-[5px]", { gap: 16, columnGap: 8, rowGap: 5 }],
     ["font-bold rounded", { fontWeight: 700, borderRadius: 4 }],
     ["rounded-md opacity-50", { borderRadius: 6, opacity: 0.5 }],
     [
@@ -82,6 +83,10 @@ describe("utilities of Tailwind", () => {
     ["p-4", { padding: 24 }, "p-6"],
     ["a p-4 b", { padding: 13 }, "a p-[13px] b"],
     ["a", { gap: 16 }, "a gap-4"],
+    ["gap-4 gap-x-2", { columnGap: 12 }, "gap-4 gap-x-3"],
+    ["gap-x-2", { rowGap: 13 }, "gap-x-2 gap-y-[13px]"],
+    ["gap-4 gap-x-2", { columnGap: undefined }, "gap-4"],
+    ["gap-4 gap-x-2", { gap: 20 }, "gap-5 gap-x-2"],
     ["p-4", { padding: 18 }, "p-gutter"],
     ["p-4", { paddingLeft: 8 }, "p-4 pl-2"],
     ["px-4", { paddingLeft: 8 }, "px-4 pl-2"],
@@ -137,7 +142,10 @@ describe("utilities of Tailwind", () => {
     const isNew = (name: string) => name !== "gap-2";
     expect(
       stylesOf(splitClasses("p-6 gap-2 text-red-500"), theme, isNew),
-    ).toEqual({ padding: 24, color: "#ef4444" });
+    ).toEqual([
+      { name: "color", value: "#ef4444", utility: "text-red-500" },
+      { name: "padding", value: 24, utility: "p-6" },
+    ]);
   });
 });
 
@@ -158,7 +166,10 @@ describe("elements with classes", () => {
       '<div className="p-4 gap-x-2 text-red-500" style={{ width: 80 }} />';
     expect(field(tag, "padding")).toMatchObject({ value: 16, utility: "p-4" });
     expect(field(tag, "color")).toMatchObject({ value: "red-500" });
-    expect(field(tag, "gap")).toMatchObject({ locked: "gap-x-2" });
+    expect(field(tag, "gap")?.value).toBeUndefined();
+    expect(field(tag, "columnGap")).toMatchObject({
+      ...{ value: 8, utility: "gap-x-2" },
+    });
     expect(field(tag, "width")?.utility).toBeUndefined();
     expect(field(tag, "width")?.value).toBe(80);
   });

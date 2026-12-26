@@ -1,0 +1,15 @@
+@import 'tailwindcss';
+
+:root {
+	--ink: #1d2433;
+}
+@theme {
+	--color-brand: #3b5bdb;
+	--color-ink: var(--ink);
+	--spacing-gutter: 18px;
+}
+@layer components {
+	.card {
+		border: 1px solid #d0d5dd;
+	}
+}

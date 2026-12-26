@@ -33,9 +33,19 @@ const weights = (all: Record<string, unknown> | undefined) =>
     ),
   );
 
-/** Nested colors as `red-500`. Functions need the CSS that Tailwind writes. */
+/** The colour that a function of the configuration returns for no transparency. */
+function called(color: (options: object) => unknown) {
+  try {
+    const css = color({ opacityValue: "1" });
+    return typeof css === "string" ? css : undefined;
+  } catch {
+    // It wants something else. The class then stays a chip.
+  }
+}
+/** Nested colours as `red-500`. */
 function flat(colors: object, prefix = ""): [string, string][] {
-  return Object.entries(colors).flatMap(([key, value]): [string, string][] => {
+  return Object.entries(colors).flatMap(([key, given]): [string, string][] => {
+    const value = typeof given === "function" ? called(given) : given;
     const name =
       key === "DEFAULT" && prefix ? prefix : prefix ? `${prefix}-${key}` : key;
     if (typeof value === "string")

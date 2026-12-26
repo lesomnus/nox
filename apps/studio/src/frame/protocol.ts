@@ -92,10 +92,12 @@ export const openable: readonly string[] = [
   "DatePicker",
 ];
 
+/** `of` is a class that says the same, so nothing is drawn once the page has the CSS for it. */
+export type Drawn = NodeCommand & { of?: string };
 /** What to show on top of one version of the screen. Node IDs belong to that version. */
 export type Plan = {
   revision: string;
-  commands: NodeCommand[];
+  commands: Drawn[];
   /** Elements that follow the pointer, and where their top-left corners belong. */
   carried?: {
     ids: string[];
