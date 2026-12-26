@@ -1637,3 +1637,57 @@ p.card-hint.card-hint {
     animation: holder-in 120ms backwards;
   }
 }
+/* Like the banner of who has the file, with room for what became of a draft. */
+.lost-banner {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 32px;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(540px, calc(100% - 32px));
+  box-sizing: border-box;
+  padding: 10px 14px;
+  border: 1px solid var(--ui-action-error-color);
+  border-radius: 8px;
+  background: var(--studio-panel);
+  font-size: 12px;
+  line-height: 17px;
+}
+.lost-banner > p {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+}
+.lost-banner > p > .glyph {
+  flex: none;
+  margin-top: 1px;
+  color: var(--ui-action-error-color);
+}
+.lost-banner .card-actions {
+  margin-top: 8px;
+}
+.ask-away {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--studio-line);
+  font-size: 12px;
+}
+.ask-away > span {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ask-away .card-actions {
+  margin: 0;
+}
+.ask-away .card-actions button {
+  min-height: 26px;
+  padding: 2px 10px;
+}

@@ -48,7 +48,18 @@ export function placesOf(
 }
 
 /** Why a task ended without a result. */
-export function endOf({ state, reason, by }: Task) {
+export function endOf({ state, reason, by, lost }: Task) {
+  // What is not lost for good is not called discarded.
+  if (state === "cancelled" && lost.length)
+    switch (reason) {
+      case "external_change":
+        return "The file was saved outside Studio, where the draft had changes too. You can bring back what still fits.";
+      case "deleted":
+        return "The file was deleted or could not be read. You can still copy the changes of the draft.";
+      case "session_closed":
+      case "expired":
+        return "The draft was closed while nobody was there to decide. You can bring it back.";
+    }
   if (state === "rolled_back") return "Discarded. The file is as it was.";
   switch (reason) {
     case "external_change":

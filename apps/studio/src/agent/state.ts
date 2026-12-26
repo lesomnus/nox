@@ -22,7 +22,9 @@ import {
   type Selection,
   type Task,
 } from "../client";
+import { isActive } from "../client/state";
 import { load, save } from "../state/persist";
+import { openScreen } from "../state/screens";
 import {
   current,
   getSession,
@@ -31,7 +33,9 @@ import {
   setState as setStudio,
   settleEdits,
   subscribe as onStudio,
+  nameOf,
   nameOfLayer,
+  notify as tell,
 } from "../state/store";
 
 /** What the person lets the agent change with the next request. */
@@ -54,12 +58,28 @@ export type PictureDraft = {
   /** Its address for this page. */
   url: string;
 };
+/** The screen a request was written on, and what it is about there. */
+type Place = {
+  path: string;
+  document: string;
+  revision: string;
+  /** The selected layers in that version. */
+  ids: readonly string[];
+  /** Those besides the last one, by their names. */
+  others: Mention[];
+  scope: ScopeChoice;
+};
 /** A message that waits until the agent is done with the one before. */
 export type Queued = {
   id: number;
   prompt: string;
   mentions: Mention[];
   pictures: PictureDraft[];
+  on: Place;
+  /** The conversation that has to be done first, or none while that is only being started. */
+  after?: Chat;
+  /** It is about another screen than that conversation, so it begins one of its own. */
+  fresh: boolean;
 };
 export type AssistantState = {
   /** Undefined until the service answered. */
@@ -89,7 +109,7 @@ export type AssistantState = {
   /** The box for a request on the canvas, while it is open. */
   ask?: Ask;
   /** The layers that the last request was about, in the version it was sent for. */
-  asked?: { ids: readonly string[]; revision: string };
+  asked?: { path: string; ids: readonly string[]; revision: string };
   /** The change of a draft whose code is shown on the canvas. See `keyOf`. */
   inspected?: string;
 };
@@ -186,11 +206,10 @@ export const setExternal = (external: string) =>
   set({ external, problem: undefined });
 
 /** The permissions of the next request. */
-export function permissions({
-  scope,
-  selection,
-}: Pick<AssistantState, "scope" | "selection">): Permissions {
-  const { document } = getSession();
+export function permissions(
+  { scope, selection }: Pick<AssistantState, "scope" | "selection">,
+  document = getSession().document,
+): Permissions {
   const component = scope.whole ? null : (selection?.component ?? null);
   return {
     ...defaultScope({ document, component }),
@@ -207,8 +226,11 @@ export const allowsNothing = ({ layout, markup, behavior }: ScopeChoice) =>
 
 let publishing: Promise<unknown> = Promise.resolve();
 let published = "";
+let lent = false;
 /** Tells AI sessions what the person selected. */
 function publish() {
+  // The request of another screen is about what was selected there.
+  if (lent) return publishing;
   const { client, document } = getSession();
   const { model } = getState();
   const node = meant().at(-1);
@@ -266,22 +288,89 @@ export async function refreshChats() {
   if (chats) set({ chats });
 }
 function show(chat: Chat | undefined) {
-  if (state.chat !== chat) state.chat?.close();
+  const before = state.chat;
   save("assistant", { chat: chat?.id });
-  if (state.chat !== chat) {
-    unfollow();
-    unfollow = () => {};
-    if (chat)
-      unfollow = chat.subscribe(() => {
-        tellWork(chat);
-        advance(chat);
-      });
+  if (before !== chat) {
+    if (chat) follow(chat);
     tellWork(chat);
-    set({ queue: [], editing: undefined });
+    set({ editing: undefined });
   }
   set({ chat, external: "", problem: undefined, browsing: false });
+  if (before) release(before);
 }
-let unfollow = () => {};
+/** The conversations that this page listens to, with what ends it. */
+const followed = new Map<Chat, () => void>();
+function follow(chat: Chat) {
+  if (followed.has(chat)) return;
+  const stop = chat.subscribe(() => {
+    if (chat === state.chat) tellWork(chat);
+    advance(chat);
+    release(chat);
+  });
+  followed.set(chat, stop);
+}
+/** One that is not on the screen matters only as long as something waits for it. */
+function release(chat: Chat) {
+  if (chat === state.chat || state.queue.some((q) => q.after === chat)) return;
+  followed.get(chat)?.();
+  followed.delete(chat);
+  chat.close();
+}
+
+/** What a conversation has open now, and the files that it is about. */
+export function workOf(chat: Chat | undefined) {
+  if (!chat) return;
+  const { client } = getSession();
+  const now = chat.getState();
+  const task = openTask(client, now);
+  const paths = task
+    ? pathsOf(task)
+    : now.running
+      ? [now.turns.at(-1)?.selection?.path ?? ""].filter(Boolean)
+      : [];
+  return paths.length ? { task, paths, running: now.running } : undefined;
+}
+/** The files of an open task, those with changes first. */
+export function pathsOf({ changes, attached }: Task) {
+  const { documents } = getSession().client.state!;
+  const all = [...changes.map((c) => c.document), ...attached];
+  return [...new Set(all)].flatMap((d) => documents[d]?.path ?? []);
+}
+/** The work of a conversation, if all of it is on other screens than the open one. */
+export function workElsewhere(chat: Chat | undefined) {
+  const work = workOf(chat);
+  return work?.paths.includes(getState().model.file) ? undefined : work;
+}
+/** Shows a screen, and says why if it cannot. */
+export const goTo = (path: string) =>
+  openScreen(path).then(
+    () => true,
+    (e: Error) => {
+      tell(e.message, "error");
+      return false;
+    },
+  );
+
+let screen = "";
+/** The conversation of a draft comes with the screen that it is about. */
+async function followScreen() {
+  const { client, document } = getSession();
+  if (document === screen || !client.state) return;
+  screen = document;
+  const task = client.state.tasks.find(
+    (t) =>
+      isActive(t) &&
+      t.by.kind === "ai" &&
+      t.approver === client.session &&
+      t.attached.includes(document),
+  );
+  if (!task || state.external || workOf(state.chat)?.task?.id === task.id)
+    return;
+  await refreshChats();
+  const chat = state.chats.find((c) => c.task === task.id);
+  if (chat && getSession().document === document && !state.sending)
+    openChat(chat.id);
+}
 /** A draft that waits for review is locked again while the agent goes on with it. */
 function tellWork(chat: Chat | undefined) {
   const now = chat?.getState();
@@ -293,20 +382,29 @@ function tellWork(chat: Chat | undefined) {
 /** Sends what waits once the agent is done, unless the person stopped it. */
 function advance(chat: Chat) {
   const { turns, running } = chat.getState();
-  const [next, ...queue] = state.queue;
-  if (running || state.sending || !next || state.chat !== chat) return;
+  if (running || state.sending) return;
   const outcome = turns.at(-1)?.outcome;
-  if (outcome && ["review", "answered", "saved"].includes(outcome)) {
-    set({ queue });
-    return void send(next.prompt, next);
-  }
-  // Nothing is lost, but the person has to look first.
-  const prompts = state.queue.map((q) => q.prompt);
+  const well = outcome && ["review", "answered", "saved"].includes(outcome);
+  const mine = state.queue.filter((q) => q.after === chat);
+  // Nothing is lost, but the person has to look first. What is about another screen can go on.
+  if (!well) putBack(mine.filter((q) => !q.fresh));
+  const next = mine.find((q) => well || q.fresh);
+  if (!next) return;
+  unqueue(next.id);
+  void send(next.prompt, { ...next, to: next.fresh ? undefined : chat }, () =>
+    putBack([next]),
+  );
+}
+/** Messages that cannot go on by themselves are text to send again. */
+function putBack(items: readonly Queued[]) {
+  if (!items.length) return;
   set({
-    queue: [],
-    draft: [...prompts, state.draft].filter(Boolean).join("\n\n"),
-    mentions: [...state.queue.flatMap((q) => q.mentions), ...state.mentions],
-    pictures: [...state.queue.flatMap((q) => q.pictures), ...state.pictures],
+    queue: state.queue.filter((q) => !items.includes(q)),
+    draft: [...items.map((q) => q.prompt), state.draft]
+      .filter(Boolean)
+      .join("\n\n"),
+    mentions: [...items.flatMap((q) => q.mentions), ...state.mentions],
+    pictures: [...items.flatMap((q) => q.pictures), ...state.pictures],
   });
 }
 export async function retitleChat(id: string, title: string) {
@@ -321,6 +419,7 @@ export async function retitleChat(id: string, title: string) {
 export async function removeChat(id: string) {
   try {
     await deleteChat(id);
+    set({ queue: state.queue.filter((q) => q.after?.id !== id) });
     if (state.chat?.id === id) {
       show(undefined);
       set({ browsing: true });
@@ -333,10 +432,15 @@ export async function removeChat(id: string) {
 }
 
 /** Puts the last message back into the field, to send it once more in another form. */
-export function editTurn(turn: ChatTurn) {
-  if (!state.chat) return;
+export async function editTurn(turn: ChatTurn) {
+  if (!state.chat || !(await backTo(turn))) return;
   set({ editing: turn.turn, draft: turn.prompt, ...again(state.chat, turn) });
   focusComposer();
+}
+/** A message is sent again about the screen that it was about. */
+async function backTo({ selection }: ChatTurn) {
+  const path = selection?.path;
+  return !path || path === getState().model.file || goTo(path);
 }
 export const stopEditing = () =>
   set({ editing: undefined, draft: "", mentions: [], pictures: [] });
@@ -347,17 +451,21 @@ const again = (chat: Chat, { mentions, images }: ChatTurn) => ({
     url: pictureUrl(chat.id, name),
   })),
 });
-export function retryTurn(turn: ChatTurn) {
-  if (state.chat)
+export async function retryTurn(turn: ChatTurn) {
+  const { chat } = state;
+  if (chat && (await backTo(turn)))
     return send(turn.prompt, {
-      ...again(state.chat, turn),
+      ...again(chat, turn),
+      to: chat,
       replaces: turn.turn,
     });
 }
 /** Asks once more for everything a task was about, after the file changed under it. */
-export function retryTask(task: Task) {
+export async function retryTask(task: Task) {
   const { chat } = state;
   const turns = chat?.getState().turns.filter((t) => t.task === task.id) ?? [];
+  const last = turns.at(-1);
+  if (last && !(await backTo(last))) return;
   if (!chat || !turns.length) return send(task.summary, { again: true });
   const context = turns.map((turn) => again(chat, turn));
   // The node IDs of the old version mean something else now.
@@ -367,12 +475,14 @@ export function retryTask(task: Task) {
   return send(turns.map((t) => t.prompt).join("\n\n"), {
     mentions: files,
     pictures: context.flatMap((c) => c.pictures).slice(0, PICTURES_MAX),
+    to: chat,
     again: true,
   });
 }
 export const PICTURES_MAX = 4;
 export const openChat = (id: string) => {
-  if (state.chat?.id !== id) show(new Chat(getSession().client, id));
+  const known = [...followed.keys()].find((c) => c.id === id);
+  if (state.chat?.id !== id) show(known ?? new Chat(getSession().client, id));
   else set({ external: "" });
 };
 export const newChat = () => show(undefined);
@@ -382,6 +492,7 @@ export async function startAssistant() {
   let last = getState().selection.join();
   let timer = 0;
   onStudio(() => {
+    void followScreen();
     const now = getState().selection.join();
     if (now !== last && state.dropped.length) set({ dropped: [] });
     last = now;
@@ -409,6 +520,8 @@ export async function startAssistant() {
   const saved = load<{ chat: string }>("assistant").chat;
   const known = chats.find((c) => c.id === saved);
   if (known && !state.chat) openChat(known.id);
+  screen = "";
+  void followScreen();
 }
 
 const problemOf = (e: unknown) => {
@@ -421,6 +534,10 @@ type Sending = {
   pictures?: PictureDraft[];
   replaces?: number;
   again?: boolean;
+  /** The conversation that it belongs to, or none for a new one. */
+  to?: Chat;
+  /** Where it was written, if that was before. */
+  on?: Place;
 };
 let queued = 0;
 /** Sends what is in the field. While the agent works, it waits there for its turn. */
@@ -443,18 +560,36 @@ export function sendDraft() {
 }
 /** Sends a message now, or once the agent is done with the one before. */
 function submit(
-  { prompt, mentions, pictures }: Omit<Queued, "id">,
+  {
+    prompt,
+    mentions,
+    pictures,
+  }: Pick<Queued, "prompt" | "mentions" | "pictures">,
   failed: () => void,
   replaces?: number,
 ) {
-  const { chat, external } = state;
+  const { chat, external, sending, asked } = state;
   remember(prompt);
-  if ((!external && chat?.getState().running) || state.sending)
-    return set({
-      queue: [...state.queue, { id: ++queued, prompt, mentions, pictures }],
-    });
-  return send(prompt, { mentions, pictures, replaces }, failed);
+  const on = placeNow();
+  if ((!external && chat?.getState().running) || sending) {
+    const fresh = sending
+      ? !!asked && asked.path !== on.path
+      : !!workElsewhere(chat);
+    const after = sending ? undefined : chat;
+    const next = { id: ++queued, prompt, mentions, pictures, on, after, fresh };
+    return set({ queue: [...state.queue, next] });
+  }
+  const to = workElsewhere(chat) ? undefined : chat;
+  return send(prompt, { mentions, pictures, replaces, to }, failed);
 }
+const placeNow = (): Place => ({
+  path: getState().model.file,
+  document: getSession().document,
+  revision: getState().model.revision,
+  ids: meant(),
+  others: others(),
+  scope: state.scope,
+});
 
 /** Every selected layer besides the one that “this” means. */
 function others(): Mention[] {
@@ -491,28 +626,48 @@ async function widen(scope: Permissions, mentions: Mention[]) {
 /** Sends a request with the scope on the screen, to the chat or to an agent elsewhere. */
 export async function send(
   text: string,
-  { mentions: named = [], pictures = [], replaces, again }: Sending = {},
+  {
+    mentions: named = [],
+    pictures = [],
+    replaces,
+    again,
+    to: chat,
+    on: given,
+  }: Sending = {},
   failed = () => {},
 ) {
   const prompt = text.trim();
   if (!prompt || state.sending) return;
-  const asked = { ids: meant(), revision: getState().model.revision };
-  set({ sending: true, problem: undefined, browsing: false, asked });
+  // What waited goes on with the present selection, unless another screen is open by now.
+  const now = placeNow();
+  const away = !!given && given.document !== now.document;
+  const on = away ? given : now;
+  const { path, ids, revision } = on;
+  set({
+    sending: true,
+    problem: undefined,
+    browsing: false,
+    asked: { path, ids, revision },
+  });
+  let started: Chat | undefined = chat;
+  const before = state.chat;
   try {
-    await publish();
     const { client } = getSession();
-    const { external, chat } = state;
+    const { external } = state;
+    const selection = away ? await publishFor(on) : await publishNow();
     const open = chat && !external && openTask(client, chat.getState());
-    if (!open) await keepPicture();
-    const wide = await widen(permissions(state), open ? [] : named);
+    if (!open && !away) await keepPicture();
+    const scope = permissions({ scope: on.scope, selection }, on.document);
+    const wide = await widen(scope, open ? [] : named);
     // An open request keeps its permissions. The agent can ask for more.
     const writable = open ? open.targets : wide.targets;
     const pathOf = (document: string) =>
       client.state?.documents[document]?.path;
-    const mentions = [...others(), ...upToDate(named)].map((m) =>
-      m.kind === "file"
-        ? { ...m, write: writable.some((t) => pathOf(t.document) === m.path) }
-        : m,
+    const mentions = [...on.others, ...(away ? named : upToDate(named))].map(
+      (m) =>
+        m.kind === "file"
+          ? { ...m, write: writable.some((t) => pathOf(t.document) === m.path) }
+          : m,
     );
     const extras = {
       mentions,
@@ -531,18 +686,61 @@ export async function send(
     } else if (chat) await chat.send(prompt, wide, extras);
     else {
       const typing = document.activeElement?.id === composer;
-      show(await startChat(client, { prompt, scope: wide, ...extras }));
-      // The conversation has a field of its own.
-      if (typing) focusComposer();
+      started = await startChat(client, { prompt, scope: wide, ...extras });
+      // What was asked for another screen is found there. See `followScreen`.
+      const stays = !away && state.chat === before;
+      if (getSession().document === on.document || stays) {
+        show(started);
+        if (state.ask?.since) setAsk({ since: 1 });
+        // The conversation has a field of its own.
+        if (typing) focusComposer();
+      } else follow(started);
     }
   } catch (e) {
     failed();
     set({ problem: problemOf(e) });
   } finally {
-    set({ sending: false });
+    if (lent) {
+      lent = false;
+      published = "";
+      void publish();
+    }
+    const joins = (q: Queued) =>
+      !q.after || (q.fresh && !!started && started !== q.after);
+    const queue = state.queue.map((q) =>
+      // What was written for the same screen goes on with this conversation.
+      started && joins(q)
+        ? { ...q, after: started, fresh: q.on.path !== path }
+        : q,
+    );
+    const lost = started ? [] : queue.filter((q) => !q.after);
+    set({ sending: false, queue });
+    putBack(lost);
     void refreshChats();
-    if (state.chat) advance(state.chat);
+    if (started) {
+      advance(started);
+      release(started);
+    }
+    for (const waited of [...followed.keys()]) advance(waited);
   }
+}
+/** Tells the agent what was selected when the request was written on another screen. */
+async function publishFor({ document, revision, ids, path }: Place) {
+  const { client } = getSession();
+  lent = true;
+  await publishing;
+  try {
+    const node = ids.at(-1);
+    return await publishSelection(client, { document, revision, node });
+  } catch {
+    throw new Error(
+      `${nameOf(path)} changed before this request could start. Open it and send it again.`,
+    );
+  }
+}
+async function publishNow() {
+  await publish();
+  return state.selection;
 }
 
 const composer = "assistant-input";

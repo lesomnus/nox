@@ -175,7 +175,7 @@ test("layers and files are named with @, and a file can be opened to changes", a
   await input.press("Enter");
   await expect(chat).toContainText("The gap is 28px in");
   await expect(chat).toContainText("detail.tsx (may change)");
-  await expect(dock).toContainText("Draft in 2 files");
+  await expect(dock).toContainText(/Draft in \S+\.tsx, \S+\.tsx/);
   await button("Compare").click();
   const files = page.getByRole("navigation", { name: "Changed files" });
   await expect(files.getByRole("button")).toHaveCount(2);

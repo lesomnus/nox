@@ -622,6 +622,8 @@ function forgetRefusal({ conflict, error, savedRevision, busy }: EditState) {
   else refused.revision = savedRevision;
 }
 
+const waitsFor = (task: Task, session: string) =>
+  task.state === "submitted" && task.approver === session;
 let disconnect = () => {};
 /**
  * Follow the edits of one file. Call it before the first `showScreen`, and before `replaceScreen`
@@ -663,14 +665,29 @@ export function connect(edit: EditSession) {
     forgetRefusal(next);
   });
   let epoch = client.state?.epoch;
+  const moves = new Map(client.state?.tasks.map((t) => [t.id, t.rebased]));
   const forget = client.listen((message) => {
     if (!state) return;
     if (client.state && client.state.epoch !== epoch) {
       if (epoch)
-        notify("The edit server restarted. The undo history was lost.");
+        notify(
+          client.state.tasks.some((t) => waitsFor(t, client.session))
+            ? "The edit server restarted. The undo history was lost, and your draft is still there."
+            : "The edit server restarted. The undo history was lost.",
+        );
       epoch = client.state.epoch;
     }
     if (message.type !== "event") return;
+    if (message.event === "task.draft") {
+      const { task: id, rebased } = message.data;
+      const before = moves.get(id) ?? 0;
+      moves.set(id, rebased);
+      const task = client.state?.tasks.find((t) => t.id === id);
+      if (rebased <= before || !task?.attached.includes(edit.document)) return;
+      return notify(
+        `${nameOf(state.model.file)} was saved outside Studio. ${task.approver === client.session ? "Your draft" : "The draft"} is on top of the new version now.`,
+      );
+    }
     if (message.event !== "document.changed") return;
     const { document, origin } = message.data;
     if (document.id !== edit.document) return;

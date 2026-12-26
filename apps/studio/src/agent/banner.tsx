@@ -62,7 +62,13 @@ export function HolderBanner() {
             ? "New code waits for you"
             : task.execution === "denied"
               ? "Shown without its new code"
-              : [countOf(task), yoursOf(task)].filter(Boolean).join(" · ")}
+              : [
+                  countOf(task),
+                  yoursOf(task),
+                  task.rebased > 0 && "on the version saved outside",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
         </span>
         {pending ? (
           <Button type="button" className="primary" onClick={showAssistant}>
