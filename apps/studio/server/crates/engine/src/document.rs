@@ -1537,8 +1537,7 @@ impl<'a> Document<'a> {
         };
         if id != ROOT {
             let names: Vec<&str> = given.iter().filter_map(|place| place.name).collect();
-            let is_known = names.len() == given.len();
-            let layer = if is_known && self.is_line_for(id, scope, &names) {
+            let layer = if self.is_line_for(id, scope, &names) {
                 self.position(id)?
             } else {
                 self.container(id, scope)?

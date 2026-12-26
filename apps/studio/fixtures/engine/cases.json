@@ -30416,6 +30416,81 @@
     }
   },
   {
+    "name": "nesting: a component of the app goes into a line of text",
+    "source": "import { Button, Section, Stack, Text } from \"@lesomnus/nox\";\nimport { Card } from \"./card\";\nimport { Panel } from \"./panel\";\nimport { Row } from \"./row\";\nimport { Tile } from \"./tile\";\nimport { Words } from \"./words\";\nexport default () => (\n  <p>\n    <b>One</b>\n  </p>\n);\n",
+    "options": {
+      "file": "screen.tsx",
+      "project": {
+        "aliases": [],
+        "components": [
+          {
+            "id": "/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/card"],
+            "from": "/card",
+            "container": true,
+            "text": true,
+            "fields": [],
+            "template": "<{tag} />"
+          },
+          {
+            "id": "/row#Row",
+            "name": "Row",
+            "export": "Row",
+            "modules": ["/row"],
+            "from": "/row",
+            "container": true,
+            "text": true,
+            "fields": [],
+            "template": "<{tag} />",
+            "root": "tr"
+          },
+          {
+            "id": "/tile#Tile",
+            "name": "Tile",
+            "export": "Tile",
+            "modules": ["/tile"],
+            "from": "/tile",
+            "container": true,
+            "text": true,
+            "fields": [],
+            "template": "<{tag} />",
+            "root": "button"
+          },
+          {
+            "id": "/words#Words",
+            "name": "Words",
+            "export": "Words",
+            "modules": ["/words"],
+            "from": "/words",
+            "container": true,
+            "text": true,
+            "fields": [],
+            "template": "<{tag} />",
+            "root": "p"
+          },
+          {
+            "id": "/panel#Panel",
+            "name": "Panel",
+            "export": "Panel",
+            "modules": ["/panel"],
+            "from": "/panel",
+            "container": true,
+            "text": true,
+            "fields": [],
+            "template": "<{tag} />",
+            "root": "div"
+          }
+        ]
+      }
+    },
+    "command": { "type": "insert", "id": "h1", "name": "/card#Card" },
+    "expect": {
+      "output": "import { Button, Section, Stack, Text } from \"@lesomnus/nox\";\nimport { Card } from \"./card\";\nimport { Panel } from \"./panel\";\nimport { Row } from \"./row\";\nimport { Tile } from \"./tile\";\nimport { Words } from \"./words\";\nexport default () => (\n  <p>\n    <b>\n      One\n      <Card />\n    </b>\n  </p>\n);\n"
+    }
+  },
+  {
     "name": "nesting: no control in a component that is a button",
     "source": "import { Button, Section, Stack, Text } from \"@lesomnus/nox\";\nimport { Card } from \"./card\";\nimport { Panel } from \"./panel\";\nimport { Row } from \"./row\";\nimport { Tile } from \"./tile\";\nimport { Words } from \"./words\";\nexport default () => (\n  <Tile>\n    <Text>One</Text>\n  </Tile>\n);\n",
     "options": {

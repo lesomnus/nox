@@ -285,7 +285,11 @@ async function check(seed: number, given?: Format) {
     ({ source: output } = applyBatch(source, [step], options));
   } catch (e) {
     if (e instanceof EditError) {
-      dump({ error: true, code: e.code });
+      dump({
+        ...{ error: true, code: e.code },
+        ...(e.code === "unavailable_component" &&
+          !e.message.includes(" added here") && { message: e.message }),
+      });
       return false;
     }
     throw e;
