@@ -35,7 +35,7 @@ test("the look of a primitive goes to its properties, and the rest to its style"
   await select(studio, "Box");
   // A token of the theme, with the color that it has on the screen.
   await studio.button("Choose background").click();
-  const raised = studio.button("background raised");
+  const raised = studio.button("Background raised");
   await expect(raised).toHaveAttribute("title", /^raised, #[0-9a-f]{6}/);
   await shot(page, "tokens");
   await raised.click();
@@ -43,7 +43,7 @@ test("the look of a primitive goes to its properties, and the rest to its style"
   let now = source.replace('"surface"', '"raised"');
   await studio.saved(now);
 
-  const border = page.getByRole("textbox", { name: "border", exact: true });
+  const border = page.getByRole("textbox", { name: "Border", exact: true });
   await border.fill("line");
   await border.press("Enter");
   now = now.replace(" radius={8}", ' border="line" radius={8}');
@@ -54,7 +54,7 @@ test("the look of a primitive goes to its properties, and the rest to its style"
     .toContain('border="2px solid var(--ui-shade-48)"');
   // Another color keeps the width.
   await studio.button("Choose border").click();
-  await studio.button("border brand").click();
+  await studio.button("Border brand").click();
   await page.keyboard.press("Escape");
   await expect
     .poll(studio.read)
@@ -82,7 +82,7 @@ test("an element shows what it has from elsewhere, and says the rest in its styl
   page,
 }) => {
   await select(studio, "Plain");
-  const color = page.getByRole("textbox", { name: "color", exact: true });
+  const color = page.getByRole("textbox", { name: "Color", exact: true });
   await expect(color).toHaveValue("");
   await expect(color).toHaveAttribute("placeholder", /^#[0-9a-f]{6}$/);
   await expect(studio.field("opacity")).toHaveAttribute("placeholder", "100");
@@ -96,7 +96,7 @@ test("an element shows what it has from elsewhere, and says the rest in its styl
   );
   await shot(page, "inherited");
   await studio.button("Choose color").click();
-  await studio.button("color muted").click();
+  await studio.button("Color muted").click();
   await page.keyboard.press("Escape");
   let now = source.replace(
     "fontSize: 14 ",
@@ -208,7 +208,7 @@ test("a part that is typed while the rest is being saved keeps the rest", async 
   page,
 }) => {
   await select(studio, "Box");
-  const border = page.getByRole("textbox", { name: "border", exact: true });
+  const border = page.getByRole("textbox", { name: "Border", exact: true });
   const width = studio.field("border width");
   // The answer takes a while, and the file is newer when the width is entered.
   await border.fill("line");

@@ -136,9 +136,7 @@ export async function takeBack(change: LayerChange, old: string) {
     const code = withOldTag(change, old, now);
     commands.push({ type: "replace_range", range: range.id, code });
   }
-  return runCode(commands, {
-    summary,
-    at: model.revision,
+  return runCode(commands, summary, model.revision, {
     // The next request is about something again.
     follow: kind === "removed" && !selection.length ? "new" : undefined,
   });

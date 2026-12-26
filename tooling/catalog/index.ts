@@ -30,12 +30,13 @@ export {
 export type { CssSyntax, Field, PropField, RichField, Variant } from "./fields";
 export type { Problem, ScreenNode } from "./nesting";
 export { presets, type PaletteItem } from "./palette";
+export { synonyms, tagWords, words } from "./synonyms";
 
 /**
  * Format and content version. Removing or renaming an entry, field or option is
  * a major change. Additions are minor. The tests compare it with baseline.ts.
  */
-export const catalogVersion = "1.2.0";
+export const catalogVersion = "1.3.0";
 
 const definitions = { ...primitives, ...controls };
 export type ComponentName = keyof typeof definitions;
@@ -146,7 +147,7 @@ export const categories: readonly Category[] = [
   "Data",
 ];
 
-const words = (name: string) =>
+const spoken = (name: string) =>
   name
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replace(/ ([A-Z])/g, (part) => part.toLowerCase());
@@ -157,7 +158,7 @@ export const palette: readonly PaletteItem[] = [
   ...componentNames.map(
     (name): PaletteItem => ({
       id: components[name].id,
-      label: words(name),
+      label: spoken(name),
       component: name,
       category: components[name].category,
       snippet: presets[name],

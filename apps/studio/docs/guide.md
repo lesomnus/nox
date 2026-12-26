@@ -55,10 +55,10 @@ If a screen needs data that the app normally gives it, use **Preview props…**,
 ![The dialog for a new screen, with a name, a folder and four templates](images/new-screen.png)
 
 1. Choose **New screen…** in the list of screens, or at the top of the dialog of `Ctrl+O`. The `+` next to **Screens**, above the layers, does the same.
-2. Give it a name, and check the folder.
+2. Give it a name, and check the folder. A name with spaces, such as “Team settings”, becomes the file `team-settings.tsx`.
 3. Start with **Blank**, **Form**, **List** or **Dashboard**, and press **Create screen**.
 
-Studio writes the file and opens it. A developer still has to connect the screen to the app, for example with a route.
+Studio writes the file and opens it with its outermost Stack selected, so that `/` adds the first component to it. A developer still has to connect the screen to the app, for example with a route.
 
 ## Move around
 
@@ -69,7 +69,7 @@ Studio writes the file and opens it. A developer still has to connect the screen
 
 ## Select
 
-- **Click** an element on the canvas. **Double-click** to go inside it, and press `Esc` for the one around it.
+- **Click** an element on the canvas. **Double-click** to go inside it, or on a text to type in it, however deep it is. Press `Esc` for the one around it.
 - `Ctrl+Click` selects the innermost element at once.
 - `Shift+Click` adds an element or takes it out. Dragging a rectangle from an empty part of the canvas selects what it touches.
 - `Tab` goes to the next element beside this one, and `Shift+Tab` back.
@@ -82,12 +82,12 @@ Double-click a row in Layers or press `F2` to give a layer a name. It appears in
 
 Select an element. Its properties are on the right.
 
-- **Numbers** — Type a value, press the arrow keys for 1 or with Shift for 10, or drag the label of the property. A field also takes `24*2`, a CSS value such as `50%`, or the name of a token such as `sm`. Enter saves it.
+- **Numbers** — Type a value, press the arrow keys for 1 or with Shift for 10, or drag the label of the property. A field also takes `24*2`, a CSS value such as `50%`, or the name of a token such as `sm`. Enter saves it and goes back to the canvas, and Tab goes to the next field. To remove a value, empty its field and press Enter. A field that you only leave empty keeps its value.
 - **Tokens** — `sm`, `md` and the others are sizes of the design system. Keep them where you can, because they stay the same on every screen. The unit at the end of a field switches between a token and pixels.
 - **Size** — The three buttons beside **Width** and **Height** are Fixed, Hug and Fill. Fixed keeps the size. Hug follows the content. Fill takes the space that is left.
 - **On the canvas** — Drag the handles of the selection to resize it, and the hatched areas to change padding and gaps. Red lines show what a size is equal to. Hold `Ctrl` to turn snapping off, and Shift to write the nearest token.
 - **Padding** — The buttons beside **Sides** choose one value for all sides, one for each axis, or one for each side. There is no margin. Use the gap of the container to put space between elements.
-- **Round corners** — Drag one of the round handles inside the corners. Hold `Alt` for that corner only. An element has them when it has a radius, a background, a border or a shadow, and is not too small on the screen.
+- **Round corners** — Drag one of the round handles inside the corners. Hold `Alt` for that corner only. An element has them when it has a radius, a background, a border or a shadow, and when its shorter side is at least 24 pixels long on the screen. Zoom in for a smaller one.
 - **Remove a property** — Click the × next to its label. The element then has its default again.
 - **Less common properties** are behind **More** in each section.
 
@@ -100,7 +100,7 @@ With several elements selected, you change all of them. **Mixed** marks what dif
 **Appearance** and **Typography** have the background, the border, the corners, the shadow, the opacity, and the color, size, weight, alignment and line height of text.
 
 - **Grey values** are not set on the element. They come from the component, a style sheet or an element around it. Type over one to set it here.
-- **Colors** — Click the swatch. The colors of the design system come first and look as they do in the theme that the screen shows. Below them you can choose any other color.
+- **Colors** — Click the swatch. The colors of the design system come first and look as they do in the theme that the screen shows. Their names are beside them, because dark ones look alike. Below them you can choose any other color.
 - **Border, Corners and Shadow** — A border has a width, a style and a color. The buttons beside **Corners** choose one radius for all or one for each.
 
 Studio writes a change to the first of these places that applies:
@@ -114,20 +114,24 @@ Studio writes a change to the first of these places that applies:
 
 If the class of an element comes from a CSS Module, such as `className={styles.card}`, **Style sheet** shows its rules. Values that you can type in are saved in the style sheet, and `Ctrl+Z` takes them back like any other change. The link beside a rule opens it in **Code**.
 
-- **Used by 3 elements** means that a change applies to all of them. To change one alone, set the value under **Appearance**.
+- **Used by 3 elements** means that a change applies to all of them. Studio counts them first, which can take a second or two. Until then nothing can be edited. To change one alone, set the value under **Appearance**.
+- A color can be typed by its name in the design system, such as `brand`. The style sheet gets the variable behind it.
+- If somebody else changes a value while you type in its field, yours is not saved, and Studio says so.
 - Rules for a state or a screen size, such as `:hover` and `@media`, are only shown. So is a value that another rule for the class can replace. Studio says why.
 
 ## Add and arrange
 
 ![The search for a component. What does not fit at this place is grey](images/insert.png)
 
-- **Insert** — Press `/`, type a name and press Enter. It goes into the selected container, or next to the element you selected. What cannot go there is grey and says why. You can also drag from **Components**.
-- **Tables** — A new Table has a header and rows to start with. Select it or a cell, and use **Table** on the right or in the menu of a right click to add and remove rows and columns.
+- **Insert** — Press `/`, type a name and press Enter. It goes into the selected container, or next to the element you selected. What cannot go there is grey and says why. Other names work as well, such as `card`, `dropdown` or `price`. After a `<`, as in `<table`, the elements of HTML come first. You can also drag from **Components**.
+- **Tables** — A new Table has a header and rows to start with. Select it or a cell, and use **Table** on the right or in the menu of a right click to add and remove rows and columns. A cell from `/` adds a whole column, so that all rows stay equally long.
 - **Text** — `T` inserts a text, and you can type at once.
 - **Containers** — `F` and then a drag on the canvas makes a Stack, and `R` a Box. A Stack puts its children in a row or a column. A Box is one area with a background or padding.
 - **Reorder** — Drag an element, or press the arrow keys. A line shows where it will be.
 - **Move into a container** — Drag onto the container and hold still until the bar in the label is full, or hold `Ctrl`. Moving across a container never goes inside.
 - **Group** — `Shift+A` or `Ctrl+G` puts a Stack around the selection. `Ctrl+Shift+G` takes it away again.
+- **Settings** — A Switch does not show its label. **Setting row** is a text with a Switch that has the same label, and when you change one of them, the other follows.
+- **Sections** — The theme decides about the space inside a Section. The Stack in it has a gap and a padding to change. The label of the Section follows its heading.
 - **Copy** — `Ctrl+D` duplicates. Copy and paste work between screens, too.
 - **Delete** — `Del`.
 
@@ -151,7 +155,7 @@ A right click on an element has all of this in a menu.
 
 ![A text while it is edited on the canvas](images/text.png)
 
-Double-click a text on the canvas, or select it there or in Layers and press `Enter`. Type, then press Enter or click elsewhere to save.
+Double-click a text on the canvas, also deep inside other elements, or select it there or in Layers and press `Enter`. Type, then press Enter or click elsewhere to save.
 
 **Variant** decides how a text looks, and **Element** what it means, such as a heading for screen readers. **Truncate** keeps it on one line and ends it with “…”. **Lines**, under **More**, sets how many lines it may have.
 
@@ -167,7 +171,7 @@ To change a layout only where it is narrow:
 
 1. Select a Stack or a Grid.
 2. Choose **Add breakpoint**. The rule applies while **this element** is narrower than the width that you enter, wherever it is on the page.
-3. Add what changes to the rule, such as fewer columns or a smaller gap.
+3. Add what changes to the rule with its `+`, such as fewer columns or a smaller gap. The new field starts with the value of now and is ready to type over.
 
 If you work in a narrow frame of **Compare widths**, **Applies to** at the top of the properties decides whether your next change is for all widths or only below that one.
 
@@ -184,8 +188,10 @@ If you work in a narrow frame of **Compare widths**, **Applies to** at the top o
 
 A new Switch or Dialog does nothing yet, because the app has to remember whether it is on or open. Simple cases need no developer:
 
-- **Something that turns on and off** — Select it and choose **Add state** in its properties.
+- **Something that turns on and off** — Select it and choose **Add state** in its properties. The Close button in a Dialog then closes it. The state is called like the label and follows it when that changes.
 - **A button** — Choose under **Interaction** what happens **On click**: open a dialog of this screen, turn something on or off, or go to an address.
+
+A copy of something with a state gets a state of its own, so that the two do not change together. If they should, choose the same one for both under **State**. **Issues** lists controls that share a state until you say **Keep it shared**.
 
 Studio first shows the code that it would add. **Apply** writes it, and `Ctrl+Z` takes it back. Try the result in Preview. For anything else, such as saving data, ask the assistant or a developer.
 

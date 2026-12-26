@@ -47,7 +47,7 @@ test("wrapped text and text with entities are edited in place", async ({
   await studio.saved(now);
 
   await studio.selectLayer(2);
-  const content = page.getByRole("textbox", { name: "content" });
+  const content = page.getByRole("textbox", { name: "Text", exact: true });
   await expect(content).toHaveValue(
     "A longer text that Prettier wraps, because it does not fit into the width of a line.",
   );

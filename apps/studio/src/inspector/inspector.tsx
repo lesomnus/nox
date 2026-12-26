@@ -1,3 +1,4 @@
+import { Advice } from "./advice";
 import { memo, useMemo, useState } from "react";
 import { ActionMenu, Button, ScrollArea } from "@lesomnus/nox";
 import { AddIcon, MoreIcon } from "@lesomnus/nox/icons/semantic";
@@ -335,6 +336,7 @@ function Properties({
           <Wiring layer={chosen[0]} />
         </Editable>
       )}
+      {!several && <Advice layer={chosen[0]} />}
       {!several && <StyleSheets layer={chosen[0]} />}
       {/* The values stay readable while somebody else has the file. */}
       <Editable className="inspector-fields">

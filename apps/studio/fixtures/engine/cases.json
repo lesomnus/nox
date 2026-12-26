@@ -4657,6 +4657,66 @@
     }
   },
   {
+    "name": "insert: a preset whose content has a handler for the app",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n",
+    "command": {
+      "type": "insert",
+      "id": "n0",
+      "name": "nox.preset.setting-row"
+    },
+    "expect": {
+      "output": "import { Stack, Text, Switch } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Stack direction=\"row\" align=\"center\" justify=\"space-between\" gap=\"md\">\n      <Text>Setting</Text>\n      <Switch label=\"Setting\" checked={false} onChange={() => {}} />\n    </Stack>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "insert: a preset with content",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n",
+    "command": { "type": "insert", "id": "n0", "name": "nox.preset.card" },
+    "expect": {
+      "output": "import { Stack, Text, Box } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Box padding=\"lg\" radius=\"lg\" background=\"surface\" border=\"line\">\n      <Stack gap=\"xs\">\n        <Text variant=\"subheading\">Card title</Text>\n        <Text variant=\"muted\">Say what this card is about.</Text>\n      </Stack>\n    </Box>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "paste: a handler that does nothing is still code",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Switch label=\"A\" checked={false} onChange={() => {}} />"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "insert: a dialog somewhere inside a link",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nexport default () => <a href=\"/\"><Stack></Stack></a>;\n",
+    "command": { "type": "insert", "id": "n0", "name": "Dialog" },
+    "expect": {
+      "error": true,
+      "code": "unavailable_component",
+      "message": "Dialog cannot be inside a. A control cannot contain another control."
+    }
+  },
+  {
+    "name": "insert: a form field inside a link",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nexport default () => <a href=\"/\"><Stack></Stack></a>;\n",
+    "command": { "type": "insert", "id": "n0", "name": "FormField" },
+    "expect": {
+      "error": true,
+      "code": "unavailable_component",
+      "message": "FormField cannot be inside a. A control cannot contain another control."
+    }
+  },
+  {
+    "name": "insert: a form field into a button",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nexport default () => <Button>Add</Button>;\n",
+    "command": { "type": "insert", "id": "n0", "name": "FormField" },
+    "expect": {
+      "error": true,
+      "code": "unavailable_component",
+      "message": "FormField cannot be inside Button. A control cannot contain another control."
+    }
+  },
+  {
     "name": "insert: an icon into a button",
     "source": "import { Button } from \"@lesomnus/nox\";\nexport default () => <Button>Add</Button>;\n",
     "command": { "type": "insert", "id": "n0", "name": "Icon", "index": 0 },
@@ -23584,7 +23644,7 @@
     "options": { "file": "src/card.module.css" },
     "command": { "type": "unset", "id": "r0", "name": "color" },
     "expect": {
-      "output": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n"
+      "output": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n"
     }
   },
   {

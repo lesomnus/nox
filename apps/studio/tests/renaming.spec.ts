@@ -180,7 +180,7 @@ test("no letter typed into any field is a shortcut", async ({
     await page.keyboard.press("Escape");
   }
   await studio.selectLayer(2);
-  await types(studio, page.getByRole("textbox", { name: "content" }));
+  await types(studio, page.getByRole("textbox", { name: "Text", exact: true }));
   await page.keyboard.press("Escape");
 
   const width = page.getByRole("spinbutton", { name: "Custom frame width" });

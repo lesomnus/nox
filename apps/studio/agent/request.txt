@@ -182,7 +182,7 @@ Each with its properties; `studio_catalog` has their limits and details. SIZING 
 
 Design tokens, for the properties that take them: space (xs, sm, md, lg, xl); color (text, value, muted, subtle, brand, success, danger, canvas, surface, raised, field, selected, line, line-strong); radius (xs, sm, md, lg, xl, full); fontSize (xs, sm, md, lg, xl, 2xl); font (sans, mono); iconSize (sm, md, lg).
 
-`insert` also takes presets, which `studio_catalog` lists: nox.preset.row, nox.preset.column, nox.preset.wrap, nox.preset.center, nox.preset.align, nox.preset.padding, nox.preset.sized-box, nox.preset.expanded, nox.preset.flexible, nox.preset.split, nox.preset.title, nox.preset.heading, nox.preset.text-field, nox.preset.text-area.
+`insert` also takes presets, which `studio_catalog` lists: nox.preset.row, nox.preset.column, nox.preset.wrap, nox.preset.center, nox.preset.align, nox.preset.padding, nox.preset.sized-box, nox.preset.expanded, nox.preset.flexible, nox.preset.split, nox.preset.card, nox.preset.badge, nox.preset.price, nox.preset.avatar, nox.preset.title, nox.preset.heading, nox.preset.text-field, nox.preset.text-area, nox.preset.setting-row.
 
 
 # Tools

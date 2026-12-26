@@ -67,28 +67,28 @@ test("typing goes on in every kind of field while another window saves", async (
     ],
     [
       () => row(studio, "Alpha"),
-      () => editor(page, "content"),
+      () => editor(page, "Text"),
       ["Tell the truth", "s"],
       ">Alpha<",
       ">Tell the truts<",
     ],
     [
       () => row(studio, "City"),
-      () => editor(page, "label"),
+      () => editor(page, "Label"),
       ["Fruit", "t"],
       'label="City"',
       'label="Fruit"',
     ],
     [
       () => studio.layers().nth(4),
-      () => editor(page, "background"),
+      () => editor(page, "Background"),
       ["brand", "d"],
       'background="surface"',
       'background="brand"',
     ],
     [
       () => row(studio, "Paper"),
-      () => editor(page, "href"),
+      () => editor(page, "Link"),
       ["/trends", "t"],
       'href="#paper"',
       'href="/trendt"',
@@ -123,7 +123,7 @@ test("typing goes on in every kind of field while another window saves", async (
     await page.keyboard.type(last);
     await page.keyboard.press("Enter");
     await studio.saved(now.replace(from, to));
-    await expect(field()).toBeFocused();
+    await expect(page.locator(".viewport")).toBeFocused();
     await expect(page.getByRole("alert")).toHaveCount(0);
   }
   await other.page.context().close();

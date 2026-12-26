@@ -78,9 +78,7 @@ export function IssuesPanel() {
                     aria-expanded={fix.lines ? review === key : undefined}
                     onClick={() => {
                       if (!fix.lines)
-                        return void runCode(fix.commands, {
-                          summary: fix.summary,
-                        });
+                        return void runCode(fix.commands, fix.summary);
                       setReview(review === key ? undefined : key);
                     }}
                   >
@@ -93,9 +91,7 @@ export function IssuesPanel() {
                     onCancel={() => setReview(undefined)}
                     onApply={() => {
                       setReview(undefined);
-                      void runCode(fix.commands, {
-                        summary: fix.summary,
-                      });
+                      void runCode(fix.commands, fix.summary);
                     }}
                   />
                 )}

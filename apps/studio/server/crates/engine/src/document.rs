@@ -871,8 +871,10 @@ impl<'a> Document<'a> {
     fn check_nesting(&self, after: &Document) -> Result<(), EditError> {
         let before = self.catalog.nesting(&self.model.layers);
         let problems = self.catalog.nesting(&after.model.layers).into_iter();
-        let mut new =
-            problems.filter(|(problem, count)| before.get(problem).is_none_or(|old| old < count));
+        let mut new = problems.filter(|(problem, count)| {
+            let old = before.iter().find(|(known, _)| known == problem);
+            old.is_none_or(|(_, old)| old < count)
+        });
         new.next().map_or(Ok(()), |(problem, _)| {
             Err(EditError::UnavailableComponent(Some(problem)))
         })
@@ -1830,7 +1832,7 @@ impl<'a> Document<'a> {
             let (snippet, _, import) = self.snippet(preset, at)?;
             return Ok(self.put(element, &target, &snippet, Vec::from_iter(import)));
         };
-        let starter = Snippet::read(starter, self.catalog)?;
+        let starter = Snippet::starter(starter, self.catalog)?;
         let (tag, is_missing) = self.reference(preset.component(), at)?;
         let mut missing = Vec::from_iter(is_missing.then(|| preset.component()));
         let (outer, newline) = (&target.indent, newline(&self.source));

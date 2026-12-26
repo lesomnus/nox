@@ -36,6 +36,15 @@ pub struct Snippet {
 
 impl Snippet {
     pub fn read(given: &str, catalog: &Catalog) -> Result<Self, EditError> {
+        Self::read_as(given, catalog, false)
+    }
+
+    /// What the catalog begins with, which can have handlers for the app to replace.
+    pub fn starter(given: &str, catalog: &Catalog) -> Result<Self, EditError> {
+        Self::read_as(given, catalog, true)
+    }
+
+    fn read_as(given: &str, catalog: &Catalog, idle: bool) -> Result<Self, EditError> {
         let text = given.trim_matches(is_space);
         if given.encode_utf16().count() > LENGTH || text.matches('<').count() > TAGS {
             return Err(EditError::InvalidSnippet);
@@ -53,14 +62,14 @@ impl Snippet {
             tags: Vec::new(),
             verbatim: Vec::new(),
         };
-        if snippet.fill(parsed, catalog).is_none() || snippet.roots.is_empty() {
+        if snippet.fill(parsed, catalog, idle).is_none() || snippet.roots.is_empty() {
             return Err(EditError::InvalidSnippet);
         }
         Ok(snippet)
     }
 
     /// Takes over the elements, or nothing if there is anything else.
-    fn fill(&mut self, parsed: Parsed, catalog: &Catalog) -> Option<()> {
+    fn fill(&mut self, parsed: Parsed, catalog: &Catalog, idle: bool) -> Option<()> {
         if parsed.broken {
             return None;
         }
@@ -85,7 +94,7 @@ impl Snippet {
                 }
                 continue;
             };
-            check(element, own, &self.source, catalog)?;
+            check(element, own, &self.source, catalog, idle)?;
             for child in element.elements() {
                 if controls.contains(&child.start) {
                     if own.name != "FormField" {
@@ -235,17 +244,31 @@ fn literal(source: &str, value: Option<&(Range, Initializer)>) -> Option<Value> 
 }
 
 /// The properties of an element and the text in it.
-fn check(element: &Element, own: &Component, source: &str, catalog: &Catalog) -> Option<()> {
+fn check(
+    element: &Element,
+    own: &Component,
+    source: &str,
+    catalog: &Catalog,
+    idle: bool,
+) -> Option<()> {
     let mut seen = HashSet::new();
     let lines = Lines::new(source);
     for attribute in &element.attributes {
         let Attribute::Named { name, value, .. } = attribute else {
             return None;
         };
-        let field = own.fields.iter().find(|f| f.name == *name)?;
         if !seen.insert(name) {
             return None;
         }
+        let Some(field) = own.fields.iter().find(|f| f.name == *name) else {
+            let Some((_, Initializer::Expression(range, _))) = value else {
+                return None;
+            };
+            if idle && name.starts_with("on") && range.of(source) == "() => {}" {
+                continue;
+            }
+            return None;
+        };
         if let Some((_, Initializer::Expression(range, literal))) = value
             && is_structured(&field.spec, literal)
         {

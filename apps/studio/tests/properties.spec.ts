@@ -52,8 +52,8 @@ test("text can be edited on the canvas and in the inspector", async ({
   await editor.press("Enter");
   const edited = profile.replace("Designer", "Engineer");
   await studio.saved(edited);
-  await page.getByRole("textbox", { name: "content" }).fill("Writer");
-  await page.getByRole("textbox", { name: "content" }).press("Enter");
+  await page.getByRole("textbox", { name: "Text", exact: true }).fill("Writer");
+  await page.getByRole("textbox", { name: "Text", exact: true }).press("Enter");
   await studio.saved(edited.replace("Engineer", "Writer"));
 });
 

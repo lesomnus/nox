@@ -122,6 +122,26 @@ export function refusal(
   if (isInline(parent) && (component === "Text" || parent.name === "Text"))
     return `${parent.name} holds a single line of text.`;
 }
+/** What a table has once, for both kinds of tables. */
+const once: Record<string, string> = {
+  TableHeader: "header",
+  thead: "header",
+  TableFooter: "footer",
+  tfoot: "footer",
+  TableCaption: "caption",
+  caption: "caption",
+};
+/** Why a table does not take another part, or undefined. */
+export function taken(layers: readonly Layer[], parent: Layer, name: string) {
+  const part = ownItem(name) ? undefined : once[componentOf(name)];
+  const inside = (id: string): boolean =>
+    childrenOf(layers, id).some((l) =>
+      l.fragment ? inside(l.id) : once[ruledName(l)] === part,
+    );
+  return part && inside(parent.id)
+    ? `This table has a ${part} already. Select it to change it.`
+    : undefined;
+}
 /** Whether HTML has a place for it only in the element it belongs to, such as an item in a list. */
 const isPart = (tag: string) => htmlInfo(tag)?.is.length === 0;
 /**
@@ -142,7 +162,11 @@ export function refusalOfNew(
     line &&
     !line.container &&
     line.holds.includes("phrasing");
-  if (!goes) return refusal(layers, parent, name, slot);
+  if (!goes)
+    return (
+      refusal(layers, parent, name, slot) ??
+      (slot ? undefined : taken(layers, parent, name))
+    );
   return nestingProblem(componentOf(name), aroundOf(layers, parent.id));
 }
 /** The plain containers, which can stand in for each other. */

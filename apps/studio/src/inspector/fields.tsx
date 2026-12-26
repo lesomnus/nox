@@ -20,6 +20,7 @@ import {
 import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import type { Layer, Property } from "../../../../tooling/catalog";
 import { nodeOf, rectOf } from "../canvas/dom";
+import { focusCanvas } from "../canvas/focus";
 import { startGesture } from "../canvas/gesture";
 import {
   clearPreview,
@@ -202,7 +203,7 @@ export function LockedField({ layer, field }: FieldProps) {
           className="locked"
           data-shared=""
           data-nox-focus-ring=""
-          aria-label={`${spokenName(field.name)} is shared, edit it everywhere`}
+          aria-label={`${spokenName(field.name, layer)} is shared, edit it everywhere`}
           title={`${reason ?? field.locked}. Click to edit it everywhere.`}
           onClick={() => void consentTo(idsOf(layer.id))}
         >
@@ -219,7 +220,7 @@ export function LockedField({ layer, field }: FieldProps) {
         type="button"
         className="locked"
         data-nox-focus-ring=""
-        aria-label={`${spokenName(field.name)} is set in code, line ${line}`}
+        aria-label={`${spokenName(field.name, layer)} is set in code, line ${line}`}
         title={`Set in code: ${reason ?? field.locked}. Open line ${line}.`}
         onClick={() => showCode(line)}
       >
@@ -266,6 +267,8 @@ export function useDraft(layer: Layer, name: string) {
   const drag = useRef<PropsDrag>(undefined);
   return {
     draft,
+    /** Whether the draft was sent, so that leaving the field has nothing to add. */
+    isSent: () => draft !== undefined && sent.current === edits.current,
     /** Whether the text is being typed, and not just shown until it is saved. */
     typing,
     /**
@@ -381,13 +384,37 @@ export function leaveField(
   });
 }
 
+/**
+ * Enter saves and gives the keyboard back to the canvas, as in Figma. What was refused stays to be
+ * corrected, and what waits for somebody else can still be taken back with Escape.
+ */
+export function enterField(
+  input: HTMLInputElement | HTMLTextAreaElement,
+  done: boolean,
+) {
+  if (done && !isLocked(getState())) focusCanvas();
+  else input.select();
+}
+/**
+ * Leaving an empty field changes nothing, because nobody can tell whether that was meant. Enter
+ * says so, and the × next to the label.
+ */
+export const keepsValue = () =>
+  notify("An empty field keeps its value. Press Enter in it to clear it.");
+
 export function TextField({ layer, field }: FieldProps) {
-  const { draft, typing, start, cancel, save } = useDraft(layer, field.name);
+  const { draft, typing, isSent, start, cancel, save } = useDraft(
+    layer,
+    field.name,
+  );
   const id = useId();
-  const finish = () => {
-    if (draft !== undefined) void save(draft);
+  const finish = (leaving: boolean) => {
+    if (draft === undefined || isSent()) return;
+    if (!leaving || draft.trim()) return void save(draft);
+    if (field.value) keepsValue();
+    cancel();
   };
-  useLeaving(finish);
+  useLeaving(() => finish(true));
   return (
     <Row
       label={labelOf(field.name, layer)}
@@ -396,7 +423,7 @@ export function TextField({ layer, field }: FieldProps) {
     >
       <input
         id={id}
-        aria-label={spokenName(field.name)}
+        aria-label={spokenName(field.name, layer)}
         type="text"
         maxLength={512}
         placeholder={isMixed(field) ? "Mixed" : String(field.default ?? "None")}
@@ -406,11 +433,11 @@ export function TextField({ layer, field }: FieldProps) {
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             if (e.nativeEvent.isComposing) return;
-            finish();
-            e.currentTarget.select();
+            finish(false);
+            enterField(e.currentTarget, true);
           } else if (e.key === "Escape") leaveField(e, typing, cancel);
         }}
-        onBlur={finish}
+        onBlur={() => finish(true)}
       />
       {field.slot && !isMixed(field) && (
         <UseElement layer={layer} field={field} />
@@ -431,7 +458,7 @@ export function ChoiceField({ layer, field, inherited }: Shown) {
   return (
     <Row label={labelOf(field.name, layer)} onReset={reset(layer, field)}>
       <ValueMenu
-        label={spokenName(field.name)}
+        label={spokenName(field.name, layer)}
         value={own}
         display={mixed ? "Mixed" : own ? undefined : inherited || "Auto"}
         muted={field.value === undefined}
@@ -460,7 +487,7 @@ function AllowedField({ layer, field }: FieldProps) {
   return (
     <Row label={labelOf(field.name, layer)} onReset={reset(layer, field)}>
       <ValueMenu
-        label={spokenName(field.name)}
+        label={spokenName(field.name, layer)}
         value={own}
         display={mixed ? "Mixed" : own || "Auto"}
         muted={field.value === undefined}
@@ -485,7 +512,7 @@ export function BooleanField({ layer, field }: FieldProps) {
     >
       <Checkbox
         id={id}
-        aria-label={spokenName(field.name)}
+        aria-label={spokenName(field.name, layer)}
         checked={!isMixed(field) && !!(field.value ?? field.default)}
         indeterminate={isMixed(field)}
         onChange={(e) =>
@@ -513,15 +540,17 @@ const sizing = [
 const Sizing = memo(function Sizing({
   id,
   name,
+  called,
   value,
 }: {
   id: string;
   name: string;
+  called: string;
   value: string;
 }) {
   return (
     <SegmentedControl
-      label={`${spokenName(name)} sizing`}
+      label={`${called} sizing`}
       size="compact"
       iconOnly
       value={value}
@@ -542,8 +571,8 @@ const Sizing = memo(function Sizing({
 /**
  * A number with Figma's shortcuts: arrows step by 1, Shift by 10, and the label
  * scrubs. It also takes the tokens, keywords and CSS that the property allows.
- * A token stays a token until a pixel value is chosen. Clearing it restores the
- * default.
+ * A token stays a token until a pixel value is chosen. Clearing it and
+ * pressing Enter restores the default.
  */
 export const NumberField = memo(function NumberField({
   layer,
@@ -582,6 +611,7 @@ export const NumberField = memo(function NumberField({
   const {
     draft,
     typing,
+    isSent,
     start,
     scrub: drag,
     cancel,
@@ -663,16 +693,25 @@ export const NumberField = memo(function NumberField({
     if (next === undefined) clearPreview();
     else previewProps(layer.id, { [name]: next });
   };
-  /** Save what was typed. A value that is refused goes away together with the focus. */
+  /**
+   * Save what was typed. A value that is refused goes away together with the focus. Tells whether
+   * there is nothing to correct.
+   */
   function finish(leaving: boolean) {
-    if (draft === undefined) return;
+    if (draft === undefined || isSent()) return true;
     const next = parse(draft);
-    const clear =
-      draft.trim() === "" && (value !== undefined || mixed) && !field.required;
+    const isSet = value !== undefined || mixed;
+    const clear = !leaving && draft === "" && isSet && !field.required;
     const refused = next !== undefined && problem(field, next);
-    if (!refused && (next !== undefined || clear)) return void save(next);
-    if (draft.trim()) explain(refused ? refused.message : objection(draft));
-    if (leaving || !draft.trim()) cancel();
+    if (!refused && (next !== undefined || clear)) {
+      void save(next);
+      return true;
+    }
+    const typed = !!draft.trim();
+    if (typed) explain(refused ? refused.message : objection(draft));
+    else if (leaving && isSet && !field.required) keepsValue();
+    if (leaving || !typed) cancel();
+    return !typed;
   }
   useLeaving(() => finish(true));
   function step(direction: 1 | -1, large: boolean) {
@@ -740,7 +779,7 @@ export const NumberField = memo(function NumberField({
       <input
         id={id}
         ref={input}
-        aria-label={spokenName(name)}
+        aria-label={spokenName(name, layer)}
         role="spinbutton"
         type="text"
         inputMode="decimal"
@@ -762,8 +801,7 @@ export const NumberField = memo(function NumberField({
             step(e.key === "ArrowUp" ? 1 : -1, e.shiftKey);
           } else if (e.key === "Enter") {
             // What is refused stays, to be corrected or taken back with Escape.
-            finish(false);
-            e.currentTarget.select();
+            enterField(e.currentTarget, finish(false));
           } else if (e.key === "Escape") {
             explain("");
             leaveField(e, typing, cancel);
@@ -773,7 +811,7 @@ export const NumberField = memo(function NumberField({
       />
       {tokens && names.length > 0 ? (
         <ValueMenu
-          label={spokenName(name) + " unit"}
+          label={`${spokenName(name, layer)} unit`}
           variant="compact"
           minMenuWidth={112}
           value={token && draft === undefined ? String(value) : "px"}
@@ -831,6 +869,7 @@ export const NumberField = memo(function NumberField({
           <Sizing
             id={layer.id}
             name={name}
+            called={spokenName(name, layer)}
             value={
               mixed
                 ? ""

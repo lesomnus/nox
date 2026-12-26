@@ -23,10 +23,12 @@ import { isToken, nearestToken, toPixels, tokensOf } from "./preview";
  * only its own. They follow the corner while it is dragged.
  */
 const PART = "radius";
-/** Shorter sides on the screen leave no room between the handles. */
-const ROOM = 48;
+/** Shorter sides on the screen leave no room between the handles. The guide names this number. */
+export const ROOM = 24;
 /** How far from the corner a handle is at least, so that it does not cover that for the size. */
 const LEAST = 12;
+/** The same for a small element, where the handles would otherwise lie on each other. */
+const leastIn = (side: number) => Math.min(LEAST, Math.max(6.5, side / 4));
 const SNAP = 1.5;
 
 const names: Record<Corner, string> = {
@@ -107,7 +109,11 @@ export function RadiusHandles({
       const handle = handles.current.get(corner);
       if (!handle || !now) return;
       const most = (Math.min(width, height) * zoom) / 2;
-      const inset = Math.min(most, Math.max(LEAST, now[i] * zoom));
+      const inset = Math.min(
+        // Beyond half the side they would change places, and on it they cover each other.
+        most - (most < 2 * LEAST ? 5 : 0),
+        Math.max(leastIn(2 * most), now[i] * zoom),
+      );
       put(handle, {
         x:
           view.x +

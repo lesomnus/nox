@@ -27,12 +27,12 @@ test("plain elements are selected and edited like components", async ({
   const title = studio.screen().getByRole("heading", { name: "Orders" });
   await studio.click(title);
   await expect(studio.selection()).toHaveAttribute("data-layer", "h1");
-  const content = page.getByRole("textbox", { name: "content" });
+  const content = page.getByRole("textbox", { name: "Text", exact: true });
   await content.fill("All orders");
   await content.press("Enter");
   let now = source.replace(">Orders<", ">All orders<");
   await studio.saved(now);
-  const classes = page.getByRole("textbox", { name: "className" });
+  const classes = page.getByRole("textbox", { name: "Classes", exact: true });
   await expect(classes).toHaveValue("title big");
   await classes.fill("title");
   await classes.press("Enter");
@@ -64,7 +64,7 @@ test("inline styles use the controls of the inspector", async ({
     "font-size",
     "18px",
   );
-  const color = page.getByRole("textbox", { name: "color", exact: true });
+  const color = page.getByRole("textbox", { name: "Color", exact: true });
   await expect(color).toHaveValue("#333333");
   await color.fill("navy");
   await color.press("Enter");
@@ -99,7 +99,7 @@ test("what code decides stays locked with its source", async ({
   const section = page.getByRole("region", { name: "Size" });
   await expect(section).toContainText("wide");
   await expect(
-    section.getByRole("spinbutton", { name: "width", exact: true }),
+    section.getByRole("spinbutton", { name: "Width", exact: true }),
   ).toHaveCount(0);
   expect(studio.read()).toBe(source);
 });
@@ -271,7 +271,7 @@ test.describe("the structure of HTML", () => {
     await studio.field("width").press("Enter");
     let now = table.replace('width="48"', "width={64}");
     await studio.saved(now);
-    const stroke = page.getByRole("textbox", { name: "stroke", exact: true });
+    const stroke = page.getByRole("textbox", { name: "Stroke", exact: true });
     await expect(stroke).toHaveValue("currentColor");
     await stroke.fill("tomato");
     await stroke.press("Enter");

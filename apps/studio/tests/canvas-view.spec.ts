@@ -280,7 +280,7 @@ test.describe("Space and a drag", () => {
     await page.keyboard.press("Space");
     await expect(code).toHaveAttribute("aria-pressed", "true");
     // Text keeps its spaces.
-    const content = page.getByRole("textbox", { name: "content", exact: true });
+    const content = page.getByRole("textbox", { name: "Text", exact: true });
     await content.click();
     await page.mouse.move(from.x, from.y - 200);
     await page.keyboard.press("End");

@@ -15,7 +15,8 @@
     "shapes": "import { Stack, Switch } from \"@lesomnus/nox\";\n\nexport const Arrow = () => <Switch label=\"A\" checked={false} onChange={() => {}} />;\n\nexport function List({ all }: { all: string[] }) {\n  return (\n    <Stack>\n      {all.map((name) => (\n        <Switch key={name} label={name} checked={false} onChange={() => {}} />\n      ))}\n    </Stack>\n  );\n}\n\nconst row = <Switch label=\"B\" checked={false} onChange={() => {}} />;\n\nexport class Old {\n  render() {\n    return <Switch label=\"C\" checked={false} onChange={() => {}} />;\n  }\n}\n",
     "tabs": "import * as React from 'react'\nimport { Switch } from '@lesomnus/nox'\n\nexport function A() {\n\tconst id = React.useId()\n\treturn <Switch label='A' checked={false} onChange={(_) => {}} />\n}\n",
     "wide": "import {\n  Button,\n  Dialog,\n  Stack,\n  Switch,\n  Text,\n  useSomethingElse,\n} from \"@lesomnus/nox\";\nimport { useCallback, useEffect, useReducer, useRef } from \"react\";\n\nexport default function Settings() {\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Weekly digest of all orders\" />\n      <LinkButton variant=\"outline\">Details</LinkButton>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
-    "elements": "import { useState } from \"react\";\n\nimport { Card } from \"./card\";\n\nexport default function Page() {\n  const [open, setOpen] = useState(false);\n  return (\n    <main>\n      <button type=\"button\">One</button>\n      <a href=\"/a\" onClick={() => setOpen(value => !value)}>\n        Two\n      </a>\n      <Card onRetryPress={() => {}} />\n    </main>\n  );\n}\n"
+    "elements": "import { useState } from \"react\";\n\nimport { Card } from \"./card\";\n\nexport default function Page() {\n  const [open, setOpen] = useState(false);\n  return (\n    <main>\n      <button type=\"button\">One</button>\n      <a href=\"/a\" onClick={() => setOpen(value => !value)}>\n        Two\n      </a>\n      <Card onRetryPress={() => {}} />\n    </main>\n  );\n}\n",
+    "shared": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nconst track = (value: object) => console.log(value);\n\nexport function Page() {\n  const [setting, setSetting] = useState(false);\n  const [open, setOpen] = useState(false);\n  track({ open });\n  return (\n    <Stack>\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n      <Switch label=\"Other\" checked={[1].some((value) => !!value)} />\n    </Stack>\n  );\n}\n"
   },
   "scopes": {
     "file": {
@@ -4635,24 +4636,6 @@
       }
     },
     {
-      "name": "connect: refuses what is connected",
-      "source": "connected",
-      "scope": "file",
-      "commands": [
-        {
-          "type": "connect_state",
-          "id": "n1",
-          "name": "digest",
-          "init": "false",
-          "value": "checked",
-          "event": "onChange"
-        }
-      ],
-      "expect": {
-        "error": "unsupported_target"
-      }
-    },
-    {
       "name": "connect: refuses a handler of the app",
       "source": "connected",
       "scope": "file",
@@ -5366,6 +5349,384 @@
           "jsxNodesChanged": 1,
           "bytesChanged": 16
         }
+      }
+    },
+    {
+      "name": "connect: replaces a state that only the control used",
+      "source": "connected",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n1",
+          "name": "digest",
+          "init": "false",
+          "value": "checked",
+          "event": "onChange"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nexport function Page({ save }: { save: () => void }) {\n  const [open, setOpen] = useState(false);\n  const [digest, setDigest] = useState(false);\n  return (\n    <Stack>\n      <Switch label=\"On\" checked={digest} onChange={setDigest} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Button onClick={save}>Save</Button>\n      <Button\n        type=\"button\"\n        onClick={() => {}}\n      >\n        Idle\n      </Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Page.digest",
+              "change": "added"
+            },
+            {
+              "name": "Page.jsx",
+              "change": "modified"
+            },
+            {
+              "name": "Page.on",
+              "change": "removed"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 102
+        }
+      }
+    },
+    {
+      "name": "connect: a copy gets a state of its own",
+      "source": "shared",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n2",
+          "name": "setting2",
+          "init": "false",
+          "value": "checked",
+          "event": "onChange"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nconst track = (value: object) => console.log(value);\n\nexport function Page() {\n  const [setting, setSetting] = useState(false);\n  const [open, setOpen] = useState(false);\n  const [setting2, setSetting2] = useState(false);\n  track({ open });\n  return (\n    <Stack>\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Switch label=\"Mail\" checked={setting2} onChange={setSetting2} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n      <Switch label=\"Other\" checked={[1].some((value) => !!value)} />\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Page.setting2",
+              "change": "added"
+            },
+            {
+              "name": "Page.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 53
+        }
+      }
+    },
+    {
+      "name": "connect: a copy that was just made gets a state of its own",
+      "source": "shared",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "duplicate",
+          "id": "n4"
+        },
+        {
+          "type": "reparent",
+          "id": "n4",
+          "parent": "n0"
+        },
+        {
+          "type": "connect_state",
+          "id": "n4",
+          "name": "open2",
+          "init": "false",
+          "value": "open",
+          "event": "onClose",
+          "sets": "false"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nconst track = (value: object) => console.log(value);\n\nexport function Page() {\n  const [setting, setSetting] = useState(false);\n  const [open, setOpen] = useState(false);\n  const [open2, setOpen2] = useState(false);\n  track({ open });\n  return (\n    <Stack>\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n      <Switch label=\"Other\" checked={[1].some((value) => !!value)} />\n      <Dialog open={open2} onClose={() => setOpen2(false)} />\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Page.open2",
+              "change": "added"
+            },
+            {
+              "name": "Page.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 227
+        }
+      }
+    },
+    {
+      "name": "connect: a control takes the state of another",
+      "source": "shared",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n1",
+          "name": "open",
+          "value": "checked",
+          "event": "onChange"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nconst track = (value: object) => console.log(value);\n\nexport function Page() {\n  const [setting, setSetting] = useState(false);\n  const [open, setOpen] = useState(false);\n  track({ open });\n  return (\n    <Stack>\n      <Switch label=\"Mail\" checked={open} onChange={setOpen} />\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n      <Switch label=\"Other\" checked={[1].some((value) => !!value)} />\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Page.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 22
+        }
+      }
+    },
+    {
+      "name": "connect: the last one that leaves a state takes it along",
+      "source": "shared",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n1",
+          "name": "open",
+          "value": "checked",
+          "event": "onChange"
+        },
+        {
+          "type": "connect_state",
+          "id": "n2",
+          "name": "open",
+          "value": "checked",
+          "event": "onChange"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nconst track = (value: object) => console.log(value);\n\nexport function Page() {\n  const [open, setOpen] = useState(false);\n  track({ open });\n  return (\n    <Stack>\n      <Switch label=\"Mail\" checked={open} onChange={setOpen} />\n      <Switch label=\"Mail\" checked={open} onChange={setOpen} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n      <Switch label=\"Other\" checked={[1].some((value) => !!value)} />\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Page.jsx",
+              "change": "modified"
+            },
+            {
+              "name": "Page.setting",
+              "change": "removed"
+            }
+          ],
+          "jsxNodesChanged": 2,
+          "bytesChanged": 93
+        }
+      }
+    },
+    {
+      "name": "connect: a state that is not there",
+      "source": "shared",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n1",
+          "name": "nothing",
+          "value": "checked",
+          "event": "onChange"
+        }
+      ],
+      "expect": {
+        "error": "unknown_symbol"
+      }
+    },
+    {
+      "name": "connect: something else in the code is left alone",
+      "source": "shared",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n5",
+          "name": "open",
+          "value": "checked",
+          "event": "onChange"
+        }
+      ],
+      "expect": {
+        "error": "unsupported_target"
+      }
+    },
+    {
+      "name": "connect: a new name for a state",
+      "source": "shared",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "rename_state",
+          "id": "n1",
+          "value": "checked",
+          "name": "mail"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nconst track = (value: object) => console.log(value);\n\nexport function Page() {\n  const [mail, setMail] = useState(false);\n  const [open, setOpen] = useState(false);\n  track({ open });\n  return (\n    <Stack>\n      <Switch label=\"Mail\" checked={mail} onChange={setMail} />\n      <Switch label=\"Mail\" checked={mail} onChange={setMail} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n      <Switch label=\"Other\" checked={[1].some((value) => !!value)} />\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Page.mail",
+              "change": "added"
+            },
+            {
+              "name": "Page.jsx",
+              "change": "modified"
+            },
+            {
+              "name": "Page.setting",
+              "change": "removed"
+            }
+          ],
+          "jsxNodesChanged": 2,
+          "bytesChanged": 66
+        }
+      }
+    },
+    {
+      "name": "connect: a new name where the object names the old one",
+      "source": "shared",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "rename_state",
+          "id": "n4",
+          "value": "open",
+          "name": "dialogOpen"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nconst track = (value: object) => console.log(value);\n\nexport function Page() {\n  const [setting, setSetting] = useState(false);\n  const [dialogOpen, setDialogOpen] = useState(false);\n  track({ open: dialogOpen });\n  return (\n    <Stack>\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Button onClick={() => setDialogOpen(true)}>Open</Button>\n      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} />\n      <Switch label=\"Other\" checked={[1].some((value) => !!value)} />\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Page",
+              "change": "modified"
+            },
+            {
+              "name": "Page.dialogOpen",
+              "change": "added"
+            },
+            {
+              "name": "Page.jsx",
+              "change": "modified"
+            },
+            {
+              "name": "Page.open",
+              "change": "removed"
+            }
+          ],
+          "jsxNodesChanged": 2,
+          "bytesChanged": 46
+        }
+      }
+    },
+    {
+      "name": "connect: a new name that is in use",
+      "source": "shared",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "rename_state",
+          "id": "n1",
+          "value": "checked",
+          "name": "track"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nconst track = (value: object) => console.log(value);\n\nexport function Page() {\n  const [setting, setSetting] = useState(false);\n  const [open, setOpen] = useState(false);\n  track({ open });\n  return (\n    <Stack>\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n      <Switch label=\"Other\" checked={[1].some((value) => !!value)} />\n    </Stack>\n  );\n}\n",
+        "summary": {}
+      }
+    },
+    {
+      "name": "connect: a new name with a setter that is in use",
+      "source": "shared",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "rename_state",
+          "id": "n1",
+          "value": "checked",
+          "name": "open"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nconst track = (value: object) => console.log(value);\n\nexport function Page() {\n  const [setting, setSetting] = useState(false);\n  const [open, setOpen] = useState(false);\n  track({ open });\n  return (\n    <Stack>\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n      <Switch label=\"Other\" checked={[1].some((value) => !!value)} />\n    </Stack>\n  );\n}\n",
+        "summary": {}
+      }
+    },
+    {
+      "name": "connect: a new name where the old one also means something else",
+      "source": "shared",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "add_const",
+          "component": "Page",
+          "code": "const shown = [1].map((setting) => setting);"
+        },
+        {
+          "type": "rename_state",
+          "id": "n1",
+          "value": "checked",
+          "name": "mail"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nconst track = (value: object) => console.log(value);\n\nexport function Page() {\n  const [setting, setSetting] = useState(false);\n  const [open, setOpen] = useState(false);\n  track({ open });\n  const shown = [1].map((setting) => setting);\n  return (\n    <Stack>\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n      <Switch label=\"Other\" checked={[1].some((value) => !!value)} />\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Page.shown",
+              "change": "added"
+            }
+          ],
+          "bytesChanged": 47
+        }
+      }
+    },
+    {
+      "name": "connect: a new name for what is no state",
+      "source": "shared",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "rename_state",
+          "id": "n5",
+          "value": "checked",
+          "name": "mail"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nconst track = (value: object) => console.log(value);\n\nexport function Page() {\n  const [setting, setSetting] = useState(false);\n  const [open, setOpen] = useState(false);\n  track({ open });\n  return (\n    <Stack>\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n      <Switch label=\"Other\" checked={[1].some((value) => !!value)} />\n    </Stack>\n  );\n}\n",
+        "summary": {}
+      }
+    },
+    {
+      "name": "connect: a new name that is no name",
+      "source": "shared",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "rename_state",
+          "id": "n1",
+          "value": "checked",
+          "name": "new mail"
+        }
+      ],
+      "expect": {
+        "error": "invalid_name"
       }
     }
   ]

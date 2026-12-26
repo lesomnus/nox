@@ -9,6 +9,7 @@ import { Canvas } from "./canvas/canvas";
 import { ContextMenu } from "./canvas/context-menu";
 import { ProblemNotice } from "./canvas/problem-notice";
 import { dom } from "./canvas/dom";
+import { watchPopups } from "./canvas/focus";
 import { StuckNotice } from "./history/stuck-notice";
 import { panBy } from "./canvas/view";
 import { QuickActions } from "./palette/quick-actions";
@@ -85,7 +86,9 @@ export function Studio() {
   useLayoutEffect(() => {
     window.addEventListener("keydown", handleShortcut);
     const forget = listenToClipboard();
+    const unwatch = watchPopups();
     return () => {
+      unwatch();
       window.removeEventListener("keydown", handleShortcut);
       forget();
     };

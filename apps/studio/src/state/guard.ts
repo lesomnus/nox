@@ -99,6 +99,8 @@ export function fieldTaken() {
   }
   return Date.now() - finished > FINISHED_MS;
 }
+/** Whether keys do nothing, because another screen came while somebody typed. */
+export const keysWait = () => moved;
 /** Somebody noticed. Keys are shortcuts again. */
 export function forgetField() {
   field = undefined;

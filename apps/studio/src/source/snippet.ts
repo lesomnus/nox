@@ -69,7 +69,11 @@ export type Snippet = {
  * Elements copied from any screen. Components go by their catalog names, and nothing but literal
  * values the catalog allows gets through, so pasting never brings code into the file.
  */
-export function readSnippet(given: string): Snippet {
+export function readSnippet(
+  given: string,
+  /** What the catalog begins with can have handlers for the app to replace. */
+  idle = false,
+): Snippet {
   const text = given.trim();
   if (
     given.length > LENGTH ||
@@ -155,8 +159,11 @@ export function readSnippet(given: string): Snippet {
     const { props } = components[name];
     attributesOf(node, (key, attr) => {
       const spec = Object.hasOwn(props, key) ? props[key] : undefined;
-      if (!spec) return false;
       const value = valueIn(attr);
+      if (!spec)
+        return (
+          idle && key.startsWith("on") && value?.getText(ast) === "() => {}"
+        );
       return isStructured(spec, value)
         ? !partsOf(spec, value).some(hasLock)
         : valid(spec, literalOf(attr));

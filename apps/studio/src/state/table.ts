@@ -1,7 +1,8 @@
 import type { Layer, NodeCommand } from "../../../../tooling/catalog";
-import { ROOT } from "./nesting";
+import { componentOf, refusal, ROOT } from "./nesting";
 import {
   consented,
+  getState,
   isLoose,
   notify,
   potentialLayers,
@@ -137,6 +138,11 @@ export function columnCommands(
   { rows, width }: Table,
   at: number,
 ): NodeCommand[] {
+  const titles = rows
+    .filter((r) => isHeader(r.section))
+    .flatMap((r) => r.cells.map((c) => contentOf(c.layer)));
+  let number = width + 1;
+  while (titles.includes(`Column ${number}`)) number++;
   return rows.flatMap(
     ({ layer, section, cells, width: count }): NodeCommand[] => {
       const over = cells.find((c) => c.start < at && at < c.end);
@@ -161,6 +167,15 @@ export function columnCommands(
         : isHeader(section);
       const kinds = cellsOf(layer);
       const next = cells.find((c) => c.start >= at);
+      if (isHeader(section)) {
+        const named = headCommands(
+          layer,
+          cells.map((c) => c.layer),
+          next?.layer,
+          `Column ${number}`,
+        );
+        if (named) return named;
+      }
       return [
         {
           type: "insert",
@@ -171,6 +186,41 @@ export function columnCommands(
       ];
     },
   );
+}
+const contentOf = (layer: Layer) =>
+  layer.fields.find((f) => f.name === "content" && !f.locked)?.value;
+/** A cell of the header with a name of its own, in front of `next` or at the end. */
+function headCommands(
+  row: Layer,
+  cells: readonly Layer[],
+  next: Layer | undefined,
+  title: string,
+): NodeCommand[] | undefined {
+  if (own(row) !== "tr")
+    return [
+      {
+        type: "paste",
+        id: row.id,
+        source: `<TableHead>${title}</TableHead>`,
+        index: next?.index,
+      },
+    ];
+  // Plain elements cannot be pasted, but a cell can look like the one beside it.
+  const beside = next ?? cells.at(-1);
+  if (
+    !beside ||
+    !isHeadCell(beside) ||
+    typeof contentOf(beside) !== "string" ||
+    beside.fields.some((f) => f.name === "colSpan" && f.value !== undefined)
+  )
+    return;
+  const { id } = beside;
+  return [
+    { type: "duplicate", id },
+    { type: "set", id, name: "content", value: title },
+    // The ID is that of the first of the two.
+    ...(next ? [] : [{ type: "reparent" as const, id, parent: row.id }]),
+  ];
 }
 const cellsOf = (row: Layer) =>
   own(row) === "tr"
@@ -233,6 +283,75 @@ function removeColumn(table: Table) {
 function removeRow({ row, problem }: Table) {
   if (problem === SPANS) return void notify(SPANS);
   if (row) return removeLayers([row.layer.id]);
+}
+
+/**
+ * Where a part of a table goes that somebody adds to the table or one of its sections: a row to the
+ * body, and a cell to the last row.
+ */
+export function partHome(layers: Layers, layer: Layer, name: string) {
+  if (!isTable(layer) && !isSection(layer)) return;
+  const table = tableAround(layers, layer.id);
+  if (!table) return;
+  const part = componentOf(name);
+  const isIn = (s: Layer) => s === layer || isTable(layer);
+  if (["TableRow", "tr"].includes(part)) {
+    const parent = table.sections.filter(isBody).at(-1);
+    return isTable(layer) && parent && !refusal(layers, parent, name)
+      ? parent
+      : undefined;
+  }
+  if (!["TableHead", "TableCell", "th", "td"].includes(part)) return;
+  const row = table.rows.filter((r) => isIn(r.section)).at(-1)?.layer;
+  return row && !refusal(layers, row, name) ? row : undefined;
+}
+/** Whether a new cell means a whole column, so that no row gets longer than the others. */
+export function meansColumn(layers: Layers, parent: Layer, name: string) {
+  if (!["TableHead", "TableCell", "th", "td"].includes(componentOf(name)))
+    return;
+  const table = isRow(parent) ? tableAround(layers, parent.id) : undefined;
+  const row = table?.rows.find((r) => r.layer === parent);
+  return table && row && table.rows.length > 1 && row.width >= table.width
+    ? { table, row }
+    : undefined;
+}
+/** Adds what has to fit the rest of a table, or returns nothing for anything else. */
+export function insertPart(parent: string, name: string, index?: number) {
+  const { layers } = getState().model;
+  const layer = layers.find((l) => l.id === parent);
+  if (!layer) return;
+  const column = meansColumn(layers, layer, name);
+  if (column) {
+    const { table, row } = column;
+    const next =
+      index === undefined
+        ? undefined
+        : row.cells.find((c) => (c.layer.index ?? 0) >= index);
+    return addColumn(table, next?.start ?? table.width) ?? true;
+  }
+  const part = componentOf(name);
+  if (!isTable(layer) || !["TableHeader", "thead"].includes(part)) return;
+  const { sections, width } = tableAround(layers, parent)!;
+  // It comes before all rows, wherever the selection is.
+  const at = sections[0]?.index;
+  if (at === undefined) return;
+  const titles = Array.from(
+    { length: width },
+    (_, i) => `    <TableHead>Column ${i + 1}</TableHead>`,
+  );
+  return consented([parent], false, () =>
+    run(
+      part === "thead" || !width
+        ? { type: "insert", id: parent, name, index: at }
+        : {
+            type: "paste",
+            id: parent,
+            source: `<TableHeader>\n  <TableRow>\n${titles.join("\n")}\n  </TableRow>\n</TableHeader>`,
+            index: at,
+          },
+      { follow: "new", summary: "Add header" },
+    ),
+  );
 }
 
 /** What can be done to the rows and columns around a layer, for menus and the inspector. */

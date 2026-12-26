@@ -3,6 +3,7 @@ import type { Candidate } from "../client";
 import { Glyph } from "../icons";
 import { Finder, type Finding } from "../palette/finder";
 import { getSession, nameOf, setState, useStudio } from "../state/store";
+import { forgetField } from "../state/guard";
 import { openScreen, recentFiles } from "../state/screens";
 import { inOrder } from "./match";
 
@@ -40,6 +41,8 @@ export function OpenDialog() {
     try {
       await openScreen(path);
       close();
+      // The name was typed for this screen.
+      forgetField();
     } catch (e) {
       setProblem(e instanceof Error ? e.message : String(e));
     } finally {

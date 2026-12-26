@@ -274,6 +274,7 @@ export const components = {
     },
     slots: any,
     events: { onSubmit: { signature: "(event: FormEvent) => void" } },
+    controls: true,
     example: "components-form--default",
   }),
   FormField: define<P<"FormField">>()({
@@ -312,6 +313,7 @@ export const components = {
       },
     },
     bindings: { dirty: { type: "boolean" } },
+    controls: true,
     example: "components-form--default",
   }),
   Dialog: define<P<"Dialog">>()({
@@ -336,6 +338,7 @@ export const components = {
       onClose: { signature: "() => void", required: true },
       onClosed: { signature: "() => void" },
     },
+    controls: true,
     example: "components-dialog--default",
   }),
   DialogHeader: define<P<"DialogHeader">>()({
@@ -405,6 +408,7 @@ export const components = {
       onClosed: { signature: "() => void" },
     },
     omitted: ["classNames"],
+    controls: true,
     example: "components-drawer--default",
   }),
   Tabs: define<P<"Tabs">>()({

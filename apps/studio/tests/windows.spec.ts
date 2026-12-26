@@ -161,7 +161,7 @@ test("a screen that opens while somebody types gets none of it", async ({
   await page.keyboard.type("37");
   await shows(page, second);
   await expect(page.getByRole("alert")).toContainText(
-    "while you typed “37” in gap. It was not saved to",
+    "while you typed “37” in Gap. It was not saved to",
   );
   for (const key of ["Backspace", "Delete", "t", "Control+d"])
     await page.keyboard.press(key);
@@ -209,6 +209,7 @@ test("keys work right after a file was opened by name", async ({
   await open(studio, beside(studio, "card.tsx", card));
   await open(studio, studio.file);
   await studio.loaded();
+  await expect(page.getByRole("region", { name: "Canvas" })).toBeFocused();
   await page.keyboard.press("Control+z");
   await expect.poll(studio.read).toBe(board());
 });

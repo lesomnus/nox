@@ -216,7 +216,7 @@ impl Permissions {
             | CodeAction::ConnectEvent { .. }
             | CodeAction::InsertJsx { .. } => (has(CodeKind::Jsx), "jsx"),
             // The engine checks each part of it, with its import.
-            CodeAction::ConnectState { .. } => {
+            CodeAction::ConnectState { .. } | CodeAction::RenameState { .. } => {
                 (has(CodeKind::Jsx) && has(CodeKind::Logic), "jsx and logic")
             }
             CodeAction::AddFunction { .. }

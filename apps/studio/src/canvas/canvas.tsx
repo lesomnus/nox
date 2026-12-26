@@ -12,11 +12,12 @@ import {
 } from "../state/store";
 import { insertShown } from "../state/overlays";
 import { load, save } from "../state/persist";
-import { typesText } from "../frame/keys";
+import { isTextField, typesText } from "../frame/keys";
 import { awaitsText } from "../state/guard";
 import { artAt, dom } from "./dom";
 import { catchLateKeys } from "../toolbar/shortcuts";
 import { locateInsert, startDraw, startMarquee, startMove } from "./edits";
+import { focusCanvas } from "./focus";
 import { hintNow, say, useFollow } from "./follow";
 import { cancelGesture, gestureActive, startGesture } from "./gesture";
 import { leaveScreen, typingInScreen } from "./frames";
@@ -44,7 +45,7 @@ function useModifiers() {
   const [held, setHeld] = useState({ alt: false, space: false });
   const over = useRef(false);
   const using = useRef(false);
-  /** The pointer moved over the canvas since the last key that moves the focus. */
+  /** The pointer moved over the canvas since the last key that moves the focus or types. */
   const pointing = useRef(false);
   useEffect(() => {
     /** The space bar was taken for the hand, so that no button hears of it. */
@@ -80,16 +81,19 @@ function useModifiers() {
       const target = e.target as HTMLElement;
       // After a click in a panel the focus is still there, but the pointer tells what is meant.
       // Somebody who goes through the page with Tab presses the button instead.
+      const field = typesText(e) ? document.activeElement : null;
       const free =
         over.current &&
         getState().mode === "design" &&
-        !typesText(e) &&
+        (!field || (pointing.current && yieldsSpace(field))) &&
         !awaitsText() &&
         (pointing.current || !target.closest("button,[role=treeitem]")) &&
         !target.closest(
           "[role=menu],[role=listbox],[role=combobox][aria-expanded=true],dialog",
         );
       if (!hand && !(pressed && free)) return;
+      // Saves what was typed there.
+      if (field && !hand) focusCanvas();
       hand = pressed;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -97,7 +101,8 @@ function useModifiers() {
     };
     const moves = new Set(["Tab", "ArrowUp", "ArrowDown", "Home", "End"]);
     const walked = (e: KeyboardEvent) => {
-      if (moves.has(e.key)) pointing.current = false;
+      const types = isTextField(e.target) && e.code !== "Space";
+      if (moves.has(e.key) || types) pointing.current = false;
     };
     const reset = () => {
       // The focus went into a frame, which is a window of its own.
@@ -132,6 +137,15 @@ function useModifiers() {
   }, []);
   return { ...held, over, pointing };
 }
+
+/**
+ * Whether a field of the inspector gives the space bar to the hand: one that nobody types in, whose
+ * whole text a space would replace, and a number, which needs none.
+ */
+const yieldsSpace = (field: Element | null) =>
+  field instanceof HTMLElement &&
+  !!field.closest(".inspector") &&
+  (field.dataset.idle === "true" || field.role === "spinbutton");
 
 /** Stop passing clicks to the app, unless one of them led into a text field. */
 function letGo() {

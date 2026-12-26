@@ -60,6 +60,9 @@ pub struct Component {
     /// Takes input, so it cannot contain another one that does.
     #[serde(default)]
     pub interactive: bool,
+    /// Usually holds something that takes input, so it cannot be inside of that either.
+    #[serde(default)]
+    pub controls: bool,
     /// Whether it takes the `className` and the `style` of HTML.
     #[serde(default)]
     styled: bool,

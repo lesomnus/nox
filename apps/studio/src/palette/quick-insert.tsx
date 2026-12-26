@@ -11,6 +11,7 @@ import {
 import { pathTo } from "../state/tree";
 import { fitsRoot, homeless, refusalOfNew } from "../state/nesting";
 import { insertShown } from "../state/overlays";
+import { meansColumn, partHome } from "../state/table";
 import { ranked, type Item } from "./components";
 import { Finder } from "./finder";
 
@@ -50,9 +51,13 @@ export function QuickInsert() {
           .map(({ item, rank }) => {
             const { name } = item;
             const slot = at?.slot;
-            const home = around.find(
-              (l) => !refusalOfNew(layers, l, name, slot),
-            );
+            const homes = around.flatMap((l) => {
+              const home = refusalOfNew(layers, l, name, slot)
+                ? !slot && partHome(layers, l, name)
+                : l;
+              return home || [];
+            });
+            const [home] = homes;
             const isFirst = !slot && fitsRoot(layers, name);
             const fits = !item.problem && (isFirst || !!home);
             return { item, rank, home: isFirst ? target : home, fits };
@@ -68,9 +73,12 @@ export function QuickInsert() {
               key: name,
               label,
               icon: <Glyph name={name} />,
-              detail: elsewhere
-                ? `into ${nameOfLayer(home)}`
-                : (description ?? (label === component ? "" : component)),
+              detail:
+                home && !at?.slot && meansColumn(layers, home, name)
+                  ? "adds a column"
+                  : elsewhere
+                    ? `into ${nameOfLayer(home)}`
+                    : (description ?? (label === component ? "" : component)),
               ...(!fits && { problem: item.problem ?? why(item) }),
               run: () =>
                 at

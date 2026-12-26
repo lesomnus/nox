@@ -127,7 +127,7 @@ test("a border takes the colors of the theme, and a number that is too large say
   await expect(studio.field("gap")).toHaveValue("8");
 });
 
-test("Enter saves and stays in the field, and Tab goes to the next one", async ({
+test("Enter saves and leads to the canvas, and Tab goes to the next field", async ({
   studio,
   page,
 }) => {
@@ -137,12 +137,10 @@ test("Enter saves and stays in the field, and Tab goes to the next one", async (
   await gap.fill("12");
   await gap.press("Enter");
   await studio.saved(board().replace("gap={8}", "gap={12}"));
-  await expect(gap).toBeFocused();
-  // Without a click in between.
+  await expect(page.getByRole("region", { name: "Canvas" })).toBeFocused();
   await gap.press("ArrowUp");
-  await gap.press("Enter");
-  await studio.saved(board().replace("gap={8}", "gap={13}"));
   await page.keyboard.press("Tab");
+  await studio.saved(board().replace("gap={8}", "gap={13}"));
   await expect(gap).not.toBeFocused();
   await expect(page.locator(".inspector-section :focus")).toHaveCount(1);
   await expect(selected).toHaveAttribute("aria-selected", "true");
@@ -164,6 +162,7 @@ test("Enter saves and stays in the field, and Tab goes to the next one", async (
   await gap.press("Enter");
   await studio.saved(board().replace("gap={8}", "gap={9}"));
   // Without anything typed it leaves the field, and still not the layer.
+  await gap.focus();
   await page.keyboard.press("Escape");
   await expect(gap).not.toBeFocused();
   await expect(selected).toHaveAttribute("aria-selected", "true");
@@ -174,11 +173,13 @@ test("Enter and Escape do the same in the text of a layer", async ({
   page,
 }) => {
   await studio.selectLayer(3);
-  const content = page.getByRole("textbox", { name: "content" });
+  const content = page.getByRole("textbox", { name: "Text", exact: true });
   await content.fill("Better");
   await content.press("Enter");
   await studio.saved(board().replace("Beta", "Better"));
-  await expect(content).toBeFocused();
+  await expect(page.getByRole("region", { name: "Canvas" })).toBeFocused();
+  await content.click();
+  await page.keyboard.press("Control+a");
   await page.keyboard.type("Best");
   await page.keyboard.press("Escape");
   await expect(content).toHaveValue("Better");

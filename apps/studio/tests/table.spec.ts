@@ -68,7 +68,7 @@ for (const [name, table] of [
       await choose(page, "Paris", "Add column before");
       await studio.saved(
         table(
-          ["Name", "Name", "City"],
+          ["Name", "Column 3", "City"],
           ["Ada", "Value", "Paris"],
           ["Bo", "Value", "Oslo"],
         ),
@@ -90,7 +90,7 @@ for (const [name, table] of [
       await studio.selectLayer(0);
       await tools.getByRole("button", { name: "Add column" }).click();
       const wide = table(
-        ["Name", "City", "Name"],
+        ["Name", "City", "Column 3"],
         ["Ada", "Paris", "Value"],
         ["Bo", "Oslo", "Value"],
       );
@@ -98,7 +98,7 @@ for (const [name, table] of [
       await tools.getByRole("button", { name: "Add row" }).click();
       await studio.saved(
         table(
-          ["Name", "City", "Name"],
+          ["Name", "City", "Column 3"],
           ["Ada", "Paris", "Value"],
           ["Bo", "Oslo", "Value"],
           ["Value", "Value", "Value"],
@@ -112,7 +112,7 @@ for (const [name, table] of [
         .poll(studio.read)
         .toContain(
           table(
-            ["Name", "City", "Name"],
+            ["Name", "City", "Column 3"],
             ["Value", "Value", "Value"],
             ["Ada", "Paris", "Value"],
           ).slice(-420, -60),
@@ -165,7 +165,7 @@ test.describe("rows of a list", () => {
       source
         .replace(
           "<TableHead>Name</TableHead>\n",
-          "<TableHead>Name</TableHead>\n          <TableHead>Name</TableHead>\n",
+          "<TableHead>Name</TableHead>\n          <TableHead>Column 2</TableHead>\n",
         )
         .replace(
           "<TableCell>{row}</TableCell>\n",

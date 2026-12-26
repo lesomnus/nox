@@ -92,3 +92,31 @@ describe("nesting", () => {
     expect(refusal(layers, link, "button")).toMatch(/another control/);
   });
 });
+
+describe("a state of several controls", () => {
+  const source = `import { useState } from "react";
+import { Dialog, Stack, Switch } from "@lesomnus/nox";
+export default function Page() {
+  const [on, setOn] = useState(false);
+  return (
+    <Stack>
+      <Switch label="One" checked={on} onChange={setOn} />
+      <Switch label="Two" checked={on} onChange={setOn} />
+      <Dialog open={on} onClose={() => setOn(false)} />
+    </Stack>
+  );
+}
+`;
+  const issues = (shared: string[] = []) =>
+    lintSource(source, inspect(source).model.layers, shared).filter((i) =>
+      i.message.includes("change together"),
+    );
+  it("is an issue unless it is on purpose", () => {
+    // A dialog that a switch opens is no copy.
+    expect(issues()).toHaveLength(1);
+    expect(issues()[0].fix?.commands).toMatchObject([
+      { type: "connect_state", name: "two", init: "false" },
+    ]);
+    expect(issues(["on"])).toEqual([]);
+  });
+});

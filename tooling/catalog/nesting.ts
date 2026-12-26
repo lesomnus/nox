@@ -29,6 +29,8 @@ export function rules(infos: Readonly<Record<string, ComponentInfo>>) {
     !!htmlInfo(tagOf(node))?.interactive ||
     !!info(node.name)?.interactive ||
     (node.name === "Section" && node.props?.as === "button");
+  /** Whether controls go into it, so that it cannot be in one either. */
+  const holdsControls = (node: ScreenNode) => !!info(node.name)?.controls;
   const isNox = ({ name }: ScreenNode) => !!info(name) || name === "text";
 
   /**
@@ -65,7 +67,7 @@ export function rules(infos: Readonly<Record<string, ComponentInfo>>) {
           ? "A p cannot be inside another p."
           : `${title} cannot be inside a p, which ends where a block begins.`;
     }
-    if (interactive(node)) {
+    if (interactive(node) || holdsControls(node)) {
       const outer = [...path].reverse().find(interactive);
       if (outer)
         return `${title} cannot be inside ${titleOf(outer)}. A control cannot contain another control.`;

@@ -539,6 +539,8 @@
 }
 
 .overlay .radius-handle {
+  /* Above the button that fills an empty element. */
+  z-index: 1;
   padding: 0;
   pointer-events: auto;
   touch-action: none;

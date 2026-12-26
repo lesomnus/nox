@@ -43,11 +43,13 @@ export type CodeCommand =
       type: "connect_state";
       id: string;
       name: string;
-      init: string;
+      /** Without it, the component has the state already. */
+      init?: string;
       value: string;
       event: string;
       sets?: string;
     }
+  | { type: "rename_state"; id: string; value: string; name: string }
   | {
       type: "connect_event";
       id: string;

@@ -50,6 +50,7 @@ export type SheetFile = {
   source: string;
   rules: WireLayer[];
   broken: boolean;
+  brokenLine?: number;
 };
 const read = new Map<string, SheetFile>();
 function fileOf(document: string): SheetFile | undefined {
@@ -60,10 +61,10 @@ function fileOf(document: string): SheetFile | undefined {
   const { revision, source } = now;
   const last = read.get(document);
   if (last?.revision === revision) return last;
-  const { wire, broken } = inspectSheet(source, known.path, revision);
+  const { wire, ...syntax } = inspectSheet(source, known.path, revision);
   const file = {
     ...{ document, path: known.path, revision, source },
-    ...{ rules: wire.layers, broken },
+    ...{ rules: wire.layers, ...syntax },
   };
   read.set(document, file);
   return file;
@@ -131,18 +132,26 @@ export type SheetUses = {
   /** Files where code chooses the class. */
   dynamic: string[];
 };
+const counted = new Map<string, SheetUses>();
+/** Undefined until they are counted. */
 export function useSheetUses(path: string) {
   // What the elements of the screen say changes with it.
   const saved = useStudio((s) => s.edit.savedRevision);
-  const [uses, setUses] = useState<SheetUses>();
+  const [uses, setUses] = useState(counted.get(path));
   useEffect(() => {
     const abort = new AbortController();
+    setUses(counted.get(path));
     fetch(`/__nox/style-uses?path=${encodeURIComponent(path)}`, {
       signal: abort.signal,
     })
-      .then((r) => (r.ok ? r.json() : undefined))
-      .then(setUses)
-      .catch(() => {});
+      .then((r) => (r.ok ? (r.json() as Promise<SheetUses>) : undefined))
+      .catch(() => undefined)
+      .then((found) => {
+        if (abort.signal.aborted) return;
+        if (found) counted.set(path, found);
+        // Without an answer nobody should wait for one.
+        setUses(found ?? { classes: {}, dynamic: [] });
+      });
     return () => abort.abort();
   }, [path, saved]);
   return uses;
@@ -193,18 +202,27 @@ async function whenSheetFree(document: string) {
   clearTimeout(tell);
 }
 
-/** Sets a declaration of a class, or removes it without a value. */
+/**
+ * Sets a declaration of a class, or removes it without a value. `was` is what it said when somebody
+ * began to type. If another window changed it since, nothing is saved, as with a property.
+ */
 export async function setDeclaration(
   document: string,
   className: string,
   name: string,
   value: Value | undefined,
+  was?: { value: string | undefined },
 ) {
   await whenSheetFree(document);
   const file = fileOf(document);
   const rule = file?.rules.find((r) => !r.locked && r.name === `.${className}`);
   if (!file || !rule) {
     notify(`The rule of .${className} is gone or changed.`, "error");
+    return false;
+  }
+  const now = rule.fields.find((f) => f.name === name)?.value;
+  if (was && was.value !== (now === undefined ? undefined : String(now))) {
+    getSession().refuse();
     return false;
   }
   const command: NodeCommand =

@@ -1,8 +1,6 @@
 //! What HTML does not allow, with the reason for a person. The TypeScript engine has the same rules
 //! in `tooling/catalog/nesting.ts`.
 
-use std::collections::BTreeMap;
-
 use crate::catalog::{Catalog, Component};
 use crate::model::{Layer, Value};
 
@@ -48,6 +46,13 @@ impl Catalog {
             .or_else(|| self.component(place.name?))
             .is_some_and(|it| it.interactive)
             || place.name == Some("Section") && place.button
+    }
+
+    /// Whether controls go into it, so that it cannot be in one either.
+    fn holds_controls(&self, place: &Placed) -> bool {
+        (place.name)
+            .and_then(|name| self.component(name))
+            .is_some_and(|it| it.controls)
     }
 
     /// Why HTML does not allow an element directly inside another. A component of Nox goes wherever
@@ -121,7 +126,7 @@ impl Catalog {
                 format!("{title} cannot be inside a p, which ends where a block begins.")
             });
         }
-        if !self.takes_input(place) {
+        if !self.takes_input(place) && !self.holds_controls(place) {
             return None;
         }
         let outer = path.iter().rev().find(|a| self.takes_input(a))?;
@@ -172,9 +177,10 @@ impl Catalog {
         }
     }
 
-    /// What HTML does not allow in a file, whatever is in between, with how often.
-    pub(crate) fn nesting(&self, layers: &[Layer]) -> BTreeMap<String, usize> {
-        let mut found = BTreeMap::new();
+    /// What HTML does not allow in a file, whatever is in between, with how often, in
+    /// the order of the file.
+    pub(crate) fn nesting(&self, layers: &[Layer]) -> Vec<(String, usize)> {
+        let mut found: Vec<(String, usize)> = Vec::new();
         // With the depth of each. A fragment is nothing on the page.
         let mut path: Vec<(usize, Placed)> = Vec::new();
         for layer in layers {
@@ -187,7 +193,10 @@ impl Catalog {
             let place = self.placed(layer);
             let around: Vec<Placed> = path.iter().map(|(_, place)| *place).collect();
             if let Some(problem) = self.inside_problem(&place, &around) {
-                *found.entry(problem).or_insert(0) += 1;
+                match found.iter_mut().find(|(known, _)| *known == problem) {
+                    Some((_, count)) => *count += 1,
+                    None => found.push((problem, 1)),
+                }
             }
             path.push((layer.depth, place));
         }

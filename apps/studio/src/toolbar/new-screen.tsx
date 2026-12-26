@@ -8,23 +8,37 @@ import {
   DialogTitle,
 } from "@lesomnus/nox";
 import { Glyph } from "../icons";
-import { componentIn, sourceOf, templates } from "../palette/templates";
-import { getSession, getState, setState, useStudio } from "../state/store";
+import {
+  componentIn,
+  fileNameFor,
+  sourceOf,
+  templates,
+} from "../palette/templates";
+import {
+  getSession,
+  getState,
+  select,
+  setState,
+  useStudio,
+} from "../state/store";
+import { forgetField } from "../state/guard";
 import { openScreen } from "../state/screens";
 import "./new-screen.css";
 
 const folderOf = (path: string) => path.split("/").slice(0, -1).join("/");
 /** The edit server has the last word. This one can tell while somebody types. */
-function problemWith(name: string, folder: string, files: readonly string[]) {
-  const file = name.replace(/\.tsx$/i, "");
-  if (!file) return undefined;
-  if (!/^[A-Za-z0-9][\w.-]*$/.test(file))
-    return "Use letters, digits, “-” and “_”, and start with a letter or a digit.";
+function problemWith(
+  name: string,
+  file: string,
+  folder: string,
+  files: readonly string[],
+) {
+  if (!name) return undefined;
+  if (!file) return "Use at least one letter from A to Z or a digit.";
   if (files.includes([...(folder ? [folder] : []), `${file}.tsx`].join("/")))
     return `${file}.tsx exists already in this folder.`;
 }
 
-/** Creates a TSX file from a template and opens it. */
 /** The way the formatter of the app writes it, or as it is. */
 async function formatted(path: string, source: string): Promise<string> {
   try {
@@ -39,6 +53,7 @@ async function formatted(path: string, source: string): Promise<string> {
   }
 }
 
+/** Creates a TSX file from a template and opens it. */
 export function NewScreenDialog() {
   const open = useStudio((s) => s.dialog === "new");
   const [name, setName] = useState("");
@@ -65,13 +80,16 @@ export function NewScreenDialog() {
 
   const close = () => setState({ dialog: undefined });
   const place = folder.trim().replace(/^\.?\/+|\/+$/g, "");
-  const problem = problemWith(name.trim(), place, files) ?? refused;
+  const file = fileNameFor(name);
+  const wrongName = problemWith(name.trim(), file, place, files);
+  const wrongPlace = /(^|\/)\.{1,2}(\/|$)|[\\:*?"<>|]/.test(place)
+    ? "Use a folder inside of the project, such as src/screens."
+    : undefined;
   const folders = [...new Set(files.map(folderOf))].filter(Boolean);
   async function create(event: FormEvent) {
     event.preventDefault();
-    const file = name.trim().replace(/\.tsx$/i, "");
-    if (busy || problemWith(file, place, files)) return;
     if (!file) return input.current?.focus();
+    if (busy || wrongName || wrongPlace) return;
     setBusy(true);
     setRefused(undefined);
     const { jsx } = templates.find((t) => t.id === template)!;
@@ -86,6 +104,11 @@ export function NewScreenDialog() {
       });
       await openScreen(path);
       close();
+      // The name was typed for this screen.
+      forgetField();
+      // What is added next goes into it.
+      const [root] = getState().model.layers;
+      if (getState().model.file === path && root) select(root.id);
     } catch (e) {
       setRefused(e instanceof Error ? e.message : String(e));
     } finally {
@@ -110,8 +133,8 @@ export function NewScreenDialog() {
               <input
                 ref={input}
                 aria-label="Name"
-                aria-invalid={!!problem || undefined}
-                aria-describedby={problem && `${id}-problem`}
+                aria-invalid={!!wrongName || undefined}
+                aria-describedby={`${id}-name`}
                 autoComplete="off"
                 spellCheck={false}
                 placeholder="order-list"
@@ -124,10 +147,22 @@ export function NewScreenDialog() {
               <small>.tsx</small>
             </span>
           </label>
+          <p
+            id={`${id}-name`}
+            role={wrongName ? "alert" : undefined}
+            className={wrongName ? "new-screen-problem" : "new-screen-hint"}
+          >
+            {wrongName ??
+              (file && file !== name.trim().replace(/\.tsx$/i, "")
+                ? `The file will be ${file}.tsx.`
+                : "")}
+          </p>
           <label>
             <span>Folder</span>
             <input
               list={`${id}-folders`}
+              aria-invalid={!!wrongPlace || undefined}
+              aria-describedby={wrongPlace && `${id}-folder`}
               autoComplete="off"
               spellCheck={false}
               placeholder="The project folder"
@@ -143,9 +178,9 @@ export function NewScreenDialog() {
               ))}
             </datalist>
           </label>
-          {problem && (
-            <p id={`${id}-problem`} role="alert" className="new-screen-problem">
-              {problem}
+          {wrongPlace && (
+            <p id={`${id}-folder`} role="alert" className="new-screen-problem">
+              {wrongPlace}
             </p>
           )}
           <fieldset>
@@ -166,6 +201,11 @@ export function NewScreenDialog() {
             ))}
           </fieldset>
         </DialogBody>
+        {refused && (
+          <p role="alert" className="new-screen-problem">
+            {refused}
+          </p>
+        )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={close}>
             Cancel

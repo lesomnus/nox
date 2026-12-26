@@ -10,8 +10,10 @@ import {
   isLocked,
   layersOf,
   runCode,
+  setState,
   useStudio,
 } from "../state/store";
+import { intendedStates, intendState } from "../state/shared-states";
 import {
   addState,
   clickName,
@@ -23,14 +25,21 @@ import {
   isLink,
   navigate,
   needsState,
+  separate,
+  sharesWith,
+  statesFor,
   targetsOf,
+  titleOf,
+  wiredTo,
   type Wiring as Edit,
 } from "../state/wiring";
 import { Row } from "./fields";
 
 /** What a layer does in the running screen, and how to change that without writing code. */
 export function Wiring({ layer }: { layer: Layer }) {
+  const source = useStudio((s) => s.source);
   if (needsState(layer)) return <State layer={layer} />;
+  if (wiredTo(layer, source)) return <SharedState layer={layer} />;
   const events = clicksOf(layer);
   if (events.length) return <Interactions layer={layer} events={events} />;
   return null;
@@ -45,14 +54,15 @@ const planned = (edit: Edit): Planned => ({
 /** Tells whether it was sent. Otherwise somebody else has the file, and the plan stays. */
 function apply({ commands, summary, at }: Planned) {
   const sent = !isLocked(getState());
-  void runCode(commands, { summary, at });
+  void runCode(commands, summary, at);
   return sent;
 }
 
 function State({ layer }: { layer: Layer }) {
   const source = useStudio((s) => s.source);
   const [open, setOpen] = useState(false);
-  const edit = addState(layer, source);
+  const layers = useStudio(layersOf);
+  const edit = addState(layer, source, layers);
   const overlay = layer.name === "Dialog" || layer.name === "Drawer";
   return (
     <section className="inspector-section" aria-label="State">
@@ -74,6 +84,73 @@ function State({ layer }: { layer: Layer }) {
         <Button type="button" variant="outline" onClick={() => setOpen(true)}>
           Add state
         </Button>
+      )}
+    </section>
+  );
+}
+
+const own = "\0own";
+/** Which state a control has, and whether others change with it. */
+function SharedState({ layer }: { layer: Layer }) {
+  const source = useStudio((s) => s.source);
+  const layers = useStudio(layersOf);
+  const file = useStudio((s) => s.model.file);
+  // Read again when somebody says so.
+  const [, answered] = useState(0);
+  const { name } = wiredTo(layer, source)!;
+  const others = sharesWith(layer, layers, source);
+  const states = statesFor(layer, layers, source);
+  const intended = intendedStates(file).includes(name);
+  const keep = (name: string) => {
+    intendState(file, name);
+    answered((n) => n + 1);
+    // The issues are counted anew.
+    setState({});
+  };
+  const choose = (value: string) => {
+    if (value === name) return;
+    const state = states.find((s) => s.name === value);
+    if (state) keep(value);
+    void apply(planned(state?.wiring ?? separate(layer, source)));
+  };
+  return (
+    <section className="inspector-section" aria-label="State">
+      <h3>State</h3>
+      <Row label="State">
+        <ValueMenu
+          label="State"
+          value={name}
+          options={[
+            ...(states.some((s) => s.name === name)
+              ? []
+              : [{ value: name, label: name }]),
+            ...states.map(({ name: value, users }) => ({
+              value,
+              label: value,
+              description: `${value === name ? "Shared" : "Share it"} with ${users}`,
+            })),
+            ...(others.length
+              ? [{ value: own, label: "A state of its own" }]
+              : []),
+          ]}
+          choose={choose}
+        />
+      </Row>
+      {others.length > 0 && (
+        <p className="inspector-hint">
+          It changes together with{" "}
+          {others.map((l) => titleOf(l, layers)).join(", ")}.
+        </p>
+      )}
+      {others.length > 0 && !intended && (
+        <div className="shared-actions">
+          <Button type="button" variant="outline" onClick={() => choose(own)}>
+            Give it its own
+          </Button>
+          <Button type="button" variant="toolbar" onClick={() => keep(name)}>
+            Keep it shared
+          </Button>
+        </div>
       )}
     </section>
   );
@@ -258,6 +335,7 @@ function Address({
           placeholder="/orders"
           spellCheck={false}
           autoFocus={!href}
+          data-idle={typed === undefined}
           value={text}
           onChange={(e) => {
             setText(e.target.value);
