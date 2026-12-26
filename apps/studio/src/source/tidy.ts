@@ -405,10 +405,16 @@ export function tidier(
             ? call
             : [
                 `${called}(`,
-                ...parts.map(
-                  (part, i) =>
-                    deeper + part + (i < parts.length - 1 ? "," : style.last),
-                ),
+                ...args.map((arg, i) => {
+                  const end = i < parts.length - 1 ? "," : style.last;
+                  const line = deeper + parts[i] + end;
+                  if (!ts.isArrowFunction(arg) || columns(line) <= width)
+                    return line;
+                  const start = arg.body.getStart(ast);
+                  const sign = source.slice(arg.getStart(ast), start).trimEnd();
+                  const below = newline + deeper + style.step(deeper);
+                  return deeper + sign + below + arg.body.getText(ast) + end;
+                }),
                 `${inner})`,
               ].join(newline);
         return `${headAt(indent)}${newline}${inner}${text}${newline}${indent}}`;
@@ -495,7 +501,7 @@ export function tidier(
     const bracket = style.sameLine && close === ">" ? parts.length - 1 : -1;
     const lines = parts.map(({ flat, broken }, i) =>
       flat !== undefined &&
-      columns(inner + flat) + Number(i === bracket) <= width
+      columns(inner + flat) + (i === bracket ? 1 + after : 0) <= width
         ? flat
         : broken(inner),
     );

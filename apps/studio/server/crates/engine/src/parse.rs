@@ -353,7 +353,8 @@ pub struct Handler {
 #[derive(Debug)]
 pub struct Call {
     pub callee: Range,
-    pub args: Vec<Range>,
+    /// With where the body starts, for those that are functions.
+    pub args: Vec<(Range, Option<usize>)>,
 }
 
 /// A member of an object literal.
@@ -996,10 +997,14 @@ fn handler(function: &ArrowFunctionExpression) -> Option<Handler> {
         });
     };
     let is_plain = !call.optional && call.type_arguments.is_none() && is_path(&call.callee);
-    let args: Option<Vec<Range>> = (call.arguments.iter())
+    let args: Option<Vec<_>> = (call.arguments.iter())
         .map(|arg| {
             let arg = arg.as_expression().filter(|arg| is_short(arg))?;
-            Some(arg.span().into())
+            let body = match arg {
+                Expression::ArrowFunctionExpression(it) => Some(Range::from(it.body.span()).start),
+                _ => None,
+            };
+            Some((arg.span().into(), body))
         })
         .collect();
     Some(Handler {

@@ -54,8 +54,12 @@ const attributes: Record<string, readonly string[]> = {
     "gap={8}",
     'rows="auto 1fr"',
     'aria-label="Records of every month"',
+  ],
+  div: [
+    "style={{ color: 'red' }}",
     "style={{ '--gap': 4, color: 'red' }}",
     "style={{\n color: 'red', 'padding': 4 }}",
+    'className="card"',
   ],
   PageToolbar: [
     'aria-label="Tools for the page"',
@@ -96,6 +100,7 @@ function element(r: Random, depth: number): string {
         "Stack",
         "Stack",
         "Grid",
+        "div",
         "Text",
         "Text",
         "Image",

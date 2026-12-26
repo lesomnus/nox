@@ -308,7 +308,7 @@ impl<'t> Tidy<'t> {
     }
 
     /// A handler that is one call, which can go below its parameters and have its arguments below.
-    fn handler(&self, attribute: Range, outer: Range, it: &Handler) -> Option<Printed<'_>> {
+    fn handler(&self, attribute: Range, outer: Range, it: &'t Handler) -> Option<Printed<'_>> {
         let source = self.source;
         let text = |start, end| Range { start, end }.of(source);
         let head = text(attribute.start, it.body.start).trim_end_matches(is_space);
@@ -343,12 +343,12 @@ impl<'t> Tidy<'t> {
             });
         };
         let called = call.callee.of(source);
-        let parts: Vec<&str> = call.args.iter().map(|arg| arg.of(source)).collect();
+        let parts: Vec<&str> = (call.args.iter()).map(|(arg, _)| arg.of(source)).collect();
         let is_gap = |text: &str| text.chars().all(|c| c == ',' || is_space(c));
         // Comments keep their place.
         let mut end = call.callee.end;
         let mut gaps = Vec::new();
-        for arg in &call.args {
+        for (arg, _) in &call.args {
             gaps.push(text(end, arg.start));
             end = arg.end;
         }
@@ -375,6 +375,7 @@ impl<'t> Tidy<'t> {
         {
             return None;
         }
+        let args = &call.args;
         let call = format!("{called}({})", parts.join(", "));
         let flat = Some(format!("{head} {call}}}"));
         let broken = move |indent: &str| {
@@ -384,10 +385,23 @@ impl<'t> Tidy<'t> {
                 return format!("{head}{newline}{inner}{call}{newline}{indent}}}");
             }
             let deeper = format!("{inner}{}", style.step(&inner));
-            let args = parts.join(&format!(",{newline}{deeper}"));
+            let lines = args.iter().enumerate().map(|(index, (range, body))| {
+                let is_last = index + 1 == args.len();
+                let end = if is_last { style.last } else { "," };
+                let line = format!("{deeper}{}{end}", range.of(source));
+                match body {
+                    Some(body) if style.columns(&line) > style.width => {
+                        let sign = text(range.start, *body).trim_end_matches(is_space);
+                        let step = style.step(&deeper);
+                        let body = text(*body, range.end);
+                        format!("{deeper}{sign}{newline}{deeper}{step}{body}{end}")
+                    }
+                    _ => line,
+                }
+            });
+            let lines = lines.collect::<Vec<_>>().join(newline);
             format!(
-                "{head}{newline}{inner}{called}({newline}{deeper}{args}{}{newline}{inner}){newline}{indent}}}",
-                style.last
+                "{head}{newline}{inner}{called}({newline}{lines}{newline}{inner}){newline}{indent}}}"
             )
         };
         Some(Printed {
@@ -473,7 +487,8 @@ impl<'t> Tidy<'t> {
         // The bracket can be behind the last one.
         let is_bracket = self.style.same_line && close == ">";
         for (index, Printed { flat, broken }) in parts.iter().enumerate() {
-            let bracket = usize::from(is_bracket && index + 1 == parts.len());
+            let is_last = is_bracket && index + 1 == parts.len();
+            let bracket = if is_last { 1 + after } else { 0 };
             let fits = |flat: &&String| {
                 self.style.columns(&inner) + self.style.columns(flat) + bracket <= self.style.width
             };

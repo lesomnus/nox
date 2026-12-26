@@ -1216,7 +1216,8 @@ export function inspect(
       const target =
         opened?.target ?? place(source, parent.node, siblings, index, style);
       if (opened) {
-        if (moving.parent === parent.node && layer.prop === into)
+        const now = layer.prop ?? layer.scoped?.prop;
+        if (moving.parent === parent.node && now === into)
           return unchanged(source);
         if (!opened.empty)
           throw new EditError(
