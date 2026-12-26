@@ -1,0 +1,144 @@
+import type { Page } from "@playwright/test";
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { expect, test, type Studio } from "./studio";
+
+const source = `import { Stack, Text } from "@lesomnus/nox";
+import { Inner } from "./inner";
+import { Outer } from "./outer";
+
+export default function Screen() {
+  return (
+    <Stack padding={20} gap={12} width={360}>
+      <Text>Above</Text>
+      <Outer />
+      <Inner />
+    </Stack>
+  );
+}
+`;
+const outer = `import { Stack, Text } from "@lesomnus/nox";
+import { Inner } from "./inner";
+
+export function Outer() {
+  return (
+    <Stack gap={4}>
+      <Text>Outer text</Text>
+      <Inner />
+    </Stack>
+  );
+}
+`;
+const inner = `import { Stack, Text } from "@lesomnus/nox";
+
+export function Inner() {
+  return (
+    <Stack gap={4}>
+      <Text>Inner text</Text>
+    </Stack>
+  );
+}
+`;
+/** Twice, so that every level has two more. */
+const endless = inner
+  .replace("\n\n", '\nimport { Outer } from "./outer";\n\n')
+  .replace("    </Stack>", "      <Outer />\n      <Outer />\n    </Stack>");
+const bar = (page: Page) =>
+  page.getByRole("navigation", { name: "Open component" });
+const problem = (page: Page) => page.locator(".problem-notice");
+const beside = (studio: Studio, name: string) =>
+  resolve(dirname(studio.file), name);
+
+test.describe("with the types of the app", () => {
+  test.use({
+    source,
+    types: true,
+    files: { "outer.tsx": outer, "inner.tsx": inner },
+  });
+
+  test("a component does not go into one that it contains", async ({
+    studio,
+    page,
+  }) => {
+    const reason = "Outer cannot be inside Inner: Outer contains Inner.";
+    await studio.selectLayer(2);
+    await page.keyboard.press("ControlOrMeta+c");
+    await studio.selectLayer(3);
+    await studio.button("Edit component").click();
+    await expect(bar(page)).toContainText("Inner");
+    await studio.loaded();
+    await studio.click(studio.screen().getByText("Inner text"));
+
+    // The list says so at once. The types of the app take a moment after Studio started.
+    const option = page.getByRole("option", { name: /^Outer/ });
+    await expect(async () => {
+      await page.keyboard.press("/");
+      await page
+        .getByRole("combobox", { name: "Find a component" })
+        .fill("Outer");
+      const found = await option.isVisible();
+      if (!found) await page.keyboard.press("Escape");
+      expect(found).toBe(true);
+    }).toPass({ timeout: 60_000 });
+    await expect(option).toHaveAttribute("aria-disabled", "true");
+    await expect(option).toContainText(reason);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+
+    await studio.click(studio.screen().getByText("Inner text"));
+    await page.keyboard.press("ControlOrMeta+v");
+    await expect(page.getByText(reason)).toBeVisible();
+    expect(readFileSync(beside(studio, "inner.tsx"), "utf8")).toBe(inner);
+  });
+});
+
+test.describe("with a loop in the files", () => {
+  test.use({
+    source,
+    files: { "outer.tsx": outer, "inner.tsx": endless },
+    logs: /./,
+  });
+
+  test("Studio opens, says so, and shows the screen once it is gone", async ({
+    studio,
+    page,
+  }) => {
+    await expect(problem(page)).toContainText(
+      /(Outer|Inner) renders itself without end: /,
+    );
+    // Nothing hangs.
+    await studio.selectLayer(1);
+    await expect(
+      page.getByRole("textbox", { name: "Text", exact: true }),
+    ).toHaveValue("Above");
+    writeFileSync(beside(studio, "inner.tsx"), inner);
+    await expect(problem(page)).toHaveCount(0);
+    await expect(studio.screen().getByText("Inner text")).toHaveCount(2);
+  });
+});
+
+test.describe("without a loop yet", () => {
+  test.use({
+    source,
+    files: { "outer.tsx": outer, "inner.tsx": inner },
+    logs: /./,
+  });
+
+  test("a loop that another program writes leaves the last version there", async ({
+    studio,
+    page,
+  }) => {
+    await expect(studio.screen().getByText("Inner text")).toHaveCount(2);
+    writeFileSync(beside(studio, "inner.tsx"), endless);
+    await expect(problem(page)).toContainText("renders itself without end");
+    await expect(studio.screen().getByText("Inner text")).toHaveCount(2);
+    // The use that starts it can be removed right here.
+    await studio.selectLayer(2);
+    await page.keyboard.press("Delete");
+    await expect(studio.layers()).toHaveCount(3);
+    await studio.selectLayer(2);
+    await page.keyboard.press("Delete");
+    await expect(problem(page)).toHaveCount(0);
+    await expect(studio.screen().getByText("Above")).toBeVisible();
+  });
+});

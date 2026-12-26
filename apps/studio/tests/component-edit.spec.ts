@@ -186,6 +186,36 @@ test("a component of the file opens by itself, with what its use gets", async ({
   await studio.saved(source);
 });
 
+test("Escape leaves a component wherever the keyboard is", async ({
+  studio,
+  page,
+}) => {
+  const chosen = page.locator('[role="treeitem"][aria-selected="true"]');
+  for (const focus of [
+    // A row of Layers has the keyboard after a click.
+    async () => {},
+    () => studio.button("Close component").focus(),
+  ]) {
+    await edit(studio, "Second");
+    await studio.selectLayer(1);
+    await focus();
+    await page.keyboard.press("Escape");
+    await expect(chosen).toHaveText(/Stack/);
+    await page.keyboard.press("Escape");
+    await expect(path(page)).toHaveCount(0);
+    await studio.loaded();
+    await expect(chosen).toContainText("Card");
+  }
+  // On a screen it ends with nothing selected.
+  await studio.selectLayer(2);
+  for (const name of [/Card/, /Stack/]) {
+    await page.keyboard.press("Escape");
+    await expect(chosen).toHaveText(name);
+  }
+  await page.keyboard.press("Escape");
+  await expect(chosen).toHaveCount(0);
+});
+
 test("a component goes on with elements and functions of its use", async ({
   studio,
   page,

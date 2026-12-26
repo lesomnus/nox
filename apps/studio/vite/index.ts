@@ -80,6 +80,8 @@ export function noxStudio({
   let runner: AgentRunner | undefined;
   let prebuilt: Prebuilt | undefined;
   let close = async () => {};
+  /** What pages know. The layers of the screens are those that follow from it. */
+  let told = infoOf(app);
   /** What Vite serves files from. */
   let root = "";
 
@@ -128,6 +130,7 @@ export function noxStudio({
       app?.follow(vite, log, async (info) => {
         await client.call("catalog.reload", {});
         await shown.refresh();
+        told = info;
         // Last, because a page asks for the version on the canvas again.
         vite.ws.send({ type: "custom", event: APP_EVENT, data: info });
       });
@@ -276,7 +279,7 @@ export function noxStudio({
       vite.middlewares.use("/__nox/app", (_, res) =>
         res
           .writeHead(200, { "content-type": "application/json" })
-          .end(JSON.stringify(infoOf(app))),
+          .end(JSON.stringify(told)),
       );
       vite.middlewares.use("/__nox/screen", async (req, res) => {
         const { searchParams } = new URL(req.url ?? "", "http://localhost");
