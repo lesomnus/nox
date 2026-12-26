@@ -58,6 +58,13 @@ function called(color: (options: object) => unknown) {
     // It wants something else. The class then stays a chip.
   }
 }
+/** Those of the project before the ones that come with Tailwind, which are hundreds. */
+const ownFirst = (all: Record<string, string>, own: ReadonlySet<string>) =>
+  Object.fromEntries(
+    [true, false].flatMap((mine) =>
+      Object.entries(all).filter(([name]) => own.has(name) === mine),
+    ),
+  );
 /** Nested colours as `red-500`. */
 function flat(colors: object, prefix = ""): [string, string][] {
   return Object.entries(colors).flatMap(([key, given]): [string, string][] => {
@@ -113,8 +120,17 @@ export function themeVariables(css: string): [string, string][] {
   return found;
 }
 
-/** Version 4 has its theme in CSS. */
-export function themeFromCss(sheets: readonly string[]): TailwindTheme {
+/** Version 4 has its theme in CSS. `usual` is the one of the package itself. */
+export function themeFromCss(
+  sheets: readonly string[],
+  usual?: string,
+): TailwindTheme {
+  const own = new Set(
+    sheets
+      .filter((css) => css !== usual)
+      .flatMap(themeVariables)
+      .map(([name]) => name.replace("--color-", "")),
+  );
   const all = new Map<string, string>();
   for (const [name, value] of sheets.flatMap(themeVariables)) {
     if (value !== "initial") {
@@ -152,10 +168,13 @@ export function themeFromCss(sheets: readonly string[]): TailwindTheme {
     step: pixels(resolve(all.get("--spacing") ?? "")),
     spacing: lengths(of("--spacing-")),
     sizes: lengths(of("--container-")),
-    colors: {
-      ...{ inherit: "inherit", current: "currentColor" },
-      ...{ transparent: "transparent", ...of("--color-") },
-    },
+    colors: ownFirst(
+      {
+        ...{ inherit: "inherit", current: "currentColor" },
+        ...{ transparent: "transparent", ...of("--color-") },
+      },
+      own,
+    ),
     text: lengths(texts),
     weights: weights(of("--font-weight-")),
     radius: lengths({
@@ -179,8 +198,15 @@ function themeFromConfig(root: string, from: NodeJS.Require): TailwindTheme {
   const loadConfig = plain(from("tailwindcss/loadConfig"));
   // It may have changed since the last time.
   if (path) delete from.cache[path];
-  const { theme = {}, prefix } = resolveConfig(
-    path ? plain(loadConfig(path)) : { content: [] },
+  const config = path ? plain(loadConfig(path)) : { content: [] };
+  const { theme = {}, prefix } = resolveConfig(config);
+  const added = [config.theme?.colors, config.theme?.extend?.colors];
+  const own = new Set(
+    added.flatMap((colors) =>
+      colors && typeof colors === "object"
+        ? flat(colors).map(([name]) => name)
+        : [],
+    ),
   );
   const spacing = lengths(theme.spacing);
   const sizes = Object.fromEntries(
@@ -193,7 +219,7 @@ function themeFromConfig(root: string, from: NodeJS.Require): TailwindTheme {
     spacing,
     sizes,
     sizesForMax: true,
-    colors: Object.fromEntries(flat(theme.colors ?? {})),
+    colors: ownFirst(Object.fromEntries(flat(theme.colors ?? {})), own),
     text: lengths(theme.fontSize),
     weights: weights(theme.fontWeight),
     radius: lengths(theme.borderRadius),
@@ -216,9 +242,8 @@ export async function readTheme(
       join(dirname(own), "theme.css"),
       ...(await styleSheets(root)),
     ];
-    return themeFromCss(
-      await Promise.all(files.map((file) => readFile(file, "utf8"))),
-    );
+    const sheets = await Promise.all(files.map((f) => readFile(f, "utf8")));
+    return themeFromCss(sheets, sheets[0]);
   } catch {
     // The classes stay chips, and styles are inline as in any other app.
   }

@@ -141,6 +141,38 @@ describe("the theme of Tailwind", () => {
     });
   });
 
+  it("starts with the colours of the project", async () => {
+    pack("4.1.0");
+    write(
+      "node_modules/tailwindcss/theme.css",
+      "@theme default { --color-red-500: red; --color-white: #fff; }",
+    );
+    write(
+      "src/app.css",
+      "@theme { --color-brand: #123; --color-white: snow; --color-ink: #456; }",
+    );
+    const names = async () => Object.keys((await readTheme(root))!.colors);
+    expect((await names()).slice(0, 3)).toEqual(["white", "brand", "ink"]);
+    expect(await names()).toContain("red-500");
+
+    pack("3.4.0");
+    write(
+      "node_modules/tailwindcss/loadConfig.js",
+      "module.exports = (path) => require(path);",
+    );
+    write(
+      "node_modules/tailwindcss/resolveConfig.js",
+      `module.exports = ({ theme }) => ({ theme: {
+        colors: { white: "#fff", red: { 500: "red" }, ...theme.extend.colors },
+      } });`,
+    );
+    write(
+      "tailwind.config.cjs",
+      `module.exports = { theme: { extend: { colors: { brand: { DEFAULT: "#123", soft: "#abc" } } } } };`,
+    );
+    expect(await names()).toEqual(["brand", "brand-soft", "white", "red-500"]);
+  });
+
   it("is unknown without the package", async () => {
     expect(await readTheme(root)).toBeUndefined();
     expect(themeFromCss([]).step).toBeUndefined();
