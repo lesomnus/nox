@@ -78,6 +78,7 @@ export class Links {
     if (!steps) return undefined;
     return (id: string): Match | null => {
       const all = { same: true, whole: true, placed: true };
+      let changed: Set<string> | undefined = new Set();
       let at = id;
       for (const step of steps) {
         const match = "matches" in step ? step.matches.get(at) : undefined;
@@ -86,8 +87,10 @@ export class Links {
         at = next;
         for (const key of ["same", "whole", "placed"] as const)
           all[key] &&= match?.[key] ?? true;
+        if (match && !match.changed) changed = undefined;
+        for (const name of match?.changed ?? []) changed?.add(name);
       }
-      return { to: at, ...all };
+      return { to: at, ...all, ...(changed && { changed }) };
     };
   }
 

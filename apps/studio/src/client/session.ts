@@ -293,8 +293,8 @@ function translated(
 
 /**
  * Whether what a command needs is still there after somebody else changed the file. Whoever made
- * it saw the earlier version, so its own node must not have changed, and an index only means
- * something among the same children.
+ * it saw the earlier version, so what it replaces must not have changed: the attribute or the text
+ * for a value, and otherwise its own node. An index only means something among the same children.
  */
 function applies(command: AnyCommand, at: (id: string) => Match | null) {
   if (!("id" in command) || command.id === "root") return true;
@@ -303,6 +303,7 @@ function applies(command: AnyCommand, at: (id: string) => Match | null) {
   switch (command.type) {
     case "set":
     case "unset":
+      return !!node.changed && !node.changed.has(command.name);
     case "unwrap":
     case "retag":
     case "expose":
@@ -551,7 +552,7 @@ export class EditSession {
   /**
    * Saves one or more commands as one step in the history. Edits run one after another. If an
    * earlier edit of this client renumbered the nodes, the IDs are translated. If somebody else
-   * changed the file since, the edit still applies as long as its own nodes are what they were.
+   * changed the file since, the edit still applies as long as what it replaces is what it was.
    */
   async apply(command: EditCommand | EditCommand[], options?: EditOptions) {
     const gesture = this.gesture(options);

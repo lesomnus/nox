@@ -70,3 +70,18 @@ test("an edit goes through when somebody changed another layer meanwhile", async
   await studio.saved(outside.replace("gap={16}", "gap={26}"));
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
+
+test("an edit goes through when somebody changed something else of its layer meanwhile", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(0);
+  const gap = studio.field("gap");
+  await gap.fill("26");
+  const outside = profile.replace("padding={24}", "padding={12}");
+  await studio.writeOutside(outside);
+  await expect(gap).toHaveValue("26");
+  await gap.press("Enter");
+  await studio.saved(outside.replace("gap={16}", "gap={26}"));
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});

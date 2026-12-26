@@ -477,6 +477,33 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
     );
   });
 
+  it("saves a value of a layer of which somebody else changed another one", async () => {
+    const edit = await open();
+    const other = await open();
+    const { revision: at } = edit.getState();
+    await other.set("n0", "padding", 4);
+    await other.set("n2", "variant", "title");
+    await other.set("n1", "content", "One");
+    const { revision } = other.getState();
+    await until(() => edit.getState().revision === revision);
+    await edit.set("n0", "gap", 10, { at });
+    await edit.set("n2", "content", "Zwei", { at });
+    await edit.set("n1", "variant", "muted", { at });
+    const after = SCREEN.replace("gap={8}", "gap={10} padding={4}")
+      .replace("<Text>하나 🎨", '<Text variant="muted">One')
+      .replace('"muted">Two', '"title">Zwei');
+    expect(read()).toBe(after);
+    for (const [id, name, value] of [
+      ["n0", "padding", 8],
+      ["n1", "content", "Uno"],
+      ["n2", "variant", "muted"],
+    ] as const)
+      expect((await failure(edit.set(id, name, value, { at }))).code).toBe(
+        "revision_conflict",
+      );
+    expect(read()).toBe(after);
+  });
+
   it("removes a layer once, however often it is asked to", async () => {
     const edit = await open();
     const at = edit.getState().revision;
@@ -681,9 +708,10 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
       edit.set("n0", "gap", 10, { at }),
       edit.set("n1", "content", "One", { at }),
       edit.set("n2", "content", "Zwei", { at }),
+      edit.set("n3", "variant", "muted", { at }),
     ];
     const done = Promise.allSettled(edits);
-    await until(() => edit.getState().unsent === 3);
+    await until(() => edit.getState().unsent === 4);
     // The first one is in the file, and the page never heard of that.
     const other = read().replace("Two", "Deux").replace("Three", "Trois");
     expect(other).toContain("gap={10}");
@@ -694,10 +722,15 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
       "fulfilled",
       "fulfilled",
       "rejected",
+      "fulfilled",
     ]);
-    expect(read()).toBe(other.replace("하나 🎨", "One"));
+    expect(read()).toBe(
+      other
+        .replace("하나 🎨", "One")
+        .replace("<Text>Trois", '<Text variant="muted">Trois'),
+    );
     const { missed, error, conflict } = edit.getState();
-    expect(missed).toMatchObject({ saved: 2, edits: [{ said: [{}] }] });
+    expect(missed).toMatchObject({ saved: 3, edits: [{ said: [{}] }] });
     expect(missed?.edits[0].reason).toBeUndefined();
     expect([error, conflict]).toEqual([null, null]);
     // It stays until somebody has read it, also after another edit.

@@ -94,7 +94,39 @@ test("values are saved into a file that somebody changed elsewhere meanwhile", a
   }
 });
 
-test("a value whose layer changed meanwhile is listed, and the others are saved", async ({
+test("a value is saved if something else of its layer changed meanwhile", async ({
+  studio,
+  page,
+}) => {
+  await studio.stop();
+  await expect(page.locator(".offline-notice")).toBeVisible();
+  await typeThree(studio);
+  // Each of the three layers changed, but only one in what was typed for it.
+  const other = board()
+    .replace("gap={8}", "gap={8} padding={6}")
+    .replace("gap={20}", "gap={22}")
+    .replace('size="sm">Alpha', 'size="lg">Alpha');
+  expect(other).toContain('"lg">Alpha');
+  studio.write(other);
+  const again = await restart(studio);
+  try {
+    const alert = missed(page);
+    await expect(alert).toContainText("1 of your 3 changes was not saved", {
+      timeout: 40_000,
+    });
+    await expect(alert.getByRole("listitem")).toHaveText([/, gap: 31$/]);
+    await expect(alert).toContainText("The other 2 are saved.");
+    const after = other
+      .replace("gap={8}", "gap={27}")
+      .replace("Alpha", "Changed");
+    await studio.saved(after);
+  } finally {
+    await page.goto("about:blank");
+    await again.close();
+  }
+});
+
+test("a value that somebody else changed meanwhile is listed, and the others are saved", async ({
   studio,
   page,
 }) => {
