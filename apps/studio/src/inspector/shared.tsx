@@ -80,7 +80,12 @@ export function InstanceBadge({ layer }: { layer: Layer }) {
   useApp();
   const { definition } = layer;
   if (!isEditable(layer)) return null;
-  const uses = definition ? usesIn(wholeModel().layers, definition) : 0;
+  const { layers } = wholeModel();
+  const uses = definition
+    ? usesIn(layers, definition)
+    : layers.filter(
+        (l) => l.external && l.name === layer.name && l.module === layer.module,
+      ).length;
   return (
     <section className="shared-badge" aria-label="Component">
       <Glyph name="Layer" size={14} />

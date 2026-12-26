@@ -35,6 +35,7 @@ import {
   askProperty,
   selectAll,
   selectNear,
+  canRename,
   startRename,
   toggleOpened,
   unwrapLayer,
@@ -179,6 +180,7 @@ export function selectionActions(): ActionMenuGroup[] {
   const removable = !locked && targets.length > 0 && targets.every(isRemovable);
   const [layer] = targets;
   const single = targets.length === 1;
+  const holds = targets.some((l) => childrenOf(layers, l.id).length > 0);
   const table = single ? tableActions(layers, layer.id) : [];
   const movable = (by: 1 | -1) =>
     !locked && shiftCommands(layers, ids, by).length > 0;
@@ -232,7 +234,7 @@ export function selectionActions(): ActionMenuGroup[] {
         {
           label: "Rename",
           shortcut: ["F2"],
-          disabled: locked || !single,
+          disabled: locked || !single || !canRename(layer),
           // After the menu gave the focus back.
           run: () => void setTimeout(renameSelected),
         },
@@ -263,7 +265,8 @@ export function selectionActions(): ActionMenuGroup[] {
             items: [
               {
                 label: "Edit component",
-                shortcut: ["Enter"],
+                // With something in it, Enter selects that first.
+                shortcut: holds ? undefined : ["Enter"],
                 disabled: state.mode !== "design",
                 run: () => void editComponent(layer.id),
               },
@@ -340,8 +343,8 @@ export function selectionActions(): ActionMenuGroup[] {
         },
         {
           label: "Select children",
-          shortcut: ["Enter"],
-          disabled: !targets.some((l) => childrenOf(layers, l.id).length),
+          shortcut: holds ? ["Enter"] : undefined,
+          disabled: !holds,
           run: selectChildren,
         },
         {
