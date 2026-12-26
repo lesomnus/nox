@@ -26,7 +26,9 @@ export {
   type EditResult,
   type EditState,
   type Gesture,
+  type Missed,
   type Problem,
+  type Said,
 } from "./session";
 export {
   isActive,

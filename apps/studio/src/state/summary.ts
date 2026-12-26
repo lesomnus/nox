@@ -42,6 +42,19 @@ function property({ name, path = [] }: Named, layer: Layer | undefined) {
   );
 }
 
+/** What each command sets, to be read and done again by hand. */
+export const itemize = (
+  commands: readonly NodeCommand[],
+  layers: readonly Layer[],
+) =>
+  commands.map((c) => {
+    const layer = layers.find((l) => l.id === c.id);
+    if (!isProperty(c)) return { what: nameOf(layer) };
+    const what = `${nameOf(layer)}, ${property(c, layer)}`;
+    if (c.type === "list") return { what };
+    return { what, value: c.type === "set" ? String(c.value) : "(reset)" };
+  });
+
 /**
  * What a person reads in the history about commands that come without words of their own.
  * `itemName` tells what the menu calls something that is inserted.

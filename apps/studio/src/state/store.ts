@@ -33,7 +33,7 @@ import {
   type Place,
 } from "./arrange";
 import { ownItem } from "./app";
-import { summarize } from "./summary";
+import { itemize, summarize } from "./summary";
 import { isRun, keepEdges } from "./runs";
 import {
   fromSource,
@@ -894,8 +894,6 @@ let refused: { since: number; revision: string } | undefined;
 /** A refusal explains one version of the file. Drop it once a later one is saved. */
 function forgetRefusal({ conflict, error, savedRevision, busy }: EditState) {
   if (!conflict && !error) return (refused = undefined);
-  // Nobody watched that edit, so it is explained until somebody has read it.
-  if ((conflict ?? error)!.late) return;
   const now = Date.now();
   refused ??= { since: now, revision: savedRevision };
   if (refused.revision === savedRevision || busy) return;
@@ -916,6 +914,7 @@ export function connect(edit: EditSession) {
   session = edit;
   edit.describe = (commands, layers = []) =>
     summarize(commands, layers, labelOfItem);
+  edit.itemize = (commands, layers = []) => itemize(commands, layers);
   const { client } = edit;
   const unsubscribe = edit.subscribe(() => {
     if (!state) return;
