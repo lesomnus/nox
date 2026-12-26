@@ -15,14 +15,7 @@ import {
   splitName,
   type Rule,
 } from "../state/parts";
-import {
-  isLocked,
-  run,
-  setProps,
-  setState,
-  useStudio,
-  type Value,
-} from "../state/store";
+import { run, setProps, setState, useStudio, type Value } from "../state/store";
 import {
   Field,
   LockedField,
@@ -112,7 +105,6 @@ function firstValue(layer: Layer, name: string, spec: Property): Value {
 
 /** The rules of `below`: at which width they start and what they change. */
 export function BreakpointsField({ layer, field }: FieldProps) {
-  const locked = useStudio(isLocked);
   const rules = rulesOf(layer);
   const known = responsiveFields(field);
   const narrowest = Math.min(
@@ -134,7 +126,6 @@ export function BreakpointsField({ layer, field }: FieldProps) {
       ))}
       <Button
         type="button"
-        disabled={locked}
         title="Change the layout while this layer is narrower than a width"
         onClick={() =>
           void run(

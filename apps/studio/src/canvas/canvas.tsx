@@ -13,6 +13,7 @@ import {
 import { insertShown } from "../state/overlays";
 import { load, save } from "../state/persist";
 import { typesText } from "../frame/keys";
+import { awaitsText } from "../state/guard";
 import { artAt, dom } from "./dom";
 import { catchLateKeys } from "../toolbar/shortcuts";
 import { locateInsert, startDraw, startMarquee, startMove } from "./edits";
@@ -43,7 +44,11 @@ function useModifiers() {
   const [held, setHeld] = useState({ alt: false, space: false });
   const over = useRef(false);
   const using = useRef(false);
+  /** The pointer moved over the canvas since the last key that moves the focus. */
+  const pointing = useRef(false);
   useEffect(() => {
+    /** The space bar was taken for the hand, so that no button hears of it. */
+    let hand = false;
     const down = new Set<string>();
     const change = (e: KeyboardEvent) => {
       const pressed = e.type === "keydown";
@@ -68,22 +73,37 @@ function useModifiers() {
         )
           setState({ passing: true });
       }
+    };
+    const grab = (e: KeyboardEvent) => {
       if (e.code !== "Space") return;
+      const pressed = e.type === "keydown";
       const target = e.target as HTMLElement;
+      // After a click in a panel the focus is still there, but the pointer tells what is meant.
+      // Somebody who goes through the page with Tab presses the button instead.
       const free =
         over.current &&
         getState().mode === "design" &&
         !typesText(e) &&
+        !awaitsText() &&
+        (pointing.current || !target.closest("button,[role=treeitem]")) &&
         !target.closest(
-          "button,[role=menuitem],[role=option],[role=combobox],dialog",
+          "[role=menu],[role=listbox],[role=combobox][aria-expanded=true],dialog",
         );
-      if (pressed && free) e.preventDefault();
-      if (!pressed || free) setHeld((h) => ({ ...h, space: pressed }));
+      if (!hand && !(pressed && free)) return;
+      hand = pressed;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setHeld((h) => ({ ...h, space: pressed }));
+    };
+    const moves = new Set(["Tab", "ArrowUp", "ArrowDown", "Home", "End"]);
+    const walked = (e: KeyboardEvent) => {
+      if (moves.has(e.key)) pointing.current = false;
     };
     const reset = () => {
       // The focus went into a frame, which is a window of its own.
       if (document.hasFocus()) return;
       down.clear();
+      hand = false;
       using.current = false;
       setHeld({ alt: false, space: false });
       letGo();
@@ -95,15 +115,22 @@ function useModifiers() {
     window.addEventListener("focusout", left);
     window.addEventListener("keydown", change);
     window.addEventListener("keyup", change);
+    // Before a row or a button that has the focus takes the space bar for itself.
+    window.addEventListener("keydown", grab, true);
+    window.addEventListener("keyup", grab, true);
+    window.addEventListener("keydown", walked, true);
     window.addEventListener("blur", later);
     return () => {
       window.removeEventListener("focusout", left);
       window.removeEventListener("keydown", change);
       window.removeEventListener("keyup", change);
+      window.removeEventListener("keydown", grab, true);
+      window.removeEventListener("keyup", grab, true);
+      window.removeEventListener("keydown", walked, true);
       window.removeEventListener("blur", later);
     };
   }, []);
-  return { ...held, over };
+  return { ...held, over, pointing };
 }
 
 /** Stop passing clicks to the app, unless one of them led into a text field. */
@@ -161,7 +188,7 @@ export function Canvas() {
     };
   }, []);
   const touches = useRef(new Map<number, { x: number; y: number }>());
-  const { alt, space, over } = useModifiers();
+  const { alt, space, over, pointing } = useModifiers();
 
   const file = useStudio((s) => s.model.file);
   useLayoutEffect(() => {
@@ -323,6 +350,7 @@ export function Canvas() {
         pan(e);
       }}
       onPointerMove={(e) => {
+        pointing.current = true;
         if (touches.current.size === 2) return pinch(e);
         if (!design || gestureActive() || space || tool) return;
         // Handles and gap regions explain themselves.

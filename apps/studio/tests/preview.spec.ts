@@ -1,5 +1,7 @@
 import { expect, profile, test } from "./studio";
 
+// React logs what the screen throws.
+test.use({ logs: /Error: No name/ });
 test("Preview uses the running app and Design protects it", async ({
   studio,
   page,

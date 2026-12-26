@@ -1,3 +1,5 @@
+import { isTextField } from "../frame/keys";
+
 // Keys that were meant for a text editor which is not there any more. Without this, the Backspace
 // after the last letter would delete a layer.
 const CLOSED_MS = 300;
@@ -26,6 +28,73 @@ export function textArrived() {
   typed = undefined;
   return text;
 }
+
+/** Whether what is typed now belongs to an editor that is not there yet, or not any more. */
+export const awaitsText = () =>
+  typed !== undefined || (everything && Date.now() <= until);
+
+/** The text field that had the keyboard last, until somebody leaves it. */
+let field: HTMLElement | undefined;
+/** When somebody finished with it, after which it may go away. */
+let finished = 0;
+const FINISHED_MS = 1000;
+const isGone = (node: HTMLElement) =>
+  !node.isConnected || node.matches(":disabled");
+
+/**
+ * Remembers which field somebody types in. Another window or an agent can make it go away, and
+ * the next keys then arrive at the page, where they would change layers.
+ */
+export function watchFields() {
+  const enter = ({ target }: Event) => {
+    field = isTextField(target) ? (target as HTMLElement) : undefined;
+  };
+  const leave = ({ target }: Event) =>
+    // The element is only gone once whoever removes it is done.
+    setTimeout(() => {
+      if (field !== target || document.activeElement === target) return;
+      if (!isGone(field as HTMLElement)) field = undefined;
+    });
+  const press = ({ target }: Event) => {
+    if (target !== field) field = undefined;
+  };
+  const key = (e: KeyboardEvent) => {
+    if (!isTextField(e.target)) return;
+    // The press may have been on a label or a scrollbar, which leaves the focus where it is.
+    const mine = (field = e.target as HTMLElement);
+    const finishes =
+      e.ctrlKey || e.metaKey || ["Enter", "Escape", "Tab"].includes(e.key);
+    finished = finishes ? Date.now() : 0;
+    if (!finishes) return;
+    setTimeout(() => {
+      if (field === mine && isGone(mine)) field = undefined;
+    }, FINISHED_MS);
+  };
+  document.addEventListener("focusin", enter, true);
+  document.addEventListener("focusout", leave, true);
+  document.addEventListener("pointerdown", press, true);
+  window.addEventListener("keydown", key, true);
+  return () => {
+    document.removeEventListener("focusin", enter, true);
+    document.removeEventListener("focusout", leave, true);
+    document.removeEventListener("pointerdown", press, true);
+    window.removeEventListener("keydown", key, true);
+  };
+}
+/**
+ * Whether the field somebody typed in went away under their hands. If it can be used again, it
+ * gets the keyboard back instead.
+ */
+export function fieldTaken() {
+  if (!field || document.activeElement !== document.body) return false;
+  if (!isGone(field)) {
+    field.focus();
+    return false;
+  }
+  return Date.now() - finished > FINISHED_MS;
+}
+/** Somebody noticed. Keys are shortcuts again. */
+export const forgetField = () => void (field = undefined);
 
 /** Whether a key on the canvas was meant for text. */
 export function meantForText(e: KeyboardEvent) {
