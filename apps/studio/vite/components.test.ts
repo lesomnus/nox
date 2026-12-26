@@ -50,7 +50,13 @@ export default function Tag(props: { children: string }): Element { return props
 export function Chart(props: { node: HTMLCanvasElement; symbol: symbol }): Element { return props as never; }
 export function Spare(props: { size?: number }): Element { return props as never; }
 `,
-  "src/ui/roots.tsx": `import type { Element } from "../react";
+  "src/ui/cells/index.ts": 'export { default as Cell } from "./cell";\n',
+  "src/ui/cells/cell.tsx": `import type { Element } from "../../react";
+export default function Cell(props: { title?: string }): Element { return <td />; }
+`,
+  "src/ui/roots.tsx": `import type { Element, ReactNode } from "../react";
+import { Cell } from "./cells";
+declare const Fragment: (props: { children?: ReactNode }) => Element;
 declare const memo: <P>(render: (props: P) => Element) => (props: P) => Element;
 export function Row(props: { title: string }): Element { return (<tr><td>{props.title}</td></tr>) as never; }
 export const Item = (props: { title?: string }): Element | null => props.title ? <li /> : null;
@@ -58,11 +64,30 @@ export const Press = memo((props: { title?: string }): Element => <button>{[1].m
 export function Either(props: { title?: string }): Element { if (props.title) return <p />; return <div />; }
 export function Outer(props: { title?: string }): Element { return <Row title="One" />; }
 export function Many(props: { title?: string }): Element { return <><li /><li /></>; }
+export function Wrapped(props: { title?: string }): Element { return <>{/* note */}<li /></>; }
+export function Shown(props: { title?: string }): Element { return <Fragment>{props.title && <><li /></>}</Fragment>; }
+export function Spoken(props: { title?: string }): Element { return <>Text <li /></>; }
+export function Blank(props: { title?: string }): Element { return <></>; }
+export function Same(props: { title?: string }): Element | null {
+  if (!props.title) return null;
+  switch (props.title) { case "a": return <Item title="a" />; case "b": return <Wrapped />; }
+  return <li />;
+}
+export function Differs(props: { title?: string }): Element { return props.title ? <Row title="One" /> : <Item />; }
+export function Tree(props: { title?: string }): Element { return props.title ? <Tree /> : <ul><Tree /></ul>; }
+export function Loop(props: { title?: string }): Element { return <Loop />; }
+export function Far(props: { title?: string }): Element { return <Cell />; }
+export const Renamed = memo(Cell);
+export function Slot(props: { children?: ReactNode }): Element { return <>{props.children}</>; }
+export function InSlot(props: { title?: string }): Element { return <Slot><li /></Slot>; }
+export function Free(props: { as?: "li" | "a" }): Element { const Tag = props.as ?? "a"; return <Tag />; }
+let Late = (props: { title?: string }): Element => <li />;
+export function Changed(props: { title?: string }): Element { return <Late />; }
 function Hidden(props: { title?: string }): Element { return <section />; }
 export default Hidden;
 `,
   "src/screens/roots.tsx":
-    'import Hidden, { Row, Item, Press, Either, Outer, Many } from "../ui/roots";\n',
+    'import Hidden, { Row, Item, Press, Either, Outer, Many, Wrapped, Shown, Spoken, Blank, Same, Differs, Tree, Loop, Far, Renamed, Slot, InSlot, Free, Changed } from "../ui/roots";\n',
   "src/ui/index.ts": 'export * from "./card";\n',
   "src/screens/home.tsx": `import type { Element } from "../react";
 import { Card, helper, Context } from "@/ui";
@@ -92,8 +117,23 @@ it("tells from the source what a component renders around everything else", asyn
     Item: "li",
     Press: "button",
     Either: undefined,
-    Outer: undefined,
+    Outer: "tr",
     Many: undefined,
+    Wrapped: "li",
+    Shown: "li",
+    Spoken: undefined,
+    Blank: undefined,
+    Same: "li",
+    Differs: undefined,
+    Tree: "ul",
+    Loop: undefined,
+    // From another file, through an index.
+    Far: "td",
+    Renamed: "td",
+    Slot: undefined,
+    InSlot: undefined,
+    Free: undefined,
+    Changed: undefined,
   });
 });
 it("tells from the types what the components of the app take", async () => {

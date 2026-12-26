@@ -333,6 +333,14 @@ function describe(
         return checker.getTypeOfSymbol(props);
     }
   }
+  /** The one declaration of what a name stands for, also if another file has it. */
+  function declarationOf(name: TS.Node): TS.Declaration | undefined {
+    const symbol = checker.getSymbolAtLocation(name);
+    const isAlias = symbol && symbol.flags & ts.SymbolFlags.Alias;
+    const { declarations } =
+      (isAlias ? checker.getAliasedSymbol(symbol) : symbol) ?? {};
+    return declarations?.length === 1 ? declarations[0] : undefined;
+  }
   /** The function behind a component, also inside `memo` and `forwardRef`. */
   function bodyOf(node: TS.Node | undefined): TS.Node | undefined {
     if (!node) return;
@@ -342,29 +350,56 @@ function describe(
       ts.isArrowFunction(node)
     )
       return node.body;
-    if (ts.isVariableDeclaration(node)) return bodyOf(node.initializer);
+    if (ts.isVariableDeclaration(node))
+      return ts.getCombinedNodeFlags(node) & ts.NodeFlags.Const
+        ? bodyOf(node.initializer)
+        : undefined;
     if (ts.isExportAssignment(node) || ts.isParenthesizedExpression(node))
       return bodyOf(node.expression);
-    if (ts.isIdentifier(node)) {
-      const symbol = checker.getSymbolAtLocation(node);
-      const declared = symbol?.declarations?.[0];
-      return declared && !ts.isImportSpecifier(declared)
-        ? bodyOf(declared)
-        : undefined;
-    }
+    if (ts.isIdentifier(node)) return bodyOf(declarationOf(node));
     if (
       ts.isCallExpression(node) &&
       /^(React\.)?(memo|forwardRef)$/.test(node.expression.getText())
     )
       return bodyOf(node.arguments[0]);
   }
-  /** The tag of HTML that a component always renders around everything else, if it renders any. */
+  /**
+   * The tag of HTML that a component always renders around everything else, if it renders any. It
+   * can be that of another component whose source is there.
+   */
   function rootOf({ declarations }: TS.Symbol): string | undefined {
-    const body = declarations?.length === 1 && bodyOf(declarations[0]);
-    if (!body) return;
     const tags = new Set<string | undefined>();
-    const read = (node: TS.Expression | undefined): void => {
-      if (!node) return void tags.add(undefined);
+    // One that renders itself adds nothing to what the others of its returns say.
+    const seen = new Set<TS.Node>();
+    const follow = (declared: TS.Node | undefined) => {
+      const body = bodyOf(declared);
+      if (!body) return void tags.add(undefined);
+      if (seen.has(body)) return;
+      seen.add(body);
+      if (ts.isBlock(body)) visit(body);
+      else read(body as TS.Expression);
+    };
+    const visit = (node: TS.Node): void => {
+      if (ts.isReturnStatement(node))
+        return node.expression && read(node.expression);
+      if (!ts.isFunctionLike(node)) ts.forEachChild(node, visit);
+    };
+    /** What is in a fragment says something if nothing is next to it. */
+    const inside = (children: readonly TS.JsxChild[]) => {
+      const shown = children.filter((c) =>
+        ts.isJsxText(c)
+          ? !c.containsOnlyTriviaWhiteSpaces
+          : !ts.isJsxExpression(c) || c.expression,
+      );
+      if (shown.length > 1) return void tags.add(undefined);
+      for (const child of shown) {
+        if (ts.isJsxText(child)) tags.add(undefined);
+        else if (!ts.isJsxExpression(child)) read(child);
+        else if (child.dotDotDotToken) tags.add(undefined);
+        else read(child.expression!);
+      }
+    };
+    const read = (node: TS.Expression): void => {
       if (
         ts.isParenthesizedExpression(node) ||
         ts.isAsExpression(node) ||
@@ -380,21 +415,27 @@ function describe(
         node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
       )
         return read(node.right);
-      if (node.kind === ts.SyntaxKind.NullKeyword) return;
+      if (
+        node.kind === ts.SyntaxKind.NullKeyword ||
+        node.kind === ts.SyntaxKind.FalseKeyword ||
+        (ts.isIdentifier(node) && node.text === "undefined")
+      )
+        return;
+      if (ts.isJsxFragment(node)) return inside(node.children);
       const tag = ts.isJsxElement(node)
         ? node.openingElement.tagName
         : ts.isJsxSelfClosingElement(node)
           ? node.tagName
           : undefined;
-      const name = tag?.getText() ?? "";
-      tags.add(/^[a-z][a-z0-9]*$/.test(name) ? name : undefined);
+      if (!tag) return void tags.add(undefined);
+      const name = tag.getText();
+      if (/^[a-z][a-z0-9]*$/.test(name)) return void tags.add(name);
+      const declared = declarationOf(tag);
+      if (/^(React\.)?Fragment$/.test(name) && !bodyOf(declared))
+        return inside(ts.isJsxElement(node) ? node.children : []);
+      follow(declared);
     };
-    const visit = (node: TS.Node): void => {
-      if (ts.isReturnStatement(node)) return read(node.expression);
-      if (!ts.isFunctionLike(node)) ts.forEachChild(node, visit);
-    };
-    if (ts.isBlock(body)) visit(body);
-    else read(body as TS.Expression);
+    follow(declarations?.length === 1 ? declarations[0] : undefined);
     return tags.size === 1 ? [...tags][0] : undefined;
   }
   const partsOf = (type: TS.Type) => (type.isUnion() ? type.types : [type]);
