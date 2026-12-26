@@ -13,6 +13,7 @@ import { valid } from "../source/value";
 import { borderOf } from "../state/shorthand";
 import { setProps, type Value } from "../state/store";
 import {
+  closePanel,
   enterField,
   keepsValue,
   leaveField,
@@ -181,6 +182,7 @@ export function ColorField({
             data-empty={!sample && !(usual && draft === undefined)}
             data-inherited={(!sample && !!usual) || undefined}
             onClick={() => setOpen(!open)}
+            onKeyDown={(e) => open && closePanel(e, () => setOpen(false))}
           >
             <i style={{ background: sample ?? usual }} />
           </button>
@@ -230,7 +232,10 @@ export function ColorField({
       </Row>
       {reason}
       {open && (
-        <div className="color-panel">
+        <div
+          className="color-panel"
+          onKeyDown={(e) => closePanel(e, () => setOpen(false))}
+        >
           {themed && (
             <ThemeColors
               called={called}

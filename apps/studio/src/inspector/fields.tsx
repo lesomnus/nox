@@ -385,6 +385,20 @@ export function leaveField(
   if (document.activeElement === input) input.select();
 }
 
+/** Esc in what a button of a field opened closes only that, and goes back to the button. */
+export function closePanel(e: React.KeyboardEvent, close: () => void) {
+  if (e.key !== "Escape" || e.defaultPrevented) return;
+  e.preventDefault();
+  const panel = e.currentTarget;
+  // What was picked is saved when the focus leaves.
+  if (panel instanceof HTMLButtonElement) panel.focus();
+  else
+    panel.previousElementSibling
+      ?.querySelector<HTMLElement>("[aria-expanded=true]")
+      ?.focus();
+  close();
+}
+
 /**
  * Enter saves and gives the keyboard back to the canvas, as in Figma. What was refused stays to be
  * corrected, and what waits for somebody else can still be taken back with Escape.

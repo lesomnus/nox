@@ -238,9 +238,16 @@ export function handleShortcut(e: KeyboardEvent) {
   if (e.key === "F2" && (state.selected || selectionArrives()))
     return later(renameSelected);
 
+  const onCanvas =
+    target === document.body ||
+    (dom.viewport?.contains(target) &&
+      !target.closest(".overlay button,.frame-edge"));
   // The way out is the same wherever the keyboard is, unless something there closes first.
   if (e.key === "Escape") {
     if (target.closest?.(CLOSES)) return;
+    // On a screen it is about the layers only where the keyboard is among them.
+    const among = onCanvas || !!target.closest?.("[role=tree]");
+    if (!isInside(state) && !among) return;
     const chosen = activeLayer(state);
     const isTop = !chosen || !parentOf(state.model.layers, chosen.id);
     // Held down it would leave more than what is on the canvas.
@@ -249,10 +256,6 @@ export function handleShortcut(e: KeyboardEvent) {
     return chosen && run(selectParent);
   }
   // The remaining keys act on the selection while the canvas has focus.
-  const onCanvas =
-    target === document.body ||
-    (dom.viewport?.contains(target) &&
-      !target.closest(".overlay button,.frame-edge"));
   const layer = activeLayer(state);
   if (!onCanvas) return;
   if (e.key === "Delete" || e.key === "Backspace")

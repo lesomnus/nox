@@ -96,6 +96,23 @@ test("the look of a primitive goes to its properties, and the rest to its style"
   await shot(page, "primitive");
 });
 
+test("Escape in Properties closes the colors and keeps the selection", async ({
+  studio,
+  page,
+}) => {
+  await select(studio, "Box");
+  const chosen = page.locator('[role="treeitem"][aria-selected="true"]');
+  const choose = studio.button("Choose background");
+  await choose.click();
+  await studio.button("Background raised").click();
+  await page.keyboard.press("Escape");
+  await expect(choose).toHaveAttribute("aria-expanded", "false");
+  await expect(choose).toBeFocused();
+  await page.keyboard.press("Escape");
+  await studio.saved(source.replace('"surface"', '"raised"'));
+  await expect(chosen).toContainText("Box");
+});
+
 test("an element shows what it has from elsewhere, and says the rest in its style", async ({
   studio,
   page,

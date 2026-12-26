@@ -41,6 +41,7 @@ import {
 import { useStudio, type Value } from "../state/store";
 import { channelsOf, hexOf, spelled, ThemeColors } from "./color-field";
 import {
+  closePanel,
   enterField,
   keepsValue,
   leaveField,
@@ -405,6 +406,9 @@ function Declaration({
               aria-expanded={picking}
               aria-label={`Choose ${name} of .${className}`}
               onClick={() => setPicking(!picking)}
+              onKeyDown={(e) =>
+                picking && closePanel(e, () => setPicking(false))
+              }
             >
               <i style={{ background: onScreen(String(parse(shown))) }} />
             </button>
@@ -444,6 +448,7 @@ function Declaration({
       {picking && (
         <div
           className="color-panel"
+          onKeyDown={(e) => closePanel(e, () => setPicking(false))}
           onPointerUp={() => void finish(false)}
           onKeyUp={() => void finish(false)}
           onLostPointerCapture={() => void finish(false)}
