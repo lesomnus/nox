@@ -166,6 +166,7 @@ const scripts: Script[] = [
         component ??
         read.outline.find((s: { kind: string }) => s.kind === "component").name;
       const stack = read.layers.find((l: Layer) => l.name === "Stack");
+      if (!stack) return "There is no Stack here that could hold the button.";
       await edit(use, path, read.revision, [
         { type: "add_import", module: "react", name: "useState" },
         { type: "add_import", module: "@lesomnus/nox", name: "Button" },
@@ -196,6 +197,7 @@ const scripts: Script[] = [
       const { path } = await target(use);
       const { revision, layers } = await use("studio_read", { path });
       const stack = layers.find((l: Layer) => l.name === "Stack");
+      if (!stack) return "There is no Stack here that has a gap.";
       const { gap } = stack.properties;
       const value = (typeof gap === "number" ? gap : 8) + 8;
       const command = { type: "set", id: stack.id, name: "gap", value };
