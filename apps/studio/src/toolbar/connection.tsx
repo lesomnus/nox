@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
 import { ActivityDots } from "@lesomnus/nox";
-import { useStudio } from "../state/store";
+import { BLIP_MS, useStudio } from "../state/store";
 
-/** A connection that is back at once is not worth a word. */
-const DELAY_MS = 600;
 export function useDisconnected() {
   const connected = useStudio((s) => s.edit.connected);
   const [lost, setLost] = useState(false);
   useEffect(() => {
     if (connected) return setLost(false);
-    const timer = setTimeout(() => setLost(true), DELAY_MS);
+    // A connection that is back at once is not worth a word.
+    const timer = setTimeout(() => setLost(true), BLIP_MS);
     return () => clearTimeout(timer);
   }, [connected]);
   return lost && !connected;

@@ -14,7 +14,7 @@ use crate::engine_api::{Model, guarded};
 use crate::error::{Code, Failure, Outcome};
 use crate::history::FileChange;
 use crate::journal::{Entry, Record, Recovered, Recovery, staged_name};
-use crate::protocol::{DocumentCreate, SessionKind};
+use crate::protocol::{DocumentCreate, NewFile, SessionKind};
 use crate::studio::{Actor, Core};
 use crate::workspace::{Location, revision};
 
@@ -171,6 +171,56 @@ impl Core {
                 _ => Failure::io("write the file", &error),
             })?;
         self.open_document(&params.path)
+    }
+
+    /// Adds the file that a change comes with. False if it is there with the same content, or with
+    /// another one that is `welcome` as well.
+    pub(crate) fn add_file(&mut self, file: &NewFile, welcome: bool) -> Outcome<bool> {
+        check_size(file.source.len())?;
+        let target = self.workspace.vacant(&file.path)?;
+        match self.disk.create(&target, file.source.as_bytes()) {
+            Ok(()) => Ok(true),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                let same = || {
+                    self.disk
+                        .read(&target)
+                        .is_ok_and(|b| b == file.source.as_bytes())
+                };
+                if welcome || same() {
+                    return Ok(false);
+                }
+                Err(Failure::new(
+                    Code::AlreadyExists,
+                    format!("{} exists already.", file.path),
+                ))
+            }
+            Err(error) => Err(Failure::io("write the file", &error)),
+        }
+    }
+
+    /// Removes such a file, unless somebody changed it, works on it or uses it. Tells whether it is
+    /// gone.
+    pub(crate) fn take_file(&mut self, file: &NewFile) -> bool {
+        let Ok(target) = self.workspace.vacant(&file.path) else {
+            return false;
+        };
+        match self.disk.read(&target) {
+            Err(error) => return error.kind() == io::ErrorKind::NotFound,
+            Ok(bytes) if bytes != file.source.as_bytes() => return false,
+            Ok(_) => {}
+        }
+        // It is removed by its name, so that has to be the file and not a link to one.
+        if self.workspace.verify(&target).is_err() || self.workspace.is_imported(&target) {
+            return false;
+        }
+        let open = self.documents.iter().find(|(_, d)| d.path == target);
+        let open = open.map(|(id, _)| id.clone());
+        if let Some(id) = &open
+            && (self.leases.get(id).is_some() || self.tasks.on(id).next().is_some())
+        {
+            return false;
+        }
+        self.disk.discard(&target).is_ok()
     }
 
     /// The latest content together with the engine's model of it.

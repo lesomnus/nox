@@ -559,6 +559,16 @@ pub struct TaskRun {
     /// The history entry that this change completes, so that one undo takes both back.
     #[serde(default)]
     pub extend: Option<String>,
+    /// A file that the change needs. It is there only as long as the change is.
+    #[serde(default)]
+    pub create: Option<NewFile>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewFile {
+    pub path: String,
+    pub source: String,
 }
 
 /// Edits of the approver in one file of a submitted draft.
