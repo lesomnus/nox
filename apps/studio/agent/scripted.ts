@@ -12,9 +12,19 @@ type Use = (
 ) => Promise<Record<string, any>>;
 /** Waits as long as a person would need to follow, and ends with the turn. */
 type Pause = () => Promise<void>;
+/** What a model says and thinks on the way, before its last answer. */
+type Tell = {
+  say(text: string): Promise<void>;
+  think(text: string): Promise<void>;
+};
 type Script = {
   request: RegExp;
-  run(use: Use, match: RegExpMatchArray, pause: Pause): Promise<string>;
+  run(
+    use: Use,
+    match: RegExpMatchArray,
+    pause: Pause,
+    tell: Tell,
+  ): Promise<string>;
 };
 
 /** The file of the task and the component that may change. */
@@ -108,7 +118,7 @@ const scripts: Script[] = [
     },
   },
   {
-    request: /stack .*below (\d+)/i,
+    request: /(?:stack|responsive) .*below (\d+)/i,
     async run(use, [, width], pause) {
       const { may, path } = await target(use);
       if (!may.code.includes("jsx")) {
@@ -208,6 +218,46 @@ const scripts: Script[] = [
     },
   },
   {
+    request: /loading state/i,
+    async run(use, _, pause) {
+      const { path } = await target(use);
+      const { revision, layers } = await use("studio_read", { path });
+      const stack = await meantStack(use, path, layers);
+      if (!stack) return "There is no Stack here that could show it.";
+      await edit(use, path, revision, [
+        { type: "insert", id: stack.id, name: "Progress" },
+      ]);
+      await pause();
+      return "A bar shows that something loads. It is always there until your data tells when.";
+    },
+  },
+  {
+    // Changes, adds and removes something, in steps with words between them.
+    request: /polish|clean up/i,
+    async run(use, _, pause, { say, think }) {
+      await think("The space between the parts is uneven.");
+      await pause();
+      const { path } = await target(use);
+      let { revision, layers } = await use("studio_read", { path });
+      const stack = async () => (await meantStack(use, path, layers))!;
+      const step = async (command: Record<string, unknown>) => {
+        await edit(use, path, revision, [command]);
+        ({ revision, layers } = await use("studio_read", { path }));
+        await pause();
+      };
+      if (!(await stack())) return "There is no Stack here to work on.";
+      await say("First the space between the parts.");
+      const { id } = await stack();
+      await step({ type: "set", id, name: "gap", value: 20 });
+      await say("Then a line below the name.");
+      const at = { id: (await stack()).id, index: 1 };
+      await step({ type: "insert", ...at, name: "Divider" });
+      const last = layers.filter((l: Layer) => l.name === "Text").at(-1);
+      if (last) await step({ type: "remove", id: last.id });
+      return "This is calmer now: more space, a line, and one text less.";
+    },
+  },
+  {
     request: /fail/i,
     async run() {
       throw new Error("The scripted agent failed, as asked.");
@@ -304,6 +354,12 @@ export class Scripted implements Provider {
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
     };
+    const think = async (text: string) => {
+      for (const word of text.split(/(?<= )/)) {
+        turn.thought(word);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+    };
     const pause = () =>
       new Promise<void>((resolve) => {
         // Read each time, because a test sets it after Vite has started.
@@ -320,14 +376,15 @@ export class Scripted implements Provider {
       await client.connect(new StdioClientTransport({ ...mcp, env }));
       for (const script of scripts) {
         const match = turn.message.match(script.request);
-        if (match) return await say(await script.run(use, match, pause));
+        if (match)
+          return await say(await script.run(use, match, pause, { say, think }));
       }
       if (turn.images.length)
         return await say(
           `I got ${turn.images.map((i) => i.type).join(" and ")}, but I am a script and cannot see.`,
         );
       await say(
-        "I am a script and know these requests:\n\n- Add a follow button\n- Make this section more compact\n- Stack these fields below 480px\n- Make the gap larger\n- Change the title to …\n- Take a screenshot",
+        "I am a script and know these requests:\n\n- Add a follow button\n- Make this section more compact\n- Stack these fields below 480px\n- Add a loading state\n- Polish this card\n- Make the gap larger\n- Change the title to …\n- Take a screenshot",
       );
     } finally {
       // About what the words would be for a model.

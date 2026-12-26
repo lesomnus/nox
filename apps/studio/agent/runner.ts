@@ -26,16 +26,18 @@ import { StudioError } from "../src/client/protocol";
 import { isActive, type TaskWithDrafts } from "../src/client/state";
 import { mcpAdapter, type EditServer } from "../vite/edit-server";
 import { Claude } from "./claude";
+import { readCatalog, screenText } from "./context";
 import { keepPicture, readPicture, type Picture } from "./pictures";
 import {
   buildPrompt,
   layerNames,
   standing,
-  SYSTEM,
+  systemFor,
   toolAnswer,
   toolPlaces,
   toolProblem,
   toolSteps,
+  toolTargets,
   toolTitle,
 } from "./prompt";
 import type { Provider } from "./provider";
@@ -326,13 +328,17 @@ export class AgentRunner {
     this.save(chat);
     const open = this.task(chat);
     const earlier = standing(chat.events).filter((e) => e.turn !== turn);
-    const prompt = buildPrompt(text, selection, earlier, {
-      mentions,
-      images: images.length,
-      again,
-      kept,
-      amended: open?.byHand.done,
-    });
+    const amended = open?.byHand.done;
+    /** Written once the files are handed over, since the person can edit until then. */
+    const prompt = (screen?: string) =>
+      buildPrompt(text, selection, earlier, {
+        mentions,
+        images: images.length,
+        again,
+        kept,
+        amended,
+        screen,
+      });
     chat.ended = this.run(chat, session, provider, {
       turn,
       message: text,
@@ -457,7 +463,7 @@ export class AgentRunner {
     turn: {
       turn: number;
       message: string;
-      prompt: string;
+      prompt: (screen?: string) => string;
       images: Picture[];
       open: TaskWithDrafts | undefined;
       signal: AbortSignal;
@@ -484,6 +490,7 @@ export class AgentRunner {
       if (state === "cancelled" || state === "rolled_back") stop();
     };
     const said = new Words((delta) => emit({ type: "text", delta }));
+    const thought = new Words((delta) => emit({ type: "thought", delta }));
     const tools = new Map<
       string,
       { name: string; title: string; steps?: string[]; input: unknown }
@@ -503,24 +510,39 @@ export class AgentRunner {
         renewal = setInterval(() => void renew(client, task!.id), RENEW_MS);
         emit({ type: "status", status: "working" });
         await provider.run({
-          prompt: turn.prompt,
+          prompt: turn.prompt(await this.screen(client, task, chat)),
           message: turn.message,
           images: turn.images,
-          system: SYSTEM,
+          system: systemFor(readCatalog(this.options.server.catalog)),
           mcp: {
             command: await mcpAdapter(this.options.server.program),
             args: ["--state-dir", this.options.stateDir],
             env: { NOX_STUDIO_SESSION_FILE: file },
           },
           signal: abort.signal,
-          text: (delta) => said.add(delta),
+          text: (delta) => {
+            thought.flush();
+            said.add(delta);
+          },
+          thought: (delta) => {
+            said.flush();
+            thought.add(delta);
+          },
           tool: (call, name, input) => {
+            thought.flush();
             said.flush();
             const steps = toolSteps(name, input, names);
             const title = toolTitle(name, input);
             const tool = { name, title, ...(steps.length && { steps }) };
             tools.set(call, { ...tool, input });
-            emit({ type: "tool", call, ...tool, state: "running" });
+            const places = toolTargets(name, input);
+            emit({
+              type: "tool",
+              call,
+              ...tool,
+              state: "running",
+              ...(places && { places }),
+            });
           },
           usage: (usage) => {
             said.flush();
@@ -558,6 +580,7 @@ export class AgentRunner {
     } catch (e) {
       if (!abort.signal.aborted) failure = explain((e as Error).message);
     }
+    thought.flush();
     said.flush();
     clearInterval(renewal);
     let outcome: Outcome = "cancelled";
@@ -581,7 +604,41 @@ export class AgentRunner {
       emit({ type: "error", message: failure });
       outcome = "failed";
     }
-    emit({ type: "done", outcome });
+    emit({ type: "done", outcome, at: Date.now() });
+  }
+
+  /** What the model gets to see of the screen before it asks. It can still read it by itself. */
+  private async screen(
+    client: StudioClient,
+    { id, targets, ...allowed }: TaskWithDrafts,
+    { approver }: Chat,
+  ) {
+    try {
+      const selected = client.state?.selections[approver]?.document;
+      const target = targets.find((t) => t.document === selected) ?? targets[0];
+      const { document } = target;
+      const { files } = await client.call("task.read", { task: id });
+      const file =
+        files.find((f) => f.document === document) ??
+        (await client.call("document.read", { document })).document;
+      const { components, functions, jsx } = target;
+      const parts = [
+        ...(components ?? []),
+        ...(functions ?? []),
+        ...(jsx ?? []).map((name) => `the JSX of ${name}`),
+      ];
+      const places = parts.length
+        ? parts.map((part) => `${part} in ${file.path}`)
+        : [`all of ${file.path}`];
+      const others = targets.filter((t) => t !== target);
+      const { documents } = client.state!;
+      return screenText(file, allowed, [
+        ...places,
+        ...others.flatMap((t) => documents[t.document]?.path ?? []),
+      ]);
+    } catch {
+      return undefined;
+    }
   }
 
   /** Waits until the person's page has delegated a task to the session. */
