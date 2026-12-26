@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@lesomnus/nox";
+import { problemWith } from "../source/prop-name";
 import { exposable, exposeAs, nameFor, type Exposable } from "../state/expose";
 import { forgetField } from "../state/guard";
 import {
@@ -53,10 +54,7 @@ export function MakePropertyDialog() {
   const close = () => setState({ dialog: undefined });
   const inside = chosen?.name === "children";
   const own = inside ? "children" : name.trim();
-  const wrong =
-    own && !/^[a-z][A-Za-z0-9]*$/.test(own)
-      ? "Start with a small letter, and use only letters and digits."
-      : undefined;
+  const wrong = own && !inside ? problemWith(own) : undefined;
   async function make(event: FormEvent) {
     event.preventDefault();
     if (!own) return input.current?.focus();

@@ -8,7 +8,12 @@ import {
   DialogTitle,
 } from "@lesomnus/nox";
 import { Glyph } from "../icons";
-import { createComponent, fileFor, type Home } from "../state/create-component";
+import {
+  componentFor,
+  createComponent,
+  fileFor,
+  type Home,
+} from "../state/create-component";
 import { forgetField } from "../state/guard";
 import { nameOf, setState, useStudio } from "../state/store";
 import "./new-screen.css";
@@ -30,15 +35,11 @@ export function CreateComponentDialog() {
     setRefused(undefined);
   }, [open]);
   const close = () => setState({ dialog: undefined });
-  const typed = name.trim();
-  const wrong =
-    typed && !/^[A-Z][A-Za-z0-9]*$/.test(typed)
-      ? "Start with a capital letter, and use only letters and digits."
-      : undefined;
+  const { name: typed, problem: wrong } = componentFor(name);
   async function create(event: FormEvent) {
     event.preventDefault();
     if (!typed) return input.current?.focus();
-    if (busy || wrong) return;
+    if (busy) return;
     setBusy(true);
     setRefused(undefined);
     const problem = await createComponent(typed, home).finally(() =>
@@ -53,7 +54,7 @@ export function CreateComponentDialog() {
     {
       value: "file" as const,
       label: "A new file",
-      description: typed && !wrong ? fileFor(typed, file) : "Next to this one",
+      description: typed ? fileFor(typed, file) : "Next to this one",
       glyph: "Layer",
     },
     {
@@ -97,6 +98,8 @@ export function CreateComponentDialog() {
             className={wrong ? "new-screen-problem" : "new-screen-hint"}
           >
             {wrong ??
+              (typed &&
+                `Creates ${typed} in ${home === "file" ? fileFor(typed, file) : nameOf(file)}.`) ??
               "What the layers use of this screen becomes properties of the component."}
           </p>
           <fieldset>

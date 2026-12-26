@@ -1,5 +1,6 @@
 import { nameAttribute, type Layer } from "../../../../tooling/catalog";
 import { labelOf } from "../inspector/sections";
+import { problemWith } from "../source/prop-name";
 import { componentNamed } from "./component";
 import { scopeOf } from "./shared";
 import {
@@ -79,8 +80,7 @@ export function nameFor({ name }: Exposable, layer: Layer) {
   const [first, ...rest] = layer.name.replace(/\W/g, "");
   const longer = `${first.toLowerCase()}${rest.join("")}${own[0]?.toUpperCase()}${own.slice(1)}`;
   const code = codeOf(getState());
-  // `as` is a word of the language.
-  const isFree = (name: string) => name !== "as" && !has(code, name);
+  const isFree = (name: string) => !problemWith(name) && !has(code, name);
   const more = Array.from({ length: 50 }, (_, i) => `${own}${i + 2}`);
   return [own, longer, ...more].find(isFree) ?? own;
 }

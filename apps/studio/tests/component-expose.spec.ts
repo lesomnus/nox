@@ -81,12 +81,21 @@ test("a text of a component becomes a property that each use can set", async ({
   ).toBeChecked();
   await expect(dialog(page).getByLabel("Name")).toHaveValue("text");
   await expect(dialog(page).getByLabel("Name")).toBeFocused();
-  await dialog(page).getByLabel("Name").fill("Hint");
-  await expect(dialog(page).getByRole("alert")).toContainText("small letter");
+  for (const [name, problem] of [
+    ["Hint", "Choose another name, such as hint."],
+    ["class", "class is a word of the language."],
+    ["key", "React keeps the name key for itself."],
+    ["children", "The name children is for what is inside"],
+  ]) {
+    await dialog(page).getByLabel("Name").fill(name);
+    await expect(dialog(page).getByRole("alert")).toContainText(problem);
+  }
   // What the component has already is refused, and nothing changes.
   await dialog(page).getByLabel("Name").fill("title");
   await submit(page);
-  await expect(dialog(page).getByRole("alert")).toContainText("title");
+  await expect(dialog(page).getByRole("alert")).toContainText(
+    "This component has title already. Choose another name, such as title2.",
+  );
   expect(studio.read()).toBe(source);
   await dialog(page).getByLabel("Name").fill("hint");
   await page.keyboard.press("Enter");

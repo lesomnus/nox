@@ -74,6 +74,17 @@ const isShort = (node: ts.Expression): boolean =>
     !ts.isBlock(node.body) &&
     !ts.isArrowFunction(node.body) &&
     isShort(node.body));
+/** A function that calculates something with one sign, which has to stay on a line. */
+const isSum = (node: ts.Expression) =>
+  ts.isArrowFunction(node) &&
+  ts.isBinaryExpression(node.body) &&
+  node.body.operatorToken.kind !== ts.SyntaxKind.CommaToken &&
+  !(
+    node.body.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+    node.body.operatorToken.kind <= ts.SyntaxKind.LastAssignment
+  ) &&
+  isShort(node.body.left) &&
+  isShort(node.body.right);
 /** Whether the value of a member goes below its name where it has no room. */
 const goesBelow = (node: ts.Expression) =>
   ts.isObjectLiteralExpression(node)
@@ -85,6 +96,27 @@ const goesBelow = (node: ts.Expression) =>
         !ts.isNumericLiteral(node) &&
         node.kind !== ts.SyntaxKind.TrueKeyword &&
         node.kind !== ts.SyntaxKind.FalseKeyword;
+/** A name that can be missing, and what is there instead, if braces have nothing else. */
+function fallbackOf(node: ts.Expression | undefined) {
+  if (
+    !node ||
+    !ts.isBinaryExpression(node) ||
+    node.operatorToken.kind !== ts.SyntaxKind.QuestionQuestionToken ||
+    !isPath(node.left) ||
+    !isShort(node.right)
+  )
+    return;
+  const { text } = node.getSourceFile();
+  const { left, right, parent } = node;
+  const between = [
+    text.slice(parent.getStart() + 1, left.getStart()),
+    text.slice(left.end, right.getStart()).replace("??", ""),
+    text.slice(right.end, parent.end - 1),
+  ];
+  return between.every(isBlank)
+    ? ([left.getText(), right.getText()] as const)
+    : undefined;
+}
 const exprOf = (node: ts.JsxChild) =>
   ts.isJsxExpression(node) ? node.expression : undefined;
 
@@ -438,7 +470,7 @@ export function tidier(
         i === 2 && !args.length ? text.trim() !== ")" : !/^[\s,]*$/.test(text),
       ) ||
       !isPath(callee) ||
-      !args.every(isShort)
+      !args.every((arg) => isShort(arg) || isSum(arg))
     )
       return;
     const call = `${called}(${parts.join(", ")})`;
@@ -512,6 +544,22 @@ export function tidier(
         broken: (indent) => `${name}${value.broken(indent)}}`,
       };
     }
+    const fallback = fallbackOf(expr);
+    if (fallback && !hasBreak(fallback[0])) {
+      const name = source.slice(attr.getStart(ast), init!.getStart(ast) + 1);
+      const flat = fallback.join(" ?? ");
+      return {
+        flat: `${name}${flat}}`,
+        broken(indent) {
+          const inner = indent + style.step(indent);
+          const text =
+            columns(inner + flat) <= width
+              ? flat
+              : fallback.join(` ??${newline}${inner}`);
+          return `${name}${newline}${inner}${text}${newline}${indent}}`;
+        },
+      };
+    }
     // Even a number goes below its braces where it has no room.
     if (
       expr &&
@@ -530,6 +578,16 @@ export function tidier(
         };
     }
     return whole(attr);
+  }
+
+  /** Braces between tags that start at the column `used`. */
+  function braced(node: ts.JsxChild, indent: string, used: number, after = 0) {
+    const [name, value] = fallbackOf(exprOf(node)) ?? [];
+    if (name === undefined || hasBreak(name)) return moved(range(node), indent);
+    const flat = `{${name} ?? ${value}}`;
+    return used + columns(flat) + after <= width
+      ? flat
+      : `{${name} ??${newline}${indent}${style.step(indent)}${value}}`;
   }
 
   /** The opening tag, or nothing if it has comments. `after` are the columns that follow. */
@@ -640,7 +698,7 @@ export function tidier(
       const print = (own: boolean) =>
         piece === undefined || typeof piece === "string"
           ? (piece ?? "")
-          : (laid(own) ?? moved(range(piece), indent));
+          : (laid(own) ?? braced(piece, indent, start, behind));
       let text = print(next !== undefined);
       if (after && !hasBreak(text) && start + columns(text) + behind > width)
         text = print(true);
@@ -768,7 +826,7 @@ export function tidier(
       for (const { node: child, apart } of content.items) {
         const text = isElement(child)
           ? element(child, inner, columns(inner), 0, visits)
-          : moved(range(child), inner);
+          : braced(child, inner, columns(inner));
         // What cannot be laid out stays as it is.
         const kept = text ?? moved(range(child), inner);
         lines.push((apart ? newline : "") + inner + kept);

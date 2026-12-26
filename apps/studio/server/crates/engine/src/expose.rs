@@ -13,27 +13,30 @@ use crate::edit::{BLANKS, Change, after_on_line, apply, before_on_line, indent_o
 use crate::error::EditError;
 use crate::parse::{Names, Range, is_wrapper};
 use crate::print::is_blank;
+use crate::prop_name::{problem_with, suggestion};
 use crate::style::Style;
+use crate::types::{Layout, Member, Taken, Type, behind, name_in, parameters, read};
+use crate::values::called;
 
 fn cannot(why: &str) -> EditError {
     EditError::NeedsScope(format!("{why} Add the property in the source."))
 }
 
-const RESERVED: &str = "arguments as async await break case catch class const continue debugger \
-    default delete do else enum eval export extends false finally for function if implements \
-    import in instanceof interface key let new null package private protected public ref return \
-    static super switch this throw true try typeof undefined var void while with yield";
-
 /// Refuses a name that no new property can have.
 pub fn check_prop(name: &str) -> Result<(), EditError> {
-    let is_fine = name.starts_with(|c: char| c.is_ascii_lowercase())
-        && name.chars().all(|c| c.is_ascii_alphanumeric())
-        && !RESERVED.split(' ').any(|word| word == name);
-    if is_fine {
-        Ok(())
-    } else {
-        Err(EditError::InvalidName)
+    problem_with(name).map_or(Ok(()), |problem| Err(EditError::InvalidName(problem)))
+}
+
+/// Says why a name is taken, with one like it that is not.
+fn taken(why: &str, name: &str, is_taken: impl Fn(&str) -> bool) -> EditError {
+    // What is inside has no other name.
+    if name == "children" {
+        return EditError::NameTaken(why.into());
     }
+    let next = (2..)
+        .map(|n| format!("{name}{n}"))
+        .find(|name| !is_taken(name));
+    EditError::NameTaken(format!("{why}{}", suggestion(next.as_deref())))
 }
 
 /// Whether a property only exists together with others, so that it has no type of its own.
@@ -52,11 +55,54 @@ pub const MARK: &str = "\0";
 
 pub struct Prop<'p> {
     pub name: &'p str,
-    pub kind: String,
-    /// Its default for a line with this indentation.
-    pub value: &'p dyn Fn(&str) -> String,
+    pub kind: Type,
+    /// Its default for a line with this indentation. Without one, the code that uses it has that.
+    pub value: Option<&'p dyn Fn(&str) -> String>,
     /// Whether the default needs several lines.
     pub tall: bool,
+}
+
+impl Prop<'_> {
+    fn item(&self, indent: &str) -> String {
+        match self.value {
+            Some(value) => format!("{} = {}", self.name, value(indent)),
+            None => self.name.into(),
+        }
+    }
+
+    fn member(&self) -> String {
+        format!("{}?: {}", self.name, self.kind.flat())
+    }
+
+    /// The same on a line of its own.
+    fn member_at(&self, source: &str, style: &Style, end: &str, indent: &str) -> String {
+        let layout = Layout {
+            base: indent,
+            unit: style.deeper(indent, source),
+            newline: newline(source),
+            end,
+        };
+        behind(&format!("{}?: ", self.name), &self.kind, layout, style)
+    }
+}
+
+/// What has to change around the body of a component for it to have one more prop.
+#[derive(Default)]
+pub struct Added {
+    pub changes: Vec<Change>,
+    /// The code for its value, if that is no name of its own and has no default yet.
+    pub value: Option<String>,
+    /// Code that is a level deeper now.
+    pub deeper: Option<Range>,
+}
+
+impl From<Vec<Change>> for Added {
+    fn from(changes: Vec<Change>) -> Self {
+        Self {
+            changes,
+            ..Self::default()
+        }
+    }
 }
 
 /// Every node with the place of the one around it.
@@ -102,6 +148,12 @@ struct Component<'a> {
     name: Option<&'a str>,
     /// A declaration, and not a value.
     declared: bool,
+    /// `memo(…)` or `forwardRef(…)`.
+    call: Option<&'a CallExpression<'a>>,
+    /// It gets a ref as well.
+    forwards: bool,
+    /// The type of its properties, if that is not next to them.
+    given: Option<&'a TSType<'a>>,
 }
 
 impl<'a> Component<'a> {
@@ -109,6 +161,14 @@ impl<'a> Component<'a> {
         match self.kind {
             AstKind::Function(it) => Some(&it.params),
             AstKind::ArrowFunctionExpression(it) => Some(&it.params),
+            _ => None,
+        }
+    }
+
+    /// The name of its first parameter, if that has all of the properties.
+    fn whole(&self) -> Option<&'a str> {
+        match &self.params()?.items.first()?.pattern {
+            BindingPattern::BindingIdentifier(it) => Some(it.name.as_str()),
             _ => None,
         }
     }
@@ -163,15 +223,12 @@ fn is_capital(name: &str) -> bool {
     name.starts_with(|c: char| c.is_ascii_uppercase())
 }
 
-fn members_name<'t>(key: &'t PropertyKey) -> Option<&'t str> {
-    match key {
-        PropertyKey::StaticIdentifier(it) => Some(it.name.as_str()),
-        PropertyKey::StaticStringLiteral(it) => it.value.as_str(),
-        _ => None,
-    }
+/// The first line of a type up to what it takes.
+fn title(text: &str) -> &str {
+    text.split(['\r', '\n', '<']).next().unwrap_or_default()
 }
 
-/// The type of the props.
+/// Where a member goes: between the braces of a type, or into new ones behind it.
 struct Members<'t> {
     range: Range,
     nodes: &'t [TSSignature<'t>],
@@ -181,8 +238,16 @@ struct Members<'t> {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Form {
     Inline,
+    Joined,
     Alias,
     Interface,
+}
+
+/// A type that the file declares.
+#[derive(Clone, Copy)]
+enum Declared<'a> {
+    Alias(&'a TSTypeAliasDeclaration<'a>),
+    Interface(&'a TSInterfaceDeclaration<'a>),
 }
 
 /// The parts of a list between braces, and how they are apart.
@@ -310,21 +375,26 @@ impl List<'_> {
         }]
     }
 
+    /// Adds an item, with lines of its own for what is in the list or without. `text` gets the
+    /// indentation of the line of the item.
     fn add(
         &self,
         source: &str,
         style: &Style,
-        (text, at): (&str, usize),
+        text: &dyn Fn(&str) -> String,
+        at: usize,
         lines: bool,
     ) -> Vec<Change> {
-        if self.is_broken(source) && !self.items.is_empty() {
-            return self.add_line(source, text, at);
+        if let (true, Some(first)) = (self.is_broken(source), self.items.first()) {
+            return self.add_line(source, &text(indent_of(source, first.start)), at);
         }
         if !lines {
-            return self.add_item(text, at, style.pad);
+            return self.add_item(&text(""), at, style.pad);
         }
         let indent = indent_of(source, self.range.start);
-        self.spread(source, text, at, indent, style.deeper(indent, source))
+        let unit = style.deeper(indent, source);
+        let text = text(&format!("{indent}{unit}"));
+        self.spread(source, &text, at, indent, unit)
     }
 }
 
@@ -383,6 +453,9 @@ impl<'a> Tree<'a> {
                             kind: *kind,
                             name,
                             declared: true,
+                            call: None,
+                            forwards: false,
+                            given: None,
                         });
                     }
                     continue;
@@ -394,37 +467,59 @@ impl<'a> Tree<'a> {
                 AstKind::Function(it) => it.id.as_ref().map(|id| id.name.as_str()),
                 _ => None,
             };
-            let found = |name: Option<&'a str>| Component {
+            let mut found = Component {
                 kind: *kind,
-                name: own.or(name),
+                name: own.or_else(|| self.variable(index)),
                 declared: false,
+                call: None,
+                forwards: false,
+                given: None,
             };
-            match self.around(index).1 {
-                AstKind::ExportDefaultDeclaration(_) => return Ok(found(None)),
-                AstKind::VariableDeclarator(it) => {
-                    let BindingPattern::BindingIdentifier(id) = &it.id else {
-                        continue;
-                    };
-                    if !is_capital(&id.name) {
-                        continue;
-                    }
-                    if it.type_annotation.is_some() {
-                        return Err(cannot("The type of this component is next to its name."));
-                    }
-                    return Ok(found(Some(id.name.as_str())));
+            let (mut place, mut outer) = self.around(index);
+            while let AstKind::CallExpression(call) = outer {
+                let name = called(&call.callee).filter(|_| is_wrapper(&call.callee));
+                let Some(name) = name else {
+                    break;
+                };
+                found.wrap(name, call)?;
+                (place, outer) = self.around(place);
+            }
+            match outer {
+                AstKind::ExportDefaultDeclaration(_) | AstKind::TSExportAssignment(_) => {
+                    return Ok(found);
                 }
-                AstKind::CallExpression(it) if is_wrapper(&it.callee) => {
-                    let name = match &it.callee {
-                        Expression::Identifier(it) => it.name.as_str(),
-                        Expression::StaticMemberExpression(it) => it.property.name.as_str(),
-                        _ => continue,
-                    };
-                    return Err(cannot(&format!("This component is made with {name}.")));
+                AstKind::VariableDeclarator(it) if matches!(&it.id, BindingPattern::BindingIdentifier(id) if is_capital(&id.name)) =>
+                {
+                    if let Some(kind) = &it.type_annotation {
+                        let given =
+                            props_of(&kind.type_annotation).filter(|_| found.call.is_none());
+                        let given = given.ok_or_else(|| {
+                            cannot("The type of this component is next to its name.")
+                        })?;
+                        found.given = Some(given);
+                    }
+                    return Ok(found);
                 }
+                _ if found.call.is_some() && own.is_some_and(is_capital) => return Ok(found),
                 _ => {}
             }
         }
         Err(cannot("Studio does not find the component of this layer."))
+    }
+
+    /// The variable that has a function, whatever is around that.
+    fn variable(&self, index: usize) -> Option<&'a str> {
+        let (mut place, mut outer) = self.around(index);
+        while matches!(outer, AstKind::CallExpression(_)) {
+            (place, outer) = self.around(place);
+        }
+        match outer {
+            AstKind::VariableDeclarator(it) => match &it.id {
+                BindingPattern::BindingIdentifier(id) => Some(id.name.as_str()),
+                _ => None,
+            },
+            _ => None,
+        }
     }
 
     /// The names of a kind, each with what is around it.
@@ -447,6 +542,63 @@ impl<'a> Tree<'a> {
     }
 }
 
+impl<'a> Component<'a> {
+    /// Takes note of a call around it.
+    fn wrap(&mut self, name: &str, call: &'a CallExpression<'a>) -> Result<(), EditError> {
+        if !matches!(name, "memo" | "forwardRef") {
+            return Err(cannot(&format!("This component is made with {name}.")));
+        }
+        if call.arguments.len() > 1 {
+            return Err(cannot(&format!(
+                "The second argument of {name} decides which properties matter."
+            )));
+        }
+        let is_memo = name == "memo";
+        self.forwards |= !is_memo;
+        let given = call.type_arguments.iter().flat_map(|t| &t.params);
+        let given: Vec<&'a TSType<'a>> = given.collect();
+        if !given.is_empty() {
+            let own = given.get(usize::from(!is_memo)).copied();
+            if self.given.is_some() || own.is_none() || (is_memo && given.len() > 1) {
+                return Err(cannot(&format!(
+                    "Studio does not know what the types of {name} say."
+                )));
+            }
+            self.given = own;
+        }
+        self.call = self.call.or(Some(call));
+        Ok(())
+    }
+
+    /// Where the parentheses around the parameters start and end.
+    fn parentheses(&self, source: &str) -> Option<Range> {
+        let params = self.params()?;
+        let from = self.head();
+        let to = (params.items.first()).map_or(self.body().0, |it| it.span.start as usize);
+        let start = from + source.get(from..to)?.find('(')?;
+        let last = params.items.last().map_or(start, |it| {
+            let kind = it.type_annotation.as_ref().map(|t| t.span.end);
+            kind.unwrap_or_default().max(it.span.end) as usize
+        });
+        let end = last + source.get(last..)?.find(')')? + 1;
+        (!self.is_generic()).then_some(Range { start, end })
+    }
+}
+
+/// What a type such as `FC<Props>` says about the properties.
+fn props_of<'a>(kind: &'a TSType<'a>) -> Option<&'a TSType<'a>> {
+    let TSType::TSTypeReference(it) = kind else {
+        return None;
+    };
+    let name = match &it.type_name {
+        TSTypeName::IdentifierReference(id) => id.name.as_str(),
+        TSTypeName::QualifiedName(name) => name.right.name.as_str(),
+        TSTypeName::ThisExpression(_) => return None,
+    };
+    let of = it.type_arguments.as_ref()?;
+    (of.params.first()).filter(|_| matches!(name, "FC" | "FunctionComponent"))
+}
+
 /// Whether a name says nothing about how a component is called.
 fn says_nothing(kind: AstKind, parent: AstKind) -> bool {
     match parent {
@@ -463,6 +615,10 @@ fn says_nothing(kind: AstKind, parent: AstKind) -> bool {
         }
         AstKind::ImportSpecifier(it) => {
             matches!(kind, AstKind::BindingIdentifier(_)) || it.imported.span() == it.local.span
+        }
+        AstKind::CallExpression(it) => {
+            called(&it.callee) == Some("memo")
+                && (it.arguments.first()).is_some_and(|first| first.span() == kind.span())
         }
         AstKind::TSQualifiedName(_) => false,
         _ => matches!(
@@ -512,101 +668,228 @@ impl<'a> Target<'a, '_> {
         Ok(format!("{}.{name}", whole.unwrap_or("React")))
     }
 
-    /// The members of the type of the props, between their braces.
-    fn members(&self, kind: &'a TSType<'a>) -> Result<Members<'a>, EditError> {
-        let unknown = || cannot("Studio cannot add to the type of the props.");
+    /// What the file calls by a name, if it is a type that is written here.
+    fn declared(
+        &self,
+        name: Option<&str>,
+        text: &str,
+        takes: bool,
+    ) -> Result<Declared<'a>, EditError> {
+        let text = title(text);
+        let mut own = self.tree.nodes.iter().filter_map(|(kind, parent)| {
+            let (id, found) = match kind {
+                AstKind::TSInterfaceDeclaration(it) => (&it.id, Declared::Interface(it)),
+                AstKind::TSTypeAliasDeclaration(it) => (&it.id, Declared::Alias(it)),
+                _ => return None,
+            };
+            (Some(id.name.as_str()) == name && self.tree.is_top(*parent)).then_some(found)
+        });
+        let Some(only) = own.next() else {
+            let first = text.split('.').next().unwrap_or_default();
+            let is_imported = self.tree.nodes.iter().any(|(kind, _)| {
+                matches!(kind, AstKind::ImportDeclaration(it)
+                    if self.tree.all(first).any(|(.., span)| it.span.contains_inclusive(span)))
+            });
+            return Err(cannot(&if is_imported && !takes {
+                format!("{text} comes from another file, so Studio cannot see what it has.")
+            } else {
+                format!("Studio cannot tell what {text} has.")
+            }));
+        };
+        if own.next().is_some() {
+            return Err(cannot(&format!("The file declares {text} more than once.")));
+        }
+        let is_generic = match only {
+            Declared::Alias(it) => it.type_parameters.is_some(),
+            Declared::Interface(it) => it.type_parameters.is_some(),
+        };
+        if is_generic || takes {
+            return Err(cannot(&format!("{text} takes types of its own.")));
+        }
+        Ok(only)
+    }
+
+    fn referred(&self, it: &TSTypeReference) -> Result<Declared<'a>, EditError> {
+        let name = match &it.type_name {
+            TSTypeName::IdentifierReference(id) => Some(id.name.as_str()),
+            _ => None,
+        };
+        let text = Range::from(it.type_name.span()).of(self.source);
+        self.declared(name, text, it.type_arguments.is_some())
+    }
+
+    /// The names that a type of props has, all the way down.
+    fn names_in(
+        &self,
+        kind: &'a TSType<'a>,
+        depth: usize,
+        names: &mut Vec<String>,
+    ) -> Result<(), EditError> {
+        if depth > 8 {
+            return Err(unknown_names());
+        }
+        match kind {
+            TSType::TSParenthesizedType(it) => self.names_in(&it.type_annotation, depth, names),
+            TSType::TSTypeLiteral(it) => own_names(&it.members, names),
+            TSType::TSIntersectionType(it) => {
+                (it.types.iter()).try_for_each(|t| self.names_in(t, depth + 1, names))
+            }
+            TSType::TSTypeReference(it) => self.names_of(self.referred(it)?, depth, names),
+            _ => {
+                let text = title(Range::from(kind.span()).of(self.source));
+                Err(cannot(&format!("Studio cannot tell what {text} has.")))
+            }
+        }
+    }
+
+    fn names_of(
+        &self,
+        found: Declared<'a>,
+        depth: usize,
+        names: &mut Vec<String>,
+    ) -> Result<(), EditError> {
+        if depth > 8 {
+            return Err(unknown_names());
+        }
+        let it = match found {
+            Declared::Alias(it) => return self.names_in(&it.type_annotation, depth + 1, names),
+            Declared::Interface(it) => it,
+        };
+        own_names(&it.body.body, names)?;
+        for other in &it.extends {
+            let name = match &other.type_name {
+                TSTypeName::IdentifierReference(id) => Some(id.name.as_str()),
+                _ => None,
+            };
+            let text = Range::from(other.type_name.span()).of(self.source);
+            let found = self.declared(name, text, other.type_arguments.is_some())?;
+            self.names_of(found, depth + 1, names)?;
+        }
+        Ok(())
+    }
+
+    /// Where a type of props has room for another member, or nothing if that goes behind it.
+    fn members(&self, kind: &'a TSType<'a>) -> Result<Option<Members<'a>>, EditError> {
         let literal = |it: &'a TSTypeLiteral<'a>, kind| Members {
             range: it.span.into(),
             nodes: &it.members,
             kind,
         };
-        let reference = match kind {
-            TSType::TSTypeLiteral(it) => return Ok(literal(it, Form::Inline)),
-            TSType::TSTypeReference(it) if it.type_arguments.is_none() => it,
-            _ => return Err(unknown()),
+        let part = |kind: &'a TSType<'a>| match kind {
+            TSType::TSIntersectionType(it) => it.types.iter().find_map(|t| match t {
+                TSType::TSTypeLiteral(it) => Some(&**it),
+                _ => None,
+            }),
+            _ => None,
         };
-        let TSTypeName::IdentifierReference(name) = &reference.type_name else {
-            return Err(unknown());
-        };
-        let name = name.name.as_str();
-        let mut own = self.tree.nodes.iter().filter(|(kind, parent)| {
-            let id = match kind {
-                AstKind::TSInterfaceDeclaration(it) => &it.id,
-                AstKind::TSTypeAliasDeclaration(it) => &it.id,
-                _ => return false,
-            };
-            id.name == name && self.tree.is_top(*parent)
-        });
-        let (Some((only, _)), None) = (own.next(), own.next()) else {
-            return Err(unknown());
-        };
-        let generic = match only {
-            AstKind::TSInterfaceDeclaration(it) => &it.type_parameters,
-            AstKind::TSTypeAliasDeclaration(it) => &it.type_parameters,
-            _ => return Err(unknown()),
-        };
-        if generic.is_some() {
-            return Err(unknown());
+        if let TSType::TSTypeLiteral(it) = kind {
+            return Ok(Some(literal(it, Form::Inline)));
         }
+        if let Some(it) = part(kind) {
+            return Ok(Some(literal(it, Form::Joined)));
+        }
+        let TSType::TSTypeReference(it) = kind else {
+            return Ok(None);
+        };
+        let own = self.referred(it)?;
+        let name = match own {
+            Declared::Alias(it) => it.id.name.as_str(),
+            Declared::Interface(it) => it.id.name.as_str(),
+        };
         let uses = self.tree.all(name);
         let uses = uses.filter(|(_, parent, _)| !matches!(parent, AstKind::ExportSpecifier(_)));
+        // The others that use it stay as they are.
         if uses.count() > 2 {
-            return Err(cannot(&format!("Something else uses {name} as well.")));
+            return Ok(None);
         }
-        match only {
-            AstKind::TSTypeAliasDeclaration(it) => match &it.type_annotation {
-                TSType::TSTypeLiteral(it) => Ok(literal(it, Form::Alias)),
-                _ => Err(unknown()),
+        Ok(match own {
+            Declared::Alias(it) => match &it.type_annotation {
+                TSType::TSTypeLiteral(it) => Some(literal(it, Form::Alias)),
+                kind => part(kind).map(|it| literal(it, Form::Alias)),
             },
-            AstKind::TSInterfaceDeclaration(it) if it.extends.is_empty() => Ok(Members {
+            Declared::Interface(it) => Some(Members {
                 range: it.body.span.into(),
                 nodes: &it.body.body,
                 kind: Form::Interface,
             }),
-            _ => Err(unknown()),
-        }
+        })
     }
 
-    /// Whether the code fits in its line with what is on the line of the body, up to where that can
-    /// break. `to` is where the code goes on.
-    fn fits(&self, style: &Style, at: usize, head: &str, to: usize) -> bool {
+    /// What is on the line of the body behind a place, up to where it can break.
+    fn tail_from(&self, at: usize) -> String {
         let (body, is_block) = self.component.body();
         let open = if is_block { "{" } else { "(" };
         let tail = Range {
-            start: to,
+            start: at,
             end: body,
         };
         let tail = format!("{}{open}", tail.of(self.source));
         let tail = tail.split('\n').next().unwrap_or_default();
-        let tail = tail.strip_suffix('\r').unwrap_or(tail);
-        self.is_short(style, at, head, tail)
+        tail.strip_suffix('\r').unwrap_or(tail).into()
     }
 
-    fn is_short(&self, style: &Style, at: usize, head: &str, tail: &str) -> bool {
+    fn end_of(&self, at: usize) -> &str {
+        let rest = after_on_line(self.source, at);
+        rest.strip_suffix('\r').unwrap_or(rest)
+    }
+
+    fn fits(&self, style: &Style, at: usize, head: &str, tail: &str) -> bool {
         let before = before_on_line(self.source, at);
         let line = format!("{before}{}{tail}", head.replacen(MARK, "", 1));
         style.columns(&line) <= style.width
     }
 
+    /// Whether the properties have no names of their own in front of the body, or not only there.
+    pub fn is_apart(&self) -> bool {
+        let component = &self.component;
+        component.call.is_some() || component.given.is_some() || component.whole().is_some()
+    }
+
+    /// Whether the component uses its properties as a whole.
+    fn uses_whole(&self, whole: &str, param: Span) -> bool {
+        let own = self.component.kind.span();
+        self.tree.all(whole).any(|(kind, parent, span)| {
+            let is_use = matches!(
+                kind,
+                AstKind::BindingIdentifier(_) | AstKind::IdentifierReference(_)
+            );
+            let is_part = match parent {
+                AstKind::StaticMemberExpression(_) | AstKind::JSXMemberExpression(_) => true,
+                AstKind::VariableDeclarator(it) => {
+                    matches!(&it.id, BindingPattern::ObjectPattern(it) if it.rest.is_none())
+                }
+                _ => false,
+            };
+            own.contains_inclusive(span) && is_use && span.start != param.start && !is_part
+        })
+    }
+
     /// What has to change around the body of the component for it to have one more prop. `end` goes
     /// after the statements of the file.
-    pub fn add_prop(
-        &self,
-        prop: &Prop,
-        style: &Style,
-        end: &str,
-    ) -> Result<Vec<Change>, EditError> {
+    pub fn add_prop(&self, prop: &Prop, style: &Style, end: &str) -> Result<Added, EditError> {
         let unable = || cannot("Studio cannot add to the parameters of this component.");
         let (component, name) = (&self.component, prop.name);
         let params = component.params().ok_or_else(unable)?;
-        let count = params.items.len()
-            + usize::from(params.rest.is_some())
-            + usize::from(component.has_this());
-        if count > 1 {
+        let count = params.items.len() + usize::from(params.rest.is_some());
+        if component.has_this() || count > 1 + usize::from(component.forwards) {
             return Err(cannot("This component takes more than its properties."));
         }
-        if component.takes(name) {
-            return Err(EditError::NameTaken(name.into()));
+        let param = params.items.first();
+        let whole = component.whole();
+        let pattern = match param.map(|it| &it.pattern) {
+            Some(BindingPattern::ObjectPattern(it)) => Some(&**it),
+            Some(_) if whole.is_none() => return Err(unable()),
+            None if params.rest.is_some() => return Err(unable()),
+            _ => None,
+        };
+        if whole.is_none() && component.takes(name) {
+            let mut own = pattern.iter().flat_map(|it| &it.properties);
+            let why = if own.any(|it| name_in(&it.key).as_deref() == Some(name)) {
+                format!("This component has {name} already.")
+            } else {
+                format!("{name} already means something else in this component.")
+            };
+            return Err(taken(&why, name, |name| component.takes(name)));
         }
         let is_signature = |kind: &AstKind| {
             matches!(kind, AstKind::Function(it)
@@ -622,41 +905,73 @@ impl<'a> Target<'a, '_> {
         {
             return Err(cannot("This component has several signatures."));
         }
-        if count == 0 {
-            return self.first_prop(prop, style, end);
+        let near = param.and_then(|it| it.type_annotation.as_ref());
+        let near = near.map(|it| &it.type_annotation);
+        if param.is_none() && component.call.is_none() && component.given.is_none() {
+            return self.first_prop(prop, style, end).map(Added::from);
         }
-        let apart = || cannot("This component does not take its properties apart.");
-        let Some(param) = params.items.first() else {
-            let is_apart = (params.rest.as_ref())
-                .is_some_and(|it| matches!(it.rest.argument, BindingPattern::ObjectPattern(_)));
-            return Err(if is_apart { unable() } else { apart() });
+        if param.is_some_and(|it| it.initializer.is_some()) {
+            return Err(cannot(
+                "The properties of this component have a default as a whole.",
+            ));
+        }
+        if near.is_some() && component.given.is_some() {
+            return Err(cannot("The type of the properties is there twice."));
+        }
+        let kind = near.or(component.given);
+        if param.is_some() && kind.is_none() {
+            return Err(cannot("The properties of this component have no type."));
+        }
+        let mut names = Vec::new();
+        if let Some(kind) = kind {
+            self.names_in(kind, 0, &mut names)?;
+        }
+        let has = |name: &str| names.iter().any(|own| own == name);
+        if has(name) {
+            let why = format!("This component has {name} already.");
+            return Err(taken(&why, name, has));
+        }
+        let members = match kind {
+            Some(kind) => self.members(kind)?,
+            None => None,
         };
-        let BindingPattern::ObjectPattern(pattern) = &param.pattern else {
-            return Err(apart());
+        if let (Some(whole), Some(param)) = (whole, param)
+            && self.uses_whole(whole, param.span)
+        {
+            return Err(cannot(&format!(
+                "Code uses {whole} as a whole, which would have the new property as well."
+            )));
+        }
+        let next = Next {
+            target: self,
+            prop,
+            style,
+            end,
+            pattern,
+            near: near.is_some(),
+            kind,
+            types: members.as_ref().map(|it| self.list_of(it, end)),
+            form: members.map(|it| it.kind),
         };
-        let kind = param.type_annotation.as_ref().ok_or_else(unable)?;
-        if param.initializer.is_some() {
-            return Err(unable());
+        next.add(whole)
+    }
+
+    fn list_of<'e>(&self, members: &Members, end: &'e str) -> List<'e> {
+        let item = |it: &TSSignature| {
+            let range = Range::from(it.span());
+            let has_sign = range.of(self.source).ends_with([',', ';']);
+            Range {
+                start: range.start,
+                end: range.end - usize::from(has_sign),
+            }
+        };
+        List {
+            range: members.range,
+            items: members.nodes.iter().map(item).collect(),
+            sign: ";",
+            apart: end,
+            last: end,
         }
-        let members = self.members(&kind.type_annotation)?;
-        let names: Option<Vec<&str>> = (members.nodes.iter())
-            .map(|member| match member {
-                TSSignature::TSPropertySignature(it) => members_name(&it.key),
-                TSSignature::TSMethodSignature(it) => members_name(&it.key),
-                _ => None,
-            })
-            .collect();
-        let is_renamed = pattern.properties.iter().any(|it| {
-            !it.shorthand
-                && matches!(&it.key, PropertyKey::StaticIdentifier(key) if key.name == name)
-        });
-        let names = names
-            .filter(|_| !is_renamed)
-            .ok_or_else(|| cannot("Studio cannot add to the type of the props."))?;
-        if names.contains(&name) {
-            return Err(EditError::NameTaken(name.into()));
-        }
-        Ok(self.next_prop(prop, style, end, pattern, &members))
     }
 
     /// The first parameter of a component.
@@ -685,100 +1000,335 @@ impl<'a> Target<'a, '_> {
             .filter(|_| !component.is_generic())
             .ok_or_else(|| cannot("Studio cannot add to the parameters of this component."))?;
         let (pad, comma) = (style.pad, style.comma);
-        let (name, member) = (prop.name, format!("{}?: {}", prop.name, prop.kind));
         let indent = indent_of(self.source, range.start);
-        let value = (prop.value)(indent);
-        let short = format!("{{{pad}{name} = {value}{pad}}}: {{{pad}{member}{pad}}}");
-        if !prop.tall && self.fits(style, range.start, &short, range.end) {
+        let (item, member) = (prop.item(indent), prop.member());
+        let short = format!("{{{pad}{item}{pad}}}: {{{pad}{member}{pad}}}");
+        if !prop.tall && self.fits(style, range.start, &short, &self.tail_from(range.end)) {
             return Ok(vec![Change { range, text: short }]);
         }
         let newline = newline(self.source);
         let inside = format!("{indent}{}", style.deeper(indent, self.source));
-        let value = (prop.value)(&inside);
+        let item = prop.item(&inside);
+        let member = prop.member_at(self.source, style, end, &inside);
         let text = format!(
-            "{{{newline}{inside}{name} = {value}{comma}{newline}{indent}}}: \
+            "{{{newline}{inside}{item}{comma}{newline}{indent}}}: \
              {{{newline}{inside}{member}{end}{newline}{indent}}}"
         );
         Ok(vec![Change { range, text }])
     }
+}
 
-    /// One more prop next to others.
-    fn next_prop(
-        &self,
-        prop: &Prop,
-        style: &Style,
-        end: &str,
-        pattern: &ObjectPattern,
-        members: &Members,
-    ) -> Vec<Change> {
-        let source = self.source;
-        let member = format!("{}?: {}", prop.name, prop.kind);
-        let item = |indent: &str| format!("{} = {}", prop.name, (prop.value)(indent));
-        let rest = pattern.rest.as_ref().map(|it| Range::from(it.span));
-        let place = pattern.properties.len();
-        let taken = List {
-            range: pattern.span.into(),
-            items: (pattern.properties.iter())
-                .map(|it| it.span.into())
-                .chain(rest)
-                .collect(),
-            sign: ",",
-            apart: ",",
-            // Nothing can follow the rest.
-            last: if rest.is_none() { style.comma } else { "" },
+fn unknown_names() -> EditError {
+    cannot("Studio cannot tell the names of all properties.")
+}
+
+fn own_names(members: &[TSSignature], names: &mut Vec<String>) -> Result<(), EditError> {
+    for member in members {
+        let name = match member {
+            TSSignature::TSPropertySignature(it) => name_in(&it.key),
+            TSSignature::TSMethodSignature(it) => name_in(&it.key),
+            _ => None,
         };
-        let types = List {
-            range: members.range,
-            items: (members.nodes.iter())
-                .map(|it| {
-                    let range = Range::from(it.span());
-                    let has_sign = range.of(source).ends_with([',', ';']);
-                    Range {
-                        start: range.start,
-                        end: range.end - usize::from(has_sign),
-                    }
-                })
-                .collect(),
-            sign: ";",
-            apart: end,
-            last: end,
-        };
-        let last = types.items.len();
-        let start = taken.range.start;
-        let indent = indent_of(source, start);
-        let inner = format!("{indent}{}", style.deeper(indent, source));
-        let inline = members.kind == Form::Inline;
-        let typed = types.flat(source, &types.add_item(&member, last, style.pad));
-        let mut short = taken.flat(source, &taken.add_item(&item(indent), place, style.pad));
-        if inline {
-            let between = Range {
-                start: taken.range.end,
-                end: members.range.start,
-            };
-            short = short + between.of(source) + &typed;
+        names.push(name.ok_or_else(unknown_names)?);
+    }
+    Ok(())
+}
+
+/// A type of props with one more member.
+fn with(known: Type, next: Member) -> Type {
+    match known {
+        Type::Object(mut members) => {
+            members.push(next);
+            Type::Object(members)
         }
-        let to = if inline { &types } else { &taken }.range.end;
-        let one_line = !prop.tall && self.fits(style, start, &short, to);
-        let is_tall = taken.is_broken(source) || (inline && types.is_broken(source));
-        let is_plain = taken.is_plain(source) && (!inline || types.is_plain(source));
-        let wide = is_tall || (!one_line && is_plain);
-        let deep = match taken.items.first() {
-            Some(first) if taken.is_broken(source) => indent_of(source, first.start),
-            _ => &inner,
-        };
-        let text = item(if wide { deep } else { indent });
-        let mut changes = taken.add(source, style, (&text, place), wide);
-        let lines = match members.kind {
-            Form::Interface => types.items.is_empty(),
-            Form::Inline => wide,
-            Form::Alias => {
-                let after = after_on_line(source, types.range.end);
-                let after = after.strip_suffix('\r').unwrap_or(after);
-                types.is_plain(source) && !self.is_short(style, types.range.start, &typed, after)
+        Type::Text { parts, .. } if !parts.is_empty() => {
+            let mut parts = parts;
+            match parts.iter().position(|t| matches!(t, Type::Object(_))) {
+                Some(at) => {
+                    let own = std::mem::replace(&mut parts[at], Type::Union(Vec::new()));
+                    parts[at] = with(own, next);
+                }
+                None => parts.push(Type::Object(vec![next])),
+            }
+            Type::Both(parts)
+        }
+        known => Type::Both(vec![known, Type::Object(vec![next])]),
+    }
+}
+
+/// One more prop next to others.
+struct Next<'n, 'a, 's> {
+    target: &'n Target<'a, 's>,
+    prop: &'n Prop<'n>,
+    style: &'n Style,
+    end: &'n str,
+    pattern: Option<&'n ObjectPattern<'n>>,
+    /// Whether the type is next to the properties.
+    near: bool,
+    kind: Option<&'a TSType<'a>>,
+    /// The members of the type, if one more goes there.
+    types: Option<List<'n>>,
+    form: Option<Form>,
+}
+
+impl Next<'_, '_, '_> {
+    fn member_at(&self, indent: &str) -> String {
+        (self.prop).member_at(self.target.source, self.style, self.end, indent)
+    }
+
+    /// The type with the member on one line.
+    fn typed_flat(&self, types: &List) -> String {
+        let added = types.add_item(&self.prop.member(), types.items.len(), self.style.pad);
+        types.flat(self.target.source, &added)
+    }
+
+    /// Adds the member between the braces of a type.
+    fn extended(&self, types: &List, wide: bool, lines: bool) -> Vec<Change> {
+        let text = |indent: &str| {
+            if wide {
+                self.member_at(indent)
+            } else {
+                self.prop.member()
             }
         };
-        changes.extend(types.add(source, style, (&member, last), lines));
-        changes
+        let source = self.target.source;
+        types.add(source, self.style, &text, types.items.len(), lines)
+    }
+
+    /// The change of a type that does not decide about anything else.
+    fn typed(&self, tail: &str) -> Vec<Change> {
+        let Self { target, style, .. } = self;
+        let source = target.source;
+        let Some(types) = &self.types else {
+            let at = self.kind.map_or(0, |it| it.span().end as usize);
+            let pad = style.pad;
+            let short = format!(" & {{{pad}{}{pad}}}", self.prop.member());
+            if target.fits(style, at, &short, tail) {
+                return vec![Change::insert(at, short)];
+            }
+            let indent = indent_of(source, at);
+            let newline = newline(source);
+            let inside = format!("{indent}{}", style.deeper(indent, source));
+            let member = self.member_at(&inside);
+            let text = format!(
+                " & {{{newline}{inside}{member}{}{newline}{indent}}}",
+                self.end
+            );
+            return vec![Change::insert(at, text)];
+        };
+        let lines = if self.form == Some(Form::Interface) {
+            types.items.is_empty()
+        } else {
+            types.is_plain(source)
+                && !target.fits(style, types.range.start, &self.typed_flat(types), tail)
+        };
+        self.extended(types, lines || types.is_broken(source), lines)
+    }
+
+    fn add(&self, whole: Option<&str>) -> Result<Added, EditError> {
+        let Self { target, style, .. } = self;
+        let source = target.source;
+        let is_apart = matches!(self.form, Some(Form::Alias | Form::Interface));
+        let taken = self.pattern.map(|pattern| {
+            let rest = pattern.rest.as_ref().map(|it| Range::from(it.span));
+            let items = pattern.properties.iter().map(|it| it.span.into());
+            List {
+                range: pattern.span.into(),
+                items: items.chain(rest).collect(),
+                sign: ",",
+                apart: ",",
+                // Nothing can follow the rest.
+                last: if rest.is_none() { style.comma } else { "" },
+            }
+        });
+        let is_old = |taken: &&List| {
+            taken.is_broken(source)
+                || (target.component.call.is_none()
+                    && (is_apart || self.form == Some(Form::Inline)))
+        };
+        let place = self.pattern.map_or(0, |it| it.properties.len());
+        let Some(taken) = taken.as_ref().filter(is_old) else {
+            let value = whole.map(|whole| format!("{whole}.{}", self.prop.name));
+            let changes = match &self.types {
+                Some(types) if is_apart => self.typed(target.end_of(types.range.end)),
+                _ => Vec::new(),
+            };
+            // Only the type changes, and that is somewhere else.
+            if whole.is_some() && is_apart {
+                return Ok(Added {
+                    changes,
+                    value,
+                    deeper: None,
+                });
+            }
+            let mut added = self.reprint(whole, is_apart)?;
+            added.changes.extend(changes);
+            added.value = value;
+            return Ok(added);
+        };
+
+        let start = taken.range.start;
+        let indent = indent_of(source, start);
+        let types = self.types.as_ref();
+        let inline = types.filter(|_| self.form == Some(Form::Inline) && self.near);
+        let item = self.prop.item(indent);
+        let mut short = taken.flat(source, &taken.add_item(&item, place, style.pad));
+        if let Some(types) = inline {
+            let between = Range {
+                start: taken.range.end,
+                end: types.range.start,
+            };
+            short = short + between.of(source) + &self.typed_flat(types);
+        }
+        let to = inline.unwrap_or(taken).range.end;
+        let one_line = !self.prop.tall && target.fits(style, start, &short, &target.tail_from(to));
+        let is_tall = taken.is_broken(source) || inline.is_some_and(|it| it.is_broken(source));
+        let is_plain = taken.is_plain(source) && inline.is_none_or(|it| it.is_plain(source));
+        let wide = is_tall || (!one_line && is_plain);
+        let text = |inner: &str| self.prop.item(if wide { inner } else { indent });
+        let mut changes = taken.add(source, style, &text, place, wide);
+        if let Some(types) = inline {
+            changes.extend(self.extended(types, wide, wide));
+            return Ok(changes.into());
+        }
+        let stop = match (types, self.kind) {
+            (Some(types), _) => types.range.end,
+            (None, Some(kind)) => kind.span().end as usize,
+            (None, None) => 0,
+        };
+        let tail = if self.near && !is_apart {
+            target.tail_from(stop)
+        } else {
+            target.end_of(stop).into()
+        };
+        changes.extend(self.typed(&tail));
+        Ok(changes.into())
+    }
+
+    /// The parameters as a whole, the way Prettier writes them.
+    fn reprint(&self, whole: Option<&str>, is_apart: bool) -> Result<Added, EditError> {
+        let unable = || cannot("Studio cannot add to the parameters of this component.");
+        let Self {
+            target,
+            prop,
+            style,
+            end,
+            ..
+        } = self;
+        let (source, component) = (target.source, &target.component);
+        let params = component.params().ok_or_else(unable)?;
+        let is_odd = |it: &FormalParameter| it.initializer.is_some() || it.optional;
+        let range = component.parentheses(source).ok_or_else(unable)?;
+        if params.rest.is_some() || params.items.iter().any(is_odd) {
+            return Err(unable());
+        }
+        let own = range.of(source);
+        if own.contains("//") || own.contains("/*") {
+            return Err(cannot(
+                "There are comments among the parameters of this component.",
+            ));
+        }
+        let indent = indent_of(source, range.start);
+        let unit = style.deeper(indent, source);
+        let newline = newline(source);
+        let next = Member {
+            name: Some(prop.name.into()),
+            key: prop.name.into(),
+            optional: true,
+            kind: Some(prop.kind.clone()),
+            from: None,
+        };
+        let known = self.kind.map(|kind| read(kind, source));
+        let kind = match known {
+            None => Some(Type::Object(vec![next])),
+            Some(_) if !self.near => None,
+            Some(known) if is_apart => Some(known),
+            Some(known) => Some(with(known, next)),
+        };
+        let text = |span: Span| Range::from(span).of(source).to_owned();
+        let taken = |indent: &str| {
+            let names = match (whole, self.pattern) {
+                (Some(whole), _) => Err(whole.to_owned()),
+                (None, pattern) => {
+                    let deeper = format!("{indent}{unit}");
+                    let item = prop.item(if prop.tall { &deeper } else { indent });
+                    let own = pattern.iter().flat_map(|it| &it.properties);
+                    let rest = pattern.iter().filter_map(|it| it.rest.as_ref());
+                    let names = own.map(|it| text(it.span)).chain([item]);
+                    Ok(names.chain(rest.map(|it| text(it.span))).collect())
+                }
+            };
+            let others = params.items.iter().skip(1).map(|it| Taken {
+                names: Err(text(it.pattern.span())),
+                kind: (it.type_annotation.as_ref()).map(|t| read(&t.type_annotation, source)),
+            });
+            let own = Taken {
+                names,
+                kind: kind.clone(),
+            };
+            std::iter::once(own).chain(others).collect::<Vec<_>>()
+        };
+        let tail = target.tail_from(range.end);
+        let before = before_on_line(source, range.start);
+        let print = |before: &str, indent: &str| {
+            let layout = Layout {
+                base: indent,
+                unit,
+                newline,
+                end,
+            };
+            parameters(before, &taken(indent), &tail, prop.tall, layout, style)
+        };
+        // The type between the angle brackets makes the line longer as well.
+        let inner = match self.kind {
+            Some(_) if !is_apart && !self.near => self.typed(""),
+            _ => Vec::new(),
+        };
+        let longer: String = inner.iter().map(|c| c.text.as_str()).collect();
+        let no_room = || cannot("There is no room for its type.");
+        let line = range.start - before.len();
+        let is_far = (self.kind).is_some_and(|kind| (kind.span().end as usize) < line);
+        if !longer.is_empty() && (longer.contains('\n') || is_far) {
+            return Err(no_room());
+        }
+        let wide = format!("{before}{}", "x".repeat(longer.chars().count()));
+        let near = print(&wide, indent);
+        let is_open = !near.contains('\n');
+        if !longer.is_empty() && !is_open {
+            return Err(no_room());
+        }
+        let mut changes = inner;
+        let is_arrow = matches!(component.kind, AstKind::ArrowFunctionExpression(_));
+        let call = component.call.filter(|_| is_arrow);
+        // A function with a name goes around its parameters, and an arrow below the call.
+        let Some(call) = call.filter(|_| !is_open && !is_blank(before)) else {
+            changes.push(Change { range, text: near });
+            return Ok(changes.into());
+        };
+        let deeper = format!("{indent}{unit}");
+        let own = Range::from(component.kind.span());
+        let head = Range {
+            start: own.start,
+            end: range.start,
+        };
+        let text = print(&format!("{deeper}{}", head.of(source)), &deeper);
+        changes.push(Change::insert(own.start, format!("{newline}{deeper}")));
+        changes.push(Change { range, text });
+        changes.push(Change {
+            range: Range {
+                start: own.end,
+                end: call.span.end as usize - 1,
+            },
+            text: format!("{}{newline}{indent}", style.last),
+        });
+        Ok(Added {
+            changes,
+            value: None,
+            deeper: Some(Range {
+                start: range.end,
+                end: own.end,
+            }),
+        })
     }
 }
 

@@ -151,6 +151,7 @@ impl Engine {
                 syntax,
                 vacant: None,
                 made: None,
+                lent: false,
             };
             Ok(verify::summary(
                 version(before, &old),
@@ -336,6 +337,13 @@ impl<'a> Batch<'a> {
         {
             after.made = Some(name);
         }
+        after.lent = matches!(
+            action,
+            Action::Extract {
+                module: Some(_),
+                ..
+            }
+        );
         // The engine wrote the new property itself, which is all that this command adds to the code
         // of a component. The component still has to be in the scope as a whole.
         let mut scope = self.scope.clone();
@@ -500,12 +508,14 @@ impl<'a> Batch<'a> {
             syntax: &self.syntax,
             vacant: None,
             made: None,
+            lent: false,
         };
         let after = Version {
             source,
             syntax,
             vacant: None,
             made: None,
+            lent: false,
         };
         (before, after)
     }
@@ -629,12 +639,14 @@ impl<'a> Batch<'a> {
             syntax: &self.original_syntax,
             vacant: None,
             made: None,
+            lent: false,
         };
         let after = Version {
             source: &self.source,
             syntax: &self.syntax,
             vacant: None,
             made: None,
+            lent: false,
         };
         Edited {
             summary: verify::summary(before, after, file, self.bytes),

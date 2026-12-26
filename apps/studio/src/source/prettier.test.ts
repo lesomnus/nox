@@ -1,7 +1,7 @@
 import { format } from "prettier";
-import { writeFileSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
 import { applyBatch, type SourceCommand } from "./commands";
+import { dump, random, settings, writeDump } from "./conformance";
 import { EditError } from "./error";
 import type { Project } from "../../../../tooling/catalog";
 import type { Format } from "./style";
@@ -20,16 +20,6 @@ async function stable(source: string, settings: Format) {
   }
 }
 
-/** The same numbers every time. */
-function random(seed: number) {
-  let state = seed;
-  const next = () => {
-    state = (state * 1664525 + 1013904223) >>> 0;
-    return state / 2 ** 32;
-  };
-  const below = (n: number) => Math.floor(next() * n);
-  return { below, pick: <T>(all: readonly T[]) => all[below(all.length)] };
-}
 type Random = ReturnType<typeof random>;
 
 const words =
@@ -333,60 +323,23 @@ async function check(seed: number, given?: Format, of = element) {
     format,
     project: given ? project : plain,
   };
-  const dump = (expect: unknown) =>
-    dumped.push({
-      name: `${seed} ${JSON.stringify(format)}`,
-      source,
-      options,
-      command: step,
-      expect,
-    });
+  const name = `${seed} ${JSON.stringify(format)}`;
+  dump({ name, source, options, command: step });
   try {
     ({ source: output } = applyBatch(source, [step], options));
   } catch (e) {
     if (e instanceof EditError) {
-      dump({
-        ...{ error: true, code: e.code },
-        ...(e.code === "unavailable_component" &&
-          !e.message.includes(" added here") && { message: e.message }),
-      });
       return false;
     }
     throw e;
   }
-  dump({ output });
   const wanted = await pretty(output, format);
   const about = `${seed} ${JSON.stringify([format, step])}\n${source}`;
   expect(output, `${about}\n${difference(output, wanted)}`).toBe(wanted);
   return output !== source;
 }
 
-// `DUMP=<file>` keeps every edit as a case for the conformance test of the Rust engine, which
-// reads another file with `NOX_ENGINE_CASES`.
-const dumped: unknown[] = [];
-afterAll(() => {
-  if (process.env.DUMP) writeFileSync(process.env.DUMP, JSON.stringify(dumped));
-});
-
-/** Any combination of the settings that Studio follows. */
-function settings(seed: number): Format {
-  const r = random(seed * 104729);
-  return {
-    printWidth: r.pick([60, 80, 80, 100, 120]),
-    tabWidth: r.pick([2, 2, 4, 3]),
-    useTabs: r.pick([true, false, false]),
-    semi: r.pick([true, false]),
-    singleQuote: r.pick([true, false]),
-    jsxSingleQuote: r.pick([true, false, false]),
-    trailingComma: r.pick(["all", "es5", "none"] as const),
-    bracketSpacing: r.pick([true, true, false]),
-    bracketSameLine: r.pick([true, false]),
-    singleAttributePerLine: r.pick([true, false, false]),
-    arrowParens: r.pick(["always", "avoid"] as const),
-    objectWrap: r.pick(["preserve", "preserve", "collapse"] as const),
-    quoteProps: r.pick(["as-needed", "consistent", "preserve"] as const),
-  };
-}
+afterAll(writeDump);
 
 /** Checks `EDITS` edits from `SEED` on, and tells of all that differ. */
 async function compare(check: (seed: number) => Promise<boolean>) {

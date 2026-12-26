@@ -25,6 +25,7 @@ pub fn scalar(literal: &Literal) -> Option<Value> {
         | Literal::Template
         | Literal::Handler(_)
         | Literal::Short
+        | Literal::Fallback(..)
         | Literal::Other => None,
     }
 }

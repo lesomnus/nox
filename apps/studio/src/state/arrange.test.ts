@@ -6,6 +6,7 @@ import {
   areSiblings,
   copyCommands,
   moveCommands,
+  runOf,
   shiftCommands,
   wrapCommands,
 } from "./arrange";
@@ -37,6 +38,18 @@ describe("arranging several layers", () => {
     );
     for (const index of [1, 2, 3])
       expect(moveCommands(layers, ["n2", "n3"], to(index))).toEqual([]);
+  });
+  it("finds neighbours, whatever is between them", () => {
+    const { layers } = inspect(
+      row(`${t("a")}{/* b */}{x && ${t("c")}}{x}${t("d")}<Box>${t("e")}</Box>`),
+    ).model;
+    expect(runOf(layers, ["n1"])).toEqual(["n1", "n1"]);
+    expect(runOf(layers, ["n3", "n1", "n2"])).toEqual(["n1", "n3"]);
+    expect(runOf(layers, ["n1", "n3"])).toBeUndefined();
+    expect(runOf(layers, ["n3", "n5"])).toBeUndefined();
+    // What is in a selected one belongs to it.
+    expect(runOf(layers, ["n3", "n4", "n5"])).toEqual(["n3", "n4"]);
+    expect(runOf(layers, [])).toBeUndefined();
   });
   it("copies them to a place and keeps the originals", () => {
     const copy = (ids: string[], parent: string, index?: number) =>
