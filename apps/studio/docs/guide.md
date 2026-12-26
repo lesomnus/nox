@@ -334,11 +334,11 @@ One window changes a file at a time. While somebody else drags or an assistant w
 | `Shift+Click`          | Add to the selection, or take out                     |
 | `Drag on empty canvas` | Select everything in an area                          |
 | `Ctrl+A`               | Select all siblings                                   |
-| `Enter`                | Select the children, or edit text                     |
+| `Enter`                | Select the children, edit text or open the component  |
 | `↑ ↓`                  | Previous or next row in Layers                        |
 | `← →`                  | Close or open a row in Layers                         |
 | `Shift+Enter`          | Select the parent                                     |
-| `Esc`                  | Select the parent                                     |
+| `Esc`                  | Select the parent, or leave an open component         |
 | `Tab`                  | Next sibling, and after the last one the next control |
 | `Shift+Tab`            | Previous sibling                                      |
 | `Alt+Hover`            | Measure distances                                     |
