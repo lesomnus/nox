@@ -1,7 +1,9 @@
 import type { Layer } from "../../../../tooling/catalog";
-import { fits, fitsRoot, isPart, refusal, ROOT } from "./nesting";
+import { fitsRoot, isPart, refusal, ROOT } from "./nesting";
 import type { Place } from "./arrange";
+import { appProject } from "./app";
 import { circleAmong, namedIn, usedIn } from "./circle";
+import { bring, needsOf, type Needs } from "./foreign";
 import { hasCode, rootsOf, textSnippet, tsxOf } from "./snippet";
 import {
   comesBack,
@@ -15,6 +17,8 @@ import {
   notify,
   removeLayers,
   run,
+  runCode,
+  wholeModel,
 } from "./store";
 import { indexOf, outermost, parentOf } from "./tree";
 
@@ -25,17 +29,23 @@ let clip:
       ids: string[];
       revision: string;
       text: string;
+      texts: string[];
       /** The components in it. */
       used: string[];
+      /** The layers of its version, for what is around each of them. */
+      layers: readonly Layer[];
+      /** What it takes from its file besides Nox. */
+      needs: Needs;
       /** The container it was cut from, where it goes back to if nothing is selected. */
       from?: string;
     }
   | undefined;
 
-const textOf = (ids: readonly string[]) => {
+const textsOf = (ids: readonly string[]) => {
   const { source, model } = getState();
-  return ids.map((id) => tsxOf(source, model.layers, id)).join("\n");
+  return ids.map((id) => tsxOf(source, model.layers, id));
 };
+const textOf = (ids: readonly string[]) => textsOf(ids).join("\n");
 const counted = (n: number) => (n === 1 ? "1 layer" : `${n} layers`);
 
 /** Remember the selection and return its TSX. */
@@ -45,7 +55,15 @@ export function copySelection() {
   if (!ids.length) return;
   const text = textOf(ids);
   const used = ids.flatMap((id) => usedIn(model.layers, id));
-  clip = { file: model.file, ids, revision: model.revision, text, used };
+  const { file, revision, layers } = model;
+  const needs = needsOf(
+    { ...wholeModel(), layers },
+    getState().source,
+    appProject(),
+    ids,
+  );
+  const texts = textsOf(ids);
+  clip = { file, ids, revision, text, texts, used, layers, needs };
   return text;
 }
 export function cutSelection() {
@@ -66,14 +84,18 @@ export function cutSelection() {
 
 /** After the selection, or inside it when it is another container that can hold the elements. */
 function placeFor(
-  names: readonly string[],
+  names: readonly (string | Layer)[],
   copied: readonly string[],
 ): Place | undefined {
   const { model, selection } = getState();
   const { layers } = model;
-  if (names.every((name) => fitsRoot(layers, name))) return { parent: ROOT };
+  const nameOf = (item: string | Layer) =>
+    typeof item === "string" ? item : (item.project ?? "Box");
+  if (names.every((item) => fitsRoot(layers, nameOf(item))))
+    return { parent: ROOT };
   const holds = (l: Layer | undefined): l is Layer =>
-    !!l && names.every((name) => fits(layers, l, name));
+    !!l &&
+    names.every((name) => !refusal(layers, l, name, undefined, clip?.layers));
   const ids = outermost(layers, selection);
   const last = layers[indexOf(layers, ids.at(-1) ?? "")] as Layer | undefined;
   if (!last) {
@@ -124,6 +146,7 @@ export function paste(given = clip?.text) {
   const [, tag] = /^\s*<([A-Za-z]\w*)/.exec(given) ?? [];
   const circle = circleAmong(same ? clip!.used : namedIn(given));
   if (circle) return notify(circle);
+  if (!roots && same && !whole) return pasteForeign();
   if (!roots && tag) {
     const { selection } = getState();
     const at = layers[Math.max(0, indexOf(layers, selection.at(-1) ?? ""))];
@@ -157,6 +180,51 @@ export function paste(given = clip?.text) {
       (ok) => ok && notify("Pasted the text of the clipboard as a Text."),
     );
   return added;
+}
+
+/** Paste components of the app with the imports that they need here. */
+function pasteForeign() {
+  const { needs, ids, layers: from } = clip!;
+  const { model, source } = getState();
+  const { layers, revision, file } = model;
+  if (needs.problem !== undefined && clip!.file !== file)
+    return notify(needs.problem);
+  const texts = clip!.texts;
+  if (texts.some(hasCode))
+    return notify(
+      "This was copied from another screen and uses its code. Only fixed properties can be pasted.",
+    );
+  const roots = ids.map((id) => from[indexOf(from, id)]);
+  const place = placeFor(roots, []);
+  if (!place) {
+    const [root] = layers;
+    const reasons = roots.map(
+      (l) => root && refusal(layers, root, l, undefined, from),
+    );
+    return notify(
+      reasons.find((reason) => reason) ??
+        "Select a container to paste into, such as a Stack or Box.",
+    );
+  }
+  const brought = bring(needs.uses ?? [], texts, {
+    file,
+    source,
+    project: appProject(),
+  });
+  return runCode(
+    [
+      ...brought.commands,
+      ...brought.texts.map((code, i) => ({
+        type: "insert_jsx" as const,
+        id: place.parent,
+        code,
+        ...(place.index !== undefined && { index: place.index + i }),
+      })),
+    ],
+    `Paste ${counted(ids.length)}`,
+    revision,
+    { follow: "new" },
+  );
 }
 
 /** For menus. Shortcuts use the events of the browser, which need no permission. */
