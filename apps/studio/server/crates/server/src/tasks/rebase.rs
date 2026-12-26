@@ -377,7 +377,9 @@ impl Core {
             let commands = task.amended.settle();
             task.commands.extend(commands);
             task.approver.clone_from(&caller.id);
-            task.approver_key = key;
+            if !task.approver_keys.contains(&key) {
+                task.approver_keys.push(key);
+            }
             task.drafts = drafts;
             task.lost.clear();
             task.ended = None;

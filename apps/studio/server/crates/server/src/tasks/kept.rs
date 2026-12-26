@@ -132,7 +132,7 @@ impl Core {
                 let execution = t.execution() == Execution::Denied;
                 format!(
                     "{} {} {:?} {execution} {}",
-                    t.id, t.step, t.state, t.approver_key
+                    t.id, t.step, t.state, t.approver
                 )
             })
             .collect();
@@ -227,8 +227,12 @@ impl Core {
             .tasks
             .all
             .values()
-            .filter(|t| t.approver_key == key && kept(t))
-            .filter(|t| self.sessions.get(&t.approver).is_none())
+            .filter(|t| t.approver_keys.contains(&key) && kept(t))
+            // A page that is reloaded before it got the answer never knew the session it opened.
+            .filter(|t| {
+                let present = self.sessions.get(&t.approver);
+                present.is_none_or(|s| s.connections == 0)
+            })
             .map(|t| t.id.clone())
             .collect();
         for id in ids {
@@ -241,7 +245,9 @@ impl Core {
         let mut leases = Vec::new();
         if let Some(task) = self.tasks.get_mut(id) {
             session.clone_into(&mut task.approver);
-            task.approver_key = key;
+            if !task.approver_keys.contains(&key) {
+                task.approver_keys.push(key);
+            }
             leases.extend(task.drafts.iter().map(|(d, f)| (d.clone(), f.token)));
         }
         for (document, token) in leases {

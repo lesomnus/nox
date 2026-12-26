@@ -223,6 +223,8 @@ async fn a_finished_draft_is_there_after_a_restart() {
     let before = human.task(&task).await;
     let (server, key) = restart(server, human, ai).await;
 
+    // A page can be loaded once more before it knows its new key.
+    let _ = resumed(&server, &key).await;
     let human = resumed(&server, &key).await;
     let seen = human.task(&task).await;
     assert_eq!(seen["state"], "submitted");

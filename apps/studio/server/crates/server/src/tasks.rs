@@ -303,8 +303,9 @@ pub struct Task {
     summary: String,
     actor: Actor,
     approver: String,
-    /// A digest of the key of that session, by which its window is known when it comes back.
-    approver_key: String,
+    /// Digests of the keys of that session and of those before it in the same window, by which the
+    /// window is known when it comes back.
+    approver_keys: Vec<String>,
     allowed: Permissions,
     /// The approver commits the result, not the actor.
     review: bool,
@@ -684,14 +685,14 @@ impl Core {
             },
             None => caller.clone(),
         };
-        let approver_key = self.key_of(&caller.id);
+        let approver_keys = vec![self.key_of(&caller.id)];
         let id = self.tasks.insert(|id| Task {
             id,
             summary: params.summary,
             review: params.review && actor.id != caller.id,
             actor,
             approver: caller.id.clone(),
-            approver_key,
+            approver_keys,
             allowed,
             note: String::new(),
             state: State::Editing,
