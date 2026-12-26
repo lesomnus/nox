@@ -11,6 +11,7 @@ import {
   type Model,
   type Property,
   type Value,
+  type WireLayer,
   type WireModel,
 } from "../../../../tooling/catalog";
 import { appInfo, appProject } from "./app";
@@ -25,7 +26,7 @@ import {
 } from "./tailwind";
 
 /** Whether a layer is a component of Nox that takes the `className` and the `style` of HTML. */
-export const isPrimitive = (layer: Layer) =>
+export const isPrimitive = (layer: Layer | WireLayer) =>
   !(layer.html || layer.local || layer.external || layer.fragment) &&
   !!infoOf(layer.name)?.props.style;
 /**
@@ -258,13 +259,22 @@ function lift(layer: Layer): Layer {
   };
 }
 
-/** What an engine sent, the way the inspector and the canvas use it. */
-export function readModel(model: WireModel, source: string): Model {
+/** Whether a file uses Nox, so that its elements can use the variables of the theme. */
+export const usesTheme = (layers: readonly WireLayer[]) =>
+  layers.some(isPrimitive);
+/**
+ * What an engine sent, the way the inspector and the canvas use it. `themed` is about the file, if
+ * `model` has only some of its layers.
+ */
+export function readModel(
+  model: WireModel,
+  source: string,
+  themed = usesTheme(model.layers),
+): Model {
   const all = expand(model, source, {
     lockParts: false,
     project: appProject(),
   });
-  const themed = all.layers.some(isPrimitive);
   const isLifted = (l: Layer) => l.html || isPrimitive(l);
   return all.layers.some(isLifted)
     ? {

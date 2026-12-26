@@ -48,7 +48,14 @@ const htmlSections = new Map([
     "Typography",
     "fontSize fontWeight lineHeight letterSpacing textAlign color",
   ),
-  ...list("Appearance", "className style boxShadow opacity"),
+  ...list(
+    "Appearance",
+    "className style boxShadow opacity borderWidth borderStyle borderColor",
+  ),
+  ...list(
+    "Appearance",
+    "borderTopLeftRadius borderTopRightRadius borderBottomRightRadius borderBottomLeftRadius",
+  ),
 ]);
 /** What a primitive of Nox says with `className` and `style`, next to its own properties. */
 const isLook = (layer: Layer, name: string) =>
@@ -161,7 +168,9 @@ export function labelOf(given: string, layer: Layer) {
   const part = partOfShorthand(given);
   if (part)
     return inWords(
-      `${lastName(part.base).replace(/^borderR/, "r")}${upper(part.part)}`,
+      `${lastName(part.base)
+        .replace(/^(border(?=R)|box)/, "")
+        .toLowerCase()}${upper(part.part)}`,
     );
   if (last === undefined) return ownLabel(layer, name);
   if (isLook(layer, given)) {

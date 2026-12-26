@@ -65,11 +65,11 @@ test("the look of a primitive goes to its properties, and the rest to its style"
   await expect.poll(studio.read).toContain('radius="0 8px 8px"');
 
   // The component has no property for these.
-  await fill(studio, "opacity", "50");
+  await fill(studio, "style opacity", "50");
   await expect.poll(studio.read).toContain("style={{ opacity: 0.5 }}");
-  await studio.choose("box shadow", "Medium");
+  await studio.choose("style boxShadow", "Medium");
   await expect.poll(studio.read).toContain('"0 4px 12px rgb(0 0 0 / 0.25)"');
-  await fill(studio, "box shadow blur", "20");
+  await fill(studio, "style boxShadow blur", "20");
   await expect.poll(studio.read).toContain('"0 4px 20px rgb(0 0 0 / 0.25)"');
   const box = studio.screen().getByText("Card").locator("..");
   await expect(box).toHaveCSS("opacity", "0.5");
@@ -86,9 +86,13 @@ test("an element shows what it has from elsewhere, and says the rest in its styl
   await expect(color).toHaveValue("");
   await expect(color).toHaveAttribute("placeholder", /^#[0-9a-f]{6}$/);
   await expect(studio.field("opacity")).toHaveAttribute("placeholder", "100");
+  await studio.button("More typography properties").click();
   await expect(studio.field("lineHeight")).toHaveAttribute(
     "placeholder",
     /^[\d.]+$|Normal/,
+  );
+  await expect(page.getByRole("region", { name: "Size" })).not.toContainText(
+    "Border",
   );
   await shot(page, "inherited");
   await studio.button("Choose color").click();
@@ -100,7 +104,7 @@ test("an element shows what it has from elsewhere, and says the rest in its styl
   );
   await studio.saved(now);
   await expect(color).toHaveValue("muted");
-  await fill(studio, "border radius", "6");
+  await fill(studio, "borderRadius", "6");
   now = now.replace('muted)" }', 'muted)", borderRadius: 6 }');
   await expect.poll(studio.read).toContain("borderRadius: 6");
   await studio.button("Undo").click();
@@ -129,13 +133,13 @@ test("a class is the place for it if the app has Tailwind", async ({
   await page.reload();
   await studio.loaded();
   await select(studio, "Box");
-  await studio.choose("box shadow", "md");
+  await studio.choose("style boxShadow", "md");
   // The property stays the first choice, and the class is for what has none.
   await fill(studio, "radius", "4");
   await expect.poll(studio.read).toContain("radius={4}");
   await expect.poll(studio.read).toContain('className="shadow-md"');
   // An element that says things with `style` goes on that way.
   await select(studio, "Plain");
-  await fill(studio, "border radius", "6");
+  await fill(studio, "borderRadius", "6");
   await expect.poll(studio.read).toContain("borderRadius: 6");
 });
