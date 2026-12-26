@@ -27,7 +27,7 @@ const shade = (target: Locator) =>
     return (r + g + b) / 3;
   });
 
-test("a form field stands out from the page in the dark theme", async ({
+test("a field of Studio stands out from its panel in the dark theme", async ({
   studio,
   page,
 }) => {
@@ -36,20 +36,23 @@ test("a form field stands out from the page in the dark theme", async ({
     .contentFrame()
     .locator("input");
   await expect(input).toHaveValue("Nox");
-  const canvas = await input.evaluate((node) => {
-    const probe = node.ownerDocument.createElement("div");
-    probe.style.background = "var(--ui-shade-16)";
-    node.ownerDocument.body.append(probe);
-    const color = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return Number(color.match(/[\d.]+/)![0]);
-  });
-  // On `canvas`, the default page of a screen, 17 of 16 could not be seen.
-  expect((await shade(input)) - canvas).toBeGreaterThan(10);
+  const shadeOf = (name: string) =>
+    input.evaluate((node, name) => {
+      const probe = node.ownerDocument.createElement("div");
+      probe.style.background = `var(${name})`;
+      node.ownerDocument.body.append(probe);
+      const color = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return Number(color.match(/[\d.]+/)![0]);
+    }, name);
+  // The screen keeps the color that Nox gives a form control.
+  expect(await shade(input)).toBe(await shadeOf("--ui-shade-17"));
 
-  // The fields of Properties use the same color, on the panel.
+  // Studio lightens its own fields, which 17 on a panel of 16 would hide.
   await studio.selectLayer(2);
   const label = page.getByRole("textbox", { name: "label", exact: true });
   await expect(label).toHaveValue("Name");
-  expect((await shade(label)) - canvas).toBeGreaterThan(10);
+  expect(
+    (await shade(label)) - (await shadeOf("--ui-shade-16")),
+  ).toBeGreaterThan(10);
 });
