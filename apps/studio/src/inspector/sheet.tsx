@@ -1,5 +1,13 @@
-import { useId, useRef, useState } from "react";
-import { ColorPicker } from "@lesomnus/nox";
+import { useEffect, useId, useRef, useState } from "react";
+import {
+  Button,
+  ColorPicker,
+  Dialog,
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@lesomnus/nox";
 import type {
   Layer,
   WireLayer,
@@ -18,7 +26,11 @@ import { Glyph } from "../icons";
 import { problem } from "../source/value";
 import {
   declared,
-  setDeclaration,
+  reachOf,
+  RELOAD_MS,
+  rulesOf,
+  setDeclarations,
+  settleRule,
   useSheetClasses,
   useSheetFile,
   useSheets,
@@ -26,7 +38,7 @@ import {
   type SheetFile,
   type SheetUses,
 } from "../state/sheets";
-import type { Value } from "../state/store";
+import { useStudio, type Value } from "../state/store";
 import { channelsOf, hexOf, spelled, ThemeColors } from "./color-field";
 import {
   enterField,
@@ -37,9 +49,9 @@ import {
   useReason,
 } from "./fields";
 
-/** The rules that the classes of an element have in its CSS Modules. */
+/** The rules that the classes of an element have in its CSS Modules and the CSS of the screen. */
 export function StyleSheets({ layer }: { layer: Layer }) {
-  const classes = useSheetClasses(layer);
+  const classes = useSheetClasses(layer) ?? [];
   const paths = [...new Set(classes.map((c) => c.path))];
   const opened = useSheets(paths);
   if (!classes.length) return null;
@@ -66,10 +78,6 @@ export function StyleSheets({ layer }: { layer: Layer }) {
     </section>
   );
 }
-
-/** Whether the selector of a rule is about a class. */
-const mentions = (rule: WireLayer, name: string) =>
-  new RegExp(`\\.${name.replace(/[$]/g, "\\$&")}(?![\\w-])`).test(rule.name);
 
 function ClassRules({
   layer,
@@ -109,16 +117,7 @@ function Rules({
         . Fix it to see its rules.
       </p>
     );
-  const own = file.rules.filter((rule) => mentions(rule, name));
-  // What is nested in a rule of the class counts for it as well, such as `&:hover`.
-  const rules = file.rules.filter((rule, i) => {
-    if (own.includes(rule)) return true;
-    const parent = file.rules
-      .slice(0, i)
-      .reverse()
-      .find((r) => r.depth < rule.depth);
-    return !!parent && own.includes(parent) && rule.name.includes("&");
-  });
+  const rules = rulesOf(file, name);
   if (!rules.length)
     return (
       <p className="inspector-hint">
@@ -151,7 +150,7 @@ function Uses({
   uses: SheetUses | undefined;
 }) {
   const text = uses
-    ? usesText(uses, name, file)
+    ? reachOf(uses, name, file).text
     : `Counting the elements that have .${name}…`;
   return text ? (
     <p className="sheet-uses" role="note">
@@ -159,30 +158,6 @@ function Uses({
     </p>
   ) : null;
 }
-export function usesText(uses: SheetUses, name: string, file: SheetFile) {
-  const places = Object.hasOwn(uses.classes, name) ? uses.classes[name] : [];
-  const count = places.reduce((sum, p) => sum + p.count, 0);
-  const files = places.length > 1 ? ` in ${places.length} files` : "";
-  const composed = file.rules.filter((r) =>
-    r.fields.some(
-      (f) =>
-        f.name === "composes" &&
-        !/\sfrom\s/.test(String(f.value)) &&
-        String(f.value).split(/\s+/).includes(name),
-    ),
-  );
-  return [
-    count > 1 &&
-      `.${name} is used by ${count} elements${files}. A change applies to all of them.`,
-    composed.length > 0 &&
-      `${composed.map((r) => r.name).join(", ")} ${composed.length > 1 ? "take" : "takes"} it over as well.`,
-    uses.dynamic.length > 0 &&
-      `Code in ${uses.dynamic.join(", ")} chooses classes, so other elements can have it too.`,
-  ]
-    .filter(Boolean)
-    .join(" ");
-}
-
 type RuleProps = {
   layer: Layer;
   file: SheetFile;
@@ -295,8 +270,6 @@ function ReadOnly({
 
 const plainNumber = /^-?(?:\d+\.?\d*|\.\d+)$/;
 const pixels = /^(-?(?:\d+\.?\d*|\.\d+))px$/;
-/** How long the screen takes to load the style sheet that was saved. */
-const RELOAD_MS = 400;
 
 /** One declaration, which is saved with Enter or by leaving the field. */
 function Declaration({
@@ -351,7 +324,14 @@ function Declaration({
     saving.current = mark;
     setDraft(next === undefined ? undefined : mark);
     const was = draft === undefined ? undefined : base.current;
-    if (await setDeclaration(document, className, name, next, was))
+    if (
+      await setDeclarations(
+        document,
+        className,
+        { [name]: next },
+        was && { [name]: was.value },
+      )
+    )
       setTimeout(clearPreview, RELOAD_MS);
     else clearPreview();
     if (saving.current !== mark) return;
@@ -487,6 +467,45 @@ function Declaration({
         </div>
       )}
     </>
+  );
+}
+/** Asked once for a rule, before the canvas changes one that other elements have as well. */
+export function SheetDialog() {
+  const open = useStudio((s) => s.dialog === "sheet");
+  const rule = useStudio((s) => s.rule);
+  const button = useRef<HTMLButtonElement>(null);
+  // Another dialog or another screen takes its place without an answer.
+  useEffect(() => {
+    if (open) return () => settleRule(false);
+  }, [open]);
+  return (
+    <Dialog
+      open={open}
+      onClose={() => settleRule(false)}
+      initialFocus={button}
+      className="shared-dialog"
+    >
+      <DialogHeader>
+        <DialogTitle>{rule?.title}</DialogTitle>
+      </DialogHeader>
+      <DialogBody>
+        <p>{rule?.text}</p>
+        <p>Studio asks this once until the page is loaded again.</p>
+      </DialogBody>
+      <DialogFooter>
+        <Button type="button" onClick={() => settleRule(false)}>
+          Cancel
+        </Button>
+        <Button
+          ref={button}
+          type="button"
+          variant="solid"
+          onClick={() => settleRule(true)}
+        >
+          {rule?.yes}
+        </Button>
+      </DialogFooter>
+    </Dialog>
   );
 }
 /** Whether it is a color of the theme, which this screen has. */

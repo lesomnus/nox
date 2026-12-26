@@ -274,3 +274,36 @@ test("nothing can be edited before its uses are counted", async ({
   await expect(section.getByRole("note")).toContainText("used by 2 elements");
   await expect(gap).toBeEditable();
 });
+
+test("a class that code chooses gets no number that is wrong", async ({
+  studio,
+  page,
+}) => {
+  await studio.writeOutside(
+    source
+      .replace(
+        "  return (",
+        '  const [look, on, size] = [styles.card, true, "row"];\n  return (',
+      )
+      .replace(
+        "<p className={styles.row}>One",
+        '<p className={[styles.row, on && styles.row].join(" ")}>One',
+      ),
+  );
+  await select(studio, "One");
+  const note = page
+    .getByRole("region", { name: "Style sheet" })
+    .getByRole("note");
+  // One element that names it twice is still one.
+  await expect(note).toHaveText(
+    ".row is used by 2 elements. A change applies to all of them.",
+  );
+  await select(studio, "section");
+  await expect(note).toContainText(".card may be used through code in");
+  await studio.writeOutside(
+    studio.read().replace("{styles.row}>Two", "{styles[size]}>Two"),
+  );
+  await select(studio, "One");
+  await expect(note).toContainText(".row may be used through code in");
+  await expect(note).not.toContainText("elements.");
+});

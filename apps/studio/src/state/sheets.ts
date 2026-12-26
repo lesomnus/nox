@@ -9,20 +9,25 @@ import {
 } from "../../../../tooling/catalog";
 import type { EditSession } from "../client/session";
 import { isActive, working } from "../client/state";
-import { inspectSheet, isSheet } from "../source/sheet";
-import { classesIn, sheetImports } from "../source/sheet-names";
+import { hot } from "../client/hot";
+import { dom, useMeasured } from "../canvas/dom";
+import { inspectSheet } from "../source/sheet";
+import { classesIn, isModule, sheetImports } from "../source/sheet-names";
 import { appProject } from "./app";
 import {
   deniedOffline,
   getSession,
+  getState,
   notify,
+  setState,
   useStudio,
   type Value,
 } from "./store";
 
 /*
- * The CSS Modules that an element takes its classes from. They are documents of the edit server
- * like the screen, and an edit of one is a step in the same history.
+ * The style sheets that an element takes its classes from: CSS Modules, and the plain CSS that the
+ * screen imports. They are documents of the edit server like the screen, and an edit of one is a
+ * step in the same history.
  */
 
 /** A class of an element and the file that has its rules. */
@@ -37,7 +42,7 @@ export function classesOfTag(
   const found = sheetImports(source).flatMap(([name, module]) => {
     const path = moduleOf(appProject(), file, module);
     // A package has style sheets of its own, which are not the app's to change.
-    if (!path.startsWith("/") || !isSheet(path)) return [];
+    if (!path.startsWith("/") || !isModule(path)) return [];
     return classesIn(opening, name).map((c) => ({
       path: path.slice(1),
       name: c,
@@ -47,6 +52,59 @@ export function classesOfTag(
     (a, i) =>
       found.findIndex((b) => a.path === b.path && a.name === b.name) === i,
   );
+}
+
+/** A file of plain CSS that the screen uses, with the classes that it has rules for. */
+type PlainSheet = { path: string; classes: string[] };
+/** Those of one screen, in the order in which they count. */
+let plain: { screen: string; sheets: PlainSheet[] } | undefined;
+let asked = "";
+/** Goes up when a style sheet or a module of the screen may be another one. */
+let changes = 0;
+const watchers = new Set<() => void>();
+const watch = (notify: () => void) => {
+  watchers.add(notify);
+  return () => void watchers.delete(notify);
+};
+const tell = () => watchers.forEach((notify) => notify());
+hot?.on("vite:afterUpdate", () => {
+  changes++;
+  tell();
+});
+async function readPlainSheets(screen: string) {
+  const answer = await fetch(
+    `/__nox/style-sheets?path=${encodeURIComponent(screen)}`,
+  ).catch(() => undefined);
+  return answer?.ok ? ((await answer.json()) as PlainSheet[]) : [];
+}
+/** Undefined until the dev server has told which ones there are. */
+function usePlainSheets() {
+  const screen = useStudio((s) => s.model.file);
+  const saved = useStudio((s) => s.edit.savedRevision);
+  // The dev server only knows what a screen imports once a frame has loaded it.
+  const shown = useMeasured(() => dom.link?.mirror?.revision);
+  const count = useSyncExternalStore(watch, () => changes);
+  const now = useSyncExternalStore(watch, () => plain);
+  useEffect(() => {
+    const question = [screen, saved, shown, count].join(" ");
+    if (question === asked) return;
+    asked = question;
+    void readPlainSheets(screen).then((sheets) => {
+      if (question !== asked) return;
+      // Whoever reads them does not have to look again if nothing changed.
+      if (JSON.stringify(plain) === JSON.stringify({ screen, sheets })) return;
+      plain = { screen, sheets };
+      tell();
+    });
+  }, [screen, saved, shown, count]);
+  return now?.screen === screen ? now.sheets : undefined;
+}
+/** The classes that an element has as a text, without those that code decides about. */
+function literalClasses(layer: Layer) {
+  const field = layer.fields.find((f) => f.name === "className");
+  if (!field || (field.locked && !field.unlock)) return [];
+  if (typeof field.value !== "string") return [];
+  return [...new Set(field.value.split(/\s+/).filter(Boolean))];
 }
 
 export type SheetFile = {
@@ -76,6 +134,13 @@ function fileOf(document: string): SheetFile | undefined {
   return file;
 }
 const listen = (notify: () => void) => getSession().client.listen(notify);
+/** The same for several of them, in the same order. */
+export function useSheetFiles(documents: readonly string[]) {
+  useSyncExternalStore(listen, () =>
+    documents.map((d) => fileOf(d)?.revision).join(" "),
+  );
+  return documents.map(fileOf);
+}
 /** The latest content of a style sheet that is open on the edit server. */
 export const useSheetFile = (document: string | undefined) =>
   useSyncExternalStore(listen, () =>
@@ -91,9 +156,15 @@ export function followSheets(session: EditSession) {
   const paths = sheetImports(source).map(([, module]) =>
     moduleOf(appProject(), model.file, module).replace(/^\//, ""),
   );
-  const documents = Object.values(session.client.state?.documents ?? {});
-  session.follow(
-    documents.filter((d) => paths.includes(d.path)).map((d) => d.id),
+  const follow = (paths: readonly string[]) => {
+    const documents = Object.values(session.client.state?.documents ?? {});
+    session.follow(
+      documents.filter((d) => paths.includes(d.path)).map((d) => d.id),
+    );
+  };
+  follow(paths);
+  void readPlainSheets(model.file).then((sheets) =>
+    follow(sheets.map((s) => s.path)),
   );
 }
 
@@ -133,12 +204,28 @@ export function useSheets(paths: readonly string[]) {
 
 /** Where the classes of a style sheet are used. */
 export type SheetUses = {
-  /** The places in the source, by class. */
+  /** How many elements in the source name a class, by file. */
   classes: Record<string, { path: string; count: number }[]>;
-  /** Files where code chooses the class. */
+  /** Files whose code names a class, so that other elements can have it. */
+  code: Record<string, string[]>;
+  /** Files where code can choose any class. */
   dynamic: string[];
+  /** Not all of the app could be read. */
+  partial?: true;
 };
 const counted = new Map<string, SheetUses>();
+async function countUses(path: string, signal?: AbortSignal) {
+  const found = await fetch(
+    `/__nox/style-uses?path=${encodeURIComponent(path)}`,
+    { signal },
+  )
+    .then((r) => (r.ok ? (r.json() as Promise<SheetUses>) : undefined))
+    .catch(() => undefined);
+  if (found) counted.set(path, found);
+  // Without an answer nobody should wait for one.
+  const none: SheetUses = { classes: {}, code: {}, dynamic: [], partial: true };
+  return found ?? none;
+}
 /** Undefined until they are counted. */
 export function useSheetUses(path: string) {
   // What the elements of the screen say changes with it.
@@ -147,20 +234,110 @@ export function useSheetUses(path: string) {
   useEffect(() => {
     const abort = new AbortController();
     setUses(counted.get(path));
-    fetch(`/__nox/style-uses?path=${encodeURIComponent(path)}`, {
-      signal: abort.signal,
-    })
-      .then((r) => (r.ok ? (r.json() as Promise<SheetUses>) : undefined))
-      .catch(() => undefined)
-      .then((found) => {
-        if (abort.signal.aborted) return;
-        if (found) counted.set(path, found);
-        // Without an answer nobody should wait for one.
-        setUses(found ?? { classes: {}, dynamic: [] });
-      });
+    void countUses(path, abort.signal).then((found) => {
+      if (!abort.signal.aborted) setUses(found);
+    });
     return () => abort.abort();
   }, [path, saved]);
   return uses;
+}
+
+const listed = (files: readonly string[]) =>
+  files.length > 3
+    ? `${files.slice(0, 2).join(", ")} and ${files.length - 2} more files`
+    : files.join(", ");
+/** Whom a change of a class reaches: how many elements, and what is not known about others. */
+export function reachOf(uses: SheetUses, name: string, file: SheetFile) {
+  const own = <T>(all: Record<string, T[]>) =>
+    Object.hasOwn(all, name) ? all[name] : [];
+  const places = own(uses.classes);
+  const count = places.reduce((sum, p) => sum + p.count, 0);
+  const code = [...new Set([...own(uses.code), ...uses.dynamic])];
+  const composed = file.rules.filter((r) =>
+    r.fields.some(
+      (f) =>
+        f.name === "composes" &&
+        !/\sfrom\s/.test(String(f.value)) &&
+        String(f.value).split(/\s+/).includes(name),
+    ),
+  );
+  const isGlobal = !isModule(file.path);
+  const files = places.length > 1 ? ` in ${places.length} files` : "";
+  const many = count > 1 && `used by ${count} elements${files}`;
+  const text = [
+    isGlobal &&
+      `.${name} is global: an element of any file can have it, not only on this screen.`,
+    many && code.length
+      ? `${isGlobal ? "It" : `.${name}`} is ${many} and may be used through code in ${listed(code)}. A change applies to all of them.`
+      : many
+        ? `${isGlobal ? "It" : `.${name}`} is ${many}. A change applies to all of them.`
+        : code.length
+          ? `${isGlobal ? "It" : `.${name}`} may be used through code in ${listed(code)}, so other elements can have it.`
+          : isGlobal && count && !uses.partial && "It is used by 1 element.",
+    composed.length > 0 &&
+      `${composed.map((r) => r.name).join(", ")} ${composed.length > 1 ? "take" : "takes"} it over as well.`,
+    uses.partial && "Not all files could be read, and others may use it.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const shared =
+    count > 1 || code.length > 0 || composed.length > 0 || !!uses.partial;
+  return { count, text, shared, exact: !code.length && !uses.partial };
+}
+
+/** The classes whose rules somebody agreed to change for every element that has them. */
+const agreed = new Set<string>();
+let answer: ((yes: boolean) => void) | undefined;
+/** Answers `agreeTo`. */
+export function settleRule(yes: boolean) {
+  if (getState().dialog === "sheet") setState({ dialog: undefined });
+  answer?.(yes);
+  answer = undefined;
+}
+/** Asks once in a session before the canvas changes a rule that other elements have as well. */
+export async function agreeTo(document: string, name: string) {
+  const file = fileOf(document);
+  if (!file) return false;
+  const key = `${file.path} ${name}`;
+  if (agreed.has(key)) return true;
+  const { count, text, shared, exact } = reachOf(
+    await countUses(file.path),
+    name,
+    file,
+  );
+  if (!shared) return true;
+  answer?.(false);
+  const all = count > 1 && exact ? `all ${count} elements` : `.${name}`;
+  setState({
+    dialog: "sheet",
+    rule: {
+      title:
+        count > 1
+          ? `This changes ${exact ? "" : "at least "}${count} elements`
+          : "This can change other elements",
+      text,
+      yes: `Change ${all}`,
+    },
+  });
+  const yes = await new Promise<boolean>((resolve) => (answer = resolve));
+  if (yes) agreed.add(key);
+  return yes;
+}
+
+/** Whether the selector of a rule is about a class. */
+const mentions = (rule: WireLayer, name: string) =>
+  new RegExp(`\\.${name.replace(/[$]/g, "\\$&")}(?![\\w-])`).test(rule.name);
+/** The rules of a class, with what is nested in one of them, such as `&:hover`. */
+export function rulesOf(file: SheetFile, name: string) {
+  const own = file.rules.filter((rule) => mentions(rule, name));
+  return file.rules.filter((rule, i) => {
+    if (own.includes(rule)) return true;
+    const parent = file.rules
+      .slice(0, i)
+      .reverse()
+      .find((r) => r.depth < rule.depth);
+    return !!parent && own.includes(parent) && rule.name.includes("&");
+  });
 }
 
 const camel = (name: string) =>
@@ -208,16 +385,19 @@ async function whenSheetFree(document: string) {
   clearTimeout(tell);
 }
 
+/** How long the screen takes to load the style sheet that was saved. */
+export const RELOAD_MS = 400;
+
 /**
- * Sets a declaration of a class, or removes it without a value. `was` is what it said when somebody
- * began to type. If another window changed it since, nothing is saved, as with a property.
+ * Sets declarations of a class, or removes those without a value. `was` is what they said when
+ * somebody began to change them. If another window changed one since, nothing is saved, as with a
+ * property.
  */
-export async function setDeclaration(
+export async function setDeclarations(
   document: string,
   className: string,
-  name: string,
-  value: Value | undefined,
-  was?: { value: string | undefined },
+  values: Readonly<Record<string, Value | undefined>>,
+  was?: Readonly<Record<string, string | undefined>>,
 ) {
   // The rule can be another one once the server is back.
   if (deniedOffline()) return false;
@@ -228,22 +408,30 @@ export async function setDeclaration(
     notify(`The rule of .${className} is gone or changed.`, "error");
     return false;
   }
-  const now = rule.fields.find((f) => f.name === name)?.value;
-  if (was && was.value !== (now === undefined ? undefined : String(now))) {
+  const saidOf = (name: string) => {
+    const now = rule.fields.find((f) => f.name === name)?.value;
+    return now === undefined ? undefined : String(now);
+  };
+  if (was && Object.keys(was).some((name) => was[name] !== saidOf(name))) {
     getSession().refuse();
     return false;
   }
-  const command: NodeCommand =
-    value === undefined
-      ? { type: "unset", id: rule.id, name }
-      : { type: "set", id: rule.id, name, value };
-  const what = value === undefined ? "Remove" : "Set";
+  const commands = Object.entries(values).map(
+    ([name, value]): NodeCommand =>
+      value === undefined
+        ? { type: "unset", id: rule.id, name }
+        : { type: "set", id: rule.id, name, value },
+  );
+  const [name] =
+    Object.entries(values).find(([, value]) => value !== undefined) ??
+    Object.entries(values)[0];
+  const removes = values[name] === undefined;
   return getSession()
     .editSheet(
       document,
       file.revision,
-      [command],
-      `${what} ${name} ${value === undefined ? "from" : "of"} .${className}`,
+      commands,
+      `${removes ? "Remove" : "Set"} ${name} ${removes ? "from" : "of"} .${className}`,
     )
     .then(
       () => true,
@@ -251,13 +439,23 @@ export async function setDeclaration(
     );
 }
 
-/** The classes of a layer from CSS Modules. */
-export function useSheetClasses(layer: Layer) {
+/** The classes of a layer from its style sheets. Undefined until it is known where they are. */
+export function useSheetClasses(layer: Layer): SheetClass[] | undefined {
   const source = useStudio((s) => s.source);
   const file = useStudio((s) => s.model.file);
+  const sheets = usePlainSheets();
   const { opening } = layer;
-  return useMemo(
-    () => classesOfTag(opening, source, file),
-    [opening, source, file],
-  );
+  const literal = literalClasses(layer).join(" ");
+  return useMemo(() => {
+    const names = literal.split(" ").filter(Boolean);
+    if (names.length && !sheets) return;
+    return [
+      ...classesOfTag(opening, source, file),
+      ...(sheets ?? []).flatMap(({ path, classes }) =>
+        names
+          .filter((name) => classes.includes(name))
+          .map((name) => ({ path, name })),
+      ),
+    ];
+  }, [opening, source, file, sheets, literal]);
 }

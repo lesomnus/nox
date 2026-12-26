@@ -17,6 +17,7 @@ import { QuickActions } from "./palette/quick-actions";
 import { QuickInsert } from "./palette/quick-insert";
 import { CANVAS_MIN, fitPanels, limits, LINE } from "./panels/fit";
 import { SharedDialog } from "./inspector/shared";
+import { SheetDialog } from "./inspector/sheet";
 import { panelsIn, type PanelSlot } from "./panels/registry";
 import { Dock, Slot } from "./panels/slot";
 import { useWindowWidth } from "./panels/width";
@@ -195,6 +196,7 @@ export function Studio() {
       {!bare && <StatusBar />}
       <HelpDialog />
       <SharedDialog />
+      <SheetDialog />
       <QuickInsert />
       <QuickActions />
       <ContextMenu />
