@@ -38,10 +38,19 @@ import {
   literalOf,
 } from "./attribute";
 import { declaredProps, inferField, isHidden } from "./component";
-import { changeContent, contentOf } from "./content";
+import { changeContent, contentOf, soleText } from "./content";
 import { EditError } from "./error";
 import { nestingOf, placed as placedIn } from "./nesting";
 import { duplicateIds, idsIn, renameIds, renumberIds } from "./ids";
+import {
+  addProp,
+  MARK,
+  checkProp,
+  dependsOnOthers,
+  functionAround,
+  reactType,
+  type Prop,
+} from "./expose";
 import { checkName, componentAround } from "./extract";
 import {
   carryImport,
@@ -55,6 +64,7 @@ import {
 import {
   afterOnLine,
   applyChanges,
+  closingOf,
   copy,
   indentOf,
   insertion,
@@ -91,6 +101,7 @@ import {
 } from "./literal";
 import { Locals } from "./locals";
 import { callAround, placementOf } from "./placement";
+import { printLiteral } from "./print";
 import { componentsOf, isBlankElement, rootOf } from "./root";
 import { analyze, isIntrinsic, isNameTaken } from "./scope";
 import { readSnippet } from "./snippet";
@@ -170,6 +181,11 @@ type Info = {
   container: boolean;
 };
 type Options = { path?: Path; scope?: LayerScope };
+/** Attributes of HTML that are a text, whatever element has them. */
+const isPlainText = (name: string) =>
+  /^(id|className|title|alt|href|src|placeholder|name|lang|aria-label|data-.*)$/.test(
+    name,
+  );
 const tagOf = (node: Exclude<Element, ts.JsxFragment>) =>
   ts.isJsxElement(node) ? node.openingElement : node;
 /** What an engine says about a property that the catalog does not have. */
@@ -1461,6 +1477,61 @@ export function inspect(
         ...(several && { added: [start - (newline + indent).length - 2] }),
       };
     },
+    /** Makes a value of an element, or what is inside of it, a property of the component around it. */
+    expose(
+      id: string,
+      name: string,
+      as: string,
+      { scope }: Pick<Options, "scope"> = {},
+    ): Edited {
+      if (name === "children") return exposeChildren(id, as, scope);
+      checkProp(as);
+      if (as === "children")
+        throw new EditError(
+          "invalid_name",
+          "This name is for what is inside of the component.",
+        );
+      const info = property(id, name, scope);
+      const { node, tag, field, attr, layer, specs } = info;
+      // It belongs to the layer in Studio, and means nothing to the app.
+      if (name === "data-nox-name") throw refuse("locked_property");
+      const value = field?.value;
+      const isText = isContent(name) && !specs.has(name);
+      const where = isText ? soleText(node) : attr;
+      if (value === undefined || !where || (isText && name !== "content"))
+        throw refuse("invalid_path");
+      const fn = functionAround(node);
+      if (node.pos < fn.body!.pos) throw refuse("locked_property");
+      let type = "string";
+      if (!isText && !(layer.html && isPlainText(name))) {
+        if (
+          layer.local ||
+          layer.external ||
+          (!layer.html && dependsOnOthers(layer.name, name))
+        )
+          throw new EditError(
+            "needs_scope",
+            `Studio cannot tell the type of ${name}. Add the property in the source.`,
+          );
+        const of = layer.html
+          ? style.quoted(layer.name)
+          : `typeof ${tag.tagName.getText(ast)}`;
+        type = `${reactType(ast, "ComponentProps")}<${of}>[${style.quoted(name)}]`;
+      }
+      const prop: Prop = {
+        ...{ name: as, type, tall: false },
+        value: () => printLiteral(value),
+      };
+      const text = isText ? `{${as}}` : `${name}={${as}}`;
+      const range = isText
+        ? (where as Range)
+        : { start: attr!.getStart(ast), end: attr!.end };
+      const changes = [...addProp(ast, fn, prop, style), { ...range, text }];
+      return {
+        ...applyChanges(source, changes),
+        touched: [node.getStart(ast)],
+      };
+    },
     unwrap(id: string, scope?: LayerScope): Edited {
       const info = open(id, scope);
       const { layer, node, slot, held } = info;
@@ -1668,6 +1739,114 @@ export function inspect(
     },
   };
   /** Tags that can stand in for each other have the same attributes, so all of them stay. */
+  function exposeChildren(id: string, as: string, scope?: LayerScope): Edited {
+    if (as !== "children")
+      throw new EditError(
+        "invalid_name",
+        "What is inside of a component is called children.",
+      );
+    const { node, layer, tag } = open(id, scope);
+    const content = isPair(node) ? visible(node) : [];
+    if (
+      !tag ||
+      !content.length ||
+      layer.local ||
+      layer.external ||
+      layer.drawing
+    )
+      throw notContainer();
+    const fn = functionAround(node);
+    if (node.pos < fn.body!.pos) throw notContainer();
+    const type = reactType(ast, "ReactNode");
+    const only = layer.fields.find((f) => f.name === "content")?.value;
+    const place = {
+      start: tag.end,
+      end: closingOf(node as Pair).getStart(ast),
+    };
+    if (typeof only === "string") {
+      const prop: Prop = {
+        ...{ name: as, type, tall: false },
+        value: () => printLiteral(only),
+      };
+      return {
+        ...applyChanges(source, [
+          ...addProp(ast, fn, prop, style),
+          { ...soleText(node)!, text: `{${as}}` },
+        ]),
+        touched: [node.getStart(ast)],
+      };
+    }
+    const inside = source.slice(place.start, place.end);
+    const range = {
+      start: place.start + /^[ \t\r\n]*/.exec(inside)![0].length,
+      end: place.end - /[ \t\r\n]*$/.exec(inside)![0].length,
+    };
+    const { props } = new Locals(ast).needs(range, undefined, false);
+    const [tied] = props;
+    if (tied)
+      throw new EditError(
+        "needs_scope",
+        `${tied[0]} belongs to the component. Choose something that does not use it.`,
+      );
+    const [first] = content;
+    const one =
+      content.length === 1 &&
+      isElement(first) &&
+      first.getStart(ast) === range.start &&
+      first.end === range.end;
+    const braces = content.filter((n) => ts.isJsxExpression(n));
+    const tall =
+      source.slice(range.start, range.end).includes("\n") ||
+      (!one && (content.some(isElement) || braces.length > 1));
+    const flat = MARK + source.slice(range.start, range.end);
+    const newline = newlineOf(source);
+    let deep = "";
+    const prop: Prop = {
+      ...{ name: as, type, tall },
+      value(indent) {
+        const unit = style.deeper(indent, source);
+        const inner = indent + unit;
+        deep = one ? inner : inner + unit;
+        if (!tall) return one ? flat : `<>${flat}</>`;
+        const text = one
+          ? MARK
+          : `<>${newline}${deep}${MARK}${newline}${inner}</>`;
+        return `(${newline}${inner}${text}${newline}${indent})`;
+      },
+    };
+    const added = addProp(ast, fn, prop, style);
+    const inner = applyChanges(source, reindent(source, range, deep, verbatim));
+    const text = inner.source.slice(
+      range.start,
+      range.end + inner.source.length - source.length,
+    );
+    const holder = added.find((c) => c.text.includes(MARK))!;
+    const offset = holder.text.indexOf(MARK);
+    const changes = added.map((c) =>
+      c === holder
+        ? { ...c, text: c.text.replace(MARK, () => (tall ? text : "")) }
+        : c,
+    );
+    const before = changes.filter(
+      (c) => c.end <= holder.start && c.start < holder.start,
+    );
+    const start = shift(before, holder.start) + offset;
+    const edited = applyChanges(source, [
+      ...changes,
+      { ...place, text: `{${as}}` },
+    ]);
+    const lead = /<>[ \t\r\n]*$/.exec(holder.text.slice(0, offset))?.[0].length;
+    return {
+      ...edited,
+      locate(at) {
+        if (at < range.start || range.end <= at) return edited.locate(at);
+        const to = inner.locate(at);
+        return to === undefined ? undefined : start + to - range.start;
+      },
+      touched: [node.getStart(ast), ...startsIn(range)],
+      ...(!one && lead && { added: [start - lead] }),
+    };
+  }
   function retagHtml(info: Info, name: string): Edited {
     const { layer, node, tag } = info;
     if (name === layer.name) return unchanged(source);

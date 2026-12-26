@@ -65,6 +65,8 @@ function perform({ operations }: Inspected, command: NodeCommand) {
       return operations.unwrap(id, scope);
     case "extract":
       return operations.extract(id, command.name, command);
+    case "expose":
+      return operations.expose(id, command.name, command.as, command);
     case "retag":
       return operations.retag(id, command.name, scope);
     case "paste":
@@ -103,6 +105,7 @@ function flatten(commands: SourceCommand[], expected: string): NodeCommand[] {
       case "wrap":
       case "unwrap":
       case "extract":
+      case "expose":
       case "retag":
       case "paste":
       case "duplicate":

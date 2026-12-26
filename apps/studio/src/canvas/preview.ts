@@ -309,6 +309,19 @@ export function previewProps(id: string, values: Record<string, Value>) {
   local = { commands, revision: getState().model.revision };
   draw();
 }
+/** Draws styles on an element that the file says elsewhere, such as in a style sheet. */
+export function previewStyle(id: string, styles: Record<string, Value>) {
+  const commands = idsOf(id).flatMap((id) =>
+    Object.entries(styles).map(
+      ([name, value]): NodeCommand => ({
+        ...{ type: "set", id, name: "style" },
+        ...{ path: [name], value },
+      }),
+    ),
+  );
+  local = { commands, revision: getState().model.revision };
+  draw();
+}
 /**
  * Let elements follow the pointer while the others make room. IDs belong to `revision`. The next
  * `draw` or `drawLive` shows it.

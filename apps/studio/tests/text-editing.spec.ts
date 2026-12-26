@@ -113,6 +113,31 @@ test("Escape saves the text like in Figma, and undo takes it back", async ({
   await studio.saved(board());
 });
 
+test("Delete right after an edit is about the layer that was chosen since", async ({
+  studio,
+  page,
+}) => {
+  await type(studio, 3, "Done");
+  // However fast the machine is, no time passes for Studio until Delete.
+  await page.evaluate(() => {
+    const { now } = Date;
+    const stopped = now();
+    Date.now = () => stopped;
+    addEventListener("keyup", ({ key }) => {
+      if (key === "Delete") Date.now = now;
+    });
+  });
+  await page.keyboard.press("Enter");
+  await expect(editor(page)).toHaveCount(0);
+  await studio.saved(board(alpha + line("Done") + line("Gamma")));
+  // Without any other key.
+  await studio.layers().filter({ hasText: "Gamma" }).last().click();
+  await expect(selected(page)).toContainText("Gamma");
+  await page.locator(".viewport").focus();
+  await page.keyboard.press("Delete");
+  await studio.saved(board(alpha + line("Done")));
+});
+
 test.describe("a narrow text", () => {
   test.use({
     source: `import { Stack, Text } from "@lesomnus/nox";

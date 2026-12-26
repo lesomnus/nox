@@ -1,7 +1,7 @@
 import { format } from "prettier";
-import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { applyBatch, extractFile } from "./commands";
+import { problems } from "./compiler";
 import { EditError } from "./error";
 import type { Format } from "./style";
 import { inspect } from "./tsx";
@@ -122,47 +122,6 @@ function find(text: string, id: string) {
   const { layers } = inspect(text).model;
   const layer = layers.filter((l) => l.start < at && at < l.end).at(-1)!;
   return { id: layer.id, scope: layer.scope };
-}
-
-/** What the compiler says about files next to this one. */
-const known = new Map<string, ts.SourceFile | undefined>();
-function problems(files: Record<string, string>, index = 0) {
-  // The layout means nothing to the compiler.
-  if (index) return [];
-  const folder = `${process.cwd()}/apps/studio/src/source/`;
-  const options: ts.CompilerOptions = {
-    ...ts.parseJsonConfigFileContent(
-      ts.readConfigFile("tsconfig.json", ts.sys.readFile).config,
-      ts.sys,
-      process.cwd(),
-    ).options,
-    noEmit: true,
-    noUnusedLocals: false,
-  };
-  const host = ts.createCompilerHost(options);
-  const { getSourceFile, fileExists } = host;
-  const own = (path: string) =>
-    path.startsWith(folder) ? files[path.slice(folder.length)] : undefined;
-  host.fileExists = (path) => own(path) !== undefined || fileExists(path);
-  host.getSourceFile = (path, target) => {
-    const text = own(path);
-    if (text !== undefined)
-      return ts.createSourceFile(path, text, target, true);
-    if (!known.has(path)) known.set(path, getSourceFile(path, target));
-    return known.get(path);
-  };
-  const program = ts.createProgram(
-    Object.keys(files).map((name) => folder + name),
-    options,
-    host,
-  );
-  return Object.keys(files).flatMap((name) => {
-    const file = program.getSourceFile(folder + name)!;
-    return [
-      ...program.getSyntacticDiagnostics(file),
-      ...program.getSemanticDiagnostics(file),
-    ].map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"));
-  });
 }
 
 describe("a component made of elements of a screen", () => {

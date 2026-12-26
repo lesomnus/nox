@@ -192,7 +192,7 @@ export const isLabel = (node: ts.Identifier) => {
 };
 
 // Whether importing `name` would collide with a binding or capture a reference, such as the global Image.
-export function isNameTaken(ast: ts.SourceFile, name: string) {
+export function isNameTaken(ast: ts.Node, name: string) {
   const visit = (node: ts.Node): boolean =>
     (ts.isIdentifier(node) && node.text === name && !isLabel(node)) ||
     (ts.forEachChild(node, visit) ?? false);

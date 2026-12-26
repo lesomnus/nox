@@ -1,6 +1,6 @@
-//! Reads and edits CSS Modules. A rule is a layer and its declarations are the fields, so that the
-//! commands `set` and `unset` and everything around them work like in a screen. The TypeScript
-//! engine has the same in `sheet.ts`.
+//! Reads and edits CSS files, CSS Modules and plain ones alike. A rule is a layer and its
+//! declarations are the fields, so that the commands `set` and `unset` and everything around them
+//! work like in a screen. The TypeScript engine has the same in `sheet.ts`.
 
 use crate::catalog::{Catalog, Spec};
 use crate::code::{ChangeKind, ChangeSummary, CodeError, Scope, SymbolChange, Target};
@@ -13,7 +13,7 @@ use crate::parse::Range;
 use crate::print::{is_control, nested};
 
 pub fn is_sheet(file: &str) -> bool {
-    file.ends_with(".module.css")
+    file.ends_with(".css")
 }
 
 struct Declaration<'a> {

@@ -10,17 +10,34 @@ import {
   withPending,
   type Value,
 } from "../state/store";
+import {
+  holdRule,
+  radiiIn,
+  saveRadius,
+  showRadius,
+  useRadiusRule,
+  withRadius,
+  type RadiusRule,
+} from "./radius-rule";
 import { utilityFor } from "../state/tailwind";
-import { rectOf } from "./dom";
+import { dom, rectOf } from "./dom";
 import { dragging, noDrag } from "./edits";
 import { put, setHint, useFollow } from "./follow";
 import { startGesture } from "./gesture";
 import type { FrameNode } from "./mirror";
-import { isToken, nearestToken, toPixels, tokensOf } from "./preview";
+import {
+  clearPreview,
+  cssOf,
+  isToken,
+  nearestToken,
+  toPixels,
+  tokensOf,
+} from "./preview";
 
 /*
  * The round handles inside the corners of the selection. One changes all corners, and with Alt
- * only its own. They follow the corner while it is dragged.
+ * only its own. They follow the corner while it is dragged. What they change is saved where the
+ * radius comes from: on the element, or in the rule of a class if the element says nothing.
  */
 const PART = "radius";
 /** Shorter sides on the screen leave no room between the handles. The guide names this number. */
@@ -94,13 +111,20 @@ export function RadiusHandles({
   const base = baseOf(layer);
   const radii = radiiOf(node);
   const { width, height } = node.box;
+  const says =
+    isSet(base ?? {}) || corners.some((c) => isSet(ownCorner(layer, c) ?? {}));
+  // It changes with the handles while they are dragged.
+  const found = useRadiusRule(layer, node.look.paint?.radius);
+  const rule = says ? undefined : found;
   const shown =
     base &&
     !base.locked &&
+    // Until then nobody can tell where a change belongs.
+    rule !== "unknown" &&
     radii &&
     (part === undefined || part === PART) &&
     Math.min(width, height) * view.zoom >= ROOM &&
-    (isSet(base) || hasEdge(node));
+    (isSet(base) || !!rule || hasEdge(node));
   useFollow(() => {
     const { x, y, width, height } = rectOf(node);
     const { zoom } = view;
@@ -141,7 +165,7 @@ export function RadiusHandles({
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         e.stopPropagation();
-        startRadius(e, layer, node, corner);
+        startRadius(e, layer, node, corner, rule);
       }}
     />
   ));
@@ -152,6 +176,7 @@ function startRadius(
   given: Layer,
   node: FrameNode,
   corner: Corner,
+  rule: RadiusRule | undefined,
 ) {
   const layer = withPending(given);
   const base = baseOf(layer);
@@ -161,16 +186,27 @@ function startRadius(
   const at = corners.indexOf(corner);
   const most = Math.floor(Math.min(node.box.width, node.box.height) / 2);
   const drag = dragProps(layer.id);
-  const theme = isUtility(layer, base.name) ? appInfo().utilities : undefined;
+  const theme =
+    !rule && isUtility(layer, base.name) ? appInfo().utilities : undefined;
+  /** A variable of the theme means nothing in an app without Nox. */
+  const tokens = rule
+    ? tokensOf("radius").filter(
+        (name) => dom.link?.mirror?.snapshot.tokens[cssOf(name, "radius")],
+      )
+    : base.tokens
+      ? tokensOf("radius")
+      : [];
   const steps = theme
     ? Object.entries(theme.radius).map(([name, px]) => ({ name, px }))
-    : base.tokens
-      ? tokensOf("radius").map((name) => ({
-          name,
-          px: toPixels(name, "radius"),
-        }))
-      : [];
-  const wasToken = !theme && isToken(base.value as Value, "radius");
+    : tokens.map((name) => ({ name, px: toPixels(name, "radius") }));
+  const wasToken =
+    !theme &&
+    isToken(
+      (rule ? radiiIn(rule.declared)[at] : base.value) as Value,
+      "radius",
+    );
+  holdRule(rule);
+  let changed: Record<string, Value | undefined> | undefined;
   // One radius for all replaces what single corners say.
   const own = corners.flatMap((c) => {
     const field = ownCorner(layer, c);
@@ -192,7 +228,7 @@ function startRadius(
             .sort((a, b) => Math.abs(a.px - px) - Math.abs(b.px - px))[0];
       if (near) px = near.px;
       const named =
-        !free && !theme && !!base.tokens && (wasToken || event.shiftKey);
+        !free && !theme && tokens.length > 0 && (wasToken || event.shiftKey);
       const value: Value = named ? nearestToken(px, "radius") : px;
       if (named) px = Math.min(most, toPixels(value, "radius"));
       const single = event.altKey;
@@ -202,15 +238,23 @@ function startRadius(
         radii: radii.map((r, i) => (!single || i === at ? px : r)),
       };
       dragging({ kind: "value", part: PART });
-      setHint({
-        label: named
-          ? `${value} · ${px}`
-          : near && theme
-            ? `${px} · ${utilityFor("borderRadius", px, theme)}`
-            : near && base.tokens
-              ? `${px} · Shift for ${near.name}`
-              : String(px),
-      });
+      const place = rule ? ` · .${rule.className}` : "";
+      const label = named
+        ? `${value} · ${px}`
+        : near && theme
+          ? `${px} · ${utilityFor("borderRadius", px, theme)}`
+          : near && tokens.length
+            ? `${px} · Shift for ${near.name}`
+            : String(px);
+      setHint({ label: label + place });
+      if (rule) {
+        changed = withRadius(
+          rule,
+          value as string | number,
+          single ? corner : undefined,
+        );
+        return showRadius(layer.id, rule, changed);
+      }
       drag.update(
         single
           ? { [ownField?.name ?? `${base.name}:${corner}`]: value }
@@ -225,9 +269,13 @@ function startRadius(
     end: (moved) => {
       dragged = undefined;
       noDrag();
-      if (moved) void drag.commit();
+      if (rule && changed) void saveRadius(rule, changed);
+      else holdRule(undefined);
+      if (!rule && moved) void drag.commit();
     },
     cancel: () => {
+      if (rule) clearPreview();
+      holdRule(undefined);
       drag.cancel();
       dragged = undefined;
       noDrag();

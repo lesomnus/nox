@@ -219,7 +219,7 @@ async fn the_agent_token_cannot_act_as_a_human() {
 #[tokio::test]
 async fn paths_outside_the_workspace_are_refused() {
     let outside = workspace(&[("secret.tsx", "secret")]);
-    let server = Server::start(&[("a/card.tsx", "one"), ("a/card.css", "")]).await;
+    let server = Server::start(&[("a/card.tsx", "one"), ("a/card.scss", "")]).await;
     let a = server.client("human").await;
     let absolute = outside.path().join("secret.tsx");
     let absolute = absolute.to_str().unwrap();
@@ -231,7 +231,7 @@ async fn paths_outside_the_workspace_are_refused() {
         );
     }
     for (path, code) in [
-        ("a/card.css", "unsupported_file"),
+        ("a/card.scss", "unsupported_file"),
         ("a", "unsupported_file"),
         ("a/none.tsx", "document_missing"),
         ("", "invalid_request"),

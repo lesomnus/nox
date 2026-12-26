@@ -44,9 +44,12 @@ For your own app, a developer [sets Studio up once](../package/README.md). After
 ## Open a screen
 
 - **From the menu** — The name next to **Studio** at the top opens the list of screens.
+- **From the list** — **Screens**, above the layers, has the screens that you opened. Click one to go back to it.
 - **By name** — `Ctrl+O` finds any screen file of the project. Type parts of its name, such as `fixt gal` for `fixtures/gallery.tsx`, and press Enter. Files that cannot be shown say why.
 
 ![The dialog that finds a file by parts of its name](images/open-file.png)
+
+![The Screens list above the layers, with three open screens](images/screens.png)
 
 If a screen needs data that the app normally gives it, use **Preview states…**, or ask a developer to add an example to the [setup of Studio](../package/README.md#screens-that-need-something).
 
@@ -87,7 +90,7 @@ Select an element. Its properties are on the right.
 - **Size** — The three buttons beside **Width** and **Height** are Fixed, Hug and Fill. Fixed keeps the size. Hug follows the content. Fill takes the space that is left.
 - **On the canvas** — Drag the handles of the selection to resize it, and the hatched areas to change padding and gaps. Red lines show what a size is equal to. Hold `Ctrl` to turn snapping off, and Shift to write the nearest token.
 - **Padding** — The buttons beside **Sides** choose one value for all sides, one for each axis, or one for each side. There is no margin. Use the gap of the container to put space between elements.
-- **Round corners** — Drag one of the round handles inside the corners. Hold `Alt` for that corner only. An element has them when it has a radius, a background, a border or a shadow, and when its shorter side is at least 24 pixels long on the screen. Zoom in for a smaller one.
+- **Round corners** — Drag one of the round handles inside the corners. Hold `Alt` for that corner only. The change goes to where the radius comes from, which can be a [style sheet](#style-sheets). An element has them when it has a radius, a background, a border or a shadow, and when its shorter side is at least 24 pixels long on the screen. Zoom in for a smaller one. Corners that are ellipses, such as `40px / 20px`, have none.
 - **Remove a property** — Click the × next to its label. The element then has its default again.
 - **Less common properties** are behind **More** in each section.
 
@@ -96,6 +99,8 @@ A drag is saved when you release it. `Esc` cancels it. A field that is grey and 
 With several elements selected, you change all of them. **Mixed** marks what differs.
 
 ### How it looks
+
+![The Appearance section of a Stack, with its background and its corners](images/appearance.png)
 
 **Appearance** and **Typography** have the background, the border, the corners, the shadow, the opacity, and the color, size, weight, alignment and line height of text.
 
@@ -112,9 +117,20 @@ Studio writes a change to the first of these places that applies:
 
 ### Style sheets
 
-If the class of an element comes from a CSS Module, such as `className={styles.card}`, **Style sheet** shows its rules. Values that you can type in are saved in the style sheet, and `Ctrl+Z` takes them back like any other change. The link beside a rule opens it in **Code**.
+If an element has a class, **Style sheet** shows the rules of that class. Values that you can type in are saved in the style sheet, and `Ctrl+Z` takes them back like any other change. The link beside a rule opens it in **Code**.
+
+![A section with a class of a CSS Module. Style sheet shows its rule and says that two elements have it](images/style-sheet.png)
+
+Studio reads two kinds of files:
+
+- **CSS Modules**, such as `className={styles.card}` with `card.module.css`.
+- **Plain CSS** that the screen, something it uses or the [setup of Studio](../package/README.md#screens-that-need-something) imports, such as `import "./page.css"`. The class has to be a text, such as `className="card"`. One that code chooses is not looked up. A class of plain CSS is **global**: an element of any file can have it, and Studio says so.
+
+It does not read Sass and Less.
 
 - **Used by 3 elements** means that a change applies to all of them. Studio counts them first, which can take a second or two. Until then nothing can be edited. To change one alone, set the value under **Appearance**.
+- **May be used through code** means that nobody can count them, because code puts the class together or passes it on, such as `styles[size]`. A developer can tell you more. Studio names the files.
+- The round handles in the corners change the rule as well, if the radius comes from it and not from the element. The badge at the pointer then names the class. If other elements have it too, Studio asks once before it saves.
 - A color can be typed by its name in the design system, such as `brand`. The style sheet gets the variable behind it.
 - If somebody else changes a value while you type in its field, yours is not saved, and Studio says so.
 - Rules for a state or a screen size, such as `:hover` and `@media`, are only shown. So is a value that another rule for the class can replace. Studio says why.
@@ -188,6 +204,8 @@ If you work in a narrow frame of **Compare widths**, **Applies to** at the top o
 
 On a screen, a component of the app is one element, like an instance in Figma. You can move it, delete it, change its properties and what was put into it. Its inside belongs to the component, and a change there shows wherever the component is used.
 
+![A component on a screen. Its properties are those of this use](images/instance.png)
+
 To change the inside, open the component:
 
 1. Select it and press Enter, or choose **Edit component** in its properties or in the menu of a right click. If something was put into it, Enter selects that first.
@@ -195,11 +213,28 @@ To change the inside, open the component:
 3. Change it like a screen.
 4. Click the name of the screen in the bar, or press Esc until nothing is selected and once more.
 
+![An open component. The bar above it leads back to the screen](images/edit-component.png)
+
 A component inside of it opens in the same way.
+
+### Let every use have its own
+
+A text, a look or the content of an open component is the same wherever the component is used, until you make it a property:
+
+1. In the open component, select the element.
+2. Choose **Make a property…** in Properties, in the menu of a right click or with `Ctrl+/`.
+3. Choose what to make a property: its text, another value that is set, or **What is inside**.
+4. Type a name for it and choose **Make property**.
+
+Nothing looks different at first, because every use keeps what was there. Go back to the screen, select a use and give it its own value in Properties. What was inside becomes the content of the component, so you can then put other elements into a use.
+
+If the code of the component does not allow it, Studio says why and changes nothing. A developer can add the property in the source then.
 
 ### Make a component
 
 Select an element, or several that are next to each other, and choose **Create component…** in the menu of a right click or with `Ctrl+/`. Type a name and choose a new file or the file of the screen. Your selection becomes the first use of the new component.
+
+![The dialog for a new component](images/create-component.png)
 
 What the selection takes from the screen, such as a title, becomes a property of the component. Some things cannot be passed on safely, such as a click that changes something else on the screen. Studio then says what is in the way and changes nothing.
 
@@ -239,6 +274,8 @@ You can type `@` to mention a layer or a file, and paste a picture.
 
 To ask without leaving the canvas, select something and press `Ctrl+K`. A box opens next to it. Write what should change, or click an idea. When the draft is ready, **Save** keeps it, **Discard** takes it back, and another request in the box refines it. `Esc` puts the box away.
 
+![The box for a request next to the selected element](images/ask.png)
+
 Each changed layer has a small mark above its corner. Click it to see the code before and after. **Take back** undoes only that change and leaves the rest of the draft.
 
 A draft belongs to its screen. If you open another screen meanwhile, the box names the file of the draft and offers to go there. A request that you write on the new screen is about the new screen.
@@ -248,6 +285,8 @@ If another program saves the file, a finished draft moves on to the new version.
 While the assistant works, you cannot edit the file yourself. When its draft is finished, you can go on by hand: your edits go into the draft, and `Ctrl+Z` takes them back one by one. **Save** keeps all of it as one step in History, and **Discard** takes all of it back.
 
 If you close the window that asked, the draft is not lost. Open the screen in another window and choose **Take over this draft**. **Discard…** works in every window, after a question.
+
+![A bar above a draft whose window was closed, with the button to take it over](images/take-over.png)
 
 ## Take something back
 

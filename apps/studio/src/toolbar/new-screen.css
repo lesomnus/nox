@@ -77,6 +77,14 @@
 .new-screen fieldset .glyph {
   grid-row: span 2;
 }
+.new-screen fieldset .new-screen-plain {
+  grid-template-columns: minmax(0, 1fr);
+}
+.new-screen-plain small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .new-screen fieldset input {
   position: absolute;
   opacity: 0;

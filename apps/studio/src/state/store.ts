@@ -220,8 +220,10 @@ export type StudioState = Focus & {
     | "open"
     | "new"
     | "component"
+    | "property"
     | "actions"
     | "shared"
+    | "sheet"
     | "states";
   /** What somebody has to agree to, because an edit of this layer changes more than one element. */
   asking?: {
@@ -230,6 +232,8 @@ export type StudioState = Focus & {
     place: boolean;
     remove: boolean;
   };
+  /** What somebody has to agree to, because an edit of this rule changes more than one element. */
+  rule?: { title: string; text: string; yes: string };
   /** Where the insert dialog adds a component, unless it follows the selection. */
   insertAt?: Place;
   /** The layer whose name is being typed in Layers. The canvas gets the focus back if it had it. */
@@ -2304,6 +2308,12 @@ export const wrapLayers = (
 /** Ask for the name of a component that these layers become. */
 export const askComponent = (given: readonly string[]) =>
   onOutermost(given, false, () => setState({ dialog: "component" }));
+/** Ask which value of a layer becomes a property of the open component. */
+export const askProperty = (id: string) =>
+  consented([id], false, () => {
+    select(id);
+    setState({ dialog: "property" });
+  });
 /** Remove a container and leave its children in its place. */
 export const unwrapLayer = (id: string) =>
   onOutermost([id], false, ([id], layers) =>

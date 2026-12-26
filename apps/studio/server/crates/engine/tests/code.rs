@@ -596,6 +596,35 @@ fn every_design_command_can_join_a_batch() {
     assert_eq!(run(stale).unwrap_err().error.code(), "stale_revision");
 }
 
+#[test]
+fn a_new_property_needs_the_whole_component_and_nothing_else() {
+    let source = "type Props = { gap?: number };\n\
+        export function Card({ gap = 8 }: Props) {\n  return <p title={`${gap}`}>Hello</p>;\n}\n";
+    let expose = |targets: Json, allow: Json| {
+        let scope: Scope =
+            serde_json::from_value(json!({ "targets": targets, "allow": allow })).unwrap();
+        let command = json!({ "type": "expose", "id": "h0", "name": "content", "as": "text" });
+        let commands = [serde_json::from_value(command).unwrap()];
+        edit_batch(source, "", &scope, &commands)
+            .map(|edited| edited.source)
+            .map_err(|e| e.error.code())
+    };
+    let expected = "type Props = { gap?: number; text?: string };\n\
+        export function Card({ gap = 8, text = \"Hello\" }: Props) {\n  \
+        return <p title={`${gap}`}>{text}</p>;\n}\n";
+    let jsx = json!({ "jsx": true });
+    assert_eq!(expose(json!(["file"]), jsx.clone()).unwrap(), expected);
+    // The type of the props is outside of these.
+    for target in [json!({ "component": "Card" }), json!({ "jsx": "Card" })] {
+        assert_eq!(
+            expose(json!([target]), jsx.clone()),
+            Err("out_of_scope"),
+            "{target}"
+        );
+    }
+    assert_eq!(expose(json!(["file"]), json!({})), Err("operation_denied"));
+}
+
 /// Parentheses around JSX belong to its layout, but the code next to it does not.
 #[test]
 fn the_layout_of_an_edit_needs_no_permission_for_logic() {

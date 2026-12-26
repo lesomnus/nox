@@ -15,6 +15,7 @@ import {
   writeClipboard,
 } from "./clipboard";
 import { canBecome, componentOf, kindsFor, refusal } from "./nesting";
+import { canExpose } from "./expose";
 import { editComponent, isEditable } from "./screens";
 import {
   consented,
@@ -31,6 +32,7 @@ import {
   removeLayers,
   retagLayers,
   askComponent,
+  askProperty,
   selectAll,
   selectNear,
   startRename,
@@ -279,6 +281,14 @@ export function selectionActions(): ActionMenuGroup[] {
                 // After the menu gave the focus back.
                 run: () => void setTimeout(() => askComponent(ids)),
               },
+              ...(canExpose(layer) && single
+                ? [
+                    {
+                      label: "Make a property…",
+                      run: () => void setTimeout(() => askProperty(layer.id)),
+                    },
+                  ]
+                : []),
             ],
           },
         ]

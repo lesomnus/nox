@@ -99,7 +99,7 @@ test("only files that can be opened are offered, and the others say why", async 
   // Any path can be typed. The server decides.
   for (const [path, reason] of [
     ["../secret.tsx", "outside the workspace"],
-    ["package.json", "Only TSX files"],
+    ["package.json", "Only TSX and CSS files"],
     ["nowhere.tsx", "does not exist"],
     ["apps/studio/src/app.tsx", "part of Nox Studio itself"],
     ["node_modules/x.tsx", ""],

@@ -1,0 +1,132 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { expect, test, type Studio } from "./studio";
+
+const css = `@import "./base.css";
+
+/* Offers on the first page */
+.promo-tile {
+  color: #333333; /* ink */
+  padding: 8px;
+  border-radius: 4px;
+}
+
+.promo-tile:hover { color: red }
+
+.promo-line { gap: 4px }
+`;
+const base = `.promo-base {\n\tfont-size: 20px\n}\n`;
+const other = `export const Other = () => <i className="promo-line" />;\n`;
+const source = `import "./page.css";
+
+export default function Page() {
+  const size = "line";
+  return (
+    <main style={{ padding: 24 }}>
+      <section className="promo-tile">Tile</section>
+      <p className="promo-line unknown">One</p>
+      <p className="promo-base">Base</p>
+      <p className={size === "line" ? "promo-base" : undefined}>Code</p>
+    </main>
+  );
+}
+`;
+test.use({
+  source,
+  files: { "page.css": css, "base.css": base, "other.tsx": other },
+});
+
+const at = (studio: Studio, name: string) =>
+  resolve(dirname(studio.file), name);
+const read = (studio: Studio, name = "page.css") =>
+  readFileSync(at(studio, name), "utf8");
+const select = (studio: Studio, text: string) =>
+  studio.layers().filter({ hasText: text }).first().click();
+
+test("a rule of plain CSS is edited in its file", async ({ studio, page }) => {
+  await select(studio, "Tile");
+  const section = page.getByRole("region", { name: "Style sheet" });
+  const note = section.getByRole("note");
+  await expect(note).toContainText(".promo-tile is global");
+  await expect(note).toContainText("It is used by 1 element.");
+  await expect(section).toContainText("page.css:4");
+  await expect(
+    section.getByRole("group", { name: ".promo-tile:hover" }),
+  ).toContainText("Not a single class");
+
+  const tile = studio.screen().getByText("Tile");
+  const padding = section.getByRole("textbox", { name: "padding of" });
+  await padding.fill("12");
+  await padding.press("Enter");
+  const wide = css.replace("padding: 8px", "padding: 12px");
+  await expect.poll(() => read(studio)).toBe(wide);
+  await expect(tile).toHaveCSS("padding", "12px");
+  await expect(tile).not.toHaveAttribute("style", /padding/);
+  await page.reload();
+  await studio.loaded();
+  // It is still a step of this window.
+  await studio.button("Undo").click();
+  await expect.poll(() => read(studio)).toBe(css);
+  // Another program saves the file.
+  await select(studio, "Tile");
+  writeFileSync(at(studio, "page.css"), css.replace("4px;", "6px;"));
+  await expect(
+    section.getByRole("textbox", { name: "border-radius of" }),
+  ).toHaveValue("6px");
+  expect(studio.read()).toBe(source);
+});
+
+test("a global class says who else has it", async ({ studio, page }) => {
+  await select(studio, "One");
+  const section = page.getByRole("region", { name: "Style sheet" });
+  await expect(section.getByRole("note")).toContainText(
+    "It is used by 2 elements in 2 files. A change applies to all of them.",
+  );
+  await expect(section.getByRole("note")).toHaveCount(1);
+  const gap = section.getByRole("textbox", { name: "gap of" });
+  await gap.fill("9");
+  await gap.press("Enter");
+  await expect
+    .poll(() => read(studio))
+    .toBe(css.replace("gap: 4px", "gap: 9px"));
+});
+
+test("a style sheet that another one imports is edited as well", async ({
+  studio,
+  page,
+}) => {
+  await select(studio, "Base");
+  const section = page.getByRole("region", { name: "Style sheet" });
+  await expect(section.getByRole("note")).toContainText(
+    "It is used by 2 elements.",
+  );
+  const size = section.getByRole("textbox", { name: "font-size of" });
+  await size.fill("30");
+  await size.press("Enter");
+  await expect
+    .poll(() => read(studio, "base.css"))
+    .toBe(base.replace("20px", "30px"));
+  await expect(studio.screen().getByText("Base")).toHaveCSS(
+    "font-size",
+    "30px",
+  );
+  // Code chooses the class of this one, so its rule is not shown.
+  await select(studio, "Code");
+  await expect(section).toHaveCount(0);
+});
+
+test("a rule that is written later shows without a reload", async ({
+  studio,
+  page,
+}) => {
+  await select(studio, "One");
+  const section = page.getByRole("region", { name: "Style sheet" });
+  await expect(section.getByRole("note")).toHaveCount(1);
+  writeFileSync(
+    at(studio, "page.css"),
+    css + "\n.unknown {\n  opacity: 0.5;\n}\n",
+  );
+  await expect(
+    section.getByRole("textbox", { name: "opacity of .unknown" }),
+  ).toHaveValue("0.5");
+});

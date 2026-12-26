@@ -336,8 +336,12 @@ impl<'a> Batch<'a> {
         {
             after.made = Some(name);
         }
+        // The engine wrote the new property itself, which is all that this command adds to the code
+        // of a component. The component still has to be in the scope as a whole.
+        let mut scope = self.scope.clone();
+        scope.allow.logic |= matches!(action, Action::Expose { .. });
         // The engine wrote this import itself, from the catalog.
-        verify::permissions(before, after, self.scope, |module| {
+        verify::permissions(before, after, &scope, |module| {
             let catalog = &self.engine.catalog;
             let is_new =
                 matches!(&action, Action::Extract { module: Some(new), .. } if new == module);

@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 use sha2::{Digest, Sha256};
@@ -11,6 +12,7 @@ use crate::edit::{
     surround,
 };
 use crate::error::EditError;
+use crate::expose::{self, MARK, Prop};
 use crate::extract::{self, Extraction, Writer};
 use crate::ids::{Use, duplicate_ids, ids_in, rename_ids, renumber_ids};
 use crate::imports::{self, Clause};
@@ -1070,6 +1072,12 @@ impl<'a> Document<'a> {
                 };
                 self.extract(id, &extraction, *scope)
             }
+            Action::Expose {
+                id,
+                name,
+                prop,
+                scope,
+            } => self.expose(id, name, prop, *scope),
             Action::Unwrap { id, scope } => self.unwrap(id, *scope),
             Action::Retag { id, name, scope } => self.retag(id, name, *scope),
             Action::Paste {
@@ -2334,6 +2342,220 @@ impl<'a> Document<'a> {
         })
     }
 
+    /// Makes a value of an element, or what is inside of it, a property of the component around it.
+    fn expose(
+        &self,
+        id: &str,
+        name: &str,
+        prop: &str,
+        scope: Option<LayerScope>,
+    ) -> Result<Edited, EditError> {
+        if name == "children" {
+            return self.expose_children(id, prop, scope);
+        }
+        expose::check_prop(prop)?;
+        if prop == "children" {
+            return Err(EditError::InvalidName);
+        }
+        let target = self.target(id, name, scope)?;
+        // It belongs to the layer in Studio, and means nothing to the app.
+        if name == "data-nox-name" {
+            return Err(EditError::LockedProperty);
+        }
+        let element = target.element;
+        let value = target.field.and_then(|field| field.value.as_ref());
+        let place = if !target.is_content {
+            target.attribute.map(Attribute::range)
+        } else if name == "content" {
+            Content::read(&self.source, &self.parsed, element).sole()
+        } else {
+            None
+        };
+        let (Some(value), Some(place)) = (value, place) else {
+            return Err(EditError::InvalidPath);
+        };
+        let layer = self.position(id)?;
+        let origin = self.origins[self.elements[layer]].as_ref();
+        let layer = &self.model.layers[layer];
+        let end = self.end();
+        let start = element.range.start;
+        let changes = expose::component_around(&self.source, start, |component| {
+            if start < component.body() {
+                return Err(EditError::LockedProperty);
+            }
+            let is_html = matches!(origin, Some(Origin::Html(_)));
+            let is_text = target.is_content || (is_html && is_plain_text(name));
+            let kind = if is_text {
+                "string".into()
+            } else {
+                let is_known = match origin {
+                    Some(Origin::Html(_)) => true,
+                    Some(Origin::Catalog(_)) => !expose::depends_on_others(&layer.name, name),
+                    _ => false,
+                };
+                if !is_known {
+                    return Err(EditError::NeedsScope(format!(
+                        "Studio cannot tell the type of {name}. Add the property in the source."
+                    )));
+                }
+                let of = if is_html {
+                    self.style.quoted(&layer.name)
+                } else {
+                    format!("typeof {}", element.name.of(&self.source))
+                };
+                let props = component.react_type("ComponentProps")?;
+                format!("{props}<{of}>[{}]", self.style.quoted(name))
+            };
+            let prop = Prop {
+                name: prop,
+                kind,
+                value: &|_| print::literal(value, None),
+                tall: false,
+            };
+            component.add_prop(&prop, &self.style, end)
+        })?;
+        let text = if target.is_content {
+            format!("{{{prop}}}")
+        } else {
+            format!("{name}={{{prop}}}")
+        };
+        let used = Change { range: place, text };
+        let changes = changes.into_iter().chain([used]).collect();
+        Ok(Edited::new(&self.source, changes).touching(vec![start]))
+    }
+
+    /// After the statements of the file.
+    fn end(&self) -> &'static str {
+        if imports::has_semicolons(&self.source, &self.parsed.head, &self.style) {
+            ";"
+        } else {
+            ""
+        }
+    }
+
+    fn expose_children(
+        &self,
+        id: &str,
+        prop: &str,
+        scope: Option<LayerScope>,
+    ) -> Result<Edited, EditError> {
+        if prop != "children" {
+            return Err(EditError::InvalidName);
+        }
+        let layer = self.single(id, scope)?;
+        let element = self.element(layer);
+        let origin = self.origins[self.elements[layer]].as_ref();
+        let is_known = matches!(origin, Some(Origin::Html(_) | Origin::Catalog(_)));
+        let content = self.visible(element);
+        let (Some(closing), Some(first), true) = (element.closing, content.first(), is_known)
+        else {
+            return Err(EditError::NotContainer);
+        };
+        let place = Range {
+            start: element.opening.end,
+            end: closing,
+        };
+        let start = element.range.start;
+        let fields = &self.model.layers[layer].fields;
+        let only = fields.iter().find(|field| field.name == "content");
+        let only = only.and_then(|field| field.value.as_ref());
+        let sole = Content::read(&self.source, &self.parsed, element).sole();
+        let instead = format!("{{{prop}}}");
+        let (source, style, end) = (&*self.source, &self.style, self.end());
+        let add = |value: &dyn Fn(&str) -> String, tall| {
+            expose::component_around(source, start, |component| {
+                if start < component.body() {
+                    return Err(EditError::NotContainer);
+                }
+                let kind = component.react_type("ReactNode")?;
+                let prop = Prop {
+                    name: prop,
+                    kind,
+                    value,
+                    tall,
+                };
+                component.add_prop(&prop, style, end)
+            })
+        };
+        if let (Some(text @ Value::Text(_)), Some(range)) = (only, sole) {
+            let mut changes = add(&|_| print::literal(text, None), false)?;
+            changes.push(Change {
+                range,
+                text: instead,
+            });
+            return Ok(Edited::new(source, changes).touching(vec![start]));
+        }
+        // What is wrong with the component comes first.
+        expose::component_around(source, start, |component| {
+            if start < component.body() {
+                return Err(EditError::NotContainer);
+            }
+            component.react_type("ReactNode")
+        })?;
+        let range = expose::trimmed(source, place);
+        let needs = Locals::read(source).needs(range, None, false)?;
+        if let Some((name, _)) = needs.props.first() {
+            return Err(EditError::NeedsScope(format!(
+                "{name} belongs to the component. Choose something that does not use it."
+            )));
+        }
+        let is_element = |child: &Child| matches!(child, Child::Element(_));
+        let one = content.len() == 1 && is_element(first.0) && first.1 == range;
+        let braces = (content.iter())
+            .filter(|(child, _)| matches!(child, Child::Expression(..) | Child::Empty))
+            .count();
+        let lines = range.of(source).contains('\n');
+        let tall = lines || (!one && (content.iter().any(|(c, _)| is_element(c)) || braces > 1));
+        let newline = newline(source);
+        let deep = RefCell::new(String::new());
+        let value = |indent: &str| {
+            let unit = style.deeper(indent, source);
+            let inner = format!("{indent}{unit}");
+            let deeper = if one {
+                inner.clone()
+            } else {
+                format!("{inner}{unit}")
+            };
+            let flat = range.of(source);
+            let text = match (tall, one) {
+                (false, true) => format!("{MARK}{flat}"),
+                (false, false) => format!("<>{MARK}{flat}</>"),
+                (true, true) => format!("({newline}{inner}{MARK}{newline}{indent})"),
+                (true, false) => format!(
+                    "({newline}{inner}<>{newline}{deeper}{MARK}{newline}{inner}</>{newline}{indent})"
+                ),
+            };
+            deep.replace(deeper);
+            text
+        };
+        let mut changes = add(&value, tall)?;
+        changes.push(Change {
+            range: place,
+            text: instead,
+        });
+        changes.sort_by_key(|c| c.range.start);
+        let inner = reindent(source, range, &deep.borrow(), &self.parsed.verbatim);
+        let moved = apply(source, &inner);
+        let moved = &moved[range.start..moved.len() - (source.len() - range.end)];
+        let holder = changes.iter().position(|c| c.text.contains(MARK));
+        let holder = holder.ok_or(EditError::Syntax)?;
+        let offset = changes[holder].text.find(MARK).unwrap_or_default();
+        let lead = &changes[holder].text[..offset];
+        let lead = (lead.trim_end_matches([' ', '\t', '\r', '\n']))
+            .strip_suffix("<>")
+            .filter(|_| !one)
+            .map(|before| offset - before.len());
+        let text = if tall { moved } else { "" };
+        changes[holder].text = changes[holder].text.replacen(MARK, text, 1);
+        let mut touched = vec![start];
+        touched.extend(self.starts_in(range));
+        let mut edited = Edited::carry(source, range, offset, inner, changes, holder);
+        if let (Some(lead), Some(start)) = (lead, edited.target()) {
+            edited.added = vec![start - lead];
+        }
+        Ok(edited.touching(touched))
+    }
+
     fn unwrap(&self, id: &str, scope: Option<LayerScope>) -> Result<Edited, EditError> {
         let position = self.single(id, scope)?;
         let element = self.element(position);
@@ -2640,6 +2862,22 @@ fn shown(element: &Element) -> impl Iterator<Item = Range> {
     })
 }
 
+/// Attributes of HTML that are a text, whatever element has them.
+fn is_plain_text(name: &str) -> bool {
+    matches!(
+        name,
+        "id" | "className"
+            | "title"
+            | "alt"
+            | "href"
+            | "src"
+            | "placeholder"
+            | "name"
+            | "lang"
+            | "aria-label"
+    ) || name.starts_with("data-")
+}
+
 /// Where a position is after changes in front of it.
 fn shift(changes: &[Change], at: usize) -> usize {
     let passed = changes.iter().filter(|c| c.range.end <= at);
@@ -2728,6 +2966,7 @@ impl Tracker {
             | Action::Unset { id, .. }
             | Action::List { id, .. }
             | Action::Insert { id, .. }
+            | Action::Expose { id, .. }
             | Action::Unwrap { id, .. }
             | Action::Retag { id, .. }
             | Action::Paste { id, .. }

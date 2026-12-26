@@ -12,6 +12,7 @@ mod css;
 mod document;
 mod edit;
 mod error;
+mod expose;
 mod extract;
 mod ids;
 mod imports;

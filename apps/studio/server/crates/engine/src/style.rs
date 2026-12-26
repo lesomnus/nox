@@ -150,6 +150,12 @@ impl Style {
         format!("{{{quote} {quote}}}")
     }
 
+    /// A string in code.
+    pub fn quoted(&self, text: &str) -> String {
+        let quote = self.quote.unwrap_or('"');
+        format!("{quote}{text}{quote}")
+    }
+
     pub fn step(&self, indent: &str) -> &'static str {
         self.unit.unwrap_or(step(indent))
     }

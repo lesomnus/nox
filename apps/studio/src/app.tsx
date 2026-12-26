@@ -17,6 +17,7 @@ import { QuickActions } from "./palette/quick-actions";
 import { QuickInsert } from "./palette/quick-insert";
 import { CANVAS_MIN, fitPanels, limits, LINE } from "./panels/fit";
 import { SharedDialog } from "./inspector/shared";
+import { SheetDialog } from "./inspector/sheet";
 import { panelsIn, type PanelSlot } from "./panels/registry";
 import { Dock, Slot } from "./panels/slot";
 import { useWindowWidth } from "./panels/width";
@@ -26,6 +27,7 @@ import { handleShortcut, listenToClipboard } from "./toolbar/shortcuts";
 import { LostNotice } from "./toolbar/lost-notice";
 import { ErrorNotice, StatusBar } from "./toolbar/status-bar";
 import { CreateComponentDialog } from "./toolbar/create-component";
+import { MakePropertyDialog } from "./toolbar/make-property";
 import { NewScreenDialog } from "./toolbar/new-screen";
 import { StatesDialog } from "./toolbar/states-dialog";
 import { OpenDialog } from "./toolbar/open-dialog";
@@ -195,12 +197,14 @@ export function Studio() {
       {!bare && <StatusBar />}
       <HelpDialog />
       <SharedDialog />
+      <SheetDialog />
       <QuickInsert />
       <QuickActions />
       <ContextMenu />
       <OpenDialog />
       <NewScreenDialog />
       <CreateComponentDialog />
+      <MakePropertyDialog />
       <StatesDialog />
     </div>
   );

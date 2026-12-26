@@ -1,10 +1,10 @@
 import { parseAst } from "vite";
 
 /** Any node of a syntax tree. */
-type Node = { type: string; [key: string]: any };
+export type Node = { type: string; [key: string]: any };
 const isNode = (value: unknown): value is Node =>
   typeof (value as Node | null)?.type === "string";
-function* partsOf(node: Node): Generator<Node> {
+export function* partsOf(node: Node): Generator<Node> {
   for (const value of Object.values(node))
     if (Array.isArray(value)) yield* value.filter(isNode);
     else if (isNode(value)) yield value;

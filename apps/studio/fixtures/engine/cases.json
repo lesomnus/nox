@@ -33839,6 +33839,1915 @@
     }
   },
   {
+    "name": "expose text of a component without parameters",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({ label = \"Hello\" }: { label?: string }) {\n  return (\n    <main>\n      <Text weight=\"bold\">{label}</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose text with other settings",
+    "source": "import { Button, Stack, Text } from '@lesomnus/nox'\nexport function Card() {\n\treturn (\n\t\t<main>\n\t\t\t<Text>Hello</Text>\n\t\t</main>\n\t)\n}\n",
+    "options": {
+      "format": {
+        "semi": false,
+        "singleQuote": true,
+        "trailingComma": "none",
+        "bracketSpacing": false,
+        "useTabs": true
+      }
+    },
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from '@lesomnus/nox'\nexport function Card({label = 'Hello'}: {label?: string}) {\n\treturn (\n\t\t<main>\n\t\t\t<Text>{label}</Text>\n\t\t</main>\n\t)\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose text with other settings and parameters",
+    "source": "import {Button, Stack, Text} from '@lesomnus/nox'\nexport function Card({note, other}: {note: string; other: string}) {\n\treturn (\n\t\t<main>\n\t\t\t<Text>Hello, this is a long text</Text>\n\t\t</main>\n\t)\n}\n",
+    "options": {
+      "format": {
+        "semi": false,
+        "singleQuote": true,
+        "trailingComma": "none",
+        "bracketSpacing": false,
+        "useTabs": true
+      }
+    },
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import {Button, Stack, Text} from '@lesomnus/nox'\nexport function Card({\n\tnote,\n\tother,\n\tlabel = 'Hello, this is a long text'\n}: {\n\tnote: string\n\tother: string\n\tlabel?: string\n}) {\n\treturn (\n\t\t<main>\n\t\t\t<Text>{label}</Text>\n\t\t</main>\n\t)\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose an attribute",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport const Card = () => {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n};\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "weight", "as": "weight" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport const Card = ({\n  weight = \"bold\",\n}: {\n  weight?: React.ComponentProps<typeof Text>[\"weight\"];\n}) => {\n  return (\n    <main>\n      <Text weight={weight}>Hello</Text>\n    </main>\n  );\n};\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose an attribute of HTML",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <button type=\"submit\">Go</button>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "h1", "name": "type", "as": "kind" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({\n  kind = \"submit\",\n}: {\n  kind?: React.ComponentProps<\"button\">[\"type\"];\n}) {\n  return (\n    <main>\n      <button type={kind}>Go</button>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "h1", "to": "h1" }
+      ]
+    }
+  },
+  {
+    "name": "expose a text attribute of HTML",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <p title=\"a &quot;b&quot; &amp; 'c'\">Go</p>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "h1", "name": "title", "as": "title" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({ title = \"a \\\"b\\\" & 'c'\" }: { title?: string }) {\n  return (\n    <main>\n      <p title={title}>Go</p>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "h1", "to": "h1" }
+      ]
+    }
+  },
+  {
+    "name": "expose a flag",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Button disabled>Go</Button>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "disabled", "as": "isOff" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({\n  isOff = true,\n}: {\n  isOff?: React.ComponentProps<typeof Button>[\"disabled\"];\n}) {\n  return (\n    <main>\n      <Button disabled={isOff}>Go</Button>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose a flag that is off",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Button disabled={false}>Go</Button>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "disabled", "as": "isOff" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({\n  isOff = false,\n}: {\n  isOff?: React.ComponentProps<typeof Button>[\"disabled\"];\n}) {\n  return (\n    <main>\n      <Button disabled={isOff}>Go</Button>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose a negative number",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <p tabIndex={-1}>Go</p>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "h1", "name": "tabIndex", "as": "order" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({\n  order = -1,\n}: {\n  order?: React.ComponentProps<\"p\">[\"tabIndex\"];\n}) {\n  return (\n    <main>\n      <p tabIndex={order}>Go</p>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "h1", "to": "h1" }
+      ]
+    }
+  },
+  {
+    "name": "expose a string in braces",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text>{\"a \\\"b\\\" \"}</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({ label = 'a \"b\" ' }: { label?: string }) {\n  return (\n    <main>\n      <Text>{label}</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose text next to a comment",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text>{/* why */}Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({ label = \"Hello\" }: { label?: string }) {\n  return (\n    <main>\n      <Text>\n        {/* why */}\n        {label}\n      </Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose without a value",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "lines", "as": "lines" }
+    ],
+    "expect": { "error": true, "code": "invalid_path" }
+  },
+  {
+    "name": "expose an empty text",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text></Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": { "error": true, "code": "invalid_path" }
+  },
+  {
+    "name": "expose text among others",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text>Hello {1}</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content.0", "as": "label" }
+    ],
+    "expect": { "error": true, "code": "invalid_path" }
+  },
+  {
+    "name": "expose text that is code",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text>{1 + 1}</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "expose what does not exist",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "nothing", "as": "label" }
+    ],
+    "expect": { "error": true, "code": "unknown_property" }
+  },
+  {
+    "name": "expose the name of a layer",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text data-nox-name=\"Title\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "data-nox-name", "as": "label" }
+    ],
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "expose what depends on other properties",
+    "source": "import { LinkButton } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <LinkButton href=\"/\" inactive>Go</LinkButton>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "inactive", "as": "off" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Studio cannot tell the type of inactive. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose a property of another component",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { Star } from \"./star\";\nexport function Card() {\n  return (\n    <main>\n      <Star size={1} />\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "x0", "name": "size", "as": "size" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Studio cannot tell the type of size. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose the text of another component",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Tag({ children }: { children: string }) {\n  return <b>{children}</b>;\n}\nexport function Card() {\n  return (\n    <main>\n      <Tag>New</Tag>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "x0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Tag({ children }: { children: string }) {\n  return <b>{children}</b>;\n}\nexport function Card({ label = \"New\" }: { label?: string }) {\n  return (\n    <main>\n      <Tag>{label}</Tag>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "h1", "to": "h1" },
+        { "from": "x0", "to": "x0" }
+      ]
+    }
+  },
+  {
+    "name": "expose a list",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Stack below={[{ width: 400, gap: 4 }]}>\n        <Text>A</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "below", "as": "below" }
+    ],
+    "expect": { "error": true, "code": "invalid_path" }
+  },
+  {
+    "name": "expose with the name \"Label\"",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "Label" }
+    ],
+    "expect": { "error": true, "code": "invalid_name" }
+  },
+  {
+    "name": "expose with the name \"class\"",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "class" }
+    ],
+    "expect": { "error": true, "code": "invalid_name" }
+  },
+  {
+    "name": "expose with the name \"key\"",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "key" }
+    ],
+    "expect": { "error": true, "code": "invalid_name" }
+  },
+  {
+    "name": "expose with the name \"ref\"",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "ref" }
+    ],
+    "expect": { "error": true, "code": "invalid_name" }
+  },
+  {
+    "name": "expose with the name \"my-label\"",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "my-label" }
+    ],
+    "expect": { "error": true, "code": "invalid_name" }
+  },
+  {
+    "name": "expose with the name \"\"",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [{ "type": "expose", "id": "n0", "name": "content", "as": "" }],
+    "expect": { "error": true, "code": "invalid_name" }
+  },
+  {
+    "name": "expose with the name \"_a\"",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "_a" }
+    ],
+    "expect": { "error": true, "code": "invalid_name" }
+  },
+  {
+    "name": "expose with the name \"children\"",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "children" }
+    ],
+    "expect": { "error": true, "code": "invalid_name" }
+  },
+  {
+    "name": "expose with one property",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport default function Card({ note }: { note: string }) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport default function Card({\n  note,\n  label = \"Hello\",\n}: {\n  note: string;\n  label?: string;\n}) {\n  return (\n    <main>\n      <Text weight=\"bold\">{label}</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with one property",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport default function Card({ note }: { note: string }) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport default function Card({\n  note,\n  children = (\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n  ),\n}: {\n  note: string;\n  children?: React.ReactNode;\n}) {\n  return (\n    <main>\n      <Stack gap={4}>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n2" },
+        { "from": "n1", "to": "n0" },
+        { "from": "n2", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "expose with no room on the line",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport default function Card({ note, description }: { note: string; description?: string }) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport default function Card({\n  note,\n  description,\n  label = \"Hello\",\n}: {\n  note: string;\n  description?: string;\n  label?: string;\n}) {\n  return (\n    <main>\n      <Text weight=\"bold\">{label}</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with no room on the line",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport default function Card({ note, description }: { note: string; description?: string }) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport default function Card({\n  note,\n  description,\n  children = (\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n  ),\n}: {\n  note: string;\n  description?: string;\n  children?: React.ReactNode;\n}) {\n  return (\n    <main>\n      <Stack gap={4}>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n2" },
+        { "from": "n1", "to": "n0" },
+        { "from": "n2", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "expose with lines and comments",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({\n  note, // Why\n  size = 1, // How\n}: {\n  note: string; // Why\n  size?: number; // How\n}) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({\n  note, // Why\n  size = 1, // How\n  label = \"Hello\",\n}: {\n  note: string; // Why\n  size?: number; // How\n  label?: string;\n}) {\n  return (\n    <main>\n      <Text weight=\"bold\">{label}</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with lines and comments",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({\n  note, // Why\n  size = 1, // How\n}: {\n  note: string; // Why\n  size?: number; // How\n}) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({\n  note, // Why\n  size = 1, // How\n  children = (\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n  ),\n}: {\n  note: string; // Why\n  size?: number; // How\n  children?: React.ReactNode;\n}) {\n  return (\n    <main>\n      <Stack gap={4}>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n2" },
+        { "from": "n1", "to": "n0" },
+        { "from": "n2", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "expose with lines without a comma",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({\n  note,\n  size\n}: {\n  note: string\n  size?: number\n}) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({\n  note,\n  size,\n  label = \"Hello\",\n}: {\n  note: string\n  size?: number;\n  label?: string;\n}) {\n  return (\n    <main>\n      <Text weight=\"bold\">{label}</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with lines without a comma",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({\n  note,\n  size\n}: {\n  note: string\n  size?: number\n}) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({\n  note,\n  size,\n  children = (\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n  ),\n}: {\n  note: string\n  size?: number;\n  children?: React.ReactNode;\n}) {\n  return (\n    <main>\n      <Stack gap={4}>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n2" },
+        { "from": "n1", "to": "n0" },
+        { "from": "n2", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "expose with commas between types",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ note }: { note: string, size?: number }) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({\n  note,\n  label = \"Hello\",\n}: {\n  note: string;\n  size?: number;\n  label?: string;\n}) {\n  return (\n    <main>\n      <Text weight=\"bold\">{label}</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with commas between types",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ note }: { note: string, size?: number }) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({\n  note,\n  children = (\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n  ),\n}: {\n  note: string;\n  size?: number;\n  children?: React.ReactNode;\n}) {\n  return (\n    <main>\n      <Stack gap={4}>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n2" },
+        { "from": "n1", "to": "n0" },
+        { "from": "n2", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "expose with the rest",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ note, ...rest }: { note: string }) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({\n  note,\n  label = \"Hello\",\n  ...rest\n}: {\n  note: string;\n  label?: string;\n}) {\n  return (\n    <main>\n      <Text weight=\"bold\">{label}</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with the rest",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ note, ...rest }: { note: string }) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({\n  note,\n  children = (\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n  ),\n  ...rest\n}: {\n  note: string;\n  children?: React.ReactNode;\n}) {\n  return (\n    <main>\n      <Stack gap={4}>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n2" },
+        { "from": "n1", "to": "n0" },
+        { "from": "n2", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "expose with the rest on a line",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({\n  note,\n  ...rest\n}: {\n  note: string;\n}) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({\n  note,\n  label = \"Hello\",\n  ...rest\n}: {\n  note: string;\n  label?: string;\n}) {\n  return (\n    <main>\n      <Text weight=\"bold\">{label}</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with the rest on a line",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({\n  note,\n  ...rest\n}: {\n  note: string;\n}) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({\n  note,\n  children = (\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n  ),\n  ...rest\n}: {\n  note: string;\n  children?: React.ReactNode;\n}) {\n  return (\n    <main>\n      <Stack gap={4}>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n2" },
+        { "from": "n1", "to": "n0" },
+        { "from": "n2", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "expose with only the rest",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ ...rest }: { note: string }) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ label = \"Hello\", ...rest }: { note: string; label?: string }) {\n  return (\n    <main>\n      <Text weight=\"bold\">{label}</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with only the rest",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ ...rest }: { note: string }) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({\n  children = (\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n  ),\n  ...rest\n}: {\n  note: string;\n  children?: React.ReactNode;\n}) {\n  return (\n    <main>\n      <Stack gap={4}>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n2" },
+        { "from": "n1", "to": "n0" },
+        { "from": "n2", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "expose with nothing taken",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({}: {}) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ label = \"Hello\" }: { label?: string }) {\n  return (\n    <main>\n      <Text weight=\"bold\">{label}</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with nothing taken",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({}: {}) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({\n  children = (\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n  ),\n}: {\n  children?: React.ReactNode;\n}) {\n  return (\n    <main>\n      <Stack gap={4}>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n2" },
+        { "from": "n1", "to": "n0" },
+        { "from": "n2", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "expose with an interface",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ninterface Props {\n  note: string;\n}\nfunction Card({ note }: Props) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ninterface Props {\n  note: string;\n  label?: string;\n}\nfunction Card({ note, label = \"Hello\" }: Props) {\n  return (\n    <main>\n      <Text weight=\"bold\">{label}</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with an interface",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ninterface Props {\n  note: string;\n}\nfunction Card({ note }: Props) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ninterface Props {\n  note: string;\n  children?: React.ReactNode;\n}\nfunction Card({\n  note,\n  children = (\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n  ),\n}: Props) {\n  return (\n    <main>\n      <Stack gap={4}>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n2" },
+        { "from": "n1", "to": "n0" },
+        { "from": "n2", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "expose with an interface without anything",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ninterface Props {}\nfunction Card({}: Props) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ninterface Props {\n  label?: string;\n}\nfunction Card({ label = \"Hello\" }: Props) {\n  return (\n    <main>\n      <Text weight=\"bold\">{label}</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with an interface without anything",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ninterface Props {}\nfunction Card({}: Props) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ninterface Props {\n  children?: React.ReactNode;\n}\nfunction Card({\n  children = (\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n  ),\n}: Props) {\n  return (\n    <main>\n      <Stack gap={4}>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n2" },
+        { "from": "n1", "to": "n0" },
+        { "from": "n2", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "expose with an interface on one line",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ninterface Props { note: string }\nfunction Card({ note }: Props) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ninterface Props { note: string; label?: string }\nfunction Card({ note, label = \"Hello\" }: Props) {\n  return (\n    <main>\n      <Text weight=\"bold\">{label}</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with an interface on one line",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ninterface Props { note: string }\nfunction Card({ note }: Props) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ninterface Props { note: string; children?: React.ReactNode }\nfunction Card({\n  note,\n  children = (\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n  ),\n}: Props) {\n  return (\n    <main>\n      <Stack gap={4}>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n2" },
+        { "from": "n1", "to": "n0" },
+        { "from": "n2", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "expose with an exported interface",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport interface Props {\n  note: string;\n}\nfunction Card({ note }: Props) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport interface Props {\n  note: string;\n  label?: string;\n}\nfunction Card({ note, label = \"Hello\" }: Props) {\n  return (\n    <main>\n      <Text weight=\"bold\">{label}</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with an exported interface",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport interface Props {\n  note: string;\n}\nfunction Card({ note }: Props) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport interface Props {\n  note: string;\n  children?: React.ReactNode;\n}\nfunction Card({\n  note,\n  children = (\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n  ),\n}: Props) {\n  return (\n    <main>\n      <Stack gap={4}>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n2" },
+        { "from": "n1", "to": "n0" },
+        { "from": "n2", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "expose with a type after it",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ note }: Props) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\ntype Props = { note: string };\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ note, label = \"Hello\" }: Props) {\n  return (\n    <main>\n      <Text weight=\"bold\">{label}</Text>\n    </main>\n  );\n}\ntype Props = { note: string; label?: string };\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with a type after it",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ note }: Props) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\ntype Props = { note: string };\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({\n  note,\n  children = (\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n  ),\n}: Props) {\n  return (\n    <main>\n      <Stack gap={4}>{children}</Stack>\n    </main>\n  );\n}\ntype Props = { note: string; children?: React.ReactNode };\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n2" },
+        { "from": "n1", "to": "n0" },
+        { "from": "n2", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "expose with an async function",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nasync function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nasync function Card({ label = \"Hello\" }: { label?: string }) {\n  return (\n    <main>\n      <Text weight=\"bold\">{label}</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with an async function",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nasync function Card() {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nasync function Card({\n  children = (\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n  ),\n}: {\n  children?: React.ReactNode;\n}) {\n  return (\n    <main>\n      <Stack gap={4}>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n2" },
+        { "from": "n1", "to": "n0" },
+        { "from": "n2", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "expose with a type that is returned",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card(): React.ReactNode {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ label = \"Hello\" }: { label?: string }): React.ReactNode {\n  return (\n    <main>\n      <Text weight=\"bold\">{label}</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with a type that is returned",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card(): React.ReactNode {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({\n  children = (\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n  ),\n}: {\n  children?: React.ReactNode;\n}): React.ReactNode {\n  return (\n    <main>\n      <Stack gap={4}>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n2" },
+        { "from": "n1", "to": "n0" },
+        { "from": "n2", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "expose with a type parameter",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card<T>({ note }: { note: T }) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card<T>({ note, label = \"Hello\" }: { note: T; label?: string }) {\n  return (\n    <main>\n      <Text weight=\"bold\">{label}</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with a type parameter",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card<T>({ note }: { note: T }) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card<T>({\n  note,\n  children = (\n    <>\n      <Text>A</Text>\n      <Text>B</Text>\n    </>\n  ),\n}: {\n  note: T;\n  children?: React.ReactNode;\n}) {\n  return (\n    <main>\n      <Stack gap={4}>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n2" },
+        { "from": "n1", "to": "n0" },
+        { "from": "n2", "to": "n1" }
+      ]
+    }
+  },
+  {
+    "name": "expose with its properties in one",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card(props: { note: string }) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "This component does not take its properties apart. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose children with its properties in one",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card(props: { note: string }) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "This component does not take its properties apart. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose with no type",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ note }) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Studio cannot add to the parameters of this component. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose children with no type",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ note }) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Studio cannot add to the parameters of this component. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose with a default for all",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ note }: { note?: string } = {}) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Studio cannot add to the parameters of this component. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose children with a default for all",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ note }: { note?: string } = {}) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Studio cannot add to the parameters of this component. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose with two parameters",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ note }: { note: string }, ref: unknown) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "This component takes more than its properties. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose children with two parameters",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ note }: { note: string }, ref: unknown) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "This component takes more than its properties. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose with a type of another file",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport type { Props } from \"./props\";\nfunction Card({ note }: Props) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Studio cannot add to the type of the props. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose children with a type of another file",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport type { Props } from \"./props\";\nfunction Card({ note }: Props) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Studio cannot add to the type of the props. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose with a type made of others",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ntype Props = { note: string } & { size: number };\nfunction Card({ note }: Props) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Studio cannot add to the type of the props. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose children with a type made of others",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ntype Props = { note: string } & { size: number };\nfunction Card({ note }: Props) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Studio cannot add to the type of the props. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose with an interface that extends",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ninterface Base {}\ninterface Props extends Base {\n  note: string;\n}\nfunction Card({ note }: Props) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Studio cannot add to the type of the props. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose children with an interface that extends",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ninterface Base {}\ninterface Props extends Base {\n  note: string;\n}\nfunction Card({ note }: Props) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Studio cannot add to the type of the props. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose with an interface in two parts",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ninterface Props {\n  note: string;\n}\ninterface Props {\n  size: number;\n}\nfunction Card({ note }: Props) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Studio cannot add to the type of the props. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose children with an interface in two parts",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ninterface Props {\n  note: string;\n}\ninterface Props {\n  size: number;\n}\nfunction Card({ note }: Props) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Studio cannot add to the type of the props. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose with a type with parameters",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ntype Props<T> = { note: T };\nfunction Card({ note }: Props<string>) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Studio cannot add to the type of the props. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose children with a type with parameters",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ntype Props<T> = { note: T };\nfunction Card({ note }: Props<string>) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Studio cannot add to the type of the props. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose with a type that others use",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ntype Props = { note: string };\nexport const all: Props[] = [];\nfunction Card({ note }: Props) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Something else uses Props as well. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose children with a type that others use",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ntype Props = { note: string };\nexport const all: Props[] = [];\nfunction Card({ note }: Props) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Something else uses Props as well. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose with an index",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ note }: { [name: string]: string }) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Studio cannot add to the type of the props. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose children with an index",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ note }: { [name: string]: string }) {\n  return (\n    <main>\n      <Stack gap={4}>\n        <Text>A</Text>\n        <Text>B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Studio cannot add to the type of the props. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose with the name as a property",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ note }: { note: string; label: string }) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": { "error": true, "code": "name_taken" }
+  },
+  {
+    "name": "expose with the name as another one",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ note: label }: { note: string }) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": { "error": true, "code": "name_taken" }
+  },
+  {
+    "name": "expose with the name inside",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nconst label = 1;\nfunction Card({ note = label }: { note?: number }) {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": { "error": true, "code": "name_taken" }
+  },
+  {
+    "name": "expose with several signatures",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card(): JSX.Element;\nfunction Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "This component has several signatures. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose with memo",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { memo } from \"react\";\nexport const Card = memo(function Card() {\n  return <Text>Hello</Text>;\n});\n",
+    "commands": [
+      {
+        "type": "expose",
+        "id": "n0",
+        "name": "content",
+        "as": "label",
+        "scope": "template"
+      }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "This component is made with memo. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose with forwardRef",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport * as React from \"react\";\nexport const Card = React.forwardRef((props, ref) => {\n  return <Text>Hello</Text>;\n});\n",
+    "commands": [
+      {
+        "type": "expose",
+        "id": "n0",
+        "name": "content",
+        "as": "label",
+        "scope": "template"
+      }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "This component is made with forwardRef. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose with a type next to the name",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport type { FC } from \"react\";\nexport const Card: FC = () => {\n  return <Text>Hello</Text>;\n};\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "The type of this component is next to its name. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose with a class",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport class Card { render() {\n  return <Text>Hello</Text>;\n} }\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "This component is a class. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose with a small name",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function card() {\n  return <Text>Hello</Text>;\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Studio does not find the component of this layer. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose with an anonymous default",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport default function () {\n  return <Text>Hello</Text>;\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport default function ({ label = \"Hello\" }: { label?: string }) {\n  return <Text>{label}</Text>;\n}\n",
+      "nodes": [{ "from": "n0", "to": "n0" }]
+    }
+  },
+  {
+    "name": "expose with an arrow as default",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport default () => {\n  return <Text>Hello</Text>;\n};\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport default ({ label = \"Hello\" }: { label?: string }) => {\n  return <Text>{label}</Text>;\n};\n",
+      "nodes": [{ "from": "n0", "to": "n0" }]
+    }
+  },
+  {
+    "name": "expose with parentheses",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport const Card = (() => {\n  return <Text>Hello</Text>;\n});\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport const Card = (({ label = \"Hello\" }: { label?: string }) => {\n  return <Text>{label}</Text>;\n});\n",
+      "nodes": [{ "from": "n0", "to": "n0" }]
+    }
+  },
+  {
+    "name": "expose with a call without properties",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return <Text>Hello</Text>;\n}\nexport const now = Card();\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Code uses Card without properties. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose with a list that takes it",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return <Text>Hello</Text>;\n}\nexport const all = [Card];\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Code uses Card without properties. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose with a display name",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return <Text>Hello</Text>;\n}\nCard.displayName = \"Card\";\nexport { Card as Other };\nexport const use = <Card></Card>;\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({ label = \"Hello\" }: { label?: string }) {\n  return <Text>{label}</Text>;\n}\nCard.displayName = \"Card\";\nexport { Card as Other };\nexport const use = <Card></Card>;\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "x0", "to": "x0" }
+      ]
+    }
+  },
+  {
+    "name": "expose with a function inside",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  const row = () => {\n  return <Text>Hello</Text>;\n};\n  return <main>{row()}</main>;\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({ label = \"Hello\" }: { label?: string }) {\n  const row = () => {\n  return <Text>{label}</Text>;\n};\n  return <main>{row()}</main>;\n}\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "h0", "to": "h0" }
+      ]
+    }
+  },
+  {
+    "name": "expose with a component inside",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  const Row = () => {\n  return <Text>Hello</Text>;\n};\n  return <main><Row /></main>;\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  const Row = ({ label = \"Hello\" }: { label?: string }) => {\n  return <Text>{label}</Text>;\n};\n  return <main><Row /></main>;\n}\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "h0", "to": "h0" },
+        { "from": "x0", "to": "x0" }
+      ]
+    }
+  },
+  {
+    "name": "expose in an arrow that returns it",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport const Card = () => <Text>Hello</Text>;\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport const Card = ({ label = \"Hello\" }: { label?: string }) => (\n  <Text>{label}</Text>\n);\n",
+      "nodes": [{ "from": "n0", "to": "n0" }]
+    }
+  },
+  {
+    "name": "expose in an arrow that has no room",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport const Card = ({ a }: { a: string }) => <Text weight=\"bold\">Hello there {a}</Text>;\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "weight", "as": "weight" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport const Card = ({\n  a,\n  weight = \"bold\",\n}: {\n  a: string;\n  weight?: React.ComponentProps<typeof Text>[\"weight\"];\n}) => <Text weight={weight}>Hello there {a}</Text>;\n",
+      "nodes": [{ "from": "n0", "to": "n0" }]
+    }
+  },
+  {
+    "name": "expose in an arrow with parentheses",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport const Card = () => (\n  <main>\n    <Text>Hello</Text>\n  </main>\n);\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport const Card = ({ label = \"Hello\" }: { label?: string }) => (\n  <main>\n    <Text>{label}</Text>\n  </main>\n);\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose in a list",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({ items }: { items: string[] }) {\n  return (\n    <main>\n      {items.map((item) => (\n        <Text key={item} weight=\"bold\">\n          Hello\n        </Text>\n      ))}\n    </main>\n  );\n}\n",
+    "commands": [
+      {
+        "type": "expose",
+        "id": "n0",
+        "name": "content",
+        "as": "label",
+        "scope": "template"
+      }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({\n  items,\n  label = \"Hello\",\n}: {\n  items: string[];\n  label?: string;\n}) {\n  return (\n    <main>\n      {items.map((item) => (\n        <Text key={item} weight=\"bold\">\n          {label}\n        </Text>\n      ))}\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose in a list without saying so",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({ items }: { items: string[] }) {\n  return (\n    <main>\n      {items.map((item) => (\n        <Text key={item}>Hello</Text>\n      ))}\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "expose in a component used twice",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\nexport default function Screen() {\n  return (\n    <main>\n      <Card />\n      <Card />\n    </main>\n  );\n}\n",
+    "commands": [
+      {
+        "type": "expose",
+        "id": "n0",
+        "name": "content",
+        "as": "label",
+        "scope": "definition"
+      }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card({ label = \"Hello\" }: { label?: string }) {\n  return (\n    <main>\n      <Text weight=\"bold\">{label}</Text>\n    </main>\n  );\n}\nexport default function Screen() {\n  return (\n    <main>\n      <Card />\n      <Card />\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" },
+        { "from": "h1", "to": "h1" },
+        { "from": "x0", "to": "x0" },
+        { "from": "x1", "to": "x1" }
+      ]
+    }
+  },
+  {
+    "name": "expose in a component used twice without saying so",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nfunction Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\nexport default function Screen() {\n  return (\n    <main>\n      <Card />\n      <Card />\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "expose with Windows lines",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\r\nexport function Card() {\r\n  return (\r\n    <main>\r\n      <Text weight=\"bold\">Hello</Text>\r\n    </main>\r\n  );\r\n}\r\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "label" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\r\nexport function Card({ label = \"Hello\" }: { label?: string }) {\r\n  return (\r\n    <main>\r\n      <Text weight=\"bold\">{label}</Text>\r\n    </main>\r\n  );\r\n}\r\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with Windows lines",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\r\nexport function Card() {\r\n  return (\r\n    <main>\r\n      <Stack>\r\n        <Text>A</Text>\r\n      </Stack>\r\n    </main>\r\n  );\r\n}\r\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\r\nexport function Card({\r\n  children = <Text>A</Text>,\r\n}: {\r\n  children?: React.ReactNode;\r\n}) {\r\n  return (\r\n    <main>\r\n      <Stack>{children}</Stack>\r\n    </main>\r\n  );\r\n}\r\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n1" },
+        { "from": "n1", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with the type of children",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nexport function Card() {\n  return (\n    <main>\n      <Stack>\n        <Text>A</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nexport function Card({ children = <Text>A</Text> }: { children?: ReactNode }) {\n  return (\n    <main>\n      <Stack>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n1" },
+        { "from": "n1", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose an attribute with the type of children",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nexport function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "weight", "as": "weight" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nexport function Card({\n  weight = \"bold\",\n}: {\n  weight?: React.ComponentProps<typeof Text>[\"weight\"];\n}) {\n  return (\n    <main>\n      <Text weight={weight}>Hello</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with another name for it",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { type ReactNode as Node } from \"react\";\nexport function Card() {\n  return (\n    <main>\n      <Stack>\n        <Text>A</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { type ReactNode as Node } from \"react\";\nexport function Card({ children = <Text>A</Text> }: { children?: Node }) {\n  return (\n    <main>\n      <Stack>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n1" },
+        { "from": "n1", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose an attribute with another name for it",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { type ReactNode as Node } from \"react\";\nexport function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "weight", "as": "weight" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { type ReactNode as Node } from \"react\";\nexport function Card({\n  weight = \"bold\",\n}: {\n  weight?: React.ComponentProps<typeof Text>[\"weight\"];\n}) {\n  return (\n    <main>\n      <Text weight={weight}>Hello</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with all of React",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport * as R from \"react\";\nexport function Card() {\n  return (\n    <main>\n      <Stack>\n        <Text>A</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport * as R from \"react\";\nexport function Card({\n  children = <Text>A</Text>,\n}: {\n  children?: R.ReactNode;\n}) {\n  return (\n    <main>\n      <Stack>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n1" },
+        { "from": "n1", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose an attribute with all of React",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport * as R from \"react\";\nexport function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "weight", "as": "weight" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport * as R from \"react\";\nexport function Card({\n  weight = \"bold\",\n}: {\n  weight?: R.ComponentProps<typeof Text>[\"weight\"];\n}) {\n  return (\n    <main>\n      <Text weight={weight}>Hello</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with React as default",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport React, { useState } from \"react\";\nexport function Card() {\n  return (\n    <main>\n      <Stack>\n        <Text>A</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport React, { useState } from \"react\";\nexport function Card({\n  children = <Text>A</Text>,\n}: {\n  children?: React.ReactNode;\n}) {\n  return (\n    <main>\n      <Stack>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n1" },
+        { "from": "n1", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose an attribute with React as default",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport React, { useState } from \"react\";\nexport function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "weight", "as": "weight" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport React, { useState } from \"react\";\nexport function Card({\n  weight = \"bold\",\n}: {\n  weight?: React.ComponentProps<typeof Text>[\"weight\"];\n}) {\n  return (\n    <main>\n      <Text weight={weight}>Hello</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children with another React",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nconst React = 1;\nexport function Card() {\n  return (\n    <main>\n      <Stack>\n        <Text>A</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "React is something else in this file. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose an attribute with another React",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nconst React = 1;\nexport function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "weight", "as": "weight" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "React is something else in this file. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose children with React only in types",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ntype A = React.ReactNode;\nexport function Card() {\n  return (\n    <main>\n      <Stack>\n        <Text>A</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ntype A = React.ReactNode;\nexport function Card({\n  children = <Text>A</Text>,\n}: {\n  children?: React.ReactNode;\n}) {\n  return (\n    <main>\n      <Stack>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n1" },
+        { "from": "n1", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose an attribute with React only in types",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ntype A = React.ReactNode;\nexport function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "weight", "as": "weight" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\ntype A = React.ReactNode;\nexport function Card({\n  weight = \"bold\",\n}: {\n  weight?: React.ComponentProps<typeof Text>[\"weight\"];\n}) {\n  return (\n    <main>\n      <Text weight={weight}>Hello</Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children that are one element",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({ note }: { note: string }) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>\n        <Text>A</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({\n  note,\n  children = <Text>A</Text>,\n}: {\n  note: string;\n  children?: React.ReactNode;\n}) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n1" },
+        { "from": "n1", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children that are one short element",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({ note }: { note: string }) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack><Text>A</Text></Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({\n  note,\n  children = <Text>A</Text>,\n}: {\n  note: string;\n  children?: React.ReactNode;\n}) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n1" },
+        { "from": "n1", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children that are text",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({ note }: { note: string }) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>Hello &amp; you</Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({\n  note,\n  children = \"Hello & you\",\n}: {\n  note: string;\n  children?: React.ReactNode;\n}) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children that are an element and text",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({ note }: { note: string }) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>\n        <Text>A</Text> and\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({\n  note,\n  children = (\n    <>\n      <Text>A</Text> and\n    </>\n  ),\n}: {\n  note: string;\n  children?: React.ReactNode;\n}) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n1" },
+        { "from": "n1", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children that are code",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({ note }: { note: string }) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>{1 + 1}</Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({\n  note,\n  children = <>{1 + 1}</>,\n}: {\n  note: string;\n  children?: React.ReactNode;\n}) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children that are code twice",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({ note }: { note: string }) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>{1}{2}</Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({\n  note,\n  children = (\n    <>\n      {1}\n      {2}\n    </>\n  ),\n}: {\n  note: string;\n  children?: React.ReactNode;\n}) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children that are a comment",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({ note }: { note: string }) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>\n        {/* why */}\n        <Text>A</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({\n  note,\n  children = (\n    <>\n      {/* why */}\n      <Text>A</Text>\n    </>\n  ),\n}: {\n  note: string;\n  children?: React.ReactNode;\n}) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n1" },
+        { "from": "n1", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children that are nothing",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({ note }: { note: string }) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack></Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "expose children that are no closing tag",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({ note }: { note: string }) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack />\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "expose children that are its own property",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({ note }: { note: string }) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>{note}</Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "note belongs to the component. Choose something that does not use it."
+    }
+  },
+  {
+    "name": "expose children that are its own state",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({ note }: { note: string }) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>{state}</Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "state belongs to the component. Choose something that does not use it."
+    }
+  },
+  {
+    "name": "expose children that are a constant of the file",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({ note }: { note: string }) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>{top}</Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({\n  note,\n  children = <>{top}</>,\n}: {\n  note: string;\n  children?: React.ReactNode;\n}) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children that are a hook",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({ note }: { note: string }) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>{useThing()}</Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "useThing belongs to the component around it. Select less, or change it in the source."
+    }
+  },
+  {
+    "name": "expose children that are a template",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({ note }: { note: string }) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>\n        <Text>{`a\n  b`}</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({\n  note,\n  children = (\n    <Text>{`a\n  b`}</Text>\n  ),\n}: {\n  note: string;\n  children?: React.ReactNode;\n}) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n1" },
+        { "from": "n1", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose children that are deep elements",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({ note }: { note: string }) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>\n        <Stack gap={4}>\n          <Text>A</Text>\n\n          <Text>B</Text>\n        </Stack>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { useThing } from \"./thing\";\nconst top = 1;\nexport function Card({\n  note,\n  children = (\n    <Stack gap={4}>\n      <Text>A</Text>\n\n      <Text>B</Text>\n    </Stack>\n  ),\n}: {\n  note: string;\n  children?: React.ReactNode;\n}) {\n  const [state] = useState(1);\n  return (\n    <main>\n      <Stack>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n3" },
+        { "from": "n1", "to": "n0" },
+        { "from": "n2", "to": "n1" },
+        { "from": "n3", "to": "n2" }
+      ]
+    }
+  },
+  {
+    "name": "expose children under another name",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Stack>\n        <Text>A</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "content" }
+    ],
+    "expect": { "error": true, "code": "invalid_name" }
+  },
+  {
+    "name": "expose children of a fragment",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <>\n        <Text>A</Text>\n      </>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "x0", "name": "children", "as": "children" }
+    ],
+    "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "expose children of another component",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nimport { Star } from \"./star\";\nexport function Card() {\n  return (\n    <main>\n      <Star>\n        <Text>A</Text>\n      </Star>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "x0", "name": "children", "as": "children" }
+    ],
+    "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "expose children twice",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({ children }: { children?: React.ReactNode }) {\n  return (\n    <main>\n      <Stack>\n        <Text>A</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": { "error": true, "code": "name_taken" }
+  },
+  {
+    "name": "expose children of an attribute",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Stack>{<Text>A</Text>}</Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({\n  children = <>{<Text>A</Text>}</>,\n}: {\n  children?: React.ReactNode;\n}) {\n  return (\n    <main>\n      <Stack>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n1" },
+        { "from": "n1", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose two values",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Stack>\n        <Text>A</Text>\n        <Text weight=\"bold\">B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n1", "name": "content", "as": "first" },
+      { "type": "expose", "id": "n2", "name": "content", "as": "second" },
+      { "type": "expose", "id": "n2", "name": "weight", "as": "weight" }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({\n  first = \"A\",\n  second = \"B\",\n  weight = \"bold\",\n}: {\n  first?: string;\n  second?: string;\n  weight?: React.ComponentProps<typeof Text>[\"weight\"];\n}) {\n  return (\n    <main>\n      <Stack>\n        <Text>{first}</Text>\n        <Text weight={weight}>{second}</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": "n1" },
+        { "from": "n2", "to": "n2" }
+      ]
+    }
+  },
+  {
+    "name": "expose a value after the children",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Stack>\n        <Text>A</Text>\n        <Text weight=\"bold\">B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" },
+      { "type": "expose", "id": "n1", "name": "content", "as": "first" }
+    ],
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "expose a value, then the children",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Stack>\n        <Text>A</Text>\n        <Text weight=\"bold\">B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n1", "name": "content", "as": "first" },
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "first belongs to the component. Choose something that does not use it."
+    }
+  },
+  {
+    "name": "expose children, then change them",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Stack>\n        <Text>A</Text>\n        <Text weight=\"bold\">B</Text>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "children", "as": "children" },
+      { "type": "set", "id": "n1", "name": "content", "value": "Changed" },
+      { "type": "set", "id": "n0", "name": "gap", "value": 4 }
+    ],
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({\n  children = (\n    <>\n      <Text>Changed</Text>\n      <Text weight=\"bold\">B</Text>\n    </>\n  ),\n}: {\n  children?: React.ReactNode;\n}) {\n  return (\n    <main>\n      <Stack gap={4}>{children}</Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n2" },
+        { "from": "n1", "to": "n0" },
+        { "from": "n2", "to": "n1" }
+      ]
+    }
+  },
+  {
     "name": "joined: a condition that got shorter joins the only element around it",
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <Grid>\n      {open && (\n        <Box\n          background=\"linear-gradient(90deg, red, blue, green, yellow, pink)\"\n          padding={4}\n        />\n      )}\n    </Grid>\n  </Stack>\n);\n",
     "command": { "type": "unset", "id": "n2", "name": "background" },
