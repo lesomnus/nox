@@ -81,7 +81,7 @@ export function UseElement({ layer, field }: FieldProps) {
       type="button"
       className="slot-button"
       data-nox-focus-ring=""
-      aria-label={`Insert into ${name}`}
+      aria-label={`Insert into ${spokenWithin(field.name, layer)}`}
       title="Use a component instead of text"
       onClick={() => openInsert({ parent: layer.id, slot: field.name })}
     >
