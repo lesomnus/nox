@@ -81,6 +81,8 @@ export function tagsOf(source: string): Tags {
 
 /** Finds components of the app by the way its files import them. */
 export class Homes {
+  private digests = new Map<string, Promise<Digest | undefined>>();
+  private exported = new Map<string, Promise<boolean>>();
   private sources = new Map<string, Promise<string | undefined>>();
   constructor(
     private root: string,
@@ -100,7 +102,13 @@ export class Homes {
     return source;
   }
 
-  private async digest(path: string): Promise<Digest | undefined> {
+  /** Every use leads to the same few files, so an answer looks at each only once. */
+  private digest(path: string) {
+    let digest = this.digests.get(path);
+    if (!digest) this.digests.set(path, (digest = this.digested(path)));
+    return digest;
+  }
+  private async digested(path: string): Promise<Digest | undefined> {
     const file = join(this.root, path);
     const { size, mtimeMs } = (await stat(file).catch(() => {})) ?? {};
     if (size === undefined || size > LARGEST) return;
@@ -110,7 +118,7 @@ export class Homes {
     const source = await readFile(file, "utf8").catch(() => "");
     const next = {
       stamp,
-      statements: source.includes("import") ? statementsOf(source) : [],
+      statements: /import|export/.test(source) ? statementsOf(source) : [],
       tags: tagsOf(source),
     };
     if (digests.size >= DIGESTS) digests.clear();
@@ -136,10 +144,9 @@ export class Homes {
     name: string,
     depth = DEPTH,
   ): Promise<Home | undefined> {
-    const source = await this.read(path);
-    if (source === undefined || !depth) return;
-    const all = statementsOf(source);
-    for (const { kind, from, names, all: whole } of all) {
+    const file = await this.digest(path);
+    if (!file || !depth) return;
+    for (const { kind, from, names, all: whole } of file.statements) {
       if (kind !== "export") continue;
       const own = names.find((n) => n.local === name);
       if (own) {
@@ -160,14 +167,20 @@ export class Homes {
     return file ? this.declared(file, name.imported, depth - 1) : undefined;
   }
   /** Whether a file has an export of this name, for `export *`, which does not tell. */
-  private async exports({ path, name }: Home) {
+  private exports(home: Home) {
+    const key = `${home.path} ${home.name}`;
+    let known = this.exported.get(key);
+    if (!known) this.exported.set(key, (known = this.hasExport(home)));
+    return known;
+  }
+  private async hasExport({ path, name }: Home) {
     const source = withoutComments((await this.read(path)) ?? "");
     const own = name.replace(/\$/g, "\\$");
     return (
       new RegExp(
         `\\bexport\\s+(?:default\\s+)?(?:async\\s+)?(?:function|const|let|var|class)\\s+${own}(?![\\w$])`,
       ).test(source) ||
-      statementsOf(source).some(
+      ((await this.digest(path))?.statements ?? []).some(
         (s) => s.kind === "export" && s.names.some((n) => n.local === name),
       )
     );
@@ -179,9 +192,9 @@ export class Homes {
     local: string,
     depth = DEPTH,
   ): Promise<Home | undefined | null> {
-    const source = await this.read(path);
+    const { statements = [] } = (await this.digest(path)) ?? {};
     const [first, member] = local.split(".");
-    for (const { kind, from, names, all } of statementsOf(source ?? "")) {
+    for (const { kind, from, names, all } of statements) {
       if (kind !== "import" || from === undefined) continue;
       if (member !== undefined && all === first) {
         const file = this.fileOf(path, from);
