@@ -395,6 +395,7 @@ impl Core {
                     "path": f.path,
                     "before": f.before,
                     "after": f.after,
+                    "revisions": { "before": revision(&f.before), "after": revision(&f.after) },
                 })
             })
             .collect();

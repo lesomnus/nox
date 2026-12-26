@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "@lesomnus/nox";
 import {
   aiTasks,
+  discardForeign,
   discardTask,
   restoreTask,
   type TaskWithDrafts,
@@ -93,7 +94,9 @@ export function LostActions({ task }: { task: TaskWithDrafts }) {
             </Button>
             <Button
               type="button"
-              onClick={act(() => discardTask(client, task))}
+              onClick={act(() =>
+                (isMine(task) ? discardTask : discardForeign)(client, task),
+              )}
             >
               Discard
             </Button>
@@ -111,9 +114,13 @@ export function LostBanner() {
   const holder = useStudio(holderOf);
   const file = useStudio((s) => s.model.file);
   if (!server || holder) return null;
-  const lost = aiTasks(server).filter((t) => isLost(t) && isMine(t));
+  const about = (t: TaskWithDrafts) => t.lost.some((l) => l.path === file);
+  // If the window that had it is closed, whoever opens the file decides.
+  const lost = aiTasks(server).filter(
+    (t) => isLost(t) && (isMine(t) || (t.unattended && about(t))),
+  );
   // One of another screen is named as well, or nobody would look for it.
-  const task = lost.find((t) => t.lost.some((l) => l.path === file)) ?? lost[0];
+  const task = lost.find(about) ?? lost[0];
   if (!task) return null;
   return (
     <section className="lost-banner" aria-label="Lost draft">

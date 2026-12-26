@@ -145,6 +145,8 @@ pub(crate) struct Core {
     /// Directories with replaced files, which are synchronized without anybody waiting for it.
     pub settling: Sender<PathBuf>,
     pub watcher: Watcher,
+    /// When this run began. The windows of the last one come back a moment later.
+    pub started: u64,
     polled: u64,
 }
 
@@ -168,6 +170,7 @@ impl Studio {
         let keeper = Keeper::new(&settings.state_dir);
         let notes = journal.notes();
         let (watcher, watching) = Watcher::new();
+        let started = clock.now();
         let (settling, settled) = channel::<PathBuf>();
         std::thread::spawn(move || {
             while let Ok(first) = settled.recv() {
@@ -207,6 +210,7 @@ impl Studio {
                 prepared: Vec::new(),
                 settling,
                 watcher,
+                started,
                 polled: 0,
                 settings,
             }),
@@ -359,6 +363,7 @@ impl Core {
         session.last_seen = now;
         let view = session.view();
         self.emit("session.changed", json!({ "session": view }));
+        self.look_after_drafts();
     }
 
     /// Finishes an interrupted write, if there is one. Until that works, its files are closed
@@ -402,6 +407,7 @@ impl Core {
         self.captures.expire(now);
         self.expire_leases();
         self.settle_missing();
+        self.look_after_drafts();
     }
 
     fn end_session(&mut self, id: &str, reason: &str) {

@@ -162,6 +162,8 @@ export type Task = Permissions & {
   actor: string;
   by: Author;
   approver: string;
+  /** The window of the approver is closed, so another one can take the task over. */
+  unattended: boolean;
   attached: string[];
   /** The approver commits the result, not the actor. */
   review: boolean;
@@ -546,8 +548,12 @@ export type Operations = {
     params: { task: string; step: number; shown?: boolean };
     result: { task: Task; entry: string | null; documents: Revisions };
   };
-  "task.rollback": { params: { task: string }; result: { task: Task } };
-  /** Answers from now on for a draft whose approver is gone. */
+  /** `force` discards the draft of an AI session that another window answers for. */
+  "task.rollback": {
+    params: { task: string; force?: boolean };
+    result: { task: Task };
+  };
+  /** Answers from now on for the work of an AI session whose approver is gone. */
   "task.adopt": { params: { task: string }; result: { task: Task } };
   /** Lets this AI session go on with a submitted draft whose own one is gone. */
   "task.continue": {
@@ -606,8 +612,10 @@ export type Operations = {
         files: {
           document: string;
           path: string;
+          /** The whole text. */
           before: string;
           after: string;
+          revisions: { before: string; after: string };
           changes: ChangeSummary | null;
         }[];
       };

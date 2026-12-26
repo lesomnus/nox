@@ -2,7 +2,7 @@ import {
   consented,
   getState,
   hover,
-  isLocked,
+  isStill,
   layerById,
   notify,
   select,
@@ -111,7 +111,7 @@ export function drillInto(press: Press) {
   };
   const layer = layerById(state, id);
   const shared = layer?.fields.some((f) => isContent(f.name) && f.unlock);
-  if (shared && !isLocked(state)) void consented([id], false, text);
+  if (shared && !isStill(state)) void consented([id], false, text);
   else text();
 }
 
@@ -187,7 +187,7 @@ export function enterSelection() {
 }
 /** Type into a layer. The property defaults to the first text it has. */
 export function editText(id: string, name = textFields(id)[0]?.name) {
-  if (isLocked(getState())) return false;
+  if (isStill(getState())) return false;
   if (name) startText(id, name);
   return !!name;
 }

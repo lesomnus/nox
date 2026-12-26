@@ -21,6 +21,9 @@ use crate::studio::{Actor, Core};
 const VERSION: u32 = 1;
 /// Steps by hand hold a whole version each. With more than this they are kept as one.
 const STEPS_LIMIT: usize = 4 * 1024 * 1024;
+/// How long after a start the windows of the last run may take to come back. Until then nobody is
+/// told that they are gone.
+const RETURN_MS: u64 = 5_000;
 
 #[derive(Serialize)]
 struct Written<'a> {
@@ -100,6 +103,11 @@ impl Keeper {
 
 fn kept(task: &Task) -> bool {
     task.state == State::Submitted || !task.lost.is_empty()
+}
+
+/// Whether a person has to answer for the work of an AI session, now or once it is done.
+fn needs_approver(task: &Task) -> bool {
+    task.delegated() && (task.state.active() || !task.lost.is_empty())
 }
 
 impl Tasks {
@@ -227,7 +235,7 @@ impl Core {
             .tasks
             .all
             .values()
-            .filter(|t| t.approver_keys.contains(&key) && kept(t))
+            .filter(|t| t.approver_keys.contains(&key) && needs_approver(t))
             // A page that is reloaded before it got the answer never knew the session it opened.
             .filter(|t| {
                 let present = self.sessions.get(&t.approver);
@@ -240,11 +248,45 @@ impl Core {
         }
     }
 
+    /// Whether the window of a session is closed, as far as anybody can tell: the session ended, or
+    /// its event stream did and it was silent since. One that never had a stream is there.
+    pub(super) fn is_gone(&self, session: &str) -> bool {
+        self.sessions.get(session).is_none_or(|s| {
+            let silent = self.clock.now().saturating_sub(s.last_seen);
+            s.streamed && s.connections == 0 && silent >= self.settings.away_grace
+        })
+    }
+
+    /// Tells everybody which drafts nobody answers for any more, and which ones somebody does again.
+    pub(crate) fn look_after_drafts(&mut self) {
+        let returning = self.clock.now().saturating_sub(self.started) < RETURN_MS;
+        let ids: Vec<_> = self
+            .tasks
+            .all
+            .values()
+            .filter(|t| {
+                let known = self.sessions.get(&t.approver).is_some();
+                let gone = needs_approver(t)
+                    && self.is_gone(&t.approver)
+                    && (known || t.unattended || !returning);
+                gone != t.unattended
+            })
+            .map(|t| t.id.clone())
+            .collect();
+        for id in ids {
+            if let Some(task) = self.tasks.get_mut(&id) {
+                task.unattended = !task.unattended;
+            }
+            let _ = self.announce_task(&id);
+        }
+    }
+
     fn entrust(&mut self, id: &str, session: &str) -> Outcome<Value> {
         let key = self.key_of(session);
         let mut leases = Vec::new();
         if let Some(task) = self.tasks.get_mut(id) {
             session.clone_into(&mut task.approver);
+            task.unattended = false;
             if !task.approver_keys.contains(&key) {
                 task.approver_keys.push(key);
             }
@@ -265,8 +307,14 @@ impl Core {
                 "The session that began the task is still there.",
             ));
         }
-        if !kept(task) {
+        if !needs_approver(task) {
             return Err(task.closed());
+        }
+        if task.approver != caller.id
+            && let Some(task) = self.tasks.get_mut(&params.task)
+        {
+            // This is another window, so the one before does not get the draft back.
+            task.approver_keys.clear();
         }
         self.entrust(&params.task, &caller.id)
     }

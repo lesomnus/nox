@@ -60,6 +60,8 @@ export function endOf({ state, reason, by, lost }: Task) {
       case "expired":
         return "The draft was closed while nobody was there to decide. You can bring it back.";
     }
+  if (reason === "discarded_elsewhere")
+    return "Another window discarded this draft. The file is as it was.";
   if (state === "rolled_back") return "Discarded. The file is as it was.";
   switch (reason) {
     case "external_change":

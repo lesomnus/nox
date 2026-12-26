@@ -120,9 +120,9 @@ Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `d
 | `task.amend.undo`        | `task`, `gesture`?                                                                                 | `task`                                                                                                                     |
 | `task.amend.redo`        | `task`                                                                                             | `task`                                                                                                                     |
 | `task.commit`            | `task`, `step`, `shown`?                                                                           | `task`, `entry` (history entry ID, or null if nothing changed), `documents` with their revisions                           |
-| `task.rollback`          | `task`                                                                                             | `task`                                                                                                                     |
+| `task.rollback`          | `task`, `force`?                                                                                   | `task`                                                                                                                     |
 | `task.restore`           | `task`                                                                                             | `task`, `applied`, `left`: how many changes of the lost draft fit and how many do not                                      |
-| `task.adopt`             | `task`                                                                                             | `task`. By a person, for a draft whose approver is gone                                                                    |
+| `task.adopt`             | `task`                                                                                             | `task`. By a person, for the work of an AI session whose approver is gone: `unattended`                                    |
 | `task.continue`          | `task`, `actor`                                                                                    | `task`. By the approver, for a submitted draft whose AI session is gone                                                    |
 | `task.expand`            | `task`, `targets`?, `operations`?, `code`?, `imports`?, `reason`                                   | `task` with the open `expansion`                                                                                           |
 | `task.resolve`           | `task`, `expansion`, `approve`, `leases`?                                                          | `task`                                                                                                                     |
@@ -134,7 +134,7 @@ Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `d
 | `selection.publish`      | `selection`: null or `document`, `revision`, `node`?                                               | `selection` with `path`, `name`, `component`, `line` and `range`. Human sessions only.                                     |
 | `history.undo`           | `leases`, `document`?, `entry`?, `force`?                                                          | `entry`, `documents` with their revisions                                                                                  |
 | `history.redo`           | The same                                                                                           | The same                                                                                                                   |
-| `history.read`           | `entry`                                                                                            | `entry` with `commands` and `files`: `document`, `path`, `before`, `after`, `changes`                                      |
+| `history.read`           | `entry`                                                                                            | `entry` with `commands` and `files`: `document`, `path`, `before` and `after` with their `revisions`, `changes`            |
 
 A session stays alive while it has an event stream, and otherwise for 5 minutes after its last request. With `idleMs` (at least 1000), it also ends after that long without a request and without an open task, whether or not it has a stream. The chat uses this, so that a finished conversation is not listed among those who are here.
 
@@ -214,6 +214,7 @@ A task records what was asked, who works on it, and what it may change. It is al
   "summary": "Add a follow button",
   "actor": "s-2",
   "approver": "s-1",
+  "unattended": false,
   "targets": [{ "document": "d-…", "components": ["ProfileCard"] }],
   "attached": ["d-…"],
   "operations": ["set", "unset", "insert", "move"],
@@ -265,12 +266,19 @@ A target without `components`, `functions` and `jsx` is the whole file, and a ta
 | `previewed`                         | `task.commit` by the actor with the current `step`                  | `committed`   |
 | `submitted`                         | `task.commit` by the approver or the actor with the current `step`  | `committed`   |
 | Any of the three                    | `task.rollback` by the actor or the approver                        | `rolled_back` |
+| Any of the three                    | `task.rollback` with `force` by another person                      | `rolled_back` |
 | Any of the three                    | A lease ends or a file changes outside, unless the draft is rebased | `cancelled`   |
 | `cancelled` with `lost` files       | `task.restore` by the approver                                      | `submitted`   |
 
 The last three states are final; later requests fail with `task_closed`, whose `details` have the `state` and `reason`. The reason of a cancelled task is the lease reason: `external_change`, `deleted`, `expired`, `released`, `reclaimed`, `disconnected` or `session_closed`.
 
-**Review.** With `review: true` only the approver commits. The AI session ends its work with `task.submit`, and its `note` tells the approver what it did. A submitted task waits: its leases do not expire, and they stay with it if the AI session ends. If the approver's session ends there is nobody to wait for, and the task is cancelled. The approver commits, rolls back, or reclaims the files; the AI session can also go on editing, which takes the task back and restarts the time of its leases. Submitting withdraws an open `expansion`. A task without `review` can be submitted as well.
+**Review.** With `review: true` only the approver commits. The AI session ends its work with `task.submit`, and its `note` tells the approver what it did. A submitted task waits: its leases do not expire, and they stay with it if the AI session ends. It also waits if the approver's session ends; see below. The approver commits, rolls back, or reclaims the files; the AI session can also go on editing, which takes the task back and restarts the time of its leases. Submitting withdraws an open `expansion`. A task without `review` can be submitted as well.
+
+**The window is closed.** The approver of a task of an AI session is gone if its session ended, or if its last event stream ended and it was silent for the 1.2 seconds that a reload may take. The task then has `unattended: true`, and `task.changed` tells everybody. That holds for a task that the agent still works on, for a submitted one and for a lost draft. After a restart of the server nobody counts as gone for 5 seconds, so that the windows can come back.
+
+- Any person can then become the approver with `task.adopt`, and commits, amends or rolls back from there on. While the approver is there it fails with `forbidden`.
+- If the window comes back before that, with its session or with `resume`, it is the approver as before. After somebody took the task over it is not.
+- `task.rollback` with `force: true` discards the work of an AI session for any person, also while its approver is there, so nobody is ever locked out. The reason is `discarded_elsewhere`. A client asks for a confirmation first, because the draft of somebody else is gone after that. Without `force` it fails with `forbidden`. A task that a person works on by themselves is not for others to discard, and an AI session can never use `force`.
 
 **The file is saved outside.** A submitted draft is rebased: the changes of the agent, every step by hand and the version that may run are put on top of the new content, as `history.undo` does it. The task stays `submitted`, `rebased` and `step` count on, the leases get new tokens, and `task.draft` has the new drafts. That works if the save touched none of the parts of the draft. An empty file counts as one that is being written until the grace period for missing files is over.
 

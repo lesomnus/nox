@@ -1,6 +1,7 @@
 import { keepPicture } from "./before";
 import { useSyncExternalStore } from "react";
 import {
+  adoptTask,
   agentStatus,
   Chat,
   defaultScope,
@@ -388,6 +389,12 @@ async function followScreen() {
   const chat = state.chats.find((c) => c.task === task.id);
   if (chat && getSession().document === document && !state.sending)
     openChat(chat.id);
+}
+/** Goes on with what an agent did for a window that is closed, in its conversation. */
+export async function takeOver(task: Task) {
+  await adoptTask(getSession().client, task);
+  screen = "";
+  await followScreen();
 }
 /** A draft that waits for review is locked again while the agent goes on with it. */
 function tellWork(chat: Chat | undefined) {

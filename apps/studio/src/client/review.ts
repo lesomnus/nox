@@ -140,6 +140,17 @@ export const commitTask = (client: StudioClient, { id, step }: Task) =>
 export const discardTask = async (client: StudioClient, { id }: Task) =>
   (await client.call("task.rollback", { task: id })).task;
 
+/** The same with a task that another window answers for. Ask the person before. */
+export const discardForeign = async (client: StudioClient, { id }: Task) =>
+  (await client.call("task.rollback", { task: id, force: true })).task;
+
+/** Answers from now on for a task whose window is closed. See `unattended`. */
+export async function adoptTask(client: StudioClient, { id }: Task) {
+  const { task, seq } = await client.call("task.adopt", { task: id });
+  await client.reached(seq);
+  return task;
+}
+
 /** Brings back what still fits of a discarded draft, to review it once more. */
 export async function restoreTask(client: StudioClient, { id }: Task) {
   const { seq, ...restored } = await client.call("task.restore", { task: id });

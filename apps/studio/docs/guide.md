@@ -48,7 +48,7 @@ For your own app, a developer [sets Studio up once](../package/README.md). After
 
 ![The dialog that finds a file by parts of its name](images/open-file.png)
 
-If a screen needs data that the app normally gives it, use **Preview props…**, or ask a developer to add an example to the [setup of Studio](../package/README.md#screens-that-need-something).
+If a screen needs data that the app normally gives it, use **Preview states…**, or ask a developer to add an example to the [setup of Studio](../package/README.md#screens-that-need-something).
 
 ## Make a new screen
 
@@ -237,7 +237,7 @@ Preview runs the code of the app. If the screen is connected to a real account, 
 
 You can type `@` to mention a layer or a file, and paste a picture.
 
-To ask without leaving the canvas, select something and press `Ctrl+K`. A box opens next to it. Write what should change, or click an idea. When the draft is ready, **Accept** saves it, **Discard** takes it back, and another request in the box refines it. `Esc` puts the box away.
+To ask without leaving the canvas, select something and press `Ctrl+K`. A box opens next to it. Write what should change, or click an idea. When the draft is ready, **Save** keeps it, **Discard** takes it back, and another request in the box refines it. `Esc` puts the box away.
 
 Each changed layer has a small mark above its corner. Click it to see the code before and after. **Take back** undoes only that change and leaves the rest of the draft.
 
@@ -246,6 +246,8 @@ A draft belongs to its screen. If you open another screen meanwhile, the box nam
 If another program saves the file, a finished draft moves on to the new version. If both changed the same layer, Studio tells you on the canvas, and you can bring back what still fits or copy the changes.
 
 While the assistant works, you cannot edit the file yourself. When its draft is finished, you can go on by hand: your edits go into the draft, and `Ctrl+Z` takes them back one by one. **Save** keeps all of it as one step in History, and **Discard** takes all of it back.
+
+If you close the window that asked, the draft is not lost. Open the screen in another window and choose **Take over this draft**. **Discard…** works in every window, after a question.
 
 ## Take something back
 
@@ -269,18 +271,18 @@ One window changes a file at a time. While somebody else drags or an assistant w
 
 ![A screen that has an error. The last version that worked stays on the canvas](images/problem.png)
 
-| What you see                           | What to do                                                                                                            |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| The canvas has an error                | The last version that worked stays visible. Click the error to see the line in **Code**. `Ctrl+Z` helps if it was you |
-| The screen needs properties            | Choose **Preview props…** and give it example values                                                                  |
-| A property cannot be changed           | Code decides it. The field names the line                                                                             |
-| A component cannot be put somewhere    | Studio says why. A Text, for example, holds no other components                                                       |
-| “Your change was not saved”            | Somebody changed the same element. Look at the new version and make the change again                                  |
-| Everything is disabled                 | Look at the toolbar for who is editing. New code of the assistant may wait for your answer                            |
-| Issues has a number                    | Open it. It lists missing labels, buttons without an action and similar things. Most have a button that fixes them    |
-| Studio is disconnected                 | Check the terminal where it was started. Start it again if it has ended. Saved changes are in the file                |
-| It says that another Studio is running | Only one can run for a project. Use the one that is open, or end it                                                   |
-| A frame says that it cannot be reached | The browser does not open `screen.localhost`. Try Chrome                                                              |
+| What you see                           | What to do                                                                                                             |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| The canvas has an error                | The last version that worked stays visible. Click the error to see the line in **Code**. `Ctrl+Z` helps if it was you  |
+| The screen needs properties            | Choose **Preview states…** and give it example values                                                                  |
+| A property cannot be changed           | Code decides it. The field names the line                                                                              |
+| A component cannot be put somewhere    | Studio says why. A Text, for example, holds no other components                                                        |
+| “Your change was not saved”            | Somebody changed the same element. Look at the new version and make the change again                                   |
+| Everything is disabled                 | Look at the toolbar for who is editing. New code of the assistant may wait for your answer                             |
+| Issues has a number                    | Open it. It lists missing labels, buttons without an action and similar things. Most have a button that fixes them     |
+| Studio is disconnected                 | Check the terminal where it was started. Start it again if it has ended. Values that you type meanwhile are saved then |
+| It says that another Studio is running | Only one can run for a project. Use the one that is open, or end it                                                    |
+| A frame says that it cannot be reached | The browser does not open `screen.localhost`. Try Chrome                                                               |
 
 ## Shortcuts
 

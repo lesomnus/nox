@@ -15,7 +15,7 @@ import { Glyph } from "../icons";
 import { speakerOf } from "../state/speaker";
 import {
   getSession,
-  isLocked,
+  isStill,
   isReviewing,
   nameOf,
   useStudio,
@@ -106,7 +106,7 @@ function Entry({
 }) {
   const [open, setOpen] = useState(false);
   // An open draft builds on these entries.
-  const locked = useStudio((s) => isLocked(s) || isReviewing(s));
+  const locked = useStudio((s) => isStill(s) || isReviewing(s));
   const { summary, by, at, undone, documents } = entry;
   const file = useStudio((s) => s.model.file);
   const paths = documents.map((d) => d.path);

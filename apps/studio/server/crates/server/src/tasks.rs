@@ -327,6 +327,9 @@ pub struct Task {
     amended: Amendments,
     /// How it ended, for a task without drafts.
     ended: Option<(Execution, Vec<Value>)>,
+    /// Whether everybody was told that the window of the approver is closed.
+    #[serde(skip)]
+    unattended: bool,
     /// How often the drafts were put on top of what something else saved.
     rebased: u64,
     /// What was in the drafts of a task that was cancelled, by document.
@@ -459,12 +462,6 @@ impl Tasks {
             .values()
             .any(|t| t.actor.id == session && t.state.active())
     }
-
-    fn submitted_to(&self, session: &str) -> Vec<String> {
-        let waiting = |t: &&Task| t.state == State::Submitted && t.approver == session;
-        let ids = self.all.values().filter(waiting).map(|t| t.id.clone());
-        ids.collect()
-    }
 }
 
 impl Task {
@@ -485,6 +482,7 @@ impl Task {
             // The session itself may be gone by now.
             "by": { "kind": self.actor.kind, "label": self.actor.label },
             "approver": self.approver,
+            "unattended": self.unattended,
             "attached": self.drafts.keys().collect::<Vec<_>>(),
             "review": self.review,
             "note": self.note,
@@ -511,6 +509,11 @@ impl Task {
             view.extend(allowed);
         }
         view
+    }
+
+    /// Whether an AI session does the work and a person decides about it.
+    fn delegated(&self) -> bool {
+        self.actor.id != self.approver
     }
 
     fn execution(&self) -> Execution {
@@ -729,6 +732,7 @@ impl Core {
             extend: None,
             amended: Amendments::default(),
             ended: None,
+            unattended: false,
             rebased: 0,
             lost: BTreeMap::new(),
         });
@@ -1129,10 +1133,6 @@ impl Core {
         if task.changes().is_empty() {
             return Err(invalid("Nothing has changed. Roll the task back instead."));
         }
-        if self.sessions.get(&task.approver).is_none() {
-            self.close(&params.task, State::Cancelled, Some("session_closed"));
-            return Err(self.tasks.get(&params.task)?.closed());
-        }
         if let Some(task) = self.tasks.get_mut(&params.task) {
             task.state = State::Submitted;
             task.note = params.note;
@@ -1142,13 +1142,6 @@ impl Core {
             }
         }
         self.announce_task(&params.task)
-    }
-
-    /// Nobody is left to decide about these tasks.
-    pub(crate) fn abandon_submitted(&mut self, approver: &str) {
-        for id in self.tasks.submitted_to(approver) {
-            self.close(&id, State::Cancelled, Some("session_closed"));
-        }
     }
 
     /// The approver decides whether the code of the current step may run.
@@ -1375,10 +1368,17 @@ impl Core {
 
     pub(crate) fn rollback(&mut self, caller: &Actor, params: TaskRollback) -> Outcome<Value> {
         let task = self.tasks.get(&params.task)?;
-        if caller.id != task.actor.id && caller.id != task.approver {
+        let own = caller.id == task.actor.id || caller.id == task.approver;
+        // Nobody may be locked out of a file, whatever became of the window that has its draft.
+        let foreign = caller.kind == SessionKind::Human && task.delegated();
+        if !own && !(foreign && params.force) {
             return Err(Failure::new(
                 Code::Forbidden,
-                "Only the actor and the approver can roll back a task.",
+                if foreign {
+                    "Another window answers for this draft. Send `force` to discard it anyway."
+                } else {
+                    "Only the actor and the approver can roll back a task."
+                },
             ));
         }
         if !task.state.active() {
@@ -1388,7 +1388,11 @@ impl Core {
             // Nobody wants it back.
             return self.forget_lost(&params.task);
         }
-        self.close(&params.task, State::RolledBack, None);
+        self.close(
+            &params.task,
+            State::RolledBack,
+            (!own).then_some("discarded_elsewhere"),
+        );
         Ok(json!({ "task": self.tasks.get(&params.task)?.view() }))
     }
 
@@ -1405,7 +1409,7 @@ impl Core {
         task.reason = reason.map(str::to_owned);
         task.expansion = None;
         let drafts = std::mem::take(&mut task.drafts);
-        let delegated = task.actor.id != task.approver;
+        let delegated = task.delegated();
         if delegated && state == State::Cancelled {
             self.keep_lost(id, &drafts);
         }

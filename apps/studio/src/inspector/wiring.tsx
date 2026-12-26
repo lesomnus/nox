@@ -7,7 +7,7 @@ import { showCode } from "../code/reveal";
 import {
   getSession,
   getState,
-  isLocked,
+  isStill,
   layersOf,
   runCode,
   setState,
@@ -53,7 +53,7 @@ const planned = (edit: Edit): Planned => ({
 });
 /** Tells whether it was sent. Otherwise somebody else has the file, and the plan stays. */
 function apply({ commands, summary, at }: Planned) {
-  const sent = !isLocked(getState());
+  const sent = !isStill(getState());
   void runCode(commands, summary, at);
   return sent;
 }

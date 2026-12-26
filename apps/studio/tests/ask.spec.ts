@@ -40,7 +40,7 @@ async function polish(page: Page) {
   await page.keyboard.press("Control+k");
   await field.fill("Polish this card");
   await field.press("Enter");
-  await expect(button("Accept")).toBeVisible({ timeout: 20_000 });
+  await expect(button("Save")).toBeVisible({ timeout: 20_000 });
 }
 
 test("a request is asked, followed, refined and accepted next to the layers", async ({
@@ -66,7 +66,7 @@ test("a request is asked, followed, refined and accepted next to the layers", as
   await expect(field).toBeFocused();
   await shoot(page, "2-working");
 
-  await expect(button("Accept")).toBeVisible();
+  await expect(button("Save")).toBeVisible();
   await expect(work).toHaveCount(0);
   await expect(box).toContainText("more compact now");
   // The agent has taken the file, worked and given it back, and the cursor is where it was.
@@ -75,7 +75,7 @@ test("a request is asked, followed, refined and accepted next to the layers", as
   await page.keyboard.type("Change the title to Mina");
   await page.keyboard.press("Enter");
   await expect(box).toContainText("The title says “Mina” now.");
-  await button("Accept").click();
+  await button("Save").click();
   await expect(box).toHaveCount(0);
   await expect.poll(() => studio.read()).toMatch(/gap=\{8\}[\s\S]*Mina/);
 });
@@ -195,7 +195,7 @@ test("each change has a mark with its code, and one can be taken back alone", as
   await page.keyboard.press("Control+Shift+z");
   await expect(marks).toHaveCount(1);
 
-  await button("Accept").click();
+  await button("Save").click();
   await expect
     .poll(() => studio.read())
     .toBe(
@@ -334,7 +334,7 @@ test("a layer that only moved can go back to its place", async ({
     .click();
   await expect(marks).toHaveCount(3);
   await expect(card("Changed Stack")).toHaveCount(0);
-  await button("Accept").click();
+  await button("Save").click();
   await expect
     .poll(() => studio.read())
     .toMatch(/Lin Park<\/Text>\s*<Text variant="muted">Designer/);
