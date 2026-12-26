@@ -85,6 +85,49 @@ test("quick actions run commands and insert components", async ({
   await expect(page.getByRole("option", { name: /^Open / })).not.toHaveCount(0);
 });
 
+test("quick actions have what the menus and the shortcuts have", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(3);
+  const search = page.getByRole("combobox", { name: "Find an action" });
+  const options = page.getByRole("option");
+  await page.keyboard.press("Control+Slash");
+  await expect(options.first()).toBeVisible();
+  const ids = await options.evaluateAll((all) => all.map((o) => o.id));
+  expect(new Set(ids).size).toBe(ids.length);
+  for (const [query, name] of [
+    ["theme", "Studio theme: Dark"],
+    ["dark", "Screen theme: Dark"],
+    ["light", "Studio theme: Light"],
+    ["history", "Show history"],
+    ["issues", "Show issues"],
+    ["code", "Show code"],
+    ["assistant", "Ask the assistant"],
+    ["zoom in", "Zoom in"],
+    ["320", "Frame width: 320 px"],
+    ["draw", "Draw a Stack"],
+    ["siblings", "Select all siblings"],
+    ["properties", "Show properties"],
+  ]) {
+    await search.fill(query);
+    await expect(page.getByRole("option", { name, exact: true })).toBeVisible();
+  }
+  await search.fill("screen theme dark");
+  await search.press("Enter");
+  await expect(studio.screen().locator("html")).toHaveAttribute(
+    "data-theme",
+    "dark",
+  );
+  await page.keyboard.press("Control+Slash");
+  await search.fill("history");
+  await search.press("Enter");
+  await expect(page.getByRole("button", { name: "History" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
 test("Enter in Layers types into a text on the canvas, and selects the children of a container", async ({
   studio,
   page,

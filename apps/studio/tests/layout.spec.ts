@@ -149,3 +149,19 @@ test("panels are resized, hidden and brought back", async ({
   await expect(page.getByRole("region", { name: "Properties" })).toBeVisible();
   expect(await width()).toBe(before + 60);
 });
+
+test("the switch between Design and Preview shows its icons in a narrow window", async ({
+  studio,
+  page,
+}) => {
+  await expect(studio.layers().first()).toBeVisible();
+  for (const width of [1280, 930, 900, 760]) {
+    await page.setViewportSize({ width, height: 720 });
+    const icons = page.locator(".studio-mode .segment svg");
+    await expect(icons).toHaveCount(2);
+    for (const icon of await icons.all())
+      await expect
+        .poll(async () => (await icon.boundingBox())?.width ?? 0)
+        .toBeGreaterThan(10);
+  }
+});

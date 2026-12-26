@@ -82,3 +82,44 @@ test("the layer tree filters, collapses and follows the keyboard", async ({
   await expect(studio.layers()).toHaveCount(2);
   await expect(studio.layers().last()).toContainText("Designer");
 });
+
+test.describe("in a list", () => {
+  test.use({
+    source: `import { Box, Stack, Text } from "@lesomnus/nox";
+
+export default function Tags() {
+  return (
+    <Stack gap={20} padding={20} width={400}>
+      {["One", "Two", "Three", "Four"].map((name) => (
+        <Box key={name} padding={12}>
+          <Text>{name}</Text>
+          <Text>Tag</Text>
+        </Box>
+      ))}
+    </Stack>
+  );
+}
+`,
+  });
+  test("the keyboard stays in the item that was selected", async ({
+    studio,
+    page,
+  }) => {
+    const text = studio.screen().getByText("Four");
+    const item = text.locator("..");
+    const top = async (of: { boundingBox(): Promise<{ y: number } | null> }) =>
+      Math.round((await of.boundingBox())!.y);
+    const on = (of: typeof text) =>
+      expect
+        .poll(async () =>
+          Math.abs((await top(studio.selection())) - (await top(of))),
+        )
+        .toBeLessThanOrEqual(2);
+    await studio.click(text, { modifiers: ["ControlOrMeta"] });
+    await on(text);
+    await page.keyboard.press("Tab");
+    await on(item.getByText("Tag"));
+    await page.keyboard.press("Escape");
+    await on(item);
+  });
+});

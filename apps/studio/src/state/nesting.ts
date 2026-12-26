@@ -143,7 +143,7 @@ export function taken(layers: readonly Layer[], parent: Layer, name: string) {
     : undefined;
 }
 /** Whether HTML has a place for it only in the element it belongs to, such as an item in a list. */
-const isPart = (tag: string) => htmlInfo(tag)?.is.length === 0;
+export const isPart = (tag: string) => htmlInfo(tag)?.is.length === 0;
 /**
  * Why a new component cannot go into a layer. Different from one that is there already, it can
  * go into a line of text, such as a line break.

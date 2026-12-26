@@ -1,16 +1,26 @@
 import { useEffect, useState } from "react";
-import { insertAtSelection, insertTarget } from "../canvas/edits";
+import type { ActionMenuGroup } from "@lesomnus/nox";
+import { showAssistant } from "../agent/state";
+import { panelsIn } from "../panels/registry";
+import { showPanel } from "../panels/slot";
+import { pasteFromMenu } from "../state/clipboard";
+import { presets } from "../toolbar/frame-width";
+import { useThemeGroups } from "../toolbar/theme-menu";
+import { insertAtSelection, insertTarget, insertText } from "../canvas/edits";
 import { reloadFrames } from "../canvas/frames";
-import { zoomTo, zoomToFit, zoomToSelection } from "../canvas/view";
+import { zoomStep, zoomTo, zoomToFit, zoomToSelection } from "../canvas/view";
 import { Glyph } from "../icons";
-import { selectionActions } from "../state/actions";
+import { selectionActions, selectSiblings } from "../state/actions";
 import { fitsRoot, refusalOfNew } from "../state/nesting";
 import {
   canRedo,
   canUndo,
   getState,
+  isStill,
+  mayEdit,
   layersOf,
   nameOf,
+  openInsert,
   redo,
   setMode,
   setPanel,
@@ -26,7 +36,17 @@ import { showPreview, statesOf } from "../state/preview-states";
 import { search } from "./components";
 import { Finder, type Finding } from "./finder";
 
-function commands(): Finding[] {
+/** The menus of the toolbar say in their heading what their entries are about. */
+const inMenu = (group: ActionMenuGroup): Finding[] =>
+  group.items
+    .filter((item) => !item.disabled)
+    .map(({ label, run }) => ({
+      key: `${group.label} ${label}`.replace(/\W+/g, "-"),
+      label: `${group.label}: ${label}`,
+      group: "Studio",
+      run: () => run(undefined as never),
+    }));
+function commands(menus: readonly ActionMenuGroup[]): Finding[] {
   const state = getState();
   const design = state.mode === "design";
   const view: [string, () => unknown, boolean?][] = [
@@ -39,6 +59,12 @@ function commands(): Finding[] {
     ["Zoom to fit all", zoomToFit],
     ["Zoom to selection", zoomToSelection, !!state.selected],
     ["Zoom to 100%", () => zoomTo(1)],
+    ["Zoom in", () => zoomStep(1)],
+    ["Zoom out", () => zoomStep(-1)],
+    ...presets.map((width): [string, () => unknown] => [
+      `Frame width: ${width} px`,
+      () => setState({ frameWidth: width }),
+    ]),
     [
       state.frames.length > 1 && !state.frameStates
         ? "Show one frame"
@@ -76,7 +102,29 @@ function commands(): Finding[] {
         },
       ];
     }),
-    ["Show code", () => setPanel("bottom", { open: true, tab: "code" })],
+    ...panelsIn("bottom").map(({ id, title }): [string, () => unknown] => {
+      const { open, tab } = state.panels.bottom;
+      const shown = open && tab === id;
+      return [
+        `${shown ? "Hide" : "Show"} ${title.toLowerCase()}`,
+        () => setPanel("bottom", { open: !shown, tab: id }),
+      ];
+    }),
+    ...(["left", "right"] as const).flatMap((slot) =>
+      panelsIn(slot).map(({ id, title }): [string, () => unknown, boolean] => [
+        `Show ${title.toLowerCase()}`,
+        () => showPanel({ id, slot }),
+        design,
+      ]),
+    ),
+    ["Ask the assistant", showAssistant],
+    ["Insert a component…", () => openInsert(), design],
+    ["Insert a text and type", insertText, design],
+    ["Draw a Stack", () => mayEdit() && setState({ tool: "Stack" }), design],
+    ["Draw a Box", () => mayEdit() && setState({ tool: "Box" }), design],
+    ["Select all siblings", selectSiblings, design],
+    // With a selection it is among the actions for that.
+    ["Paste", pasteFromMenu, design && !state.selected && !isStill(state)],
     ["Open file…", () => setState({ dialog: "open" })],
     ["New screen…", () => setState({ dialog: "new" })],
     ["Keyboard shortcuts", () => setState({ dialog: "help" })],
@@ -100,6 +148,7 @@ function commands(): Finding[] {
         group: "Studio",
         run,
       })),
+    ...menus.flatMap(inMenu),
   ];
 }
 function inserts(query: string): Finding[] {
@@ -126,6 +175,7 @@ function inserts(query: string): Finding[] {
 export function QuickActions() {
   const open = useStudio((s) => s.dialog === "actions");
   const file = useStudio((s) => s.model.file);
+  const themes = useThemeGroups();
   const [screens, setScreens] = useState<string[]>([]);
   useEffect(() => {
     if (!open) return;
@@ -153,7 +203,7 @@ export function QuickActions() {
           words.every((w) => text.toLowerCase().includes(w));
         const files = [...new Set([...screens, ...recentFiles()])];
         return [
-          ...commands().filter((c) => has(c.label)),
+          ...commands(themes).filter((c) => has(c.label)),
           // The verb is part of what people type.
           ...inserts(query.replace(/^\s*(insert|add)\s*/i, "")),
           ...files

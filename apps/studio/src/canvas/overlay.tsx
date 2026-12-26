@@ -54,8 +54,9 @@ import {
 import {
   editable,
   fieldOf,
-  gapOf,
+  isGapLocked,
   HOLD_MS,
+  sizeName,
   slotAt,
   startResize,
   startSpacing,
@@ -297,7 +298,7 @@ function Regions({
               data-near={near(padding.length + index)}
               data-axis={axis}
               data-active={part === "gap"}
-              data-locked={!editable(layer, gapOf(layer, axis))}
+              data-locked={isGapLocked(layer, axis, node)}
               aria-label={`Gap ${index + 1}`}
               onPointerDown={press({ gap: axis })}
             />
@@ -839,7 +840,7 @@ export function Overlay({ alt }: { alt: boolean }) {
   const node = copies[instance] ?? copies[0];
   const box = several ? selectionRect() : node && rectOf(node);
   const over =
-    hovered && !selection.includes(hovered.id) && !drag
+    hovered && !selection.includes(hovered.id) && !drag && !editing
       ? nodeOf(hovered.id)
       : undefined;
   const target =
@@ -949,8 +950,8 @@ export function Overlay({ alt }: { alt: boolean }) {
                   {!locked && !offset && (!room.hidden || drag) && (
                     <Handles
                       id={selected.id}
-                      width={editable(selected, "width")}
-                      height={editable(selected, "height")}
+                      width={editable(selected, sizeName(selected, "width"))}
+                      height={editable(selected, sizeName(selected, "height"))}
                     />
                   )}
                   {!(alt && over) && (

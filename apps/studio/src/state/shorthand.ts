@@ -169,17 +169,60 @@ export const newShadow: Shadow = {
   ...{ color: "rgb(0 0 0 / 0.25)", inset: false },
 };
 
+/** The sides that `padding` says with several values, and the axes, which stand for two of them. */
+const sides = ["Top", "Right", "Bottom", "Left"];
+const axes: Record<string, readonly string[]> = {
+  X: ["Left", "Right"],
+  Y: ["Top", "Bottom"],
+};
+/** Which of the words of a value for four sides is about one of them. */
+export const wordOfSide = (side: string, count: number) => {
+  const at = sides.indexOf(side);
+  // A side that is missing has the value of the opposite one.
+  return count < 2 ? 0 : at < count ? at : at - 2;
+};
+const lengthsOf = (value: Value) =>
+  typeof value === "string" ? wordsOf(value) : [];
+/** Whether a padding has more than one value. */
+export const hasSeveral = (value: Value) => lengthsOf(value).length > 1;
+/** What a padding says about a side. */
+export function sideOf(value: Value, side: string): Value {
+  const words = lengthsOf(value);
+  if (words.length < 2) return value;
+  return toValue(words[wordOfSide(side, words.length)], "space");
+}
+function withSides(value: Value, part: string, next: Value) {
+  const words = lengthsOf(value);
+  const word = toWord((next ?? 0) as string | number, "space");
+  const mine = axes[part] ?? [part];
+  // As few words as there were, unless this side has the one of the opposite side.
+  const all = sides.map((side) =>
+    mine.includes(side)
+      ? word
+      : (words[wordOfSide(side, words.length)] ??
+        toWord(value as string, "space")),
+  );
+  const [top, right, bottom, left] = all;
+  if (words.length > 3 || right !== left) return all.join(" ");
+  if (words.length > 2 || top !== bottom) return all.slice(0, 3).join(" ");
+  return `${top} ${right}`;
+}
+
 const kindOf = (base: string) =>
-  /radius$/i.test(base)
-    ? "radius"
-    : /shadow$/i.test(base)
-      ? "shadow"
-      : "border";
+  /padding$/i.test(base)
+    ? "padding"
+    : /radius$/i.test(base)
+      ? "radius"
+      : /shadow$/i.test(base)
+        ? "shadow"
+        : "border";
 
 /** What the file says about a part. */
 export function partValue({ name, value }: Property, part: string): Value {
   if (value === undefined) return;
   switch (kindOf(name)) {
+    case "padding":
+      return sideOf(value, (axes[part] ?? [part])[0]);
     case "radius":
       return cornersOf(value)?.[corners.indexOf(part as Corner)];
     case "border":
@@ -200,6 +243,8 @@ export function withPartValue(
 ): Value {
   const own = base.value as Value;
   switch (kindOf(base.name)) {
+    case "padding":
+      return withSides(own, part, value);
     case "radius": {
       // What a style sheet says about the other corners would be lost.
       const all = cornersOf(own ?? paint?.radius.join(" "));
@@ -264,9 +309,14 @@ export function partField(base: Property, part: string): Property {
       ? { ...color, syntax: "color" as const }
       : part === "style"
         ? { kind: "choice" as const, options: borderStyles }
-        : kindOf(base.name) === "radius"
-          ? { ...pixels, css: true, tokens: "radius" as const }
-          : { ...pixels, ...(/^(x|y|spread)$/.test(part) && { signed: true }) };
+        : kindOf(base.name) === "padding"
+          ? { ...pixels, css: true, tokens }
+          : kindOf(base.name) === "radius"
+            ? { ...pixels, css: true, tokens: "radius" as const }
+            : {
+                ...pixels,
+                ...(/^(x|y|spread)$/.test(part) && { signed: true }),
+              };
   return {
     ...{ locked: rest.locked, line: rest.line, unlock: rest.unlock },
     ...spec,

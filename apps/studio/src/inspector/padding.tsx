@@ -12,7 +12,15 @@ import {
   type PaddingMode,
   type Side,
 } from "../state/padding";
-import { getState, idsOf, notify, setEach, withPending } from "../state/store";
+import { hasSeveral, partField } from "../state/shorthand";
+import {
+  getState,
+  idsOf,
+  notify,
+  setEach,
+  withPending,
+  type Value,
+} from "../state/store";
 import { Field, NumberField } from "./fields";
 
 export const hasSides = (layer: Layer) =>
@@ -48,6 +56,8 @@ const pairs: Record<"axes" | "sides", [prefix: string, side: Side][]> = {
     ["B", "bottom"],
   ],
 };
+
+const upper = (side: Side) => side[0].toUpperCase() + side.slice(1);
 
 /** One value for all sides, one per axis, or one per side. Others inherit what they show. */
 export function Padding({
@@ -94,6 +104,14 @@ export function Padding({
   };
   const field = (name: string) => layer.fields.find((f) => f.name === name);
   const all = field("padding");
+  const isSet = (name: string) => {
+    const own = field(name);
+    return own?.value !== undefined || own?.locked !== undefined;
+  };
+  /** Whether a property for this side or its axis wins over the one for all of them. */
+  const says = (side: Side) =>
+    isSet(sideProps[side]) ||
+    isSet(side === "left" || side === "right" ? "paddingX" : "paddingY");
   return (
     <>
       <div className="field">
@@ -117,7 +135,15 @@ export function Padding({
           {pairs[mode].map(([prefix, side]) => {
             const name =
               mode === "sides" ? sideProps[side] : `padding${prefix}`;
-            const own = field(name);
+            // One of the values of the padding, unless a property of its own says it.
+            const part = mode === "sides" ? upper(side) : prefix;
+            const own =
+              all &&
+              !all.locked &&
+              hasSeveral(all.value as Value) &&
+              !says(side)
+                ? partField(all, part)
+                : field(name);
             if (!own) return null;
             return own.locked ? (
               <Field key={name} layer={layer} field={own} />

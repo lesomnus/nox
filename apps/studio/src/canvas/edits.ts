@@ -23,6 +23,7 @@ import {
   getState,
   isLoose,
   layerById,
+  layerNow,
   getSession,
   nameOfLayer,
   notify,
@@ -51,7 +52,8 @@ import {
   siblingsOf,
 } from "../state/tree";
 import { textArrived, textExpected } from "../state/guard";
-import { paddingOf } from "../state/padding";
+import { spotFor, valueAt, type Part } from "../state/spacing";
+import { lastName } from "../state/parts";
 import {
   bottom,
   clipsOf,
@@ -72,6 +74,7 @@ import type { FrameNode } from "./mirror";
 import {
   carry,
   clearPreview,
+  cssOf,
   draw,
   putDown,
   isToken,
@@ -87,7 +90,6 @@ import {
   flowLine,
   spacingRegions,
   type Axis,
-  type Side,
 } from "./spacing";
 
 /** What a drawn Box is filled with, because an empty one could not be seen. */
@@ -126,6 +128,15 @@ const describe = (value: Value) =>
 const isFree = (event: PointerEvent) => event.ctrlKey || event.metaKey;
 
 export type Edge = { x: -1 | 0 | 1; y: -1 | 0 | 1 };
+
+/** What decides about a size: the property, or the `style` of a component, which wins over it. */
+export function sizeName(layer: Layer, name: "width" | "height") {
+  const styled = layer.html ? undefined : fieldOf(layer, `style/${name}`);
+  const isSaid =
+    styled?.utility === undefined &&
+    (styled?.value !== undefined || styled?.locked !== undefined);
+  return isSaid ? styled!.name : name;
+}
 
 /**
  * How far the grabbed edge moves per pixel of size. A centered element grows
@@ -181,8 +192,9 @@ function resize(press: Press, layer: Layer, edge: Edge) {
   const node = nodeOf(layer.id, instance);
   if (!node) return;
   const from = rectOf(node);
-  const horizontal = !!edge.x && editable(layer, "width");
-  const vertical = !!edge.y && editable(layer, "height");
+  const own = { x: sizeName(layer, "width"), y: sizeName(layer, "height") };
+  const horizontal = !!edge.x && editable(layer, own.x);
+  const vertical = !!edge.y && editable(layer, own.y);
   let [rx, ry] = [1, 1];
   let snapX = sizeSnapper(node, "x", edge.x, rx);
   let snapY = sizeSnapper(node, "y", edge.y, ry);
@@ -224,8 +236,8 @@ function resize(press: Press, layer: Layer, edge: Edge) {
         guides.push(...(x?.guides ?? []), ...(y?.guides ?? []));
       }
       const values: Record<string, number> = {};
-      if (horizontal) values.width = Math.max(1, Math.round(width));
-      if (vertical) values.height = Math.max(1, Math.round(height));
+      if (horizontal) values[own.x] = Math.max(1, Math.round(width));
+      if (vertical) values[own.y] = Math.max(1, Math.round(height));
       dragging({ kind: "value", part: "size" });
       setHint({ label: "", guides });
       drag.update(values);
@@ -278,31 +290,64 @@ export const startSpacing = (
   region: Region,
   click: () => void,
 ) => onceBack(press, layer, (layer) => space(press, layer, region, click));
-/** The property that decides a gap: the one of its axis, or else the one for both. */
-export function gapOf(layer: Layer, axis: Axis) {
-  const set = (name: string) => {
-    const field = fieldOf(layer, name);
-    return !!field && (field.value !== undefined || field.locked !== undefined);
-  };
-  const [own, other] =
-    axis === "x" ? ["columnGap", "rowGap"] : ["rowGap", "columnGap"];
-  return set(own) || (set(other) && !set("gap")) ? own : "gap";
+type Region = Part;
+/** Pixels of a length that is the same everywhere, unlike `2em` or `5%`. */
+function fixedPixels(value: Value | undefined) {
+  if (typeof value === "number") return value;
+  if (isToken(value, "space")) return toPixels(value, "space");
+  const text = String(value ?? "");
+  if (tokenOf(text)) return toPixels(text);
+  const [, digits] = /^([\d.]+)(?:px)?$/.exec(text) ?? [];
+  const px = Number(digits ?? NaN);
+  return Number.isFinite(px) && (text.endsWith("px") || !px) ? px : undefined;
 }
-type Region = { gap: Axis } | { padding: Side };
+/** The token that a word of a shorthand stands for. */
+const tokenOf = (css: string) =>
+  tokensOf("space").find((name) => cssOf(name, "space") === css);
+/** Where a padding or a gap of an element comes from, and how large it is. */
+export function spacingOf(given: Layer, region: Region, node?: FrameNode) {
+  const layer = layerNow(withPending(given));
+  const look = node?.look;
+  const now =
+    look &&
+    ("padding" in region
+      ? look.padding[region.padding]
+      : region.gap === "x"
+        ? look.columnGap
+        : look.rowGap);
+  const others = !look
+    ? []
+    : "padding" in region
+      ? Object.values(look.padding)
+      : [look.columnGap, look.rowGap];
+  // The canvas shows an edit a moment after it was made.
+  const waits = Object.keys(
+    pendingValues(getState().edit.overlay, layer.id),
+  ).some((name) => /padding|gap|className/i.test(name));
+  const spot = spotFor(layer, region, {
+    alike: others.every((px) => px === now),
+    fits: (value) => {
+      const px = fixedPixels(value);
+      return waits || !look || px === undefined || Math.abs(px - now!) < 1;
+    },
+  });
+  return { spot, px: fixedPixels(spot.value) ?? now ?? 0 };
+}
+/** Whether code decides about a gap. */
+export const isGapLocked = (layer: Layer, axis: Axis, node: FrameNode) =>
+  spacingOf(layer, { gap: axis }, node).spot.locked;
 function space(press: Press, layer: Layer, region: Region, click: () => void) {
-  const name =
-    "gap" in region
-      ? gapOf(withPending(layer), region.gap)
-      : paddingOf(withPending(layer), region.padding);
+  const { view, instance } = getState();
+  const node = nodeOf(layer.id, instance);
+  const { spot, px: start } = spacingOf(layer, region, node);
+  const { name } = spot;
   const part = "gap" in region ? "gap" : region.padding;
-  const field = fieldOf(layer, name);
-  if (!field || field.locked) return click();
-  const { view } = getState();
+  if (spot.locked) return click();
   const drag = dragProps(layer.id);
-  const value = valueNow(layer, name);
-  const start = toPixels(value, "space");
   // An element of HTML does not know the tokens. Its scale is the one of the classes.
-  const token = !layer.html && isToken(value, "space");
+  const token =
+    !layer.html &&
+    (isToken(spot.value, "space") || !!tokenOf(String(spot.value)));
   const elsewhere = spacingElsewhere(
     layer.id,
     "gap" in region ? "gap" : "padding",
@@ -338,11 +383,13 @@ function space(press: Press, layer: Layer, region: Region, click: () => void) {
           near && !named && !free && !layer.html
             ? `${px} · Shift for ${near.name}`
             : near && theme
-              ? `${px} · ${utilityFor(name, px, theme)}`
+              ? `${px} · ${utilityFor(lastName(name), px, theme)}`
               : describe(value),
         equal: elsewhere.find((s) => s.px === shown)?.rects,
       });
-      drag.update({ [name]: value });
+      drag.update({
+        [name]: valueAt(spot, value, (v) => (v ? cssOf(v, "space") : "0")),
+      });
     },
     end: (moved) => {
       noDrag();

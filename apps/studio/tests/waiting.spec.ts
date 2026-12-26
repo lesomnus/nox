@@ -166,3 +166,26 @@ test.describe("while an agent has the file", () => {
     await other.page.context().close();
   });
 });
+
+test("Delete and undo wait for another window as well", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(3);
+  const other = await dragging(studio);
+  await page.keyboard.press("Delete");
+  // A second press is about the same element.
+  await page.keyboard.press("Delete");
+  await expect(page.locator(".studio-status > p[role=status]")).toContainText(
+    "Your change is saved then",
+  );
+  expect(studio.read()).toBe(source);
+  await other.page.mouse.up();
+  await expect.poll(studio.read).not.toContain("Beta");
+  expect(studio.read()).toContain("Alpha");
+  expect(studio.read()).toMatch(/<Box [^>]*width=\{/);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.keyboard.press("Control+z");
+  await expect.poll(studio.read).toContain("Beta");
+  await other.page.context().close();
+});

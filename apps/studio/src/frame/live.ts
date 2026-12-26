@@ -159,9 +159,10 @@ export function drawLive(plan: Position, moved: boolean): Box | undefined {
   write(styles);
   return slot;
 }
+/** A filter, because the opacity is a value that Studio shows. */
 const lifted = ({ x, y }: Place): [string, string][] => [
   ["translate", `${x}px ${y}px`],
-  ["opacity", ".6"],
+  ["filter", "opacity(.6)"],
 ];
 function around(all: typeof carried): Box {
   const boxes = all.map(({ node, at }) => ({ ...boxOf(node), ...at }));

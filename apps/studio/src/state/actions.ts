@@ -27,10 +27,12 @@ import {
   layerById,
   nameOfLayer,
   notify,
+  onSelection,
   removeLayers,
   retagLayers,
   askComponent,
   selectAll,
+  selectNear,
   startRename,
   toggleOpened,
   unwrapLayer,
@@ -39,7 +41,7 @@ import {
   type StudioState,
 } from "./store";
 import { tableActions } from "./table";
-import { childrenOf, outermost, parentOf } from "./tree";
+import { childrenOf, outermost, parentOf, siblingsOf } from "./tree";
 
 const mac =
   typeof navigator !== "undefined" && /Mac|iP/.test(navigator.platform);
@@ -136,13 +138,30 @@ export function selectChildren() {
   const ids = chosen().flatMap((l) =>
     childrenOf(layers, l.id).map((c) => c.id),
   );
-  if (ids.length) selectAll(ids);
+  if (ids.length === 1) selectNear(ids[0]);
+  else if (ids.length) selectAll(ids);
   return ids.length > 0;
 }
+/** Selects everything next to the selection, or the outermost layers. */
+export function selectSiblings() {
+  if (getState().mode !== "design") return;
+  onSelection(() => {
+    const { model, selected } = getState();
+    const { layers } = model;
+    const all = selected
+      ? siblingsOf(layers, selected)
+      : layers.filter((l) => !l.depth);
+    const others = all.map((l) => l.id).filter((id) => id !== selected);
+    // The last one leads.
+    selectAll(selected ? [...others, selected] : others);
+  });
+}
+
 export function selectParent() {
   const [layer] = chosen();
   const parent = layer && parentOf(getState().model.layers, layer.id);
-  selectAll(parent ? [parent.id] : []);
+  if (parent) selectNear(parent.id);
+  else selectAll([]);
   if (parent) reveal(parent.id);
 }
 

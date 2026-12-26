@@ -70,6 +70,26 @@ export const nodeOf = (id: string, instance = 0): FrameNode | undefined => {
   return nodes[instance] ?? nodes[0];
 };
 
+/**
+ * Which copy of a layer belongs to the selected element: the one that shares the closest element
+ * around it. In a list, that is the one of the same item.
+ */
+export function copyNear(id: string) {
+  const { selected, instance } = getState();
+  const around: FrameNode[] = [];
+  for (let n = nodeOf(selected, instance); n; n = n.parent) around.push(n);
+  let best = { index: 0, distance: Infinity };
+  nodesOf(id).forEach((copy, index) => {
+    for (let n: FrameNode | undefined = copy; n; n = n.parent) {
+      const distance = around.indexOf(n);
+      if (distance < 0) continue;
+      if (distance < best.distance) best = { index, distance };
+      break;
+    }
+  });
+  return best.index;
+}
+
 /** The element that holds the children of a layer, which can be deep inside a component. */
 export function holderIn(node: FrameNode): FrameNode {
   if (!node.instance) return node;

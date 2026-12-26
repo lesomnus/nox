@@ -23,6 +23,9 @@ test("dragging on the canvas shows an insertion line and moves once", async ({
     .toBeCloseTo(target.x, 0);
   await expect(studio.node(0)).toHaveText("GammaAlphaBeta");
   await expect(studio.layers().nth(1)).toContainText("Gamma");
+  // What is dragged is only drawn paler.
+  const opacity = page.getByRole("spinbutton", { name: "Opacity" });
+  await expect(opacity).toHaveAttribute("placeholder", "100");
   expect(studio.read()).toBe(row("Alpha", "Beta", "Gamma"));
   await page.mouse.up();
   await studio.saved(row("Gamma", "Alpha", "Beta"));

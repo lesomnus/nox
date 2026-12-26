@@ -58,6 +58,36 @@ const inFrame = () =>
 export function leaveScreen() {
   if (inFrame()) dom.viewport?.focus({ preventScroll: true });
 }
+/**
+ * While designing, the app has the keyboard only after a click with Ctrl/Cmd+Alt led into it. It
+ * can take it at any other time, for example when an edit removes what had the focus, and then
+ * every shortcut would do nothing. It goes back to where it was.
+ */
+export function keepKeyboard() {
+  let last: HTMLElement | undefined;
+  const enter = ({ target }: FocusEvent) => {
+    if (target instanceof HTMLElement && !(target instanceof HTMLIFrameElement))
+      last = target;
+  };
+  const back = () => {
+    const { mode, passing } = getState();
+    if (mode !== "design" || passing) return;
+    const known = last?.isConnected && !last.matches(":disabled");
+    (known ? last : dom.viewport)?.focus({ preventScroll: true });
+  };
+  // The browser tells where the focus is after the event.
+  const leave = () => setTimeout(() => inFrame() && back());
+  taken = back;
+  document.addEventListener("focusin", enter, true);
+  window.addEventListener("blur", leave);
+  return () => {
+    taken = () => {};
+    document.removeEventListener("focusin", enter, true);
+    window.removeEventListener("blur", leave);
+  };
+}
+/** A frame has the keyboard, which an inert one does not show on this page. */
+let taken = () => {};
 
 /** Keys and the pointer over the app, as if the app was part of this page. */
 function repeat({ iframe }: FrameLink, input: Input) {
@@ -104,6 +134,7 @@ function heard(link: FrameLink, message: Heard) {
   if (message.type === "input") repeat(link, message.input);
   // The app's focus moves like any other focus. See `useModifiers`.
   else if (message.type === "focus") {
+    if (message.held) taken();
     if (!message.typing)
       link.iframe.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
   } else if (message.type === "blur") window.dispatchEvent(new Event("blur"));

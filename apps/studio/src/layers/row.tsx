@@ -42,7 +42,12 @@ export function looks(layer: Layer): Looks {
   const scope =
     shared === "definition" && getState().component ? undefined : shared;
   const locked = layer.fields.filter(
-    (f) => f.locked && !isRun(f.name) && f !== nameField(layer),
+    (f) =>
+      f.locked &&
+      !isRun(f.name) &&
+      f !== nameField(layer) &&
+      // Classes are often put together in code, which leaves everything else to edit.
+      f.name !== "className",
   );
   return {
     id: layer.id,

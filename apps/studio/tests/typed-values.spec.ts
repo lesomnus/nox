@@ -81,6 +81,7 @@ test("numbers take math and refusals are explained", async ({
   await expect(reason).toHaveCount(0);
   await gap.press("Enter");
   await expect(reason).toContainText("“abc” is not a number, a token (xs, sm");
+  await expect(reason).toContainText(/\) or a CSS value such as 50%\.$/);
   // It stays to be corrected, and Escape takes it back.
   await expect(gap).toHaveValue("abc");
   await gap.press("Escape");

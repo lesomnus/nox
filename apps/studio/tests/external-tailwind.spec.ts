@@ -64,6 +64,13 @@ test("a value becomes a class, and Tailwind takes over from Studio", async ({
     name: "Color",
     exact: true,
   });
+  // The colors of the app come before the many of Tailwind.
+  await studio.page.getByRole("button", { name: "Choose color" }).click();
+  const colors = studio.page.getByRole("group", {
+    name: "Color colors of the app",
+  });
+  await expect(colors.getByRole("button").nth(0)).toHaveText("brand");
+  await expect(colors.getByRole("button").nth(1)).toHaveText("ink");
   await color.fill("brand");
   await color.press("Enter");
   await expect

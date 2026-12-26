@@ -103,3 +103,131 @@ test("padding is set for all sides, per axis or per side", async ({
   await expect(mode("Horizontal and vertical")).toBeChecked();
   await expect(studio.node(0)).toHaveCSS("padding", "24px 48px");
 });
+
+/** A screen with one element to drag in, and what the file says about it. */
+const boxed = (
+  tag: string,
+) => `import { Box, Stack, Text } from "@lesomnus/nox";
+export default function Screen() {
+  return (
+    <Stack width={420} padding={24}>
+      ${tag}
+    </Stack>
+  );
+}
+`;
+/** From the value on the screen, and only on the side that is dragged. */
+test.describe("the padding of a shorthand", () => {
+  const box = (attributes: string) =>
+    `<Box ${attributes}><Text>Hello</Text></Box>`;
+  const div = (attributes: string) => `<div ${attributes}>Hello there</div>`;
+  for (const [name, before, handle, by, after] of [
+    [
+      "a property",
+      box('padding="8px 24px"'),
+      ...["Padding left", 2],
+      box('padding="8px 26px"'),
+    ],
+    [
+      "a style",
+      div('style={{ padding: "14px 30px" }}'),
+      ...["Padding top", 9],
+      div('style={{ padding: "23px 30px" }}'),
+    ],
+    [
+      "four sides",
+      div('style={{ padding: "14px 30px 15px 31px" }}'),
+      ...["Padding right", 9],
+      div('style={{ padding: "14px 39px 15px 31px" }}'),
+    ],
+    [
+      "the style of a component",
+      box('style={{ padding: "14px 30px" }}'),
+      ...["Padding left", 9],
+      box('style={{ padding: "14px 39px" }}'),
+    ],
+    [
+      "a unit that depends on the element",
+      div('style={{ fontSize: 10, padding: "2em 3em" }}'),
+      ...["Padding left", 9],
+      div('style={{ fontSize: 10, padding: "2em 39px" }}'),
+    ],
+  ] as [string, string, string, number, string][])
+    test.describe(name, () => {
+      test.use({ source: boxed(before) });
+      test(`drags one side of ${name}`, async ({ studio, page }) => {
+        await studio.selectLayer(1);
+        const sideways = /left|right/.test(handle);
+        const sign = /right|bottom/.test(handle) ? -1 : 1;
+        await page.keyboard.down("Control");
+        await studio.dragBy(
+          studio.button(handle),
+          sideways ? sign * by : 0,
+          sideways ? 0 : sign * by,
+        );
+        await page.mouse.up();
+        await page.keyboard.up("Control");
+        await studio.saved(boxed(after));
+      });
+    });
+});
+
+test.describe("a gap with two values", () => {
+  const stack = (gap: string) =>
+    boxed(
+      `<Stack style={{ gap: "${gap}" }}>
+        <Text>One</Text>
+        <Text>Two</Text>
+      </Stack>`,
+    );
+  test.use({ source: stack("30px 10px") });
+  test("keeps the one that is not dragged", async ({ studio, page }) => {
+    await studio.selectLayer(1);
+    await page.keyboard.down("Control");
+    await studio.dragBy(studio.button("Gap 1"), 0, 9);
+    await page.mouse.up();
+    await page.keyboard.up("Control");
+    await studio.saved(stack("39px 10px"));
+  });
+});
+
+test.describe("in the inspector", () => {
+  const box = (value: string) =>
+    boxed(`<Box padding="${value}"><Text>Hello</Text></Box>`);
+  test.use({ source: box("8px 24px") });
+  test("a padding with two values has two fields", async ({ studio, page }) => {
+    await studio.selectLayer(1);
+    await expect(studio.field("paddingX")).toHaveValue("24");
+    await expect(studio.field("paddingY")).toHaveValue("8");
+    await studio.field("paddingX").fill("26");
+    await studio.field("paddingX").press("Enter");
+    await studio.saved(box("8px 26px"));
+    await studio.field("paddingY").press("ArrowUp");
+    await studio.field("paddingY").press("Enter");
+    await studio.saved(box("9px 26px"));
+    await page
+      .getByRole("radiogroup", { name: "Padding sides" })
+      .getByRole("radio", { name: "Each side" })
+      .check({ force: true });
+    await studio.field("paddingLeft").fill("30");
+    await studio.field("paddingLeft").press("Enter");
+    await studio.saved(box("9px 26px 9px 30px"));
+  });
+});
+test.describe("in the inspector of HTML", () => {
+  const div = (value: string) =>
+    boxed(`<div style={{ padding: "${value}" }}>Hello there</div>`);
+  test.use({ source: div("4px 20px") });
+  test("a step and a scrub change every value by as much", async ({
+    studio,
+    page,
+  }) => {
+    await studio.selectLayer(1);
+    await studio.field("padding").press("ArrowUp");
+    await studio.field("padding").press("Enter");
+    await studio.saved(div("5px 21px"));
+    await studio.dragBy(page.locator("label", { hasText: /^Padding$/ }), 10, 0);
+    await page.mouse.up();
+    await studio.saved(div("15px 31px"));
+  });
+});

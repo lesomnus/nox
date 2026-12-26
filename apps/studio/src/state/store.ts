@@ -8,7 +8,7 @@ import {
   type Layer,
   type Model,
 } from "../../../../tooling/catalog";
-import { dom, nodeOf } from "../canvas/dom";
+import { copyNear, dom, nodeOf } from "../canvas/dom";
 import { clearPreview, draw, drawLive } from "../canvas/preview";
 import { cancelGesture, gestureActive } from "../canvas/gesture";
 import { isAmendable } from "../client/state";
@@ -573,6 +573,28 @@ function denied(values = false) {
   return true;
 }
 
+/** Whether an edit made now would be saved, at once or in a moment. Says why not. */
+export const mayEdit = () => comesFree() || !denied();
+/** Whether another window has the file for a moment. Nobody knows that without the server. */
+const comesFree = () =>
+  isLocked(state) && !state.heldLong && state.edit.connected;
+/**
+ * Does something to layers once another window is done, whose drag takes a moment. `act` gets their
+ * IDs of then. Undefined if there is nothing to wait for, or if it would take too long.
+ */
+function onceFree(
+  ids: readonly string[],
+  act: (ids: string[]) => unknown,
+): Promise<boolean> | undefined {
+  if (!comesFree() || leaving) return;
+  const { revision } = state.model;
+  const go = async () =>
+    (await act(
+      ids.flatMap((id) => nameIn(id, revision, state.model.revision) || []),
+    )) !== false;
+  return whenFree(go, undefined, { what: "Your change", limit: LONG_MS });
+}
+
 const QUICK_MS = 300;
 /** Somebody who has the file for longer than this is not done in a moment. */
 export const LONG_MS = 4000;
@@ -719,7 +741,7 @@ async function saveChoices() {
     const { choices } = state;
     setState({ choices: [] });
     const saving = choices.map(({ commands, at, options }) =>
-      run(commands, { ...options, at }),
+      runNow(commands, { ...options, at }),
     );
     return (await Promise.all(saving)).every(Boolean);
   };
@@ -815,6 +837,8 @@ export async function consented(
   act: () => unknown,
   remove = false,
 ): Promise<boolean> {
+  const later = onceFree(ids, (ids) => consented(ids, place, act, remove));
+  if (later) return later;
   if (denied()) return false;
   // Without a question the edit starts at once, so that keys pressed in a row stay in order.
   const asked = consentTo(ids, place, remove);
@@ -1229,6 +1253,8 @@ export function toggleSelected(id: string, instance = 0) {
   );
 }
 export const isSelected = (id: string) => state.selection.includes(id);
+/** Selects a layer around, in or next to the selected one, in the same item of a list. */
+export const selectNear = (id: string) => select(id, copyNear(id));
 /** Work in another frame. The same element stays selected. */
 export function setFrame(frame: number) {
   if (frame !== state.frame && state.frames[frame])
@@ -1385,11 +1411,22 @@ async function settleEdit(
   }
 }
 
-// Edits run one at a time. Each may use the IDs of the version it was made for.
+/** An edit waits for the drag of another window, and for nothing that takes longer. */
 export function run(
   command: EditCommand | EditCommand[],
   options: RunOptions = {},
 ) {
+  const { at = state.model.revision } = options;
+  return (
+    onceFree([], () => runNow(command, { ...options, at })) ??
+    runNow(command, options)
+  );
+}
+// Edits run one at a time. Each may use the IDs of the version it was made for.
+function runNow(
+  command: EditCommand | EditCommand[],
+  options: RunOptions = {},
+): Promise<boolean> {
   const { at = state.model.revision, follow, summary, extend } = options;
   const { layers } = modelAt(at) ?? state.model;
   const flat = (command: EditCommand | EditCommand[]) =>
@@ -1432,8 +1469,11 @@ export function runCode(
   commands: readonly AnyCommand[],
   summary: string,
   at = state.model.revision,
-  { follow, extend }: Pick<RunOptions, "follow" | "extend"> = {},
-) {
+  options: Pick<RunOptions, "follow" | "extend"> = {},
+): Promise<boolean> {
+  const later = onceFree([], () => runCode(commands, summary, at, options));
+  if (later) return later;
+  const { follow, extend } = options;
   const { layers } = session.modelOf(at) ?? state.model;
   if (denied()) return Promise.resolve(false);
   return finish(
@@ -1466,7 +1506,9 @@ type Travel = "undo" | "redo";
  * Undo and redo stay in the open file, because a change of another one would go unnoticed. A step
  * there is only offered.
  */
-async function takeStep(op: Travel) {
+async function takeStep(op: Travel): Promise<void> {
+  const later = onceFree([], () => takeStep(op));
+  if (later) return void (await later);
   const reviewing = isReviewing(state);
   const { canUndo, canRedo, busy } = state.edit;
   if (!(op === "undo" ? canUndo : canRedo) && !busy) {
@@ -2005,7 +2047,7 @@ export function nameLayer(id: string, name: string) {
     : `Remove the name ${calledLayer(id)}`;
   return whenFree(async () => {
     const now = nameIn(id, revision, state.model.revision);
-    if (now) return run(command(now, nameAttribute, own), { summary });
+    if (now) return runNow(command(now, nameAttribute, own), { summary });
     notify(`The layer is gone, so it is not called “${short(next)}”.`, "error");
     return false;
   });
@@ -2027,8 +2069,10 @@ export const removeLayers = (
   onOutermost(
     given.filter((id) => !isDoomed(id)),
     true,
-    async (ids) => {
+    async (all) => {
       const { revision } = state.model;
+      // Pressing Delete twice while another window had the file is about the same layers.
+      const ids = all.filter((id) => !isDoomed(id));
       if (!ids.length || denied() || !areLoose(ids, isRemovable)) return false;
       const mine = { ids, revision };
       doomed.push(mine);
@@ -2148,7 +2192,9 @@ function onOutermost(
   place: boolean,
   act: (ids: string[], layers: Layer[]) => unknown,
   remove = false,
-) {
+): Promise<boolean> | undefined {
+  const later = onceFree(given, (ids) => onOutermost(ids, place, act, remove));
+  if (later) return later;
   const ids = outermost(state.model.layers, given);
   const open = potentialLayers();
   const fixed = ids.find((id) => {
@@ -2156,8 +2202,10 @@ function onOutermost(
     return place && !isLoose(layer) && !isRemovable(layer);
   });
   // Nobody has to agree to something that does not work anyway.
-  if (fixed !== undefined)
-    return void notify(whyFixed(layerById(state, fixed)));
+  if (fixed !== undefined) {
+    notify(whyFixed(layerById(state, fixed)));
+    return;
+  }
   return consented(ids, place, () => act(ids, state.model.layers), remove);
 }
 /** Copy layers next to themselves and select the copies. */
@@ -2201,7 +2249,7 @@ export const askComponent = (given: readonly string[]) =>
   onOutermost(given, false, () => setState({ dialog: "component" }));
 /** Remove a container and leave its children in its place. */
 export const unwrapLayer = (id: string) =>
-  onOutermost([id], false, (_, layers) =>
+  onOutermost([id], false, ([id], layers) =>
     run(
       { type: "unwrap", id },
       {

@@ -21,7 +21,7 @@ import { locateInsert, startDraw, startMarquee, startMove } from "./edits";
 import { focusCanvas } from "./focus";
 import { hintNow, say, useFollow } from "./follow";
 import { cancelGesture, gestureActive, startGesture } from "./gesture";
-import { leaveScreen, typingInScreen } from "./frames";
+import { keepKeyboard, leaveScreen, typingInScreen } from "./frames";
 import { EmptyScreen } from "./empty-screen";
 import { Overlay } from "./overlay";
 import { drillInto, enterFrame, hoverAt, pickAt } from "./pick";
@@ -186,6 +186,7 @@ export function Canvas() {
   const viewport = useRef<HTMLDivElement>(null);
   const tool = useStudio((s) => s.tool);
   useLayoutEffect(catchLateKeys, []);
+  useLayoutEffect(keepKeyboard, []);
   /** The focus came with Tab. After a click or any other key everybody knows where it is. */
   const [tabbed, setTabbed] = useState(false);
   const lastKey = useRef("");

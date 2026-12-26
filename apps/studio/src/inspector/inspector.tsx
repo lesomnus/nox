@@ -20,7 +20,7 @@ import {
   nameOfLayer,
   openInsert,
   retagLayers,
-  select,
+  selectNear,
   setMode,
   setState,
   shownPreview,
@@ -49,6 +49,7 @@ import {
 import { MixedContent } from "./content";
 import { Editable, Field, NumberField, usePreviewCleanup } from "./fields";
 import { hasSides, isPadding, Padding } from "./padding";
+import { isStyled, paddingProps } from "../state/padding";
 import { StyleSheets } from "./sheet";
 import {
   isRare,
@@ -243,7 +244,7 @@ const Title = memo(function Title({
               key={parent.id}
               type="button"
               data-nox-focus-ring=""
-              onClick={() => select(parent.id)}
+              onClick={() => selectNear(parent.id)}
             >
               {nameOfLayer(parent)}
             </button>
@@ -313,6 +314,7 @@ function Properties({
   );
   const inherited: Inherited = useMemo(() => JSON.parse(painted), [painted]);
   const auto = names.size === 1 && layer.name === "Stack";
+  const styled = hasSides(layer) && isStyled(layer, "padding", paddingProps);
   const mixed = !several && runsOf(layer).length > 0;
   const locked = useStudio(lockedBy);
   const waiting = useStudio((s) => s.choices.length > 0);
@@ -350,10 +352,11 @@ function Properties({
               f.name !== nameAttribute &&
               !hiddenProps.includes(f.name) &&
               !isRun(f.name) &&
+              !(styled && isPadding(f.name)) &&
               !(mixed && f.name === "content"),
           );
           const looks = name === "Appearance" && own.some(isAppearance);
-          const padding = name === "Spacing" && hasSides(layer);
+          const padding = name === "Spacing" && hasSides(layer) && !styled;
           const open = more.includes(name);
           const hidden = own.filter(
             (f) =>
