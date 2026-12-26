@@ -485,10 +485,10 @@ export default function Page() {
 #[tokio::test]
 async fn a_css_module_is_edited_and_undone_like_a_screen() {
     const CSS: &str = ".card {\n  gap: 4px; /* ink */\n}\n\n.card:hover {\n  gap: 8px;\n}\n";
-    let server = Server::tsx(&[("card.module.css", CSS), ("plain.css", CSS)]).await;
+    let server = Server::tsx(&[("card.module.css", CSS), ("card.scss", CSS)]).await;
     let (human, ai) = (server.client("human").await, server.client("ai").await);
     let refused = human
-        .err("document.open", json!({ "path": "plain.css" }))
+        .err("document.open", json!({ "path": "card.scss" }))
         .await;
     assert_eq!(refused, "unsupported_file");
     let sheet = human.open("card.module.css").await;
@@ -536,6 +536,22 @@ async fn a_css_module_is_edited_and_undone_like_a_screen() {
         human.ok("task.rollback", json!({ "task": task })).await;
     }
     assert_eq!(server.text("card.module.css"), CSS);
+}
+
+#[tokio::test]
+async fn plain_css_is_edited_like_a_css_module() {
+    const CSS: &str = "@import \"./base.css\";\n\n/* All cards */\n.card { gap: 4px }\n";
+    let server = Server::tsx(&[("page.css", CSS)]).await;
+    let human = server.client("human").await;
+    let sheet = human.open("page.css").await;
+    let edits = json!([edit(
+        &sheet,
+        json!({ "type": "set", "id": "r0", "name": "gap", "value": 12 })
+    )]);
+    human
+        .ok("task.run", json!({ "summary": "gap", "edits": edits }))
+        .await;
+    assert_eq!(server.text("page.css"), CSS.replace("4px", "12px"));
 }
 
 #[tokio::test]

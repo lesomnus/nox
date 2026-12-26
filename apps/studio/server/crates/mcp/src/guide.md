@@ -69,15 +69,15 @@ Prefer design commands. They need no code, show at once, and keep the screen edi
 ]
 ```
 
-### CSS Modules
+### Style sheets
 
-`studio_read` also takes a `*.module.css` file. Its layers are rules, `r0`, `r1` and so on, and `name` is the selector. Change a declaration with `set` or `unset` and the name of CSS:
+`studio_read` also takes a `*.css` file, such as a CSS Module. Its layers are rules, `r0`, `r1` and so on, and `name` is the selector. Change a declaration with `set` or `unset` and the name of CSS:
 
 ```json
 { "type": "set", "id": "r0", "name": "border-radius", "value": 12 }
 ```
 
-A field with `locked` cannot be changed, and a rule applies to every element with its class. The task has to name the style sheet; otherwise ask with `studio_request_scope`.
+A field with `locked` cannot be changed, and a rule applies to every element with its class. In a file that is not a CSS Module, that is every element of the app. The task has to name the style sheet; otherwise ask with `studio_request_scope`.
 
 ### One element that is shown several times
 

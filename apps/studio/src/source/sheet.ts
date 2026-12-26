@@ -20,9 +20,9 @@ import { isSheet } from "./sheet-names";
 import { problem } from "./value";
 
 /*
- * Reads and edits CSS Modules. A rule is a layer and its declarations are the fields, so that the
- * commands `set` and `unset` and everything around them work like in a screen. The Rust engine has
- * the same in `sheet.rs`.
+ * Reads and edits CSS files, CSS Modules and plain ones alike. A rule is a layer and its
+ * declarations are the fields, so that the commands `set` and `unset` and everything around them
+ * work like in a screen. The Rust engine has the same in `sheet.rs`.
  */
 export { isSheet };
 

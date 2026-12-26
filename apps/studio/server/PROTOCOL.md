@@ -38,7 +38,7 @@ Requests use HTTP because each one needs exactly one answer, a retry and a statu
 
 ### Paths
 
-Paths are relative to the workspace root. The server resolves aliases and symbolic links and refuses a result outside the root. It opens existing `.tsx` and `.module.css` files only, and none in `.git`, `node_modules` or `.nox-studio`.
+Paths are relative to the workspace root. The server resolves aliases and symbolic links and refuses a result outside the root. It opens existing `.tsx` and `.css` files only, and none in `.git`, `node_modules` or `.nox-studio`.
 
 A document is the canonical file, so every alias opens the same document. Hard links have no canonical name; the server refuses a file with more than one (`hard_linked`). It checks both again before each write, because a directory can turn into a symbolic link after a document was opened.
 
@@ -303,7 +303,7 @@ The Rust engine is the only one that writes files. The TypeScript engine in `app
 }
 ```
 
-**Style sheets.** In a `*.module.css` document every rule is a layer: `r0`, `r1` and so on in the order of the file, with the selector as its `name`. Its fields are declarations with the names and the text of CSS. `set` and `unset` change them:
+**Style sheets.** In a `*.css` document, which can be a CSS Module or not, every rule is a layer: `r0`, `r1` and so on in the order of the file, with the selector as its `name`. Its fields are declarations with the names and the text of CSS. `set` and `unset` change them:
 
 ```json
 { "type": "set", "id": "r0", "name": "border-radius", "value": 12 }
