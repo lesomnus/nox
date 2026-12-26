@@ -25,8 +25,9 @@ export function OfflineNotice() {
           <strong>Studio is disconnected</strong>
           <p>
             Values that you type in Properties are saved once it is back.
-            Everything else has to wait. It tries to connect again by itself. If
-            this takes long, look at the terminal that runs Studio.
+            Everything else has to wait, also values under Style sheet. It tries
+            to connect again by itself. If this takes long, look at the terminal
+            that runs Studio.
           </p>
           {waiting > 0 && (
             <p className="offline-waiting">

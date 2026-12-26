@@ -282,6 +282,23 @@
 .error-notice div > button:not(.icon-button) {
   margin-top: 6px;
 }
+.error-notice.missed {
+  width: 420px;
+}
+.missed > div {
+  flex: 1;
+  min-width: 0;
+}
+.missed ul {
+  max-height: 140px;
+  margin: 6px 0 0;
+  padding: 0 0 0 16px;
+  overflow: auto;
+}
+.missed code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .help {
   width: min(680px, 92vw);
 }

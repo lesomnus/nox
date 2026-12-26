@@ -52,6 +52,12 @@ const spotOf = ({ name, value, locked }: Property, part: Part): Spot => {
   };
 };
 
+/** What a declaration of a style sheet says about a part. */
+export const sayingOf = (
+  { name, value }: { name: string; value: string },
+  part: Part,
+) => spotOf({ name, kind: "text", value } as Property, part);
+
 export type Has = {
   /** Whether a value is what the element has. */
   fits: (value: Value) => boolean;

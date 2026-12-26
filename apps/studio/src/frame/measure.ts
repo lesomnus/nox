@@ -35,7 +35,27 @@ const ignored = new Set([
   "TEMPLATE",
 ]);
 const none = { top: 0, right: 0, bottom: 0, left: 0 };
-const paintOf = (style: CSSStyleDeclaration): Paint => ({
+const layoutNames = [
+  ...["flexWrap", "alignItems", "justifyContent", "flexGrow", "flexShrink"],
+  ...["minWidth", "maxWidth", "minHeight", "maxHeight", "overflow", "zIndex"],
+] as const;
+/** The browser may resolve these to pixels, which change with whatever is around the element. */
+const placed = Object.fromEntries(
+  ["Top", "Right", "Bottom", "Left"].flatMap((side) => [
+    [`margin${side}`, `margin-${side.toLowerCase()}`],
+    [side.toLowerCase(), side.toLowerCase()],
+  ]),
+);
+function layoutOf(node: Element, style: CSSStyleDeclaration) {
+  const layout: Record<string, string> = {};
+  for (const name of layoutNames) layout[name] = style[name];
+  // `auto` stays what it is here, where the browser can tell.
+  const said = node.computedStyleMap?.();
+  for (const [name, css] of Object.entries(placed))
+    layout[name] = said?.get(css)?.toString() ?? style.getPropertyValue(css);
+  return layout;
+}
+const paintOf = (node: Element, style: CSSStyleDeclaration): Paint => ({
   background:
     style.backgroundImage === "none"
       ? style.backgroundColor
@@ -57,6 +77,7 @@ const paintOf = (style: CSSStyleDeclaration): Paint => ({
   lineHeight: style.lineHeight,
   letterSpacing: style.letterSpacing,
   textAlign: style.textAlign,
+  layout: layoutOf(node, style),
 });
 function lookOf(style: CSSStyleDeclaration, whole: boolean, text: boolean) {
   const look: Look = {
@@ -138,7 +159,7 @@ function readElement(node: Element): Known {
   whole ||= texts.length > 0;
   const style = getComputedStyle(node);
   const look = lookOf(style, whole, texts.length > 0 || !!id);
-  if (id) look.paint = paintOf(style);
+  if (id) look.paint = paintOf(node, style);
   return {
     ...(id && { id }),
     look: shared(look),

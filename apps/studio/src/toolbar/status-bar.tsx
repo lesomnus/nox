@@ -6,14 +6,17 @@ import { useIssues, useProblems } from "../state/issues";
 import { panelsIn } from "../panels/registry";
 import { mod } from "../state/actions";
 import { People } from "./people";
+import type { Missed } from "../client";
 import { useApp } from "../state/app";
 import { shareSelection } from "../state/others";
 import {
   dismiss,
+  getSession,
   holderOf,
   isBusy,
   isReviewing,
   nameOf,
+  notify,
   setPanel,
   setState,
   undoAnyway,
@@ -115,12 +118,76 @@ export function StatusBar() {
   );
 }
 
+/** What somebody typed while Studio was disconnected and has to do again. */
+function MissedNotice({ missed }: { missed: Missed }) {
+  const file = useStudio((s) => nameOf(s.model.file));
+  const { saved, edits } = missed;
+  const all = saved + edits.length;
+  const lines = edits.flatMap(({ said }) => said);
+  const reasons = [...new Set(edits.flatMap((e) => e.reason ?? []))];
+  const outdated = edits.some((e) => !e.reason);
+  const copy = async () => {
+    const text = lines.map(({ what, value }) =>
+      value === undefined ? what : `${what}: ${value}`,
+    );
+    await navigator.clipboard.writeText(text.join("\n")).then(
+      () => notify("Copied what was not saved."),
+      () => notify("The browser did not let Studio copy it."),
+    );
+  };
+  return (
+    <div className="error-notice missed" role="alert">
+      <Glyph name="alert" />
+      <div>
+        <strong>
+          {all === 1
+            ? "Your change was not saved"
+            : `${edits.length} of your ${all} changes ${edits.length === 1 ? "was" : "were"} not saved`}
+        </strong>
+        <p>
+          {`Studio was disconnected when you made ${all === 1 ? "it" : "them"} in ${file}.`}
+          {outdated &&
+            ` What ${edits.length === 1 ? "this one is" : "these are"} about changed in the file meanwhile.`}
+          {reasons.map((reason) => ` ${reason}`)}
+          {saved > 0 &&
+            ` The other ${saved === 1 ? "one is" : `${saved} are`} saved.`}
+        </p>
+        <ul>
+          {lines.map(({ what, value }, i) => (
+            <li key={i}>
+              {what}
+              {value !== undefined && (
+                <>
+                  : <code>{value}</code>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+        <Button type="button" onClick={() => void copy()}>
+          Copy
+        </Button>
+      </div>
+      <Button
+        type="button"
+        className="icon-button"
+        aria-label="Dismiss"
+        onClick={() => getSession().forgetMissed()}
+      >
+        <CloseIcon size={14} />
+      </Button>
+    </div>
+  );
+}
+
 /** A rejected edit needs attention, so it stays until dismissed. */
 export function ErrorNotice() {
+  const missed = useStudio((s) => s.edit.missed);
   const notice = useStudio((s) => s.notice);
   const refused = useStudio((s) => s.edit.conflict ?? s.edit.error);
   const text =
     refused?.message ?? (notice?.tone === "error" ? notice.text : undefined);
+  if (missed) return <MissedNotice missed={missed} />;
   if (!text) return null;
   const { title } = notice ?? {};
   const travel = refused?.code.startsWith("history_");

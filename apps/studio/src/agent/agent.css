@@ -1369,11 +1369,11 @@ p.card-hint.card-hint {
   align-items: center;
   gap: 5px;
 }
-.review-banner .card-actions {
+.holder-banner .card-actions {
   gap: 4px;
   margin: 0;
 }
-.review-banner .card-actions + .card-problem.card-problem {
+.holder-banner .card-actions + .card-problem.card-problem {
   max-width: 200px;
   margin: 0;
 }

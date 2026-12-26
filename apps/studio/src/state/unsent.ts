@@ -1,94 +1,74 @@
 // Edits that somebody made while the servers were away. The page loads again when the dev server is
 // back, which must not lose them.
-import type { UnsentEdit } from "../client/session";
+import type { Missed } from "../client";
+import { onlyValues, type UnsentEdit } from "../client/session";
 import { getSession, getState, nameOf, notify } from "./store";
 
 const KEY = "nox-studio-unsent";
 type Unsent = {
   file: string;
   edits: UnsentEdit[];
-  /** Why earlier ones were not saved, as long as nobody has read it. */
-  problem?: string;
+  /** What was not saved, as long as nobody has read it. */
+  missed: Missed;
 };
-/** What the page before left, without what is saved again by now. */
+/** What the page before left, until the session has it. */
 let kept: Unsent | undefined;
 
 /** Keeps them over a reload of this window, also if it loads again before all of them are saved. */
 export function watchUnsent() {
   addEventListener("pagehide", () => {
-    const [saving, ...rest] = kept?.edits ?? [];
-    const same = JSON.stringify(saving?.commands);
-    // The one that is being saved again is among those of the session, if the connection broke.
-    const own = getSession()
-      .unsent()
-      .filter((e) => JSON.stringify(e.commands) !== same);
-    const edits = [...(saving ? [saving] : []), ...rest, ...own];
+    const session = getSession();
+    const edits = [...(kept?.edits ?? []), ...session.unsent()].map((e) =>
+      session.carry(e),
+    );
     const file = kept?.file ?? getState().model.file;
     // The dev server can load the page again right after an edit was refused.
-    const { conflict, error } = getSession().getState();
-    const refused = [conflict, error].find((p) => p?.late)?.message;
-    const problem = refused ?? kept?.problem;
-    if (edits.length || problem)
-      sessionStorage.setItem(KEY, JSON.stringify({ file, edits, problem }));
+    const missed = session.missedSoFar();
+    if (!edits.length && !missed.edits.length) return;
+    const save = (edits: UnsentEdit[]) =>
+      sessionStorage.setItem(KEY, JSON.stringify({ file, edits, missed }));
+    try {
+      save(edits);
+    } catch {
+      // The layers of a very long file take too much. The values matter more.
+      save(edits.map((e) => ({ ...e, layers: undefined })));
+    }
   });
-}
-
-const isValue = ({ commands }: UnsentEdit) =>
-  commands.length > 0 &&
-  commands.every((c) => c.type === "set" || c.type === "unset");
-
-/** Whether the layers still have the names that the edits use. */
-async function stillFit(edits: readonly UnsentEdit[]) {
-  const session = getSession();
-  const { savedRevision } = session.getState();
-  const bases = new Set(edits.map((e) => e.base));
-  if ([...bases].every((base) => base === savedRevision))
-    return edits.every((e) => e.commands.length > 0);
-  // The first ones can be saved already. A value can be set twice, and nothing else can.
-  if (!edits.every(isValue)) return false;
-  for (const base of bases)
-    if (!(await session.onlyOwnValues(base, savedRevision))) return false;
-  return true;
 }
 
 /** Saves what the page before could not. Call it when the screen is known. */
 export async function sendUnsent() {
   const found = sessionStorage.getItem(KEY);
   if (!found) return;
-  const { file, edits, problem }: Unsent = JSON.parse(found);
-  kept = { file, edits: [...edits], problem };
+  const { file, edits, missed }: Unsent = JSON.parse(found);
+  kept = { file, edits, missed };
   const session = getSession();
-  const name = nameOf(file);
-  const done = (refused?: string) => {
-    kept = undefined;
-    sessionStorage.removeItem(KEY);
-    const text = [problem, refused].filter(Boolean).join(" ");
-    // A notice would give way to the next one.
-    if (text) session.explain(text);
-  };
-  if (!edits.length) return done();
-  const { model, savedRevision } = session.getState();
-  const fits =
-    model.file === file && (await stillFit(edits).catch(() => false));
-  if (!fits)
-    return done(
-      `Studio was disconnected before your last change of ${name} was confirmed, and could not repeat it. Check whether the change is there.`,
+  session.recall(missed);
+  const { model, savedRevision: start } = session.getState();
+  const shown = model.file === file;
+  if (shown)
+    for (const { base, layers } of edits) await session.adopt(base, layers);
+  // All at once, so that the session can count them and keeps them over another reload.
+  const saving = edits.map((edit) => {
+    const { base, commands, summary, said } = edit;
+    const again = base === start ? commands.length > 0 : onlyValues(commands);
+    if (shown && again)
+      return session.apply(commands, { at: base, summary, waited: said }).then(
+        () => true,
+        // The session tells about it.
+        () => false,
+      );
+    const reason = shown
+      ? "It may have been saved before the connection was lost. Check whether the change is there."
+      : `Studio shows another file than ${nameOf(file)} now.`;
+    session.miss(edit, new Error(reason));
+    return false;
+  });
+  kept = undefined;
+  const all = (await Promise.all(saving)).every(Boolean);
+  sessionStorage.removeItem(KEY);
+  if (edits.length && all)
+    notify(
+      `Saved what you changed in ${nameOf(file)} while Studio was disconnected.`,
     );
-  let saved = 0;
-  let reason = "";
-  for (const { commands, summary } of edits) {
-    try {
-      await session.apply(commands, { at: savedRevision, summary });
-      saved++;
-    } catch (e) {
-      reason = (e as Error).message;
-    }
-    kept.edits.shift();
-  }
-  if (saved < edits.length)
-    return done(
-      `Studio was disconnected, and saved only ${saved} of your ${edits.length} changes in ${name}. ${reason}`,
-    );
-  done();
-  notify(`Saved what you changed in ${name} while Studio was disconnected.`);
 }

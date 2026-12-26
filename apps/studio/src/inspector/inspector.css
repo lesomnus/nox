@@ -587,6 +587,12 @@
   padding-block: 0;
   font-size: 12px;
 }
+.field-note {
+  margin: -2px 0 4px 84px;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--ui-muted);
+}
 .field-reason {
   margin: 0 0 4px 84px;
   font-size: 11px;

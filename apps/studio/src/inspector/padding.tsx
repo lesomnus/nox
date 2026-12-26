@@ -63,9 +63,12 @@ const upper = (side: Side) => side[0].toUpperCase() + side.slice(1);
 export function Padding({
   layer,
   instance,
+  inherited,
 }: {
   layer: Layer;
   instance: number;
+  /** What the element has where the file says nothing. */
+  inherited: string | undefined;
 }) {
   const least = paddingMode(layer);
   const [wanted, want] = useState<PaddingMode>("all");
@@ -129,7 +132,9 @@ export function Padding({
           />
         </div>
       </div>
-      {mode === "all" && all && <Field layer={layer} field={all} />}
+      {mode === "all" && all && (
+        <Field layer={layer} field={all} inherited={inherited} />
+      )}
       {mode !== "all" && (
         <div className="field-pair">
           {pairs[mode].map(([prefix, side]) => {

@@ -10,15 +10,8 @@ import {
   withPending,
   type Value,
 } from "../state/store";
-import {
-  holdRule,
-  radiiIn,
-  saveRadius,
-  showRadius,
-  useRadiusRule,
-  withRadius,
-  type RadiusRule,
-} from "./radius-rule";
+import { holdRule, saveRule, type ClassRule } from "./class-rule";
+import { radiiIn, showRadius, useRadiusRule, withRadius } from "./radius-rule";
 import { utilityFor } from "../state/tailwind";
 import { dom, rectOf } from "./dom";
 import { dragging, noDrag } from "./edits";
@@ -176,7 +169,7 @@ function startRadius(
   given: Layer,
   node: FrameNode,
   corner: Corner,
-  rule: RadiusRule | undefined,
+  rule: ClassRule | undefined,
 ) {
   const layer = withPending(given);
   const base = baseOf(layer);
@@ -269,7 +262,7 @@ function startRadius(
     end: (moved) => {
       dragged = undefined;
       noDrag();
-      if (rule && changed) void saveRadius(rule, changed);
+      if (rule && changed) void saveRule(rule, changed);
       else holdRule(undefined);
       if (!rule && moved) void drag.commit();
     },

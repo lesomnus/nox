@@ -46910,5 +46910,76 @@
       "code": "needs_scope",
       "message": "The code around the selection checks what maybe is, and a property would not know the result. Select the check as well, or select less."
     }
+  },
+  {
+    "name": "sheet: a padding has no auto",
+    "source": ".card {\n  padding: 8px;\n  margin: 0;\n  width: 10px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "padding",
+      "value": "1em auto"
+    },
+    "expect": { "error": true, "code": "invalid_css" }
+  },
+  {
+    "name": "sheet: a side of a padding has none",
+    "source": ".card {\n  padding: 8px;\n  margin: 0;\n  width: 10px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "padding-left",
+      "value": "auto"
+    },
+    "expect": { "error": true, "code": "invalid_css" }
+  },
+  {
+    "name": "sheet: a gap has none",
+    "source": ".card {\n  padding: 8px;\n  margin: 0;\n  width: 10px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r0", "name": "gap", "value": "none" },
+    "expect": { "error": true, "code": "invalid_css" }
+  },
+  {
+    "name": "sheet: a margin has auto",
+    "source": ".card {\n  padding: 8px;\n  margin: 0;\n  width: 10px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "margin",
+      "value": "0 auto"
+    },
+    "expect": {
+      "output": ".card {\n  padding: 8px;\n  margin: 0 auto;\n  width: 10px;\n}\n"
+    }
+  },
+  {
+    "name": "sheet: a margin has no other word",
+    "source": ".card {\n  padding: 8px;\n  margin: 0;\n  width: 10px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "margin-left",
+      "value": "min-content"
+    },
+    "expect": { "error": true, "code": "invalid_css" }
+  },
+  {
+    "name": "sheet: a size has them",
+    "source": ".card {\n  padding: 8px;\n  margin: 0;\n  width: 10px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "width",
+      "value": "min-content"
+    },
+    "expect": {
+      "output": ".card {\n  padding: 8px;\n  margin: 0;\n  width: min-content;\n}\n"
+    }
   }
 ]

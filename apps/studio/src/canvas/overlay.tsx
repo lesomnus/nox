@@ -58,10 +58,14 @@ import {
   HOLD_MS,
   sizeName,
   slotAt,
+  spacingOf,
   startResize,
   startSpacing,
   type Edge,
 } from "./edits";
+import type { Part } from "../state/spacing";
+import type { ClassRule } from "./class-rule";
+import { useSpacingRules } from "./spacing-rule";
 import { hintNow, put, say, useFollow } from "./follow";
 import { startGesture } from "./gesture";
 import type { FrameNode } from "./mirror";
@@ -200,6 +204,14 @@ function Regions({
   const { zoom } = view;
   const regions = useRef(new Map<string, HTMLButtonElement | null>());
   const { padding, gaps } = spacingRegions(node);
+  const ruleOf = useSpacingRules(layer);
+  /** Where a part comes from, if the element says nothing about it. */
+  const from = (region: Part) => {
+    const { spot, px } = spacingOf(layer, region, node);
+    return spot.locked || spot.value !== undefined
+      ? undefined
+      : ruleOf(region, px);
+  };
   const many = gaps.length > MANY;
   useFollow(() => {
     const { padding, gaps } = spacingRegions(node);
@@ -251,22 +263,35 @@ function Regions({
   // There would be nothing left to take hold of the element itself.
   if (Math.min(width, height) * zoom < 20 && !part) return null;
   const press =
-    (region: Parameters<typeof startSpacing>[2]) =>
+    (region: Part, rule: ClassRule | undefined) =>
     (e: PointerEvent<HTMLElement>) => {
       if (e.button !== 0) return;
       e.stopPropagation();
       const point = { clientX: e.clientX, clientY: e.clientY };
-      startSpacing(point, layer, region, () => {
-        const hit = pickAt(point);
-        if (hit) select(hit.id, hit.instance);
-      });
+      startSpacing(
+        point,
+        layer,
+        region,
+        () => {
+          const hit = pickAt(point);
+          if (hit) select(hit.id, hit.instance);
+        },
+        rule,
+      );
     };
+  const ofGap = {
+    x: gaps.some((g) => g.axis === "x") ? from({ gap: "x" }) : undefined,
+    y: gaps.some((g) => g.axis === "y") ? from({ gap: "y" }) : undefined,
+  };
   return (
     <>
       {editable(layer, "padding") &&
         padding.map(({ side, rect }, index) => {
           const { width, height } = onScreen(rect, view);
           if (Math.min(width, height) < 1 && part !== side) return null;
+          const rule = from({ padding: side });
+          // Until then nobody can tell where a change belongs.
+          if (rule === "unknown") return null;
           return (
             <button
               key={side}
@@ -279,12 +304,14 @@ function Regions({
               data-axis={side === "left" || side === "right" ? "x" : "y"}
               data-active={part === side}
               aria-label={`Padding ${side}`}
-              onPointerDown={press({ padding: side })}
+              onPointerDown={press({ padding: side }, rule)}
             />
           );
         })}
       {fieldOf(layer, "gap") &&
         gaps.map(({ axis, rect }, index) => {
+          const rule = ofGap[axis];
+          if (rule === "unknown") return null;
           if (many && !(part ? seen(rect) : near(padding.length + index)))
             return null;
           return (
@@ -300,7 +327,7 @@ function Regions({
               data-active={part === "gap"}
               data-locked={isGapLocked(layer, axis, node)}
               aria-label={`Gap ${index + 1}`}
-              onPointerDown={press({ gap: axis })}
+              onPointerDown={press({ gap: axis }, rule)}
             />
           );
         })}

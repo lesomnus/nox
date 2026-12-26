@@ -1,4 +1,4 @@
-import type { Paint } from "../frame/protocol";
+import type { Look, Paint } from "../frame/protocol";
 import { corners, type Corner } from "../state/shorthand";
 import { readableColor } from "./color-field";
 
@@ -46,6 +46,59 @@ export function inheritedOf(paint: Paint): Inherited {
     lineHeight: lines(paint),
     letterSpacing: letterSpacing === "normal" ? "0" : number(letterSpacing),
     ...{ align, textAlign: align },
+  };
+}
+const sides = ["Top", "Right", "Bottom", "Left"] as const;
+/** Four sides in as few words as CSS needs. */
+function shorthand([top, right, bottom, left]: readonly string[]) {
+  if (left !== right) return [top, right, bottom, left].join(" ");
+  if (top !== bottom) return [top, right, bottom].join(" ");
+  return top === right ? top : `${top} ${right}`;
+}
+/**
+ * How an element is laid out, by the names of its styles. Empty where a field has a better word for
+ * what the browser does on its own.
+ */
+export function layoutOf(look: Look): Inherited {
+  const { display, position, padding, rowGap, columnGap, paint } = look;
+  if (!paint) return {};
+  const { layout } = paint;
+  const said = (name: string) =>
+    /^(normal|auto|none)$/.test(layout[name] ?? "") ? "" : number(layout[name]);
+  const flex = display.includes("flex");
+  const pad = [padding.top, padding.right, padding.bottom, padding.left].map(
+    (px) => number(`${px}px`),
+  );
+  const margin = sides.map((side) => number(layout[`margin${side}`]));
+  const [row, column] = [number(`${rowGap}px`), number(`${columnGap}px`)];
+  return {
+    ...{ display, position, zIndex: said("zIndex") },
+    ...(flex && {
+      flexDirection: look.direction,
+      flexWrap: layout.flexWrap,
+    }),
+    ...{
+      alignItems: said("alignItems"),
+      justifyContent: said("justifyContent"),
+    },
+    ...{ gap: row === column ? row : `${row} ${column}` },
+    ...{ rowGap: row, columnGap: column },
+    ...{ padding: shorthand(pad), margin: shorthand(margin) },
+    ...Object.fromEntries(
+      sides.flatMap((side, i) => [
+        [`padding${side}`, pad[i]],
+        [`margin${side}`, margin[i]],
+        [side.toLowerCase(), said(side.toLowerCase())],
+      ]),
+    ),
+    ...Object.fromEntries(
+      ["minWidth", "maxWidth", "minHeight", "maxHeight"].map((name) => [
+        name,
+        said(name) === "0" ? "" : said(name),
+      ]),
+    ),
+    overflow: layout.overflow,
+    ...{ flexGrow: layout.flexGrow, flexShrink: layout.flexShrink },
   };
 }
 /** What is the same for all of them. */

@@ -662,6 +662,51 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
     expect(edit.getState()).toMatchObject({ unsent: 0, error: null });
   }, 20_000);
 
+  it("saves what waited into a file that somebody else changed, and tells what did not fit", async () => {
+    let lose = false;
+    const edit = await open({
+      fetch: async (url, init) => {
+        const { op } = JSON.parse(String(init?.body));
+        const response = await fetch(url, init);
+        if (!lose || op !== "task.run") return response;
+        lose = false;
+        process.kill(server.pid!, "SIGKILL");
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    const { pid } = server;
+    const at = edit.getState().revision;
+    lose = true;
+    const edits = [
+      edit.set("n0", "gap", 10, { at }),
+      edit.set("n1", "content", "One", { at }),
+      edit.set("n2", "content", "Zwei", { at }),
+    ];
+    const done = Promise.allSettled(edits);
+    await until(() => edit.getState().unsent === 3);
+    // The first one is in the file, and the page never heard of that.
+    const other = read().replace("Two", "Deux").replace("Three", "Trois");
+    expect(other).toContain("gap={10}");
+    writeFileSync(join(root, file), other);
+    await until(() => server.pid !== pid || server.status !== "running");
+    await server.restart();
+    expect((await done).map((d) => d.status)).toEqual([
+      "fulfilled",
+      "fulfilled",
+      "rejected",
+    ]);
+    expect(read()).toBe(other.replace("하나 🎨", "One"));
+    const { missed, error, conflict } = edit.getState();
+    expect(missed).toMatchObject({ saved: 2, edits: [{ said: [{}] }] });
+    expect(missed?.edits[0].reason).toBeUndefined();
+    expect([error, conflict]).toEqual([null, null]);
+    // It stays until somebody has read it, also after another edit.
+    await edit.set("n0", "gap", 11);
+    expect(edit.getState().missed?.edits).toHaveLength(1);
+    edit.forgetMissed();
+    expect(edit.getState().missed).toBeNull();
+  }, 20_000);
+
   it("tells whether only its own values lead from one version to another", async () => {
     const edit = await open();
     const { revision: start } = edit.getState();

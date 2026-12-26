@@ -2,6 +2,7 @@ import {
   nameAttribute,
   type Layer,
   type Model,
+  type Part,
   type WireModel,
 } from "../../../../tooling/catalog";
 import type { ClientMessage, StudioClient } from "./client";
@@ -30,8 +31,6 @@ export type Problem = {
   message: string;
   /** Somebody else changed the same nodes since. `undo(entry)` or `redo(entry)` does it anyway. */
   anyway?: { op: "undo" | "redo"; entry: string };
-  /** The edit had waited for the server, so whoever made it may do something else by now. */
-  late?: boolean;
 };
 export type EditResult = {
   /** The revision on disk after the edit. */
@@ -54,6 +53,17 @@ export type EditOptions = {
   create?: { path: string; source: string };
   /** Ends once nobody else has the file. The edit then waits for that instead of failing. */
   free?: () => Promise<void>;
+  /** It waited for the server in an earlier page, and this is what it was going to do. */
+  waited?: Said[];
+};
+/** One thing that an edit does, for a person to read. */
+export type Said = { what: string; value?: string };
+/** What became of edits that waited for the server. */
+export type Missed = {
+  /** How many of them were saved. */
+  saved: number;
+  /** Those that did not fit any more. */
+  edits: { said: Said[]; reason?: string }[];
 };
 export type GestureOptions = EditOptions & {
   /**
@@ -90,6 +100,8 @@ export type EditState = {
   busy: boolean;
   /** How many edits of this client wait since the server was away. */
   unsent: number;
+  /** Edits that waited since the server was away and could not be saved, until `forgetMissed`. */
+  missed: Missed | null;
   /** What went wrong when the working document was parsed, transformed or rendered. */
   diagnostics: (Diagnostic & { stage: Stage | "syntax" })[];
   /** The source changed under an edit of this client, which was dropped. `dismiss` clears it. */
@@ -144,6 +156,9 @@ export type UnsentEdit = {
   base: string;
   commands: NodeCommand[];
   summary?: string;
+  said: Said[];
+  /** The layers of `base`, as far as `matchLayers` needs them. */
+  layers?: Layer[];
 };
 type Drafts = {
   revisions: Set<string>;
@@ -218,9 +233,12 @@ const flatten = (command: EditCommand | EditCommand[]): NodeCommand[] =>
     .flat()
     .flatMap((c) => (c.type === "batch" ? flatten(c.commands) : [c]));
 const isProperty = (
-  command: NodeCommand,
+  command: AnyCommand,
 ): command is Extract<NodeCommand, { type: "set" | "unset" }> =>
   command.type === "set" || command.type === "unset";
+/** Values can be set twice, and nothing else can. */
+export const onlyValues = (commands: readonly AnyCommand[]) =>
+  commands.length > 0 && commands.every(isProperty);
 /** What only the server can show, as a text to compare. */
 const beyondDrawing = (commands: NodeCommand[]) =>
   JSON.stringify(
@@ -381,7 +399,11 @@ export class EditSession {
   private patience: ReturnType<typeof setTimeout> | undefined;
   private pending: Pending[] = [];
   /** The edits that somebody confirmed and that are not saved, and whether the server was away. */
-  private confirmed = new Map<Pending, { summary?: string; late: boolean }>();
+  private confirmed = new Map<
+    Pending,
+    { summary?: string; late: boolean; said?: Said[] }
+  >();
+  private missed: Missed = { saved: 0, edits: [] };
   private cancelled: Cancelled[] = [];
   /** The revision on the screen, if whoever renders it tells. */
   private rendered: string | undefined;
@@ -427,6 +449,11 @@ export class EditSession {
     commands: readonly NodeCommand[],
     layers?: readonly Layer[],
   ) => string = changeOf;
+  /** Tells what commands do one by one, to somebody who has to do it again. */
+  itemize: (
+    commands: readonly NodeCommand[],
+    layers?: readonly Layer[],
+  ) => Said[] = (commands, layers) => [{ what: changeOf(commands, layers) }];
 
   private sheets = new Set<string>();
 
@@ -560,34 +587,119 @@ export class EditSession {
     pending: Pending,
     summary: string | undefined,
     work: Promise<T>,
+    said?: Said[],
   ) {
-    const late = this.client.status !== "ready";
-    this.confirmed.set(pending, { summary, late });
-    if (late) this.notify();
+    const edit = {
+      summary,
+      said,
+      late: !!said || this.client.status !== "ready",
+    };
+    this.confirmed.set(pending, edit);
+    if (edit.late) this.notify();
     try {
-      return await work;
+      const done = await work;
+      if (edit.late) this.missed.saved++;
+      return done;
     } catch (e) {
-      if (this.confirmed.get(pending)?.late) {
-        const late = (problem: Problem | null) =>
-          problem && { ...problem, late: true };
-        this.error = late(this.error);
-        this.conflict = late(this.conflict);
+      if (edit.late) {
+        this.miss(this.unsentOf(pending, edit), e as Error);
+        this.error = this.conflict = null;
       }
       throw e;
     } finally {
       this.confirmed.delete(pending);
+      const waits = [...this.confirmed.values()].some((e) => e.late);
+      if (!waits && !this.missed.edits.length) this.missed.saved = 0;
       this.notify();
     }
+  }
+  private unsentOf(
+    { base, commands }: Pending,
+    { summary, said }: { summary?: string; said?: Said[] },
+  ): UnsentEdit {
+    const layers = this.modelOf(base)?.layers;
+    summary ??= commands.length ? this.describe(commands, layers) : undefined;
+    said ??= onlyValues(commands)
+      ? this.itemize(commands, layers)
+      : [{ what: summary ?? "A change" }];
+    return { base, commands, summary, said };
   }
   /** The confirmed edits that wait because the server was away. */
   unsent(): UnsentEdit[] {
     return [...this.confirmed]
       .filter(([, { late }]) => late)
-      .map(([{ base, commands }, { summary }]) => ({
+      .map(([pending, edit]) => this.unsentOf(pending, edit));
+  }
+
+  /**
+   * An edit that waits, for the page after this one, which only knows the versions of its own
+   * time. Values are carried on to the latest version that this page knows.
+   */
+  carry(edit: UnsentEdit): UnsentEdit {
+    const slim = (model: Model | undefined) =>
+      model?.layers.map(
+        ({ id, name, depth, opening, fields }) =>
+          ({
+            ...{ id, name, depth, opening },
+            fields: fields.filter((f) => f.name === "content"),
+          }) as Layer,
+      );
+    const { base, commands } = edit;
+    const layers = edit.layers ?? slim(this.modelOf(base));
+    const to = this.client.state?.documents[this.document]?.revision;
+    const model = to && this.modelOf(to);
+    if (!model || to === base || !onlyValues(commands))
+      return { ...edit, layers };
+    const own = this.way(base, to);
+    const others = own ? undefined : this.links.trace(base, to);
+    const moved =
+      (own || (others && commands.every((c) => applies(c, others)))) &&
+      commands.map((c) => translated(c, own ?? ((id) => others!(id)!.to)));
+    if (!moved || moved.includes(null)) return { ...edit, layers };
+    return {
+      ...edit,
+      base: to,
+      commands: moved as NodeCommand[],
+      layers: slim(model),
+    };
+  }
+
+  /** Learns how the saved version came from one that only an earlier page knew. */
+  async adopt(base: string, layers: readonly Layer[] | undefined) {
+    const { revision, model } = this.lastSaved ?? {};
+    if (!model || !revision || base === revision || this.way(base, revision))
+      return;
+    if (await this.onlyOwnValues(base, revision).catch(() => false))
+      this.links.add(
         base,
-        commands,
-        summary,
-      }));
+        revision,
+        model.layers.map(({ id }) => ({ from: id, to: id })),
+      );
+    else if (layers)
+      this.links.jump(base, revision, matchLayers(layers, model.layers));
+  }
+
+  /** Tells that an edit that waited is not saved. */
+  miss({ said }: Pick<UnsentEdit, "said">, { message, ...rest }: Error) {
+    const { code } = rest as { code?: string };
+    const reason = code === "revision_conflict" ? undefined : message;
+    this.missed.edits.push({ said, ...(reason && { reason }) });
+    this.notify();
+  }
+  /** Like `missed` in the state, also as long as all of them could be saved. */
+  missedSoFar = () => this.missed;
+  /** Goes on with what an earlier page had to tell. */
+  recall({ saved, edits }: Missed) {
+    this.missed = {
+      saved: this.missed.saved + saved,
+      edits: [...edits, ...this.missed.edits],
+    };
+    this.notify();
+  }
+  /** Somebody has read what was not saved. */
+  forgetMissed() {
+    this.missed = { saved: 0, edits: [] };
+    this.notify();
   }
 
   /**
@@ -642,7 +754,14 @@ export class EditSession {
   }
 
   /** Starts a drag or a scrub. The server hears of it with the first `update`. */
-  gesture({ at, summary, extend, free, drawn }: GestureOptions = {}): Gesture {
+  gesture({
+    at,
+    summary,
+    extend,
+    free,
+    drawn,
+    waited,
+  }: GestureOptions = {}): Gesture {
     const base = at ?? this.state.revision;
     const pending: Pending = { base, commands: [] };
     let commands = new Map<string, NodeCommand>();
@@ -766,7 +885,7 @@ export class EditSession {
       commit: async () => {
         end("commit");
         if (!work) return { revision: base, nodes: [] };
-        return this.confirm(pending, summary, work);
+        return this.confirm(pending, summary, work, waited);
       },
       cancel: async () => {
         end("cancel");
@@ -1174,6 +1293,38 @@ export class EditSession {
     });
   }
 
+  /**
+   * Whether the saved content has these values already, because the answer to an earlier try got
+   * lost. The file can have changed again since.
+   */
+  private holds(
+    commands: readonly AnyCommand[],
+    from: string,
+    to: string | undefined,
+  ) {
+    const now = to && this.modelOf(to)?.layers;
+    const way = to && (this.way(from, to) ?? this.links.trace(from, to));
+    if (!now || !way || !onlyValues(commands)) return false;
+    return commands.filter(isProperty).every((c) => {
+      const found = way(c.id);
+      const { to: id, placed } =
+        typeof found === "string" ? { to: found, placed: true } : (found ?? {});
+      const field = now
+        .find((l) => l.id === id)
+        ?.fields.find((f) => f.name === c.name);
+      let part: Part | undefined = field;
+      for (const step of c.path ?? [])
+        part =
+          typeof step === "number"
+            ? part?.parts?.[step]
+            : part?.parts?.find((p) => p.name === step);
+      if (!placed || !field || field.locked) return false;
+      return c.type === "unset"
+        ? part?.value === undefined && !part?.parts
+        : part?.value !== undefined && String(part.value) === String(c.value);
+    });
+  }
+
   /** The way to the saved content through what somebody else changed. */
   private async outside(from: string, base: string) {
     if (!this.models.has(base)) {
@@ -1325,12 +1476,20 @@ export class EditSession {
           if (current() !== base) {
             const done = open ? undefined : await saved(base);
             if (done) return done;
-            throw unanswered();
+            // Values can be set again, if what they are about is what it was.
+            if (open || !onlyValues(commands)) throw unanswered();
           }
           tries--;
           continue;
         }
         if (code !== "revision_conflict" || tries > 3) throw e;
+        if (this.confirmed.get(pending)?.late) {
+          const now = current();
+          if (now && this.holds(commands, pending.base, now)) {
+            this.drop(pending);
+            return { revision: now, nodes: [] };
+          }
+        }
         await this.refresh();
         if (current() === base) throw e;
         // The same request again, for a server that saved it before it restarted.
@@ -1444,13 +1603,6 @@ export class EditSession {
   refuse() {
     this.conflict = { code: "revision_conflict", message: conflict().message };
     this.error = null;
-    this.notify();
-  }
-
-  /** Says what became of edits that waited for the server in an earlier page. */
-  explain(message: string) {
-    this.error = { code: "unsent", message, late: true };
-    this.conflict = null;
     this.notify();
   }
 
@@ -1861,6 +2013,9 @@ export class EditSession {
       ],
       conflict: this.conflict,
       error: this.error,
+      missed: this.missed.edits.length
+        ? { saved: this.missed.saved, edits: [...this.missed.edits] }
+        : null,
       overlay: this.drawnNow(this.rendered ?? shown.revision),
     };
   }

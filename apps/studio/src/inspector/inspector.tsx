@@ -38,6 +38,7 @@ import { isRun, runsOf } from "../state/runs";
 import { canBecome, kindsFor } from "../state/nesting";
 import { isMixed, mergeLayers } from "./merge";
 import { pathTo } from "../state/tree";
+import { walk } from "./walk";
 import { Wiring } from "./wiring";
 import { FrameWidth } from "../toolbar/frame-width";
 import { Appearance, isAppearance } from "./appearance";
@@ -45,6 +46,7 @@ import { AutoLayout } from "./auto-layout";
 import {
   inheritedFor,
   inheritedOf,
+  layoutOf,
   mergeInherited,
   type Inherited,
 } from "./computed";
@@ -81,7 +83,11 @@ export function Inspector() {
       more.includes(name) ? more.filter((n) => n !== name) : [...more, name],
     );
   return (
-    <ScrollArea scrollbarLabel="Scroll properties" className="inspector">
+    <ScrollArea
+      scrollbarLabel="Scroll properties"
+      className="inspector"
+      onKeyDown={walk}
+    >
       {!design ? (
         <div className="inspector-note">
           <p>
@@ -304,17 +310,21 @@ function Properties({
     height: useMeasured(() => missing("height")),
   };
   // A text, because the canvas makes new objects all the time.
-  const painted = useMeasured(() =>
-    JSON.stringify(
+  const painted = useMeasured(() => {
+    const looks = chosen.flatMap(
+      (l) => nodeOf(l.id, several ? 0 : instance)?.look ?? [],
+    );
+    return JSON.stringify([
       mergeInherited(
-        chosen.flatMap((l) => {
-          const paint = nodeOf(l.id, several ? 0 : instance)?.look.paint;
-          return paint ? [inheritedOf(paint)] : [];
-        }),
+        looks.flatMap(({ paint }) => (paint ? [inheritedOf(paint)] : [])),
       ),
-    ),
+      mergeInherited(looks.map(layoutOf)),
+    ]);
+  });
+  const [inherited, laidOut]: [Inherited, Inherited] = useMemo(
+    () => JSON.parse(painted),
+    [painted],
   );
-  const inherited: Inherited = useMemo(() => JSON.parse(painted), [painted]);
   const auto = names.size === 1 && layer.name === "Stack";
   const styled = hasSides(layer) && isStyled(layer, "padding", paddingProps);
   const mixed = !several && runsOf(layer).length > 0;
@@ -409,7 +419,13 @@ function Properties({
               </h3>
               {text && <MixedContent layer={layer} />}
               {autoSection && <AutoLayout layer={layer} />}
-              {padding && <Padding layer={layer} instance={instance} />}
+              {padding && (
+                <Padding
+                  layer={layer}
+                  instance={instance}
+                  inherited={laidOut.padding}
+                />
+              )}
               {looks && <Appearance layer={layer} inherited={inherited} />}
               {visible
                 .filter((f) => !offsets.includes(f) && f.name !== "below")
@@ -422,7 +438,7 @@ function Properties({
                     inherited={
                       name === "Typography" || name === "Appearance"
                         ? inheritedFor(inherited, f.name)
-                        : undefined
+                        : inheritedFor(laidOut, f.name) || undefined
                     }
                   />
                 ))}

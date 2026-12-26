@@ -132,6 +132,7 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [["⌫"], "Delete"],
       [["↑ ↓"], "Change a number by 1"],
       [["Shift", "↑ ↓"], "Change a number by 10"],
+      [["→ ←"], "Go from the end of a field to its buttons, and back"],
       [["Enter / Esc"], "Finish typing on the canvas, which saves the text"],
       [["Esc"], "Cancel a drag, or what was typed in a field"],
     ],
@@ -174,6 +175,14 @@ export function handleShortcut(e: KeyboardEvent) {
     target.dataset?.idle === "true" && command && (key === "z" || key === "y");
   if (typesText(e) && !idle) return;
   if (target.closest?.("[role=menu],[role=listbox],dialog")) return;
+  // Somebody who types in Properties can be on a button there.
+  if (
+    !command &&
+    e.key.length === 1 &&
+    target.closest?.(".inspector") &&
+    target.matches("button,input,a")
+  )
+    return;
   const run = (action: () => unknown) => {
     e.preventDefault();
     void action();

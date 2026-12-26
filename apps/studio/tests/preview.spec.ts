@@ -49,6 +49,52 @@ test("a screen that throws leaves Studio running", async ({ studio, page }) => {
   ).toBeVisible();
 });
 
+const strict = (
+  level: number,
+) => `function Strict({ level }: { level: number }) {
+  if (level > 5) throw new Error("boom");
+  return <p>Level {level}</p>;
+}
+export default function Page() {
+  return (
+    <main>
+      <Strict level={${level}} />
+    </main>
+  );
+}
+`;
+test.describe("a change that makes the screen throw", () => {
+  test.use({ source: strict(1), logs: /boom/ });
+  test("can be undone where Studio says so", async ({ studio, page }) => {
+    await studio.layers().filter({ hasText: "Strict" }).first().click();
+    const level = page.getByRole("spinbutton", { name: "Level", exact: true });
+    await level.fill("6");
+    await level.press("Enter");
+    const notice = page.locator(".problem-notice");
+    await expect(notice).toContainText("boom");
+    await expect(notice).toContainText("shows the last version that worked");
+    await notice.getByRole("button", { name: "Undo" }).click();
+    await studio.saved(strict(1));
+    await expect(notice).toHaveCount(0);
+    await expect(studio.screen().getByText("Level 1")).toBeVisible();
+  });
+});
+test.describe("a screen that never rendered", () => {
+  test.use({ logs: /boom/ });
+  test("says that the canvas shows nothing", async ({ studio, page }) => {
+    studio.write(
+      `export default function Never() {\n  throw new Error("boom");\n}\n`,
+    );
+    const notice = page.locator(".problem-notice");
+    await expect(notice).toContainText("boom");
+    await expect(notice).toContainText("shows the last version that worked");
+    await page.reload();
+    await expect(notice).toContainText("boom", { timeout: 20_000 });
+    await expect(notice).toContainText("so the canvas is empty");
+    await expect(notice.getByRole("button", { name: "Undo" })).toHaveCount(0);
+  });
+});
+
 test("the shortcuts of Design work after the app had the focus in a dialog", async ({
   studio,
   page,

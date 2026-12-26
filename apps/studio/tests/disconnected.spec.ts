@@ -1,6 +1,7 @@
+import type { Page } from "@playwright/test";
 import { resolve } from "node:path";
 import { createServer } from "vite";
-import { board, line } from "./board";
+import { alpha, board, line } from "./board";
 import { expect, test, type Studio } from "./studio";
 
 // Requests fail while a server is away.
@@ -47,24 +48,71 @@ test("a value that was typed while the dev server was away is saved later", asyn
   }
 });
 
-test("a value for a file that changed meanwhile is not lost without a word", async ({
+/** What the notice lists, and how much of it. */
+const missed = (page: Page) =>
+  page.getByRole("alert").filter({ hasText: "not saved" });
+/** Three values on two layers, typed while nothing answers. */
+async function typeThree(studio: Studio) {
+  await studio.selectLayer(1);
+  await type(studio, "27");
+  await studio.selectLayer(0);
+  await type(studio, "31");
+  await studio.selectLayer(2);
+  const text = studio.page.getByRole("textbox", { name: "Text", exact: true });
+  await text.fill("Changed");
+  await text.press("Enter");
+  await expect(studio.page.locator(".save-state")).toContainText(
+    "3 changes wait",
+  );
+}
+const three = (text: string) =>
+  text
+    .replace("gap={8}", "gap={27}")
+    .replace("gap={20}", "gap={31}")
+    .replace("Alpha", "Changed");
+
+test("values are saved into a file that somebody changed elsewhere meanwhile", async ({
   studio,
   page,
 }) => {
-  await studio.selectLayer(1);
   await studio.stop();
   await expect(page.locator(".offline-notice")).toBeVisible();
-  await type(studio, "27");
-  const other = board().replace("Alpha", "Omega");
+  await typeThree(studio);
+  // Another layer, and one more of them, so that every name is another one now.
+  const other = board()
+    .replace("Gamma", "Omega")
+    .replace(alpha, line("First") + alpha);
   studio.write(other);
   const again = await restart(studio);
   try {
-    // Studio may connect again by itself, or the page loads again first. Both say this.
-    await expect(page.getByRole("alert")).toContainText(
-      "Check whether the change is there",
-      { timeout: 40_000 },
-    );
-    expect(studio.read()).toBe(other);
+    await expect.poll(studio.read, { timeout: 40_000 }).toBe(three(other));
+    await studio.saved(three(other));
+    await expect(missed(page)).toHaveCount(0);
+  } finally {
+    await page.goto("about:blank");
+    await again.close();
+  }
+});
+
+test("a value whose layer changed meanwhile is listed, and the others are saved", async ({
+  studio,
+  page,
+}) => {
+  await studio.stop();
+  await expect(page.locator(".offline-notice")).toBeVisible();
+  await typeThree(studio);
+  const other = board().replace("gap={8}", "gap={12}");
+  studio.write(other);
+  const again = await restart(studio);
+  try {
+    const alert = missed(page);
+    await expect(alert).toContainText("1 of your 3 changes was not saved", {
+      timeout: 40_000,
+    });
+    await expect(alert.getByRole("listitem")).toHaveText([/, gap: 27$/]);
+    await expect(alert).toContainText("The other 2 are saved.");
+    const after = three(board()).replace("gap={27}", "gap={12}");
+    await expect.poll(studio.read).toBe(after);
   } finally {
     await page.goto("about:blank");
     await again.close();
@@ -218,12 +266,12 @@ test("a refusal after a disconnection is there until somebody has read it", asyn
   await end();
   const start = page.getByRole("button", { name: "Start it again" });
   await expect(start).toBeVisible({ timeout: 20_000 });
-  await type(studio, "27");
-  const other = board().replace("Alpha", "Omega");
+  await typeThree(studio);
+  const other = board().replace("gap={8}", "gap={12}");
   studio.write(other);
   await start.click();
-  const alert = page.getByRole("alert");
-  const told = "Check whether the change is there";
+  const alert = missed(page);
+  const told = "1 of your 3 changes was not saved";
   await expect(alert).toContainText(told, { timeout: 40_000 });
   // The dev server does this on its own when it was away as well.
   for (let i = 0; i < 2; i++) {
@@ -231,7 +279,12 @@ test("a refusal after a disconnection is there until somebody has read it", asyn
     await studio.loaded();
     await expect(alert).toContainText(told);
   }
-  expect(studio.read()).toBe(other);
+  expect(studio.read()).toBe(three(board()).replace("gap={27}", "gap={12}"));
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await alert.getByRole("button", { name: "Copy" }).click();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toMatch(/, gap: 27$/);
   await alert.getByRole("button", { name: "Dismiss" }).click();
   await expect(alert).toHaveCount(0);
   await page.reload();
