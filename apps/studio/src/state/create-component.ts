@@ -1,4 +1,4 @@
-import { fileNameFor } from "../palette/templates";
+import { componentIn, fileNameFor } from "../palette/templates";
 import { runOf } from "./arrange";
 import { scopeOf } from "./shared";
 import type { NodeCommand } from "../client/protocol";
@@ -16,6 +16,18 @@ import {
 export type Home = "file" | "here";
 
 const folderOf = (path: string) => path.slice(0, path.lastIndexOf("/") + 1);
+/** The name of a component that somebody gave these words, or what is wrong with them. */
+export function componentFor(words: string): {
+  name?: string;
+  problem?: string;
+} {
+  if (!words.trim()) return {};
+  const file = fileNameFor(words).replace(/^[\W_]+/, "");
+  if (!/[A-Za-z]/.test(file))
+    return { problem: "Use at least one letter from A to Z." };
+  if (/^[0-9]/.test(file)) return { problem: "Start with a letter." };
+  return { name: componentIn(file) };
+}
 /** The file for a component next to the open one, which is called the way that one is. */
 export function fileFor(name: string, file: string) {
   const own = file.slice(folderOf(file).length);
@@ -32,7 +44,7 @@ export async function createComponent(
   const state = getState();
   const { revision: at, layers, file } = state.model;
   const [id, to] = runOf(layers, state.selection) ?? [];
-  if (id === undefined) return "Select layers next to each other first.";
+  if (id === undefined) return "Select elements that are next to each other.";
   const scope = scopeOf(layerById(state, id));
   const command: NodeCommand = {
     type: "extract",

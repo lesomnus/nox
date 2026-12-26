@@ -49,8 +49,10 @@ test("a part of a screen becomes a component in a file of its own", async ({
       .getByRole("combobox", { name: "Find an action" })
       .fill("create component");
     await page.keyboard.press("Enter");
-    await dialog(page).getByLabel("Name").fill("OrderCount");
-    await expect(dialog(page)).toContainText("order-count.tsx");
+    await dialog(page).getByLabel("Name").fill("order count");
+    await expect(dialog(page)).toContainText(
+      "Creates OrderCount in order-count.tsx.",
+    );
     await submit(page);
     await expect(dialog(page)).toHaveCount(0);
     const saved = source
@@ -138,6 +140,7 @@ test("a component can stay in the file of the screen", async ({
 }) => {
   await create(studio, page, "3", "Amount");
   await dialog(page).getByText("This file").click();
+  await expect(dialog(page)).toContainText("Creates Amount in profile.tsx.");
   await submit(page);
   await expect(dialog(page)).toHaveCount(0);
   await studio.saved(
@@ -158,32 +161,118 @@ function Amount({ count }: { count: number }) {
   await expect(studio.screen().getByText("3")).toBeVisible();
 });
 
-test("says why a selection cannot be a component", async ({ studio, page }) => {
-  await create(studio, page, "More", "more");
-  await expect(dialog(page).getByRole("alert")).toContainText(
-    "Start with a capital letter",
-  );
-  await dialog(page).getByLabel("Name").fill("More");
-  await submit(page);
-  await expect(dialog(page).getByRole("alert")).toContainText(
-    "setCount belongs to the component around it",
-  );
-  // The same for the other place.
+test("a handler stays on the screen", async ({ studio, page }) => {
+  await create(studio, page, "More", "more button");
   await dialog(page).getByText("This file").click();
-  await expect(dialog(page).getByRole("alert")).toHaveCount(0);
   await submit(page);
-  await expect(dialog(page).getByRole("alert")).toContainText(
-    "setCount belongs to the component around it",
-  );
-  await dialog(page).getByLabel("Name").fill("Screen");
-  await submit(page);
-  await expect(dialog(page).getByRole("alert")).toContainText(
-    "Screen already means something else in this file.",
-  );
-  await page.keyboard.press("Escape");
   await expect(dialog(page)).toHaveCount(0);
-  expect(studio.read()).toBe(source);
-  expect(existsSync(studio.file.replace("profile.tsx", "more.tsx"))).toBe(
-    false,
+  await studio.saved(
+    source.replace(
+      "<Button onClick={() => setCount(4)}>More</Button>",
+      "<MoreButton onClick={() => setCount(4)} />",
+    ) +
+      `
+function MoreButton({ onClick }: { onClick: () => void }) {
+  return <Button onClick={onClick}>More</Button>;
+}
+`,
   );
+  await expect(studio.screen().getByText("3")).toBeVisible();
+});
+
+test.describe("with more on the screen", () => {
+  const more = source
+    .replace("const [count", 'const total = Object("More");\n  const [count')
+    .replace(
+      "      <Button",
+      `      {/* Only for some */}
+      {count > 2 && <Text>Many</Text>}
+      <Button`,
+    )
+    .replace(">More<", " title={total}>More<");
+  test.use({ source: more });
+
+  test("a comment and a condition go along", async ({ studio, page }) => {
+    await studio.selectLayer(2);
+    await studio
+      .layers()
+      .nth(4)
+      .click({ modifiers: ["Shift"] });
+    await page.keyboard.press("Control+/");
+    const find = page.getByRole("combobox", { name: "Find an action" });
+    await find.fill("create component");
+    await page.keyboard.press("Enter");
+    await dialog(page).getByLabel("Name").fill("Amount");
+    await dialog(page).getByText("This file").click();
+    await submit(page);
+    await expect(dialog(page)).toHaveCount(0);
+    await studio.saved(
+      more.replace(
+        /<Box padding[\s\S]*Many<\/Text>}/,
+        "<Amount count={count} />",
+      ) +
+        `
+function Amount({ count }: { count: number }) {
+  return (
+    <>
+      <Box padding={8}>
+        <Text>{count}</Text>
+      </Box>
+      {/* Only for some */}
+      {count > 2 && <Text>Many</Text>}
+    </>
+  );
+}
+`,
+    );
+    await expect(studio.screen().getByText("Many")).toBeVisible();
+  });
+
+  test("says what is in the way", async ({ studio, page }) => {
+    // Elements that are not neighbours.
+    await studio.selectLayer(1);
+    await studio
+      .layers()
+      .nth(5)
+      .click({ modifiers: ["Control"] });
+    await page.keyboard.press("Control+/");
+    const find = page.getByRole("combobox", { name: "Find an action" });
+    await find.fill("create component");
+    const option = page.getByRole("option", { name: "Create component…" });
+    await expect(option).toHaveAttribute("aria-disabled", "true");
+    await expect(option).toContainText(
+      "Select elements that are next to each other.",
+    );
+    await page.keyboard.press("Escape");
+
+    // A right click on one of several is about all of them.
+    await studio.selectLayer(1);
+    await create(studio, page, "More", "more");
+    await submit(page);
+    await expect(dialog(page).getByRole("alert")).toContainText(
+      "Studio cannot work out the type of total. Give it one in the source, e.g. const total: number = …",
+    );
+    // The same for the other place.
+    await dialog(page).getByText("This file").click();
+    await expect(dialog(page).getByRole("alert")).toHaveCount(0);
+    await submit(page);
+    await expect(dialog(page).getByRole("alert")).toContainText(
+      "Studio cannot work out the type of total.",
+    );
+    for (const [name, problem] of [
+      ["Screen", "Screen already means something else in this file."],
+      ["3 items", "Start with a letter."],
+      ["주문", "Use at least one letter from A to Z."],
+    ]) {
+      await dialog(page).getByLabel("Name").fill(name);
+      await submit(page);
+      await expect(dialog(page).getByRole("alert")).toContainText(problem);
+    }
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+    expect(studio.read()).toBe(more);
+    expect(existsSync(studio.file.replace("profile.tsx", "more.tsx"))).toBe(
+      false,
+    );
+  });
 });

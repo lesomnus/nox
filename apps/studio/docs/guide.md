@@ -240,11 +240,11 @@ If the code of the component does not allow it, Studio says why and changes noth
 
 ### Make a component
 
-Select an element, or several that are next to each other, and choose **Create component…** in the menu of a right click or with `Ctrl+/`. Type a name and choose a new file or the file of the screen. Your selection becomes the first use of the new component.
+Select an element, or several that are next to each other, and choose **Create component…** in the menu of a right click or with `Ctrl+/`. Type a name, such as “order count”, and choose a new file or the file of the screen. The dialog says what the component and its file will be called. Your selection becomes the first use of the new component.
 
 ![The dialog for a new component](images/create-component.png)
 
-What the selection takes from the screen, such as a title, becomes a property of the component. Some things cannot be passed on safely, such as a click that changes something else on the screen. Studio then says what is in the way and changes nothing.
+What the selection takes from the screen, such as a title, becomes a property of the component. A click that changes something on the screen still does, because the screen hands it to the component. A comment or a condition between the elements goes along with them. If something cannot be passed on safely, Studio says what is in the way and changes nothing.
 
 Undo puts the elements back and removes the new file, unless it was changed or is used elsewhere by then.
 

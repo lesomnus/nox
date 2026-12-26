@@ -133,11 +133,12 @@ function commands(menus: readonly ActionMenuGroup[]): Finding[] {
     ...(design && state.selected ? selectionActions() : [])
       .flatMap((g) => g.items)
       .filter((item) => !item.disabled)
-      .map(({ label, shortcut, run }) => ({
+      .map(({ label, shortcut, problem, run }) => ({
         key: label.replace(/\W+/g, "-"),
         label,
         detail: [shortcut ?? []].flat().join(" "),
         group: "Selection",
+        problem,
         run: () => run(undefined as never),
       })),
     ...view

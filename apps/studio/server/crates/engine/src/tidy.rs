@@ -164,6 +164,48 @@ impl<'t> Tidy<'t> {
         apply(text, &changes)
     }
 
+    /// A name that can be missing with what is there instead, if braces have nothing else.
+    fn fallback(&self, outer: Range, literal: &Literal) -> Option<(&'t str, &'t str)> {
+        let Literal::Fallback(left, right) = literal else {
+            return None;
+        };
+        let text = |start, end| Range { start, end }.of(self.source);
+        let sign = text(left.end, right.start).trim_matches(SPACES);
+        let is_tight = is_blank(text(outer.start + 1, left.start))
+            && sign == "??"
+            && is_blank(text(right.end, outer.end - 1));
+        let name = left.of(self.source);
+        (is_tight && !has_break(name)).then(|| (name, right.of(self.source)))
+    }
+
+    /// Braces between tags that start at the column `used`.
+    fn braced(
+        &self,
+        node: &Element,
+        child: usize,
+        indent: &str,
+        used: usize,
+        after: usize,
+    ) -> String {
+        let range = node.places[child];
+        let found = match &node.children[child] {
+            Child::Expression(_, _, literal) => self.fallback(range, literal),
+            _ => None,
+        };
+        let Some((left, right)) = found else {
+            return self.moved(range, indent);
+        };
+        let (newline, style) = (newline(self.source), &self.style);
+        let flat = format!("{{{left} ?? {right}}}");
+        if used + style.columns(&flat) + after <= style.width {
+            return flat;
+        }
+        format!(
+            "{{{left} ??{newline}{indent}{}{right}}}",
+            style.step(indent)
+        )
+    }
+
     fn whole(&self, range: Range) -> Printed<'_> {
         let text = range.of(self.source);
         Printed {
@@ -367,6 +409,33 @@ impl<'t> Tidy<'t> {
             && let Some(printed) = self.handler(*range, *outer, handler)
         {
             return printed;
+        }
+        if let Attribute::Named {
+            range,
+            value: Some((outer, Initializer::Expression(_, literal))),
+            ..
+        } = attribute
+            && let Some((left, right)) = self.fallback(*outer, literal)
+        {
+            let name = Range {
+                start: range.start,
+                end: outer.start + 1,
+            };
+            let name = name.of(self.source);
+            let flat = format!("{left} ?? {right}");
+            return Printed {
+                flat: Some(format!("{name}{flat}}}")),
+                broken: Box::new(move |indent| {
+                    let (newline, style) = (newline(self.source), &self.style);
+                    let inner = format!("{indent}{}", style.step(indent));
+                    let text = if style.columns(&inner) + style.columns(&flat) <= style.width {
+                        flat.clone()
+                    } else {
+                        format!("{left} ??{newline}{inner}{right}")
+                    };
+                    format!("{name}{newline}{inner}{text}{newline}{indent}}}")
+                }),
+            };
         }
         // Even a number goes below its braces where it has no room.
         if let Attribute::Named {
@@ -869,7 +938,7 @@ impl<'t> Tidy<'t> {
                     let element = element_of(filled.piece);
                     let visits = |other: usize| (own && Some(other) == element) || visits(other);
                     (element.and_then(|e| self.element(e, indent, used, behind, &visits)))
-                        .unwrap_or_else(|| self.moved(node.places[child], indent))
+                        .unwrap_or_else(|| self.braced(node, child, indent, used, behind))
                 }
             };
             let mut printed = text(next.is_some());
@@ -1067,7 +1136,6 @@ impl<'t> Tidy<'t> {
             }
             Content::Items(items) => {
                 for (child, apart) in items {
-                    let range = node.places[child];
                     let element = match node.children[child] {
                         Child::Element(range) => self.parsed.element_at(range.start),
                         _ => None,
@@ -1077,7 +1145,10 @@ impl<'t> Tidy<'t> {
                         .and_then(|e| {
                             self.element(e, &inner, self.style.columns(&inner), 0, visits)
                         })
-                        .unwrap_or_else(|| self.moved(range, &inner));
+                        .unwrap_or_else(|| {
+                            let used = self.style.columns(&inner);
+                            self.braced(node, child, &inner, used, 0)
+                        });
                     let gap = if apart { newline } else { "" };
                     lines.push(format!("{gap}{inner}{text}"));
                 }

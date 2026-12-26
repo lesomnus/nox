@@ -7,12 +7,12 @@ use oxc::parser::Parser;
 use oxc::span::{GetSpan, SourceType};
 use std::collections::HashSet;
 
-use crate::edit::{Change, apply, newline};
+use crate::edit::{Change, after_on_line, apply, before_on_line, newline};
 use crate::error::EditError;
 use crate::imports::{self, Used, joined, spread};
-use crate::locals::PropType;
 use crate::parse::{Range, read_import};
 use crate::style::Style;
+use crate::types::{Layout, Prop, signature};
 
 /// What a new component is called and where it goes.
 pub struct Extraction<'e> {
@@ -35,11 +35,15 @@ pub fn check_name(name: &str, module: Option<&str>) -> Result<(), EditError> {
             !file.is_empty() && file.chars().all(is_part)
         })
     });
-    if is_fine && is_near {
-        Ok(())
-    } else {
-        Err(EditError::InvalidName)
+    if !is_fine {
+        let why = "Start with a capital letter, and use only letters and digits.";
+        return Err(EditError::InvalidName(why.into()));
     }
+    if !is_near {
+        let why = "Choose a file next to this one.";
+        return Err(EditError::InvalidName(why.into()));
+    }
+    Ok(())
 }
 
 /// The code around what a component returns.
@@ -58,61 +62,10 @@ pub struct Writer<'w> {
 }
 
 impl Writer<'_> {
-    fn flat(&self, (name, kind): &(String, PropType)) -> String {
-        match kind {
-            PropType::Text(text) => format!("{name}: {text}"),
-            PropType::Object(members) => {
-                let members: Vec<_> = (members.iter())
-                    .map(|(name, plain)| format!("{name}: {plain}"))
-                    .collect();
-                format!("{name}: {{{0}{1}{0}}}", self.style.pad, members.join("; "))
-            }
-        }
-    }
-
-    /// The code of a function up to its body, the way Prettier writes it.
-    fn signature(&self, name: &str, props: &[(String, PropType)], exported: bool) -> String {
-        let newline = newline(self.source);
-        let unit = self.style.deeper("", self.source);
-        let (pad, comma) = (self.style.pad, self.style.comma);
-        let end = if self.semicolons { ";" } else { "" };
-        let export = if exported { "export " } else { "" };
-        let head = format!("{export}function {name}(");
-        if props.is_empty() {
-            return format!("{head}) {{");
-        }
-        let names: Vec<&str> = props.iter().map(|(name, _)| name.as_str()).collect();
-        let types: Vec<String> = props.iter().map(|prop| self.flat(prop)).collect();
-        let (all, flat) = (names.join(", "), types.join("; "));
-        let short = format!("{head}{{{pad}{all}{pad}}}: {{{pad}{flat}{pad}}}) {{");
-        if self.style.columns(&short) <= self.style.width {
-            return short;
-        }
-        let line = |(prop, flat): (&(String, PropType), &String)| {
-            let text = format!("{unit}{flat}{end}");
-            match &prop.1 {
-                PropType::Object(members) if self.style.columns(&text) > self.style.width => {
-                    let members: String = (members.iter())
-                        .map(|(name, plain)| format!("{unit}{unit}{name}: {plain}{end}{newline}"))
-                        .collect();
-                    format!(
-                        "{unit}{}: {{{newline}{members}{unit}}}{end}{newline}",
-                        prop.0
-                    )
-                }
-                _ => text + newline,
-            }
-        };
-        let types: String = props.iter().zip(&types).map(line).collect();
-        let names: Vec<_> = names.iter().map(|name| format!("{unit}{name}")).collect();
-        let names = names.join(&format!(",{newline}"));
-        format!("{head}{{{newline}{names}{comma}{newline}}}: {{{newline}{types}}}) {{")
-    }
-
     pub fn around(
         &self,
         name: &str,
-        props: &[(String, PropType)],
+        props: &[Prop],
         exported: bool,
         several: bool,
         lines: bool,
@@ -120,10 +73,16 @@ impl Writer<'_> {
         let newline = newline(self.source);
         let unit = self.style.deeper("", self.source);
         let end = if self.semicolons { ";" } else { "" };
-        let head = format!(
-            "{}{newline}{unit}return ",
-            self.signature(name, props, exported)
-        );
+        let export = if exported { "export " } else { "" };
+        let layout = Layout {
+            base: "",
+            unit,
+            newline,
+            end,
+        };
+        let start = format!("{export}function {name}");
+        let own = signature(&start, props, layout, self.style);
+        let head = format!("{own} {{{newline}{unit}return ");
         let inner = format!("{unit}{unit}");
         if several {
             let deeper = format!("{inner}{unit}");
@@ -285,8 +244,14 @@ fn carry(
     })
 }
 
-/// The top of a new file with the imports of another one that it needs.
-pub fn carried(source: &str, imports: &HashSet<String>, style: &Style) -> String {
+/// The top of a new file with the imports of another one that it needs. `types` is the import of
+/// what that has itself.
+pub fn carried(
+    source: &str,
+    imports: &HashSet<String>,
+    types: Option<String>,
+    style: &Style,
+) -> String {
     let idle = idle(source);
     // The classic transform of JSX needs a name that nothing else seems to use.
     let needs = |name: &str| {
@@ -302,6 +267,7 @@ pub fn carried(source: &str, imports: &HashSet<String>, style: &Style) -> String
         }
         let mut lines = declarations(program)
             .filter_map(|it| carry(source, it, &needs, style))
+            .chain(types)
             .peekable();
         let is_any = lines.peek().is_some();
         for line in lines {
@@ -312,6 +278,72 @@ pub fn carried(source: &str, imports: &HashSet<String>, style: &Style) -> String
             text += newline;
         }
         text
+    })
+}
+
+/// Lets other files import types of this one that they cannot reach yet.
+pub fn export_types(source: &str, types: &[String], end: &str, style: &Style) -> Vec<Change> {
+    let newline = newline(source);
+    read(source, |program| {
+        let named = |it: &ExportSpecifier| {
+            let name = it.exported.name();
+            (it.local.name() == name).then(|| name.to_string())
+        };
+        let exported: HashSet<String> = (program.body.iter())
+            .filter_map(|statement| match statement {
+                Statement::ExportNamedDeclaration(it) => {
+                    Some(it.specifiers.iter().filter_map(named))
+                }
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        let mut done = HashSet::new();
+        let mut changes = Vec::new();
+        for statement in &program.body {
+            let (name, is_default) = match statement {
+                Statement::TSTypeAliasDeclaration(it) => (&it.id.name, false),
+                Statement::TSInterfaceDeclaration(it) => (&it.id.name, false),
+                Statement::ExportDefaultDeclaration(it) => match &it.declaration {
+                    ExportDefaultDeclarationKind::TSInterfaceDeclaration(it) => (&it.id.name, true),
+                    _ => continue,
+                },
+                _ => continue,
+            };
+            let name = name.as_str();
+            if !types.iter().any(|own| own == name) || exported.contains(name) {
+                continue;
+            }
+            let Range { start, end: last } = statement.span().into();
+            let rest = after_on_line(source, start);
+            let line =
+                before_on_line(source, start).to_owned() + rest.strip_suffix('\r').unwrap_or(rest);
+            let columns = style.columns(&line);
+            let is_full = columns <= style.width && columns + "export ".len() > style.width;
+            if !is_default && !is_full {
+                changes.push(Change::insert(start, "export ".into()));
+                continue;
+            }
+            // Another line has room for it. Several parts of an interface need only one.
+            if !done.insert(name) {
+                continue;
+            }
+            let rest = after_on_line(source, last);
+            let rest = rest.strip_suffix('\r').unwrap_or(rest);
+            let tail = rest.trim_start_matches([' ', '\t']);
+            let free = tail.is_empty() || tail.starts_with("//");
+            let (at, after) = if free {
+                (last + rest.len(), "")
+            } else {
+                (last, newline)
+            };
+            let list = imports::joined(&[name], style);
+            changes.push(Change::insert(
+                at,
+                format!("{newline}export type {list}{end}{after}"),
+            ));
+        }
+        changes
     })
 }
 

@@ -5,10 +5,10 @@ use std::hash::Hash;
 
 use super::access::{Access, access, imports_allowed};
 use super::error::CodeError;
-use super::model::{ChangeKind, ChangeSummary, ImportRef, Scope, SymbolChange};
+use super::model::{ChangeKind, ChangeSummary, ImportRef, Scope, SymbolChange, SymbolKind};
 use super::outline::{Entry, entries};
 use super::snippet::nature;
-use super::syntax::{Import, Item, Syntax, encloses};
+use super::syntax::{Export, Import, Item, Syntax, encloses};
 use crate::edit::Change;
 use crate::parse::Range;
 use crate::print::is_space;
@@ -25,6 +25,8 @@ pub struct Version<'a> {
     pub vacant: Option<Range>,
     /// The component that a design command just made.
     pub made: Option<&'a str>,
+    /// Whether the design command lets another file import the types of this one.
+    pub lent: bool,
 }
 
 impl Version<'_> {
@@ -166,12 +168,16 @@ fn pairs<'a>(before: Version<'a>, after: Version<'a>) -> Result<Vec<(usize, usiz
         let items = version.syntax.items.iter().enumerate();
         items
             .filter(|(_, item)| item.import.is_none() && !is_made(version, item))
+            .filter(|(_, item)| !is_lent(before, version, item))
             .map(|(index, _)| index)
             .collect::<Vec<_>>()
     };
     let (old, new) = (indices(before), indices(after));
     let same = |a: &Item, b: &Item| {
-        a.export == b.export && nature(a) == nature(b) && a.names == b.names && a.label == b.label
+        (a.export == b.export || is_exported(before, after, a, b))
+            && nature(a) == nature(b)
+            && a.names == b.names
+            && a.label == b.label
     };
     let pairs: Vec<_> = old.iter().copied().zip(new.iter().copied()).collect();
     let equal = pairs
@@ -185,6 +191,23 @@ fn pairs<'a>(before: Version<'a>, after: Version<'a>) -> Result<Vec<(usize, usiz
 
 fn is_made(version: Version, item: &Item) -> bool {
     (version.made).is_some_and(|made| item.names.iter().any(|name| name == made))
+}
+
+/// Whether an item only makes a type of the file one that others can import.
+fn is_lent(before: Version, version: Version, item: &Item) -> bool {
+    let text = item.range.of(version.source);
+    let mut old = before.syntax.items.iter();
+    version.lent
+        && item.kind == SymbolKind::Export
+        && text.starts_with("export type {")
+        && !old.any(|old| old.range.of(before.source) == text)
+}
+
+/// Whether a type is the same as before, but for the `export` in front of it.
+fn is_exported(before: Version, after: Version, a: &Item, b: &Item) -> bool {
+    after.lent
+        && (a.kind, a.export, b.export) == (SymbolKind::Type, Export::No, Export::Named)
+        && a.declaration.of(before.source) == b.declaration.of(after.source)
 }
 
 /// JSX with the parentheses around it, which only matter for its layout: an element of several lines
@@ -251,7 +274,8 @@ pub fn permissions(
         return Err(CodeError::TooComplex);
     }
     for (index, item) in after.syntax.items.iter().enumerate() {
-        if is_made(after, item) && access(after.syntax, index, scope) != Access::Full {
+        let is_new = is_made(after, item) || is_lent(before, after, item);
+        if is_new && access(after.syntax, index, scope) != Access::Full {
             return Err(CodeError::OutOfScope(item.label.clone()));
         }
     }
@@ -273,6 +297,9 @@ pub fn permissions(
         };
         if !allowed {
             return Err(CodeError::OutOfScope(a.label.clone()));
+        }
+        if is_exported(before, after, a, b) {
+            continue;
         }
         let (jsx, logic) = aspects(before, after, a, b);
         if jsx && !scope.allow.jsx {

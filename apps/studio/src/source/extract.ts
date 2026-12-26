@@ -1,11 +1,10 @@
 import ts from "typescript";
 import { EditError } from "./error";
 import { hasSemicolons } from "./imports";
-import { newlineOf } from "./layout";
+import { afterOnLine, beforeOnLine, newlineOf, type Change } from "./layout";
 import { isNameTaken } from "./scope";
 import type { Style } from "./style";
-
-export type Prop = [name: string, type: string | [string, string][]];
+import { signature, type Prop } from "./types";
 
 /** Refuses a name that no new component can have. */
 export function checkName(ast: ts.SourceFile, name: string, module?: string) {
@@ -23,36 +22,6 @@ export function checkName(ast: ts.SourceFile, name: string, module?: string) {
     );
 }
 
-/** The code of a function up to its body, the way Prettier writes it. */
-function signature(
-  ast: ts.SourceFile,
-  name: string,
-  props: readonly Prop[],
-  exported: boolean,
-  style: Style,
-) {
-  const newline = newlineOf(ast.text);
-  const unit = style.deeper("", ast.text);
-  const { pad, comma } = style;
-  const end = hasSemicolons(ast, style) ? ";" : "";
-  const head = `${exported ? "export " : ""}function ${name}(`;
-  if (!props.length) return `${head}) {`;
-  const flat = ([name, type]: Prop): string =>
-    `${name}: ${typeof type === "string" ? type : `{${pad}${type.map(flat).join("; ")}${pad}}`}`;
-  const names = props.map(([name]) => name);
-  const short = `${head}{${pad}${names.join(", ")}${pad}}: {${pad}${props.map(flat).join("; ")}${pad}}) {`;
-  if (style.columns(short) <= style.width) return short;
-  const line = (prop: Prop) => {
-    const [name, type] = prop;
-    const text = `${unit}${flat(prop)}${end}`;
-    if (typeof type === "string" || style.columns(text) <= style.width)
-      return text + newline;
-    const members = type.map((m) => `${unit}${unit}${flat(m)}${end}${newline}`);
-    return `${unit}${name}: {${newline}${members.join("")}${unit}}${end}${newline}`;
-  };
-  return `${head}{${newline}${names.map((name) => `${unit}${name}`).join(`,${newline}`)}${comma}${newline}}: {${newline}${props.map(line).join("")}}) {`;
-}
-
 /** A component that returns `body`, in the parts around that. */
 export function componentAround(
   ast: ts.SourceFile,
@@ -68,7 +37,9 @@ export function componentAround(
   const newline = newlineOf(ast.text);
   const unit = style.deeper("", ast.text);
   const end = hasSemicolons(ast, style) ? ";" : "";
-  const head = signature(ast, name, props, exported, style) + newline + unit;
+  const start = `${exported ? "export " : ""}function ${name}`;
+  const own = signature(start, props, { end, unit, newline }, style);
+  const head = `${own} {${newline}${unit}`;
   const inner = unit + unit;
   if (several)
     return {
@@ -87,4 +58,55 @@ export function componentAround(
     after: `${end}${newline}}`,
     indent: unit,
   };
+}
+
+/** Lets other files import types of this one that they cannot reach yet. */
+export function exportTypes(
+  ast: ts.SourceFile,
+  types: ReadonlySet<string>,
+  style: Style,
+): Change[] {
+  const source = ast.text;
+  const newline = newlineOf(source);
+  const exported = new Set(
+    ast.statements.flatMap((s) =>
+      ts.isExportDeclaration(s) &&
+      !s.moduleSpecifier &&
+      s.exportClause &&
+      ts.isNamedExports(s.exportClause)
+        ? s.exportClause.elements.flatMap((e) =>
+            e.name.text === (e.propertyName ?? e.name).text ? e.name.text : [],
+          )
+        : [],
+    ),
+  );
+  const done = new Set<string>();
+  return ast.statements.flatMap((s): Change[] => {
+    if (!ts.isTypeAliasDeclaration(s) && !ts.isInterfaceDeclaration(s))
+      return [];
+    const name = s.name.text;
+    const has = (kind: ts.SyntaxKind) =>
+      !!s.modifiers?.some((m) => m.kind === kind);
+    if (!types.has(name) || exported.has(name)) return [];
+    const isDefault = has(ts.SyntaxKind.DefaultKeyword);
+    if (has(ts.SyntaxKind.ExportKeyword) && !isDefault) return [];
+    const start = s.getStart(ast);
+    const columns = style.columns(
+      beforeOnLine(source, start) +
+        afterOnLine(source, start).replace(/\r$/, ""),
+    );
+    const isFull =
+      columns <= style.width && columns + "export ".length > style.width;
+    if (!isDefault && !isFull) return [{ start, end: start, text: "export " }];
+    // Another line has room for it. Several parts of an interface need only one.
+    if (done.has(name)) return [];
+    done.add(name);
+    const rest = afterOnLine(source, s.end).replace(/\r$/, "");
+    const free = /^[ \t]*(\/\/.*)?$/.test(rest);
+    const at = s.end + (free ? rest.length : 0);
+    const end = hasSemicolons(ast, style) ? ";" : "";
+    const { pad } = style;
+    const text = `${newline}export type {${pad}${name}${pad}}${end}${free ? "" : newline}`;
+    return [{ start: at, end: at, text }];
+  });
 }

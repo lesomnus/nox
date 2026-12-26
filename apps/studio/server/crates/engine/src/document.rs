@@ -8,16 +8,16 @@ use crate::attribute::{self, named};
 use crate::catalog::{Catalog, Component, Field, Kind, Preset, Spec};
 use crate::content::Content;
 use crate::edit::{
-    Change, Edited, Placement, after_on_line, apply, copy, indent_of, newline, reindent, removal,
-    surround,
+    Change, Edited, Placement, after_on_line, apply, before_on_line, copy, indent_of, newline,
+    reindent, removal, starts_line, surround,
 };
 use crate::error::EditError;
-use crate::expose::{self, MARK, Prop};
+use crate::expose::{self, Added, MARK, Prop};
 use crate::extract::{self, Extraction, Writer};
 use crate::ids::{Use, duplicate_ids, ids_in, rename_ids, renumber_ids};
 use crate::imports::{self, Clause};
 use crate::literal::{Structure, check, first_part, is_structured, normal, scalar};
-use crate::locals::Locals;
+use crate::locals::{self, Locals};
 use crate::model::{
     Action, Declared, Definition, Layer, LayerScope, ListChange, Members, Model, NodeRemap,
     Placement as Reason, Property, Scoped, Step, Value,
@@ -35,6 +35,7 @@ use crate::snippet::Snippet;
 use crate::style::Style;
 use crate::text::{attribute_of, excerpt};
 use crate::tidy::Tidy;
+use crate::types::{Type, word};
 
 pub fn revision(source: &str) -> String {
     Sha256::digest(source.as_bytes())
@@ -87,6 +88,15 @@ fn spec_of<'d>(specs: &Specs<'d>, name: &str) -> Option<&'d Spec> {
         .iter()
         .find(|(n, _)| *n == name)
         .map(|(_, spec)| *spec)
+}
+
+const APART: EditError =
+    EditError::NotSiblings("Only direct siblings in a container can be reordered.");
+
+/// Whether a change leaves the places of others alone.
+fn is_beside(change: &Change, others: &[Change]) -> bool {
+    let own = change.range;
+    (others.iter()).all(|c| own.end <= c.range.start || c.range.end <= own.start)
 }
 
 /// An inspected source file.
@@ -2155,28 +2165,50 @@ impl<'a> Document<'a> {
         if element.range == last.range {
             return Ok(vec![element.range]);
         }
-        let children = self.visible(self.direct(layer).ok_or(EditError::NotSiblings)?);
+        let apart = || EditError::NotSiblings("Only elements next to each other can become one.");
+        let children = self.visible(self.direct(layer).ok_or_else(apart)?);
         let place = |e: &Element| children.iter().position(|(_, range)| *range == e.range);
         let (Some(from), Some(to)) = (place(element), place(last)) else {
-            return Err(EditError::NotSiblings);
+            return Err(apart());
         };
         let between = &children[from.min(to)..=from.max(to)];
         // Never take code along whose ownership is unclear.
         if !between.iter().all(|(c, _)| matches!(c, Child::Element(_))) {
-            return Err(EditError::NotSiblings);
+            return Err(apart());
         }
         Ok(between.iter().map(|(_, range)| *range).collect())
     }
 
-    /// The elements that become a component, and the key that stays with its instance.
+    /// What becomes a component: a layer up to a sibling with the code that decides about them. The
+    /// key stays with its instance.
     fn extracted(&self, layer: usize, to: &str) -> Result<(Range, Option<Change>), EditError> {
-        let run = self.run(layer, self.element(self.position(to)?))?;
-        let range = Range {
-            start: run[0].start,
-            end: run[run.len() - 1].end,
+        let (own, last) = (self.elements[layer], self.elements[self.position(to)?]);
+        if own == last {
+            let element = self.element(layer);
+            return Ok((element.range, self.key(element)));
+        }
+        let slot = |element: usize| {
+            let (parent, place) = self.parents[element]?;
+            let slot = &self.parsed.elements[parent].slots[place];
+            Some((parent, slot.range, slot.list))
         };
-        let key = self.key(self.element(layer)).filter(|_| run.len() == 1);
-        Ok((range, key))
+        match (slot(own), slot(last)) {
+            (Some((parent, one, in_list)), Some((other, two, with_list))) if parent == other => {
+                if in_list || with_list {
+                    return Err(EditError::NotSiblings(
+                        "One of these elements is there for every item of a list. Select only that one, or the element around them.",
+                    ));
+                }
+                let range = Range {
+                    start: one.start.min(two.start),
+                    end: one.end.max(two.end),
+                };
+                Ok((range, None))
+            }
+            _ => Err(EditError::NotSiblings(
+                "Select elements that are next to each other.",
+            )),
+        }
     }
 
     /// The source of a file with the component that an `extract` with a module is about.
@@ -2196,9 +2228,15 @@ impl<'a> Document<'a> {
         let edited = self.extract(id, &extraction, scope)?;
         let (_, after) = self.arranged(edited);
         let (range, key) = self.extracted(self.position(id)?, to)?;
-        let needs = Locals::read(&self.source).needs(range, key.map(|k| k.range), true)?;
+        let locals = Locals::read(&self.source, &self.style);
+        let needs = locals.needs(range, key.map(|k| k.range), true)?;
         let code = extract::function_named(&after.source, name).unwrap_or_default();
-        let top = extract::carried(&self.source, &needs.imports, &self.style);
+        let types: Vec<&str> = needs.types.iter().map(String::as_str).collect();
+        let types = (!types.is_empty()).then(|| {
+            let (source, file) = (&*self.source, &*self.model.file);
+            imports::types(source, &self.parsed.head, file, &types, &self.style)
+        });
+        let top = extract::carried(&self.source, &needs.imports, types, &self.style);
         Ok(format!("{top}{code}{}", newline(&self.source)))
     }
 
@@ -2215,28 +2253,48 @@ impl<'a> Document<'a> {
         let name = given.name;
         extract::check_name(name, given.module)?;
         if self.parsed.names.contains(name) {
-            return Err(EditError::NameTaken(name.into()));
+            let why = format!("{name} already means something else in this file.");
+            return Err(EditError::NameTaken(why));
         }
         self.stays(layer, &Placed::default())?;
         let without = key.as_ref().map(|key| key.range);
-        let alone = given.exported || given.module.is_some();
-        let needs = Locals::read(&self.source).needs(range, without, alone)?;
-        let props: String = (needs.props.iter())
-            .map(|(prop, _)| format!(" {prop}={{{prop}}}"))
-            .collect();
+        let (exported, module) = (given.exported, given.module);
+        let alone = exported || module.is_some();
+        let locals = Locals::read(&self.source, &self.style);
+        let needs = locals.needs(range, without, alone)?;
+        // The code of a prop goes on the lines of the instance.
+        let line = indent_of(&self.source, range.start);
+        let given = |prop: &locals::Prop| {
+            let name = &prop.own.name;
+            let Some(own) = needs.moved.iter().find(|m| m.text == *name) else {
+                return format!(" {name}={{{}}}", prop.value);
+            };
+            let changes = reindent(&self.source, own.range, line, &self.parsed.verbatim);
+            let text = apply(&self.source, &changes);
+            let end = text.len() - (self.source.len() - own.range.end);
+            format!(" {name}={{{}}}", &text[own.range.start..end])
+        };
+        let props: String = needs.props.iter().map(given).collect();
         let moved = key.as_ref().map_or("", |key| key.text.as_str());
         let instance = format!("<{name}{moved}{props} />");
         let mut touched = self.tidy().around(range.start);
         touched.extend(self.direct(layer).map(|parent| parent.range.start));
         touched.extend(self.starts_in(range));
-        if let Some(module) = given.module {
-            let import = self.new_import(Clause::Names(&[name]), module);
-            let start = shift(std::slice::from_ref(&import), range.start);
-            let cut = Change {
+        if let Some(module) = module {
+            let mut changes = vec![self.new_import(Clause::Names(&[name]), module)];
+            let types = &needs.types;
+            changes.extend(extract::export_types(
+                &self.source,
+                types,
+                self.end(),
+                &self.style,
+            ));
+            let start = shift(&changes, range.start);
+            changes.push(Change {
                 range,
                 text: instance,
-            };
-            let mut edited = Edited::new(&self.source, vec![import, cut]).touching(touched);
+            });
+            let mut edited = Edited::new(&self.source, changes).touching(touched);
             edited.fresh = Some(Range {
                 start,
                 end: start + 1,
@@ -2257,16 +2315,17 @@ impl<'a> Document<'a> {
             semicolons: imports::has_semicolons(&self.source, &self.parsed.head, &self.style),
         };
         let lines = range.of(&self.source).contains('\n');
-        let around = writer.around(name, &needs.props, given.exported, several, lines);
+        let own: Vec<_> = needs.props.iter().map(|prop| prop.own.clone()).collect();
+        let around = writer.around(name, &own, exported, several, lines);
         let mut inner = reindent(&self.source, range, &around.indent, &self.parsed.verbatim);
-        if let Some(Change { range: key, .. }) = key {
-            inner.retain(|c| c.range.end <= key.start || key.end <= c.range.start);
-            inner.push(Change {
-                range: key,
-                text: String::new(),
-            });
-            inner.sort_by_key(|c| c.range.start);
-        }
+        let mut others = needs.moved;
+        others.extend(key.map(|key| Change {
+            range: key.range,
+            text: String::new(),
+        }));
+        inner.retain(|c| is_beside(c, &others));
+        inner.extend(others);
+        inner.sort_by_key(|c| c.range.start);
         let before = format!("{newline}{newline}{}", around.before);
         let after = around.after + if free { "" } else { newline };
         let mut edited =
@@ -2378,9 +2437,6 @@ impl<'a> Document<'a> {
             return self.expose_children(id, prop, scope);
         }
         expose::check_prop(prop)?;
-        if prop == "children" {
-            return Err(EditError::InvalidName);
-        }
         let target = self.target(id, name, scope)?;
         // It belongs to the layer in Studio, and means nothing to the app.
         if name == "data-nox-name" {
@@ -2403,14 +2459,15 @@ impl<'a> Document<'a> {
         let layer = &self.model.layers[layer];
         let end = self.end();
         let start = element.range.start;
-        let changes = expose::component_around(&self.source, start, |component| {
+        let literal = print::literal(value, None);
+        let added = expose::component_around(&self.source, start, |component| {
             if start < component.body() {
                 return Err(EditError::LockedProperty);
             }
             let is_html = matches!(origin, Some(Origin::Html(_)));
             let is_text = target.is_content || (is_html && is_plain_text(name));
             let kind = if is_text {
-                "string".into()
+                word("string")
             } else {
                 let is_known = match origin {
                     Some(Origin::Html(_)) => true,
@@ -2428,24 +2485,42 @@ impl<'a> Document<'a> {
                     format!("typeof {}", element.name.of(&self.source))
                 };
                 let props = component.react_type("ComponentProps")?;
-                format!("{props}<{of}>[{}]", self.style.quoted(name))
+                let of = Type::Generic(props, None, vec![word(&of)]);
+                Type::Index(Box::new(of), self.style.quoted(name))
             };
             let prop = Prop {
                 name: prop,
                 kind,
-                value: &|_| print::literal(value, None),
+                value: Some(&|_| literal.clone()),
                 tall: false,
             };
             component.add_prop(&prop, &self.style, end)
         })?;
-        let text = if target.is_content {
-            format!("{{{prop}}}")
-        } else {
-            format!("{name}={{{prop}}}")
+        let given = match &added.value {
+            Some(value) => format!("{value} ?? {literal}"),
+            None => prop.into(),
         };
-        let used = Change { range: place, text };
-        let changes = changes.into_iter().chain([used]).collect();
-        Ok(Edited::new(&self.source, changes).touching(vec![start]))
+        let text = if target.is_content {
+            format!("{{{given}}}")
+        } else {
+            format!("{name}={{{given}}}")
+        };
+        Ok(self.exposed(added, vec![Change { range: place, text }], vec![start]))
+    }
+
+    /// The changes for a new prop with those that use it, and the code that they move.
+    fn exposed(&self, added: Added, own: Vec<Change>, mut touched: Vec<usize>) -> Edited {
+        let mut moved = Vec::new();
+        if let Some(range) = added.deeper {
+            touched.extend(self.starts_in(range));
+            let line = range.start - before_on_line(&self.source, range.start).len();
+            let indent = indent_of(&self.source, line);
+            let to = format!("{indent}{}", self.style.deeper(indent, &self.source));
+            moved = reindent(&self.source, range, &to, &self.parsed.verbatim);
+            moved.retain(|c| c.range.start < range.end && is_beside(c, &own));
+        }
+        let changes = added.changes.into_iter().chain(own).chain(moved);
+        Edited::new(&self.source, changes.collect()).touching(touched)
     }
 
     /// After the statements of the file.
@@ -2464,7 +2539,8 @@ impl<'a> Document<'a> {
         scope: Option<LayerScope>,
     ) -> Result<Edited, EditError> {
         if prop != "children" {
-            return Err(EditError::InvalidName);
+            let why = "What is inside of a component is called children.";
+            return Err(EditError::InvalidName(why.into()));
         }
         let layer = self.single(id, scope)?;
         let element = self.element(layer);
@@ -2486,43 +2562,35 @@ impl<'a> Document<'a> {
         let sole = Content::read(&self.source, &self.parsed, element).sole();
         let instead = format!("{{{prop}}}");
         let (source, style, end) = (&*self.source, &self.style, self.end());
-        let add = |value: &dyn Fn(&str) -> String, tall| {
-            expose::component_around(source, start, |component| {
-                if start < component.body() {
-                    return Err(EditError::NotContainer);
-                }
-                let kind = component.react_type("ReactNode")?;
-                let prop = Prop {
-                    name: prop,
-                    kind,
-                    value,
-                    tall,
-                };
-                component.add_prop(&prop, style, end)
-            })
-        };
-        if let (Some(text @ Value::Text(_)), Some(range)) = (only, sole) {
-            let mut changes = add(&|_| print::literal(text, None), false)?;
-            changes.push(Change {
-                range,
-                text: instead,
-            });
-            return Ok(Edited::new(source, changes).touching(vec![start]));
-        }
         // What is wrong with the component comes first.
-        expose::component_around(source, start, |component| {
+        let (kind, is_apart) = expose::component_around(source, start, |component| {
             if start < component.body() {
                 return Err(EditError::NotContainer);
             }
-            component.react_type("ReactNode")
+            Ok((
+                word(&component.react_type("ReactNode")?),
+                component.is_apart(),
+            ))
         })?;
-        let range = expose::trimmed(source, place);
-        let needs = Locals::read(source).needs(range, None, false)?;
-        if let Some((name, _)) = needs.props.first() {
-            return Err(EditError::NeedsScope(format!(
-                "{name} belongs to the component. Choose something that does not use it."
-            )));
+        let add = |value: Option<&dyn Fn(&str) -> String>, tall| {
+            let prop = Prop {
+                name: prop,
+                kind: kind.clone(),
+                value,
+                tall,
+            };
+            expose::component_around(source, start, |it| it.add_prop(&prop, style, end))
+        };
+        if let (Some(text @ Value::Text(_)), Some(range)) = (only, sole) {
+            let literal = print::literal(text, None);
+            let added = add(Some(&|_| literal.clone()), false)?;
+            let text = match &added.value {
+                Some(value) => format!("{{{value} ?? {literal}}}"),
+                None => instead,
+            };
+            return Ok(self.exposed(added, vec![Change { range, text }], vec![start]));
         }
+        let range = expose::trimmed(source, place);
         let is_element = |child: &Child| matches!(child, Child::Element(_));
         let one = content.len() == 1 && is_element(first.0) && first.1 == range;
         let braces = (content.iter())
@@ -2531,6 +2599,53 @@ impl<'a> Document<'a> {
         let lines = range.of(source).contains('\n');
         let tall = lines || (!one && (content.iter().any(|(c, _)| is_element(c)) || braces > 1));
         let newline = newline(source);
+        let locals = Locals::read(source, style);
+        // A default in front of the body cannot use what is in there.
+        if is_apart || !locals.is_free(range) {
+            if let Some(hook) = locals.hook_in(range) {
+                return Err(EditError::NeedsScope(format!(
+                    "{hook} has to run every time, also when a use has other content. Move it to the top of the component first."
+                )));
+            }
+            let added = add(None, false)?;
+            let indent = indent_of(source, range.start);
+            let unit = style.deeper(indent, source);
+            let outer = if starts_line(source, range.start) {
+                indent.to_owned()
+            } else {
+                format!("{indent}{unit}")
+            };
+            let inner = format!("{outer}{unit}");
+            let deep = if one {
+                inner.clone()
+            } else {
+                format!("{inner}{unit}")
+            };
+            let open = format!("{{{} ?? ", added.value.as_deref().unwrap_or(prop));
+            let (before, after) = if one {
+                (format!("({newline}{inner}"), format!("{newline}{outer})}}"))
+            } else if tall {
+                (
+                    format!("({newline}{inner}<>{newline}{deep}"),
+                    format!("{newline}{inner}</>{newline}{outer})}}"),
+                )
+            } else {
+                ("<>".into(), "</>}".into())
+            };
+            let lead = before.len() - before.find("<>").unwrap_or_default();
+            let mut changes = vec![Change::insert(range.start, open + &before)];
+            if tall || one {
+                changes.extend(reindent(source, range, &deep, &self.parsed.verbatim));
+            }
+            changes.push(Change::insert(range.end, after));
+            let mut touched = vec![start];
+            touched.extend(self.starts_in(range));
+            let mut edited = self.exposed(added, changes, touched);
+            if !one && let Some(start) = edited.locate(range.start) {
+                edited.added = vec![start - lead];
+            }
+            return Ok(edited);
+        }
         let deep = RefCell::new(String::new());
         let value = |indent: &str| {
             let unit = style.deeper(indent, source);
@@ -2552,7 +2667,7 @@ impl<'a> Document<'a> {
             deep.replace(deeper);
             text
         };
-        let mut changes = add(&value, tall)?;
+        let mut changes = add(Some(&value), tall)?.changes;
         changes.push(Change {
             range: place,
             text: instead,
@@ -2819,11 +2934,11 @@ impl<'a> Document<'a> {
     fn reorder(&self, id: &str, to: &str, scope: Option<LayerScope>) -> Result<Edited, EditError> {
         let layer = self.position(id)?;
         let destination = self.element(self.position(to)?);
-        let (parent, _) = self.parents[self.elements[layer]].ok_or(EditError::NotSiblings)?;
+        let (parent, _) = self.parents[self.elements[layer]].ok_or(APART)?;
         self.layers[parent]
             .map(|parent| &self.access[parent])
             .filter(|parent| parent.container && parent.is_open(scope))
-            .ok_or(EditError::NotSiblings)?;
+            .ok_or(APART)?;
         let group = self.siblings(&self.parsed.elements[parent]);
         let position = |e: &Element| group.iter().position(|s| s.element == e.range.start);
         match (position(self.element(layer)), position(destination)) {
@@ -2831,7 +2946,7 @@ impl<'a> Document<'a> {
                 let group: Vec<Range> = group.iter().map(|slot| slot.range).collect();
                 Ok(Edited::reorder(&self.source, &group, from, to))
             }
-            _ => Err(EditError::NotSiblings),
+            _ => Err(APART),
         }
     }
 

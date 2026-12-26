@@ -216,6 +216,29 @@ pub fn create(source: &str, head: &Head, module: &str, clause: Clause, style: &S
     Change::insert(at, format!("{newline}{gap}{code}{after}"))
 }
 
+/// The import of types that a file next to this one has.
+pub fn types(source: &str, head: &Head, file: &str, names: &[&str], style: &Style) -> String {
+    let own = match head.import {
+        Some((_, module)) => module.of(source).to_owned(),
+        None => style.quoted(""),
+    };
+    let quote = if own.starts_with('\'') { '\'' } else { '"' };
+    let module = file.rsplit('/').next().unwrap_or(file);
+    let module = module.strip_suffix(".tsx").unwrap_or(module);
+    let end = if has_semicolons(source, head, style) {
+        ";"
+    } else {
+        ""
+    };
+    let line = |list: String| format!("import type {list} from {quote}./{module}{quote}{end}");
+    let short = line(joined(names, style));
+    if style.columns(&short) > style.width && names.len() > 1 {
+        line(spread(source, names, style))
+    } else {
+        short
+    }
+}
+
 /// Takes a whole import away with its line.
 pub fn cut(source: &str, import: Range) -> Change {
     let Range { start, mut end } = import;

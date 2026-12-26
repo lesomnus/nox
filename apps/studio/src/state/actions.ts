@@ -1,4 +1,4 @@
-import type { ActionMenuGroup, ActionMenuItem } from "@lesomnus/nox";
+import type { ActionMenuItem } from "@lesomnus/nox";
 import type { Layer } from "../../../../tooling/catalog";
 import { shiftSelection } from "../canvas/edits";
 import { stackAround } from "../canvas/around";
@@ -168,8 +168,14 @@ export function selectParent() {
   if (parent) reveal(parent.id);
 }
 
+export type Action = ActionMenuItem & {
+  /** Why it does nothing now, which it says when somebody runs it. */
+  problem?: string;
+};
+const apart = "Select elements that are next to each other.";
+
 /** What can be done to the selection, for menus and the quick actions. */
-export function selectionActions(): ActionMenuGroup[] {
+export function selectionActions(): { label: string; items: Action[] }[] {
   const state = getState();
   const layers = potentialLayers();
   const targets = possible();
@@ -274,16 +280,22 @@ export function selectionActions(): ActionMenuGroup[] {
           },
         ]
       : []),
-    ...(layer && !locked && runOf(layers, ids)
+    ...(layer && !locked
       ? [
           {
             label: "",
             items: [
-              {
-                label: "Create component…",
-                // After the menu gave the focus back.
-                run: () => void setTimeout(() => askComponent(ids)),
-              },
+              runOf(layers, ids)
+                ? {
+                    label: "Create component…",
+                    // After the menu gave the focus back.
+                    run: () => void setTimeout(() => askComponent(ids)),
+                  }
+                : {
+                    label: "Create component…",
+                    problem: apart,
+                    run: () => notify(apart),
+                  },
               ...(canExpose(layer) && single
                 ? [
                     {

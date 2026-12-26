@@ -35,9 +35,11 @@ pub enum EditError {
     /// With the reason, if it is one of HTML.
     UnavailableComponent(Option<String>),
     NameConflict(String),
-    NotSiblings,
-    /// No component can have this name, or no import can name this file.
-    InvalidName,
+    /// With the reason, which depends on what the elements are for.
+    NotSiblings(&'static str),
+    /// With why nothing can have this name, or why no import can name this file.
+    InvalidName(String),
+    /// With what has the name.
     NameTaken(String),
     /// With why a part of a component cannot become one of its own.
     NeedsScope(String),
@@ -69,8 +71,8 @@ impl EditError {
             Self::DifferentScope => "different_scope",
             Self::UnavailableComponent(_) => "unavailable_component",
             Self::NameConflict(_) => "name_conflict",
-            Self::NotSiblings => "not_siblings",
-            Self::InvalidName => "invalid_name",
+            Self::NotSiblings(_) => "not_siblings",
+            Self::InvalidName(_) => "invalid_name",
             Self::NameTaken(_) => "name_taken",
             Self::NeedsScope(_) => "needs_scope",
             Self::UnsupportedCommand => "unsupported_command",
@@ -118,14 +120,10 @@ impl fmt::Display for EditError {
                     "{name} already means something else in this file. Import it from Nox under an alias first."
                 );
             }
-            Self::InvalidName => {
-                "Start with a capital letter, and use only letters and digits."
+            Self::InvalidName(reason) | Self::NameTaken(reason) | Self::NeedsScope(reason) => {
+                reason
             }
-            Self::NameTaken(name) => {
-                return write!(f, "{name} already means something else in this file.");
-            }
-            Self::NeedsScope(reason) => reason,
-            Self::NotSiblings => "Only direct siblings in a container can be reordered.",
+            Self::NotSiblings(reason) => reason,
             Self::UnsupportedCommand => "This command does not edit the source.",
         })
     }
