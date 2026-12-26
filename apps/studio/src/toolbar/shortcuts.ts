@@ -254,6 +254,8 @@ export function handleShortcut(e: KeyboardEvent) {
     case "Escape":
       return run(selectParent);
     case "Enter":
+      // Still held down since it saved a field.
+      if (e.repeat) return e.preventDefault();
       if (e.shiftKey) return run(selectParent);
       return run(enterSelection);
     case "Tab":

@@ -380,7 +380,27 @@ impl<'a> Batch<'a> {
             };
             let steps = wiring::steps(&file, node, action)?;
             let style = self.engine.catalog.format.of(self.file);
-            return (steps.iter()).try_for_each(|step| self.write(step, Some(style)));
+            return (steps.iter()).try_for_each(|step| match self.write(step, Some(style)) {
+                // Something else needs the state that the element had.
+                Err(CodeError::StillReferenced(_)) => Ok(()),
+                done => done,
+            });
+        }
+        if let CodeAction::RenameState { id, value, name } = action {
+            let node = self.node(id)?;
+            let file = File {
+                source: &self.source,
+                syntax: &self.syntax,
+                style: Style::unlimited(),
+            };
+            let changes = wiring::renamed(&file, node, value, name)?;
+            let elements = self.syntax.elements.iter().map(|e| e.opening);
+            let touched = elements
+                .filter(|o| changes.iter().any(|c| o.contains(c.range.start)))
+                .map(|o| o.start)
+                .collect();
+            let style = self.engine.catalog.format.of(self.file);
+            return self.write_all(changes, touched, Some(style));
         }
         self.write(action, None)
     }
@@ -390,9 +410,29 @@ impl<'a> Batch<'a> {
         let Some(change) = self.plan(action, style.unwrap_or(Style::unlimited()))? else {
             return Ok(());
         };
-        let trimmed = difference(change.range.of(&self.source), &change.text);
-        let bytes = trimmed.range.len() + trimmed.text.len();
-        let mut changes = vec![change];
+        let touched = match action {
+            CodeAction::SetAttribute { id, .. } | CodeAction::RemoveAttribute { id, .. } => {
+                vec![self.node(id)?]
+            }
+            _ => Vec::new(),
+        };
+        self.write_all(vec![change], touched, style)
+    }
+
+    /// Writes changes that do not overlap, in their order. The layout is about what is `touched`.
+    fn write_all(
+        &mut self,
+        mut changes: Vec<Change>,
+        touched: Vec<usize>,
+        style: Option<Style>,
+    ) -> Result<(), CodeError> {
+        if changes.is_empty() {
+            return Ok(());
+        }
+        let bytes = (changes.iter())
+            .map(|change| difference(change.range.of(&self.source), &change.text))
+            .map(|trimmed| trimmed.range.len() + trimmed.text.len())
+            .sum::<usize>();
         let step = Step::new(&self.source, changes.iter().map(copy).collect());
         let syntax = read(&step.source).ok_or(CodeError::InvalidResult)?;
         let (before, after) = self.versions(&step.source, &syntax);
@@ -401,12 +441,6 @@ impl<'a> Batch<'a> {
 
         let document = self.engine.document(self.source.as_str(), self.file);
         let (step, next, syntax) = if style.is_some() {
-            let touched = match action {
-                CodeAction::SetAttribute { id, .. } | CodeAction::RemoveAttribute { id, .. } => {
-                    vec![self.node(id)?]
-                }
-                _ => Vec::new(),
-            };
             let (step, next) = document.arranged(step.touching(touched));
             let syntax = read(&step.source).ok_or(CodeError::InvalidResult)?;
             let (before, after) = self.versions(&step.source, &syntax);
@@ -523,7 +557,9 @@ impl<'a> Batch<'a> {
             CodeAction::ReplaceRange { range, code } => self.replace_range(range, code),
             CodeAction::RemoveAttribute { id, name } => file.remove_attribute(self.node(id)?, name),
             // `code` takes them apart.
-            CodeAction::ConnectState { .. } | CodeAction::ConnectEvent { .. } => Ok(None),
+            CodeAction::ConnectState { .. }
+            | CodeAction::ConnectEvent { .. }
+            | CodeAction::RenameState { .. } => Ok(None),
         }
     }
 

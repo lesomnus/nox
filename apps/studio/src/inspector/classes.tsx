@@ -13,7 +13,7 @@ import {
   withPending,
 } from "../state/store";
 import { isVariant } from "../state/tailwind";
-import { reset, Row, useLeaving, type FieldProps } from "./fields";
+import { enterField, reset, Row, useLeaving, type FieldProps } from "./fields";
 import { isMixed } from "./merge";
 import { labelOf } from "./sections";
 
@@ -132,7 +132,10 @@ export function ClassesField({ layer, field }: FieldProps) {
           value={draft}
           onChange={(e) => type(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") void add();
+            // Often there is more than one to add, so only an empty field is done.
+            if (e.key === "Enter")
+              if (draft.trim()) void add();
+              else enterField(e.currentTarget, true);
             if (e.key === "Escape") type("");
             // Deletes the last class like the last letter before it.
             if (

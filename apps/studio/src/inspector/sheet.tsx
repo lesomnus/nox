@@ -22,7 +22,14 @@ import {
 } from "../state/sheets";
 import type { Value } from "../state/store";
 import { channelsOf, hexOf } from "./color-field";
-import { leaveField, Row, useLeaving, useReason } from "./fields";
+import {
+  enterField,
+  keepsValue,
+  leaveField,
+  Row,
+  useLeaving,
+  useReason,
+} from "./fields";
 
 /** The rules that the classes of an element have in its CSS Modules. */
 export function StyleSheets({ layer }: { layer: Layer }) {
@@ -298,24 +305,31 @@ function Declaration({
     explain("");
     clearPreview();
   };
+  /** Tells whether there is nothing to correct. */
   const finish = (leaving: boolean) => {
-    if (draft === undefined || saving.current !== undefined) return;
+    if (draft === undefined || saving.current !== undefined) return true;
     const text = draft.trim();
-    if (text === (value ?? "")) return cancel();
-    if (!text) return void save(undefined);
-    const next = parse(text);
-    const wrong = problem(spec, next);
+    const clear = !text && draft === "" && !leaving && value !== undefined;
+    if (!text && leaving && value !== undefined) keepsValue();
+    if (text === (value ?? "") || (!text && !clear)) {
+      cancel();
+      return true;
+    }
+    const next = clear ? undefined : parse(text);
+    const wrong = next === undefined ? undefined : problem(spec, next);
     if (!wrong) {
       explain("");
-      return void save(next);
+      void save(next);
+      return true;
     }
     explain(wrong.message);
     if (leaving) {
       setDraft(undefined);
       clearPreview();
     }
+    return false;
   };
-  useLeaving(() => finish(true));
+  useLeaving(() => void finish(true));
   const type = (text: string) => {
     saving.current = undefined;
     setDraft(text);
@@ -365,10 +379,11 @@ function Declaration({
               type(e.target.value);
               preview(parse(e.target.value.trim()));
             }}
-            onBlur={() => finish(true)}
+            onBlur={() => void finish(true)}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing) return;
-              if (e.key === "Enter") finish(false);
+              if (e.key === "Enter")
+                enterField(e.currentTarget, finish(false));
               else if (e.key === "Escape")
                 leaveField(e, draft !== undefined, cancel);
               else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
@@ -383,9 +398,9 @@ function Declaration({
       {picking && (
         <div
           className="color-panel"
-          onPointerUp={() => finish(false)}
-          onKeyUp={() => finish(false)}
-          onLostPointerCapture={() => finish(false)}
+          onPointerUp={() => void finish(false)}
+          onKeyUp={() => void finish(false)}
+          onLostPointerCapture={() => void finish(false)}
         >
           <ColorPicker
             label={`Custom ${name} of .${className}`}

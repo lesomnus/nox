@@ -227,6 +227,7 @@ function Address({
           placeholder="/orders"
           spellCheck={false}
           autoFocus={!href}
+          data-idle={typed === undefined}
           value={text}
           onChange={(e) => {
             setText(e.target.value);

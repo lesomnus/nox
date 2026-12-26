@@ -123,7 +123,7 @@ test("typing goes on in every kind of field while another window saves", async (
     await page.keyboard.type(last);
     await page.keyboard.press("Enter");
     await studio.saved(now.replace(from, to));
-    await expect(field()).toBeFocused();
+    await expect(page.locator(".viewport")).toBeFocused();
     await expect(page.getByRole("alert")).toHaveCount(0);
   }
   await other.page.context().close();

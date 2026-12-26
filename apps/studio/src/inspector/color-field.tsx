@@ -13,6 +13,8 @@ import { valid } from "../source/value";
 import { borderOf } from "../state/shorthand";
 import { setProps, type Value } from "../state/store";
 import {
+  enterField,
+  keepsValue,
   leaveField,
   reset,
   Row,
@@ -89,7 +91,10 @@ export function ColorField({
   const isThemed = (text: Value | undefined) =>
     themed && isToken(text, "color");
   const [open, setOpen] = useState(false);
-  const { draft, typing, start, scrub, cancel, save } = useDraft(layer, name);
+  const { draft, typing, isSent, start, scrub, cancel, save } = useDraft(
+    layer,
+    name,
+  );
   const { explain, reason } = useReason();
   const id = useId();
   const property = isBorder(name) ? "border" : "background";
@@ -134,20 +139,28 @@ export function ColorField({
     void save(picked.current);
     picked.current = undefined;
   };
-  /** Save what was typed. A value that is refused goes away together with the focus. */
+  /**
+   * Save what was typed. A value that is refused goes away together with the focus. Tells whether
+   * there is nothing to correct.
+   */
   const finish = (leaving: boolean) => {
-    if (draft === undefined) return;
+    if (draft === undefined || isSent()) return true;
     const text = draft.trim();
-    if (text === "" && (value !== undefined || isMixed(field)))
-      return void save(undefined);
-    if (allowed(text)) return void save(written(text));
+    const isSet = value !== undefined || isMixed(field);
+    const clear = !leaving && draft === "" && isSet;
+    if (clear || allowed(text)) {
+      void save(clear ? undefined : written(text));
+      return true;
+    }
+    if (!text && leaving && isSet) keepsValue();
     if (text)
       explain(
         `“${text.slice(0, 40)}” is not ${themed ? "a theme color or " : ""}a CSS ${property === "border" ? `border such as 1px solid ${themed ? "line" : "red"}` : "color such as #1e90ff"}.`,
       );
     if (leaving || !text) cancel();
+    return !text;
   };
-  useLeaving(() => finish(true));
+  useLeaving(() => void finish(true));
   return (
     <>
       <Row
@@ -198,14 +211,13 @@ export function ColorField({
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
-                finish(false);
-                e.currentTarget.select();
+                enterField(e.currentTarget, finish(false));
               } else if (e.key === "Escape") {
                 explain("");
                 leaveField(e, typing, cancel);
               }
             }}
-            onBlur={() => finish(true)}
+            onBlur={() => void finish(true)}
           />
           {field.palette && (
             <datalist id={`${id}-names`}>

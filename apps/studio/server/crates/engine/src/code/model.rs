@@ -211,11 +211,13 @@ pub enum CodeAction {
     /// Does nothing if the element does not have it.
     RemoveAttribute { id: String, name: String },
     /// Adds a state to the component around an element, which shows and changes a value with it.
+    /// Without `init`, it is a state that the component has already.
     ConnectState {
         id: String,
         /// Of the state.
         name: String,
-        init: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        init: Option<String>,
         /// The attribute that shows it, such as `checked`.
         value: String,
         /// The attribute that changes it, such as `onChange`.
@@ -223,6 +225,15 @@ pub enum CodeAction {
         /// What the event sets it to. Without it, the event brings the value.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         sets: Option<String>,
+    },
+    /// Renames the state that an attribute of an element shows, and its setter. Does nothing where
+    /// that could change what another name means.
+    RenameState {
+        id: String,
+        /// The attribute that shows it, such as `checked`.
+        value: String,
+        /// The new one, of the state.
+        name: String,
     },
     /// Makes an event change a state that is `true` or `false`, or go to an address. Without
     /// either, it does nothing any more.

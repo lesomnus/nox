@@ -4,6 +4,8 @@ import { keepEdges, runsOf } from "../state/runs";
 import { attributeLine } from "../state/source";
 import { useStudio } from "../state/store";
 import {
+  enterField,
+  keepsValue,
   leaveField,
   Row,
   useDraft,
@@ -19,13 +21,20 @@ function TextArea({
 }: FieldProps & {
   label: string;
 }) {
-  const { draft, typing, start, cancel, save } = useDraft(layer, field.name);
+  const { draft, typing, isSent, start, cancel, save } = useDraft(
+    layer,
+    field.name,
+  );
   const value = String(field.value ?? "");
   const run = field.name !== "content";
-  const finish = () => {
-    if (draft !== undefined) void save(run ? keepEdges(value, draft) : draft);
+  const finish = (leaving: boolean) => {
+    if (draft === undefined || isSent()) return;
+    if (!leaving || draft.trim())
+      return void save(run ? keepEdges(value, draft) : draft);
+    if (value.trim()) keepsValue();
+    cancel();
   };
-  useLeaving(finish);
+  useLeaving(() => finish(true));
   return (
     <textarea
       aria-label={label}
@@ -40,10 +49,10 @@ function TextArea({
         if (e.key === "Escape") return leaveField(e, typing, cancel);
         if (e.key !== "Enter") return;
         e.preventDefault();
-        finish();
-        e.currentTarget.select();
+        finish(false);
+        enterField(e.currentTarget, true);
       }}
-      onBlur={finish}
+      onBlur={() => finish(true)}
     />
   );
 }

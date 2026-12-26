@@ -5,8 +5,9 @@ use oxc::ast::AstType;
 use super::error::CodeError;
 use super::model::{CodeAction, SymbolKind, Turn};
 use super::outline::{component, entries, find};
-use super::plan::File;
+use super::plan::{File, valid_name};
 use super::syntax::{Element, encloses};
+use crate::edit::Change;
 use crate::error::EditError;
 use crate::parse::Range;
 use crate::print::quote_for;
@@ -28,37 +29,57 @@ pub fn steps(file: &File, node: usize, action: &CodeAction) -> Result<Vec<CodeAc
             event,
             sets,
         } => {
-            if !is_free(file, element, value) || !is_idle(file, element, event) {
+            let changes = |state: &str| match sets {
+                None => setter_of(state),
+                Some(value) => format!("() => {}({value})", setter_of(state)),
+            };
+            // One that this module connected can get another state.
+            let shown = code(file, element, value);
+            let before = shown.filter(|state| {
+                code(file, element, event).is_some_and(|text| unbroken(text) == changes(state))
+            });
+            if before.is_none()
+                && (!is_free(file, element, value) || !is_idle(file, element, event))
+            {
                 return Err(CodeError::UnsupportedTarget(
                     "This is connected to something in the code already.",
                 ));
             }
             let mut steps = Vec::new();
-            if matches!(file.use_state(), Err(CodeError::MissingImport(_))) {
-                steps.push(CodeAction::AddImport {
-                    module: "react".into(),
-                    name: "useState".into(),
-                    alias: None,
-                    type_only: false,
-                });
+            match init {
+                Some(init) => {
+                    if matches!(file.use_state(), Err(CodeError::MissingImport(_))) {
+                        steps.push(CodeAction::AddImport {
+                            module: "react".into(),
+                            name: "useState".into(),
+                            alias: None,
+                            type_only: false,
+                        });
+                    }
+                    steps.push(CodeAction::AddState {
+                        component: owner.clone(),
+                        name: name.clone(),
+                        setter: None,
+                        value_type: None,
+                        init: Some(init.clone()),
+                    });
+                }
+                None => {
+                    if !is_state(file, &owner, name) {
+                        return Err(CodeError::UnknownSymbol(format!("{owner}.{name}")));
+                    }
+                }
             }
-            steps.push(CodeAction::AddState {
-                component: owner,
-                name: name.clone(),
-                setter: None,
-                value_type: None,
-                init: Some(init.clone()),
-            });
-            let setter = setter_of(name);
             steps.push(set(id, value, name.clone()));
-            steps.push(set(
-                id,
-                event,
-                match sets {
-                    None => setter,
-                    Some(value) => format!("() => {setter}({value})"),
-                },
-            ));
+            steps.push(set(id, event, changes(name)));
+            // Nobody may use the one it had any more.
+            if let Some(before) = before.filter(|before| before != name) {
+                if is_state(file, &owner, before) {
+                    steps.push(CodeAction::RemoveDeclaration {
+                        symbol: format!("{owner}.{before}"),
+                    });
+                }
+            }
             Ok(steps)
         }
         CodeAction::ConnectEvent {
@@ -100,6 +121,79 @@ pub fn steps(file: &File, node: usize, action: &CodeAction) -> Result<Vec<CodeAc
         }
         _ => Err(EditError::UnknownNode.into()),
     }
+}
+
+/// Whether a component has a state whose names are those that this module would give it.
+fn is_state(file: &File, owner: &str, name: &str) -> bool {
+    find(file.syntax, &format!("{owner}.{name}")).is_ok_and(|entry| {
+        let item = entry.item(file.syntax);
+        entry.kind == SymbolKind::State
+            && item.is_some_and(|i| i.names == [name.to_owned(), setter_of(name)])
+    })
+}
+
+/// The changes that give the state behind an attribute another name. None where a name means
+/// something else in the component as well, or where it is not up to this module.
+pub fn renamed(
+    file: &File,
+    node: usize,
+    value: &str,
+    name: &str,
+) -> Result<Vec<Change>, CodeError> {
+    valid_name(name)?;
+    let element = file.element(node)?;
+    let Some(before) = code(file, element, value) else {
+        return Ok(Vec::new());
+    };
+    let owner = owner(file, element.range)?;
+    if before == name || !is_state(file, &owner, before) {
+        return Ok(Vec::new());
+    }
+    let entry = find(file.syntax, &format!("{owner}.{before}"))?;
+    let (Some(item), Some(around)) = (entry.item(file.syntax), file.syntax.items.get(entry.owner))
+    else {
+        return Ok(Vec::new());
+    };
+    let names = [
+        (before.to_owned(), name.to_owned()),
+        (setter_of(before), setter_of(name)),
+    ];
+    let every = || file.syntax.references.iter().chain(&file.syntax.bindings);
+    // A new name must be new in the whole file, and an old one must have no other meaning.
+    let taken = every().any(|(n, _)| names.iter().any(|(_, new)| n == new));
+    let shadowed = file.syntax.bindings.iter().any(|(n, at)| {
+        names.iter().any(|(old, _)| n == old)
+            && around.range.contains(*at)
+            && !item.range.contains(*at)
+    });
+    if taken || shadowed {
+        return Ok(Vec::new());
+    }
+    let mut changes: Vec<Change> = every()
+        .filter(|(_, at)| around.range.contains(*at))
+        .filter_map(|(n, at)| {
+            let (old, new) = names.iter().find(|(old, _)| old == n)?;
+            let range = Range {
+                start: *at,
+                end: at + old.len(),
+            };
+            // `{ open }` stands for both names.
+            let short = file
+                .syntax
+                .nodes
+                .iter()
+                .any(|(kind, r)| *kind == AstType::ObjectProperty && *r == range);
+            let text = if short {
+                format!("{old}: {new}")
+            } else {
+                new.clone()
+            };
+            Some(Change { range, text })
+        })
+        .collect();
+    changes.sort_by_key(|c| c.range.start);
+    changes.dedup_by_key(|c| c.range.start);
+    Ok(changes)
 }
 
 /// The same name that [`File::add_state`] gives it.

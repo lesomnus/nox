@@ -52,7 +52,7 @@ fn starts_line(source: &str, at: usize) -> bool {
     is_blank(source.get(start..at).unwrap_or_default())
 }
 
-fn valid_name(name: &str) -> Result<(), CodeError> {
+pub fn valid_name(name: &str) -> Result<(), CodeError> {
     if is_identifier_name(name) && !is_reserved_keyword(name) {
         Ok(())
     } else {
