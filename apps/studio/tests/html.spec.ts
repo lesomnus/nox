@@ -304,8 +304,8 @@ export default function List() {
 }
 `,
   });
-  test("has no locks in Layers", async ({ page }) => {
-    await expect(page.getByRole("treeitem")).toHaveCount(3);
+  test("has no locks in Layers", async ({ studio, page }) => {
+    await expect(studio.layers()).toHaveCount(3);
     await expect(page.locator(".layer-badge")).toHaveCount(0);
   });
   test("says where a cell goes that is pasted", async ({
