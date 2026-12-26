@@ -239,3 +239,44 @@ test("a refusal after a disconnection is there until somebody has read it", asyn
   await expect(page.locator(".save-state")).toContainText("Saved to");
   await expect(alert).toHaveCount(0);
 });
+
+test("a key that comes while the connection is lost for a moment is not dropped", async ({
+  studio,
+  page,
+}) => {
+  let cut = () => {};
+  await page.routeWebSocket(/\/v1\/events$/, (socket) => {
+    const server = socket.connectToServer();
+    cut = () => void Promise.all([socket.close(), server.close()]);
+  });
+  await page.reload();
+  await studio.loaded();
+  await studio.selectLayer(3);
+  await page.locator(".viewport").focus();
+  const state = page.locator(".save-state");
+  await expect(state).toContainText("Saved to");
+  for (const [key, text] of [
+    ["Delete", board().replace(line("Beta"), "")],
+    ["Control+z", board()],
+  ] as const) {
+    // In the page, because the connection can be back before the test hears that it was lost.
+    await page.evaluate(() => {
+      const lost = new MutationObserver(() => {
+        const text = document.querySelector(".save-state")?.textContent;
+        if (!text?.startsWith("Reconnecting")) return;
+        lost.disconnect();
+        document.documentElement.dataset.lost = "";
+      });
+      lost.observe(document.body, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+      });
+    });
+    cut();
+    await page.waitForSelector("html[data-lost]");
+    await page.keyboard.press(key);
+    await studio.saved(text);
+    await page.evaluate(() => delete document.documentElement.dataset.lost);
+  }
+});

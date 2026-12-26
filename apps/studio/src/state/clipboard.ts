@@ -3,6 +3,7 @@ import { fits, fitsRoot, isPart, refusal, ROOT } from "./nesting";
 import type { Place } from "./arrange";
 import { hasCode, rootsOf, textSnippet, tsxOf } from "./snippet";
 import {
+  comesBack,
   deniedOffline,
   areLoose,
   copyInto,
@@ -45,7 +46,8 @@ export function copySelection() {
 }
 export function cutSelection() {
   const ids = outermost(getState().model.layers, getState().selection);
-  if (!ids.length || deniedOffline() || !areLoose(ids, isRemovable)) return;
+  if (!ids.length || (!comesBack() && deniedOffline())) return;
+  if (!areLoose(ids, isRemovable)) return;
   if (hasCode(textOf(ids)))
     return void notify(
       "This layer uses code of the screen. Drag it, or copy and paste it, to keep that.",
