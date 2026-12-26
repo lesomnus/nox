@@ -66,6 +66,7 @@ import type { FrameNode } from "./mirror";
 import { useNear } from "./near";
 import { pickAt } from "./pick";
 import { Placed, onScreen } from "./placed";
+import { mod } from "../state/actions";
 import { scopeOf } from "../state/shared";
 import { carriedSlot, straying } from "./preview";
 import { childrenOf, pathTo } from "../state/tree";
@@ -745,7 +746,7 @@ function AskButton({ id, box, zoom }: { id: string; box: Rect; zoom: number }) {
       className="ask-open"
       data-side={side}
       aria-label="Ask the assistant about this"
-      title="Ask the assistant about this (Ctrl+K)"
+      title={`Ask the assistant about this (${mod}+K)`}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={openAsk}
     >
