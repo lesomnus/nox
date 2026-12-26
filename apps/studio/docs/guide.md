@@ -215,7 +215,13 @@ To change the inside, open the component:
 
 ![An open component. The bar above it leads back to the screen](images/edit-component.png)
 
+A file that only has a component of a screen opens like this as well, for example from **Open file** or when Undo or the Assistant leads there. It is not in the list of screens. If the component goes away, because you undo what made it, Studio goes back by itself.
+
+Where a component shows what each use puts into it, Layers has a row such as **children** What a use puts here. If the use you came from puts nothing there, the canvas shows a dashed box with that name.
+
 A component inside of it opens in the same way. A component cannot go into itself, or into one that it contains, because it would then never end. Studio says which one contains which. If the code has such a loop already, the canvas says that the component renders itself without end, and you can still remove one of the elements that make it.
+
+You can copy a use of a component and paste it into another file. Studio adds the import. A component that its file keeps to itself stays there, and Studio says so. A use has no name of its own in Layers, because it is called like its component.
 
 It makes no difference whether a component has a file of its own or is in the file of the screen.
 
