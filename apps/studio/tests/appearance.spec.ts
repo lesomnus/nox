@@ -152,12 +152,8 @@ test("a handle in a corner rounds it on the canvas", async ({
   page,
 }) => {
   const big = source.replace("padding={16}", "padding={16} height={120}");
-  studio.write(big);
+  await studio.writeOutside(big);
   await select(studio, "Box");
-  // A drag ends when the edit server tells about a file that somebody else wrote, so both the
-  // canvas and the server have to be there.
-  await expect(studio.field("height")).toHaveValue("120");
-  await studio.saved(big);
   const box = studio.screen().getByText("Card").locator("..");
   const handle = studio.button("Radius top left");
   const drag = async (by: number) => {
@@ -201,10 +197,8 @@ test("a handle in a corner rounds it on the canvas", async ({
     "{{ fontSize: 14 }}",
     '{{ height: 80, border: "1px solid" }}',
   );
-  studio.write(edged);
+  await studio.writeOutside(edged);
   await select(studio, "Plain");
-  await expect(studio.field("height")).toHaveValue("80");
-  await studio.saved(edged);
   await drag(10);
   await page.mouse.up();
   await studio.saved(edged.replace('solid" }}', 'solid", borderRadius: 10 }}'));
@@ -255,10 +249,8 @@ test.describe("with an assistant", () => {
       "padding={16}",
       "padding={16} width={140} height={60}",
     );
-    studio.write(small);
+    await studio.writeOutside(small);
     await select(studio, "Box");
-    await expect(studio.field("height")).toHaveValue("60");
-    await studio.saved(small);
     const ask = studio.button("Ask the assistant about this");
     const box = (await ask.boundingBox())!;
     for (const corner of ["top left", "top right", "bottom left"]) {

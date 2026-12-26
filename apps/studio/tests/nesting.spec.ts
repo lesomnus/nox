@@ -51,7 +51,7 @@ test("what HTML does not allow goes to the next place that takes it", async ({
   page,
 }) => {
   writeFileSync(resolve(dirname(studio.file), "line.tsx"), parts);
-  studio.write(source);
+  await studio.writeOutside(source);
   await expect(studio.screen().getByText("First")).toBeVisible();
   const layer = (hasText: string | RegExp) =>
     studio.layers().filter({ hasText }).first();

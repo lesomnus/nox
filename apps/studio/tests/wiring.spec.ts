@@ -177,6 +177,8 @@ test.describe("controls without a state", () => {
     await other.page.keyboard.press("Delete");
     await expect.poll(studio.read).not.toContain("<Switch");
     await expect(studio.layers()).toHaveCount(4);
+    // The canvas can show that before the edit server tells this window.
+    await studio.saved(studio.read());
     await apply(page);
     await expect
       .poll(studio.read)
@@ -256,7 +258,7 @@ export default function Page() {
 }
 `,
     );
-    studio.write(withCard);
+    await studio.writeOutside(withCard);
     await expect(
       studio.screen().getByRole("button", { name: "Retry" }),
     ).toBeVisible();

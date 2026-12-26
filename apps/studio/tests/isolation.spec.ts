@@ -89,7 +89,7 @@ export default () => <Stack padding={20}>
     studio,
     page,
   }) => {
-    studio.write(`import { Stack, Text } from "@lesomnus/nox";
+    await studio.writeOutside(`import { Stack, Text } from "@lesomnus/nox";
 export default () => <Stack>
   <div style={{ height: "100vh" }} />
   <Text>Below the fold</Text>

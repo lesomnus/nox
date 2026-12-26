@@ -4,6 +4,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer as listenOn } from "node:net";
 import { resolve } from "node:path";
@@ -53,6 +54,19 @@ export async function freePort(): Promise<number> {
   }
 }
 
+/**
+ * With `NOX_STUDIO_EVENT_DELAY=500` a page hears that much later what the edit server tells, as on a
+ * slow machine. A test that acts before Studio knows of a change then fails every time.
+ */
+export async function slowEvents(page: Page) {
+  const delay = Number(process.env.NOX_STUDIO_EVENT_DELAY ?? 0);
+  if (!delay) return;
+  await page.routeWebSocket(/\/v1\/events$/, (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((data) => void setTimeout(() => socket.send(data), delay));
+  });
+}
+
 type ClickOptions = {
   modifiers?: ("Alt" | "Shift" | "Control" | "ControlOrMeta")[];
   /** From the top-left corner of the element. */
@@ -98,6 +112,7 @@ export class Studio {
     const context = await this.page.context().browser()!.newContext();
     const page = await context.newPage();
     page.setDefaultTimeout(10_000);
+    await slowEvents(page);
     await page.goto(this.url);
     const other = new Studio(page, this.url, this.file);
     await expect(other.layers().first()).toBeVisible({ timeout: 20_000 });
@@ -105,11 +120,29 @@ export class Studio {
     return other;
   }
   read = () => readFileSync(this.file, "utf8");
+  /**
+   * Changes the file as another program does. Studio does not know of it yet, which is right for a
+   * test about that moment. Any other one takes `writeOutside`.
+   */
   write = (text: string) => writeFileSync(this.file, text);
-  /** Wait until the file has exactly this content, Studio is idle and the canvas shows it. */
+  /**
+   * Changes the file as another program does, and waits until Studio goes on from there. The canvas
+   * can show the change before the edit server tells of it, and that then ends a drag.
+   */
+  async writeOutside(text: string) {
+    this.write(text);
+    await this.saved(text);
+  }
+  /**
+   * Wait until the file has exactly this content, the edit server has told Studio so, Studio is
+   * idle and the canvas shows it.
+   */
   async saved(text: string) {
     await expect.poll(this.read).toBe(text);
+    const revision = createHash("sha256").update(text).digest("hex");
     const state = this.page.locator(".save-state:not([data-behind])");
+    await expect(state).toHaveAttribute("data-saved", revision);
+    await expect(state).toHaveAttribute("data-shown", revision);
     await expect(state).toContainText("Saved to");
   }
   layers = () => this.page.getByRole("treeitem");
@@ -258,6 +291,7 @@ export const test = base.extend<{
     try {
       await server.listen();
       const url = server.resolvedUrls!.local[0];
+      await slowEvents(page);
       await page.goto(url);
       const studio = new Studio(page, url, file, () => server.close());
       const empty = page.getByRole("region", { name: "Empty screen" });

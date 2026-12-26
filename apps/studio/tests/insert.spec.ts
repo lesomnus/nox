@@ -82,7 +82,7 @@ test("an anchored item can be added to a Layer and offset by dragging", async ({
 }) => {
   const layered = `import { Layer, LayerItem, Text } from "@lesomnus/nox";
 export default function Card(){return <Layer height={200}><LayerItem anchor="bottom-right" x={10} y={10}><Text>Badge</Text></LayerItem></Layer>}`;
-  studio.write(layered);
+  await studio.writeOutside(layered);
   await expect(studio.layers()).toHaveCount(3);
   await studio.selectLayer(1);
   const badge = await studio.center(studio.node(1));
@@ -122,7 +122,7 @@ test("a container refuses what does not belong in it", async ({
   studio,
   page,
 }) => {
-  studio.write(`import { Dialog, DialogBody, Layer, Stack, Text } from "@lesomnus/nox";
+  await studio.writeOutside(`import { Dialog, DialogBody, Layer, Stack, Text } from "@lesomnus/nox";
 export default () => <Stack gap={20}><Layer height={80}></Layer><Text>End</Text></Stack>;`);
   await expect(studio.layers()).toHaveCount(3);
   await page.getByRole("tab", { name: "Components" }).click();
