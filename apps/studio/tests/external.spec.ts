@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { built, layer, open, test } from "./external";
+import { expectFreshLooks } from "./looks";
 import { expect } from "./studio";
 
 test("a screen runs with the app's providers, properties and styles", async ({
@@ -27,6 +28,25 @@ test("a screen runs with the app's providers, properties and styles", async ({
   await expect(studio.node(0)).toContainText("Paper");
   // Looking changes nothing, and Studio leaves nothing behind.
   expect(app.git("status", "--porcelain")).toBe("");
+});
+
+test("a screen looks the same after another one as in a new page", async ({
+  studio,
+}) => {
+  test.slow();
+  const file = studio.page.locator(".save-state");
+  for (const [before, name] of [
+    ["orders", "account"],
+    ["account", "welcome"],
+    ["invoice", "orders"],
+    ["welcome", "invoice"],
+  ]) {
+    await open(studio, before);
+    await expect(file).toContainText(before);
+    await open(studio, name);
+    await expect(file).toContainText(name);
+    await expectFreshLooks(studio);
+  }
 });
 
 test("edits touch only their own characters, and undo restores the file", async ({

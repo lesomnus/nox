@@ -54,17 +54,18 @@ test("the open screen and the selection stay when the server starts again", asyn
       "aria-selected",
       "true",
     );
-    // A window that comes later sees what is open, and does not go back to an older screen.
+    // A window that comes later starts with the same one, and then each goes its own way.
     const other = await studio.another();
     await expect(other.page.locator(".save-state")).toContainText(
       ".screen-kept",
     );
     await open(studio.file);
-    for (const window of [page, other.page])
-      await expect(window.locator(".save-state")).toContainText(
-        "Saved to profile.tsx",
-        { timeout: 20_000 },
-      );
+    await expect(state).toContainText("Saved to profile.tsx", {
+      timeout: 20_000,
+    });
+    await expect(other.page.locator(".save-state")).toContainText(
+      ".screen-kept",
+    );
     await other.page.context().close();
     expect(studio.read()).toBe(profile);
   } finally {

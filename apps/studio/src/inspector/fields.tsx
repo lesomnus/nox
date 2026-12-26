@@ -39,6 +39,7 @@ import {
   getState,
   idsOf,
   isLocked,
+  isWaiting,
   notify,
   setEach,
   setProps,
@@ -84,7 +85,12 @@ const sameField = (a: Shown, b: Shown) =>
     (a.layer.line === b.layer.line && a.layer.opening === b.layer.opening));
 
 /** What the types of the app say about a property, for the row that shows it. */
-const About = createContext<Pick<Property, "description" | "deprecated">>({});
+const About = createContext<
+  Pick<Property, "description" | "deprecated"> & {
+    /** It is saved once somebody else is done with the file. */
+    waiting?: boolean;
+  }
+>({});
 
 export function Row({
   label,
@@ -100,11 +106,15 @@ export function Row({
   onReset?: (() => void) | false;
   children: ReactNode;
 }) {
-  const { description, deprecated } = useContext(About);
+  const { description, deprecated, waiting } = useContext(About);
   const [helps, setHelps] = useState(false);
   const helpId = useId();
   const row = (
-    <div className="field" data-deprecated={!!deprecated || undefined}>
+    <div
+      className="field"
+      data-deprecated={!!deprecated || undefined}
+      data-waiting={waiting || undefined}
+    >
       <div className="field-label">
         {htmlFor ? (
           <label
@@ -117,6 +127,11 @@ export function Row({
           </label>
         ) : (
           <span title={description}>{label}</span>
+        )}
+        {waiting && (
+          <span className="field-waits" title="Saved once the file is free">
+            Waits
+          </span>
         )}
         {(description || deprecated) && (
           <button
@@ -329,13 +344,14 @@ export function Editable({
   className?: string;
   children: ReactNode;
 }) {
-  const locked = useStudio(isLocked);
+  // A choice waits for somebody who is done in a moment.
+  const long = useStudio((s) => s.heldLong);
   const [inside, setInside] = useState(false);
   return (
     <fieldset
       className={className}
-      disabled={locked && !inside}
-      data-locked={locked || undefined}
+      disabled={long && !inside}
+      data-locked={long || undefined}
       onFocus={() => setInside(true)}
       onBlur={(e) => {
         // The window can lose the focus as well, and the field gets it back with it.
@@ -852,10 +868,12 @@ const describeToken = (name: string, kind: Property["tokens"]) => {
 };
 
 export const Field = memo(function Field(props: Omit<Shown, "prefix">) {
-  const { description, deprecated } = props.field;
+  const { layer, field } = props;
+  const { description, deprecated } = field;
+  const waiting = useStudio((s) => isWaiting(s, layer.id, field.name));
   const about = useMemo(
-    () => ({ description, deprecated }),
-    [description, deprecated],
+    () => ({ description, deprecated, waiting }),
+    [description, deprecated, waiting],
   );
   return (
     <About value={about}>

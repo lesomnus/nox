@@ -4,6 +4,9 @@
 //! replaced. Replacing a file consumes its prepared file, so a prepared file that is left over
 //! proves that the write did not finish. `recover` then restores the files that were already
 //! replaced. PROTOCOL.md describes the procedure.
+//!
+//! One file needs no journal, because replacing it is one step. Only the name of its prepared file
+//! is noted, so that an interruption does not leave it behind.
 
 use std::fs::{self, File, TryLockError};
 use std::io::{self, Write};
@@ -13,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::disk::{Disk, sync_directory};
 use crate::error::Code;
+use crate::studio::secret;
 use crate::workspace::{Workspace, revision};
 
 const VERSION: u32 = 1;
@@ -59,6 +63,54 @@ pub enum Recovered {
 
 pub type Recovery = Vec<(String, Recovered)>;
 
+/// The names of prepared files that are not in the journal. They need not survive a power failure:
+/// a file that is left over does no harm.
+#[derive(Clone)]
+pub struct Notes {
+    directory: PathBuf,
+}
+
+impl Notes {
+    /// Before the prepared file exists. `path` is relative to the workspace root.
+    pub fn add(&self, staged: &str, path: &str) {
+        let _ = fs::write(self.directory.join(staged), path);
+    }
+
+    pub fn remove(&self, staged: &str) {
+        let _ = fs::remove_file(self.directory.join(staged));
+    }
+
+    /// Removes the prepared files that an earlier run left behind.
+    pub fn sweep(&self, disk: &dyn Disk, workspace: &Workspace) {
+        for note in fs::read_dir(&self.directory)
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let name = note.file_name();
+            let staged = name.to_str().filter(|n| is_staged(n));
+            if let (Some(staged), Ok(path)) = (staged, fs::read_to_string(note.path())) {
+                let path = workspace.root().join(path);
+                if workspace.verify(&path).is_ok() {
+                    let _ = disk.discard(&path.with_file_name(staged));
+                }
+            }
+            let _ = fs::remove_file(note.path());
+        }
+    }
+}
+
+/// A new name for a prepared file.
+pub fn staged_name() -> io::Result<String> {
+    Ok(format!(".nox-{}.tmp", secret()?))
+}
+fn is_staged(name: &str) -> bool {
+    let unique = name
+        .strip_prefix(".nox-")
+        .and_then(|n| n.strip_suffix(".tmp"));
+    unique.is_some_and(|u| !u.is_empty() && u.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
 pub struct Journal {
     directory: PathBuf,
     /// Held as long as the server runs, so that two servers never share a workspace.
@@ -80,10 +132,17 @@ impl Journal {
             ),
             TryLockError::Error(e) => e,
         })?;
+        fs::create_dir_all(directory.join("staged"))?;
         Ok(Self {
             directory: directory.to_owned(),
             _lock: lock,
         })
+    }
+
+    pub fn notes(&self) -> Notes {
+        Notes {
+            directory: self.directory.join("staged"),
+        }
     }
 
     fn path(&self) -> PathBuf {

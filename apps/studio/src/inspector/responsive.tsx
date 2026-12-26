@@ -15,7 +15,13 @@ import {
   splitName,
   type Rule,
 } from "../state/parts";
-import { run, setProps, setState, useStudio, type Value } from "../state/store";
+import {
+  runChoice,
+  setProps,
+  setState,
+  useStudio,
+  type Value,
+} from "../state/store";
 import {
   Field,
   LockedField,
@@ -128,7 +134,7 @@ export function BreakpointsField({ layer, field }: FieldProps) {
         type="button"
         title="Change the layout while this layer is narrower than a width"
         onClick={() =>
-          void run(
+          void runChoice(
             {
               type: "list",
               id: layer.id,
@@ -200,7 +206,7 @@ function RuleGroup({
           aria-label={`Remove rule: ${title.toLowerCase()}`}
           title="Remove this breakpoint"
           onClick={() =>
-            void run(
+            void runChoice(
               {
                 type: "list",
                 id: layer.id,
@@ -276,7 +282,7 @@ export function TracksField({ layer, field }: FieldProps) {
           className="icon-button"
           aria-label={`Add ${one}`}
           title={`Add ${one}`}
-          onClick={() => void run(trackEdit(layer.id, name, "insert"))}
+          onClick={() => void runChoice(trackEdit(layer.id, name, "insert"))}
         >
           <AddIcon />
         </Button>
@@ -302,7 +308,7 @@ export function TracksField({ layer, field }: FieldProps) {
               title={`Remove ${one}`}
               disabled={parts.length < 2}
               onClick={() =>
-                void run(trackEdit(layer.id, name, "remove", index))
+                void runChoice(trackEdit(layer.id, name, "remove", index))
               }
             >
               <CloseIcon size={12} />

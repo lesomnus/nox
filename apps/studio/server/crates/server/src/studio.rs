@@ -3,7 +3,9 @@
 //! Requests, disk notifications and timers all take the same lock. That is what orders events,
 //! serializes writes, and makes a lease check and the write it guards one step.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::{Value, json};
@@ -11,19 +13,21 @@ use tokio::sync::broadcast;
 
 use crate::captures::Captures;
 use crate::clock::Clock;
-use crate::disk::Disk;
+use crate::disk::{Disk, sync_directory};
 use crate::documents::{Change, Documents, Models};
 use crate::engine_api::{Engine, guarded};
 use crate::error::{Code, Failure, Outcome};
 use crate::history::{self, Direction, History};
 use crate::journal::{Journal, Record, Recovery};
+use crate::kept::Kept;
 use crate::leases::Leases;
+use crate::prepare::{Prepared, saving};
 use crate::preview::Reports;
 use crate::protocol::{
     DocumentSave, Envelope, LeaseGrant, Reply, Request, SessionKind, SessionOpen, TaskBatch,
 };
 use crate::selection::Selections;
-use crate::sessions::{Replay, Replays, Sessions};
+use crate::sessions::{Replay, Replays, Sessions, hashed};
 use crate::tasks::Tasks;
 use crate::watch::Watcher;
 use crate::workspace::{STATE_DIR, Workspace};
@@ -96,7 +100,7 @@ pub enum Principal {
 }
 
 /// The caller of the request being handled.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Actor {
     pub id: String,
     pub kind: SessionKind,
@@ -122,6 +126,11 @@ pub(crate) struct Core {
     pub leases: Leases,
     pub tasks: Tasks,
     pub history: History,
+    pub kept: Kept,
+    /// The sessions with entries in the history, also those that ended, with their hashed keys.
+    pub owners: BTreeMap<String, String>,
+    /// Whether the history of the last run was read. An interrupted write has to be undone before.
+    restored: bool,
     pub reports: Reports,
     pub selections: Selections,
     pub captures: Captures,
@@ -130,6 +139,10 @@ pub(crate) struct Core {
     /// A write that was interrupted and could not be undone yet.
     pub interrupted: Option<Record>,
     pub recovery: Option<Recovery>,
+    /// New content that the request which has the lock wrote before. See `prepare.rs`.
+    pub prepared: Vec<Prepared>,
+    /// Directories with replaced files, which are synchronized without anybody waiting for it.
+    pub settling: Sender<PathBuf>,
     pub watcher: Watcher,
     polled: u64,
 }
@@ -151,7 +164,18 @@ impl Studio {
         let workspace = Workspace::new(&settings.root, &settings.own)?;
         let journal = Journal::open(&settings.state_dir)?;
         let interrupted = journal.load()?;
+        let notes = journal.notes();
         let (watcher, watching) = Watcher::new();
+        let (settling, settled) = channel::<PathBuf>();
+        std::thread::spawn(move || {
+            while let Ok(first) = settled.recv() {
+                let more: std::collections::BTreeSet<_> =
+                    std::iter::once(first).chain(settled.try_iter()).collect();
+                for directory in more {
+                    let _ = sync_directory(&directory);
+                }
+            }
+        });
         let studio = Arc::new(Self {
             core: Mutex::new(Core {
                 epoch: secret()?,
@@ -167,6 +191,9 @@ impl Studio {
                 leases: Leases::default(),
                 tasks: Tasks::default(),
                 history: History::default(),
+                kept: Kept::new(&settings.state_dir),
+                owners: BTreeMap::new(),
+                restored: false,
                 reports: Reports::default(),
                 selections: Selections::default(),
                 captures: Captures::default(),
@@ -174,12 +201,20 @@ impl Studio {
                 journal,
                 interrupted,
                 recovery: None,
+                prepared: Vec::new(),
+                settling,
                 watcher,
                 polled: 0,
                 settings,
             }),
         });
-        studio.lock().recover();
+        {
+            let mut core = studio.lock();
+            core.recover();
+            if core.interrupted.is_none() {
+                notes.sweep(&*core.disk, &core.workspace);
+            }
+        }
         watching.start(Arc::downgrade(&studio))?;
         Ok(studio)
     }
@@ -206,7 +241,20 @@ impl Studio {
 
     /// Handles one request body. Blocking: it may read and write files.
     pub fn handle(&self, principal: Principal, key: Option<&str>, body: &[u8]) -> Reply {
-        self.lock().handle(principal, key, body)
+        let plans = key
+            .zip(saving(body))
+            .and_then(|(key, request)| self.lock().plan(key, request));
+        let Some(plans) = plans else {
+            return self.lock().handle(principal, key, body);
+        };
+        let prepared = plans.prepare();
+        let mut core = self.lock();
+        core.prepared = prepared;
+        let reply = core.handle(principal, key, body);
+        let unused = std::mem::take(&mut core.prepared);
+        drop(core);
+        plans.discard(unused);
+        reply
     }
 
     pub fn check(&self, principal: Principal, key: &str) -> Outcome<()> {
@@ -306,19 +354,23 @@ impl Core {
     /// Finishes an interrupted write, if there is one. Until that works, its files are closed
     /// to every request.
     pub(crate) fn recover(&mut self) {
-        let Some(record) = &self.interrupted else {
-            return;
-        };
-        match self.journal.recover(&*self.disk, &self.workspace, record) {
-            Ok(recovery) => {
-                self.interrupted = None;
-                let view = recovery_view(&recovery);
-                self.recovery = Some(recovery);
-                self.emit("recovery.finished", json!({ "files": view }));
+        if let Some(record) = &self.interrupted {
+            match self.journal.recover(&*self.disk, &self.workspace, record) {
+                Ok(recovery) => {
+                    self.interrupted = None;
+                    let view = recovery_view(&recovery);
+                    self.recovery = Some(recovery);
+                    self.emit("recovery.finished", json!({ "files": view }));
+                }
+                Err(error) => {
+                    eprintln!("nox-studio-server: could not recover an interrupted write: {error}");
+                    return;
+                }
             }
-            Err(error) => {
-                eprintln!("nox-studio-server: could not recover an interrupted write: {error}")
-            }
+        }
+        if !self.restored {
+            self.restored = true;
+            self.restore_history();
         }
     }
 
@@ -486,10 +538,28 @@ impl Core {
         }
         let key = secret().map_err(|e| Failure::io("create a session key", &e))?;
         let now = self.clock.now();
-        let session =
-            self.sessions
-                .open(key.clone(), params.kind, params.label, params.idle_ms, now);
+        let again = params
+            .resume
+            .filter(|_| params.kind == SessionKind::Human)
+            .and_then(|key| {
+                let hash = hashed(&key);
+                let (id, _) = self.owners.iter().find(|(_, known)| **known == hash)?;
+                self.sessions.get(id).is_none().then(|| id.clone())
+            });
+        let returns = again.is_some();
+        let session = self.sessions.open(
+            again,
+            key.clone(),
+            params.kind,
+            params.label,
+            params.idle_ms,
+            now,
+        );
         let view = session.view();
+        if returns {
+            // From now on it has the new key.
+            self.keep_history();
+        }
         self.emit("session.opened", json!({ "session": view.clone() }));
         Ok(json!({
             "session": view,

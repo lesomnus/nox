@@ -240,9 +240,16 @@ export type StudioState = {
   stuck?: { op: "undo" | "redo"; entry: HistoryEntry; gone: boolean };
   /** The draft that the agent of the open conversation works on now, also after it finished one. */
   agentTask?: string;
+  /** Choices that are saved once nobody else has the file, oldest first. */
+  choices: readonly Choice[];
+  /** Somebody else has the file, and for longer than a choice waits. */
+  heldLong: boolean;
   /** Where the app wanted to go. The canvas stays. */
   away?: { url: string; newTab: boolean };
 };
+
+/** Commands for one version of the file. */
+type Choice = { commands: EditCommand[]; at: string; options: RunOptions };
 
 /** What the app would pass to a screen in one situation. */
 export type PreviewState = {
@@ -332,10 +339,47 @@ export function pendingValues(overlay: readonly NodeCommand[], id: string) {
     else if (command.type === "unset") values[command.name] = undefined;
   return values;
 }
+let chosen: { from: readonly Choice[]; model: Model; made: NodeCommand[] };
+/** The choices that wait for somebody else, for the version on the canvas. */
+function chosenNow({ choices, model }: StudioState) {
+  if (chosen?.from !== choices || chosen.model !== model)
+    chosen = {
+      from: choices,
+      model,
+      made: choices.flatMap(({ commands, at }) =>
+        (commands as NodeCommand[]).flatMap((command) => {
+          if (command.type !== "set" && command.type !== "unset") return [];
+          const id = nameIn(command.id, at, model.revision, model);
+          return id ? [{ ...command, id }] : [];
+        }),
+      ),
+    };
+  return chosen.made;
+}
+let merged: { overlay: unknown; waiting: unknown; all: NodeCommand[] };
+/** What is not saved yet: edits on their way, and choices that wait for somebody else. */
+export function unsaved(s: StudioState): readonly NodeCommand[] {
+  const { overlay } = s.edit;
+  const waiting = chosenNow(s);
+  if (!waiting.length) return overlay;
+  if (merged?.overlay !== overlay || merged.waiting !== waiting)
+    merged = { overlay, waiting, all: [...overlay, ...waiting] };
+  return merged.all;
+}
+/** Whether a property of a layer, or of one in a group, waits for somebody else. */
+export const isWaiting = (s: StudioState, id: string, name: string) =>
+  s.choices.length > 0 &&
+  chosenNow(s).some(
+    (c) =>
+      idsOf(id).includes(c.id) &&
+      "name" in c &&
+      c.name === sourceName(layerById(s, c.id), splitName(name).name),
+  );
+
 /** A layer with the values that are still being saved. */
 export function withPending(
   layer: Layer,
-  overlay: readonly NodeCommand[] = state.edit.overlay,
+  overlay: readonly NodeCommand[] = unsaved(state),
 ): Layer {
   const values = pendingValues(overlay, layer.id);
   if (!Object.keys(values).length) return layer;
@@ -480,53 +524,172 @@ function denied() {
 }
 
 const QUICK_MS = 300;
+/** Somebody who has the file for longer than this is not done in a moment. */
+export const LONG_MS = 4000;
+/** What waits for the file, to be saved even if this window goes on with another screen. */
+const waiters = new Set<() => void>();
+/** An edit of the screen that is about to be left. It waits by itself, whatever is open then. */
+let leaving: (() => Promise<void>) | undefined;
 /**
- * Does something that a person typed as soon as nobody else has the file. An edit of another
+ * Does something that a person did as soon as nobody else has the file. An edit of another
  * window takes a moment, and that of an agent can take minutes. `wanted` tells whether it still
- * makes sense then.
+ * makes sense then, and `limit` for how long.
  */
 export async function whenFree(
   act: () => Promise<boolean>,
   wanted: () => boolean = () => true,
+  { what = "What you typed", limit = Infinity } = {},
 ): Promise<boolean> {
+  const end = Date.now() + limit;
   const screen = session;
-  const { file } = state.model;
   for (;;) {
     const reason = lockedBy(state);
     if (reason) {
-      const text = `${reason} What you typed is saved then.`;
+      const text = `${reason} ${what} is saved then.`;
       // The quick edit of another window is not worth a word.
       const tell = setTimeout(
         () => setState({ notice: { tone: "info", text, held: true } }),
         QUICK_MS,
       );
+      /** Set if another screen is opened meanwhile. */
+      let left: Promise<boolean> | undefined;
+      let wake = () => {};
+      const leave = () => {
+        left = wanted() ? act() : Promise.resolve(false);
+        wake();
+      };
+      waiters.add(leave);
       await new Promise<void>((resolve) => {
-        const stop = subscribe(() => {
-          if (isLocked(state) && session === screen) return;
+        const look = () => {
+          if (!isLocked(state)) wake();
+        };
+        const stop = subscribe(look);
+        const late =
+          limit === Infinity
+            ? undefined
+            : setTimeout(() => wake(), end - Date.now());
+        wake = () => {
           stop();
+          clearTimeout(late);
           resolve();
-        });
+        };
       });
       clearTimeout(tell);
+      const held = isLocked(state);
       // The canvas can still show a draft, whose layers may not be those of the file.
       const shown = () =>
         isReviewing(state) || state.model.revision === state.edit.savedRevision;
-      for (let i = 0; i < 100 && !shown() && !isLocked(state); i++)
+      for (let i = 0; i < 100 && !left && !shown() && !isLocked(state); i++)
         await new Promise((resolve) => setTimeout(resolve, 20));
+      waiters.delete(leave);
+      if (left) return left;
       if (!wanted()) return false;
-      if (session !== screen) {
-        notify(
-          `Another screen was opened before ${nameOf(file)} was free. What you typed there is not saved.`,
-          "error",
-        );
+      if (held) {
+        notify(`${reason} ${what} was not saved.`, "error");
         return false;
       }
+      // `leaveWaiting` leaves nothing behind, so this is for what came after it.
+      if (session !== screen) return false;
     }
     if (await act()) return true;
     // Somebody took the file at the same moment, or else the edit itself was refused.
-    if (!isLocked(state)) return false;
+    if (session !== screen || !isLocked(state)) return false;
     session.dismiss();
   }
+}
+/**
+ * Hands everything that waits for the file to its session, which saves it once nobody else has
+ * the file. Call it before another screen takes the place of this one. `text` does the same with
+ * a text on the canvas. Returns whether somebody else has the file.
+ */
+export function leaveWaiting(text?: () => unknown) {
+  const screen = session;
+  const seen = state;
+  const isHeld = () => isLocked({ ...seen, edit: screen.getState() });
+  leaving = async () => {
+    if (!isHeld()) return;
+    await new Promise<void>((resolve) => {
+      const stop = screen.subscribe(() => {
+        if (isHeld()) return;
+        stop();
+        resolve();
+      });
+    });
+  };
+  try {
+    text?.();
+    for (const leave of [...waiters]) leave();
+  } finally {
+    leaving = undefined;
+  }
+  return isHeld();
+}
+
+let long: ReturnType<typeof setTimeout> | undefined;
+/** Finds out who will not be done in a moment. */
+function followHolder() {
+  if (!state) return;
+  const holder = isLocked(state) ? holderOf(state) : undefined;
+  // An agent takes a while, and somebody has to decide about what it wrote.
+  if (!holder || (holder.kind === "ai" && holder.task)) {
+    clearTimeout(long);
+    long = undefined;
+    if (state.heldLong !== !!holder) setState({ heldLong: !!holder });
+  } else
+    long ??= setTimeout(() => {
+      if (isLocked(state)) setState({ heldLong: true });
+    }, LONG_MS);
+}
+listeners.add(followHolder);
+
+/** Runs commands once nobody else has the file. Several that wait are one step. */
+function choose(next: Choice): Promise<boolean> {
+  const { choices } = state;
+  const last = choices.at(-1);
+  const joins =
+    last?.at === next.at && !last.options.extend && !next.options.extend;
+  setState({
+    choices: joins
+      ? [
+          ...choices.slice(0, -1),
+          {
+            at: last.at,
+            commands: [...last.commands, ...next.commands],
+            // The history finds words for all of them.
+            options: {},
+          },
+        ]
+      : [...choices, next],
+  });
+  return (choosing ??= saveChoices().finally(() => (choosing = undefined)));
+}
+let choosing: Promise<boolean> | undefined;
+async function saveChoices() {
+  const act = async () => {
+    const { choices } = state;
+    setState({ choices: [] });
+    const saving = choices.map(({ commands, at, options }) =>
+      run(commands, { ...options, at }),
+    );
+    return (await Promise.all(saving)).every(Boolean);
+  };
+  const saved = await whenFree(act, () => state.choices.length > 0, {
+    what: "Your change",
+    limit: LONG_MS,
+  });
+  // After a refusal the inspector shows what the file has.
+  if (state.choices.length) setState({ choices: [] });
+  return saved;
+}
+/** Like `run`, but waits for a moment if somebody else has the file. */
+export function runChoice(
+  command: EditCommand | EditCommand[],
+  options: RunOptions = {},
+) {
+  const { at = state.model.revision } = options;
+  return isLocked(state) && !state.heldLong && !leaving
+    ? choose({ commands: [command].flat(), at, options })
+    : run(command, options);
 }
 
 let session: EditSession;
@@ -809,6 +972,8 @@ export function replaceScreen({ model: shown, source }: ScreenVersion) {
     drag: undefined,
     staged: undefined,
     notice: undefined,
+    choices: [],
+    heldLong: false,
     away: undefined,
   };
   for (const notify of listeners) notify();
@@ -824,6 +989,8 @@ export function showScreen({ model: shown, source }: ScreenVersion) {
     state = {
       ...stateOf(model, source),
       pick: 0,
+      choices: [],
+      heldLong: false,
       previewStates: {},
       mode: "design",
       rulers: canvas.rulers ?? true,
@@ -1074,12 +1241,12 @@ export function run(
 ) {
   const { at = state.model.revision, follow, summary, extend } = options;
   const { layers } = modelAt(at) ?? state.model;
-  if (denied()) return Promise.resolve(false);
+  if (!leaving && denied()) return Promise.resolve(false);
   const scoped = Array.isArray(command)
     ? command.map((c) => withScope(c, layers))
     : withScope(command, layers);
   return finish(
-    session.apply(scoped, { at, summary, extend }),
+    session.apply(scoped, { at, summary, extend, free: leaving }),
     { layers, at },
     follow,
   );
@@ -1329,7 +1496,7 @@ export function setEach(
     const now = newest ? withPending(newest) : layer;
     const values = wholeValues(now, given, () => paintOf(newest?.id ?? id));
     const pending =
-      at === state.model.revision ? pendingValues(state.edit.overlay, id) : {};
+      at === state.model.revision ? pendingValues(unsaved(state), id) : {};
     const shown = layer && layerNow(layer);
     const changed = Object.entries(values).flatMap(([name, chosen]) => {
       const field = partOf(shown, name);
@@ -1359,7 +1526,7 @@ export function setEach(
   });
   clearPreview();
   return commands.length
-    ? run(commands, { at, extend })
+    ? runChoice(commands, { at, extend })
     : Promise.resolve(true);
 }
 

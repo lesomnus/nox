@@ -1,12 +1,20 @@
-/** What the dev server says about the open screen. */
+/** What the dev server says about a screen. */
 export type ScreenNow = {
   path: string;
   revision: string;
-  /** The style sheets it needs, as Vite names them. */
+  /** The style sheets it needs, as Vite names them, in the order of a page that loads anew. */
   styles: string[];
 };
-export const screenNow = async (): Promise<ScreenNow> =>
-  (await fetch("/__nox/screen")).json();
+export const screenNow = async (path: string): Promise<ScreenNow> =>
+  (await fetch(`/__nox/screen?path=${encodeURIComponent(path)}`)).json();
+
+/** Whether something of a screen may stay in the page after another one took its place. */
+export const leavesTraces = async (path: string): Promise<boolean> => {
+  const query = `left=${encodeURIComponent(path)}`;
+  const answer = await fetch(`/__nox/screen?${query}`).catch(() => undefined);
+  // Without an answer, a new page is the safe choice.
+  return (await answer?.json().catch(() => undefined))?.traces !== false;
+};
 
 /**
  * Loads the screen again if it changed while it was loading, or else the page. Vite cannot send
@@ -14,20 +22,19 @@ export const screenNow = async (): Promise<ScreenNow> =>
  */
 export async function keepFresh(
   /** Undefined if another screen was opened since. */
-  rendered: () => { path?: string; revision: string } | undefined,
+  rendered: () => { path: string; revision: string } | undefined,
   again = () => location.reload(),
 ) {
   // From here on Vite's messages arrive, so that no change falls between the check and them.
   await connected();
   const stale = async () => {
-    const answer = await screenNow().catch(() => undefined);
-    // The dev server is away. Vite loads the page again once it is back.
-    if (!answer) return false;
-    const { path, revision } = answer;
     const now = rendered();
-    // Studio tells about another screen.
-    if (!now || (now.path !== undefined && now.path !== path)) return false;
-    return revision !== now.revision;
+    if (!now) return false;
+    const answer = await screenNow(now.path).catch(() => undefined);
+    // The dev server is away. Vite loads the page again once it is back.
+    if (!answer || rendered()?.path !== now.path) return false;
+    const { revision } = answer;
+    return revision !== rendered()?.revision;
   };
   if (!(await stale())) return;
   // The change may just be on its way.

@@ -31,6 +31,8 @@ type Evaluated = {
 declare global {
   // Set by the screen module. A second export would keep React from preserving its state.
   var __noxScreen: Evaluated | undefined;
+  /** The path of the only screen that may set it, if there can be several. */
+  var __noxOpen: string | undefined;
   interface Window {
     __registerBeforePerformReactRefresh?: (
       hook: () => void | Promise<void>,
@@ -47,6 +49,16 @@ export function evaluatedModel(from = evaluated()): Model | undefined {
   if (expanded?.from !== from)
     expanded = { from, model: modelOf(from.model, from.source) };
   return expanded.model;
+}
+
+/** What Vite calls a module: its address without what Vite itself adds to requests. */
+export function addressOf(url: string) {
+  const { pathname, search } = new URL(url);
+  const own = search
+    .slice(1)
+    .split("&")
+    .filter((part) => part && !/^(import|t=\d+)$/.test(part));
+  return decodeURI(pathname) + (own.length ? `?${own.join("&")}` : "");
 }
 
 const nothing = () => null;
@@ -98,6 +110,8 @@ export function followScreen(
   // The latest run React has rendered.
   let drawn = runs;
   let paused = false;
+  /** Counts the modules that take the place of another. Only the last one is shown. */
+  let replacing = 0;
   const present = (now = evaluated()) =>
     show({
       component,
@@ -183,7 +197,7 @@ export function followScreen(
   hot?.on("vite:afterUpdate", ({ updates }) => {
     if (paused) return;
     const now = evaluated();
-    const path = now && decodeURI(new URL(now.url).pathname);
+    const path = now && addressOf(now.url);
     const own = updates.find((u) => decodeURI(u.acceptedPath) === path);
     if (path && !own) return;
     // Vite cannot update a module that never ran.
@@ -196,11 +210,22 @@ export function followScreen(
   return {
     replace(module) {
       if (!module || paused) return;
-      leave();
-      component = of(module as ScreenModule);
-      present();
+      const own = ++replacing;
+      const put = () => {
+        if (paused || own !== replacing) return;
+        leave();
+        component = of(module as ScreenModule);
+        present();
+      };
+      // As React does with a version that nobody wants to see.
+      const held = edit.hold?.();
+      if (held) void held.then(put);
+      else put();
     },
-    pause: () => void (paused = true),
+    pause() {
+      paused = true;
+      replacing++;
+    },
     open,
   };
 }

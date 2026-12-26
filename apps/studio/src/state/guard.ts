@@ -37,6 +37,8 @@ export const awaitsText = () =>
 let field: HTMLElement | undefined;
 /** When somebody finished with it, after which it may go away. */
 let finished = 0;
+/** Another screen came while somebody typed. Whatever comes next was meant for the last one. */
+let moved = false;
 const FINISHED_MS = 1000;
 const isGone = (node: HTMLElement) =>
   !node.isConnected || node.matches(":disabled");
@@ -48,6 +50,7 @@ const isGone = (node: HTMLElement) =>
 export function watchFields() {
   const enter = ({ target }: Event) => {
     field = isTextField(target) ? (target as HTMLElement) : undefined;
+    if (field) moved = false;
   };
   const leave = ({ target }: Event) =>
     // The element is only gone once whoever removes it is done.
@@ -56,6 +59,7 @@ export function watchFields() {
       if (!isGone(field as HTMLElement)) field = undefined;
     });
   const press = ({ target }: Event) => {
+    moved = false;
     if (target !== field) field = undefined;
   };
   const key = (e: KeyboardEvent) => {
@@ -86,7 +90,9 @@ export function watchFields() {
  * gets the keyboard back instead.
  */
 export function fieldTaken() {
-  if (!field || document.activeElement !== document.body) return false;
+  if (document.activeElement !== document.body) return false;
+  if (moved) return true;
+  if (!field) return false;
   if (!isGone(field)) {
     field.focus();
     return false;
@@ -94,7 +100,52 @@ export function fieldTaken() {
   return Date.now() - finished > FINISHED_MS;
 }
 /** Somebody noticed. Keys are shortcuts again. */
-export const forgetField = () => void (field = undefined);
+export function forgetField() {
+  field = undefined;
+  moved = false;
+}
+
+/**
+ * Takes the keyboard from the field that somebody types in, because another screen comes. Keys do
+ * nothing until the next press of the pointer or Escape. What was typed and not confirmed is
+ * dropped, and returned with the name of the field so that somebody can be told.
+ */
+export async function leaveTyping() {
+  const { activeElement: input } = document;
+  if (!(input instanceof HTMLElement) || !isTextField(input)) return undefined;
+  let dropped: { name: string; text: string } | undefined;
+  if (input.dataset.idle === "false") {
+    const name = input.getAttribute("aria-label") ?? "";
+    const text = "value" in input ? String(input.value) : input.innerText;
+    dropped = { name, text };
+    // Every field takes back what was typed with this key.
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+  input.blur();
+  moved = true;
+  return dropped;
+}
+
+const TYPING = "nox-studio-typing";
+/** Remembers over a reload that somebody was typing, for example when the dev server restarts. */
+export function watchReload() {
+  const leave = () => {
+    const { activeElement: input } = document;
+    if (input instanceof HTMLElement && input.dataset.idle === "false")
+      sessionStorage.setItem(TYPING, "1");
+  };
+  addEventListener("pagehide", leave);
+  if (sessionStorage.getItem(TYPING)) moved = true;
+  sessionStorage.removeItem(TYPING);
+  return () => removeEventListener("pagehide", leave);
+}
 
 /** Whether a key on the canvas was meant for text. */
 export function meantForText(e: KeyboardEvent) {

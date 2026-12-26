@@ -40,7 +40,7 @@ const isDocument = ({ headers }: IncomingMessage) =>
  */
 export async function separateOrigins(
   vite: ViteDevServer,
-  /** The screen to begin with. */
+  /** The screen of a frame that does not name one. */
   screen: string,
   req: IncomingMessage,
   res: ServerResponse,

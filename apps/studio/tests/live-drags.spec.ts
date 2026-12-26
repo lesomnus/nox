@@ -5,8 +5,7 @@ const card = (name: string, extra = "") => `      <Box padding={8}${extra}>
         <Text>${name}</Text>
       </Box>
 `;
-test.use({
-  source: `import { Box, Layer, LayerItem, Stack, Text } from "@lesomnus/nox";
+const source = `import { Box, Layer, LayerItem, Stack, Text } from "@lesomnus/nox";
 
 export default function Team() {
   return (
@@ -19,8 +18,8 @@ export default function Team() {
 ${card("One")}${card("Two is taller", " height={70}")}${card("Three", ' width="60%"')}    </Stack>
   );
 }
-`,
-});
+`;
+test.use({ source });
 
 /** Keeps drafts from the server until `letGo`, so that only the page itself shows the drag. */
 async function holdDrafts(page: Page) {
@@ -188,10 +187,7 @@ for (const [name, drag] of Object.entries({ ...drags, "a place": order }))
     expect(studio.read()).toBe(source);
   });
 
-test("a draft that comes after Escape is never shown", async ({
-  studio,
-  page,
-}) => {
+async function neverShown({ studio, page }: { studio: Studio; page: Page }) {
   const source = studio.read();
   const before = await markup(studio);
   let sent = () => {};
@@ -248,4 +244,21 @@ test("a draft that comes after Escape is never shown", async ({
   await expect.poll(studio.read).not.toBe(source);
   await studio.saved(studio.read());
   await expect.poll(() => markup(studio)).not.toBe(before);
+}
+test("a draft that comes after Escape is never shown", neverShown);
+test.describe("a screen that React cannot refresh in place", () => {
+  // Fast Refresh finds no component in it, so the frame puts each version in the place of the last.
+  test.use({
+    source: source
+      .replace(
+        "import {",
+        'import { Component as Base } from "react";\nimport {',
+      )
+      .replace(
+        "export default function Team() {\n",
+        "export default class Team extends Base {\n  render() {\n",
+      )
+      .replace(/\n}\n$/, "\n  }\n}\n"),
+  });
+  test("does not show a draft that comes after Escape either", neverShown);
 });

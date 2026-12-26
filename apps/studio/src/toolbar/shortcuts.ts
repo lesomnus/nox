@@ -36,6 +36,7 @@ import {
   forgetField,
   meantForText,
   watchFields,
+  watchReload,
 } from "../state/guard";
 import { siblingsOf } from "../state/tree";
 
@@ -288,9 +289,11 @@ export function catchLateKeys() {
     );
   };
   const forget = watchFields();
+  const stop = watchReload();
   document.addEventListener("keydown", key, true);
   return () => {
     forget();
+    stop();
     document.removeEventListener("keydown", key, true);
   };
 }
