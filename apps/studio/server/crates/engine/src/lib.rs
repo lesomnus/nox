@@ -21,6 +21,7 @@ mod print;
 mod project;
 mod root;
 mod scope;
+mod sheet;
 mod snippet;
 mod style;
 mod text;
@@ -43,6 +44,7 @@ pub use model::{
     Placement, Problem, Property, Step, Value,
 };
 pub use project::{Project, ProjectComponent};
+pub use sheet::{is_broken as is_broken_sheet, is_sheet};
 pub use style::{Format, Formats};
 
 use document::{Document, Tracker};
@@ -66,11 +68,17 @@ impl Engine {
 
     /// See [`inspect`].
     pub fn inspect(&self, source: &str, file: &str) -> Model {
+        if sheet::is_sheet(file) {
+            return sheet::inspect(source, file, &self.catalog);
+        }
         self.document(source, file).model
     }
 
     /// See [`preview`].
     pub fn preview(&self, source: &str, file: &str) -> String {
+        if sheet::is_sheet(file) {
+            return source.into();
+        }
         self.document(source, file).preview()
     }
 
@@ -87,6 +95,12 @@ impl Engine {
         file: &str,
         commands: &[Command],
     ) -> Result<(String, Vec<NodeRemap>), EditError> {
+        if sheet::is_sheet(file) {
+            let mut steps = Vec::new();
+            flatten(commands, &revision(source), &mut steps)?;
+            let steps: Vec<_> = steps.into_iter().map(|step| (0, step)).collect();
+            return sheet::edit(source, &steps, &self.catalog).map_err(|(_, error)| error);
+        }
         let mut document = self.document(source, file);
         let mut steps = Vec::new();
         flatten(commands, &document.model.revision, &mut steps)?;

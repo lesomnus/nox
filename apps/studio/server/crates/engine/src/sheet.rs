@@ -1,0 +1,547 @@
+//! Reads and edits CSS Modules. A rule is a layer and its declarations are the fields, so that the
+//! commands `set` and `unset` and everything around them work like in a screen. The TypeScript
+//! engine has the same in `sheet.ts`.
+
+use crate::catalog::{Catalog, Spec};
+use crate::code::{ChangeKind, ChangeSummary, CodeError, Scope, SymbolChange, Target};
+use crate::document::revision;
+use crate::edit::{Change, apply, before_on_line, indent_of, newline, starts_line, unit_of};
+use crate::error::EditError;
+use crate::literal::check;
+use crate::model::{Action, Command, Layer, Model, NodeRemap, Property, Value};
+use crate::parse::Range;
+use crate::print::{is_control, nested};
+
+pub fn is_sheet(file: &str) -> bool {
+    file.ends_with(".module.css")
+}
+
+struct Declaration<'a> {
+    name: &'a str,
+    value: &'a str,
+    start: usize,
+    /// Where the value is.
+    from: usize,
+    to: usize,
+    /// After the semicolon, if there is one.
+    stop: usize,
+}
+
+struct Rule<'a> {
+    prelude: String,
+    start: usize,
+    /// After the brace that opens it.
+    open: usize,
+    /// At the brace that closes it.
+    close: usize,
+    parent: Option<usize>,
+    depth: usize,
+    /// Where the first rule inside starts.
+    inner: Option<usize>,
+    declarations: Vec<Declaration<'a>>,
+}
+
+fn is_space(byte: u8) -> bool {
+    matches!(byte, b' ' | b'\t' | b'\r' | b'\n' | b'\x0c')
+}
+
+/// After the comment that starts here.
+fn comment_end(source: &str, at: usize) -> Option<usize> {
+    Some(at + 2 + source.get(at + 2..)?.find("*/")? + 2)
+}
+
+/// After white space and comments. Nothing for a comment without an end.
+fn skip(source: &str, mut at: usize) -> Option<usize> {
+    let bytes = source.as_bytes();
+    loop {
+        if bytes.get(at).is_some_and(|b| is_space(*b)) {
+            at += 1;
+        } else if bytes[at..].starts_with(b"/*") {
+            at = comment_end(source, at)?;
+        } else {
+            return Some(at);
+        }
+    }
+}
+
+/// Where a statement ends and where its first colon is. Nothing if something stays open.
+fn statement(source: &str, mut at: usize) -> Option<(usize, Option<usize>)> {
+    let bytes = source.as_bytes();
+    let mut open = Vec::new();
+    let mut colon = None;
+    while let Some(&byte) = bytes.get(at) {
+        match byte {
+            b'\\' => at += 1,
+            b'"' | b'\'' => {
+                at += 1;
+                while *bytes.get(at)? != byte {
+                    match bytes[at] {
+                        b'\n' => return None,
+                        b'\\' => at += 2,
+                        _ => at += 1,
+                    }
+                }
+            }
+            b'/' if bytes.get(at + 1) == Some(&b'*') => at = comment_end(source, at)? - 1,
+            b'(' => open.push(b')'),
+            b'[' => open.push(b']'),
+            b')' | b']' => {
+                if open.pop() != Some(byte) {
+                    return None;
+                }
+            }
+            b'{' | b'}' | b';' if open.is_empty() => break,
+            b':' if open.is_empty() && colon.is_none() => colon = Some(at),
+            _ => {}
+        }
+        at += 1;
+    }
+    open.is_empty().then_some((at.min(bytes.len()), colon))
+}
+
+fn trim_end(source: &str, from: usize, mut to: usize) -> usize {
+    while to > from && is_space(source.as_bytes()[to - 1]) {
+        to -= 1;
+    }
+    to
+}
+
+/// With one space wherever there is white space.
+fn collapse(text: &str) -> String {
+    let mut result = String::with_capacity(text.len());
+    let mut gap = false;
+    for c in text.chars() {
+        let space = c.is_ascii() && is_space(c as u8);
+        if !space {
+            result.push(c);
+        } else if !gap {
+            result.push(' ');
+        }
+        gap = space;
+    }
+    result
+}
+
+/// The rules in the order they start. Nothing for a file with a syntax error.
+fn read(source: &str) -> Option<Vec<Rule<'_>>> {
+    let bytes = source.as_bytes();
+    let mut rules: Vec<Rule> = Vec::new();
+    let mut stack: Vec<usize> = Vec::new();
+    let mut at = if source.starts_with('\u{feff}') { 3 } else { 0 };
+    loop {
+        at = skip(source, at)?;
+        let Some(&byte) = bytes.get(at) else {
+            return stack.is_empty().then_some(rules);
+        };
+        if byte == b';' {
+            at += 1;
+            continue;
+        }
+        if byte == b'}' {
+            rules[stack.pop()?].close = at;
+            at += 1;
+            continue;
+        }
+        let start = at;
+        let (end, colon) = statement(source, start)?;
+        let parent = stack.last().copied();
+        let to = trim_end(source, start, end);
+        if bytes.get(end) == Some(&b'{') {
+            if let Some(parent) = parent {
+                rules[parent].inner.get_or_insert(start);
+            }
+            rules.push(Rule {
+                prelude: collapse(&source[start..to]),
+                start,
+                open: end + 1,
+                close: 0,
+                parent,
+                depth: stack.len(),
+                inner: None,
+                declarations: Vec::new(),
+            });
+            stack.push(rules.len() - 1);
+            at = end + 1;
+            continue;
+        }
+        at = end;
+        if byte == b'@' {
+            continue;
+        }
+        let (parent, colon) = (parent?, colon?);
+        let name = &source[start..trim_end(source, start, colon)];
+        let is_part = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-');
+        if name.is_empty() || !name.bytes().all(is_part) {
+            return None;
+        }
+        let mut from = colon + 1;
+        while from < to && is_space(bytes[from]) {
+            from += 1;
+        }
+        let to = to.max(from);
+        rules[parent].declarations.push(Declaration {
+            name,
+            value: &source[from..to],
+            start,
+            from,
+            to,
+            stop: if bytes.get(end) == Some(&b';') {
+                end + 1
+            } else {
+                to
+            },
+        });
+    }
+}
+
+/// What an editor can say about a style, which is the same as in the `style` of an element.
+fn spec_of<'c>(catalog: &'c Catalog, name: &str) -> Option<&'c Spec> {
+    let mut key = String::with_capacity(name.len());
+    for (index, word) in name.split('-').enumerate() {
+        if word.is_empty() || !word.bytes().all(|b| b.is_ascii_lowercase()) {
+            return None;
+        }
+        let (first, rest) = word.split_at(1);
+        key += &if index == 0 {
+            first.to_owned()
+        } else {
+            first.to_ascii_uppercase()
+        };
+        key += rest;
+    }
+    let fields = &catalog.style()?.fields;
+    fields.iter().find(|(n, _)| *n == key).map(|(_, spec)| spec)
+}
+
+fn line_of(source: &str, at: usize) -> usize {
+    source[..at].matches('\n').count() + 1
+}
+
+fn is_class(prelude: &str) -> bool {
+    let Some(name) = prelude.strip_prefix('.') else {
+        return false;
+    };
+    let rest = name.strip_prefix('-').unwrap_or(name);
+    rest.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        && (rest.chars()).all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
+}
+
+/// Why a rule cannot be edited, because it counts only sometimes or for more than one class.
+fn lock_of(source: &str, rules: &[Rule], index: usize) -> Option<String> {
+    let rule = &rules[index];
+    if rule.prelude.starts_with('@') {
+        return Some("An at-rule".into());
+    }
+    if let Some(parent) = rule.parent {
+        return Some(format!("Inside {}", rules[parent].prelude));
+    }
+    if !is_class(&rule.prelude) {
+        return Some("Not a single class".into());
+    }
+    let mut others = rules.iter().enumerate().filter(|(i, _)| *i != index);
+    let (_, other) = others.find(|(_, r)| r.parent.is_none() && r.prelude == rule.prelude)?;
+    let line = line_of(source, other.start);
+    Some(format!(
+        "Another rule for {} is on line {line}",
+        rule.prelude
+    ))
+}
+
+fn declaration_lock(
+    source: &str,
+    catalog: &Catalog,
+    rule: &Rule,
+    declaration: &Declaration,
+) -> Option<String> {
+    let Declaration { name, value, .. } = declaration;
+    if spec_of(catalog, name).is_none() {
+        return Some("Edit it in the source".into());
+    }
+    if value.contains("/*") {
+        return Some("Has a comment".into());
+    }
+    if value.contains('!') {
+        return Some("Marked as important".into());
+    }
+    let other =
+        (rule.declarations.iter()).find(|d| d.start != declaration.start && d.name == *name)?;
+    let line = line_of(source, other.start);
+    Some(format!("Also set on line {line}"))
+}
+
+pub fn is_broken(source: &str) -> bool {
+    read(source).is_none()
+}
+
+pub fn inspect(source: &str, file: &str, catalog: &Catalog) -> Model {
+    let rules = read(source).unwrap_or_default();
+    // JavaScript counts UTF-16 units.
+    let units = |at: usize| source[..at].encode_utf16().count();
+    let layer = |(index, rule): (usize, &Rule)| {
+        let field = |declaration: &Declaration| Property {
+            name: declaration.name.into(),
+            value: Some(Value::Text(declaration.value.into())),
+            locked: declaration_lock(source, catalog, rule, declaration),
+            line: Some(line_of(source, declaration.start)),
+            ..Property::default()
+        };
+        Layer {
+            id: format!("r{index}"),
+            name: rule.prelude.clone(),
+            line: line_of(source, rule.start),
+            start: units(rule.start),
+            end: units(rule.close + 1),
+            opening_end: units(rule.inner.unwrap_or(rule.close + 1)),
+            depth: rule.depth,
+            locked: lock_of(source, &rules, index),
+            fields: rule.declarations.iter().map(field).collect(),
+            ..Layer::default()
+        }
+    };
+    Model {
+        revision: revision(source),
+        file: file.into(),
+        layers: rules.iter().enumerate().map(layer).collect(),
+        ..Model::default()
+    }
+}
+
+/// What a file says for a value. A number has the unit that the property takes.
+fn text_of(spec: &Spec, value: &Value, catalog: &Catalog) -> Result<String, EditError> {
+    check(spec, value, catalog)?;
+    match value {
+        Value::Number(number) => {
+            let digits = nested(value);
+            let pixels = spec.unit.as_deref() == Some("px") && *number != 0.0;
+            Ok(if pixels { digits + "px" } else { digits })
+        }
+        Value::Text(text) => {
+            let is_unsafe =
+                |c| is_control(c) || matches!(c, ';' | '{' | '}' | '<' | '>' | '\\' | '!');
+            let ends = [text.bytes().next(), text.bytes().next_back()];
+            if ends.iter().any(|b| b.is_none_or(is_space))
+                || text.contains("/*")
+                || text.contains(is_unsafe)
+            {
+                return Err(EditError::InvalidValue);
+            }
+            Ok(text.clone())
+        }
+        _ => Err(EditError::InvalidValue),
+    }
+}
+
+/// The comment behind a declaration on the same line, which belongs to it.
+fn trailing_comment(rest: &str) -> usize {
+    let blanks = rest.len() - rest.trim_start_matches([' ', '\t']).len();
+    let Some(inner) = rest[blanks..].strip_prefix("/*") else {
+        return 0;
+    };
+    let Some(end) = inner.find("*/") else {
+        return 0;
+    };
+    let after = inner[end + 2..].trim_start_matches([' ', '\t']);
+    if inner[..end].contains('\n') || !(after.starts_with('\n') || after.starts_with("\r\n")) {
+        return 0;
+    }
+    blanks + 2 + end + 2
+}
+
+/// Where a new declaration goes: after the others of the rule, laid out like them.
+fn added(source: &str, rule: &Rule, text: &str) -> Change {
+    let line = newline(source);
+    let Some(last) = rule.declarations.last() else {
+        let outer = indent_of(source, rule.start);
+        let inner = format!("{line}{outer}{}{text};", unit_of(source));
+        let (start, close) = (rule.open, rule.close);
+        if trim_end(source, start, close) != start {
+            return Change::insert(start, inner);
+        }
+        return Change {
+            range: Range { start, end: close },
+            text: inner + line + outer,
+        };
+    };
+    let ended = last.stop > last.to;
+    let end = if ended { "" } else { ";" };
+    if !starts_line(source, last.start) {
+        return Change::insert(last.stop, format!("{end} {text};"));
+    }
+    let mut at = last.stop;
+    if ended {
+        at += trailing_comment(&source[at..]);
+    }
+    let indent = indent_of(source, last.start);
+    Change::insert(at, format!("{end}{line}{indent}{text};"))
+}
+
+/// Without a declaration, and without its line if there is nothing else on it.
+fn removed(source: &str, declaration: &Declaration) -> Change {
+    let &Declaration { start, stop, .. } = declaration;
+    let rest = &source[stop..];
+    let after = rest.trim_start_matches([' ', '\t']);
+    let blanks = rest.len() - after.len();
+    let line = if after.starts_with("\r\n") {
+        Some(2)
+    } else if after.starts_with('\n') {
+        Some(1)
+    } else {
+        after.is_empty().then_some(0)
+    };
+    let range = match line {
+        Some(line) if starts_line(source, start) => Range {
+            start: start - before_on_line(source, start).len(),
+            end: stop + blanks + line,
+        },
+        _ => Range {
+            start: source[..start].trim_end_matches([' ', '\t']).len(),
+            end: stop,
+        },
+    };
+    Change {
+        range,
+        text: String::new(),
+    }
+}
+
+/// Applies steps, or none of them. Rules never come or go, so their IDs stay.
+pub fn edit(
+    source: &str,
+    steps: &[(usize, &Action)],
+    catalog: &Catalog,
+) -> Result<(String, Vec<NodeRemap>), (usize, EditError)> {
+    let first = steps.first().map_or(0, |(index, _)| *index);
+    let count = read(source).ok_or((first, EditError::Syntax))?.len();
+    let mut source = source.to_owned();
+    for (index, action) in steps {
+        source = step(&source, action, catalog).map_err(|error| (*index, error))?;
+    }
+    let ids = (0..count).map(|i| format!("r{i}"));
+    let nodes = ids.map(|id| NodeRemap {
+        from: id.clone(),
+        to: Some(id),
+    });
+    Ok((source, nodes.collect()))
+}
+
+fn step(source: &str, action: &Action, catalog: &Catalog) -> Result<String, EditError> {
+    let (id, name, value, path) = match action {
+        Action::Set {
+            id,
+            name,
+            value,
+            path,
+            ..
+        } => (id, name, Some(value), path),
+        Action::Unset { id, name, path, .. } => (id, name, None, path),
+        _ => return Err(EditError::UnsupportedCommand),
+    };
+    let rules = read(source).ok_or(EditError::Syntax)?;
+    let at = (0..rules.len())
+        .find(|i| *id == format!("r{i}"))
+        .ok_or(EditError::UnknownNode)?;
+    let rule = &rules[at];
+    if !path.is_empty() {
+        return Err(EditError::InvalidPath);
+    }
+    let old = rule.declarations.iter().find(|d| d.name == name);
+    let is_locked = |d: &Declaration| declaration_lock(source, catalog, rule, d).is_some();
+    if lock_of(source, &rules, at).is_some() || old.is_some_and(is_locked) {
+        return Err(EditError::LockedProperty);
+    }
+    let spec = spec_of(catalog, name).ok_or(EditError::UnknownProperty)?;
+    let text = value.map(|v| text_of(spec, v, catalog)).transpose()?;
+    let count = rule.declarations.len();
+    let (change, wanted) = match (&text, old) {
+        (None, None) => return Ok(source.into()),
+        (None, Some(old)) => (removed(source, old), count - 1),
+        (Some(text), Some(old)) => {
+            let range = Range {
+                start: old.from,
+                end: old.to,
+            };
+            let text = text.clone();
+            (Change { range, text }, count)
+        }
+        (Some(text), None) => (added(source, rule, &format!("{name}: {text}")), count + 1),
+    };
+    let next = apply(source, &[change]);
+    // Whatever a value contains, it must not reach beyond its declaration.
+    let sound = read(&next).is_some_and(|after| {
+        after.len() == rules.len() && {
+            let now = &after[at].declarations;
+            let found = now.iter().find(|d| d.name == name).map(|d| d.value);
+            now.len() == wanted && found == text.as_deref()
+        }
+    });
+    if sound {
+        Ok(next)
+    } else {
+        Err(EditError::InvalidValue)
+    }
+}
+
+/// The rules that differ, by their selectors.
+pub fn summarize(before: &str, after: &str, file: &str, bytes: usize) -> ChangeSummary {
+    let (old, new) = (
+        read(before).unwrap_or_default(),
+        read(after).unwrap_or_default(),
+    );
+    let says = |rule: &Rule| -> Vec<(String, String)> {
+        let own = rule.declarations.iter();
+        own.map(|d| (d.name.into(), d.value.into())).collect()
+    };
+    let symbol = |rule: &Rule, change| SymbolChange {
+        name: rule.prelude.clone(),
+        change,
+    };
+    let symbols = if old.len() == new.len() {
+        (old.iter().zip(&new))
+            .filter(|(a, b)| a.prelude != b.prelude || says(a) != says(b))
+            .map(|(_, b)| symbol(b, ChangeKind::Modified))
+            .collect()
+    } else {
+        let missing = |from: &[Rule], other: &[Rule], change| -> Vec<SymbolChange> {
+            from.iter()
+                .filter(|r| !other.iter().any(|o| o.prelude == r.prelude))
+                .map(|r| symbol(r, change))
+                .collect()
+        };
+        let mut all = missing(&old, &new, ChangeKind::Removed);
+        all.extend(missing(&new, &old, ChangeKind::Added));
+        all
+    };
+    ChangeSummary {
+        file: file.into(),
+        symbols_changed: symbols,
+        bytes_changed: bytes,
+        ..ChangeSummary::default()
+    }
+}
+
+/// The look of a file is the same kind of change as the elements it is for.
+pub fn permit(scope: &Scope, source: &str, action: &Action) -> Result<(), CodeError> {
+    if !scope.targets.contains(&Target::File) {
+        let id = match action {
+            Action::Set { id, .. } | Action::Unset { id, .. } => id.as_str(),
+            _ => "",
+        };
+        let rules = read(source).unwrap_or_default();
+        let at = id.strip_prefix('r').and_then(|i| i.parse::<usize>().ok());
+        let rule = at.and_then(|i| rules.get(i));
+        let name = rule.map_or_else(|| id.to_owned(), |r| r.prelude.clone());
+        return Err(CodeError::OutOfScope(name));
+    }
+    if !scope.allow.jsx {
+        return Err(CodeError::OperationDenied("JSX"));
+    }
+    Ok(())
+}
+
+/// The commands without batches around them. History belongs to the server.
+pub fn flatten<'a>(command: &'a Command, steps: &mut Vec<&'a Action>) {
+    match &command.action {
+        Action::Batch { commands } => commands.iter().for_each(|c| flatten(c, steps)),
+        action => steps.push(action),
+    }
+}

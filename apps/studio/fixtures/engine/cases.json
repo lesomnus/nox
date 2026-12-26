@@ -22849,5 +22849,886 @@
     "expect": {
       "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"@/ui/card\";\nimport Tag from \"@/ui/tag\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag>Tag</Tag>\n  </Stack>\n);\n"
     }
+  },
+  {
+    "name": "sheet: rules and declarations",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "expectModel": {
+      "layers": [
+        {
+          "id": "r0",
+          "name": ".card",
+          "line": 4,
+          "start": 45,
+          "end": 181,
+          "openingEnd": 150,
+          "depth": 0,
+          "container": false,
+          "fields": [
+            { "name": "color", "value": "#333", "line": 5 },
+            { "name": "padding", "value": "8px 16px", "line": 6 },
+            { "name": "border-radius", "value": "8px", "line": 7 },
+            {
+              "name": "transition",
+              "value": "color 0.2s",
+              "locked": "Edit it in the source",
+              "line": 8
+            }
+          ]
+        },
+        {
+          "id": "r1",
+          "name": "&:hover",
+          "line": 10,
+          "start": 150,
+          "end": 179,
+          "openingEnd": 179,
+          "depth": 1,
+          "container": false,
+          "locked": "Inside .card",
+          "fields": [{ "name": "color", "value": "red", "line": 11 }]
+        },
+        {
+          "id": "r2",
+          "name": ".card:hover, .title",
+          "line": 15,
+          "start": 183,
+          "end": 218,
+          "openingEnd": 218,
+          "depth": 0,
+          "container": false,
+          "locked": "Not a single class",
+          "fields": [{ "name": "gap", "value": "4px", "line": 17 }]
+        },
+        {
+          "id": "r3",
+          "name": "@media (max-width: 600px)",
+          "line": 20,
+          "start": 220,
+          "end": 281,
+          "openingEnd": 250,
+          "depth": 0,
+          "container": false,
+          "locked": "An at-rule",
+          "fields": []
+        },
+        {
+          "id": "r4",
+          "name": ".card",
+          "line": 21,
+          "start": 250,
+          "end": 279,
+          "openingEnd": 279,
+          "depth": 1,
+          "container": false,
+          "locked": "Inside @media (max-width: 600px)",
+          "fields": [{ "name": "padding", "value": "4px", "line": 22 }]
+        },
+        {
+          "id": "r5",
+          "name": ".small",
+          "line": 26,
+          "start": 283,
+          "end": 314,
+          "openingEnd": 314,
+          "depth": 0,
+          "container": false,
+          "fields": [
+            { "name": "gap", "value": "4px", "line": 26 },
+            { "name": "color", "value": "red", "line": 26 }
+          ]
+        },
+        {
+          "id": "r6",
+          "name": ".empty",
+          "line": 27,
+          "start": 315,
+          "end": 325,
+          "openingEnd": 325,
+          "depth": 0,
+          "container": false,
+          "fields": []
+        },
+        {
+          "id": "r7",
+          "name": ".twice",
+          "line": 29,
+          "start": 326,
+          "end": 346,
+          "openingEnd": 346,
+          "depth": 0,
+          "container": false,
+          "locked": "Another rule for .twice is on line 30",
+          "fields": [{ "name": "gap", "value": "1px", "line": 29 }]
+        },
+        {
+          "id": "r8",
+          "name": ".twice",
+          "line": 30,
+          "start": 347,
+          "end": 367,
+          "openingEnd": 367,
+          "depth": 0,
+          "container": false,
+          "locked": "Another rule for .twice is on line 29",
+          "fields": [{ "name": "gap", "value": "2px", "line": 30 }]
+        },
+        {
+          "id": "r9",
+          "name": ".odd",
+          "line": 31,
+          "start": 368,
+          "end": 470,
+          "openingEnd": 470,
+          "depth": 0,
+          "container": false,
+          "fields": [
+            {
+              "name": "color",
+              "value": "red",
+              "locked": "Also set on line 31",
+              "line": 31
+            },
+            {
+              "name": "color",
+              "value": "blue",
+              "locked": "Also set on line 31",
+              "line": 31
+            },
+            {
+              "name": "gap",
+              "value": "2px !important",
+              "locked": "Marked as important",
+              "line": 31
+            },
+            {
+              "name": "width",
+              "value": "/* c */ 3px",
+              "locked": "Has a comment",
+              "line": 31
+            },
+            { "name": "background", "value": "url(\"a;}b.png\")", "line": 31 }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "sheet: syntax error with an open rule",
+    "source": ".a { color: red;",
+    "options": { "file": "src/card.module.css" },
+    "expectModel": { "layers": [] }
+  },
+  {
+    "name": "sheet: syntax error with a closing brace too many",
+    "source": ".a {} }",
+    "options": { "file": "src/card.module.css" },
+    "expectModel": { "layers": [] }
+  },
+  {
+    "name": "sheet: syntax error with an open string",
+    "source": ".a { color: \"red; }\n",
+    "options": { "file": "src/card.module.css" },
+    "expectModel": { "layers": [] }
+  },
+  {
+    "name": "sheet: syntax error with an open comment",
+    "source": ".a {} /* x",
+    "options": { "file": "src/card.module.css" },
+    "expectModel": { "layers": [] }
+  },
+  {
+    "name": "sheet: syntax error with a declaration outside",
+    "source": "color: red;",
+    "options": { "file": "src/card.module.css" },
+    "expectModel": { "layers": [] }
+  },
+  {
+    "name": "sheet: syntax error with no colon",
+    "source": ".a { color }",
+    "options": { "file": "src/card.module.css" },
+    "expectModel": { "layers": [] }
+  },
+  {
+    "name": "sheet: nothing",
+    "source": "",
+    "options": { "file": "src/card.module.css" },
+    "expectModel": { "layers": [] }
+  },
+  {
+    "name": "sheet: a byte order mark and tabs",
+    "source": "﻿.a\t{\r\n\tcolor:red;\r\n}\r\n",
+    "options": { "file": "src/card.module.css" },
+    "expectModel": {
+      "layers": [
+        {
+          "id": "r0",
+          "name": ".a",
+          "line": 1,
+          "start": 1,
+          "end": 21,
+          "openingEnd": 21,
+          "depth": 0,
+          "container": false,
+          "fields": [{ "name": "color", "value": "red", "line": 2 }]
+        }
+      ]
+    }
+  },
+  {
+    "name": "sheet: escapes",
+    "source": ".a\\:b { content: \"\\\"}\"; }\n.b-c { color: red }",
+    "options": { "file": "src/card.module.css" },
+    "expectModel": {
+      "layers": [
+        {
+          "id": "r0",
+          "name": ".a\\:b",
+          "line": 1,
+          "start": 0,
+          "end": 25,
+          "openingEnd": 25,
+          "depth": 0,
+          "container": false,
+          "locked": "Not a single class",
+          "fields": [
+            {
+              "name": "content",
+              "value": "\"\\\"}\"",
+              "locked": "Edit it in the source",
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "r1",
+          "name": ".b-c",
+          "line": 2,
+          "start": 26,
+          "end": 45,
+          "openingEnd": 45,
+          "depth": 0,
+          "container": false,
+          "fields": [{ "name": "color", "value": "red", "line": 2 }]
+        }
+      ]
+    }
+  },
+  {
+    "name": "sheet: set a color",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r0", "name": "color", "value": "#111" },
+    "expect": {
+      "output": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #111; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n"
+    }
+  },
+  {
+    "name": "sheet: set a number in pixels",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "border-radius",
+      "value": 12
+    },
+    "expect": {
+      "output": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 12px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n"
+    }
+  },
+  {
+    "name": "sheet: set nothing",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "border-radius",
+      "value": 0
+    },
+    "expect": {
+      "output": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 0;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n"
+    }
+  },
+  {
+    "name": "sheet: set a decimal",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "border-radius",
+      "value": 1.5
+    },
+    "expect": {
+      "output": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 1.5px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n"
+    }
+  },
+  {
+    "name": "sheet: the same value",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "border-radius",
+      "value": 8
+    },
+    "expect": {
+      "output": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n"
+    }
+  },
+  {
+    "name": "sheet: add to a rule with a nested one",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r0", "name": "font-size", "value": 14 },
+    "expect": {
+      "output": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n  font-size: 14px;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n"
+    }
+  },
+  {
+    "name": "sheet: add without a unit",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r0", "name": "opacity", "value": 0.5 },
+    "expect": {
+      "output": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n  opacity: 0.5;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n"
+    }
+  },
+  {
+    "name": "sheet: out of the limits",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r0", "name": "opacity", "value": 2 },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "sheet: add to one line",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r5", "name": "font-size", "value": 14 },
+    "expect": {
+      "output": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red; font-size: 14px; }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n"
+    }
+  },
+  {
+    "name": "sheet: add to an empty rule",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r6", "name": "font-size", "value": 14 },
+    "expect": {
+      "output": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n  font-size: 14px;\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n"
+    }
+  },
+  {
+    "name": "sheet: add to a rule without anything",
+    "source": ".a {}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r0", "name": "gap", "value": 4 },
+    "expect": { "output": ".a {\n  gap: 4px;\n}\n" }
+  },
+  {
+    "name": "sheet: add with tabs",
+    "source": ".a {\n\tcolor: red\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r0", "name": "gap", "value": 4 },
+    "expect": { "output": ".a {\n\tcolor: red;\n\tgap: 4px;\n}\n" }
+  },
+  {
+    "name": "sheet: add with CRLF",
+    "source": ".a {\r\n    color: red; /* why */\r\n}\r\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r0", "name": "gap", "value": 4 },
+    "expect": {
+      "output": ".a {\r\n    color: red; /* why */\r\n    gap: 4px;\r\n}\r\n"
+    }
+  },
+  {
+    "name": "sheet: add behind a comment only",
+    "source": ".a { /* none */ }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r0", "name": "gap", "value": 4 },
+    "expect": { "output": ".a {\n  gap: 4px; /* none */ }\n" }
+  },
+  {
+    "name": "sheet: a variable",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "color",
+      "value": "var(--ink)"
+    },
+    "expect": {
+      "output": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: var(--ink); /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n"
+    }
+  },
+  {
+    "name": "sheet: a shadow",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "box-shadow",
+      "value": "0 1px 2px rgb(0 0 0 / 0.2), 0 0 1px red"
+    },
+    "expect": {
+      "output": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 0 1px red;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n"
+    }
+  },
+  {
+    "name": "sheet: a shadow with a semicolon",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "box-shadow",
+      "value": "red; } .b { x: y"
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "sheet: a shadow with a brace",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "box-shadow",
+      "value": "}"
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "sheet: a shadow with an open parenthesis",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "box-shadow",
+      "value": "rgb(0 0 0"
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "sheet: a shadow with an open quote",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "box-shadow",
+      "value": "0 0 1px \""
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "sheet: a shadow with a comment",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "box-shadow",
+      "value": "0 /* x"
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "sheet: a shadow with importance",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "box-shadow",
+      "value": "0 0 1px red !important"
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "sheet: a shadow with a line break",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "box-shadow",
+      "value": "0 0\n1px red"
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "sheet: a shadow with no text",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r0", "name": "box-shadow", "value": "" },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "sheet: a shadow with a space at the end",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "box-shadow",
+      "value": "0 0 1px red "
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "sheet: not a color",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "color",
+      "value": "reddish"
+    },
+    "expect": { "error": true, "code": "invalid_css" }
+  },
+  {
+    "name": "sheet: far too large",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r0", "name": "width", "value": 1000000 },
+    "expect": { "error": true, "code": "out_of_range" }
+  },
+  {
+    "name": "sheet: true",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r0", "name": "width", "value": true },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "sheet: a nested rule",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r1", "name": "color", "value": "blue" },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "sheet: more than one class",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r2", "name": "gap", "value": 2 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "sheet: an at-rule",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r3", "name": "gap", "value": 2 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "sheet: inside of an at-rule",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r4", "name": "padding", "value": 2 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "sheet: two rules",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r7", "name": "gap", "value": 2 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "sheet: two declarations",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r9", "name": "color", "value": "red" },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "sheet: importance that is there",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r9", "name": "gap", "value": 2 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "sheet: a comment in the value",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r9", "name": "width", "value": 2 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "sheet: add next to locked ones",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r9", "name": "height", "value": 2 },
+    "expect": {
+      "output": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\"); height: 2px; }\n"
+    }
+  },
+  {
+    "name": "sheet: a property without a control",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "transition",
+      "value": "none"
+    },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "sheet: an unknown property",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "animation",
+      "value": "none"
+    },
+    "expect": { "error": true, "code": "unknown_property" }
+  },
+  {
+    "name": "sheet: the name in JavaScript",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "borderRadius",
+      "value": 2
+    },
+    "expect": { "error": true, "code": "unknown_property" }
+  },
+  {
+    "name": "sheet: an unknown rule",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r99", "name": "gap", "value": 2 },
+    "expect": { "error": true, "code": "unknown_node" }
+  },
+  {
+    "name": "sheet: a broken file",
+    "source": ".a { gap: 1px;",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r0", "name": "gap", "value": 2 },
+    "expect": { "error": true, "code": "syntax" }
+  },
+  {
+    "name": "sheet: unset a line",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "unset", "id": "r0", "name": "padding" },
+    "expect": {
+      "output": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n"
+    }
+  },
+  {
+    "name": "sheet: unset with a comment behind",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "unset", "id": "r0", "name": "color" },
+    "expect": {
+      "output": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n"
+    }
+  },
+  {
+    "name": "sheet: unset the last on one line",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "unset", "id": "r5", "name": "color" },
+    "expect": {
+      "output": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n"
+    }
+  },
+  {
+    "name": "sheet: unset the first on one line",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "unset", "id": "r5", "name": "gap" },
+    "expect": {
+      "output": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n"
+    }
+  },
+  {
+    "name": "sheet: unset what is not there",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "unset", "id": "r0", "name": "gap" },
+    "expect": {
+      "output": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n"
+    }
+  },
+  {
+    "name": "sheet: unset with CRLF",
+    "source": ".a {\r\n  color: red;\r\n  gap: 1px;\r\n}\r\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "unset", "id": "r0", "name": "color" },
+    "expect": { "output": ".a {\r\n  gap: 1px;\r\n}\r\n" }
+  },
+  {
+    "name": "sheet: unset the only one",
+    "source": ".a { gap: 1px }",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "unset", "id": "r0", "name": "gap" },
+    "expect": { "output": ".a { }" }
+  },
+  {
+    "name": "sheet: a path",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r0",
+      "name": "color",
+      "value": "red",
+      "path": [0]
+    },
+    "expect": { "error": true, "code": "invalid_path" }
+  },
+  {
+    "name": "sheet: a command for elements",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "remove", "id": "r0" },
+    "expect": { "error": true, "code": "unsupported_command" }
+  },
+  {
+    "name": "sheet: a batch",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "commands": [
+      { "type": "set", "id": "r0", "name": "color", "value": "red" },
+      { "type": "unset", "id": "r0", "name": "padding" },
+      { "type": "set", "id": "r5", "name": "gap", "value": 6 }
+    ],
+    "expect": {
+      "output": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: red; /* ink */\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 6px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+      "nodes": [
+        { "from": "r0", "to": "r0" },
+        { "from": "r1", "to": "r1" },
+        { "from": "r2", "to": "r2" },
+        { "from": "r3", "to": "r3" },
+        { "from": "r4", "to": "r4" },
+        { "from": "r5", "to": "r5" },
+        { "from": "r6", "to": "r6" },
+        { "from": "r7", "to": "r7" },
+        { "from": "r8", "to": "r8" },
+        { "from": "r9", "to": "r9" }
+      ]
+    }
+  },
+  {
+    "name": "sheet: a batch with a wrong value",
+    "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
+    "options": { "file": "src/card.module.css" },
+    "commands": [
+      { "type": "set", "id": "r0", "name": "color", "value": "red" },
+      { "type": "set", "id": "r5", "name": "gap", "value": "x" }
+    ],
+    "expect": { "error": true, "code": "invalid_css" }
+  },
+  {
+    "name": "look: a style of a primitive",
+    "source": "import { Box, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Box padding={8}>\n    <Text style={{ opacity: 0.5 }}>A</Text>\n  </Box>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "style",
+      "path": ["boxShadow"],
+      "value": "0 1px 2px red"
+    },
+    "expect": {
+      "output": "import { Box, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Box padding={8} style={{ boxShadow: \"0 1px 2px red\" }}>\n    <Text style={{ opacity: 0.5 }}>A</Text>\n  </Box>\n);\n"
+    }
+  },
+  {
+    "name": "look: a class of a primitive",
+    "source": "import { Box, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Box padding={8}>\n    <Text style={{ opacity: 0.5 }}>A</Text>\n  </Box>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "className",
+      "value": "shadow-md"
+    },
+    "expect": {
+      "output": "import { Box, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Box padding={8} className=\"shadow-md\">\n    <Text style={{ opacity: 0.5 }}>A</Text>\n  </Box>\n);\n"
+    }
+  },
+  {
+    "name": "look: another member",
+    "source": "import { Box, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Box padding={8}>\n    <Text style={{ opacity: 0.5 }}>A</Text>\n  </Box>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "n1",
+      "name": "style",
+      "path": ["lineHeight"],
+      "value": 1.5
+    },
+    "expect": {
+      "output": "import { Box, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Box padding={8}>\n    <Text style={{ opacity: 0.5, lineHeight: 1.5 }}>A</Text>\n  </Box>\n);\n"
+    }
+  },
+  {
+    "name": "look: the last member goes with the style",
+    "source": "import { Box, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Box padding={8}>\n    <Text style={{ opacity: 0.5 }}>A</Text>\n  </Box>\n);\n",
+    "command": {
+      "type": "unset",
+      "id": "n1",
+      "name": "style",
+      "path": ["opacity"]
+    },
+    "expect": {
+      "output": "import { Box, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Box padding={8}>\n    <Text>A</Text>\n  </Box>\n);\n"
+    }
+  },
+  {
+    "name": "look: a corner",
+    "source": "import { Box, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Box padding={8}>\n    <Text style={{ opacity: 0.5 }}>A</Text>\n  </Box>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "style",
+      "path": ["borderTopLeftRadius"],
+      "value": 4
+    },
+    "expect": {
+      "output": "import { Box, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Box padding={8} style={{ borderTopLeftRadius: 4 }}>\n    <Text style={{ opacity: 0.5 }}>A</Text>\n  </Box>\n);\n"
+    }
+  },
+  {
+    "name": "look: an opacity beyond its limits",
+    "source": "import { Box, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Box padding={8}>\n    <Text style={{ opacity: 0.5 }}>A</Text>\n  </Box>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "n1",
+      "name": "style",
+      "path": ["opacity"],
+      "value": 50
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "look: a line that does not exist",
+    "source": "import { Box, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Box padding={8}>\n    <Text style={{ opacity: 0.5 }}>A</Text>\n  </Box>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "style",
+      "path": ["borderStyle"],
+      "value": "wavy"
+    },
+    "expect": { "error": true, "code": "invalid_value" }
   }
 ]

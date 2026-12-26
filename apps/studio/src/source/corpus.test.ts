@@ -9,6 +9,7 @@ import {
   type SourceOptions,
 } from "./commands";
 import { EditError } from "./error";
+import { inspectSheet, isSheet } from "./sheet";
 import { inspect } from "./tsx";
 
 // The Rust engine runs the same file. Set UPDATE_ENGINE_CASES=1 to record new expectations, then review the diff.
@@ -56,6 +57,10 @@ function run(c: Case) {
         const { source: output, nodes } = applyBatch(source, commands, options);
         return { output, nodes };
       }),
+    };
+  if (isSheet(options?.file))
+    return {
+      expectModel: summary(inspectSheet(source, options!.file!, "").wire),
     };
   const file = inspect(source, options?.file, options);
   return "expectModel" in c

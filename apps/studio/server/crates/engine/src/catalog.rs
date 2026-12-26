@@ -439,6 +439,12 @@ impl Catalog {
         Ok(catalog)
     }
 
+    /// What a `style` object takes.
+    pub(crate) fn style(&self) -> Option<&Spec> {
+        let mut common = self.html.common.iter();
+        common.find(|f| f.name == "style").map(|f| &f.spec)
+    }
+
     pub(crate) fn index_of(&self, name: &str) -> Option<usize> {
         self.by_name.get(name).copied()
     }

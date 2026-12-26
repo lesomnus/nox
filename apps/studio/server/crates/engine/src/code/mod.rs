@@ -29,6 +29,7 @@ use crate::edit::{Change, Edited as Step};
 use crate::error::EditError;
 use crate::model::{Action, Command, NodeRemap};
 use crate::parse::Range;
+use crate::sheet;
 use crate::style::Style;
 use plan::File;
 use syntax::{Syntax, encloses, read};
@@ -59,6 +60,9 @@ impl Engine {
         scope: &Scope,
         commands: &[EditCommand],
     ) -> Result<Edited, BatchError> {
+        if sheet::is_sheet(file) {
+            return self.edit_sheet(source, file, scope, commands);
+        }
         let mut index = 0;
         let result = with_stack(|| {
             let mut batch = Batch::new(source, file, scope, self)?;
@@ -85,6 +89,44 @@ impl Engine {
         result.map_err(|error| BatchError { index, error })
     }
 
+    fn edit_sheet(
+        &self,
+        source: &str,
+        file: &str,
+        scope: &Scope,
+        commands: &[EditCommand],
+    ) -> Result<Edited, BatchError> {
+        let revision = revision(source);
+        let mut steps = Vec::new();
+        for (index, command) in commands.iter().enumerate() {
+            let refuse = |error: CodeError| BatchError { index, error };
+            let EditCommand::Design(command) = command else {
+                return Err(refuse(EditError::UnsupportedCommand.into()));
+            };
+            if !is_current(command, &revision) {
+                return Err(refuse(EditError::StaleRevision.into()));
+            }
+            let mut own = Vec::new();
+            sheet::flatten(command, &mut own);
+            for action in own {
+                sheet::permit(scope, source, action).map_err(refuse)?;
+                steps.push((index, action));
+            }
+        }
+        let (output, nodes) =
+            sheet::edit(source, &steps, &self.catalog).map_err(|(index, error)| BatchError {
+                index,
+                error: error.into(),
+            })?;
+        let change = difference(source, &output);
+        let bytes = change.range.len() + change.text.len();
+        Ok(Edited {
+            summary: sheet::summarize(source, &output, file, bytes),
+            nodes,
+            source: output,
+        })
+    }
+
     /// See [`summarize`].
     pub fn summarize(
         &self,
@@ -92,6 +134,14 @@ impl Engine {
         after: &str,
         file: &str,
     ) -> Result<ChangeSummary, CodeError> {
+        if sheet::is_sheet(file) {
+            if sheet::is_broken(before) || sheet::is_broken(after) {
+                return Err(EditError::Syntax.into());
+            }
+            let change = difference(before, after);
+            let bytes = change.range.len() + change.text.len();
+            return Ok(sheet::summarize(before, after, file, bytes));
+        }
         with_stack(|| {
             let read = |source| read(source).ok_or(EditError::Syntax);
             let (old, new) = (read(before)?, read(after)?);
