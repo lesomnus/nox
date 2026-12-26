@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@lesomnus/nox";
 import { Glyph } from "../icons";
 import { OfflineNotice, useDisconnected } from "./connection";
+import { followName, newNameOf } from "../state/screens";
 import { nameOf, setState, useStudio } from "../state/store";
 
 type Answer = { status: "running" | "starting" | "stopped"; error?: string };
@@ -16,6 +17,15 @@ export function LostNotice() {
   const deleted = useStudio((s) => s.edit.deleted);
   const file = useStudio((s) => nameOf(s.model.file));
   const lost = useDisconnected();
+  const path = useStudio((s) => s.model.file);
+  const [renamed, setRenamed] = useState<string>();
+  useEffect(() => {
+    setRenamed(undefined);
+    if (!deleted) return;
+    let active = true;
+    void newNameOf(path).then((name) => active && setRenamed(name));
+    return () => void (active = false);
+  }, [deleted, path]);
   const [stopped, setStopped] = useState(false);
   const [problem, setProblem] = useState("");
   const [starting, setStarting] = useState(false);
@@ -46,7 +56,7 @@ export function LostNotice() {
           <strong>The edit server stopped</strong>
           <p>
             {problem ||
-              "It ended twice in a short time. Nothing can be saved until it runs again. The undo history is lost."}
+              "It ended twice in a short time. Nothing can be saved until it runs again."}
           </p>
           <Button
             type="button"
@@ -72,11 +82,21 @@ export function LostNotice() {
       <div className="problem-notice" role="alert">
         <Glyph name="alert" />
         <div>
-          <strong>{file} was deleted</strong>
+          <strong>
+            {file} was {renamed ? `renamed to ${nameOf(renamed)}` : "deleted"}
+          </strong>
           <p>
             The canvas shows its last version. Editing continues when the file
             is back.
           </p>
+          {renamed && (
+            <Button
+              type="button"
+              onClick={() => void followName(path, renamed)}
+            >
+              Open {nameOf(renamed)}
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"

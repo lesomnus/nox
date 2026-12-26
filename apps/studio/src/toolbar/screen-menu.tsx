@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ValueMenu } from "@lesomnus/nox";
-import { openScreen, recentFiles } from "../state/screens";
-import { nameOf, notify, setState, useStudio } from "../state/store";
+import { goToScreen, recentFiles, useGone } from "../state/screens";
+import { nameOf, setState, useStudio } from "../state/store";
 
 type Screens = { current: string; screens: string[] };
 const labelOf = (path: string) => nameOf(path).replace(/\.tsx$/, "");
@@ -12,6 +12,7 @@ const create = "\0new";
 export function ScreenMenu() {
   const [list, setList] = useState<Screens>();
   const file = useStudio((s) => s.model.file);
+  const gone = useGone();
   const latest = useRef(0);
   // Files come and go outside of Studio. Nothing tells about those that nobody opened yet.
   const refresh = useCallback(() => {
@@ -32,7 +33,13 @@ export function ScreenMenu() {
     };
   }, [refresh]);
   if (!list) return null;
-  const paths = [...new Set([...list.screens, file, ...recentFiles()])];
+  const paths = [
+    ...new Set([
+      ...list.screens,
+      file,
+      ...recentFiles().filter((path) => !gone.includes(path)),
+    ]),
+  ];
   const twice = (path: string) =>
     paths.filter((p) => labelOf(p) === labelOf(path)).length > 1;
   return (
@@ -63,9 +70,7 @@ export function ScreenMenu() {
           if (path === create) return setState({ dialog: "new" });
           if (path === other) return setState({ dialog: "open" });
           if (path === file) return;
-          await openScreen(path).catch((e: Error) =>
-            notify(e.message, "error"),
-          );
+          await goToScreen(path);
         }}
       />
     </div>

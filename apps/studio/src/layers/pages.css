@@ -89,3 +89,7 @@
 .pages li:is(:hover, :focus-within) > .icon-button {
   opacity: 1;
 }
+.pages [data-gone] > span {
+  color: var(--ui-muted);
+  text-decoration: line-through;
+}

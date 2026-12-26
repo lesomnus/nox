@@ -631,6 +631,15 @@
   opacity: 0.6;
   transition: opacity 120ms 250ms;
 }
+/* A choice that is saved in a moment. */
+.field-waits {
+  margin-left: 6px;
+  color: var(--studio-accent-text);
+  font-size: 10px;
+}
+.inspector-fields[data-locked]:enabled .field[data-waiting] {
+  opacity: 1;
+}
 .inspector-fields[data-locked] label {
   pointer-events: none;
 }

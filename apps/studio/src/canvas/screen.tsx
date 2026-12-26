@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { onVersion } from "../client/version";
-import { screenOrigin } from "../frame/protocol";
-import { useStudio } from "../state/store";
+import { addressFor, screenOrigin } from "../frame/protocol";
+import { getState, useStudio } from "../state/store";
 import { dom, frameStarts, useMeasured } from "./dom";
 import { adoptActive, leaveScreen, linkEvents } from "./frames";
 import { useFollow } from "./follow";
@@ -28,6 +28,10 @@ const Frame = memo(function Frame({
   const state = useStudio((s) => s.frameStates?.[index]);
   const iframe = useRef<HTMLIFrameElement>(null);
   const [silent, setSilent] = useState(false);
+  // The first screen. The document goes on with others by itself.
+  const [src] = useState(
+    () => screenOrigin(location) + addressFor(getState().model.file),
+  );
   useLayoutEffect(() => {
     const link = new FrameLink(index, iframe.current!, linkEvents);
     dom.links[index] = link;
@@ -69,7 +73,7 @@ const Frame = memo(function Frame({
       <iframe
         ref={iframe}
         title={`Screen at ${width} pixels${state === undefined ? "" : `, ${state || "as set up"}`}`}
-        src={screenOrigin(location) + "/"}
+        src={src}
         // Without permission to replace this page or to open others. It has another origin than
         // Studio, so its own origin gives it nothing of Studio's.
         sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-pointer-lock"

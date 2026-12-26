@@ -208,7 +208,7 @@ async fn restart(server: Server, human: Client, ai: Client) -> (Server, String) 
 
 async fn resumed(server: &Server, key: &str) -> Client {
     let mut human = server.client("human").await;
-    let params = json!({ "kind": "human", "label": "again", "resumes": key });
+    let params = json!({ "kind": "human", "label": "again", "resume": key });
     let opened = human.ok("session.open", params).await;
     human.key = opened["key"].as_str().unwrap().into();
     human.session = opened["session"]["id"].as_str().unwrap().into();
@@ -255,6 +255,29 @@ async fn a_finished_draft_is_there_after_a_restart() {
     let ai = server.client("ai").await;
     let pair = human.read(&pair.id).await;
     assert_ne!(begin(&human, &ai, &[&pair]).await, task);
+}
+
+#[tokio::test]
+async fn a_window_gets_its_history_and_its_draft_back() {
+    let earlier = PAIR.replace("one", "zero");
+    let server = Server::tsx(&[("pair.tsx", &earlier)]).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    let pair = human.open("pair.tsx").await;
+    human.save(&pair, PAIR).await;
+    let (pair, task) = draft(&human, &ai).await;
+    let id = human.session.clone();
+    let (server, key) = restart(server, human, ai).await;
+    let human = resumed(&server, &key).await;
+    assert_eq!(human.session, id);
+    assert_eq!(human.task(&task).await["approver"], id);
+    commit(&human, &task).await;
+    assert_eq!(server.text("pair.tsx"), drafted());
+    for expected in [PAIR, &earlier] {
+        let token = human.acquire(&pair.id).await;
+        let leases = json!([{ "document": pair.id, "token": token }]);
+        human.ok("history.undo", json!({ "leases": leases })).await;
+        assert_eq!(server.text("pair.tsx"), expected);
+    }
 }
 
 #[tokio::test]

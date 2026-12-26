@@ -258,6 +258,8 @@ export type History = {
   /** The next entry of each session that has one. */
   undo: Record<string, string>;
   redo: Record<string, string>;
+  /** Entries that a save outside Studio ended, oldest first. */
+  lost: HistoryEntry[];
 };
 export type Diagnostic = { message: string; line?: number; column?: number };
 export type Stage = "transform" | "render";
@@ -380,8 +382,8 @@ export type Operations = {
       kind: SessionKind;
       label: string;
       idleMs?: number;
-      /** The key of an earlier session of this window, whose drafts this one goes on with. */
-      resumes?: string;
+      /** The key from before a restart, to go on with the same history and drafts. */
+      resume?: string;
     };
     result: { session: Session; key: string; sessionTtlMs: number };
   };

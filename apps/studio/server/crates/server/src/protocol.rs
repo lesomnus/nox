@@ -150,9 +150,10 @@ pub struct SessionOpen {
     /// event stream.
     #[serde(default)]
     pub idle_ms: Option<u64>,
-    /// The key of an earlier session of the same window, whose drafts this one goes on with.
+    /// The key of a session of this client that ended, or that an earlier run of the server had.
+    /// The new session can undo what that one did, and goes on with its drafts.
     #[serde(default)]
-    pub resumes: Option<String>,
+    pub resume: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

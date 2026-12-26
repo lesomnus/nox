@@ -11,7 +11,8 @@ pub trait Disk: Send + Sync {
     /// permissions. The target is not touched.
     fn stage(&self, target: &Path, staged: &Path, bytes: &[u8]) -> io::Result<()>;
 
-    /// Atomically replaces `target` with a staged file.
+    /// Atomically replaces `target` with a staged file. After a power failure the target has either
+    /// content, and the new one for certain only once its directory was synchronized.
     fn publish(&self, staged: &Path, target: &Path) -> io::Result<()>;
 
     fn discard(&self, staged: &Path) -> io::Result<()>;
@@ -52,10 +53,7 @@ impl Disk for RealDisk {
     }
 
     fn publish(&self, staged: &Path, target: &Path) -> io::Result<()> {
-        fs::rename(staged, target)?;
-        // The rename already happened. Failing here would report a write that did take effect.
-        let _ = directory(target).and_then(sync_directory);
-        Ok(())
+        fs::rename(staged, target)
     }
 
     fn discard(&self, staged: &Path) -> io::Result<()> {

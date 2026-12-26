@@ -208,10 +208,10 @@ test("a request that lost its draft to another editor is sent again", async ({
   await expect(art.getByText("Engineer")).toBeVisible();
   await button("Try again on the new version").click();
   await expect(dock).toBeVisible();
-  await expect(art.locator('[data-nox-node="n0"]')).toHaveCSS("gap", "8px");
+  await expect(art.locator('[data-nox-node="n0"]')).toHaveCSS("gap", "6px");
   await dock.getByRole("button", { name: "Save" }).click();
   await studio.saved(
-    newer.replace("gap={10} padding={24}", "gap={8} padding={12}"),
+    newer.replace("gap={10} padding={24}", "gap={6} padding={12}"),
   );
 });
 

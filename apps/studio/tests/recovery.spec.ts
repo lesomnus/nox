@@ -39,7 +39,7 @@ test("a server that crashes twice can be started again", async ({
   const state = page.locator(".save-state");
   process.kill(server.pid, "SIGKILL");
   await expect(page.locator("p[role=status]")).toContainText(
-    "The undo history was lost",
+    "The edit server restarted.",
     { timeout: 20_000 },
   );
   await expect(state).toContainText("Saved to", { timeout: 20_000 });

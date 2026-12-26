@@ -345,7 +345,7 @@ impl Tasks {
         id.strip_prefix("t-")?.parse().ok()
     }
 
-    fn get(&self, id: &str) -> Outcome<&Task> {
+    pub(crate) fn get(&self, id: &str) -> Outcome<&Task> {
         Self::number(id)
             .and_then(|n| self.all.get(&n))
             .ok_or_else(|| Failure::new(Code::TaskNotFound, "There is no such task."))
@@ -468,6 +468,15 @@ impl Tasks {
 }
 
 impl Task {
+    /// What a commit by this session would write, by document.
+    pub(crate) fn texts_for(&self, session: &str) -> Vec<(String, String)> {
+        if self.approver != session && self.actor.id != session {
+            return Vec::new();
+        }
+        let text = |(id, draft): (&String, &Draft)| (id.clone(), draft.source.clone());
+        self.drafts.iter().map(text).collect()
+    }
+
     fn view(&self) -> Value {
         let mut view = json!({
             "id": self.id,
@@ -574,6 +583,20 @@ fn asks(edits: &[Edit]) -> (Vec<CodeKind>, Vec<String>) {
         }
     }
     (code, imports.into_iter().collect())
+}
+
+/// What the engine may change in a document for a request that edits and saves at once.
+pub(crate) fn scope_of_run(all: &[Edit], own: &[&Edit], document: &str) -> Option<Scope> {
+    let operations: BTreeSet<_> = all.iter().flat_map(Edit::operations).collect();
+    let (code, imports) = asks(all);
+    let allowed = Permissions::new(
+        vec![Target::whole(document)],
+        operations.into_iter().collect(),
+        code,
+        imports,
+    );
+    let code = own.iter().any(|e| e.code().is_some());
+    Some(allowed.ok()?.scope(document, !code))
 }
 
 fn invalid(message: &str) -> Failure {

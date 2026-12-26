@@ -2,7 +2,7 @@ use std::fs;
 use std::io;
 use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use nox_studio_server::disk::{Disk, RealDisk};
 use serde_json::json;
@@ -102,16 +102,27 @@ async fn a_stale_request_never_overwrites_an_external_save() {
     assert_eq!(server.text("card.tsx"), "two");
 }
 
-/// Saves externally after the server prepared its write, just before it replaces the file.
-struct RacingDisk;
+/// Saves externally after the server prepared its write, right before it reads the file for the
+/// given time.
+struct RacingDisk {
+    before_read: usize,
+    /// None until the write is prepared.
+    reads: Mutex<Option<usize>>,
+}
 
 impl Disk for RacingDisk {
     fn read(&self, path: &Path) -> std::io::Result<Vec<u8>> {
+        if let Some(reads) = self.reads.lock().unwrap().as_mut() {
+            *reads += 1;
+            if *reads == self.before_read {
+                fs::write(path, "from the IDE")?;
+            }
+        }
         RealDisk.read(path)
     }
     fn stage(&self, target: &Path, staged: &Path, bytes: &[u8]) -> std::io::Result<()> {
-        RealDisk.stage(target, staged, bytes)?;
-        fs::write(target, "from the IDE")
+        self.reads.lock().unwrap().get_or_insert(0);
+        RealDisk.stage(target, staged, bytes)
     }
     fn publish(&self, staged: &Path, target: &Path) -> std::io::Result<()> {
         RealDisk.publish(staged, target)
@@ -127,17 +138,26 @@ impl Disk for RacingDisk {
 
 #[tokio::test]
 async fn an_external_save_during_a_write_wins() {
-    let dir = workspace(&[("card.tsx", "one")]);
-    let server = Server::with(dir, Arc::new(RacingDisk), |_| {}).await;
-    let a = server.client("human").await;
-    let document = a.open("card.tsx").await;
-    assert_eq!(
-        a.err("document.save", a.save_params(&document, "two").await)
-            .await,
-        "revision_conflict"
-    );
-    assert_eq!(server.text("card.tsx"), "from the IDE");
-    assert_eq!(leftovers(server.dir.path()), 0);
+    // The request looks at the file before it checks the lease, before it writes, and right before
+    // it replaces the file. The first look already ends the lease.
+    for (before_read, code) in [
+        (1, "lease_stale"),
+        (2, "revision_conflict"),
+        (3, "revision_conflict"),
+    ] {
+        let dir = workspace(&[("card.tsx", "one")]);
+        let disk = RacingDisk {
+            before_read,
+            reads: Mutex::default(),
+        };
+        let server = Server::with(dir, Arc::new(disk), |_| {}).await;
+        let a = server.client("human").await;
+        let document = a.open("card.tsx").await;
+        let params = a.save_params(&document, "two").await;
+        assert_eq!(a.err("document.save", params).await, code, "{before_read}");
+        assert_eq!(server.text("card.tsx"), "from the IDE");
+        assert_eq!(leftovers(server.dir.path()), 0);
+    }
 }
 
 #[tokio::test]

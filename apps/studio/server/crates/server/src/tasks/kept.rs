@@ -11,11 +11,11 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
 use super::{Execution, State, Task, Tasks};
 use crate::error::{Code, Failure, Outcome};
 use crate::protocol::{SessionKind, TaskAdopt, TaskContinue};
+use crate::sessions::hashed;
 use crate::studio::{Actor, Core};
 
 const VERSION: u32 = 1;
@@ -98,10 +98,6 @@ impl Keeper {
     }
 }
 
-fn digest(key: &str) -> String {
-    hex::encode(Sha256::digest(key.as_bytes()))
-}
-
 fn kept(task: &Task) -> bool {
     task.state == State::Submitted || !task.lost.is_empty()
 }
@@ -119,12 +115,16 @@ impl Tasks {
 impl Core {
     pub(super) fn key_of(&self, session: &str) -> String {
         let session = self.sessions.get(session);
-        session.map_or_else(String::new, |s| digest(&s.key))
+        session.map_or_else(String::new, |s| hashed(&s.key))
     }
 
     /// Writes the drafts that wait, if they changed. A failure costs nothing but the drafts after a
     /// restart, so no request fails because of it.
     pub(crate) fn keep_drafts(&mut self) {
+        // Those of the last run would be written over.
+        if !self.restored {
+            return;
+        }
         let tasks: Vec<_> = self.tasks.all.values().filter(|t| kept(t)).collect();
         let about: Vec<_> = tasks
             .iter()
@@ -160,8 +160,8 @@ impl Core {
     pub(crate) fn restore_drafts(&mut self) {
         for Entry { paths, mut task } in self.keeper.read() {
             // Their IDs must not mean anybody else.
-            self.sessions.skip(&task.actor.id);
-            self.sessions.skip(&task.approver);
+            self.sessions.skip_to(&task.actor.id);
+            self.sessions.skip_to(&task.approver);
             for lost in task.lost.values() {
                 let _ = self.open_document(&lost.path);
             }
@@ -222,7 +222,7 @@ impl Core {
 
     /// Gives the drafts of an earlier session of a window to its present one.
     pub(crate) fn claim_drafts(&mut self, key: &str, session: &str) {
-        let key = digest(key);
+        let key = hashed(key);
         let ids: Vec<_> = self
             .tasks
             .all
