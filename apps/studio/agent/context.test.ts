@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { expect, it } from "vitest";
+import { inspect } from "../src/source/tsx";
 import { catalogText, conventionsOf, readCatalog, screenText } from "./context";
 
 it("tells every component with its properties in a small text", () => {
@@ -45,6 +46,27 @@ export const A = () => <Stack className={styles.card}><p className={styles.note}
     expect.stringContaining("utility classes such as mt-4, text-sm"),
   ]);
   expect(conventionsOf("export const a = 1;")).toEqual([]);
+});
+
+it("lists a component of the app as one layer, unless the task is about it", () => {
+  const source = `import { Stack, Text } from "@lesomnus/nox";
+const Card = () => <Text>Card</Text>;
+export default function Screen() {
+  return <Stack><Card /></Stack>;
+}`;
+  const { wire: model } = inspect(source, "a.tsx");
+  const about = (component?: string) =>
+    screenText(
+      { path: "a.tsx", revision: "r1", source, model },
+      { operations: ["set"], code: [], imports: [] },
+      ["a.tsx"],
+      component,
+    ).match(/right away\.(.*)\n\n<layers>\n([^]*)\n<\/layers>/)!;
+  expect(about()[2]).toBe("n1 Stack :4\n  x0 Card :4");
+  expect(about()[1]).toContain("What is inside Card is not listed");
+  expect(about("Screen")[2]).toBe(about()[2]);
+  expect(about("Card")[2]).toBe("n0 Text :2");
+  expect(about("Card")[1]).toBe("");
 });
 
 it("leaves a long file to the tool that reads parts of it", () => {

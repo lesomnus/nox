@@ -9,6 +9,7 @@ use sha2::{Digest, Sha256};
 use tokio::time::sleep;
 
 use crate::content;
+use crate::opened::{View, of_task};
 use crate::studio::{Failure, Outcome, Studio, is_open, list as items, request_id};
 
 /// Many clients give up on a tool call after a minute.
@@ -56,9 +57,14 @@ pub fn list() -> Vec<Value> {
     });
     let names =
         |what: &str| json!({ "type": "array", "items": { "type": "string" }, "description": what });
+    let component = json!({
+        "type": "string",
+        "description": "Opens a component that the file declares, to work on what is inside. Without it, the file is a screen, where a component is one element with properties. Default: the only component that the task may change.",
+    });
     let edit = json!({
         "task": task,
         "path": path,
+        "component": component,
         "revision": {
             "type": "string",
             "description": "The revision your node IDs and ranges come from: that of your last read or edit of this file.",
@@ -101,6 +107,7 @@ pub fn list() -> Vec<Value> {
             json!({
                 "task": task,
                 "path": path,
+                "component": component,
                 "include": {
                     "type": "array",
                     "items": { "enum": ["source", "layers", "outline", "ranges"] },
@@ -249,7 +256,7 @@ fn command() -> Value {
             "value": { "type": ["string", "number", "boolean", "array", "object"], "description": "set: the new value. An array or object for a property that takes one: `below` ([{ \"width\": 480, \"direction\": \"column\" }]), `columns` and `rows` ([\"1fr\", 200]) or `style` of an HTML element. list with op insert: the new item." },
             "path": { "type": "array", "items": { "type": ["string", "integer"] }, "description": "set, unset, list: the way to a part of the property. [0, \"direction\"] of `below` is the direction in its first rule, [1] of `columns` the second track, [\"padding\"] of `style` one style." },
             "op": { "enum": ["insert", "remove", "move"], "description": "list: add, remove or move a rule of `below`, a track or another item." },
-            "scope": { "enum": ["template", "definition"], "description": "Allows a design command to change every copy of the element. Only for a layer whose `scoped` or `unlock` names it: template for one that is repeated by .map, definition for one inside a component that is used several times." },
+            "scope": { "enum": ["template", "definition"], "description": "Allows a design command to change every copy of the element. Only for a layer whose `scoped` or `unlock` names it: template for one that is repeated by .map, definition for one inside the open component, if that is used several times." },
             "to": { "type": ["string", "integer"], "description": "move: the sibling whose place the node takes. wrap: the last of several siblings to put into the container. list with op move: the new place of the item." },
             "slot": text("insert, reparent, paste: the property that gets the element, such as icon, in place of an index. reparent needs an empty one."),
             "parent": text("reparent: node ID of the new container."),
@@ -554,8 +561,8 @@ async fn documents(studio: &Studio) -> Outcome<Value> {
 }
 
 /// Layers without what only an editor needs.
-fn layers(model: &Value) -> Value {
-    let layers = items(&model["layers"]).iter().map(|layer| {
+fn layers(shown: &View) -> Value {
+    let layers = shown.layers().map(|layer| {
         let mut view = json!({
             "id": layer["id"],
             "name": layer["name"],
@@ -626,7 +633,12 @@ async fn read(studio: &Studio, given: &Arguments<'_>) -> Outcome<Vec<String>> {
         "in_my_task": mine,
     });
     if include.contains(&"layers") {
-        view["layers"] = layers(&content["model"]);
+        let own = task.as_ref().and_then(|t| of_task(t, &id));
+        let shown = View::new(&content["model"], given.text("component"), own)?;
+        if let Some(view) = view.as_object_mut() {
+            shown.describe(view);
+        }
+        view["layers"] = layers(&shown);
     }
     let task_id = task.filter(|_| mine).map(|t| t["id"].clone());
     if include.contains(&"outline") {
@@ -670,6 +682,25 @@ async fn edit(studio: &Studio, given: &Arguments<'_>, dry_run: bool) -> Outcome<
     let path = given.text("path").unwrap_or_default();
     let revision = given.text("revision").unwrap_or_default();
     let document = open(studio, path).await?;
+    let own = of_task(&task, &document["id"]);
+    let named = given.text("component");
+    let base = draft(studio, &task, &document["id"]).await?;
+    let base = base.as_ref().unwrap_or(&document);
+    // The IDs are of this version. The edit server refuses an edit of another one.
+    let shown = if base["revision"] == revision {
+        Some(View::new(&base["model"], named, own)?)
+    } else {
+        None
+    };
+    let has_ranges = items(&given.0["commands"])
+        .iter()
+        .any(|c| c["type"] == "replace_range");
+    let ranges = if has_ranges && shown.is_some() {
+        let params = json!({ "document": document["id"], "task": task["id"] });
+        studio.call("document.ranges", params).await?["ranges"].take()
+    } else {
+        Value::Null
+    };
     let mut edits = Vec::new();
     for (index, command) in items(&given.0["commands"]).iter().enumerate() {
         let Some(command) = command.as_object() else {
@@ -677,6 +708,12 @@ async fn edit(studio: &Studio, given: &Arguments<'_>, dry_run: bool) -> Outcome<
             failure.details = json!({ "index": index });
             return Err(failure);
         };
+        if let Some(shown) = &shown {
+            shown.permit(command, &ranges).map_err(|mut failure| {
+                failure.details["index"] = json!(index);
+                failure
+            })?;
+        }
         let mut edit = command.clone();
         edit.insert("document".into(), document["id"].clone());
         edit.insert("revision".into(), json!(revision));
@@ -713,12 +750,18 @@ async fn edit(studio: &Studio, given: &Arguments<'_>, dry_run: bool) -> Outcome<
         failure
     })?;
     let file = result["files"][0].take();
+    // Whoever renames the open component goes on with the screen.
+    let shown =
+        View::new(&file["model"], named, own).or_else(|_| View::new(&file["model"], None, own))?;
     let mut view = json!({
         "path": path_of(&state, &file["document"]),
         "revision": file["revision"],
         "changed": change_view(&file["summary"]),
-        "layers": layers(&file["model"]),
     });
+    if let Some(view) = view.as_object_mut() {
+        shown.describe(view);
+    }
+    view["layers"] = layers(&shown);
     if view["path"].is_null() {
         view["path"] = json!(path);
     }

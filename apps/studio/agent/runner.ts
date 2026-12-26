@@ -663,10 +663,16 @@ export class AgentRunner {
         : [`all of ${file.path}`];
       const others = targets.filter((t) => t !== target);
       const { documents } = client.state!;
-      return screenText(file, allowed, [
-        ...places,
-        ...others.flatMap((t) => documents[t.document]?.path ?? []),
-      ]);
+      const named = [...(components ?? []), ...(jsx ?? [])];
+      return screenText(
+        file,
+        allowed,
+        [
+          ...places,
+          ...others.flatMap((t) => documents[t.document]?.path ?? []),
+        ],
+        named.length === 1 ? named[0] : undefined,
+      );
     } catch {
       return undefined;
     }

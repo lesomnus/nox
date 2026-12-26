@@ -32,6 +32,7 @@ import {
   current,
   getSession,
   getState,
+  useStudio,
   setPanel,
   setState as setStudio,
   settleEdits,
@@ -72,6 +73,8 @@ type Place = {
   /** Those besides the last one, by their names. */
   others: Mention[];
   scope: ScopeChoice;
+  /** The component that was open by itself. */
+  component: string | null;
 };
 /** A message that waits until the agent is done with the one before. */
 export type Queued = {
@@ -209,12 +212,23 @@ export const setScope = (patch: Partial<ScopeChoice>) =>
 export const setExternal = (external: string) =>
   set({ external, problem: undefined });
 
+/** The component that a request is about: the one around the selection, or else the one that is open. */
+export const useComponent = () => {
+  const open = useStudio((s) => s.component);
+  return useAssistant((s) => s.selection?.component) ?? open;
+};
 /** The permissions of the next request. */
 export function permissions(
-  { scope, selection }: Pick<AssistantState, "scope" | "selection">,
+  {
+    scope,
+    selection,
+    component: open = getState().component,
+  }: Pick<AssistantState, "scope" | "selection"> & {
+    component?: string | null;
+  },
   document = getSession().document,
 ): Permissions {
-  const component = scope.whole ? null : (selection?.component ?? null);
+  const component = scope.whole ? null : (selection?.component ?? open ?? null);
   return {
     ...defaultScope({ document, component }),
     ...(!scope.layout && { operations: [] }),
@@ -594,6 +608,7 @@ const placeNow = (): Place => ({
   ids: meant(),
   others: others(),
   scope: state.scope,
+  component: getState().component ?? null,
 });
 
 /** Every selected layer besides the one that “this” means. */
@@ -664,7 +679,10 @@ export async function send(
       : { selection: await publishNow(), others: on.others };
     const open = chat && !external && openTask(client, chat.getState());
     if (!open && !away) await keepPicture();
-    const scope = permissions({ scope: on.scope, selection }, on.document);
+    const scope = permissions(
+      { scope: on.scope, selection, component: on.component },
+      on.document,
+    );
     const wide = await widen(scope, open ? [] : named);
     // An open request keeps its permissions. The agent can ask for more.
     const writable = open ? open.targets : wide.targets;

@@ -39,6 +39,7 @@ import {
   showAssistant,
   unqueue,
   useAssistant,
+  useComponent,
   workElsewhere,
 } from "./state";
 import { actionsFor, suggestionsFor } from "./suggestions";
@@ -204,9 +205,8 @@ function Head({ task }: { task?: TaskWithDrafts }) {
   );
   const count = useStudio((s) => s.selection.length);
   const file = useStudio((s) => nameOf(s.model.file));
-  const component = useAssistant((s) =>
-    s.scope.whole ? undefined : s.selection?.component,
-  );
+  const about = useComponent();
+  const component = useAssistant((s) => (s.scope.whole ? undefined : about));
   return (
     <header>
       <Glyph name="agent" size={14} />

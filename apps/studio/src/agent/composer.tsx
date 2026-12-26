@@ -36,6 +36,7 @@ import {
   stopEditing,
   unqueue,
   useAssistant,
+  useComponent,
   workElsewhere,
 } from "./state";
 import { useServer } from "./task-card";
@@ -442,7 +443,7 @@ function Context({ fixed }: { fixed: boolean }) {
 /** What the agent may change, as switches in plain words. */
 function Scope() {
   const scope = useAssistant((s) => s.scope);
-  const component = useAssistant((s) => s.selection?.component);
+  const component = useComponent();
   const file = useStudio((s) => nameOf(s.model.file));
   const inside = !!component && !scope.whole;
   const [open, setOpen] = useState(false);
