@@ -91,6 +91,46 @@ test("what the screen passes in stays its own", async ({ studio, page }) => {
   await studio.saved(now.replace('      <Card title="Last" />\n', ""));
 });
 
+test("the keys for siblings, copies and the way in and out stay outside of an instance", async ({
+  studio,
+  page,
+}) => {
+  const chosen = page.locator('[role="treeitem"][aria-selected="true"]');
+  const focus = () => page.locator(".viewport").focus();
+  await studio.click(studio.screen().getByText("Only here"));
+  await focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await expect(chosen).toHaveCount(4);
+  await expect(chosen).toHaveText([/Card/, /Card/, /Once/, /Price/]);
+
+  // What is copied is the use, not what the component is made of.
+  await studio.click(studio.screen().getByText("Second"));
+  await focus();
+  await page.keyboard.press("ControlOrMeta+c");
+  await page.keyboard.press("ControlOrMeta+v");
+  const use = '      <Card title="Second" />\n';
+  const now = source.replace(use, use + use);
+  await studio.saved(now);
+  await expect(chosen).toHaveText(/Card/);
+
+  // Inside, all of it is about the open component.
+  await edit(studio, "Second");
+  await expect(path(page)).toContainText("Card");
+  await studio.click(studio.screen().getByText("Member"));
+  await focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await expect(chosen).toHaveText([/Text/, /Member/]);
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(page.getByText("Card cannot be inside itself.")).toBeVisible();
+  await studio.click(studio.screen().getByText("Member"));
+  await focus();
+  await page.keyboard.press("Shift+Enter");
+  await expect(chosen).toHaveText(/Stack/);
+  await page.keyboard.press("Escape");
+  await expect(path(page)).toHaveCount(0);
+  expect(studio.read()).toBe(now);
+});
+
 const path = (page: Page) =>
   page.getByRole("navigation", { name: "Open component" });
 /** Selects an instance by a text in it and opens its component with the button in Properties. */
