@@ -1,4 +1,5 @@
 import { realpathSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { normalizePath, type Plugin, type ViteDevServer } from "vite";
@@ -15,13 +16,20 @@ import { JSX_SOURCE, WorkingFiles } from "./preview";
 import { PreviewStates } from "./preview-states";
 import { PAGE, Prebuilt } from "./prebuilt";
 import { isOwnPage, PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
-import { hasTraces, loadedBy, loaderCode, stylesOf } from "./screen-module";
+import {
+  hasTraces,
+  loadedBy,
+  loaderCode,
+  plainSheets,
+  stylesOf,
+} from "./screen-module";
+import { classesOfSheet } from "../src/source/sheet-names";
 import { handleFormat, Screens } from "./screens";
 import { handleStyleUses } from "./style-uses";
 import { handleComponents } from "./component-home";
 
 export type StudioOptions = {
-  /** Only TSX files and CSS Modules below this directory can be edited. */
+  /** Only TSX and CSS files below this directory can be edited. */
   workspace: string;
   /** The screen to start with. */
   screen: string;
@@ -315,6 +323,30 @@ export function noxStudio({
             infoOf(app).project,
           ),
       );
+      // The files of plain CSS that a screen uses, with the classes that they have rules for.
+      vite.middlewares.use("/__nox/style-sheets", async (req, res) => {
+        const { searchParams } = new URL(req.url ?? "", "http://localhost");
+        const base = realpathSync(workspace);
+        const path = searchParams.get("path") ?? screens.latest;
+        const found = await Promise.all(
+          plainSheets(vite, base, [
+            normalizePath(setup ?? noSetup),
+            files.screenIdOf(path),
+          ]).map(async (path) => ({
+            path,
+            // It can be gone by now.
+            classes: classesOfSheet(
+              await readFile(join(base, path), "utf8").catch(() => ""),
+            ),
+          })),
+        );
+        res
+          .writeHead(200, {
+            "content-type": "application/json",
+            "cache-control": "no-store",
+          })
+          .end(JSON.stringify(found));
+      });
       vite.middlewares.use(
         "/__nox/component",
         (req, res) =>

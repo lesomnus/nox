@@ -53,7 +53,7 @@ pub fn list() -> Vec<Value> {
     };
     let path = json!({
         "type": "string",
-        "description": "Path of a .tsx or .module.css file, relative to the workspace.",
+        "description": "Path of a .tsx or .css file, relative to the workspace.",
     });
     let names =
         |what: &str| json!({ "type": "array", "items": { "type": "string" }, "description": what });
@@ -103,7 +103,7 @@ pub fn list() -> Vec<Value> {
         tool(
             "studio_read",
             "Read a screen",
-            "Reads a .tsx file or a CSS Module (.module.css) as your task has changed it so far, with the revision that edits have to name. Any screen of the workspace can be read. Returns JSON, followed by the source as a second text.",
+            "Reads a .tsx file or a style sheet (.css) as your task has changed it so far, with the revision that edits have to name. Any screen of the workspace can be read. Returns JSON, followed by the source as a second text.",
             json!({
                 "task": task,
                 "path": path,

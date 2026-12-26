@@ -8,6 +8,7 @@ import {
   type ViteDevServer,
 } from "vite";
 import { SCREEN_MODULE } from "../src/frame/protocol";
+import { isModule, isSheet } from "../src/source/sheet-names";
 import { compile } from "./compile";
 import { leavesTraces } from "./traces";
 
@@ -101,6 +102,33 @@ export const stylesOf = (
   runOrder(modulesOf(vite, ids)).flatMap(({ id }) =>
     id && isCSSRequest(id) ? [id] : [],
   );
+
+/**
+ * The files of plain CSS that a screen and its setup need, in the order in which they count. What
+ * a style sheet imports is a part of it and comes first. Those of packages are not the app's.
+ */
+export function plainSheets(
+  vite: ViteDevServer,
+  root: string,
+  ids: readonly (string | undefined)[],
+): string[] {
+  const base = normalizePath(root).replace(/\/$/, "") + "/";
+  const files = runOrder(modulesOf(vite, ids)).flatMap(
+    ({ id, file, importedModules }) =>
+      // One that is imported as a text or an address applies to nothing.
+      id && file && isCSSRequest(id) && !/[?&](inline|raw|url)\b/.test(id)
+        ? [...[...importedModules].map((m) => m.file), file]
+        : [],
+  );
+  return [...new Set(files)].flatMap((file) =>
+    file?.startsWith(base) &&
+    !file.includes("/node_modules/") &&
+    isSheet(file) &&
+    !isModule(file)
+      ? [file.slice(base.length)]
+      : [],
+  );
+}
 
 /** What is known about the text of a module. */
 const known = new Map<string, { stamp: string; traces: boolean }>();

@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { inspectSheet } from "./sheet";
+import { classesOfSheet } from "./sheet-names";
 
 it.each([
   [".a {\n  color: red;\n  gap 4px;\n}\n", 3],
@@ -16,4 +17,14 @@ it.each([
 it("tells none without an error", () => {
   const { broken, brokenLine } = inspectSheet(".a { gap: 1px }", "a.css", "");
   expect([broken, brokenLine]).toEqual([false, undefined]);
+});
+it("finds the classes that a style sheet has rules for", () => {
+  const css = `@import "./a.b";
+/* .old {} */
+.card, .card.is-on > i { background: url(x.png); content: ".no { "; }
+@media (min-width: 1.5em) { .wide { &:hover .deep {} } }
+.broken { gap 1px`;
+  expect(classesOfSheet(css)).toEqual([
+    ...["card", "is-on", "wide", "deep", "broken"],
+  ]);
 });

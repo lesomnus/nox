@@ -218,7 +218,7 @@ impl Workspace {
         if !known || !path.is_file() {
             return Err(Failure::new(
                 Code::UnsupportedFile,
-                "Only TSX files and CSS Modules can be opened.",
+                "Only TSX and CSS files can be opened.",
             ));
         }
         let relative = parts.join("/");

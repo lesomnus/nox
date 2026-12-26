@@ -223,6 +223,7 @@ export type StudioState = Focus & {
     | "property"
     | "actions"
     | "shared"
+    | "sheet"
     | "states";
   /** What somebody has to agree to, because an edit of this layer changes more than one element. */
   asking?: {
@@ -231,6 +232,8 @@ export type StudioState = Focus & {
     place: boolean;
     remove: boolean;
   };
+  /** What somebody has to agree to, because an edit of this rule changes more than one element. */
+  rule?: { title: string; text: string; yes: string };
   /** Where the insert dialog adds a component, unless it follows the selection. */
   insertAt?: Place;
   /** The layer whose name is being typed in Layers. The canvas gets the focus back if it had it. */

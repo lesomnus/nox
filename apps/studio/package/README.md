@@ -156,7 +156,7 @@ An agent that you already use can connect instead. `npx nox-studio mcp --config`
 
 - Studio shows one component of a file: the one in `export`, or else the default export, the one named like the file, or the first one.
 - Objects and arrays can be edited while they are literals. A union of objects can too, if a member with a constant in each, such as `kind`, tells them apart. Choosing another one keeps what both need and writes the rest anew. A function is shown as **Handled in code**, with a way to its line.
-- Of the style sheets, Studio reads CSS Modules (`*.module.css`) and the theme of Tailwind. Rules for a state, a media query or several classes are only shown. Classes from other style sheets, Sass and Less are text.
+- Of the style sheets, Studio reads CSS Modules (`*.module.css`), plain CSS that the screen or the setup imports, and the theme of Tailwind. Rules for a state, a media query, a `@layer` or several classes are only shown. A class of plain CSS has to be a text in `className`. Sass and Less are not read, and their classes are text.
 - New code follows the Prettier configuration of the project, or `.editorconfig`. `overrides` and configurations that are not JSON, such as `prettier.config.js`, need Prettier installed in the project. Without it, Studio says so in the terminal and in Issues, and names the file.
 - Studio knows what a component of the app renders if its source always returns the same element of HTML, such as a `tr`. Then the rules of that element hold for it. Any other component can be put anywhere in a table or a list.
 - A value that code decides is locked and names its line.

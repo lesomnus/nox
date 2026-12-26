@@ -195,3 +195,109 @@ test("a problem", async ({ studio, page }) => {
   await expect(page.locator(".problem-notice")).toContainText("No photo");
   await shoot(page, "problem");
 });
+
+/** Takes a picture with a certain section of the inspector in view. */
+const closeUp = async (page: Page, name: string, section: string) => {
+  const target = page.getByRole("region", { name: section, exact: true });
+  await target.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  await shoot(page, name);
+};
+
+test("screens", async ({ studio, page }) => {
+  const list = page.getByRole("list", { name: "Open screens" });
+  for (const name of ["profile", "settings"]) {
+    await page.keyboard.press("Control+o");
+    const find = page.getByRole("combobox", { name: "Find a file" });
+    await find.fill(`fixtures/${name}`);
+    await expect(page.getByRole("option").first()).toContainText(name);
+    await find.press("Enter");
+    await expect(list.locator("[data-current]")).toContainText(name);
+    await studio.loaded();
+  }
+  await studio.selectLayer(0);
+  await page.keyboard.press("Shift+Digit1");
+  await shoot(page, "screens");
+});
+
+test("appearance", async ({ studio, page }) => {
+  await studio.selectLayer(0);
+  await closeUp(page, "appearance", "Appearance");
+});
+
+const offer = `.offer {
+  max-width: 420px;
+  padding: 24px;
+  border-radius: 16px;
+  background-color: #2b2450;
+  color: #f1edff;
+}
+
+.offer:hover {
+  background-color: #362d66;
+}
+
+.price {
+  color: #ffd9a0;
+  font-size: 20px;
+}
+`;
+const offers = `import styles from "./offers.module.css";
+
+export default function Offers() {
+  return (
+    <main style={{ display: "grid", gap: 16, padding: 24 }}>
+      <section className={styles.offer}>
+        <h2>Spring campaign</h2>
+        <p>Twelve pictures, ready to print.</p>
+        <p className={styles.price}>€ 240</p>
+      </section>
+      <section className={styles.offer}>
+        <h2>Single picture</h2>
+        <p>One picture for one year.</p>
+        <p className={styles.price}>€ 35</p>
+      </section>
+    </main>
+  );
+}
+`;
+test("style sheet", async ({ studio, page }) => {
+  writeFileSync(resolve(studio.file, "../offers.module.css"), offer);
+  await studio.writeOutside(offers);
+  await studio.layers().filter({ hasText: "section" }).first().click();
+  await page.keyboard.press("Shift+Digit1");
+  await expect(page.getByRole("note").first()).toContainText("2 elements");
+  await closeUp(page, "style-sheet", "Style sheet");
+});
+
+/** Asks next to the selection and waits for the draft. */
+const ask = async (studio: Studio) => {
+  const { page } = studio;
+  await studio.selectLayer(0);
+  await page.keyboard.press("Control+k");
+  const field = page.getByRole("textbox", { name: "Ask about the selection" });
+  await field.fill("Make this section more compact");
+  return field;
+};
+test("ask", async ({ studio, page }) => {
+  await ask(studio);
+  await shoot(page, "ask");
+});
+
+test("take over", async ({ studio, page, browser }) => {
+  const context = await browser.newContext();
+  const other = new Studio(await context.newPage(), studio.url, studio.file);
+  await other.page.goto(studio.url);
+  await expect(other.layers().first()).toBeVisible({ timeout: 20_000 });
+  await other.loaded();
+  await (await ask(other)).press("Enter");
+  await expect(
+    other.page
+      .getByRole("region", { name: "Ask the assistant" })
+      .getByRole("button", { name: "Save" }),
+  ).toBeVisible({ timeout: 40_000 });
+  await context.close();
+  await expect(
+    page.getByRole("button", { name: "Take over this draft" }),
+  ).toBeVisible();
+  await shoot(page, "take-over");
+});
