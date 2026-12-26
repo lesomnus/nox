@@ -41,6 +41,7 @@ body scrolling. Content, trigger policy and data stay with the host application.
 - [ActivityDots](docs/activity-dots.md) and [LiquidGauge](docs/liquid-gauge.md): deterministic activity and a concave liquid meter.
 - [Tabs](docs/tabs.md), [FindBar](docs/find-bar.md) and [ActivityHeatmap](docs/activity-heatmap.md): controlled document navigation, search surfaces and daily activity.
 - [SearchChoice](docs/search-choice.md) includes a searchable form field and `SearchChoiceDialog` for choosing from recent selections or server-backed results.
+- [Comment components](docs/comment.md) let apps compose messages, replies, reactions and a text editor with their own data.
 - [ListDetailPages](docs/list-detail-pages.md): retain outgoing content through exit without restoring discarded editors.
 - [Fine grain texture](docs/grain.md): a bundled CSS surface asset.
 

@@ -1,6 +1,15 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 
 export type UIMessage =
+  | "Show comment actions"
+  | "Comment actions"
+  | "Hide replies"
+  | "1 reply"
+  | "{count} replies"
+  | "React"
+  | "React with {reaction}"
+  | "Scroll reactions"
+  | "Formatting"
   | "Daily activity"
   | "Activity intensity"
   | "Less"

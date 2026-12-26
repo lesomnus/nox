@@ -231,6 +231,8 @@
   --ui-setting-description-font-size: 11px;
   --ui-section-background: var(--ui-shade-24);
   --ui-section-radius: 10px;
+  --ui-comment-gap: calc(2 * var(--ui-space));
+  --ui-comment-avatar-size: 2rem;
   --ui-section-inner-radius: var(--ui-control-inset);
   --ui-aurora-color-1: #23b04a;
   --ui-aurora-color-2: #2596e9;
