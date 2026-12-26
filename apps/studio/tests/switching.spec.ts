@@ -4,7 +4,8 @@ import type { Page } from "@playwright/test";
 import { board } from "./board";
 import { expect, test, type Studio } from "./studio";
 
-test.use({ source: board() });
+// A screen that throws, and a file that cannot be opened.
+test.use({ source: board(), logs: /Error: not today|400 .*__nox\/screens/ });
 
 const second = `import { Stack, Text } from "@lesomnus/nox";
 import "./second.css";
