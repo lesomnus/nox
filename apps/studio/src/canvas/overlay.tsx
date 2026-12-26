@@ -9,7 +9,7 @@ import {
 import type { Layer } from "../../../../tooling/catalog";
 import { useMarks, useMarksShown } from "../state/marks";
 import { colorOf, useOthers } from "../state/others";
-import { search } from "../palette/components";
+import { takesAny } from "../palette/components";
 import { fits, isInline } from "../state/nesting";
 import {
   current,
@@ -126,19 +126,41 @@ const edges: { name: string; edge: Edge }[] = [
   { name: "bottom right", edge: { x: 1, y: 1 } },
   { name: "bottom left", edge: { x: -1, y: 1 } },
 ];
+const NO_BOX: Rect = { x: 0, y: 0, width: 0, height: 0 };
 const HANDLE = 9;
+/** Below this on the screen, a box that is zoomed out has no handles, or they would be all there is. */
+const TINY = 8;
 /** An element is small if one of its sides is shorter, in its own pixels or on the screen. */
 const SMALL = 32;
 /**
- * How far handles reach into the selection. Those of a small one are outside of it at every zoom,
- * or a drag that starts near its edge would resize it.
+ * How thick handles are and how much of that is inside the selection. Those of a small one are
+ * outside of it at every zoom, or a drag that starts near its edge would resize it. They cover no
+ * more than a third of a neighbor of the same size, so that it can still be selected. Next to a
+ * padding with a handle of its own, only the edge is about the size.
  */
-function reachInside({ width, height }: Rect, zoom: number) {
+function handleRoom(
+  { width, height }: Rect,
+  zoom: number,
+  padded: { x: boolean; y: boolean },
+) {
   const least = Math.min(width, height);
   const small = Math.min(least, least * zoom) < SMALL;
-  const reach = (length: number) =>
-    !small ? HANDLE / 2 : length * zoom < 6 ? -3 : 0;
-  return { x: reach(width), y: reach(height) };
+  const room = (length: number, padded: boolean) => {
+    const shown = length * zoom;
+    if (small)
+      return {
+        size: Math.max(3, Math.min(HANDLE, shown / 3)),
+        inside: shown < 6 ? -3 : 0,
+      };
+    return padded
+      ? { size: 6, inside: 1 }
+      : { size: HANDLE, inside: HANDLE / 2 };
+  };
+  return {
+    x: room(width, padded.x),
+    y: room(height, padded.y),
+    hidden: zoom < 1 && least * zoom < TINY,
+  };
 }
 
 const Handles = memo(function Handles({
@@ -475,8 +497,7 @@ function InsertButtons({ layer }: { layer: Layer }) {
     ),
     24,
   );
-  if (!node || isInline(layer) || !layer.container) return null;
-  if (!search("").some(({ name }) => fits(layers, layer, name))) return null;
+  if (!node || !takesAny(layers, layer)) return null;
   const box = rectOf(node);
   if (node.empty) {
     const { left, top, width, height } = place(box);
@@ -808,7 +829,12 @@ export function Overlay({ alt }: { alt: boolean }) {
   const offset = drag?.kind === "value" && drag.part === "offset";
   const starts = frameStarts(frames);
   const plain = !alt && !drag && !editing;
-  const reach = box ? reachInside(box, zoom) : { x: 0, y: 0 };
+  const spaced =
+    selected && editable(selected, "padding") && node?.look.padding;
+  const room = handleRoom(box ?? NO_BOX, zoom, {
+    x: !!spaced && Math.max(spaced.left, spaced.right) > 0,
+    y: !!spaced && Math.max(spaced.top, spaced.bottom) > 0,
+  });
   return (
     <div className="overlay">
       {frames.map((_, index) => (
@@ -861,14 +887,16 @@ export function Overlay({ alt }: { alt: boolean }) {
                   )}
                   style={
                     {
-                      "--in-x": `${reach.x}px`,
-                      "--in-y": `${reach.y}px`,
+                      "--in-x": `${room.x.inside}px`,
+                      "--in-y": `${room.y.inside}px`,
+                      "--size-x": `${room.x.size}px`,
+                      "--size-y": `${room.y.size}px`,
                       // Below the distance to the side, which is next to the middle.
                       "--clear": `${offset ? Math.max(0, 22 - (box.height * zoom) / 2) : 0}px`,
                     } as CSSProperties
                   }
                 >
-                  {!locked && !offset && (
+                  {!locked && !offset && (!room.hidden || drag) && (
                     <Handles
                       id={selected.id}
                       width={editable(selected, "width")}

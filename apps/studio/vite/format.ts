@@ -59,6 +59,7 @@ type Prettier = {
     options: { editorconfig: boolean },
   ): Promise<Record<string, unknown> | null>;
   clearConfigCache(): Promise<void>;
+  format(source: string, options: Record<string, unknown>): Promise<string>;
 };
 async function prettierOf(root: string): Promise<Prettier | undefined> {
   try {
@@ -104,6 +105,26 @@ export async function readFormats(
     default: first,
     ...(special.length && { files: Object.fromEntries(special) }),
   };
+}
+
+/**
+ * A new file the way Prettier writes it, or as it is where the app does not use that. The file
+ * does not have to exist.
+ */
+export async function formatted(root: string, file: string, source: string) {
+  const prettier = await prettierOf(root);
+  if (!prettier) return source;
+  try {
+    await prettier.clearConfigCache();
+    const path = join(root, file);
+    const config = await prettier.resolveConfig(path, { editorconfig: true });
+    return config
+      ? await prettier.format(source, { ...config, filepath: path })
+      : source;
+  } catch {
+    // Settings or plugins that do not work.
+    return source;
+  }
 }
 
 /** The settings of Prettier in JSON, where it is not installed. Overrides need Prettier itself. */

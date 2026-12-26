@@ -490,7 +490,7 @@ export type Operations = {
     result: { task: Task };
   };
   "task.run": {
-    params: { summary: string; edits: Edit[] };
+    params: { summary: string; edits: Edit[]; extend?: string };
     result: {
       task: Task;
       files: DraftFile[];

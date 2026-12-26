@@ -141,6 +141,8 @@ export type TextEdit = {
   instance: number;
   /** The text in the file when the edit started. */
   value: string;
+  /** The step in the history that added the layer. The first text is a part of it. */
+  added?: string;
   /** What to start with, if that is not the text in the file. */
   draft?: string;
   /**
@@ -969,6 +971,8 @@ export type RunOptions = {
   at?: string;
   follow?: Follow;
   summary?: string;
+  /** The step in the history that this completes. */
+  extend?: string;
 };
 
 /** How long the canvas may take to show what an edit selects. It never does if the app throws. */
@@ -1060,13 +1064,17 @@ export function run(
   command: EditCommand | EditCommand[],
   options: RunOptions = {},
 ) {
-  const { at = state.model.revision, follow, summary } = options;
+  const { at = state.model.revision, follow, summary, extend } = options;
   const { layers } = modelAt(at) ?? state.model;
   if (denied()) return Promise.resolve(false);
   const scoped = Array.isArray(command)
     ? command.map((c) => withScope(c, layers))
     : withScope(command, layers);
-  return finish(session.apply(scoped, { at, summary }), { layers, at }, follow);
+  return finish(
+    session.apply(scoped, { at, summary, extend }),
+    { layers, at },
+    follow,
+  );
 }
 
 /** Write code that Studio made up from a choice in the interface. */
@@ -1285,15 +1293,18 @@ export const setProps = (
   id: string,
   values: Record<string, AnyValue>,
   at = state.model.revision,
+  extend?: string,
 ) =>
   setEach(
     idsOf(id).map((id) => [id, values]),
     at,
+    extend,
   );
 /** Write different values to several elements as a single undo step. */
 export function setEach(
   entries: readonly (readonly [id: string, values: Record<string, AnyValue>])[],
   at = state.model.revision,
+  extend?: string,
 ) {
   const { layers } = modelAt(at) ?? state.model;
   const commands = entries.flatMap(([id, values]) => {
@@ -1328,7 +1339,9 @@ export function setEach(
       : [];
   });
   clearPreview();
-  return commands.length ? run(commands, { at }) : Promise.resolve(true);
+  return commands.length
+    ? run(commands, { at, extend })
+    : Promise.resolve(true);
 }
 
 let returning: Promise<void> | undefined;
@@ -1648,12 +1661,17 @@ const textIn = (model: Model, id: string, name: string) => {
   return isRun(name) ? text.trim() : text;
 };
 /** Type into a text of a layer on the canvas. */
-export function startText(id: string, field: string, draft?: string) {
+export function startText(
+  id: string,
+  field: string,
+  draft?: string,
+  added?: string,
+) {
   const value = textIn(state.model, id, field);
   if (value === undefined) return;
   const { instance } = state;
   setState({
-    editing: { key: ++editors, id, field, instance, value, draft },
+    editing: { key: ++editors, id, field, instance, value, draft, added },
   });
 }
 /** The name that is being typed belongs to the same layer in another version of the file. */
@@ -1696,7 +1714,7 @@ export async function saveText(edit: TextEdit, text: string) {
   if (text === (edit.now ?? edit.value)) return;
   const raw = layerById(state, id)?.fields.find((f) => f.name === field)?.value;
   const next = isRun(field) ? keepEdges(String(raw ?? ""), text) : text;
-  if (await setProps(id, { [field]: next }, revision)) return;
+  if (await setProps(id, { [field]: next }, revision, edit.added)) return;
   const there = nameIn(id, revision, state.model.revision);
   const now = there ? textIn(state.model, there, field) : undefined;
   const lost =

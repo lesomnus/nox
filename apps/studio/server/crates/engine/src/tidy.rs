@@ -8,8 +8,8 @@ use crate::edit::{
     Change, after_on_line, apply, before_on_line, indent_of, newline, reindent, starts_line,
 };
 use crate::parse::{
-    Attribute, Branch, Child, Conditional, Context, Element, Held, Initializer, Literal, Member,
-    Parsed, Range,
+    Attribute, Branch, Child, Conditional, Context, Element, Handler, Held, Initializer, Literal,
+    Member, Parsed, Range,
 };
 use crate::print::is_space;
 use crate::style::Style;
@@ -27,12 +27,62 @@ fn has_break(text: &str) -> bool {
 /// What is between the tags.
 enum Content {
     Nothing,
-    /// Words, and braces between spaces, which count as words.
-    Words(Vec<String>),
     /// Elements and braces on lines of their own, some of them after an empty line.
     Items(Vec<(usize, bool)>),
-    /// Text next to code, which only moves as a whole.
+    /// Text, with what is next to it: pieces, and a gap after each but the last.
+    Flow(Vec<Piece>, Vec<Gap>),
+    /// What only moves as a whole.
     Mixed(Option<String>),
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Piece {
+    Nothing,
+    Word(Range),
+    /// An element or braces, with its index among the children.
+    Child(usize),
+}
+
+/// What is between two pieces.
+#[derive(Clone, Copy, PartialEq)]
+enum Gap {
+    /// A space that a line break can stand for.
+    Word,
+    None,
+    Line,
+    /// A space that a line break needs as code.
+    Space,
+}
+
+impl Gap {
+    fn flat(self) -> &'static str {
+        match self {
+            Self::Word | Self::Space => " ",
+            Self::None | Self::Line => "",
+        }
+    }
+}
+
+/// A piece with the spaces that are code.
+struct Filled {
+    before: bool,
+    piece: Piece,
+    after: bool,
+}
+
+/// Text that is more than a line break between two elements.
+fn is_meant(text: &str) -> bool {
+    !(is_blank(text) && has_break(text))
+}
+
+/// Whether there are several spaces between two words of a line.
+fn has_wide_space(text: &str) -> bool {
+    let mut lines = text.split('\n').map(|line| line.trim_matches(SPACES));
+    lines.any(|line| {
+        let is_space = |c| matches!(c, ' ' | '\t');
+        let line = line.as_bytes();
+        (line.windows(2)).any(|pair| pair.iter().all(|byte| is_space(char::from(*byte))))
+    })
 }
 
 /// What to print on one line, unless it has to break, and how it breaks.
@@ -245,7 +295,80 @@ impl<'t> Tidy<'t> {
                 broken: Box::new(move |indent| format!("{name}{}}}", (value.broken)(indent))),
             };
         }
+        if let Attribute::Named {
+            range,
+            value: Some((outer, Initializer::Expression(_, Literal::Handler(handler)))),
+            ..
+        } = attribute
+            && let Some(printed) = self.handler(*range, *outer, handler)
+        {
+            return printed;
+        }
         self.whole(attribute.range())
+    }
+
+    /// A handler that is one call, which can go below its parameters and have its arguments below.
+    fn handler(&self, attribute: Range, outer: Range, it: &Handler) -> Option<Printed<'_>> {
+        let source = self.source;
+        let text = |start, end| Range { start, end }.of(source);
+        let head = text(attribute.start, it.call.start).trim_end_matches(is_space);
+        let called = it.callee.of(source);
+        let parts: Vec<&str> = it.args.iter().map(|arg| arg.of(source)).collect();
+        let is_gap = |text: &str| text.chars().all(|c| c == ',' || is_space(c));
+        // Comments keep their place.
+        let mut end = it.callee.end;
+        let mut gaps = Vec::new();
+        for arg in &it.args {
+            gaps.push(text(end, arg.start));
+            end = arg.end;
+        }
+        gaps.push(text(end, it.call.end));
+        let last = gaps.len() - 1;
+        let is_plain = (gaps.iter().enumerate()).all(|(index, gap)| {
+            let gap = if index == 0 {
+                gap.trim_start_matches(is_space).strip_prefix('(')
+            } else {
+                Some(*gap)
+            };
+            let gap = gap.and_then(|gap| {
+                if index == last {
+                    gap.strip_suffix(')')
+                } else {
+                    Some(gap)
+                }
+            });
+            gap.is_some_and(is_gap)
+        });
+        if !head.ends_with("=>")
+            || !is_plain
+            || !is_gap(text(it.call.end, outer.end - 1))
+            || [head, called]
+                .iter()
+                .chain(&parts)
+                .any(|part| has_break(part))
+        {
+            return None;
+        }
+        let call = format!("{called}({})", parts.join(", "));
+        let flat = Some(format!("{head} {call}}}"));
+        let newline = newline(source);
+        let style = &self.style;
+        let broken = move |indent: &str| {
+            let inner = format!("{indent}{}", style.step(indent));
+            if parts.is_empty() || style.columns(&inner) + style.columns(&call) <= style.width {
+                return format!("{head}{newline}{inner}{call}{newline}{indent}}}");
+            }
+            let deeper = format!("{inner}{}", style.step(&inner));
+            let args = parts.join(&format!(",{newline}{deeper}"));
+            format!(
+                "{head}{newline}{inner}{called}({newline}{deeper}{args}{}{newline}{inner}){newline}{indent}}}",
+                style.last
+            )
+        };
+        Some(Printed {
+            flat,
+            broken: Box::new(broken),
+        })
     }
 
     /// The opening tag, or nothing if it has comments. `after` are the columns that follow.
@@ -322,14 +445,17 @@ impl<'t> Tidy<'t> {
         let newline = newline(source);
         let inner = format!("{indent}{}", self.style.step(indent));
         let mut text = String::from(name);
-        for Printed { flat, broken } in &parts {
+        // The bracket can be behind the last one.
+        let is_bracket = self.style.same_line && close == ">";
+        for (index, Printed { flat, broken }) in parts.iter().enumerate() {
+            let bracket = usize::from(is_bracket && index + 1 == parts.len());
             let fits = |flat: &&String| {
-                self.style.columns(&inner) + self.style.columns(flat) <= self.style.width
+                self.style.columns(&inner) + self.style.columns(flat) + bracket <= self.style.width
             };
             let line = (flat.as_ref().filter(fits)).map_or_else(|| broken(&inner), Clone::clone);
             text += &format!("{newline}{inner}{line}");
         }
-        if self.style.same_line && close == ">" {
+        if is_bracket {
             return Some(text + close);
         }
         Some(format!("{text}{newline}{indent}{close}"))
@@ -367,57 +493,246 @@ impl<'t> Tidy<'t> {
                 Content::Items(items)
             };
         }
-        if node.children.iter().any(|c| matches!(c, Child::Element(_))) {
+        // Prettier never breaks around one.
+        let mut shown = children().filter(is_shown);
+        if let (Some((Child::Expression(_, _, Literal::Template), _)), None) =
+            (shown.next(), shown.next())
+        {
+            let text = self.inner(node).of(source).trim_matches(SPACES);
+            return Content::Mixed((!has_break(text)).then(|| text.into()));
+        }
+        // Prettier would write these spaces in another way.
+        let is_wide = |(child, range): (&Child, &Range)| {
+            matches!(child, Child::Text(_)) && has_wide_space(range.of(source))
+        };
+        if children().any(is_wide) {
             return Content::Mixed(None);
         }
-        let mut flat = String::new();
-        let mut words: Vec<String> = Vec::new();
-        for (child, range) in children() {
-            let raw = range.of(source);
-            if !matches!(child, Child::Text(_)) {
-                if has_break(raw) {
-                    return Content::Mixed(None);
+        self.flow(node)
+    }
+
+    /// The pieces and gaps of text, in the steps of `printJsxChildren` of Prettier.
+    fn flow(&self, node: &Element) -> Content {
+        let source = self.source;
+        let text_of = |index: usize| {
+            let range = *node.places.get(index)?;
+            match &node.children[index] {
+                Child::Text(_) => Some((range.start, range.of(source))),
+                Child::Expression(_, _, Literal::Text(text))
+                    if text == " " && range.end - range.start == 5 =>
+                {
+                    Some((range.start, " "))
                 }
-                flat += raw;
-                words.push(raw.into());
+                _ => None,
+            }
+        };
+        let is_tag = |index: usize| {
+            matches!(node.children.get(index), Some(Child::Element(range))
+                if self.parsed.element_at(range.start)
+                    .is_some_and(|e| self.parsed.elements[e].closing.is_none()))
+        };
+        let is_short = |word: &str| word.encode_utf16().count() == 1;
+        let after_space = |word: &str, next: usize| {
+            if is_short(word) && !is_tag(next) {
+                Gap::None
+            } else {
+                Gap::Line
+            }
+        };
+        let after_word = |word: &str, child: usize| {
+            if (is_tag(child) || is_tag(child + 1)) && !is_short(word) {
+                Gap::Line
+            } else {
+                Gap::None
+            }
+        };
+        let mut pieces = vec![Piece::Nothing];
+        let mut gaps: Vec<Gap> = Vec::new();
+        for index in 0..node.children.len() {
+            let Some((start, text)) = text_of(index) else {
+                if let Some(last) = pieces.last_mut() {
+                    *last = Piece::Child(index);
+                }
+                let after = text_of(index + 1).filter(|(_, text)| is_meant(text));
+                gaps.push(after.map_or(Gap::Line, |(_, text)| {
+                    let word = text.split(SPACES).find(|word| !word.is_empty());
+                    after_word(word.unwrap_or_default(), index)
+                }));
+                pieces.push(Piece::Nothing);
+                continue;
+            };
+            if !is_meant(text) {
+                if text.matches('\n').count() > 1 {
+                    gaps.push(Gap::Line);
+                    pieces.push(Piece::Nothing);
+                }
                 continue;
             }
-            let bytes = raw.as_bytes();
-            let is_blank = |at: usize| matches!(bytes.get(at), Some(b' ' | b'\t'));
-            let mut at = 0;
-            while at < raw.len() {
-                let rest = &raw[at..];
-                let blanks = rest.len() - rest.trim_start_matches(SPACES).len();
-                if blanks > 0 {
-                    // Prettier would write these spaces in another way.
-                    let all = (at..at + blanks).all(is_blank);
-                    if all && blanks > 1 && at > 0 && at + blanks < raw.len() {
-                        return Content::Mixed(None);
-                    }
-                    flat.push(' ');
-                    at += blanks;
-                } else {
-                    let word = rest.split(SPACES).next().unwrap_or(rest);
-                    flat += word;
-                    words.push(word.into());
-                    at += word.len();
+            let mut words: Vec<Range> = Vec::new();
+            let mut at = start;
+            for word in text.split(SPACES) {
+                let end = at + word.len();
+                if !word.is_empty() {
+                    words.push(Range { start: at, end });
                 }
+                at = end + 1;
+            }
+            let lead = &text[..text.len() - text.trim_start_matches(SPACES).len()];
+            let around = |blank: &str, word: Option<&Range>| {
+                if has_break(blank) {
+                    after_space(word.map_or("", |word| word.of(source)), index + 1)
+                } else {
+                    Gap::Space
+                }
+            };
+            if !lead.is_empty() {
+                gaps.push(around(lead, words.first()));
+                pieces.push(Piece::Nothing);
+            }
+            let Some(last) = words.last().copied() else {
+                continue;
+            };
+            pieces.pop();
+            gaps.extend(std::iter::repeat_n(Gap::Word, words.len() - 1));
+            pieces.extend(words.iter().copied().map(Piece::Word));
+            let trail = &text[text.trim_end_matches(SPACES).len()..];
+            gaps.push(if trail.is_empty() {
+                after_word(last.of(source), index)
+            } else {
+                around(trail, Some(&last))
+            });
+            pieces.push(Piece::Nothing);
+        }
+        // Two gaps with nothing between them are one.
+        for index in (1..gaps.len()).rev() {
+            // Both can be gone.
+            if index >= gaps.len() || pieces[index] != Piece::Nothing {
+                continue;
+            }
+            let (one, two) = (gaps[index - 1], gaps[index]);
+            if two == Gap::Space || (one != two && one != Gap::Space) || one == Gap::Line {
+                gaps.remove(index - 1);
+                pieces.remove(index);
+            } else if one == Gap::Space {
+                gaps.remove(index);
+                pieces.remove(index);
             }
         }
-        let inner = self.inner(node);
-        let text = inner.of(source);
-        let lead = &text[..text.len() - text.trim_start_matches(SPACES).len()];
-        let trail = &text[text.trim_end_matches(SPACES).len()..];
-        if [lead, trail].iter().any(|s| !s.is_empty() && !has_break(s)) {
-            return Content::Mixed(None);
+        while pieces.last() == Some(&Piece::Nothing) {
+            if gaps.last() == Some(&Gap::Space) {
+                break;
+            }
+            pieces.pop();
+            gaps.pop();
         }
-        let flat = flat.strip_prefix(' ').unwrap_or(&flat);
-        let flat = flat.strip_suffix(' ').unwrap_or(flat);
-        if words.join(" ") == flat {
-            Content::Words(words)
-        } else {
-            Content::Mixed(Some(flat.into()))
+        let first = pieces.iter().zip(&gaps);
+        let loose = first.take_while(|(p, g)| **p == Piece::Nothing && **g != Gap::Space);
+        let loose = loose.count();
+        pieces.drain(..loose);
+        gaps.drain(..loose);
+        Content::Flow(pieces, gaps)
+    }
+
+    /// Text on as few lines as it takes, the first one after the indentation.
+    fn fill(
+        &self,
+        node: &Element,
+        (pieces, gaps): (&[Piece], &[Gap]),
+        indent: &str,
+        visits: Visits,
+    ) -> String {
+        let style = &self.style;
+        let space = style.space();
+        let new = |piece: Piece| Filled {
+            before: false,
+            piece,
+            after: false,
+        };
+        let mut filled: Vec<Filled> = Vec::new();
+        // With whether the space is code.
+        let mut between: Vec<(Gap, bool)> = Vec::new();
+        let mut is_before = false;
+        for (index, piece) in pieces.iter().enumerate() {
+            let is_last = index + 1 == pieces.len();
+            if let Some(last) = filled.last_mut().filter(|_| is_before) {
+                last.piece = *piece;
+            } else if !(is_last && index > 0 && *piece == Piece::Nothing) {
+                filled.push(new(*piece));
+            }
+            is_before = false;
+            let Some(gap) = gaps.get(index) else { continue };
+            if *gap == Gap::Space {
+                if index + 2 == pieces.len() && pieces[index + 1] == Piece::Nothing {
+                    if let Some(last) = filled.last_mut() {
+                        last.after = true;
+                    }
+                    continue;
+                }
+                if *piece == Piece::Nothing {
+                    if index == 0 {
+                        between.push((Gap::Line, true));
+                        continue;
+                    }
+                    if gaps[index - 1] == Gap::Line {
+                        if let Some(last) = filled.last_mut() {
+                            last.before = true;
+                        }
+                        is_before = true;
+                        continue;
+                    }
+                }
+            }
+            between.push((*gap, false));
         }
+        let print = |filled: &Filled, used: usize| {
+            let lead = if filled.before { &space } else { "" };
+            let text = match filled.piece {
+                Piece::Nothing => String::new(),
+                Piece::Word(range) => range.of(self.source).into(),
+                Piece::Child(child) => {
+                    let element = match &node.children[child] {
+                        Child::Element(range) => self.parsed.element_at(range.start),
+                        _ => None,
+                    };
+                    let used = used + style.columns(lead);
+                    (element.and_then(|e| self.element(e, indent, used, 0, visits)))
+                        .unwrap_or_else(|| self.moved(node.places[child], indent))
+                }
+            };
+            format!("{lead}{text}{}", if filled.after { &space } else { "" })
+        };
+        let newline = newline(self.source);
+        let start = style.columns(indent);
+        let (mut text, mut used) = (String::new(), start);
+        for (index, piece) in filled.iter().enumerate() {
+            let printed = print(piece, used);
+            let is_flat = |text: &str, used: usize| {
+                !has_break(text) && used + style.columns(text) <= style.width
+            };
+            let fits = is_flat(&printed, used);
+            used = match printed.rsplit_once('\n') {
+                Some((_, last)) => style.columns(last),
+                None => used + style.columns(&printed),
+            };
+            text += &printed;
+            let (Some((gap, is_code)), Some(next)) = (between.get(index), filled.get(index + 1))
+            else {
+                break;
+            };
+            let after = used + gap.flat().len();
+            if *gap != Gap::Line && fits && is_flat(&print(next, after), after) {
+                text += gap.flat();
+                used = after;
+            } else {
+                if *is_code || *gap == Gap::Space {
+                    text += &space;
+                }
+                text += newline;
+                text += indent;
+                used = start;
+            }
+        }
+        text
     }
 
     /// Everything between the tags.
@@ -468,14 +783,32 @@ impl<'t> Tidy<'t> {
         let newline = newline(source);
         let inner = format!("{indent}{}", self.style.step(indent));
         let open = self.opening(node, indent, used, 0, visits)?;
-        let braces = |c: &&Child| matches!(c, Child::Empty | Child::Expression(..));
+        let is_flow = matches!(content, Content::Flow(..));
+        let braces = |c: &&Child| match c {
+            // It counts as text.
+            Child::Expression(range, _, Literal::Text(text)) => {
+                !is_flow || text != " " || range.end - range.start != 5
+            }
+            Child::Empty | Child::Expression(..) => true,
+            _ => false,
+        };
         let is_forced = has_break(&open)
             || node.attributes.len() > 1
             || node.elements().next().is_some()
-            || node.children.iter().filter(braces).count() > 1;
+            || node.children.iter().filter(braces).count() > 1
+            || matches!(&content, Content::Flow(_, gaps) if gaps.contains(&Gap::Line));
         let flat = match &content {
             Content::Nothing => None,
-            Content::Words(words) => Some(words.join(" ")),
+            Content::Flow(pieces, gaps) => {
+                let gaps = gaps.iter().map(|gap| gap.flat()).chain([""]);
+                let text = |piece: &Piece| match piece {
+                    Piece::Nothing => "",
+                    Piece::Word(range) => range.of(source),
+                    Piece::Child(child) => node.places[*child].of(source),
+                };
+                let parts = pieces.iter().zip(gaps);
+                Some(parts.flat_map(|(piece, gap)| [text(piece), gap]).collect())
+            }
             Content::Mixed(flat) => flat.clone(),
             Content::Items(items) => Some(
                 (items.iter())
@@ -497,23 +830,9 @@ impl<'t> Tidy<'t> {
         let mut lines: Vec<String> = Vec::new();
         match content {
             Content::Nothing => {}
-            Content::Words(words) => {
-                // Only between two words does a line break stand for a space.
-                let mut is_code = false;
-                for word in words {
-                    let was = std::mem::replace(&mut is_code, word.starts_with('{'));
-                    match lines.last_mut() {
-                        Some(last)
-                            if self.style.columns(last) + 1 + self.style.columns(&word)
-                                <= self.style.width =>
-                        {
-                            last.push(' ');
-                            last.push_str(&word);
-                        }
-                        Some(_) if was || is_code => return None,
-                        _ => lines.push(format!("{inner}{word}")),
-                    }
-                }
+            Content::Flow(pieces, gaps) => {
+                let text = self.fill(node, (&pieces, &gaps), &inner, visits);
+                lines.push(format!("{inner}{text}"));
             }
             Content::Items(items) => {
                 for (child, apart) in items {
@@ -680,8 +999,23 @@ impl<'t> Tidy<'t> {
         ))
     }
 
-    /// The element that has another one as the whole value of a property.
+    /// The element that has another one in its text, which decides about its line.
+    fn flows(&self, index: usize) -> Option<usize> {
+        let node = &self.parsed.elements[index];
+        if node.context != Context::Element {
+            return None;
+        }
+        let mut before = self.parsed.elements[..index].iter();
+        let parent = before.rposition(|e| e.range.contains(node.range.start))?;
+        let content = self.content(&self.parsed.elements[parent]);
+        matches!(content, Content::Flow(..)).then_some(parent)
+    }
+
+    /// The element that has another one in its text or as the whole value of a property.
     fn owner(&self, index: usize) -> Option<usize> {
+        if let Some(parent) = self.flows(index) {
+            return Some(parent);
+        }
         let at = self.start(index);
         self.parsed.elements[..index].iter().rposition(|element| {
             let mut held = element.held.iter();
@@ -710,7 +1044,7 @@ impl<'t> Tidy<'t> {
     /// Whether Prettier would leave an element as it is, apart from what is inside of it.
     pub fn is_tidy(&self, at: usize) -> bool {
         let mut chain: Vec<usize> = self.parsed.element_at(at).into_iter().collect();
-        // The tag lays out the value of a property.
+        // The tag lays out the value of a property, and a text what is in it.
         while let Some(owner) = chain.last().and_then(|index| self.owner(*index)) {
             chain.push(owner);
         }
@@ -727,15 +1061,17 @@ impl<'t> Tidy<'t> {
         let line = self.line(at);
         // How a property breaks depends on the tag that has it.
         let mut inner = at;
-        (self.parsed.elements[..index].iter().rev())
-            .filter(|e| e.range.contains(at))
-            .filter(|e| {
+        let mut child = index;
+        (self.parsed.elements[..index].iter().enumerate().rev())
+            .filter(|(_, e)| e.range.contains(at))
+            .filter(|(index, e)| {
+                let is_flow = self.flows(std::mem::replace(&mut child, *index)) == Some(*index);
                 let is_held = e
                     .opening
                     .contains(std::mem::replace(&mut inner, e.range.start));
-                is_held || e.range.start >= line
+                is_held || is_flow || e.range.start >= line
             })
-            .map(|e| e.range.start)
+            .map(|(_, e)| e.range.start)
             .collect()
     }
 

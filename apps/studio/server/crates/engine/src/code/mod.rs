@@ -29,6 +29,7 @@ use crate::edit::{Change, Edited as Step};
 use crate::error::EditError;
 use crate::model::{Action, Command, NodeRemap};
 use crate::parse::Range;
+use crate::style::Style;
 use plan::File;
 use syntax::{Syntax, encloses, read};
 use verify::Version;
@@ -325,16 +326,23 @@ impl<'a> Batch<'a> {
             let file = File {
                 source: &self.source,
                 syntax: &self.syntax,
+                style: Style::unlimited(),
             };
             let steps = wiring::steps(&file, node, action)?;
-            return steps.iter().try_for_each(|step| self.code(step));
+            let style = self.engine.catalog.format.of(self.file);
+            return (steps.iter()).try_for_each(|step| self.write(step, Some(style)));
         }
-        let Some(change) = self.plan(action)? else {
+        self.write(action, None)
+    }
+
+    /// With a style, it is code that nobody wrote by hand, so it gets the layout of the file.
+    fn write(&mut self, action: &CodeAction, style: Option<Style>) -> Result<(), CodeError> {
+        let Some(change) = self.plan(action, style.unwrap_or(Style::unlimited()))? else {
             return Ok(());
         };
         let trimmed = difference(change.range.of(&self.source), &change.text);
         let bytes = trimmed.range.len() + trimmed.text.len();
-        let changes = vec![change];
+        let mut changes = vec![change];
         let step = Step::new(&self.source, changes.iter().map(copy).collect());
         let syntax = read(&step.source).ok_or(CodeError::InvalidResult)?;
         let (before, after) = self.versions(&step.source, &syntax);
@@ -342,7 +350,22 @@ impl<'a> Batch<'a> {
         verify::permissions(before, after, self.scope, |_| false)?;
 
         let document = self.engine.document(self.source.as_str(), self.file);
-        let next = self.engine.document(step.source.as_str(), self.file);
+        let (step, next, syntax) = if style.is_some() {
+            let touched = match action {
+                CodeAction::SetAttribute { id, .. } | CodeAction::RemoveAttribute { id, .. } => {
+                    vec![self.node(id)?]
+                }
+                _ => Vec::new(),
+            };
+            let (step, next) = document.arranged(step.touching(touched));
+            let syntax = read(&step.source).ok_or(CodeError::InvalidResult)?;
+            let (before, after) = self.versions(&step.source, &syntax);
+            verify::permissions(before, after, self.scope, |_| false)?;
+            (step, next, syntax)
+        } else {
+            let next = self.engine.document(step.source.clone(), self.file);
+            (step, next, syntax)
+        };
         let mut moved = document.remap(&step, &next);
         // Something else can now be where a replaced node was.
         for (node, start) in nodes(self.engine, &self.source) {
@@ -353,6 +376,9 @@ impl<'a> Batch<'a> {
         }
         self.tracker.follow(moved);
         self.bytes += bytes;
+        if style.is_some() {
+            changes = vec![difference(&self.source, &step.source)];
+        }
         self.steps.push(changes);
         self.source = step.source;
         self.syntax = syntax;
@@ -392,10 +418,11 @@ impl<'a> Batch<'a> {
             .ok_or(CodeError::Edit(EditError::UnknownNode))
     }
 
-    fn plan(&self, action: &CodeAction) -> Result<Option<Change>, CodeError> {
+    fn plan(&self, action: &CodeAction, style: Style) -> Result<Option<Change>, CodeError> {
         let file = File {
             source: &self.source,
             syntax: &self.syntax,
+            style,
         };
         match action {
             CodeAction::ReplaceDeclaration { symbol, code } => {

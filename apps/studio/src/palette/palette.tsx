@@ -25,7 +25,7 @@ import "./palette.css";
 /** Components to drag onto the canvas or the layer tree. */
 export function Palette() {
   const [query, setQuery] = useState("");
-  const target = useStudio(() => insertTarget());
+  const target = useStudio(() => insertTarget("Text"));
   const layers = useStudio((s) => s.model.layers);
   const locked = useStudio(lockedBy);
   const app = useApp();

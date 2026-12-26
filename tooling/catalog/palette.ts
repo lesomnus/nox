@@ -109,6 +109,30 @@ export const starters: Partial<Record<Name, string>> = {
   <Text weight="semibold">Drawer title</Text>
   <Text>Say what this drawer is about.</Text>
 </Stack>`,
+  Table: `<TableHeader>
+  <TableRow>
+    <TableHead>Name</TableHead>
+    <TableHead>Owner</TableHead>
+    <TableHead>Status</TableHead>
+  </TableRow>
+</TableHeader>
+<TableBody>
+  <TableRow>
+    <TableCell>Atlas</TableCell>
+    <TableCell>Lin Park</TableCell>
+    <TableCell>Active</TableCell>
+  </TableRow>
+  <TableRow>
+    <TableCell>Beacon</TableCell>
+    <TableCell>Noor Aziz</TableCell>
+    <TableCell>Active</TableCell>
+  </TableRow>
+  <TableRow>
+    <TableCell>Cinder</TableCell>
+    <TableCell>Sam Rivera</TableCell>
+    <TableCell>Archived</TableCell>
+  </TableRow>
+</TableBody>`,
 };
 
 export type PaletteItem = {

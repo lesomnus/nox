@@ -36,10 +36,25 @@ it("writes a file the way the project does", () => {
   );
 });
 
-it("needs little work by a formatter", async () => {
-  const { jsx } = templates[0];
-  const source = sourceOf(jsx, "Start");
-  expect(await format(source, { parser: "typescript" })).toBe(source);
+describe.each(templates)("the file of the $id template", ({ jsx }) => {
+  it.each([
+    ["the settings of Prettier", "", {}],
+    [
+      "tabs, single quotes and no semicolons",
+      "import { a } from 'b'\nif (a) {\n\tb()\n}\n",
+      { useTabs: true, singleQuote: true, semi: false },
+    ],
+    [
+      "four spaces",
+      'import { a } from "b";\nif (a) {\n    b();\n}\n',
+      { tabWidth: 4 },
+    ],
+  ])("is what Prettier writes with %s", async (_, like, options) => {
+    const source = sourceOf(jsx, "Start", like);
+    expect(await format(source, { parser: "typescript", ...options })).toBe(
+      source,
+    );
+  });
 });
 
 it("names the component after the file", () => {

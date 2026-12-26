@@ -223,7 +223,11 @@ export function removal(source: string, range: Range): Change {
     };
   // Blanks at the start and the end of a line mean nothing in JSX.
   const leading = isBlank(after) ? /[ \t]*$/.exec(before)![0].length : 0;
-  const trailing = isBlank(before) ? /^[ \t]*/.exec(after)![0].length : 0;
+  // Of the spaces around it, one stays.
+  const trailing =
+    isBlank(before) || (/[ \t]$/.test(before) && !isBlank(after))
+      ? /^[ \t]*/.exec(after)![0].length
+      : 0;
   return { start: start - leading, end: end + trailing, text: "" };
 }
 

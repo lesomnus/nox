@@ -20,9 +20,18 @@ describe("component search", () => {
     expect(labels(query)).toContain(label);
   });
   it("puts a name before a mention", () => {
-    expect(labels("input")[0]).toBe("Text field");
+    expect(labels("textbox")[0]).toBe("Text field");
     expect(labels("button")[0]).toBe("Button");
     expect(labels("text")[0]).toMatch(/^Text/);
+  });
+  it("puts the whole name first, a component before an element of HTML", () => {
+    expect(labels("table")[0]).toBe("Table");
+    expect(labels("TableRow")[0]).toBe("Table row");
+    expect(labels("table row")[0]).toBe("Table row");
+    expect(labels("button").slice(0, 2)).toEqual(["Button", "<button>"]);
+    expect(labels("input").slice(0, 2)).toEqual(["<input>", "Text field"]);
+    expect(labels("div")[0]).toBe("<div>");
+    expect(labels("<h2>")[0]).toBe("<h2>");
   });
   it("reaches every component by its name", () => {
     for (const name of componentNames) {

@@ -44,6 +44,8 @@ export type EditOptions = {
   at?: string;
   /** Shown in the history. */
   summary?: string;
+  /** The step in the history that this edit completes. One undo then takes both back. */
+  extend?: string;
 };
 export type GestureOptions = EditOptions & {
   /**
@@ -469,14 +471,14 @@ export class EditSession {
     this.conflict = this.error = null;
     return this.enqueue(async () => {
       const pending: Pending = { base: at, commands: [] };
-      const done = await this.runWhole(commands, pending, summary);
+      const done = await this.runWhole(commands, pending, { summary });
       if (!done) throw interrupted();
       return done;
     });
   }
 
   /** Starts a drag or a scrub. The server hears of it with the first `update`. */
-  gesture({ at, summary, drawn }: GestureOptions = {}): Gesture {
+  gesture({ at, summary, extend, drawn }: GestureOptions = {}): Gesture {
     const base = at ?? this.state.revision;
     const pending: Pending = { base, commands: [] };
     let commands = new Map<string, NodeCommand>();
@@ -550,6 +552,7 @@ export class EditSession {
     const gesture = {
       pending,
       summary,
+      extend,
       drawn,
       drafts,
       /** Whether these commands are the last ones. */
@@ -802,6 +805,7 @@ export class EditSession {
   private async perform(gesture: {
     pending: Pending;
     summary?: string;
+    extend?: string;
     drawn?: boolean;
     drafts?: Drafts;
     ends(): boolean;
@@ -856,7 +860,7 @@ export class EditSession {
         }
         if (next === "commit") break;
         if (!task && gesture.ends()) {
-          const done = await this.runWhole(next, pending, gesture.summary);
+          const done = await this.runWhole(next, pending, gesture);
           if (done) return done;
         }
         const open = task ? undefined : this.reviewed();
@@ -1048,11 +1052,14 @@ export class EditSession {
   private async runWhole(
     commands: readonly AnyCommand[],
     pending: Pending,
-    // Commands about code always come with a summary.
-    summary = this.describe(
-      commands as readonly NodeCommand[],
-      this.modelOf(pending.base)?.layers,
-    ),
+    {
+      // Commands about code always come with a summary.
+      summary = this.describe(
+        commands as readonly NodeCommand[],
+        this.modelOf(pending.base)?.layers,
+      ),
+      extend,
+    }: Pick<EditOptions, "summary" | "extend">,
   ): Promise<EditResult | undefined> {
     const { client, document } = this;
     const patience = Date.now() + HELD_MS;
@@ -1072,7 +1079,11 @@ export class EditSession {
         const done = await this.awaiting<{ files: DraftFile[]; seq: number }>(
           open
             ? client.call("task.amend", { task: open.task.id, summary, edits })
-            : client.call("task.run", { summary, edits }),
+            : client.call("task.run", {
+                summary,
+                edits,
+                ...(extend && { extend }),
+              }),
         );
         this.meant(done.files[0].revision);
         await this.take(done, base, pending, commands, before);

@@ -23,13 +23,23 @@ import type { Style } from "./style";
 /** What is between the tags. */
 type Content =
   | { kind: "nothing" }
-  /** Words, and braces between spaces, which count as words. */
-  | { kind: "words"; words: string[] }
   /** Elements and braces on lines of their own, some of them after an empty line. */
   | { kind: "items"; items: { node: ts.JsxChild; apart: boolean }[] }
-  /** Text next to code, which only moves as a whole. */
+  /** Text, with what is next to it: a piece, a gap, a piece and so on. */
+  | { kind: "flow"; parts: Part[] }
+  /** What only moves as a whole. */
   | { kind: "mixed"; flat?: string };
+/** A word, an element or braces. */
+type Piece = string | Exclude<ts.JsxChild, ts.JsxText>;
+/**
+ * What is between two pieces: a space that a line break can stand for, nothing, a line break, or a
+ * space that a line break needs as code.
+ */
+type Gap = "word" | "none" | "line" | "space";
+type Part = { piece?: Piece } | Gap;
 
+const isBare = (part: Part | undefined) =>
+  typeof part === "object" && part.piece === undefined;
 const isBlank = (text: string) => !/[^ \t\r\n]/.test(text);
 const hasBreak = (text: string) => text.includes("\n");
 const isNothing = (node: ts.Expression) =>
@@ -43,6 +53,27 @@ const isNumber = (node: ts.Expression) =>
     ts.isNumericLiteral(node.operand));
 const isString = (node: ts.Node | undefined): node is ts.StringLiteral =>
   !!node && ts.isStringLiteral(node);
+/** A name, or a property of one. */
+const isPath = (node: ts.Expression): boolean =>
+  ts.isIdentifier(node) ||
+  (ts.isPropertyAccessExpression(node) &&
+    !node.questionDotToken &&
+    isPath(node.expression));
+/** Something that Prettier would never break. */
+const isShort = (node: ts.Expression): boolean =>
+  isPath(node) ||
+  isNumber(node) ||
+  ts.isStringLiteral(node) ||
+  node.kind === ts.SyntaxKind.TrueKeyword ||
+  node.kind === ts.SyntaxKind.FalseKeyword ||
+  node.kind === ts.SyntaxKind.NullKeyword ||
+  (ts.isPrefixUnaryExpression(node) &&
+    node.operator === ts.SyntaxKind.ExclamationToken &&
+    isPath(node.operand)) ||
+  (ts.isArrowFunction(node) &&
+    !ts.isBlock(node.body) &&
+    !ts.isArrowFunction(node.body) &&
+    isShort(node.body));
 const exprOf = (node: ts.JsxChild) =>
   ts.isJsxExpression(node) ? node.expression : undefined;
 
@@ -70,35 +101,106 @@ function contentOf(node: Element): Content {
   }
   if (!mixed)
     return items.length ? { kind: "items", items } : { kind: "nothing" };
-  if (visible.some((c) => !ts.isJsxText(c) && !ts.isJsxExpression(c)))
-    return { kind: "mixed" };
-  let flat = "";
-  for (const child of node.children) {
-    const raw = child.getFullText();
-    const text = ts.isJsxText(child);
-    // Prettier would write these spaces in another way.
-    if (text && /[^ \t\r\n][ \t]{2,}[^ \t\r\n]/.test(raw))
-      return { kind: "mixed" };
-    if (!text && hasBreak(raw)) return { kind: "mixed" };
-    flat += text ? raw.replace(/[ \t\r\n]+/g, " ") : raw;
+  const [only] = visible;
+  // Prettier never breaks around one.
+  if (
+    visible.length === 1 &&
+    exprOf(only) &&
+    ts.isTemplateLiteral(exprOf(only)!)
+  ) {
+    const flat = node.children
+      .map((c) =>
+        c.getFullText().replace(/[ \t\r\n]+/g, ts.isJsxText(c) ? " " : "$&"),
+      )
+      .join("");
+    return { kind: "mixed", flat: hasBreak(flat) ? undefined : flat.trim() };
   }
-  const inner = node.children.map((c) => c.getFullText()).join("");
-  const [lead] = /^[ \t\r\n]*/.exec(inner)!;
-  const [trail] = /[ \t\r\n]*$/.exec(inner)!;
-  if ((lead && !hasBreak(lead)) || (trail && !hasBreak(trail)))
+  // Prettier would write these spaces in another way.
+  if (
+    node.children.some(
+      (c) =>
+        ts.isJsxText(c) &&
+        /[^ \t\r\n][ \t]{2,}[^ \t\r\n]/.test(c.getFullText()),
+    )
+  )
     return { kind: "mixed" };
-  flat = flat.replace(/^ | $/g, "");
-  const words = node.children.flatMap((c) =>
-    ts.isJsxText(c)
-      ? c
-          .getFullText()
-          .split(/[ \t\r\n]+/)
-          .filter(Boolean)
-      : [c.getFullText()],
-  );
-  return words.join(" ") === flat
-    ? { kind: "words", words }
-    : { kind: "mixed", flat };
+  return { kind: "flow", parts: flowOf(node.children) };
+}
+
+const isSpace = (node: ts.JsxChild) => {
+  const expr = exprOf(node);
+  return isString(expr) && expr.text === " " && node.getText().length === 5;
+};
+const textOf = (node: ts.JsxChild | undefined) =>
+  !node
+    ? undefined
+    : ts.isJsxText(node)
+      ? node.getFullText()
+      : isSpace(node)
+        ? " "
+        : undefined;
+/** Text that is more than a line break between two elements. */
+const isMeant = (text: string | undefined): text is string =>
+  text !== undefined && !(isBlank(text) && hasBreak(text));
+
+/** The pieces and gaps of text, in the steps of `printJsxChildren` of Prettier. */
+function flowOf(children: readonly ts.JsxChild[]): Part[] {
+  const parts: Part[] = [{}];
+  const gap = (gap: Gap) => parts.push(gap, {});
+  const isTag = (node: ts.JsxChild | undefined) =>
+    !!node && ts.isJsxSelfClosingElement(node);
+  const afterSpace = (word: string, next?: ts.JsxChild): Gap =>
+    word.length === 1 && !isTag(next) ? "none" : "line";
+  const afterWord = (word: string, node: ts.JsxChild, next?: ts.JsxChild) =>
+    (isTag(node) || isTag(next)) && word.length !== 1 ? "line" : "none";
+  children.forEach((child, i) => {
+    const next = children[i + 1];
+    const text = textOf(child);
+    if (text === undefined) {
+      parts[parts.length - 1] = { piece: child as Piece };
+      const after = textOf(next);
+      gap(
+        isMeant(after)
+          ? afterWord(
+              after.split(/[ \t\r\n]+/).find(Boolean) ?? "",
+              child,
+              next,
+            )
+          : "line",
+      );
+      return;
+    }
+    if (isBlank(text) && hasBreak(text)) {
+      if (text.split("\n").length > 2) gap("line");
+      return;
+    }
+    const words = text.split(/[ \t\r\n]+/).filter(Boolean);
+    const [lead] = /^[ \t\r\n]*/.exec(text)!;
+    if (lead) gap(hasBreak(lead) ? afterSpace(words[0], next) : "space");
+    if (!words.length) return;
+    words.forEach((word, i) => {
+      if (i) gap("word");
+      parts[parts.length - 1] = { piece: word };
+    });
+    const last = words.at(-1)!;
+    const [trail] = /[ \t\r\n]*$/.exec(text)!;
+    if (!trail) gap(afterWord(last, child, next));
+    else gap(hasBreak(trail) ? afterSpace(last, next) : "space");
+  });
+  // Two gaps with nothing between them are one.
+  for (let i = parts.length - 4; i > 0; i -= 2) {
+    const [one, two] = [parts[i], parts[i + 2]];
+    if (!isBare(parts[i + 1])) continue;
+    if (two === "space" || (one !== two && one !== "space")) parts.splice(i, 2);
+    else if (one === "space") parts.splice(i + 1, 2);
+    else if (one === "line") parts.splice(i, 2);
+  }
+  const isLoose = (part: Part | undefined) =>
+    typeof part === "string" ? part !== "space" : isBare(part);
+  while (parts.length && isLoose(parts.at(-1))) parts.pop();
+  while (parts.length > 1 && isLoose(parts[0]) && isLoose(parts[1]))
+    parts.splice(0, 2);
+  return parts;
 }
 
 export type Tidy = ReturnType<typeof tidier>;
@@ -110,6 +212,7 @@ export function tidier(
   const { columns, width } = style;
   const source = ast.text;
   const newline = newlineOf(source);
+  const space = `{${style.quoted(" ")}}`;
   const range = (node: ts.Node): Range => ({
     start: node.getStart(ast),
     end: node.end,
@@ -209,7 +312,62 @@ export function tidier(
     };
   }
 
+  /** A handler that is one call, which can go below its parameters and have its arguments below. */
+  function handler(attr: ts.JsxAttributeLike): Printed | undefined {
+    const init = ts.isJsxAttribute(attr) ? attr.initializer : undefined;
+    const expr = init && ts.isJsxExpression(init) ? init.expression : undefined;
+    if (!expr || !ts.isArrowFunction(expr)) return;
+    const { body, equalsGreaterThanToken: arrow } = expr;
+    if (!ts.isCallExpression(body) || body.questionDotToken) return;
+    const { expression: callee, arguments: args } = body;
+    const head = source.slice(attr.getStart(ast), arrow.end);
+    const called = source.slice(callee.getStart(ast), callee.end);
+    const parts = args.map((arg) => arg.getText(ast));
+    const between = [
+      source.slice(arrow.end, body.getStart(ast)),
+      source.slice(body.end, init!.end - 1),
+      source
+        .slice(callee.end, args[0]?.getStart(ast) ?? body.end)
+        .replace("(", ""),
+      ...args.map((arg, i) =>
+        source.slice(arg.end, args[i + 1]?.getStart(ast) ?? body.end - 1),
+      ),
+    ];
+    if (
+      [head, called, ...parts].some(hasBreak) ||
+      // Comments and types keep their place.
+      between.some((text, i) =>
+        i === 2 && !args.length ? text.trim() !== ")" : !/^[\s,]*$/.test(text),
+      ) ||
+      !isPath(callee) ||
+      !args.every(isShort)
+    )
+      return;
+    const call = `${called}(${parts.join(", ")})`;
+    return {
+      flat: `${head} ${call}}`,
+      broken(indent) {
+        const inner = indent + style.step(indent);
+        const deeper = inner + style.step(inner);
+        const text =
+          !args.length || columns(inner + call) <= width
+            ? call
+            : [
+                `${called}(`,
+                ...parts.map(
+                  (part, i) =>
+                    deeper + part + (i < parts.length - 1 ? "," : style.last),
+                ),
+                `${inner})`,
+              ].join(newline);
+        return `${head}${newline}${inner}${text}${newline}${indent}}`;
+      },
+    };
+  }
+
   function attribute(attr: ts.JsxAttributeLike, visits: Visits): Printed {
+    const handled = handler(attr);
+    if (handled) return handled;
     const held = heldBy(attr);
     if (held?.alone || held?.condition) {
       const { element: node } = held;
@@ -282,8 +440,11 @@ export function tidier(
     )
       return flat;
     const inner = indent + style.step(indent);
-    const lines = parts.map(({ flat, broken }) =>
-      flat !== undefined && columns(inner + flat) <= width
+    // The bracket can be behind the last one.
+    const bracket = style.sameLine && close === ">" ? parts.length - 1 : -1;
+    const lines = parts.map(({ flat, broken }, i) =>
+      flat !== undefined &&
+      columns(inner + flat) + Number(i === bracket) <= width
         ? flat
         : broken(inner),
     );
@@ -295,6 +456,83 @@ export function tidier(
   }
 
   type Visits = (node: Element) => boolean;
+  /** What the gaps are on a line. */
+  const gaps: Record<Gap, string> = {
+    word: " ",
+    none: "",
+    line: "",
+    space: " ",
+  };
+  /** Text on as few lines as it takes, the first one after the indentation. */
+  function fill(parts: readonly Part[], indent: string, visits: Visits) {
+    const pieces: { before?: boolean; piece?: Piece; after?: boolean }[] = [{}];
+    const between: { gap: Gap; code?: boolean }[] = [];
+    parts.forEach((part, i) => {
+      const last = pieces.at(-1)!;
+      if (typeof part !== "string") {
+        last.piece = part.piece;
+        return;
+      }
+      const isFirst = i === 1 && isBare(parts[0]);
+      if (part === "space") {
+        if (isFirst && parts.length > 2) {
+          between.push({ gap: "line", code: true });
+          pieces.push({});
+          return;
+        }
+        if (i === parts.length - 1) {
+          last.after = true;
+          return;
+        }
+        if (isBare(parts[i - 1]) && parts[i - 2] === "line") {
+          last.before = true;
+          return;
+        }
+      }
+      between.push({ gap: part });
+      pieces.push({});
+    });
+    const print = (
+      { before, piece, after }: (typeof pieces)[0],
+      used: number,
+    ) => {
+      const lead = before ? space : "";
+      const text =
+        piece === undefined || typeof piece === "string"
+          ? (piece ?? "")
+          : ((isElement(piece)
+              ? element(piece, indent, used + columns(lead), 0, visits)
+              : undefined) ?? moved(range(piece), indent));
+      return lead + text + (after ? space : "");
+    };
+    let text = "";
+    let used = columns(indent);
+    pieces.forEach((piece, i) => {
+      const printed = print(piece, used);
+      const fits = !hasBreak(printed) && used + columns(printed) <= width;
+      text += printed;
+      used = hasBreak(printed)
+        ? columns(printed.slice(printed.lastIndexOf("\n") + 1))
+        : used + columns(printed);
+      if (i === between.length) return;
+      const { gap, code } = between[i];
+      const start = used + columns(gaps[gap]);
+      const next = print(pieces[i + 1], start);
+      const joins =
+        gap !== "line" &&
+        fits &&
+        !hasBreak(next) &&
+        start + columns(next) <= width;
+      if (joins) {
+        text += gaps[gap];
+        used = start;
+      } else {
+        text += (code || gap === "space" ? space : "") + newline + indent;
+        used = columns(indent);
+      }
+    });
+    return text;
+  }
   /**
    * An element that starts at the column `used`, on a line with this
    * indentation, or nothing if it has something this cannot lay out.
@@ -321,14 +559,26 @@ export function tidier(
     const attrs = ts.isJsxElement(node)
       ? node.openingElement.attributes.properties.length
       : 0;
+    const braces = node.children.filter(
+      (c) => ts.isJsxExpression(c) && !(content.kind === "flow" && isSpace(c)),
+    );
     const forced =
       hasBreak(open) ||
       attrs > 1 ||
       node.children.some(isElement) ||
-      node.children.filter(ts.isJsxExpression).length > 1;
+      braces.length > 1 ||
+      (content.kind === "flow" && content.parts.includes("line"));
     const flat =
-      content.kind === "words"
-        ? content.words.join(" ")
+      content.kind === "flow"
+        ? content.parts
+            .map((part) =>
+              typeof part === "string"
+                ? gaps[part]
+                : typeof part.piece === "object"
+                  ? part.piece.getText(ast)
+                  : (part.piece ?? ""),
+            )
+            .join("")
         : content.kind === "mixed"
           ? content.flat
           : content.items.map((i) => i.node.getText(ast)).join("");
@@ -340,18 +590,8 @@ export function tidier(
     )
       return open + flat + close;
     const lines: string[] = [];
-    // Only between two words does a line break stand for a space.
-    let isCode = false;
-    if (content.kind === "words")
-      for (const word of content.words) {
-        const last = lines.at(-1);
-        const was = isCode;
-        isCode = word.startsWith("{");
-        if (last !== undefined && columns(`${last} ${word}`) <= width)
-          lines[lines.length - 1] = `${last} ${word}`;
-        else if (last !== undefined && (was || isCode)) return;
-        else lines.push(inner + word);
-      }
+    if (content.kind === "flow")
+      lines.push(inner + fill(content.parts, inner, visits));
     else if (content.kind === "items")
       for (const { node: child, apart } of content.items) {
         const text = isElement(child)
@@ -513,8 +753,12 @@ export function tidier(
     const held = attr && ts.isJsxAttribute(attr) ? heldBy(attr) : undefined;
     return held?.condition && held.element === node ? held.value : undefined;
   }
-  /** The element that has another one as the whole value of a property. */
+  /** Whether an element is in a text, which decides about its line. */
+  const flows = ({ parent }: ts.Node) =>
+    isElement(parent) && contentOf(parent).kind === "flow";
+  /** The element that has another one in its text or as the whole value of a property. */
   function ownerOf(node: Element): Element | undefined {
+    if (flows(node)) return node.parent as Element;
     const attr = node.parent.parent;
     if (!attr || !ts.isJsxAttribute(attr) || !heldBy(attr)?.alone) return;
     const tag = attr.parent.parent;
@@ -533,7 +777,7 @@ export function tidier(
   function isTidy(at: number) {
     let node = elements.get(at);
     const chain = [node];
-    // The tag lays out the value of a property.
+    // The tag lays out the value of a property, and a text what is in it.
     for (let owner = node && ownerOf(node); owner; owner = ownerOf(owner))
       chain.push((node = owner));
     const laid = node && lay(node, (n) => chain.includes(n));
@@ -546,10 +790,17 @@ export function tidier(
     const line = at - beforeOnLine(source, at).length;
     // How a property breaks depends on the tag that has it.
     let held = false;
-    for (let p = elements.get(at)?.parent; p; p = p.parent) {
-      if (isElement(p) && (held || p.getStart(ast) >= line))
-        found.push(p.getStart(ast));
-      if (isElement(p)) held = false;
+    let child: ts.Node | undefined = elements.get(at);
+    for (let p = child?.parent; p; child = p, p = p.parent) {
+      if (isElement(p)) {
+        if (
+          held ||
+          p.getStart(ast) >= line ||
+          (isElement(child!) && flows(child))
+        )
+          found.push(p.getStart(ast));
+        held = false;
+      }
       if (ts.isJsxAttribute(p)) held = true;
     }
     return found;

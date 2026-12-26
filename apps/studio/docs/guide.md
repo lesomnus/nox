@@ -98,7 +98,8 @@ With several elements selected, you change all of them. **Mixed** marks what dif
 
 ![The search for a component. What does not fit at this place is grey](images/insert.png)
 
-- **Insert** — Press `/`, type a name and press Enter. You can also drag from **Components**.
+- **Insert** — Press `/`, type a name and press Enter. It goes into the selected container, or next to the element you selected. What cannot go there is grey and says why. You can also drag from **Components**.
+- **Tables** — A new Table has a header and rows to start with. Select it or a cell, and use **Table** on the right or in the menu of a right click to add and remove rows and columns.
 - **Text** — `T` inserts a text, and you can type at once.
 - **Containers** — `F` and then a drag on the canvas makes a Stack, and `R` a Box. A Stack puts its children in a row or a column. A Box is one area with a background or padding.
 - **Reorder** — Drag an element, or press the arrow keys. A line shows where it will be.

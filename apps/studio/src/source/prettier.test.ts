@@ -39,6 +39,9 @@ const attributes: Record<string, readonly string[]> = {
     "below={{ width: 480, direction: 'column' }}",
     "below={[{ width: 480, gap: 4 }, { width: 320, gap: 2 }]}",
     "onClick={() => { go(1); }}",
+    'onClick={() => window.location.assign("/orders/of/this/month")}',
+    "onFocus={() => setTheNameOfTheStateThatIsLong((value) => !value)}",
+    "onBlur={(event) => handlers.leave(event.target, open, 12)}",
     "style={{ color: 'red' }}",
   ],
   Text: ['variant="muted"', 'color="primary"', "lines={2}", 'title="It\'s"'],
@@ -60,6 +63,28 @@ const attributes: Record<string, readonly string[]> = {
   ],
   Image: ["alt=\"A 'quoted' name\"", "src={url}", "width={96}"],
 };
+/** Text with elements and code in it. */
+function prose(r: Random) {
+  const text = () =>
+    Array.from({ length: 1 + r.below(r.pick([2, 14])) }, () =>
+      r.pick([...words, "a", ".", ","]),
+    ).join(" ");
+  return Array.from(
+    { length: 2 + r.below(7) },
+    () =>
+      r.pick([
+        text,
+        text,
+        text,
+        () => `<b>${text()}</b>`,
+        () => `<a href="/there" title="${text()}">${text()}</a>`,
+        () => "<br />",
+        () => "{name}",
+        () => '{" "}',
+        () => `<i>${text()} <b>${text()}</b></i>`,
+      ])() + r.pick(["", " ", " ", "\n"]),
+  ).join("");
+}
 function element(r: Random, depth: number): string {
   const name = depth
     ? r.pick([
@@ -87,7 +112,7 @@ function element(r: Random, depth: number): string {
     r.pick(words),
   ).join(" ");
   if (name === "Text")
-    return `<${open}>${r.pick([text, text, "{name}", `${text} {name}`])}</${name}>`;
+    return `<${open}>${r.pick([text, text, "{name}", `${text} {name}`, prose(r), prose(r)])}</${name}>`;
   const children = Array.from({ length: depth > 3 ? 0 : r.below(4) }, () => {
     const child = element(r, depth + 1);
     return r.pick([
@@ -205,17 +230,6 @@ async function check(seed: number, given?: Format) {
   const format = given ?? { printWidth: width };
   const source = await pretty(imports + r.pick(around)(element(r, 0)), format);
   const step = command(r, source);
-  // Elements next to text keep their lines, where Prettier would fill them.
-  const { layers } = inspect(source).model;
-  const nameOf = (id: string) => layers.find((l) => l.id === id)?.name;
-  if (
-    (["insert", "paste", "unwrap"].includes(step.type) &&
-      "id" in step &&
-      !("slot" in step) &&
-      nameOf(step.id) === "Text") ||
-    (step.type === "reparent" && !step.slot && nameOf(step.parent) === "Text")
-  )
-    return false;
   let output: string;
   const dump = (expect: unknown) =>
     dumped.push({
@@ -276,7 +290,7 @@ describe("layout", () => {
       } catch (e) {
         failed.push((e as Error).message);
       }
-    expect(failed.length, failed.slice(0, 3).join("\n\n")).toBe(0);
+    expect(failed.length, failed.slice(0, 6).join("\n\n")).toBe(0);
     expect(edits).toBeGreaterThan(100);
   }, 600_000);
 

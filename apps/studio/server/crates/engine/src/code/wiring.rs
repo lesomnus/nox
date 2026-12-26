@@ -9,6 +9,7 @@ use super::plan::File;
 use super::syntax::{Element, encloses};
 use crate::error::EditError;
 use crate::parse::Range;
+use crate::print::quote_for;
 
 pub fn steps(file: &File, node: usize, action: &CodeAction) -> Result<Vec<CodeAction>, CodeError> {
     let element = file.element(node)?;
@@ -138,8 +139,47 @@ fn visit(href: &str) -> Result<String, CodeError> {
         ));
     }
     // JSON is a string of JavaScript too.
-    let text = serde_json::to_string(href).map_err(|_| CodeError::InvalidResult)?;
+    let json = || serde_json::to_string(href).map_err(|_| CodeError::InvalidResult);
+    let text = match quote_for(href, '"') {
+        // Prettier does not escape quotes that need no escape.
+        '\'' => format!("'{}'", href.replace('\\', "\\\\").replace('\'', "\\'")),
+        _ => json()?,
+    };
     Ok(format!("{}{text}{}", VISIT.0, VISIT.1))
+}
+
+/// Code with one call as it is written on one line. The layout of a long one has breaks and a comma.
+fn unbroken(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().map(str::trim).collect();
+    let mut joined = String::new();
+    for line in lines {
+        if joined.ends_with("=>") {
+            joined.push(' ');
+        }
+        if line.starts_with(')') && joined.ends_with(',') {
+            joined.pop();
+        }
+        joined.push_str(line);
+    }
+    joined
+}
+
+/// Whether a text is one string between quotes.
+fn is_string(text: &str) -> bool {
+    let Some(quote) = text.chars().next().filter(|c| matches!(c, '"' | '\'')) else {
+        return false;
+    };
+    let mut rest = text[1..].chars();
+    while let Some(char) = rest.next() {
+        match char {
+            '\\' => {
+                rest.next();
+            }
+            _ if char == quote => return rest.next().is_none(),
+            _ => {}
+        }
+    }
+    false
 }
 
 /// The component whose own markup an element is in.
@@ -227,10 +267,11 @@ fn turns(file: &File, owner: &str, element: &Element, name: &str) -> bool {
     let Some(text) = code(file, element, name) else {
         return false;
     };
+    let text = unbroken(text);
     let visits = text
         .strip_prefix(VISIT.0)
         .and_then(|t| t.strip_suffix(VISIT.1))
-        .is_some_and(|t| serde_json::from_str::<String>(t).is_ok());
+        .is_some_and(is_string);
     if visits {
         return true;
     }

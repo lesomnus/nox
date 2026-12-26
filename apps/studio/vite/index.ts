@@ -16,7 +16,7 @@ import { PreviewStates } from "./preview-states";
 import { PAGE, Prebuilt } from "./prebuilt";
 import { isOwnPage, PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
 import { loadedBy, loaderCode, stylesOf } from "./screen-module";
-import { Screens } from "./screens";
+import { handleFormat, Screens } from "./screens";
 
 export type StudioOptions = {
   /** Only TSX files below this directory can be edited. */
@@ -285,6 +285,10 @@ export function noxStudio({
           .writeHead(200, { "content-type": "application/json" })
           .end(JSON.stringify({ status: server.status, error }));
       });
+      vite.middlewares.use(
+        "/__nox/format",
+        (req, res) => void handleFormat(req, res, resolve(workspace)),
+      );
       vite.middlewares.use(
         "/__nox/screens",
         (req, res) =>

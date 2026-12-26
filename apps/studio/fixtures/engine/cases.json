@@ -4661,7 +4661,7 @@
     "source": "import { Button } from \"@lesomnus/nox\";\nexport default () => <Button>Add</Button>;\n",
     "command": { "type": "insert", "id": "n0", "name": "Icon", "index": 0 },
     "expect": {
-      "output": "import { Button, Icon } from \"@lesomnus/nox\";\nexport default () => <Button>Add<Icon name=\"add\" /></Button>;\n"
+      "output": "import { Button, Icon } from \"@lesomnus/nox\";\nexport default () => (\n  <Button>\n    Add\n    <Icon name=\"add\" />\n  </Button>\n);\n"
     }
   },
   {
@@ -8396,7 +8396,7 @@
       "value": " and good bye"
     },
     "expect": {
-      "output": "import { Stack, Text, Box, Grid, Button, Image, DialogTitle } from \"@lesomnus/nox\";\nexport default () => (\n  <Text>\n    Hi {name}\n    {\" \"}and good bye\n  </Text>\n);\n"
+      "output": "import { Stack, Text, Box, Grid, Button, Image, DialogTitle } from \"@lesomnus/nox\";\nexport default () => <Text>Hi {name} and good bye</Text>;\n"
     }
   },
   {
@@ -8631,7 +8631,7 @@
     "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>a</Text><Box><Text>b</Text> <Text>c</Text></Box><Text>d</Text></Stack>;\n",
     "command": { "type": "wrap", "id": "n1", "name": "Box", "to": "n2" },
     "expect": {
-      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Box padding=\"md\">\n      <Text>a</Text>\n      <Box><Text>b</Text> <Text>c</Text></Box>\n    </Box>\n    <Text>d</Text>\n  </Stack>\n);\n"
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Box padding=\"md\">\n      <Text>a</Text>\n      <Box>\n        <Text>b</Text> <Text>c</Text>\n      </Box>\n    </Box>\n    <Text>d</Text>\n  </Stack>\n);\n"
     }
   },
   {
@@ -9002,7 +9002,7 @@
       "index": 1
     },
     "expect": {
-      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text>a</Text>\n    <Text>x</Text>\n    <Text>y</Text>\n    <Box><Text>b</Text> <Text>c</Text></Box>\n    <Text>d</Text>\n  </Stack>\n);\n"
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text>a</Text>\n    <Text>x</Text>\n    <Text>y</Text>\n    <Box>\n      <Text>b</Text> <Text>c</Text>\n    </Box>\n    <Text>d</Text>\n  </Stack>\n);\n"
     }
   },
   {
@@ -9290,7 +9290,7 @@
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
     "command": { "type": "paste", "id": "n1", "source": "<Text>a</Text>" },
     "expect": {
-      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One<Text>a</Text></Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n"
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>\n        One<Text>a</Text>\n      </Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n"
     }
   },
   {
@@ -10361,7 +10361,7 @@
     "source": "import { Stack, Text, Box, Grid, Button, Image, Tabs } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Text>B</Text> <Stack />\n  </Stack>\n);\n",
     "command": { "type": "insert", "id": "n2", "name": "Divider" },
     "expect": {
-      "output": "import {\n  Stack,\n  Text,\n  Box,\n  Grid,\n  Button,\n  Image,\n  Tabs,\n  Divider,\n} from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Text>B</Text> <Stack><Divider /></Stack>\n  </Stack>\n);\n"
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n  Grid,\n  Button,\n  Image,\n  Tabs,\n  Divider,\n} from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Text>B</Text>{\" \"}\n    <Stack>\n      <Divider />\n    </Stack>\n  </Stack>\n);\n"
     }
   },
   {
@@ -12379,7 +12379,7 @@
     },
     "command": { "type": "insert", "id": "n0", "name": "/src/ui/tag#default" },
     "expect": {
-      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nimport Tag from \"../ui/tag.js\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag>Tag</Tag>\n  </Stack>\n);\n"
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nimport Tag from \"../ui/tag\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag>Tag</Tag>\n  </Stack>\n);\n"
     }
   },
   {
@@ -12515,7 +12515,7 @@
     },
     "command": { "type": "insert", "id": "x1", "name": "/src/ui/tag#default" },
     "expect": {
-      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nimport Tag from \"../ui/tag.js\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text<Tag>Tag</Tag></Card>\n  </Stack>\n);\n"
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nimport Tag from \"../ui/tag\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>\n      Text<Tag>Tag</Tag>\n    </Card>\n  </Stack>\n);\n"
     }
   },
   {
@@ -12717,7 +12717,7 @@
     },
     "command": { "type": "insert", "id": "n0", "name": "/src/ui/tag#default" },
     "expect": {
-      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from '@/ui';\nimport Tag from '@/ui/tag.js';\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag>Tag</Tag>\n  </Stack>\n);\n"
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from '@/ui';\nimport Tag from '@/ui/tag';\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag>Tag</Tag>\n  </Stack>\n);\n"
     }
   },
   {
@@ -12785,7 +12785,7 @@
     },
     "command": { "type": "insert", "id": "n0", "name": "/src/ui/tag#default" },
     "expect": {
-      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"./index\";\nimport Tag from \"./tag.js\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag>Tag</Tag>\n  </Stack>\n);\n"
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"./index\";\nimport Tag from \"./tag\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag>Tag</Tag>\n  </Stack>\n);\n"
     }
   },
   {
@@ -12853,7 +12853,7 @@
     },
     "command": { "type": "insert", "id": "n0", "name": "/src/ui/tag#default" },
     "expect": {
-      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nimport Tag2 from \"../ui/tag.js\";\nconst Tag = 1;\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag2>Tag</Tag2>\n  </Stack>\n);\n"
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nimport Tag2 from \"../ui/tag\";\nconst Tag = 1;\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag2>Tag</Tag2>\n  </Stack>\n);\n"
     }
   },
   {
@@ -13440,7 +13440,7 @@
     "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <Text>One</Text>;\n}\n",
     "command": { "type": "insert", "id": "root", "name": "Text" },
     "expect": {
-      "output": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <Text>One<Text>Text</Text></Text>;\n}\n"
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Text>\n      One<Text>Text</Text>\n    </Text>\n  );\n}\n"
     }
   },
   {
@@ -21492,7 +21492,7 @@
     "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
     "command": { "type": "reparent", "id": "h17", "parent": "h9" },
     "expect": {
-      "output": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink<h2 className=\"t\">Title</h2></td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n"
+      "output": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>\n            Ink<h2 className=\"t\">Title</h2>\n          </td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n"
     }
   },
   {
@@ -21518,7 +21518,7 @@
     "source": "export default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink</td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n",
     "command": { "type": "insert", "id": "h9", "name": "Text" },
     "expect": {
-      "output": "import { Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>Ink<Text>Text</Text></td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n"
+      "output": "import { Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <main>\n    <table>\n      <caption>Prices</caption>\n      <thead>\n        <tr>\n          <th>Name</th>\n          <th className=\"n\">Price</th>\n        </tr>\n      </thead>\n      <tbody>\n        <tr>\n          <td>\n            Ink<Text>Text</Text>\n          </td>\n          <td>4</td>\n        </tr>\n        <tr>\n          <td>Paper</td>\n        </tr>\n      </tbody>\n    </table>\n    <ul>\n      <li>One</li>\n      <li>Two</li>\n    </ul>\n    <section id=\"a\" onClick={go} {...rest}>\n      <h2 className=\"t\">Title</h2>\n      <p>\n        First<br />\n        second <span style={{ color: \"red\" }}>word</span>\n      </p>\n      <button type=\"button\">\n        <span>Go</span>\n      </button>\n    </section>\n  </main>\n);\n"
     }
   },
   {
@@ -22210,6 +22210,642 @@
     "command": { "type": "move", "id": "h1", "to": "h6" },
     "expect": {
       "output": "import { Mark } from \"./mark\";\nexport default () => (\n  <main>\n    <p>\n      One <svg><path d=\"M1\" /></svg> two\n    </p>\n    <svg width=\"24\" height={24} viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\">\n      <g id=\"g\">\n        <path d=\"M0 0\" />\n        {marks.map((m) => (\n          <circle key={m} r={m} />\n        ))}\n      </g>\n      <text>Label</text>\n      <Mark />\n    </svg>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "table: a new one has rows",
+    "source": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <Stack gap=\"sm\" />;\n}\n",
+    "command": { "type": "insert", "id": "n0", "name": "Table" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Table,\n  TableHeader,\n  TableRow,\n  TableHead,\n  TableBody,\n  TableCell,\n} from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap=\"sm\">\n      <Table aria-label=\"Records\">\n        <TableHeader>\n          <TableRow>\n            <TableHead>Name</TableHead>\n            <TableHead>Owner</TableHead>\n            <TableHead>Status</TableHead>\n          </TableRow>\n        </TableHeader>\n        <TableBody>\n          <TableRow>\n            <TableCell>Atlas</TableCell>\n            <TableCell>Lin Park</TableCell>\n            <TableCell>Active</TableCell>\n          </TableRow>\n          <TableRow>\n            <TableCell>Beacon</TableCell>\n            <TableCell>Noor Aziz</TableCell>\n            <TableCell>Active</TableCell>\n          </TableRow>\n          <TableRow>\n            <TableCell>Cinder</TableCell>\n            <TableCell>Sam Rivera</TableCell>\n            <TableCell>Archived</TableCell>\n          </TableRow>\n        </TableBody>\n      </Table>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: insert a table",
+    "source": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <Stack gap=\"sm\" />;\n}\n",
+    "command": { "type": "insert", "id": "n0", "name": "table" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap=\"sm\">\n      <table>\n        <thead>\n          <tr>\n            <th>Name</th>\n            <th>Owner</th>\n            <th>Status</th>\n          </tr>\n        </thead>\n        <tbody>\n          <tr>\n            <td>Atlas</td>\n            <td>Lin Park</td>\n            <td>Active</td>\n          </tr>\n          <tr>\n            <td>Beacon</td>\n            <td>Noor Aziz</td>\n            <td>Active</td>\n          </tr>\n          <tr>\n            <td>Cinder</td>\n            <td>Sam Rivera</td>\n            <td>Archived</td>\n          </tr>\n        </tbody>\n      </table>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: insert div",
+    "source": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <Stack gap=\"sm\" />;\n}\n",
+    "command": { "type": "insert", "id": "n0", "name": "div" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap=\"sm\">\n      <div />\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: insert h2",
+    "source": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <Stack gap=\"sm\" />;\n}\n",
+    "command": { "type": "insert", "id": "n0", "name": "h2" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap=\"sm\">\n      <h2>Heading</h2>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: insert ul",
+    "source": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <Stack gap=\"sm\" />;\n}\n",
+    "command": { "type": "insert", "id": "n0", "name": "ul" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap=\"sm\">\n      <ul>\n        <li>One</li>\n        <li>Two</li>\n        <li>Three</li>\n      </ul>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: insert img",
+    "source": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <Stack gap=\"sm\" />;\n}\n",
+    "command": { "type": "insert", "id": "n0", "name": "img" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap=\"sm\">\n      <img alt=\"\" width={96} height={96} />\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: insert input",
+    "source": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <Stack gap=\"sm\" />;\n}\n",
+    "command": { "type": "insert", "id": "n0", "name": "input" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap=\"sm\">\n      <input aria-label=\"Label\" />\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: insert a",
+    "source": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <Stack gap=\"sm\" />;\n}\n",
+    "command": { "type": "insert", "id": "n0", "name": "a" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap=\"sm\">\n      <a href=\"#\">Link</a>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: insert hr",
+    "source": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <Stack gap=\"sm\" />;\n}\n",
+    "command": { "type": "insert", "id": "n0", "name": "hr" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap=\"sm\">\n      <hr />\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: insert without an import",
+    "source": "export default () => <main />;\n",
+    "command": { "type": "insert", "id": "root", "name": "p" },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <p>Text</p>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "html: an item belongs in a list",
+    "source": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <Stack gap=\"sm\" />;\n}\n",
+    "command": { "type": "insert", "id": "n0", "name": "li" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "html: a tag that Studio does not offer",
+    "source": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return <Stack gap=\"sm\" />;\n}\n",
+    "command": { "type": "insert", "id": "n0", "name": "textarea" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "html: insert an item",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p>\n        First line\n        <br />\n        Second <strong>bold</strong> line\n      </p>\n      <ul>\n        <li>One</li>\n      </ul>\n    </main>\n  );\n}\n",
+    "command": { "type": "insert", "id": "h4", "name": "li", "index": 0 },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p>\n        First line\n        <br />\n        Second <strong>bold</strong> line\n      </p>\n      <ul>\n        <li>Item</li>\n        <li>One</li>\n      </ul>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: insert a break into a text",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p>\n        First line\n        <br />\n        Second <strong>bold</strong> line\n      </p>\n      <ul>\n        <li>One</li>\n      </ul>\n    </main>\n  );\n}\n",
+    "command": { "type": "insert", "id": "h1", "name": "br" },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p>\n        First line\n        <br />\n        Second <strong>bold</strong> line\n        <br />\n      </p>\n      <ul>\n        <li>One</li>\n      </ul>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "html: insert a block into a text",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p>\n        First line\n        <br />\n        Second <strong>bold</strong> line\n      </p>\n      <ul>\n        <li>One</li>\n      </ul>\n    </main>\n  );\n}\n",
+    "command": { "type": "insert", "id": "h1", "name": "div" },
+    "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "html: insert a component into a text",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p>\n        First line\n        <br />\n        Second <strong>bold</strong> line\n      </p>\n      <ul>\n        <li>One</li>\n      </ul>\n    </main>\n  );\n}\n",
+    "command": { "type": "insert", "id": "h1", "name": "Text" },
+    "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "text: removing a break joins the lines",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p>\n        First line\n        <br />\n        Second <strong>bold</strong> line\n      </p>\n      <ul>\n        <li>One</li>\n      </ul>\n    </main>\n  );\n}\n",
+    "command": { "type": "remove", "id": "h2" },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p>\n        First line Second <strong>bold</strong> line\n      </p>\n      <ul>\n        <li>One</li>\n      </ul>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "text: removing a word element leaves one space",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p>\n        First line\n        <br />\n        Second <strong>bold</strong> line\n      </p>\n      <ul>\n        <li>One</li>\n      </ul>\n    </main>\n  );\n}\n",
+    "command": { "type": "remove", "id": "h3" },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p>\n        First line\n        <br />\n        Second line\n      </p>\n      <ul>\n        <li>One</li>\n      </ul>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "text: fills the lines after a removal",
+    "source": "export default function Page() {\n  return (\n    <p>\n      A sentence that is long enough to go on in the next line, with{\" \"}\n      <b>something bold</b> and <a href=\"/there\">a link that goes there</a>.\n      <br />\n      The end of it: {total} items.\n    </p>\n  );\n}\n",
+    "command": { "type": "remove", "id": "h1" },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <p>\n      A sentence that is long enough to go on in the next line, with and{\" \"}\n      <a href=\"/there\">a link that goes there</a>.\n      <br />\n      The end of it: {total} items.\n    </p>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "text: joins what a break held apart",
+    "source": "export default function Page() {\n  return (\n    <p>\n      A sentence that is long enough to go on in the next line, with{\" \"}\n      <b>something bold</b> and <a href=\"/there\">a link that goes there</a>.\n      <br />\n      The end of it: {total} items.\n    </p>\n  );\n}\n",
+    "command": { "type": "remove", "id": "h3" },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <p>\n      A sentence that is long enough to go on in the next line, with{\" \"}\n      <b>something bold</b> and <a href=\"/there\">a link that goes there</a>. The\n      end of it: {total} items.\n    </p>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "text: a longer part moves the others",
+    "source": "export default function Page() {\n  return (\n    <p>\n      A sentence that is long enough to go on in the next line, with{\" \"}\n      <b>something bold</b> and <a href=\"/there\">a link that goes there</a>.\n      <br />\n      The end of it: {total} items.\n    </p>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "h2",
+      "name": "content",
+      "value": "a link that goes somewhere else entirely"
+    },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <p>\n      A sentence that is long enough to go on in the next line, with{\" \"}\n      <b>something bold</b> and{\" \"}\n      <a href=\"/there\">a link that goes somewhere else entirely</a>.\n      <br />\n      The end of it: {total} items.\n    </p>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "text: a space as code has the quotes of the project",
+    "source": "export default function Page() {\n  return (\n    <p>\n      A sentence that is long enough to go on in the next line, with{\" \"}\n      <b>something bold</b> and <a href=\"/there\">a link that goes there</a>.\n      <br />\n      The end of it: {total} items.\n    </p>\n  );\n}\n",
+    "options": { "format": { "printWidth": 60, "singleQuote": true } },
+    "command": { "type": "remove", "id": "h3" },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <p>\n      A sentence that is long enough to go on in the next line, with{\" \"}\n      <b>something bold</b> and <a href=\"/there\">a link that goes there</a>.\n      The end of it: {total} items.\n    </p>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "text: tabs count",
+    "source": "export default function Page() {\n  return (\n    <p>\n      A sentence that is long enough to go on in the next line, with{\" \"}\n      <b>something bold</b> and <a href=\"/there\">a link that goes there</a>.\n      <br />\n      The end of it: {total} items.\n    </p>\n  );\n}\n",
+    "options": {
+      "format": { "printWidth": 70, "useTabs": true, "tabWidth": 4 }
+    },
+    "command": { "type": "remove", "id": "h3" },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <p>\n      A sentence that is long enough to go on in the next line, with{\" \"}\n      <b>something bold</b> and <a href=\"/there\">a link that goes there</a>.\n      The end of it: {total} items.\n    </p>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "table: a new row has the cells of the others",
+    "source": "import {\n  Table,\n  TableBody,\n  TableCell,\n  TableHead,\n  TableHeader,\n  TableRow,\n} from \"@lesomnus/nox\";\n\nexport default function Page({ rows }) {\n  return (\n    <Table aria-label=\"Records\">\n      <TableHeader>\n        <TableRow>\n          <TableHead>Name</TableHead>\n          <TableHead colSpan={2}>Place</TableHead>\n        </TableRow>\n      </TableHeader>\n      <TableBody>\n        <TableRow>\n          <TableHead scope=\"row\">Atlas</TableHead>\n          <TableCell>North</TableCell>\n          <TableCell>3</TableCell>\n        </TableRow>\n      </TableBody>\n    </Table>\n  );\n}\n",
+    "command": { "type": "insert", "id": "n5", "name": "TableRow", "index": 0 },
+    "expect": {
+      "output": "import {\n  Table,\n  TableBody,\n  TableCell,\n  TableHead,\n  TableHeader,\n  TableRow,\n} from \"@lesomnus/nox\";\n\nexport default function Page({ rows }) {\n  return (\n    <Table aria-label=\"Records\">\n      <TableHeader>\n        <TableRow>\n          <TableHead>Name</TableHead>\n          <TableHead colSpan={2}>Place</TableHead>\n        </TableRow>\n      </TableHeader>\n      <TableBody>\n        <TableRow>\n          <TableHead>Name</TableHead>\n          <TableCell>Value</TableCell>\n          <TableCell>Value</TableCell>\n        </TableRow>\n        <TableRow>\n          <TableHead scope=\"row\">Atlas</TableHead>\n          <TableCell>North</TableCell>\n          <TableCell>3</TableCell>\n        </TableRow>\n      </TableBody>\n    </Table>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "table: a new header row",
+    "source": "import {\n  Table,\n  TableBody,\n  TableCell,\n  TableHead,\n  TableHeader,\n  TableRow,\n} from \"@lesomnus/nox\";\n\nexport default function Page({ rows }) {\n  return (\n    <Table aria-label=\"Records\">\n      <TableHeader>\n        <TableRow>\n          <TableHead>Name</TableHead>\n          <TableHead colSpan={2}>Place</TableHead>\n        </TableRow>\n      </TableHeader>\n      <TableBody>\n        <TableRow>\n          <TableHead scope=\"row\">Atlas</TableHead>\n          <TableCell>North</TableCell>\n          <TableCell>3</TableCell>\n        </TableRow>\n      </TableBody>\n    </Table>\n  );\n}\n",
+    "command": { "type": "insert", "id": "n1", "name": "TableRow" },
+    "expect": {
+      "output": "import {\n  Table,\n  TableBody,\n  TableCell,\n  TableHead,\n  TableHeader,\n  TableRow,\n} from \"@lesomnus/nox\";\n\nexport default function Page({ rows }) {\n  return (\n    <Table aria-label=\"Records\">\n      <TableHeader>\n        <TableRow>\n          <TableHead>Name</TableHead>\n          <TableHead colSpan={2}>Place</TableHead>\n        </TableRow>\n        <TableRow>\n          <TableHead>Name</TableHead>\n          <TableHead>Name</TableHead>\n          <TableHead>Name</TableHead>\n        </TableRow>\n      </TableHeader>\n      <TableBody>\n        <TableRow>\n          <TableHead scope=\"row\">Atlas</TableHead>\n          <TableCell>North</TableCell>\n          <TableCell>3</TableCell>\n        </TableRow>\n      </TableBody>\n    </Table>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "table: an empty section follows the header",
+    "source": "import {\n  Table,\n  TableBody,\n  TableCell,\n  TableHead,\n  TableHeader,\n  TableRow,\n} from \"@lesomnus/nox\";\n\nexport default function Page({ rows }) {\n  return (\n    <Table aria-label=\"Records\">\n      <TableHeader>\n        <TableRow>\n          <TableHead>Name</TableHead>\n          <TableHead colSpan={2}>Place</TableHead>\n        </TableRow>\n      </TableHeader>\n      <TableBody />\n    </Table>\n  );\n}\n",
+    "command": { "type": "insert", "id": "n5", "name": "TableRow" },
+    "expect": {
+      "output": "import {\n  Table,\n  TableBody,\n  TableCell,\n  TableHead,\n  TableHeader,\n  TableRow,\n} from \"@lesomnus/nox\";\n\nexport default function Page({ rows }) {\n  return (\n    <Table aria-label=\"Records\">\n      <TableHeader>\n        <TableRow>\n          <TableHead>Name</TableHead>\n          <TableHead colSpan={2}>Place</TableHead>\n        </TableRow>\n      </TableHeader>\n      <TableBody>\n        <TableRow>\n          <TableCell>Value</TableCell>\n          <TableCell>Value</TableCell>\n          <TableCell>Value</TableCell>\n        </TableRow>\n      </TableBody>\n    </Table>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "table: a new column in every row",
+    "source": "import {\n  Table,\n  TableBody,\n  TableCell,\n  TableHead,\n  TableHeader,\n  TableRow,\n} from \"@lesomnus/nox\";\n\nexport default function Page({ rows }) {\n  return (\n    <Table aria-label=\"Records\">\n      <TableHeader>\n        <TableRow>\n          <TableHead>Name</TableHead>\n          <TableHead colSpan={2}>Place</TableHead>\n        </TableRow>\n      </TableHeader>\n      <TableBody>\n        <TableRow>\n          <TableHead scope=\"row\">Atlas</TableHead>\n          <TableCell>North</TableCell>\n          <TableCell>3</TableCell>\n        </TableRow>\n      </TableBody>\n    </Table>\n  );\n}\n",
+    "commands": [
+      { "type": "insert", "id": "n2", "name": "TableHead", "index": 1 },
+      { "type": "insert", "id": "n6", "name": "TableCell", "index": 1 }
+    ],
+    "expect": {
+      "output": "import {\n  Table,\n  TableBody,\n  TableCell,\n  TableHead,\n  TableHeader,\n  TableRow,\n} from \"@lesomnus/nox\";\n\nexport default function Page({ rows }) {\n  return (\n    <Table aria-label=\"Records\">\n      <TableHeader>\n        <TableRow>\n          <TableHead>Name</TableHead>\n          <TableHead>Name</TableHead>\n          <TableHead colSpan={2}>Place</TableHead>\n        </TableRow>\n      </TableHeader>\n      <TableBody>\n        <TableRow>\n          <TableHead scope=\"row\">Atlas</TableHead>\n          <TableCell>Value</TableCell>\n          <TableCell>North</TableCell>\n          <TableCell>3</TableCell>\n        </TableRow>\n      </TableBody>\n    </Table>\n  );\n}\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": "n1" },
+        { "from": "n2", "to": "n2" },
+        { "from": "n3", "to": "n3" },
+        { "from": "n4", "to": "n5" },
+        { "from": "n5", "to": "n6" },
+        { "from": "n6", "to": "n7" },
+        { "from": "n7", "to": "n8" },
+        { "from": "n8", "to": "n10" },
+        { "from": "n9", "to": "n11" }
+      ]
+    }
+  },
+  {
+    "name": "table: a new column in the rows of a list",
+    "source": "import {\n  Table,\n  TableBody,\n  TableCell,\n  TableHead,\n  TableHeader,\n  TableRow,\n} from \"@lesomnus/nox\";\n\nexport default function Page({ rows }) {\n  return (\n    <Table aria-label=\"Records\">\n      <TableHeader>\n        <TableRow>\n          <TableHead>Name</TableHead>\n          <TableHead colSpan={2}>Place</TableHead>\n        </TableRow>\n      </TableHeader>\n      <TableBody>\n        <TableRow>\n          <TableHead scope=\"row\">Atlas</TableHead>\n          <TableCell>North</TableCell>\n          <TableCell>3</TableCell>\n        </TableRow>\n        {rows.map((row) => (\n          <TableRow key={row.id}>\n            <TableCell>{row.name}</TableCell>\n            <TableCell colSpan={2}>{row.place}</TableCell>\n          </TableRow>\n        ))}\n      </TableBody>\n    </Table>\n  );\n}\n",
+    "commands": [
+      { "type": "insert", "id": "n2", "name": "TableHead" },
+      { "type": "insert", "id": "n6", "name": "TableCell" },
+      {
+        "type": "insert",
+        "id": "n10",
+        "name": "TableCell",
+        "scope": "template"
+      }
+    ],
+    "expect": {
+      "output": "import {\n  Table,\n  TableBody,\n  TableCell,\n  TableHead,\n  TableHeader,\n  TableRow,\n} from \"@lesomnus/nox\";\n\nexport default function Page({ rows }) {\n  return (\n    <Table aria-label=\"Records\">\n      <TableHeader>\n        <TableRow>\n          <TableHead>Name</TableHead>\n          <TableHead colSpan={2}>Place</TableHead>\n          <TableHead>Name</TableHead>\n        </TableRow>\n      </TableHeader>\n      <TableBody>\n        <TableRow>\n          <TableHead scope=\"row\">Atlas</TableHead>\n          <TableCell>North</TableCell>\n          <TableCell>3</TableCell>\n          <TableCell>Value</TableCell>\n        </TableRow>\n        {rows.map((row) => (\n          <TableRow key={row.id}>\n            <TableCell>{row.name}</TableCell>\n            <TableCell colSpan={2}>{row.place}</TableCell>\n            <TableCell>Value</TableCell>\n          </TableRow>\n        ))}\n      </TableBody>\n    </Table>\n  );\n}\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": "n1" },
+        { "from": "n2", "to": "n2" },
+        { "from": "n3", "to": "n3" },
+        { "from": "n4", "to": "n4" },
+        { "from": "n5", "to": "n6" },
+        { "from": "n6", "to": "n7" },
+        { "from": "n7", "to": "n8" },
+        { "from": "n8", "to": "n9" },
+        { "from": "n9", "to": "n10" },
+        { "from": "n10", "to": "n12" },
+        { "from": "n11", "to": "n13" },
+        { "from": "n12", "to": "n14" }
+      ]
+    }
+  },
+  {
+    "name": "table: a wider cell for a new column",
+    "source": "import {\n  Table,\n  TableBody,\n  TableCell,\n  TableHead,\n  TableHeader,\n  TableRow,\n} from \"@lesomnus/nox\";\n\nexport default function Page({ rows }) {\n  return (\n    <Table aria-label=\"Records\">\n      <TableHeader>\n        <TableRow>\n          <TableHead>Name</TableHead>\n          <TableHead colSpan={2}>Place</TableHead>\n        </TableRow>\n      </TableHeader>\n      <TableBody>\n        <TableRow>\n          <TableHead scope=\"row\">Atlas</TableHead>\n          <TableCell>North</TableCell>\n          <TableCell>3</TableCell>\n        </TableRow>\n        {rows.map((row) => (\n          <TableRow key={row.id}>\n            <TableCell>{row.name}</TableCell>\n            <TableCell colSpan={2}>{row.place}</TableCell>\n          </TableRow>\n        ))}\n      </TableBody>\n    </Table>\n  );\n}\n",
+    "commands": [
+      { "type": "set", "id": "n4", "name": "colSpan", "value": 3 },
+      {
+        "type": "set",
+        "id": "n12",
+        "name": "colSpan",
+        "value": 3,
+        "scope": "template"
+      }
+    ],
+    "expect": {
+      "output": "import {\n  Table,\n  TableBody,\n  TableCell,\n  TableHead,\n  TableHeader,\n  TableRow,\n} from \"@lesomnus/nox\";\n\nexport default function Page({ rows }) {\n  return (\n    <Table aria-label=\"Records\">\n      <TableHeader>\n        <TableRow>\n          <TableHead>Name</TableHead>\n          <TableHead colSpan={3}>Place</TableHead>\n        </TableRow>\n      </TableHeader>\n      <TableBody>\n        <TableRow>\n          <TableHead scope=\"row\">Atlas</TableHead>\n          <TableCell>North</TableCell>\n          <TableCell>3</TableCell>\n        </TableRow>\n        {rows.map((row) => (\n          <TableRow key={row.id}>\n            <TableCell>{row.name}</TableCell>\n            <TableCell colSpan={3}>{row.place}</TableCell>\n          </TableRow>\n        ))}\n      </TableBody>\n    </Table>\n  );\n}\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": "n1" },
+        { "from": "n2", "to": "n2" },
+        { "from": "n3", "to": "n3" },
+        { "from": "n4", "to": "n4" },
+        { "from": "n5", "to": "n5" },
+        { "from": "n6", "to": "n6" },
+        { "from": "n7", "to": "n7" },
+        { "from": "n8", "to": "n8" },
+        { "from": "n9", "to": "n9" },
+        { "from": "n10", "to": "n10" },
+        { "from": "n11", "to": "n11" },
+        { "from": "n12", "to": "n12" }
+      ]
+    }
+  },
+  {
+    "name": "table: code decides how many cells a row has",
+    "source": "import {\n  Table,\n  TableBody,\n  TableCell,\n  TableHead,\n  TableHeader,\n  TableRow,\n} from \"@lesomnus/nox\";\n\nexport default function Page({ rows }) {\n  return (\n    <Table aria-label=\"Records\">\n      <TableHeader>\n        <TableRow>\n          {rows.map((row) => <TableHead key={row}>{row}</TableHead>)}\n          <TableHead colSpan={2}>Place</TableHead>\n        </TableRow>\n      </TableHeader>\n      <TableBody>\n        <TableRow>\n          {rows.map((row) => (\n            <TableCell key={row}>{row}</TableCell>\n          ))}\n        </TableRow>\n      </TableBody>\n    </Table>\n  );\n}\n",
+    "command": { "type": "insert", "id": "n5", "name": "TableRow" },
+    "expect": {
+      "output": "import {\n  Table,\n  TableBody,\n  TableCell,\n  TableHead,\n  TableHeader,\n  TableRow,\n} from \"@lesomnus/nox\";\n\nexport default function Page({ rows }) {\n  return (\n    <Table aria-label=\"Records\">\n      <TableHeader>\n        <TableRow>\n          {rows.map((row) => <TableHead key={row}>{row}</TableHead>)}\n          <TableHead colSpan={2}>Place</TableHead>\n        </TableRow>\n      </TableHeader>\n      <TableBody>\n        <TableRow>\n          {rows.map((row) => (\n            <TableCell key={row}>{row}</TableCell>\n          ))}\n        </TableRow>\n        <TableRow />\n      </TableBody>\n    </Table>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "table: a row without its imports",
+    "source": "import { Table, TableBody } from \"@lesomnus/nox\";\nexport default () => (\n  <Table>\n    <thead><tr><td /></tr></thead>\n    <TableBody />\n  </Table>\n);\n",
+    "command": { "type": "insert", "id": "n1", "name": "TableRow" },
+    "expect": {
+      "output": "import { Table, TableBody, TableRow } from \"@lesomnus/nox\";\nexport default () => (\n  <Table>\n    <thead><tr><td /></tr></thead>\n    <TableBody>\n      <TableRow />\n    </TableBody>\n  </Table>\n);\n"
+    }
+  },
+  {
+    "name": "html: a new row has the cells of the others",
+    "source": "export default () => (\n  <table>\n    <tbody>\n      <tr>\n        <th>Name</th>\n        <td>Ada</td>\n      </tr>\n    </tbody>\n  </table>\n);\n",
+    "command": { "type": "insert", "id": "h1", "name": "tr" },
+    "expect": {
+      "output": "export default () => (\n  <table>\n    <tbody>\n      <tr>\n        <th>Name</th>\n        <td>Ada</td>\n      </tr>\n      <tr>\n        <th>Name</th>\n        <td>Value</td>\n      </tr>\n    </tbody>\n  </table>\n);\n"
+    }
+  },
+  {
+    "name": "unwrap: one layer in a property",
+    "source": "import { Button, PageToolbar, Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page({ open, items }) {\n  return (\n    <PageToolbar\n      actions={\n        <Stack>\n          <Text>A layer that is long enough for a line of its own here</Text>\n        </Stack>\n      }\n    >\n      Title\n    </PageToolbar>\n  );\n}\n",
+    "command": { "type": "unwrap", "id": "n1" },
+    "expect": {
+      "output": "import { Button, PageToolbar, Text } from \"@lesomnus/nox\";\n\nexport default function Page({ open, items }) {\n  return (\n    <PageToolbar\n      actions={\n        <Text>A layer that is long enough for a line of its own here</Text>\n      }\n    >\n      Title\n    </PageToolbar>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "unwrap: several layers in a property",
+    "source": "import { Button, PageToolbar, Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page({ open, items }) {\n  return (\n    <PageToolbar\n      actions={\n        <Stack>\n          <Text>A</Text>\n          <Button>B</Button>\n        </Stack>\n      }\n    >\n      Title\n    </PageToolbar>\n  );\n}\n",
+    "command": { "type": "unwrap", "id": "n1" },
+    "expect": {
+      "output": "import { Button, PageToolbar, Text } from \"@lesomnus/nox\";\n\nexport default function Page({ open, items }) {\n  return (\n    <PageToolbar\n      actions={\n        <>\n          <Text>A</Text>\n          <Button>B</Button>\n        </>\n      }\n    >\n      Title\n    </PageToolbar>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "unwrap: words in a property",
+    "source": "import { Button, PageToolbar, Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page({ open, items }) {\n  return (\n    <PageToolbar\n      actions={\n        <Stack>\n          Words that are long enough to be on a line of their own\n        </Stack>\n      }\n    >\n      Title\n    </PageToolbar>\n  );\n}\n",
+    "command": { "type": "unwrap", "id": "n1" },
+    "expect": {
+      "output": "import { Button, PageToolbar, Text } from \"@lesomnus/nox\";\n\nexport default function Page({ open, items }) {\n  return (\n    <PageToolbar\n      actions={<>Words that are long enough to be on a line of their own</>}\n    >\n      Title\n    </PageToolbar>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "unwrap: several layers in a property under a condition",
+    "source": "import { Button, PageToolbar, Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page({ open, items }) {\n  return (\n    <PageToolbar\n      actions={\n        open && (\n          <Stack>\n            <Text>A</Text>\n            <Button>B</Button>\n          </Stack>\n        )\n      }\n    >\n      Title\n    </PageToolbar>\n  );\n}\n",
+    "command": { "type": "unwrap", "id": "n1" },
+    "expect": {
+      "output": "import { Button, PageToolbar, Text } from \"@lesomnus/nox\";\n\nexport default function Page({ open, items }) {\n  return (\n    <PageToolbar\n      actions={\n        open && (\n          <>\n            <Text>A</Text>\n            <Button>B</Button>\n          </>\n        )\n      }\n    >\n      Title\n    </PageToolbar>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "unwrap: a fragment that a property needs",
+    "source": "import { Button, PageToolbar, Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page({ open, items }) {\n  return (\n    <PageToolbar\n      actions={\n        <>\n          <Text>A</Text>\n          <Button>B</Button>\n        </>\n      }\n    >\n      Title\n    </PageToolbar>\n  );\n}\n",
+    "command": { "type": "unwrap", "id": "x0" },
+    "expect": { "error": true, "code": "not_child" }
+  },
+  {
+    "name": "unwrap: the item of a list in a property",
+    "source": "import { Button, PageToolbar, Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page({ open, items }) {\n  return (\n    <PageToolbar\n      actions={items.map((item) => (\n        <Stack key={item}>\n          <Text>A</Text>\n          <Button>B</Button>\n        </Stack>\n      ))}\n    >\n      Title\n    </PageToolbar>\n  );\n}\n",
+    "command": { "type": "unwrap", "id": "n1", "scope": "template" },
+    "expect": { "error": true, "code": "not_child" }
+  },
+  {
+    "name": "project: imports with the extension of the other imports",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui/card.js\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": { "type": "insert", "id": "n0", "name": "/src/ui/tag#default" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui/card.js\";\nimport Tag from \"../ui/tag.js\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag>Tag</Tag>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "project: imports with the extension of a source file",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui/card.tsx\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.tsx"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": { "type": "insert", "id": "n0", "name": "/src/ui/tag#default" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui/card.tsx\";\nimport Tag from \"../ui/tag.tsx\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag>Tag</Tag>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "project: a style sheet says nothing about extensions",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport \"./home.css\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": { "type": "insert", "id": "n0", "name": "/src/ui/tag#default" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport \"./home.css\";\nimport Tag from \"../ui/tag.js\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag>Tag</Tag>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "project: imports without an extension like an alias",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"@/ui/card\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ]
+      }
+    },
+    "command": { "type": "insert", "id": "n0", "name": "/src/ui/tag#default" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"@/ui/card\";\nimport Tag from \"@/ui/tag\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Tag>Tag</Tag>\n  </Stack>\n);\n"
     }
   }
 ]

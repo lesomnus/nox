@@ -20,6 +20,8 @@ type Plan = Result<Option<Change>, CodeError>;
 pub struct File<'a> {
     pub source: &'a str,
     pub syntax: &'a Syntax,
+    /// How long a line of new code can be.
+    pub style: Style,
 }
 
 /// The white space at the start of the line that `at` is on.
@@ -216,7 +218,19 @@ impl<'a> File<'a> {
         let value_type = value_type.map(|t| format!("<{t}>")).unwrap_or_default();
         let init = init.map(|i| i.text).unwrap_or_default();
         let semicolon = self.semicolon(&function.items);
-        let code = format!("const [{state}, {setter}] = {hook}{value_type}({init}){semicolon}");
+        let start = function
+            .items
+            .first()
+            .map_or(function.body.start, |i| i.range.start);
+        let indent = indent(self.source, start);
+        let names = format!("{state}, {setter}");
+        let code = self.state_code(
+            &names,
+            &format!("{hook}{value_type}"),
+            init,
+            semicolon,
+            indent,
+        );
         let (snippet, new) = snippet::statement(&code, CONST)?;
 
         // After the other states, and after everything the initial value needs.
@@ -233,6 +247,36 @@ impl<'a> File<'a> {
             .map(|(index, _)| index)
             .next_back();
         self.place(function, anchor, &snippet, &new, limit)
+    }
+
+    /// The names go on lines of their own if they are too long, and so does the value.
+    fn state_code(&self, names: &str, hook: &str, init: &str, end: &str, indent: &str) -> String {
+        let style = &self.style;
+        let fits =
+            |line: &str| style.columns(indent).saturating_add(style.columns(line)) <= style.width;
+        let flat = format!("const [{names}] = {hook}({init}){end}");
+        if fits(&flat) || init.contains('\n') {
+            return flat;
+        }
+        let unit = style.deeper(indent, self.source);
+        let newline = format!("{}{indent}", self.newline());
+        let below = |parts: &[&str], comma: &str| {
+            let lines = parts.join(&format!(",{newline}{unit}"));
+            format!("{newline}{unit}{lines}{comma}{newline}")
+        };
+        let mut start = format!("const [{names}] = {hook}(");
+        if !fits(&start) {
+            let names: Vec<&str> = names.split(", ").collect();
+            start = format!("const [{}] = {hook}(", below(&names, style.comma));
+            let line = format!("] = {hook}({init}){end}");
+            if fits(&line) {
+                return format!("{start}{init}){end}");
+            }
+        }
+        if init.is_empty() {
+            return format!("{start}){end}");
+        }
+        format!("{start}{}){end}", below(&[init], style.last))
     }
 
     /// How this file calls `useState`.
@@ -547,7 +591,7 @@ impl<'a> File<'a> {
             namespace: None,
             names: import.names.iter().map(copy).collect(),
         };
-        imports::extend(self.source, &import, &[name], &Style::unlimited())
+        imports::extend(self.source, &import, &[name], &self.style)
     }
 
     fn new_import(&self, last: Option<Range>, code: String) -> Change {

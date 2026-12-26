@@ -8,7 +8,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { editorGlob, isFormatFile, readFormats } from "./format";
+import { editorGlob, formatted, isFormatFile, readFormats } from "./format";
 
 let root = "";
 beforeEach(() => {
@@ -151,5 +151,24 @@ max_line_length = off
     ])
       expect(isFormatFile(file)).toBe(true);
     expect(isFormatFile("/a/src/prettier.tsx")).toBe(false);
+  });
+});
+
+describe("a new file", () => {
+  const source = 'export const a = { b: "c" };\n';
+  it("is written with the settings of the app", async () => {
+    usePrettier();
+    expect(await formatted(root, "src/a.tsx", source)).toBe(source);
+    write(".prettierrc.json", '{ "singleQuote": true, "semi": false }');
+    expect(await formatted(root, "src/a.tsx", source)).toBe(
+      "export const a = { b: 'c' }\n",
+    );
+  });
+  it("stays as it is without Prettier or with settings it refuses", async () => {
+    write(".prettierrc.json", '{ "semi": false }');
+    expect(await formatted(root, "a.tsx", source)).toBe(source);
+    usePrettier();
+    write(".prettierrc.json", '{ "tabWidth": "wide" }');
+    expect(await formatted(root, "a.tsx", source)).toBe(source);
   });
 });

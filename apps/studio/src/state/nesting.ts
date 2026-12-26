@@ -63,6 +63,7 @@ export function refusal(
     name: ruledName(l),
     props: props(l),
   }));
+  if (slot && isPart(component)) return nestingProblem(component, ["div"]);
   if (slot && (!component || htmlInfo(component))) return;
   const problem = nestingProblem(component, ancestors, slot);
   if (problem || slot) return problem;
@@ -71,6 +72,33 @@ export function refusal(
   // Possible in code, but a designer adding text means a new line of it.
   if (isInline(parent) && (component === "Text" || parent.name === "Text"))
     return `${parent.name} holds a single line of text.`;
+}
+/** Whether HTML has a place for it only in the element it belongs to, such as an item in a list. */
+const isPart = (tag: string) => htmlInfo(tag)?.is.length === 0;
+/**
+ * Why a new component cannot go into a layer. Different from one that is there already, it can
+ * go into a line of text, such as a line break.
+ */
+export function refusalOfNew(
+  layers: readonly Layer[],
+  parent: Layer,
+  name: string,
+  slot?: string,
+) {
+  const tag = ownItem(name) ? undefined : htmlInfo(componentOf(name));
+  const line = parent.html && !parent.drawing && htmlInfo(parent.name);
+  const goes =
+    !slot &&
+    tag?.is.includes("phrasing") &&
+    line &&
+    !line.container &&
+    line.holds.includes("phrasing");
+  if (!goes) return refusal(layers, parent, name, slot);
+  const around = pathTo(layers, parent.id).filter((l) => !l.fragment);
+  return nestingProblem(
+    componentOf(name),
+    around.map((l) => ({ name: ruledName(l), props: props(l) })),
+  );
 }
 /** The plain containers, which can stand in for each other. */
 export const boxes = ["Stack", "Grid", "Box"] as const;
@@ -118,8 +146,13 @@ export const ROOT = "root";
  * it.
  */
 export function fitsRoot(layers: readonly Layer[], name: string) {
-  const parents = (ownItem(name) ?? infoOf(componentOf(name)))?.parents;
-  return isBare(layers) && !parents;
+  const component = componentOf(name);
+  const parents = (ownItem(name) ?? infoOf(component))?.parents;
+  if (!isBare(layers) || parents) return false;
+  const [only] = layers;
+  return only && !only.fragment
+    ? !refusal(layers, only, name)
+    : !!ownItem(name) || !isPart(component);
 }
 /** Whether a screen has nothing but fragments, or a single element of HTML without content. */
 export const isBare = (layers: readonly Layer[]) =>
@@ -140,6 +173,8 @@ export function homeless(layers: readonly Layer[], name: string) {
   const own = ownItem(name);
   const component = componentOf(name);
   const parents = own ? own.parents : infoOf(component)?.parents;
+  if (!own && isPart(component))
+    return `${nestingProblem(component, ["div"])} Add that first.`;
   return parents
     ? `${component} belongs directly inside ${parents.join(" or ")}. Add that first.`
     : "This screen has no container for it.";

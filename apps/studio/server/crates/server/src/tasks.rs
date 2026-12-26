@@ -310,6 +310,8 @@ pub struct Task {
     decisions: BTreeMap<String, bool>,
     /// The approver refused to run the code of the current drafts.
     denied: bool,
+    /// The history entry that this change completes.
+    extend: Option<String>,
     /// What the approver changed by hand since the actor submitted.
     amended: Amendments,
     /// How it ended, for a task without drafts.
@@ -664,6 +666,7 @@ impl Core {
             expansion: None,
             decisions: BTreeMap::new(),
             denied: false,
+            extend: None,
             amended: Amendments::default(),
             ended: None,
         });
@@ -1165,6 +1168,7 @@ impl Core {
             })
             .collect();
         let origin = json!({ "kind": "commit", "session": task.actor.id, "task": id });
+        let extend = task.extend.clone();
         let (summary, actor, owner, commands) = (
             task.summary.clone(),
             task.actor.clone(),
@@ -1180,14 +1184,15 @@ impl Core {
             task.allow_execution();
         }
         self.close(id, State::Committed, None);
-        let entry = self.remember(Entry::new(
+        let entry = Entry::new(
             summary,
             Some(id.to_owned()),
             actor,
             owner,
             commands,
             written,
-        ));
+        );
+        let entry = self.remember(entry, extend.as_deref());
         let task = self.tasks.get(id)?;
         let mut documents = Vec::new();
         for id in task.allowed.targets.keys() {
@@ -1253,6 +1258,9 @@ impl Core {
             },
         )?;
         let task = begun["task"]["id"].as_str().unwrap_or_default().to_owned();
+        if let Some(begun) = Tasks::number(&task).and_then(|n| self.tasks.all.get_mut(&n)) {
+            begun.extend = params.extend;
+        }
         let batch = TaskBatch {
             task: task.clone(),
             edits: params.edits,

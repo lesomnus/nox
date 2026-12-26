@@ -816,10 +816,25 @@ export function inspect(
     if (!slot) throw new EditError("not_child", because(found.layer));
     return { ...found, slot };
   }
-  function container(id: string, scope?: LayerScope) {
+  /** `names` is what becomes a part of it, if that is new. */
+  function container(
+    id: string,
+    scope?: LayerScope,
+    names?: readonly string[],
+  ) {
     const found = find(id);
-    if (!found.container || !isOpen(found, scope)) throw notContainer();
+    const takes = found.container || (names && isLineFor(found.layer, names));
+    if (!takes || !isOpen(found, scope)) throw notContainer();
     return found;
+  }
+  /** Whether a layer is a line of text that something can be in, such as a line break. */
+  function isLineFor(layer: WireLayer, names: readonly string[]) {
+    const line = htmlInfo(known(layer));
+    return (
+      !!line?.text &&
+      !line.container &&
+      names.every((name) => htmlInfo(name)?.is.includes("phrasing"))
+    );
   }
   /** Where a new child goes: inside a layer, in a property of it, or in what the screen shows. */
   function placeIn(
@@ -850,7 +865,7 @@ export function inspect(
       };
     }
     if (id !== ROOT) {
-      const info = container(id, scope);
+      const info = container(id, scope, names);
       return inside(info.node, info);
     }
     if (broken) find(id);
@@ -941,6 +956,46 @@ export function inspect(
     const indent = indentOf(source, start);
     const target: Placement = { start, end, indent, before, after };
     return { info, target, empty: !attr || nothing };
+  }
+  /** The cells of a new row, as many as another row of the same table has. */
+  function cellsFor(row: string, section?: Element): ComponentName[] {
+    const info = section && byElement.get(section);
+    if (!info || (row !== "TableRow" && row !== "tr")) return [];
+    const kinds = row === "tr" ? ["th", "td"] : ["TableHead", "TableCell"];
+    const isHead = ["TableHeader", "thead"].includes(known(info.layer));
+    const rowsIn = ({ node }: Info) =>
+      inside(node).filter(({ layer }) => known(layer) === row);
+    const own = rowsIn(info);
+    const table = aroundOf(info);
+    const others =
+      table && ["Table", "table"].includes(known(table.layer))
+        ? inside(table.node).flatMap(rowsIn)
+        : [];
+    for (const other of [...own, ...others]) {
+      const { node } = other;
+      const slots = slotsOf(node);
+      if (!slots.length) continue;
+      // Code decides how many there are.
+      if (
+        slots.some((s) => s.list) ||
+        visible(node as Pair).length > slots.length
+      )
+        return [];
+      return slots.flatMap(({ element }) => {
+        const cell = byElement.get(element)?.layer;
+        const name = known(cell);
+        const span = cell?.fields.find((f) => f.name === "colSpan")?.value;
+        const count = typeof span === "number" ? Math.min(span, 100) : 1;
+        const kind =
+          own.includes(other) && kinds.includes(name)
+            ? name
+            : kinds[isHead ? 0 : 1];
+        return Array<ComponentName>(Math.max(1, Math.floor(count))).fill(
+          kind as ComponentName,
+        );
+      });
+    }
+    return [];
   }
   const operations = {
     set(id: string, key: string, value: AnyValue, options: Options = {}) {
@@ -1088,13 +1143,33 @@ export function inspect(
         return put(parent, target, code, changes);
       }
       const item = paletteItem(name);
-      if (!item) {
+      const plain = item ? undefined : htmlInfo(name)?.template;
+      if (!item && !plain) {
         reach(id, scope, slot);
         throw unavailable();
       }
+      const component = item?.component ?? name;
       const { target, parent } = placeIn(id, { index, scope, slot }, [
-        item.component,
+        component,
       ]);
+      const cells = slot === undefined ? cellsFor(component, parent) : [];
+      if (!item) {
+        const code = cells.map((cell) => htmlInfo(cell)!.template).join("");
+        return put(parent, target, code ? `<tr>${code}</tr>` : plain!, []);
+      }
+      if (cells.length) {
+        const kinds = [...new Set(cells)];
+        const { tags, changes } = named(
+          [item.component, ...kinds],
+          parent ?? target.start,
+        );
+        const [tag, ...others] = tags;
+        const code = cells.map((cell) =>
+          paletteItem(cell)!.snippet(others[kinds.indexOf(cell)]),
+        );
+        const text = `${item.snippet(tag).replace(/ \/>$/, ">")}${code.join("")}</${tag}>`;
+        return put(parent, target, text, changes);
+      }
       const starter = item.starter ? readSnippet(item.starter) : undefined;
       const names = [item.component, ...(starter?.names ?? [])];
       const { tags, changes } = named(names, parent ?? target.start);
@@ -1257,12 +1332,16 @@ export function inspect(
     },
     unwrap(id: string, scope?: LayerScope): Edited {
       const info = open(id, scope);
-      const { layer, node, slot } = info;
+      const { layer, node, slot, held } = info;
       if (!info.container) throw notContainer();
       const content = isPair(node) ? visible(node) : [];
       const direct = isElement(node.parent);
+      const whole = content.length === 1 && isElement(content[0]);
+      // The value of a property can be a fragment, which has no place for the key of a list.
+      const several =
+        !!held && !held.list && content.length > 0 && !layer.fragment;
       // Where code expects one value, one element has to remain.
-      if (!direct && !(content.length === 1 && isElement(content[0])))
+      if (!direct && !whole && !several)
         throw new EditError(
           "not_child",
           "Code expects a single element here. Change it in the source.",
@@ -1273,6 +1352,18 @@ export function inspect(
         ...(direct ? [slot!.parent.getStart(ast)] : []),
         ...startsIn(layer).slice(1),
       ];
+      if (held) touched.push(held.parent.getStart(ast));
+      if (!direct && !whole && ts.isJsxElement(node)) {
+        const { closingElement: closing } = node;
+        return {
+          ...applyChanges(source, [
+            { start: layer.start, end: layer.openingEnd, text: "<>" },
+            { start: closing.getStart(ast), end: closing.end, text: "</>" },
+          ]),
+          touched,
+          fresh: { start: layer.start, end: layer.start + 1 },
+        };
+      }
       if (!content.length)
         return { ...applyChanges(source, [removal(source, layer)]), touched };
       const key = keyOf(node);

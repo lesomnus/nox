@@ -95,3 +95,29 @@ test("Layers shows and finds text", async ({ studio, page }) => {
   await page.getByRole("searchbox", { name: "Search layers" }).fill("chips");
   await expect(studio.layers()).toHaveCount(2);
 });
+
+test("T and what is typed are one step to undo", async ({ studio, page }) => {
+  const before = studio.read();
+  await studio.selectLayer(0);
+  await page.keyboard.press("t");
+  await expect(page.locator(".text-editor, [contenteditable]")).toHaveCount(1);
+  await page.keyboard.type("Hello");
+  await page.keyboard.press("Enter");
+  await expect.poll(studio.read).toContain("<Text>Hello</Text>");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+z");
+  await studio.saved(before);
+  await page.keyboard.press("Control+Shift+z");
+  await expect.poll(studio.read).toContain("<Text>Hello</Text>");
+  // A later change of the same text is a step of its own.
+  const added = studio.read();
+  const text = studio.screen().getByText("Hello", { exact: true });
+  await studio.click(text, { modifiers: ["ControlOrMeta"] });
+  await studio.click(text, { clickCount: 2 });
+  await expect(page.locator(".text-editor")).toHaveValue("Hello");
+  await page.locator(".text-editor").fill("Bye");
+  await page.keyboard.press("Enter");
+  await expect.poll(studio.read).toContain("<Text>Bye</Text>");
+  await page.keyboard.press("Control+z");
+  await studio.saved(added);
+});

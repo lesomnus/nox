@@ -3,6 +3,7 @@ import { ActionMenu, Button, ScrollArea } from "@lesomnus/nox";
 import { AddIcon, MoreIcon } from "@lesomnus/nox/icons/semantic";
 import { nameAttribute, type Layer } from "../../../../tooling/catalog";
 import { insertTarget } from "../canvas/edits";
+import { tableActions } from "../state/table";
 import { selectionActions } from "../state/actions";
 import { nodeOf, rectOf, useMeasured } from "../canvas/dom";
 import { showCode } from "../code/reveal";
@@ -25,6 +26,7 @@ import {
   useStudio,
   whyFixed,
   withPending,
+  potentialLayers,
 } from "../state/store";
 import { ownOf } from "../state/app";
 import { statesOf } from "../state/preview-states";
@@ -398,6 +400,7 @@ function Properties({
           );
         })}
       </Editable>
+      {!several && !locked && <TableTools id={chosen[0].id} />}
       {!layer.fields.length && (
         <section className="inspector-section">
           <p className="inspector-hint">
@@ -409,6 +412,32 @@ function Properties({
       )}
       {!several && <Source {...sourceOf(layer)} />}
     </>
+  );
+}
+
+/** The rows and columns of the table that a layer is in. */
+function TableTools({ id }: { id: string }) {
+  // With what is possible after somebody agrees to change every row of a list.
+  const layers = useStudio(potentialLayers);
+  const actions = tableActions(layers, id);
+  if (!actions.length) return null;
+  return (
+    <section className="inspector-section" aria-label="Table">
+      <h3>Table</h3>
+      <div className="table-tools">
+        {actions.map(({ label, run }) => (
+          <button
+            key={label}
+            type="button"
+            className="structure-add"
+            data-nox-focus-ring=""
+            onClick={run}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 

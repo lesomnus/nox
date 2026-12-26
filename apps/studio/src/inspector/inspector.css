@@ -858,6 +858,12 @@
   overflow: visible;
   white-space: nowrap;
 }
+.table-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  margin-inline: -6px;
+}
 .structure-add {
   display: inline-flex;
   align-items: center;

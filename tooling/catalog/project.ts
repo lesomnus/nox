@@ -55,6 +55,25 @@ export function moduleOf(project: Project, file: string, specifier: string) {
     .replace(/\.[jt]sx?$/, "")
     .replace(/(?<=.)\/index$/, "");
 }
+const isCode = /\.[jt]sx?$/;
+/** With an extension if the file writes those, whatever the rest of the app does. */
+function ending(
+  module: string,
+  aliases: Project["aliases"],
+  used: readonly string[],
+) {
+  const own = used.filter(
+    (u) =>
+      (/^\.\.?\//.test(u) || aliases.some(([name]) => u.startsWith(name))) &&
+      // A style sheet or a picture always has one.
+      (isCode.test(u) || !/\.\w+$/.test(u)),
+  );
+  if (!own.length) return module;
+  if (own.some((u) => !isCode.test(u))) return module.replace(isCode, "");
+  return isCode.test(module) || own.some((u) => /\.tsx?$/.test(u))
+    ? module
+    : `${module}.js`;
+}
 /** How a file imports a module: like its other imports, or relative to itself. */
 export function specifierOf(
   project: Project,
@@ -63,6 +82,7 @@ export function specifierOf(
   used: readonly string[],
 ) {
   if (!module.startsWith("/")) return module;
+  module = ending(module, project.aliases, used);
   for (const [name, target] of project.aliases)
     if (module.startsWith(target) && used.some((u) => u.startsWith(name)))
       return name + module.slice(target.length);

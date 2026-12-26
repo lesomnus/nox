@@ -102,3 +102,51 @@ test("rows move in and out of slots", async ({ studio, page }) => {
   // Taking hold of a row selects it, so its new place has to be there all along.
   await studio.saved(toolbar(save.replace("actions", "center")));
 });
+
+test.describe("a container in a property", () => {
+  const holds = (
+    actions: string,
+  ) => `import { Button, PageToolbar, Stack, Text } from "@lesomnus/nox";
+
+export default function Screen() {
+  return (
+    <Stack>
+      <PageToolbar
+        actions={
+${actions.replace(/^/gm, "          ")}
+        }
+      >
+        Title
+      </PageToolbar>
+    </Stack>
+  );
+}
+`;
+  const source = holds(`<Stack gap={8}>
+  <Text>Saved</Text>
+  <Button type="button">Send</Button>
+</Stack>`);
+  test.use({ source });
+  test("is unwrapped into what the property can hold", async ({
+    studio,
+    page,
+  }) => {
+    await studio.layers().filter({ hasText: "Stack" }).nth(1).click();
+    await page.keyboard.press("Control+Backspace");
+    const loose = holds(`<>
+  <Text>Saved</Text>
+  <Button type="button">Send</Button>
+</>`);
+    await studio.saved(loose);
+    await expect(
+      page.locator('[role="treeitem"][aria-selected="true"]'),
+    ).toHaveCount(2);
+    // What is left is needed, and says so.
+    await studio.layers().filter({ hasText: "Fragment" }).click();
+    await page.keyboard.press("Control+Shift+G");
+    await expect(page.getByRole("status")).toContainText("holds one element");
+    expect(studio.read()).toBe(loose);
+    await page.keyboard.press("Control+z");
+    await studio.saved(source);
+  });
+});

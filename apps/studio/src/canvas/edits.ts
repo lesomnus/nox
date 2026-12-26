@@ -4,7 +4,15 @@ import { shift } from "../state/shift";
 import { appInfo } from "../state/app";
 import { isUtility } from "../state/html";
 import { stepsOf, utilityFor } from "../state/tailwind";
-import { fits, fitsRoot, homeless, refusal, ROOT } from "../state/nesting";
+import {
+  fits,
+  fitsRoot,
+  homeless,
+  refusal,
+  refusalOfNew,
+  ROOT,
+} from "../state/nesting";
+import { takesAny } from "../palette/components";
 import {
   areLoose,
   cancelling,
@@ -14,6 +22,7 @@ import {
   getState,
   isLoose,
   layerById,
+  getSession,
   nameOfLayer,
   notify,
   pendingValues,
@@ -941,14 +950,29 @@ export function locateInsert(
   }
   return refusedBy;
 }
-/** The selection, or its closest ancestor, that accepts a component. */
-export function insertTarget(name = "Text") {
+/** The selection, or its closest ancestor, that accepts a component, or anything at all. */
+export function insertTarget(name?: string) {
   const { model, selected } = getState();
   const { layers } = model;
   let layer = layers.find((l) => l.id === selected) ?? layers[0];
-  while (layer && !fits(layers, layer, name))
-    layer = parentOf(layers, layer.id)!;
+  const takes = (layer: Layer) =>
+    name ? !refusalOfNew(layers, layer, name) : takesAnyOnce(layers, layer);
+  while (layer && !takes(layer)) layer = parentOf(layers, layer.id)!;
   return layer as Layer | undefined;
+}
+let taking: {
+  layers: readonly Layer[];
+  app: unknown;
+  known: Map<Layer, boolean>;
+};
+/** The interface asks after every change of its state. */
+function takesAnyOnce(layers: readonly Layer[], layer: Layer) {
+  const app = appInfo();
+  if (taking?.layers !== layers || taking.app !== app)
+    taking = { layers, app, known: new Map() };
+  const { known } = taking;
+  if (!known.has(layer)) known.set(layer, takesAny(layers, layer));
+  return known.get(layer)!;
 }
 /** Insert next to the selection. */
 export function insertAtSelection(name: string) {
@@ -981,6 +1005,8 @@ export async function insertText() {
   textExpected();
   const before = getState().pick;
   const added = await insertAtSelection("Text");
+  // What is typed now and the layer are one step.
+  const step = added ? getSession().nextStep("undo")?.id : undefined;
   const ready = () => {
     const { selected, model, pick } = getState();
     const node = nodeOf(selected);
@@ -993,5 +1019,5 @@ export async function insertText() {
     await new Promise((resolve) => setTimeout(resolve, 20));
   const text = textArrived();
   const { selected } = getState();
-  if (added && ready()) startText(selected, "content", text || undefined);
+  if (added && ready()) startText(selected, "content", text || undefined, step);
 }

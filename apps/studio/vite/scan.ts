@@ -643,11 +643,21 @@ function describe(
   const own = specifiers.filter(
     (s) => /^\.\.?\//.test(s) || aliases.some(([name]) => s.startsWith(name)),
   );
-  const ending = own.some((s) => /\.tsx?$/.test(s))
-    ? "source"
-    : own.some((s) => /\.jsx?$/.test(s))
-      ? ".js"
-      : "";
+  // What a file without imports of its own does: what most of the app does, or has to do.
+  const { Node16, NodeNext } = ts.ModuleResolutionKind;
+  const strict = [Node16, NodeNext].some((k) => k === options.moduleResolution);
+  const count = (kind: RegExp) => own.filter((s) => kind.test(s)).length;
+  const [source, built, bare] = [
+    count(/\.tsx?$/),
+    count(/\.jsx?$/),
+    strict ? 0 : count(/(^|\/)[^./]*$|\.\.?$/),
+  ];
+  const ending =
+    source > Math.max(built, bare)
+      ? "source"
+      : built > bare || strict
+        ? ".js"
+        : "";
 
   function add(
     symbol: TS.Symbol,

@@ -426,7 +426,12 @@ pub fn removal(source: &str, range: Range) -> Change {
         let trailing = after.len() - after.trim_start_matches(BLANKS).len();
         (
             if is_blank(after) { leading } else { 0 },
-            if is_blank(before) { trailing } else { 0 },
+            // Of the spaces around it, one stays.
+            if is_blank(before) || (leading > 0 && !is_blank(after)) {
+                trailing
+            } else {
+                0
+            },
         )
     };
     Change {

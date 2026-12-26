@@ -3,7 +3,7 @@ import { insertAtSelection, insertTarget } from "../canvas/edits";
 import { zoomTo, zoomToFit, zoomToSelection } from "../canvas/view";
 import { Glyph } from "../icons";
 import { selectionActions } from "../state/actions";
-import { fits, fitsRoot } from "../state/nesting";
+import { fitsRoot, refusalOfNew } from "../state/nesting";
 import {
   canRedo,
   canUndo,
@@ -109,7 +109,8 @@ function inserts(query: string): Finding[] {
   return search(query)
     .filter(
       ({ name }) =>
-        fitsRoot(layers, name) || around.some((l) => fits(layers, l, name)),
+        fitsRoot(layers, name) ||
+        around.some((l) => !refusalOfNew(layers, l, name)),
     )
     .map(({ name, label }) => ({
       key: `insert-${name}`,

@@ -3,8 +3,8 @@
 use std::collections::{HashMap, HashSet};
 
 use nox_studio_engine::{
-    Allow, ChangeKind, CodeAction, CodeError, EditCommand, RangeHandle, RangeKind, Scope, Symbol,
-    Target, edit_batch, edit_code, inspect, outline, ranges, replace,
+    Allow, Catalog, ChangeKind, CodeAction, CodeError, EditCommand, Engine, RangeHandle, RangeKind,
+    Scope, Symbol, Target, edit_batch, edit_code, inspect, outline, ranges, replace,
 };
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -31,6 +31,9 @@ struct Case {
     commands: Vec<Json>,
     /// Where the ranges come from, if not the source and scope of the edit.
     ranges_from: Option<From>,
+    /// The settings of the formatter for the file.
+    #[serde(default)]
+    format: Json,
     expect: Json,
 }
 
@@ -92,7 +95,12 @@ fn find_range(source: &str, scope: &Scope, wanted: &str) -> String {
 fn run(corpus: &Corpus, case: &Case) -> Json {
     let source = corpus.source(&case.source);
     let scope = corpus.scope(&case.scope);
-    match edit_batch(source, FILE, &scope, &corpus.commands(case)) {
+    let mut catalog = Catalog::default();
+    if case.format.is_object() {
+        let format = json!({ "default": case.format });
+        catalog.format = serde_json::from_value(format).expect("the settings are valid");
+    }
+    match Engine::new(catalog).edit_batch(source, FILE, &scope, &corpus.commands(case)) {
         Ok(edited) => {
             let mut summary = json!(edited.summary);
             let summary = summary.as_object_mut().expect("a summary is an object");
