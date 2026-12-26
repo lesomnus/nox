@@ -13,6 +13,7 @@
   color: var(--studio-agent);
 }
 .assistant {
+  container: assistant / size;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -389,7 +390,8 @@ button.tool-head:hover {
 
 /* What waits for the person */
 .dock {
-  flex: none;
+  flex: 0 1 auto;
+  min-height: 0;
   display: grid;
   gap: 8px;
   max-height: 60%;
@@ -433,6 +435,14 @@ button.tool-head:hover {
 }
 .review-bar .card-actions {
   margin: 0;
+}
+/* Saving and discarding stay in view while the rest of it scrolls. */
+.dock:has(> .review-bar) {
+  scroll-padding-bottom: 112px;
+}
+.dock > .review-bar:last-child {
+  position: sticky;
+  bottom: 0;
 }
 .card-line[data-tone="ask"] {
   flex-wrap: wrap;
@@ -1537,6 +1547,33 @@ p.card-hint.card-hint {
   min-height: 28px;
   padding: 2px 10px;
 }
+/* In a low window the middle scrolls, and what can be done stays in view. */
+.ask > :not(.ask-body, .change) {
+  flex: none;
+}
+.ask > :is(.ask-body, .change) {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ask-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.ask-body:empty {
+  display: none;
+}
+.ask-body .task-card > .card-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--ui-shade-28);
+}
+/* The conversation has it as well, and the question is more urgent. */
+.ask[data-low] .ask-body:has(> .task-card) > .ask-text {
+  display: none;
+}
 .ask-text {
   max-height: 132px;
   overflow: auto;
@@ -1690,4 +1727,28 @@ p.card-hint.card-hint {
 .ask-away .card-actions button {
   min-height: 26px;
   padding: 2px 10px;
+}
+
+/* In a low window the request takes one line, so that there is room for what waits for an answer. */
+@container assistant (max-height: 380px) {
+  .composer textarea {
+    min-height: 26px;
+    max-height: 62px;
+  }
+  .composer-box:has(> footer > small) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    column-gap: 4px;
+    padding: 4px 6px;
+  }
+  .composer-box:has(> footer > small) > :not(textarea, footer) {
+    grid-column: 1 / -1;
+  }
+  .composer-box > footer:has(> small) {
+    margin-top: 0;
+  }
+  .composer footer > small {
+    display: none;
+  }
 }
