@@ -168,6 +168,41 @@ test("what is typed waits while another window drags", async ({
   await other.page.context().close();
 });
 
+test("Escape selects the old value before the next key", async ({
+  studio,
+  page,
+}) => {
+  // As on a slow machine, where the next keys come before a frame is drawn.
+  await page.evaluate(() => {
+    const draw = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (run) =>
+      draw(() => setTimeout(() => run(performance.now()), 300));
+  });
+  const drawn = () =>
+    page.evaluate(() => new Promise((r) => requestAnimationFrame(r)));
+  const fields: [Locator, Locator, was: string, typed: string][] = [
+    [studio.layers().nth(1), studio.field("gap"), "8", "32"],
+    [row(studio, "Alpha"), editor(page, "Text"), "Alpha", "Hi"],
+    [row(studio, "City"), editor(page, "Label"), "City", "Go"],
+    [studio.layers().nth(4), editor(page, "Background"), "surface", "red"],
+  ];
+  for (const [layer, field, was, typed] of fields) {
+    await layer.click();
+    await field.click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("24");
+    await page.keyboard.press("Escape");
+    await expect(field).toHaveValue(was);
+    await page.keyboard.type(typed[0]);
+    await drawn();
+    await page.keyboard.type(typed.slice(1));
+    await expect(field).toHaveValue(typed);
+    await page.keyboard.press("Escape");
+    await expect(field).toHaveValue(was);
+  }
+  expect(studio.read()).toBe(source);
+});
+
 test("a field that goes away saves or says why not, and its keys change nothing", async ({
   studio,
   page,
