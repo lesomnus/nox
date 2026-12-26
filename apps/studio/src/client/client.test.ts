@@ -577,4 +577,37 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
     await edit.set("n0", "gap", 11);
     expect(read()).toBe(later.replace("gap={8}", "gap={11}"));
   });
+
+  it("saves an edit that arrives before a new server has the document", async () => {
+    let restarted = false;
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let refused = () => {};
+    const early = new Promise<void>((resolve) => (refused = resolve));
+    const edit = await open({
+      fetch: async (url, init) => {
+        const { op } = JSON.parse(String(init?.body));
+        if (restarted && op === "document.open") await gate;
+        const response = await fetch(url, init);
+        if (restarted && op === "task.run") refused();
+        return response;
+      },
+    });
+    const { pid } = server;
+    restarted = true;
+    process.kill(pid!, "SIGKILL");
+    await until(() => !edit.getState().connected);
+    const saved = edit.set("n0", "gap", 10);
+    saved.catch(() => {});
+    // After a second crash it stays away, and otherwise this does nothing.
+    await until(() => server.pid !== pid || server.status !== "running");
+    await server.restart();
+    // It is sent again until the server answers, or it waits for the document.
+    await Promise.race([early, new Promise((r) => setTimeout(r, 1500))]);
+    expect(read()).toBe(SCREEN);
+    release();
+    await saved;
+    expect(read()).toBe(SCREEN.replace("gap={8}", "gap={10}"));
+    expect(edit.getState().error).toBeNull();
+  }, 20_000);
 });
