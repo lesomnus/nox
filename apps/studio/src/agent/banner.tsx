@@ -11,7 +11,13 @@ import {
 } from "../state/store";
 import { toggleMarks, useMarks, useMarksShown } from "../state/marks";
 import { showAssistant, useAskShows } from "./state";
-import { countOf, Decide, useServer, yoursOf } from "./task-card";
+import {
+  countOf,
+  Decide,
+  ForeignActions,
+  useServer,
+  yoursOf,
+} from "./task-card";
 
 const who = ({ label }: Holder) => label;
 
@@ -32,8 +38,11 @@ export function HolderBanner() {
     works && taskPhase(task) === "review" ? "working" : task && taskPhase(task);
   const { mine } = holder;
   const pending = task?.execution === "pending" && phase !== "asks_scope";
-  const text =
-    phase === "review"
+  const text = task?.unattended
+    ? phase === "review"
+      ? `A draft of ${who(holder)} waits, and its window is closed.`
+      : `${who(holder)} is at work for a window that is closed.`
+    : phase === "review"
       ? `Changes by ${who(holder)} wait for review. View only.`
       : pending
         ? mine
@@ -101,6 +110,7 @@ export function HolderBanner() {
           Review
         </Button>
       )}
+      {!mine && task && holder.kind === "ai" && <ForeignActions task={task} />}
       {mine && task && phase !== "review" && (
         <Button type="button" onClick={() => stop(task)}>
           <Glyph name="stop" size={12} />

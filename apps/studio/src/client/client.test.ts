@@ -610,4 +610,48 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
     expect(read()).toBe(SCREEN.replace("gap={8}", "gap={10}"));
     expect(edit.getState().error).toBeNull();
   }, 20_000);
+
+  it("knows an edit whose answer got lost with the server, and saves the next ones", async () => {
+    let lose = false;
+    const edit = await open({
+      fetch: async (url, init) => {
+        const { op } = JSON.parse(String(init?.body));
+        const response = await fetch(url, init);
+        if (!lose || op !== "task.run") return response;
+        // It is saved, and nobody gets to know.
+        lose = false;
+        process.kill(server.pid!, "SIGKILL");
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    await edit.set("n0", "gap", 9);
+    const { pid } = server;
+    const at = edit.getState().revision;
+    lose = true;
+    const first = edit.set("n0", "gap", 10, { at });
+    const second = edit.set("n0", "padding", 4, { at });
+    expect(edit.getState().unsent).toBe(0);
+    await until(() => edit.getState().unsent === 2);
+    await until(() => server.pid !== pid || server.status !== "running");
+    await server.restart();
+    await Promise.all([first, second]);
+    expect(read()).toBe(SCREEN.replace("gap={8}", "gap={10} padding={4}"));
+    expect(edit.getState()).toMatchObject({ unsent: 0, error: null });
+  }, 20_000);
+
+  it("tells whether only its own values lead from one version to another", async () => {
+    const edit = await open();
+    const { revision: start } = edit.getState();
+    const { revision: one } = await edit.set("n0", "gap", 9);
+    const { revision: two } = await edit.set("n1", "content", "One");
+    expect(await edit.onlyOwnValues(start, two)).toBe(true);
+    expect(await edit.onlyOwnValues(one, two)).toBe(true);
+    expect(await edit.onlyOwnValues(two, one)).toBe(false);
+    const { revision: moved } = await edit.move("n1", "n2");
+    expect(await edit.onlyOwnValues(start, moved)).toBe(false);
+    const other = await open();
+    const { revision: theirs } = await other.set("n0", "gap", 30);
+    await until(() => edit.getState().revision === theirs);
+    expect(await edit.onlyOwnValues(moved, theirs)).toBe(false);
+  });
 });

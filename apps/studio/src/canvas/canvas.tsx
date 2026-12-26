@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   getState,
   hover,
-  isLocked,
+  isStill,
   isSelected,
   layerById,
   select,
@@ -404,7 +404,7 @@ export function Canvas() {
         if (!isSelected(hit.id)) select(hit.id, hit.instance);
         else if (getState().selection.length === 1)
           select(hit.id, hit.instance);
-        if (!isLocked(getState())) startMove(e, layer);
+        if (!isStill(getState())) startMove(e, layer);
       }}
       onContextMenu={(e) => {
         if (!design || passing) return;

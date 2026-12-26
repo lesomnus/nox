@@ -45,6 +45,8 @@ import { actionsFor, suggestionsFor } from "./suggestions";
 import {
   Actions,
   countOf,
+  Foreign,
+  isMine,
   needsRun,
   screenOf,
   RunCard,
@@ -132,7 +134,11 @@ function Box({ chat }: { chat: Chat | undefined }) {
       {works ? (
         <Working turn={running ? last : undefined} chat={chat} task={task} />
       ) : task ? (
-        <Review turn={last} task={task} />
+        isMine(task) ? (
+          <Review turn={last} task={task} />
+        ) : (
+          <Foreign task={task} />
+        )
       ) : (
         answered && last && <Answer turn={last} />
       )}
@@ -162,16 +168,16 @@ function Elsewhere({
             <Button type="button" onClick={() => goTo(paths[0])}>
               Go to {screenOf(paths[0])}
             </Button>
-            {task && !running && !needsRun(task) && (
+            {task && isMine(task) && !running && !needsRun(task) && (
               <Button
                 type="button"
                 title={`Save this draft to ${paths.map(nameOf).join(", ")}`}
                 onClick={act(() => saveDraft(task))}
               >
-                Accept
+                Save
               </Button>
             )}
-            {task && !running && (
+            {task && isMine(task) && !running && (
               <Button
                 type="button"
                 title={`Discard the draft in ${paths.map(nameOf).join(", ")}`}
@@ -285,7 +291,11 @@ function Working({
           </Button>
         )}
       </p>
-      {task?.expansion && <ScopeRequest task={task} />}
+      {task?.expansion && (
+        <div className="ask-body">
+          <ScopeRequest task={task} />
+        </div>
+      )}
     </>
   );
 }
@@ -306,12 +316,14 @@ function Review({
   const files = [...new Set(task.changes.map((c) => nameOf(c.file)))];
   return (
     <>
-      {turn && !inspected && textOf(turn) && (
-        <div className="ask-text">
-          <Markdown text={textOf(turn)} />
-        </div>
-      )}
-      <RunCard task={task} />
+      <div className="ask-body">
+        {turn && !inspected && textOf(turn) && (
+          <div className="ask-text">
+            <Markdown text={textOf(turn)} />
+          </div>
+        )}
+        <RunCard task={task} />
+      </div>
       <div className="ask-decide" role="group" aria-label="This draft">
         <Actions>
           {(act) => (
@@ -331,7 +343,7 @@ function Review({
                   leave();
                 })}
               >
-                Accept
+                Save
               </Button>
               <Button
                 type="button"
@@ -497,7 +509,13 @@ function Field({
             }
             if (e.key !== "Enter" || e.shiftKey) return;
             e.preventDefault();
-            if ((e.ctrlKey || e.metaKey) && task && !works && !text.trim())
+            if (
+              (e.ctrlKey || e.metaKey) &&
+              task &&
+              isMine(task) &&
+              !works &&
+              !text.trim()
+            )
               return void (
                 needsRun(task) ||
                 saveDraft(task).then(leave, (e: Error) =>

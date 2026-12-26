@@ -377,7 +377,6 @@ impl Core {
     }
 
     pub(crate) fn release_session(&mut self, session: &str) {
-        self.abandon_submitted(session);
         self.release_all(session, "session_closed");
     }
 

@@ -4,7 +4,7 @@ use std::fs;
 
 use serde_json::{Value, json};
 
-use crate::support::{Client, Document, Server, begin, workspace, write};
+use crate::support::{Client, Document, Events, Server, begin, workspace, write};
 
 const PAIR: &str = r#"import { Stack, Text } from "@lesomnus/nox";
 
@@ -346,4 +346,159 @@ async fn an_unreadable_file_of_drafts_is_put_aside() {
     assert_eq!(human.open("pair.tsx").await.source, PAIR);
     let aside = server.path(".nox-studio/drafts.unreadable.json");
     assert_eq!(fs::read_to_string(aside).unwrap(), "{ not");
+}
+
+/// Closes a window, and lets the time pass in which it could have been a reload.
+async fn close_window(server: &Server, of: &Client, stream: Events) {
+    drop(stream);
+    // The server hears of it a moment later.
+    loop {
+        let state = of.ok("state.read", json!({})).await;
+        let sessions = state["sessions"].as_array().unwrap();
+        let session = sessions.iter().find(|s| s["id"] == of.session).unwrap();
+        if session["connected"] == false {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    server.clock.advance(1_200);
+    server.studio.tick();
+}
+
+#[tokio::test]
+async fn a_draft_of_a_closed_window_is_offered_to_the_others() {
+    let server = Server::tsx(&[("pair.tsx", PAIR)]).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    let stream = human.subscribe().await;
+    let (pair, task) = draft(&human, &ai).await;
+    let other = server.client("human").await;
+    let mut events = other.subscribe().await;
+    let params = json!({ "task": task });
+    assert_eq!(other.task(&task).await["unattended"], false);
+    assert_eq!(other.err("task.adopt", params.clone()).await, "forbidden");
+
+    close_window(&server, &human, stream).await;
+    loop {
+        let told = events.wait("task.changed").await;
+        if told["task"]["unattended"] == true {
+            break;
+        }
+    }
+    assert_eq!(other.task(&task).await["state"], "submitted");
+    // An agent does not decide about its own work.
+    assert_eq!(ai.err("task.adopt", params.clone()).await, "forbidden");
+    other.ok("task.adopt", params.clone()).await;
+    let seen = other.task(&task).await;
+    assert_eq!(
+        (&seen["approver"], &seen["unattended"]),
+        (&json!(other.session), &json!(false))
+    );
+    // The first window comes back, and only looks now.
+    let _stream = human.subscribe().await;
+    assert_eq!(human.err("task.amend.undo", params).await, "forbidden");
+    let mut now = pair.clone();
+    now.revision = seen["drafts"][0]["revision"].as_str().unwrap().into();
+    amend(&other, &task, &now, set("n1", "content", json!("first"))).await;
+    commit(&other, &task).await;
+    assert_eq!(server.text("pair.tsx"), drafted().replace("one", "first"));
+}
+
+#[tokio::test]
+async fn a_window_that_loads_again_keeps_its_draft() {
+    let server = Server::tsx(&[("pair.tsx", PAIR)]).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    let stream = human.subscribe().await;
+    let (_, task) = draft(&human, &ai).await;
+    let other = server.client("human").await;
+    let params = json!({ "task": task });
+    drop(stream);
+    server.clock.advance(1_000);
+    server.studio.tick();
+    let stream = human.subscribe().await;
+    server.clock.advance(60_000);
+    server.studio.tick();
+    assert_eq!(other.task(&task).await["unattended"], false);
+    assert_eq!(other.err("task.adopt", params).await, "forbidden");
+
+    // It also gets it back if nobody took it over meanwhile.
+    close_window(&server, &human, stream).await;
+    assert_eq!(other.task(&task).await["unattended"], true);
+    let stream = human.subscribe().await;
+    assert_eq!(other.task(&task).await["unattended"], false);
+    close_window(&server, &human, stream).await;
+    // By now the session is over.
+    server.clock.advance(300_000);
+    server.studio.tick();
+    let other = server.client("human").await;
+    let seen = other.task(&task).await;
+    assert_eq!(
+        (&seen["state"], &seen["unattended"]),
+        (&json!("submitted"), &json!(true))
+    );
+    let human = resumed(&server, &human.key).await;
+    commit(&human, &task).await;
+    assert_eq!(server.text("pair.tsx"), drafted());
+}
+
+#[tokio::test]
+async fn an_agent_that_is_done_after_the_window_closed_keeps_its_draft() {
+    let server = Server::tsx(&[("pair.tsx", PAIR)]).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    let pair = human.open("pair.tsx").await;
+    let task = begin(&human, &ai, &[&pair]).await;
+    ai.batch(&task, json!([edit(&pair, set("n0", "gap", json!(20)))]))
+        .await;
+    human.ok("session.close", json!({})).await;
+    let step = ai.preview(&task).await["task"]["step"].clone();
+    ai.ok("task.submit", json!({ "task": task, "step": step }))
+        .await;
+    server.clock.advance(5_000);
+    let other = server.client("human").await;
+    let seen = other.task(&task).await;
+    assert_eq!(
+        (&seen["state"], &seen["unattended"]),
+        (&json!("submitted"), &json!(true))
+    );
+    // The window that takes it over is the one that gets it back.
+    other.ok("task.adopt", json!({ "task": task })).await;
+    let key = human.key.clone();
+    drop(human);
+    let (server, _) = restart(server, other, ai).await;
+    let human = resumed(&server, &key).await;
+    assert_ne!(human.task(&task).await["approver"], human.session);
+}
+
+#[tokio::test]
+async fn anybody_can_discard_a_draft_after_a_word_to_confirm_it() {
+    let server = Server::tsx(&[("pair.tsx", PAIR)]).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    let _stream = human.subscribe().await;
+    let (pair, task) = draft(&human, &ai).await;
+    let other = server.client("human").await;
+    let forced = json!({ "task": task, "force": true });
+    assert_eq!(
+        other.err("task.rollback", json!({ "task": task })).await,
+        "forbidden"
+    );
+    let stranger = server.client("ai").await;
+    assert_eq!(
+        stranger.err("task.rollback", forced.clone()).await,
+        "forbidden"
+    );
+    other.ok("task.rollback", forced.clone()).await;
+    let seen = human.task(&task).await;
+    assert_eq!(
+        (&seen["state"], &seen["reason"]),
+        (&json!("rolled_back"), &json!("discarded_elsewhere"))
+    );
+    assert_eq!(server.text("pair.tsx"), PAIR);
+
+    // What a person changes by themselves is not for others to discard.
+    let own = begin(&human, &human, &[&pair]).await;
+    assert_eq!(
+        other
+            .err("task.rollback", json!({ "task": own, "force": true }))
+            .await,
+        "forbidden"
+    );
 }

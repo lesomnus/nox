@@ -25,6 +25,18 @@ it("does not take the task of somebody else after a server restart", () => {
   );
 });
 
+it("ends a step that was running when the person stopped the turn", () => {
+  const id = { turn: 1 };
+  const events = [
+    { ...id, type: "turn", prompt: "Go", selection: null },
+    { ...id, type: "tool", call: "a", title: "Read", state: "done" },
+    { ...id, type: "tool", call: "b", title: "Edit", state: "running" },
+    { ...id, type: "done", outcome: "cancelled" },
+  ] as unknown as ChatEvent[];
+  const [{ parts }] = events.reduce(reduceChat, [] as ChatTurn[]);
+  expect(parts).toMatchObject([{ state: "done" }, { state: "stopped" }]);
+});
+
 it("shows a thought until something is said or done, and how long it took", () => {
   const id = { turn: 1 };
   const events = [

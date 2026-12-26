@@ -58,7 +58,7 @@ test("a draft stays with its screen, and another screen gets a request of its ow
   await studio.selectLayer(0);
   await page.keyboard.press("Control+k");
   await ask(page, "Polish this card");
-  await expect(button("Accept")).toBeVisible({ timeout: 20_000 });
+  await expect(button("Save")).toBeVisible({ timeout: 20_000 });
 
   await open(page, studio, "second.tsx", "Other screen");
   await studio.selectLayer(2);
@@ -78,7 +78,7 @@ test("a draft stays with its screen, and another screen gets a request of its ow
   await expect(away).toHaveCount(0);
   await expect(studio.node(0)).toHaveCSS("row-gap", "24px");
   await expect(dock).toHaveCount(2);
-  await button("Accept").click();
+  await button("Save").click();
   await expect
     .poll(() => readFileSync(fileOf(studio, "second.tsx"), "utf8"))
     .toBe(second.replace("{16}", "{24}"));
@@ -92,7 +92,7 @@ test("a draft stays with its screen, and another screen gets a request of its ow
   await expect(box).toContainText("This is calmer now");
   await ask(page, "Make the gap larger");
   await expect(box).toContainText("The gap is 28px now", { timeout: 20_000 });
-  await button("Accept").click();
+  await button("Save").click();
   await expect.poll(studio.read).toContain("gap={28}");
 });
 
@@ -104,9 +104,9 @@ test("a draft can be accepted from another screen, with its file named", async (
   await studio.selectLayer(0);
   await page.keyboard.press("Control+k");
   await ask(page, "Polish this card");
-  await expect(button("Accept")).toBeVisible({ timeout: 20_000 });
+  await expect(button("Save")).toBeVisible({ timeout: 20_000 });
   await open(page, studio, "second.tsx", "Other screen");
-  const accept = away.getByRole("button", { name: "Accept" });
+  const accept = away.getByRole("button", { name: "Save" });
   await expect(accept).toHaveAttribute(
     "title",
     "Save this draft to profile.tsx",
@@ -143,7 +143,7 @@ test.describe("while the agent works", () => {
     });
     await away.getByRole("button", { name: "Go to profile" }).click();
     await expect(box).toContainText("The gap is 28px now", { timeout: 40_000 });
-    await button("Accept").click();
+    await button("Save").click();
     await expect.poll(studio.read).toContain("gap={28}");
     expect(readFileSync(fileOf(studio, "second.tsx"), "utf8")).toBe(second);
   });
@@ -169,13 +169,13 @@ test.describe("while the agent works", () => {
     await expect(
       box.getByRole("list", { name: "Waiting requests" }),
     ).toContainText("second.tsx");
-    await expect(button("Accept")).toBeVisible({ timeout: 40_000 });
+    await expect(button("Save")).toBeVisible({ timeout: 40_000 });
     await expect(box).toContainText("This is calmer now");
 
     await open(page, studio, "second.tsx", "Other screen");
-    await expect(button("Accept")).toBeVisible({ timeout: 40_000 });
+    await expect(button("Save")).toBeVisible({ timeout: 40_000 });
     await expect(studio.node(0)).toHaveCSS("row-gap", "24px");
-    await button("Accept").click();
+    await button("Save").click();
     await expect
       .poll(() => readFileSync(fileOf(studio, "second.tsx"), "utf8"))
       .toBe(second.replace("{16}", "{24}"));

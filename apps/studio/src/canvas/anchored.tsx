@@ -13,6 +13,11 @@ const EDGE = { top: 28, side: 28, end: 12 };
 /** What it is near enough for if the first distance has no room. The outline still shows. */
 const LEAST = 10;
 
+/** How much of the selection stays in view above or below a box. */
+const SEEN = 96;
+/** A box that is not taller than this leaves out what is not needed. */
+const LOW = 320;
+
 type Size = { width: number; height: number };
 type Edges = { left: number; top: number; right: number; bottom: number };
 type Side = "below" | "above" | "right" | "left";
@@ -59,6 +64,19 @@ export function placeBeside(
 }
 
 /**
+ * How tall a box may be so that there is a place for it which covers nothing. In a wide pane that is
+ * beside the selection, and otherwise both share the height.
+ */
+export function tallest(at: Edges, box: Size, pane: Size) {
+  const width = pane.width - EDGE.side - EDGE.end;
+  const height = pane.height - EDGE.top - EDGE.end;
+  const seen = (length: number) => Math.min(SEEN, length) + LEAST;
+  return width >= box.width + seen(at.right - at.left)
+    ? height
+    : height - seen(at.bottom - at.top);
+}
+
+/**
  * How far something has to move so that a box has room on one of its sides, or undefined if the
  * box is too large for the pane. As much of it as possible stays in view.
  */
@@ -90,7 +108,8 @@ export function roomFor(at: Edges, box: Size, pane: Size) {
 /**
  * A box of Studio next to something on the canvas: below it, or above or beside it where that has
  * no room. It stays inside the pane, also when what it is about is scrolled away or gone. With
- * `clear` it never opens over what it is about: the canvas moves if no side has room.
+ * `clear` it never opens over what it is about: the canvas moves if no side has room, and the box is
+ * not taller than there is room for.
  */
 export function Anchored({
   area,
@@ -120,7 +139,6 @@ export function Anchored({
     if (!node || !pane) return;
     const rect = (last.current = area() ?? last.current);
     const { clientWidth: width, clientHeight: height } = pane;
-    const own = { width: node.offsetWidth, height: node.offsetHeight };
     const { x, y, zoom } = view;
     const at = rect
       ? {
@@ -130,12 +148,19 @@ export function Anchored({
           bottom: y + (rect.y + rect.height) * zoom,
         }
       : {
-          left: (width - own.width) / 2,
+          left: (width - node.offsetWidth) / 2,
           top: 0,
           right: width / 2,
           bottom: height / 3,
         };
     const room = { width, height };
+    if (clear && rect) {
+      const most = tallest(at, { width: node.offsetWidth, height: 0 }, room);
+      const limit = `${Math.max(0, Math.floor(most))}px`;
+      if (node.style.maxHeight !== limit) node.style.maxHeight = limit;
+      node.toggleAttribute("data-low", most < LOW);
+    }
+    const own = { width: node.offsetWidth, height: node.offsetHeight };
     // It does not jump to another side only because its text has got longer.
     const found = placeBeside(at, own, room, gap, side.current);
     side.current = found?.side ?? side.current;

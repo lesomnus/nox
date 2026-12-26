@@ -25,7 +25,7 @@ import {
   dragEdit,
   getState,
   hover,
-  isLocked,
+  isStill,
   isLoose,
   isMovable,
   openInsert,
@@ -115,7 +115,7 @@ export function Layers() {
   const opened = useStudio((s) => s.opened.ids);
   const hovered = useStudio((s) => s.hovered);
   const design = useStudio((s) => s.mode === "design");
-  const locked = useStudio(isLocked);
+  const locked = useStudio(isStill);
   // Taking hold of a row selects it, and the places it could go to have to stay.
   const holder = drag ? drag.holder : selection.length === 1 ? selected : "";
   const marks = useMarks();

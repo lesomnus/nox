@@ -591,13 +591,13 @@ async fn a_submitted_task_waits_for_its_approver_even_if_the_ai_is_gone() {
         Some(it.human.session.clone())
     );
 
-    // Without its approver there is nobody to wait for.
+    // Without its approver it waits for another window to take it over.
     let it = delegated(ExecutionPolicy::Ask, json!({})).await;
     it.batch(&it.file, follow()).await;
     it.ai.ok("task.submit", it.step(1)).await;
     it.human.ok("session.close", json!({})).await;
-    assert_eq!(it.ai.task(&it.task).await["reason"], "session_closed");
-    assert_eq!(it.ai.owner(&it.file).await, None);
+    assert_eq!(it.ai.task(&it.task).await["state"], "submitted");
+    assert_eq!(it.ai.owner(&it.file).await, Some(it.ai.session.clone()));
 }
 
 #[tokio::test]
