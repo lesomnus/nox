@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import {
   Checkbox,
   Icon,
@@ -378,11 +379,10 @@ export function leaveField(
 ) {
   const input = e.currentTarget;
   if (!typing) return input.blur();
-  cancel();
-  requestAnimationFrame(() => {
-    // Selecting takes the focus, and somebody may be in another field already.
-    if (document.activeElement === input) input.select();
-  });
+  // Selected before the next key, which would otherwise replace what was typed after this one.
+  flushSync(cancel);
+  // Selecting takes the focus, and somebody may be in another field already.
+  if (document.activeElement === input) input.select();
 }
 
 /**
