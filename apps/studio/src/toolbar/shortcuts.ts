@@ -38,6 +38,7 @@ import {
   watchFields,
   watchReload,
 } from "../state/guard";
+import { dropText, selectText, textSelected } from "../state/quotes";
 import { siblingsOf } from "../state/tree";
 
 export { mod };
@@ -145,6 +146,21 @@ const step = (by: 1 | -1) => {
   return !!next;
 };
 
+/** Selects everything next to the selection, or the outermost layers. */
+function selectSiblings() {
+  if (getState().mode !== "design") return;
+  onSelection(() => {
+    const { model, selected } = getState();
+    const { layers } = model;
+    const all = selected
+      ? siblingsOf(layers, selected)
+      : layers.filter((l) => !l.depth);
+    const others = all.map((l) => l.id).filter((id) => id !== selected);
+    // The last one leads.
+    selectAll(selected ? [...others, selected] : others);
+  });
+}
+
 /** Window-level shortcuts. Fields, menus and the running app keep their keys. */
 export function handleShortcut(e: KeyboardEvent) {
   const target = e.target as HTMLElement;
@@ -175,6 +191,9 @@ export function handleShortcut(e: KeyboardEvent) {
   /** For what changes the selected layers. The last edit may have selected others just now. */
   const later = (action: () => unknown) => run(() => onSelection(action));
   if (command) {
+    // The browser would select the text of the whole interface.
+    if (key === "a" && !e.shiftKey && !e.altKey)
+      return run(() => selectText(target) || selectSiblings());
     if (key === "z") return run(e.shiftKey ? redo : undo);
     if (key === "y") return run(redo);
     if (key === "0") return run(() => zoomTo(1));
@@ -183,7 +202,6 @@ export function handleShortcut(e: KeyboardEvent) {
     if (state.mode !== "design") return;
     if (key === "k" && !e.shiftKey) return run(openAsk);
     if (!state.selected && !selectionArrives()) return;
-    const { layers } = state.model;
     // The browser would load the page again.
     if (key === "r" && !e.shiftKey) return later(() => renameSelected());
     if (key === "d") return later(() => duplicateLayers(getState().selection));
@@ -192,15 +210,6 @@ export function handleShortcut(e: KeyboardEvent) {
     if (e.key === "Backspace") return later(unwrapSelection);
     if (key === "g")
       return later(e.shiftKey ? unwrapSelection : () => wrapSelection());
-    if (key === "a")
-      return run(() =>
-        selectAll([
-          ...siblingsOf(layers, state.selected)
-            .map((l) => l.id)
-            .filter((id) => id !== state.selected),
-          state.selected,
-        ]),
-      );
     return;
   }
   if (e.shiftKey && e.code === "Digit1") return run(zoomToFit);
@@ -310,13 +319,13 @@ function aboutLayers(e: ClipboardEvent) {
     !editing &&
     !e.defaultPrevented &&
     !isTextField(target) &&
-    !inScreen(target) &&
-    (document.getSelection()?.isCollapsed ?? true)
+    !inScreen(target)
   );
 }
 /** Copy, cut and paste layers with the shortcuts of the browser. */
 export function listenToClipboard() {
   const take = (read: () => string | undefined) => (e: ClipboardEvent) => {
+    if (textSelected()) return;
     const text = aboutLayers(e) ? read() : undefined;
     if (!text) return;
     e.preventDefault();
@@ -329,10 +338,12 @@ export function listenToClipboard() {
     e.preventDefault();
     void paste(e.clipboardData?.getData("text/plain") || undefined);
   };
+  document.addEventListener("pointerdown", dropText, true);
   document.addEventListener("copy", copy);
   document.addEventListener("cut", cut);
   document.addEventListener("paste", put);
   return () => {
+    document.removeEventListener("pointerdown", dropText, true);
     document.removeEventListener("copy", copy);
     document.removeEventListener("cut", cut);
     document.removeEventListener("paste", put);

@@ -126,10 +126,16 @@ export function paste(given = clip?.text) {
     return notify(
       "This was copied from another screen and uses its code. Only fixed properties can be pasted.",
     );
-  return run(
+  const added = run(
     { type: "paste", id: place.parent, index: place.index, source },
     { follow: "new", summary: `Paste ${counted(names.length)}` },
   );
+  // Nobody sees what is on the clipboard, and it can come from anywhere.
+  if (!roots)
+    void added?.then(
+      (ok) => ok && notify("Pasted the text of the clipboard as a Text."),
+    );
+  return added;
 }
 
 /** For menus. Shortcuts use the events of the browser, which need no permission. */

@@ -36,6 +36,28 @@
   --studio-line-strong: var(--ui-shade-60);
   --studio-empty: var(--ui-shade-115);
 }
+/* Only what somebody would quote is text to select. Everything else is a control or its name. */
+body {
+  user-select: none;
+}
+:is(
+  input,
+  textarea,
+  [contenteditable],
+  pre,
+  code,
+  .code,
+  .diff-body,
+  [role="log"],
+  [role="alert"],
+  .markdown,
+  .diff,
+  .diff-table,
+  .code-review,
+  .studio-status p
+) {
+  user-select: text;
+}
 .studio {
   display: grid;
   /* Nothing in a bar may make the window wider than it is. */

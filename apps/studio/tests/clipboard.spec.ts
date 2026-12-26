@@ -145,3 +145,51 @@ test.describe("layers with code", () => {
     );
   });
 });
+
+test("Ctrl+A is about layers and never about the text of the interface", async ({
+  studio,
+  page,
+}) => {
+  const chosen = page.locator('[role="treeitem"][aria-selected="true"]');
+  const text = () => page.evaluate(() => String(getSelection()));
+  const { x, y } = (await page.locator(".viewport").boundingBox())!;
+  await page.mouse.click(x + 12, y + 60);
+  await expect(chosen).toHaveCount(0);
+  await page.keyboard.press("Control+a");
+  await expect(chosen).toHaveCount(1);
+  await expect(studio.layers().first()).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(await text()).toBe("");
+  // Next to a selected layer, it is the others around it.
+  await studio.click(studio.node(3));
+  await studio.selectLayer(3);
+  await page.keyboard.press("Control+a");
+  await expect(chosen).toHaveCount(3);
+  await studio.selectLayer(2);
+  await page.keyboard.press("Control+c");
+  expect(await clipboard(page)).toBe('<Text size="sm">Alpha</Text>');
+
+  // The browser can still select all of the page, for example from its menu.
+  await page.evaluate(() => document.execCommand("selectAll"));
+  expect(await text()).not.toContain("Undo");
+  expect(await text()).not.toContain("Properties");
+  await page.evaluate(() => getSelection()!.removeAllRanges());
+
+  // Code is text. A press on a layer is about the layer again.
+  await page.keyboard.press("c");
+  const code = page.getByRole("region", { name: "Source code" });
+  await code.focus();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Control+c");
+  await expect.poll(() => clipboard(page)).toContain("export default function");
+  await studio.selectLayer(3);
+  expect(await text()).toBe("");
+  await page.keyboard.press("Control+c");
+  await expect.poll(() => clipboard(page)).toBe("<Text>Beta</Text>");
+  await page.keyboard.press("Control+v");
+  await studio.saved(
+    board(alpha + line("Beta") + line("Beta") + line("Gamma")),
+  );
+});
