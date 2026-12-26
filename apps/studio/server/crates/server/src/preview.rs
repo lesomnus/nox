@@ -79,7 +79,7 @@ impl Core {
             .with(json!({ "document": id, "revision": working.revision })));
         }
         let code = guarded(|| self.engine.preview(working.source, path))?;
-        let diagnostics = guarded(|| self.engine.diagnose(working.source))?;
+        let diagnostics = guarded(|| self.engine.diagnose(working.source, path))?;
         Ok(json!({
             "document": id,
             "path": path,

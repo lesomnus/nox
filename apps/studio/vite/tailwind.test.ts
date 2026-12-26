@@ -52,6 +52,9 @@ describe("the theme of Tailwind", () => {
   --text-shadow-sm: 0px 1px 0px black;
   --font-weight-bold: 700;
   --radius-md: 0.375rem;
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --leading-tight: 1.25;
+  --tracking-tight: -0.025em;
 }`,
     );
     write(
@@ -84,6 +87,11 @@ describe("the theme of Tailwind", () => {
       text: { lg: 18, huge: 80 },
       weights: { bold: 700 },
       radius: { md: 6 },
+      shadows: {
+        md: "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)",
+      },
+      leading: { tight: 1.25 },
+      tracking: { tight: "-0.025em" },
     });
   });
 
@@ -107,6 +115,9 @@ describe("the theme of Tailwind", () => {
   fontSize: { lg: ["1.125rem", { lineHeight: "1.75rem" }] },
   fontWeight: { bold: "700" },
   borderRadius: { DEFAULT: "0.25rem", full: "9999px" },
+  boxShadow: { DEFAULT: "0 1px 3px #0001", none: "none" },
+  lineHeight: { tight: "1.25", 6: "1.5rem" },
+  letterSpacing: { tight: "-0.025em" },
 } };`,
     );
     expect(await readTheme(root)).toEqual({
@@ -124,6 +135,9 @@ describe("the theme of Tailwind", () => {
       text: { lg: 18 },
       weights: { bold: 700 },
       radius: { DEFAULT: 4, full: 9999 },
+      shadows: { DEFAULT: "0 1px 3px #0001", none: "none" },
+      leading: { 6: "1.5rem", tight: 1.25 },
+      tracking: { tight: "-0.025em" },
     });
   });
 

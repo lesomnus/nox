@@ -218,6 +218,7 @@ export function draw() {
   const design = mode === "design";
   if (appInfo().utilities) followSaved(edit.savedRevision);
   const revisions = revisionsNow();
+  const dropped = getSession().dropped();
   dom.links.forEach((link, index) => {
     if (!link) return;
     const plans = [...revisions].map(
@@ -237,6 +238,7 @@ export function draw() {
       design,
       passing,
       plans,
+      dropped,
       props: preview?.props,
       situation: preview?.name,
     });

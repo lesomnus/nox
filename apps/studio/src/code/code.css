@@ -150,3 +150,31 @@
   padding: 4px 8px;
   font: 12px/18px var(--ui-font-sans);
 }
+
+.code-sheet {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.code-sheet > p {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 0;
+  padding: 6px 14px;
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+.code-sheet > p > button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--studio-accent);
+  font: inherit;
+  cursor: pointer;
+}
+.code-sheet > .code {
+  flex: 1;
+  min-height: 0;
+}

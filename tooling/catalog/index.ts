@@ -1,6 +1,7 @@
 import type { Category, ComponentInfo } from "./component";
 import { components as controls } from "./components";
 import type { PropField } from "./fields";
+import { styled } from "./html";
 import { rules } from "./nesting";
 import { layoutPresets, presets, starters, type PaletteItem } from "./palette";
 import { primitives } from "./primitives";
@@ -34,7 +35,7 @@ export { presets, type PaletteItem } from "./palette";
  * Format and content version. Removing or renaming an entry, field or option is
  * a major change. Additions are minor. The tests compare it with baseline.ts.
  */
-export const catalogVersion = "1.1.0";
+export const catalogVersion = "1.2.0";
 
 const definitions = { ...primitives, ...controls };
 export type ComponentName = keyof typeof definitions;
@@ -58,6 +59,8 @@ export const components = Object.fromEntries(
       ...definitions[name],
       props: {
         ...(definitions[name] as Partial<ComponentInfo>).props,
+        // Each of them renders one element, which gets both.
+        ...(Object.hasOwn(primitives, name) && styled),
         [nameAttribute]: { kind: "text" },
       },
       name,

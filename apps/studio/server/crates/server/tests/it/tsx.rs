@@ -481,3 +481,59 @@ export default function Page() {
     assert_eq!(code, "invalid_request");
     assert_eq!(options().await, json!(["A", "B"]));
 }
+
+#[tokio::test]
+async fn a_css_module_is_edited_and_undone_like_a_screen() {
+    const CSS: &str = ".card {\n  gap: 4px; /* ink */\n}\n\n.card:hover {\n  gap: 8px;\n}\n";
+    let server = Server::tsx(&[("card.module.css", CSS), ("plain.css", CSS)]).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    let refused = human
+        .err("document.open", json!({ "path": "plain.css" }))
+        .await;
+    assert_eq!(refused, "unsupported_file");
+    let sheet = human.open("card.module.css").await;
+    let gap = |id: &str| {
+        json!([edit(
+            &sheet,
+            json!({ "type": "set", "id": id, "name": "gap", "value": 12 })
+        )])
+    };
+    let run = |edits: Value| json!({ "summary": "gap", "edits": edits });
+    assert_eq!(human.err("task.run", run(gap("r1"))).await, "edit_rejected");
+    human.ok("task.run", run(gap("r0"))).await;
+    let wide = CSS.replace("gap: 4px", "gap: 12px");
+    assert_eq!(server.text("card.module.css"), wide);
+    let token = human.acquire(&sheet.id).await;
+    let leases = json!({ "leases": [{ "document": sheet.id, "token": token }] });
+    human.ok("history.undo", leases.clone()).await;
+    assert_eq!(server.text("card.module.css"), CSS);
+
+    // An AI session needs the whole file and the permission for the command.
+    for (operation, components, reply) in [
+        ("insert", None, Some("operation_denied")),
+        ("set", Some(["Card"]), Some("out_of_scope")),
+        ("set", None, None),
+    ] {
+        let token = human.acquire(&sheet.id).await;
+        let begun = human
+            .ok(
+                "task.begin",
+                json!({
+                    "summary": "gap",
+                    "actor": ai.session,
+                    "targets": [{ "document": sheet.id, "components": components }],
+                    "operations": [operation],
+                    "leases": [{ "document": sheet.id, "token": token }],
+                }),
+            )
+            .await;
+        let task = begun["task"]["id"].clone();
+        let batch = json!({ "task": task, "edits": gap("r0") });
+        match reply {
+            Some(code) => assert_eq!(ai.err("task.batch", batch).await, code),
+            None => drop(ai.ok("task.batch", batch).await),
+        }
+        human.ok("task.rollback", json!({ "task": task })).await;
+    }
+    assert_eq!(server.text("card.module.css"), CSS);
+}

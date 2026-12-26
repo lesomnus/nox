@@ -8,7 +8,7 @@ import {
   type Layer,
   type Model,
 } from "../../../../tooling/catalog";
-import { dom } from "../canvas/dom";
+import { dom, nodeOf } from "../canvas/dom";
 import { clearPreview, draw, drawLive } from "../canvas/preview";
 import { cancelGesture, gestureActive } from "../canvas/gesture";
 import { isAmendable } from "../client/state";
@@ -35,7 +35,14 @@ import {
 import { ownItem } from "./app";
 import { summarize } from "./summary";
 import { isRun, keepEdges } from "./runs";
-import { isUtility, liftUtilities, sourceName, withUtilities } from "./html";
+import {
+  fromSource,
+  isUtility,
+  liftUtilities,
+  sourceName,
+  toSource,
+  withUtilities,
+} from "./html";
 import {
   layerBelow,
   partName,
@@ -45,6 +52,7 @@ import {
   splitName,
   withPart,
 } from "./parts";
+import { wholeValues } from "./shorthand";
 import { lostSteps } from "../history/lost";
 import { speakerOf } from "./speaker";
 import { load, save } from "./persist";
@@ -335,7 +343,7 @@ export function withPending(
     sourceName(layer, f.name) in values
       ? ({
           ...f,
-          value: values[sourceName(layer, f.name)],
+          value: fromSource(layer, f.name, values[sourceName(layer, f.name)]),
           parts: undefined,
         } as typeof f)
       : f,
@@ -1161,7 +1169,8 @@ function alsoIn(op: Travel, going: Promise<EditResult>) {
       if (!others?.length) return;
       const files = others.map((d) => nameOf(d.path)).join(", ");
       const what = op === "undo" ? "Undid" : "Redid";
-      notify(`${what} “${entry!.summary}” also in ${files}.`);
+      const also = entry!.documents.length > others.length ? "also " : "";
+      notify(`${what} “${entry!.summary}” ${also}in ${files}.`);
     },
     () => {},
   );
@@ -1202,16 +1211,20 @@ function command(id: string, given: string, value: AnyValue): NodeCommand {
     ? { type: "unset", id, name, ...at }
     : { type: "set", id, name, value, ...at };
 }
+const paintOf = (id: string) => nodeOf(id)?.look.paint;
 /**
  * The commands that set properties of a layer. While editing for narrow elements, responsive ones
  * go to the rule for them, which is made or removed as needed.
  */
 export function propCommands(
   id: string,
-  values: Record<string, AnyValue>,
+  given: Record<string, AnyValue>,
   layer = layerById(state, id),
 ): NodeCommand[] {
   const { below } = state;
+  const values = wholeValues(layer && withPending(layer), given, () =>
+    paintOf(id),
+  );
   const field = layer?.fields.find((f) => f.kind === "breakpoints");
   const known = field && !field.locked ? responsiveFields(field) : {};
   const all = Object.entries(values);
@@ -1222,7 +1235,9 @@ export function propCommands(
   const said = all.filter((entry) => !named.includes(entry));
   const rest = named
     .filter((entry) => !own.includes(entry))
-    .map(([name, value]) => command(id, sourceName(layer, name), value));
+    .map(([name, value]) =>
+      command(id, sourceName(layer, name), toSource(layer, name, value)),
+    );
   if (layer && said.length)
     rest.push(
       command(
@@ -1307,8 +1322,12 @@ export function setEach(
   extend?: string,
 ) {
   const { layers } = modelAt(at) ?? state.model;
-  const commands = entries.flatMap(([id, values]) => {
+  const commands = entries.flatMap(([id, given]) => {
     const layer = layers.find((l) => l.id === id);
+    // The rest of a border is as it is now. It can be newer than what somebody began to type in.
+    const newest = layerById(state, current(id, at));
+    const now = newest ? withPending(newest) : layer;
+    const values = wholeValues(now, given, () => paintOf(newest?.id ?? id));
     const pending =
       at === state.model.revision ? pendingValues(state.edit.overlay, id) : {};
     const shown = layer && layerNow(layer);
@@ -1326,7 +1345,7 @@ export function setEach(
       const given = sourceName(layer, name);
       const before =
         given in pending
-          ? pending[given]
+          ? fromSource(layer, name, pending[given])
           : isUtility(layer, name)
             ? partOf(layer && withPending(layer), name)?.value
             : field?.value;
@@ -1357,6 +1376,8 @@ function abandon(gesture: { cancel(): Promise<void> }) {
     .catch(() => {})
     .then(() => {
       if (restoring === back) restoring = undefined;
+      // No other draft of the drag comes now, so the frames can show whatever does.
+      draw();
     });
   restoring = back;
   const mine = back.then(async () => {

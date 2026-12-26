@@ -5,7 +5,7 @@ import {
   type WireLayer,
   type WireModel,
 } from "../../../../tooling/catalog";
-import { readModel } from "../state/html";
+import { readModel, usesTheme } from "../state/html";
 
 const equal = (a: unknown, b: unknown): boolean => {
   if (Object.is(a, b)) return true;
@@ -87,7 +87,9 @@ export function modelOf(wire: WireModel, source: string): Model {
   return model;
 }
 function make(wire: WireModel, source: string, last: Known | undefined): Model {
-  if (last?.wire.file !== wire.file) return readModel(wire, source);
+  const themed = usesTheme(wire.layers);
+  if (last?.wire.file !== wire.file || usesTheme(last.wire.layers) !== themed)
+    return readModel(wire, source);
   // An element that is added or removed shifts the ones after it.
   const by = wire.layers.length - last.wire.layers.length;
   const places = wire.layers.map((layer, i) =>
@@ -100,6 +102,7 @@ function make(wire: WireModel, source: string, last: Known | undefined): Model {
   const fresh = readModel(
     { ...wire, layers: wire.layers.filter((_, i) => places[i] < 0) },
     source,
+    themed,
   );
   let made = 0;
   const layers = wire.layers.map((layer, i): Layer => {
@@ -107,7 +110,12 @@ function make(wire: WireModel, source: string, last: Known | undefined): Model {
     if (place < 0) return share(fresh.layers[made++], last.plain.layers[i]);
     const before = last.plain.layers[place];
     const opening = source.slice(layer.start, layer.openingEnd);
-    const next = { ...layer, opening, fields: before.fields };
+    const next = {
+      ...layer,
+      ...(before.themed && { themed: true }),
+      opening,
+      fields: before.fields,
+    };
     return equal(next, before) ? before : next;
   });
   const same =

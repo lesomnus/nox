@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "module": "@lesomnus/nox",
   "spacing": { "xs": 1, "sm": 2, "md": 3, "lg": 4, "xl": 6 },
   "tokens": {
@@ -183,6 +183,7 @@
       "container": true,
       "open": true,
       "text": true,
+      "styled": true,
       "fields": [
         {
           "name": "width",
@@ -310,6 +311,7 @@
       "open": true,
       "text": true,
       "parents": ["Layer"],
+      "styled": true,
       "fields": [
         {
           "name": "anchor",
@@ -466,6 +468,7 @@
       "container": true,
       "open": true,
       "text": true,
+      "styled": true,
       "fields": [
         {
           "name": "ratio",
@@ -600,6 +603,7 @@
       "container": false,
       "open": false,
       "text": false,
+      "styled": true,
       "fields": [
         { "name": "src", "kind": "text" },
         { "name": "alt", "kind": "text", "required": true },
@@ -678,6 +682,7 @@
       "container": true,
       "open": true,
       "text": true,
+      "styled": true,
       "fields": [
         {
           "name": "direction",
@@ -919,6 +924,7 @@
       "container": true,
       "open": true,
       "text": true,
+      "styled": true,
       "fields": [
         {
           "name": "width",
@@ -1045,6 +1051,7 @@
       "container": true,
       "open": false,
       "text": true,
+      "styled": true,
       "fields": [
         {
           "name": "variant",
@@ -1157,6 +1164,7 @@
       "container": true,
       "open": true,
       "text": true,
+      "styled": true,
       "fields": [
         {
           "name": "columns",
@@ -1391,6 +1399,7 @@
       "open": true,
       "text": true,
       "parents": ["Grid"],
+      "styled": true,
       "fields": [
         {
           "name": "span",
@@ -1534,6 +1543,7 @@
       "open": false,
       "text": false,
       "parents": ["Stack"],
+      "styled": true,
       "fields": [{ "name": "data-nox-name", "kind": "text" }]
     },
     {
@@ -1541,6 +1551,7 @@
       "container": false,
       "open": false,
       "text": false,
+      "styled": true,
       "fields": [
         { "name": "vertical", "kind": "boolean", "default": false },
         { "name": "decorative", "kind": "boolean", "default": false },
@@ -1553,6 +1564,7 @@
       "container": false,
       "open": false,
       "text": false,
+      "styled": true,
       "fields": [
         {
           "name": "name",
@@ -1604,6 +1616,7 @@
       "container": true,
       "open": true,
       "text": true,
+      "styled": true,
       "fields": [
         {
           "name": "width",
@@ -2803,14 +2816,49 @@
           },
           "backgroundColor": { "kind": "color", "css": true },
           "border": { "kind": "color", "css": true, "syntax": "border" },
+          "borderWidth": {
+            "kind": "number",
+            "unit": "px",
+            "css": true,
+            "values": 4
+          },
+          "borderStyle": {
+            "kind": "choice",
+            "options": ["none", "solid", "dashed", "dotted", "double"]
+          },
+          "borderColor": { "kind": "color", "css": true },
           "borderRadius": {
             "kind": "number",
             "unit": "px",
             "css": true,
             "values": 4
           },
+          "borderTopLeftRadius": {
+            "kind": "number",
+            "unit": "px",
+            "css": true
+          },
+          "borderTopRightRadius": {
+            "kind": "number",
+            "unit": "px",
+            "css": true
+          },
+          "borderBottomRightRadius": {
+            "kind": "number",
+            "unit": "px",
+            "css": true
+          },
+          "borderBottomLeftRadius": {
+            "kind": "number",
+            "unit": "px",
+            "css": true
+          },
           "boxShadow": { "kind": "text" },
-          "opacity": { "kind": "number", "unit": "ratio" },
+          "opacity": {
+            "kind": "number",
+            "unit": "ratio",
+            "limits": { "min": 0, "max": 1 }
+          },
           "fontSize": { "kind": "number", "unit": "px", "css": true },
           "fontWeight": {
             "kind": "number",

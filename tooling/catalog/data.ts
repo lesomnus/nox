@@ -1,6 +1,6 @@
 import { spacing, themeTokens } from "../../src/primitives/tokens";
 import { cssColors } from "./colors";
-import { htmlData } from "./html";
+import { htmlData, styled } from "./html";
 import {
   available,
   catalogVersion,
@@ -33,10 +33,12 @@ export const catalogData = () => ({
     text: holdsText(name),
     ...(components[name].parents && { parents: components[name].parents }),
     ...(components[name].interactive && { interactive: true }),
-    fields: Object.entries(fieldsOf(components[name])).map(([key, field]) => ({
-      name: key,
-      ...field,
-    })),
+    // It takes the `className` and the `style` of HTML, before the name of the layer.
+    ...(components[name].props.style && { styled: true }),
+    fields: Object.entries(fieldsOf(components[name])).flatMap(
+      ([key, field]) =>
+        Object.hasOwn(styled, key) ? [] : [{ name: key, ...field }],
+    ),
   })),
   html: htmlData(),
   // Layout presets are inserted by their palette id and components by their name.

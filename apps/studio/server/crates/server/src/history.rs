@@ -451,7 +451,7 @@ impl Core {
         };
         // The text can fit where the code does not, for example without an import that others use
         // by now. Then a layer would no longer be one.
-        let broken = |source: &str| guarded(|| !self.engine.diagnose(source).is_empty());
+        let broken = |source: &str| guarded(|| !self.engine.diagnose(source, path).is_empty());
         let layers = |source: &str| Ok(inspect(source)?.layers.len());
         let complete = layers(&source)? + base.layers.len() == layers(to)? + layers(current)?;
         let sound = complete && (!broken(&source)? || broken(current)?);

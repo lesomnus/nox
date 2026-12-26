@@ -34,6 +34,21 @@ const weights = (all: Record<string, unknown> | undefined) =>
     ),
   );
 
+/** Values that stay CSS, such as shadows. Those without a unit are numbers. */
+const plainValues = (all: Record<string, unknown> | undefined) =>
+  Object.fromEntries(
+    Object.entries(all ?? {}).flatMap(([name, value]) => {
+      const text = Array.isArray(value) ? value.join(", ") : value;
+      if (typeof text !== "string" && typeof text !== "number") return [];
+      const number = Number(text);
+      return [[name, Number.isNaN(number) ? String(text) : number]];
+    }),
+  );
+const shadowsOf = (all: Record<string, unknown> | undefined) =>
+  Object.fromEntries(
+    Object.entries(plainValues(all)).map(([name, css]) => [name, String(css)]),
+  );
+
 /** The colour that a function of the configuration returns for no transparency. */
 function called(color: (options: object) => unknown) {
   try {
@@ -147,6 +162,12 @@ export function themeFromCss(sheets: readonly string[]): TailwindTheme {
       ...(all.has("--radius") && { DEFAULT: all.get("--radius") }),
       ...of("--radius-"),
     }),
+    shadows: shadowsOf({
+      ...(all.has("--shadow") && { DEFAULT: all.get("--shadow") }),
+      ...of("--shadow-"),
+    }),
+    leading: plainValues(of("--leading-")),
+    tracking: plainValues(of("--tracking-")),
   };
 }
 
@@ -176,6 +197,9 @@ function themeFromConfig(root: string, from: NodeJS.Require): TailwindTheme {
     text: lengths(theme.fontSize),
     weights: weights(theme.fontWeight),
     radius: lengths(theme.borderRadius),
+    shadows: shadowsOf(theme.boxShadow),
+    leading: plainValues(theme.lineHeight),
+    tracking: plainValues(theme.letterSpacing),
   };
 }
 

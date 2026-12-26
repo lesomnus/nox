@@ -17,9 +17,10 @@ import { PAGE, Prebuilt } from "./prebuilt";
 import { isOwnPage, PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
 import { loadedBy, loaderCode, stylesOf } from "./screen-module";
 import { handleFormat, Screens } from "./screens";
+import { handleStyleUses } from "./style-uses";
 
 export type StudioOptions = {
-  /** Only TSX files below this directory can be edited. */
+  /** Only TSX files and CSS Modules below this directory can be edited. */
   workspace: string;
   /** The screen to start with. */
   screen: string;
@@ -224,13 +225,15 @@ export function noxStudio({
       // word for them.
       vite.middlewares.use("/__nox/screen/version", (req, res) => {
         const { searchParams } = new URL(req.url ?? "", "http://localhost");
+        // A frame that just got another screen can still tell of the one before, whose versions are
+        // forgotten. That is no error, and a browser would write one into the console.
         const version = files.version(searchParams.get("revision"));
         res
-          .writeHead(version ? 200 : 404, {
+          .writeHead(200, {
             "content-type": "application/json",
             "cache-control": "no-store",
           })
-          .end(JSON.stringify(version ?? {}));
+          .end(JSON.stringify(version ?? null));
       });
       // Where something is imported that its module does not export.
       vite.middlewares.use("/__nox/screen/importer", async (req, res) => {
@@ -289,6 +292,16 @@ export function noxStudio({
           .writeHead(200, { "content-type": "application/json" })
           .end(JSON.stringify({ status: server.status, error }));
       });
+      vite.middlewares.use(
+        "/__nox/style-uses",
+        (req, res) =>
+          void handleStyleUses(
+            req.url,
+            res,
+            resolve(workspace),
+            infoOf(app).project,
+          ),
+      );
       vite.middlewares.use(
         "/__nox/format",
         (req, res) => void handleFormat(req, res, resolve(workspace)),

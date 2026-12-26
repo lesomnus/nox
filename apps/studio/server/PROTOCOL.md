@@ -1,6 +1,6 @@
 # Nox Studio edit server protocol
 
-Version `nox-studio.v1`. The server is the only writer of the product's TSX files among the clients that take part in Studio: the Studio UI, AI agents and IDE integrations. React and HMR stay with Vite.
+Version `nox-studio.v1`. The server is the only writer of the product's TSX files and CSS Modules among the clients that take part in Studio: the Studio UI, AI agents and IDE integrations. React and HMR stay with Vite.
 
 ## Running
 
@@ -38,7 +38,7 @@ Requests use HTTP because each one needs exactly one answer, a retry and a statu
 
 ### Paths
 
-Paths are relative to the workspace root. The server resolves aliases and symbolic links and refuses a result outside the root. It opens existing `.tsx` files only, and none in `.git`, `node_modules` or `.nox-studio`.
+Paths are relative to the workspace root. The server resolves aliases and symbolic links and refuses a result outside the root. It opens existing `.tsx` and `.module.css` files only, and none in `.git`, `node_modules` or `.nox-studio`.
 
 A document is the canonical file, so every alias opens the same document. Hard links have no canonical name; the server refuses a file with more than one (`hard_linked`). It checks both again before each write, because a directory can turn into a symbolic link after a document was opened.
 
@@ -277,6 +277,14 @@ The Rust engine is the only one that writes files. The TypeScript engine in `app
 }
 ```
 
+**Style sheets.** In a `*.module.css` document every rule is a layer: `r0`, `r1` and so on in the order of the file, with the selector as its `name`. Its fields are declarations with the names and the text of CSS. `set` and `unset` change them:
+
+```json
+{ "type": "set", "id": "r0", "name": "border-radius", "value": 12 }
+```
+
+A number gets the unit `px` where the property takes a length. A field with `locked` is refused with `locked_property`; it is in an at-rule or a nested rule, has no plain selector of one class, or is replaced by another declaration. Other commands fail with `unsupported_command`. A sheet has no components. A task of an AI session can change one if its target is the whole file and `operations` has `set` or `unset`. `task.run`, undo and history are the same as for TSX.
+
 The other types are listed in `tooling/catalog/index.ts`. A `batch` holds `commands` of any type and needs permission for each of them. They count towards the 200 edits of a request. Commands inside a batch have no `revision`. `undo` and `redo` are not edits.
 
 `revision` is the revision of the **draft** when the client prepared the request, which the node IDs refer to. All edits of a batch use the revision and IDs from before the batch. The engine follows nodes that move within it, and refuses if it cannot. A batch may span several files. The server checks each edit against the operations, targets, lease and revision, computes all of them, and only then replaces the drafts. A failure names the edit in `details.index` and leaves nothing behind. Each change adds 1 to `step`.
@@ -346,7 +354,7 @@ The server keeps one history for the workspace. A committed task is one entry wi
 
 An entry has `id` (`h-1`), `summary`, `task`, `actor`, `owner`, `by` (`kind` and `label` of that session), `at` (Unix milliseconds), `undone` and `documents`. `state.history` and `history.changed` list all `entries`, oldest first. Their `undo` and `redo` name the next entry of every session that has one: `{ "s-1": "h-4", "s-3": "h-2" }`.
 
-- **Everyone undoes their own work.** The `owner` of an entry is the session that made it. For a task of an AI session it is the approver, who asked for it. Without parameters, undo takes the latest entry of the caller that is not undone, and redo the one the caller undid last. If there is none, the answer is `history_empty`, whatever others have done. `document` limits the choice to entries that changed that document, which suits a view of one screen. Studio undoes that way and never takes a step in other files without asking. `entry` names one, also of another session.
+- **Everyone undoes their own work.** The `owner` of an entry is the session that made it. For a task of an AI session it is the approver, who asked for it. Without parameters, undo takes the latest entry of the caller that is not undone, and redo the one the caller undid last. If there is none, the answer is `history_empty`, whatever others have done. `document` limits the choice to entries that changed that document, which suits a view of one screen. Studio undoes that way, counts the CSS Modules that the screen imports as part of it, and never takes a step in other files without asking. `entry` names one, also of another session.
 - **Permission.** Only human sessions undo and redo. They pass the current lease of every document of the entry; `lease_required` lists them in `details.documents`. A document in an open task cannot be changed (`document_busy`).
 - **Order.** An entry has to wait for later entries of the same owner that changed one of its files; `history_blocked` names the one that comes first. Entries without common files are independent.
 - **Exactness.** If a file has exactly the content the entry left, undo and redo restore the recorded bytes. If others changed it since, only the places the entry changed are put back, and everything else stays. All files are written through the same procedure as a commit, or none.
@@ -388,7 +396,7 @@ Only one server can run per workspace. A second one exits with an error, because
 | `forbidden`              | 403    | This session may not do this                                                             |
 | `path_outside_workspace` | 403    | The path leads outside the root                                                          |
 | `invalid_request`        | 400    | Malformed JSON, unknown operation or field, or invalid value                             |
-| `unsupported_file`       | 400    | Not an editable TSX file                                                                 |
+| `unsupported_file`       | 400    | Not a TSX file or a CSS Module                                                           |
 | `hard_linked`            | 400    | The file has more than one hard link                                                     |
 | `already_exists`         | 409    | `document.create` never replaces a file                                                  |
 | `payload_too_large`      | 413    | The request exceeds 5 MiB or the source exceeds 2 MiB                                    |

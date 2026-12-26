@@ -143,6 +143,15 @@ type Cancelled = {
   /** When the server had restored the source. */
   over?: number;
 };
+/** What the screen must not show, because a drag was cancelled. */
+export type Dropped = {
+  /** What was there before the drag. */
+  base: string;
+  /** Its drafts, as far as the server has told about them. */
+  drafts: string[];
+  /** Another draft of it can still come. */
+  open: boolean;
+};
 type Shown = { revision: string; model: Model; diagnostics: Diagnostic[] };
 
 /**
@@ -361,6 +370,8 @@ export class EditSession {
     commands: readonly NodeCommand[],
     layers?: readonly Layer[],
   ) => string = changeOf;
+
+  private sheets = new Set<string>();
 
   private constructor(
     readonly client: StudioClient,
@@ -1191,16 +1202,54 @@ export class EditSession {
     return entries.find((e) => e.id === id);
   }
 
+  /**
+   * Counts the steps of these documents as steps of the open one. They are the style sheets that it
+   * uses, whose changes show on the same screen.
+   */
+  follow(documents: readonly string[]) {
+    if (documents.every((d) => this.sheets.has(d))) return;
+    for (const document of documents) this.sheets.add(document);
+    this.sync();
+  }
+
+  /** Saves an edit of a style sheet as one step in the history. */
+  editSheet(
+    document: string,
+    revision: string,
+    commands: readonly NodeCommand[],
+    summary: string,
+  ) {
+    this.conflict = this.error = null;
+    const { client } = this;
+    return this.enqueue(async () => {
+      const edits = commands.map((c) => ({ ...c, document, revision }));
+      const patience = Date.now() + HELD_MS;
+      for (;;)
+        try {
+          const { seq } = await client.call("task.run", { summary, edits });
+          await client.reached(seq);
+          return;
+        } catch (e) {
+          const { code } = e as StudioError;
+          const held = code === "lease_held" || code === "document_busy";
+          if (!held || Date.now() > patience) throw e;
+          await new Promise((resolve) => setTimeout(resolve, HELD_PAUSE_MS));
+        }
+    });
+  }
+
   /** The next step in this document, and the one in other files that it has to wait for. */
   private steps(op: "undo" | "redo") {
-    const { client, document } = this;
+    const { client, document, sheets } = this;
     // The step that goes first is at the front, for undo the latest.
     const own = client.state!.history.entries.filter(
       (e) => e.owner === client.session && e.undone === (op === "redo"),
     );
     if (op === "undo") own.reverse();
     const files = (e: HistoryEntry) => e.documents.map((d) => d.document);
-    const step = own.find((e) => files(e).includes(document));
+    const step = own.find((e) =>
+      files(e).some((d) => d === document || sheets.has(d)),
+    );
     if (!step) return {};
     const shared = new Set(files(step));
     const before = own.slice(0, own.indexOf(step));
@@ -1421,6 +1470,26 @@ export class EditSession {
     for (const { drafts } of this.cancelled) drafts.revisions.delete(revision);
   }
 
+  /** The drags that were cancelled, for whoever renders the screen elsewhere. */
+  dropped(): Dropped[] {
+    this.forgetCancelled();
+    const server = this.client.state;
+    const restored = server && working(server, this.document)?.revision;
+    return this.cancelled.map(({ base, drafts, over }) => ({
+      base,
+      drafts: [...drafts.revisions].filter(
+        (revision) => over === undefined || revision !== restored,
+      ),
+      open: over === undefined,
+    }));
+  }
+  private forgetCancelled() {
+    const now = performance.now();
+    this.cancelled = this.cancelled.filter(
+      ({ over }) => over === undefined || now - over < LATE_MS,
+    );
+  }
+
   /** What puts back everything that a drag changed, as far as it can be drawn. */
   private undoing({ base, commands }: Pending): NodeCommand[] {
     const layers = this.modelOf(base)?.layers ?? [];
@@ -1442,10 +1511,7 @@ export class EditSession {
    */
   private drawBack(shown: string, model: Model | undefined) {
     const server = this.client.state;
-    const now = performance.now();
-    this.cancelled = this.cancelled.filter(
-      ({ over }) => over === undefined || now - over < LATE_MS,
-    );
+    this.forgetCancelled();
     return this.cancelled.flatMap((drag) => {
       const { base, drafts, commands, over } = drag;
       if (shown === base) return [];

@@ -6,9 +6,11 @@ import {
   components,
   containers,
   insertable,
+  nameAttribute,
   palette,
   type ComponentName,
 } from "./index";
+import { styled as looks } from "./html";
 import type { PaletteItem } from "./palette";
 
 /** The content of `catalog.json`. */
@@ -23,9 +25,13 @@ export function adoptCatalog(data: CatalogData) {
   const names = componentNames as string[];
   const items = palette as PaletteItem[];
   const theirs = new Set(data.components.map((c) => c.name as string));
-  for (const { name, container, open, text, fields } of data.components) {
+  for (const component of data.components) {
+    const { name, container, open, text, styled, fields } = component;
     const props = Object.fromEntries(
-      fields.map(({ name, ...field }) => [name, field]),
+      fields.flatMap(({ name, ...field }) => [
+        ...(styled && name === nameAttribute ? Object.entries(looks) : []),
+        [name, field],
+      ]),
     ) as ComponentInfo["props"];
     if (all[name]) {
       all[name] = { ...all[name], props };

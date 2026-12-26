@@ -5,6 +5,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer as listenOn } from "node:net";
 import { resolve } from "node:path";
 import { createServer } from "vite";
 
@@ -34,6 +35,23 @@ export const laidOut = (...attributes: string[]) => {
   const children = body.split("  </Stack>;")[0].replace(/^/gm, "  ").trimEnd();
   return `${head}  return (\n    ${tag}\n${children}\n    </Stack>\n  );\n}`;
 };
+
+/**
+ * A port that nobody uses. Vite takes 0 for its default port and counts up from there, so another
+ * server could get the port of one that a test stops for a moment. The system hands out ports from
+ * 32768 on by itself.
+ */
+export async function freePort(): Promise<number> {
+  for (;;) {
+    const port = 20_000 + Math.floor(Math.random() * 12_000);
+    const free = await new Promise<boolean>((resolve) => {
+      const probe = listenOn();
+      probe.once("error", () => resolve(false));
+      probe.listen(port, "127.0.0.1", () => probe.close(() => resolve(true)));
+    });
+    if (free) return port;
+  }
+}
 
 type ClickOptions = {
   modifiers?: ("Alt" | "Shift" | "Control" | "ControlOrMeta")[];
@@ -176,6 +194,8 @@ export const test = base.extend<{
   logs: RegExp | undefined;
   /** Reads the types of the components that the screens import, which takes seconds. */
   types: boolean;
+  /** Other files next to the screen, by name. */
+  files: Record<string, string>;
   studio: Studio;
 }>({
   source: [profile, { option: true }],
@@ -183,11 +203,14 @@ export const test = base.extend<{
   agent: ["off", { option: true }],
   logs: [undefined, { option: true }],
   types: [false, { option: true }],
-  studio: async ({ page, source, agent, logs, types }, use) => {
+  files: [{}, { option: true }],
+  studio: async ({ page, source, agent, logs, types, files }, use) => {
     const root = resolve("apps/studio");
     const dir = mkdtempSync(resolve(root, ".screen-"));
     const file = resolve(dir, "profile.tsx");
     writeFileSync(file, source);
+    for (const [name, text] of Object.entries(files))
+      writeFileSync(resolve(dir, name), text);
     process.env.NOX_SCREEN = file;
     // One edit server can run per state directory, and somebody may be using Studio.
     process.env.NOX_STUDIO_STATE_DIR = resolve(dir, "state");
@@ -196,7 +219,7 @@ export const test = base.extend<{
     const server = await createServer({
       configFile: resolve(root, "vite.config.ts"),
       logLevel: "warn",
-      server: { port: 0 },
+      server: { port: await freePort() },
     });
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));

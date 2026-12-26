@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use nox_studio_engine::{BatchError as Refused, Catalog, Engine as Tsx};
+use nox_studio_engine::{BatchError as Refused, Catalog, Engine as Tsx, is_broken_sheet, is_sheet};
 use oxc::allocator::Allocator;
 use oxc::parser::Parser;
 use oxc::span::SourceType;
@@ -64,6 +64,13 @@ impl Engine for TsxEngine {
     }
 
     fn outline(&self, source: &str, file: &str) -> Outline {
+        if is_sheet(file) {
+            return Outline {
+                file: file.to_owned(),
+                revision: crate::workspace::revision(source),
+                symbols: Vec::new(),
+            };
+        }
         nox_studio_engine::outline(source, file)
     }
 
@@ -81,7 +88,15 @@ impl Engine for TsxEngine {
         self.engine.preview(source, file)
     }
 
-    fn diagnose(&self, source: &str) -> Vec<Diagnostic> {
+    fn diagnose(&self, source: &str, file: &str) -> Vec<Diagnostic> {
+        if is_sheet(file) {
+            let broken = is_broken_sheet(source).then(|| Diagnostic {
+                message: "The style sheet has a syntax error.".into(),
+                line: None,
+                column: None,
+            });
+            return broken.into_iter().collect();
+        }
         let allocator = Allocator::default();
         let parsed = Parser::new(&allocator, source, SourceType::tsx()).parse();
         let mut found: Vec<_> = parsed
@@ -258,8 +273,12 @@ mod tests {
     #[test]
     fn syntax_errors_have_a_place() {
         let engine = TsxEngine::default();
-        assert!(engine.diagnose("const a = <b>한글 🎨</b>;").is_empty());
-        let found = engine.diagnose("const a = 1;\nconst 이름 = \"🎨\" oops;\n");
+        assert!(
+            engine
+                .diagnose("const a = <b>한글 🎨</b>;", "a.tsx")
+                .is_empty()
+        );
+        let found = engine.diagnose("const a = 1;\nconst 이름 = \"🎨\" oops;\n", "a.tsx");
         assert_eq!(found[0].line, Some(2), "{found:?}");
         assert!(
             found[0].column.is_some_and(|c| (10..=20).contains(&c)),

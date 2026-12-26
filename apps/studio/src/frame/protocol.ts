@@ -2,6 +2,7 @@
 // this is all that crosses. Nothing sent to the frame is secret, since the screen's code can read
 // it, and nothing from the frame is trusted, since that code can send it as well.
 import type { NodeCommand } from "../../../../tooling/catalog";
+import type { Dropped } from "../client/session";
 
 /**
  * The host name that serves the screen, on the port of Studio. Browsers resolve every name below
@@ -18,6 +19,23 @@ export const SCREEN_MODULE = "@nox-studio/open/";
 export type Box = { x: number; y: number; width: number; height: number };
 type Sides<T> = { top: T; right: T; bottom: T; left: T };
 
+/** What the inspector shows of a layer where the file says nothing. All of it is computed CSS. */
+export type Paint = {
+  background: string;
+  color: string;
+  borderWidth: string;
+  borderStyle: string;
+  borderColor: string;
+  /** Clockwise from the top left corner. */
+  radius: readonly string[];
+  shadow: string;
+  opacity: string;
+  fontSize: string;
+  fontWeight: string;
+  lineHeight: string;
+  letterSpacing: string;
+  textAlign: string;
+};
 /** The computed styles Studio reads, with lengths in pixels. */
 export type Look = {
   display: string;
@@ -38,6 +56,8 @@ export type Look = {
     textAlign: string;
     color: string;
   };
+  /** Only for layers. */
+  paint?: Paint;
 };
 /** One element. `parent` and `look` are places in the lists of the page. */
 export type Measured = {
@@ -62,6 +82,8 @@ export type Page = {
 export type Snapshot = {
   /** Tells pages apart. Two snapshots with the same number have the same elements. */
   serial: number;
+  /** The screen that is shown, by its path in the workspace. */
+  file: string;
   /** The version of the screen that is shown. Empty before any version was loaded. */
   revision: string;
   /** The version rendered without an error. */
@@ -121,6 +143,8 @@ export type FrameState = {
    * before Studio hears of it, and then it must not draw anything twice.
    */
   plans: Plan[];
+  /** Drags that were cancelled. A draft of one can still come, and is not shown. */
+  dropped: Dropped[];
   /** Values for the properties of the screen, besides those of the setup. */
   props?: Readonly<Record<string, unknown>>;
   /** The name of the preview state that they come from. */

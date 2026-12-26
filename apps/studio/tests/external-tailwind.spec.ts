@@ -110,3 +110,29 @@ test("the two axes of a gap are edited on their own", async ({
   await studio.button("Undo").click();
   await expect.poll(app.diff).toEqual([]);
 });
+
+test("the look of an element is written as classes", async ({
+  app,
+  studio,
+}) => {
+  const card = studio.screen().locator(".card");
+  await layer(studio, "div").click();
+  await expect(studio.field("borderRadius")).toHaveValue("6");
+  await studio.field("borderRadius").fill("8");
+  await studio.field("borderRadius").press("Enter");
+  await expect.poll(studio.read).toContain("gap-y-6 rounded-lg p-gutter");
+  await expect(card).toHaveCSS("border-top-left-radius", "8px");
+  await studio.choose("boxShadow", "md");
+  await expect
+    .poll(studio.read)
+    .toContain("rounded-lg p-gutter md:p-8 shadow-md");
+  await studio.field("opacity").fill("50");
+  await studio.field("opacity").press("Enter");
+  await expect.poll(studio.read).toContain("shadow-md opacity-50");
+  // All of it comes from the CSS of Tailwind in the end.
+  await expect.poll(() => drawn(studio), { timeout: 30_000 }).toEqual([]);
+  await expect(card).toHaveCSS("opacity", "0.5");
+  await expect(card).toHaveCSS("box-shadow", /6px/);
+  await expect(card).toHaveCSS("border-top-left-radius", "8px");
+  expect(app.diff()).toHaveLength(2);
+});

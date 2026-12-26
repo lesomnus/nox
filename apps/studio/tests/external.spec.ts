@@ -592,11 +592,11 @@ test("a screen that needs properties gets them from Studio, and not from its fil
 		},`,
   );
   writeFileSync(join(app.root, "studio/setup.tsx"), setup);
-  await page.reload();
-  await expect(screen.getByText("Invoice R-8")).toBeVisible({
+  // Vite loads the page again by itself. Doing that here as well would abort one of the two.
+  await expect(screen.getByText("Passed: invoice")).toBeVisible({
     timeout: 60_000,
   });
-  await expect(screen.getByText("Passed: invoice")).toBeVisible();
+  await expect(screen.getByText("Invoice R-8")).toBeVisible();
   await state("Empty").click();
   await page.getByRole("menuitemcheckbox", { name: "As set up" }).click();
   await expect(screen.getByText("Invoice S-1")).toBeVisible();

@@ -1,11 +1,17 @@
 import {
+  themeTokens,
+  type ThemeTokenKind,
+} from "../../../../src/primitives/tokens";
+import {
   expand,
   htmlInfo,
+  infoOf,
   styleFields,
   type Layer,
   type Model,
   type Property,
   type Value,
+  type WireLayer,
   type WireModel,
 } from "../../../../tooling/catalog";
 import { appInfo, appProject } from "./app";
@@ -13,20 +19,38 @@ import { partName } from "./parts";
 import {
   readUtilities,
   splitClasses,
+  unreadable,
   utilityProps,
   writeUtilities,
   type TailwindTheme,
 } from "./tailwind";
 
+/** Whether a layer is a component of Nox that takes the `className` and the `style` of HTML. */
+export const isPrimitive = (layer: Layer | WireLayer) =>
+  !(layer.html || layer.local || layer.external || layer.fragment) &&
+  !!infoOf(layer.name)?.props.style;
 /**
  * The members of a `style` object are edited like the properties of a component, under the same
- * names. An attribute of that name keeps it, such as the `width` of an image.
+ * names. An attribute of that name keeps it, such as the `width` of an image. A primitive has
+ * properties for most of it, so what its `style` says is always told apart.
  */
-const plainName = (tag: string, name: string) =>
-  Object.hasOwn(htmlInfo(tag)?.props ?? {}, name)
+const plainName = (layer: Layer, name: string) =>
+  !layer.html || Object.hasOwn(htmlInfo(layer.name)?.props ?? {}, name)
     ? partName("style", name)
     : name;
+/** What a layer calls a member of its `style`. */
+export const plainStyle = plainName;
 const styleNames: ReadonlySet<string> = new Set(Object.keys(styleFields));
+/** What the primitives have no property for, and an editor offers anyway. */
+const offers: Readonly<Record<string, readonly string[]>> = {
+  Text: ["opacity", "lineHeight", "letterSpacing"],
+  Image: ["border", "boxShadow", "opacity"],
+  Icon: ["opacity"],
+  Divider: ["opacity"],
+  Spacer: [],
+};
+const offered = ({ name }: Layer) =>
+  Object.hasOwn(offers, name) ? offers[name] : ["boxShadow", "opacity"];
 /** The name of a property for a command, which can lead into `style`. */
 export const sourceName = (layer: Layer | undefined, name: string) =>
   layer?.html &&
@@ -35,11 +59,61 @@ export const sourceName = (layer: Layer | undefined, name: string) =>
     ? partName("style", name)
     : name;
 
+const corners = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"];
+/** The styles that have tokens in the theme. In a `style` they are written as its variables. */
+const themed: Readonly<Record<string, ThemeTokenKind>> = {
+  ...{ color: "color", background: "color", backgroundColor: "color" },
+  ...{ border: "color", borderColor: "color", borderRadius: "radius" },
+  ...Object.fromEntries(corners.map((c) => [`border${c}Radius`, "radius"])),
+};
+const tokenCss = (kind: ThemeTokenKind): Readonly<Record<string, string>> =>
+  themeTokens[kind];
+const plainOf = (name: string) => name.replace(/^style\//, "");
+/**
+ * Whether a `style` can use the variables of the theme. The CSS of Nox is always in the frame, but
+ * an app has it only if it uses Nox, and a page would lose its colors without anybody noticing.
+ */
+const hasTheme = (layer: Layer) => !layer.html || !!layer.themed;
+/** Whether a field is about a member of `style`, and not a property of the same name. */
+const isStyle = (layer: Layer, name: string) =>
+  (layer.html || isPrimitive(layer)) &&
+  styleNames.has(plainOf(name)) &&
+  plainName(layer, plainOf(name)) === name;
+/** What a file says for a value in a field, which can be a token. */
+export function toSource<V>(
+  layer: Layer | undefined,
+  name: string,
+  value: V,
+): V | string {
+  const own = plainOf(name);
+  if (typeof value !== "string" || !Object.hasOwn(themed, own)) return value;
+  if (!layer || !hasTheme(layer)) return value;
+  if (!isStyle(layer, name) || isUtility(layer, name)) return value;
+  const tokens = tokenCss(themed[own]);
+  if (!Object.hasOwn(tokens, value)) return value;
+  return own === "border" ? `1px solid ${tokens[value]}` : tokens[value];
+}
+/** The other way around, for people to read. */
+export function fromSource<V>(
+  layer: Layer | undefined,
+  name: string,
+  value: V,
+): V | string {
+  const own = plainOf(name);
+  if (!layer || !Object.hasOwn(themed, own) || own === "border") return value;
+  if (!hasTheme(layer)) return value;
+  if (!isStyle(layer, name) || isUtility(layer, name)) return value;
+  const css = typeof value === "number" ? `${value}px` : value;
+  const tokens = tokenCss(themed[own]);
+  return Object.keys(tokens).find((token) => tokens[token] === css) ?? value;
+}
+
 const fieldOf = (layer: Layer, name: string) =>
   layer.fields.find((f) => f.name === name);
 /** The classes of an element whose style is said with utilities, or undefined. */
 export function classesOf(layer: Layer | undefined) {
-  if (!layer?.html || layer.drawing || !appInfo().utilities) return;
+  if (!layer || layer.drawing || !appInfo().utilities) return;
+  if (!layer.html && !isPrimitive(layer)) return;
   const field = fieldOf(layer, "className");
   // Code that chooses between classes would not survive.
   if (!field || (field.locked && !field.unlock) || field.kind !== "text")
@@ -53,14 +127,11 @@ export function classesOf(layer: Layer | undefined) {
 export function isUtility(layer: Layer | undefined, name: string) {
   const classes = classesOf(layer);
   if (!classes || !layer) return false;
-  const plain = name.startsWith("style/") ? name.slice("style/".length) : name;
-  if (!utilityProps.has(plain) || plainName(layer.name, plain) !== name)
-    return false;
+  if (!utilityProps.has(plainOf(name)) || !isStyle(layer, name)) return false;
   const field = fieldOf(layer, name);
   if (!field || field.utility !== undefined) return !!field;
   const styled = (f: Property) =>
-    styleNames.has(f.name.replace(/^style\//, "")) &&
-    plainName(layer.name, f.name.replace(/^style\//, "")) === f.name &&
+    isStyle(layer, f.name) &&
     f.utility === undefined &&
     (f.value !== undefined || f.locked !== undefined);
   if (styled(field) && !field.unlock) return false;
@@ -75,10 +146,7 @@ export const withUtilities = (
   writeUtilities(
     classesOf(layer) ?? [],
     Object.fromEntries(
-      Object.entries(values).map(([name, value]) => [
-        name.replace(/^style\//, ""),
-        value,
-      ]),
+      Object.entries(values).map(([name, value]) => [plainOf(name), value]),
     ),
     appInfo().utilities!,
   ).join(" ") || undefined;
@@ -110,12 +178,11 @@ export function liftUtilities(layer: Layer): Layer {
       }
     : layer;
   const classes = classesOf(plain);
-  if (!theme || !classes) return plain;
+  if (!theme || !classes) return withTokens(plain);
   const uses = readUtilities(classes, theme);
   const fields = plain.fields.map((field): Property => {
-    const name = field.name.replace(/^style\//, "");
-    if (!utilityProps.has(name) || plainName(layer.name, name) !== field.name)
-      return field;
+    const name = plainOf(field.name);
+    if (!utilityProps.has(name) || !isStyle(layer, field.name)) return field;
     const color = /color$/i.test(name) && {
       keywords: namesOf(theme),
       palette: theme.colors,
@@ -126,35 +193,55 @@ export function liftUtilities(layer: Layer): Layer {
     )
       return field;
     const use = uses.get(name);
-    if (use)
+    const other = unreadable(classes, name);
+    if (use || other)
       return {
         ...field,
         ...color,
-        value: use.value,
-        utility: use.utility,
+        value: other ? undefined : use!.value,
+        utility: use?.utility ?? other,
+        ...(other && { locked: other, unlock: undefined }),
       } as Property;
     return (
       isUtility(plain, field.name) ? { ...field, ...color } : field
     ) as Property;
   });
-  return { ...plain, fields };
+  return withTokens({ ...plain, fields });
+}
+/** Offers the tokens of the theme for what is said with `style`, by their names. */
+function withTokens(layer: Layer): Layer {
+  if (!hasTheme(layer)) return layer;
+  const fields = layer.fields.map((field): Property => {
+    const kind = themed[plainOf(field.name)];
+    if (!kind || !isStyle(layer, field.name)) return field;
+    const tokens = isUtility(layer, field.name) ? undefined : kind;
+    const value = fromSource(layer, field.name, field.value);
+    return field.tokens === tokens && field.value === value
+      ? field
+      : ({ ...field, tokens, value } as Property);
+  });
+  return { ...layer, fields };
 }
 
 function lift(layer: Layer): Layer {
-  const style = layer.html && layer.fields.find((f) => f.name === "style");
+  const own = layer.html || isPrimitive(layer);
+  const style = own && layer.fields.find((f) => f.name === "style");
   // Code decides about all of it.
   if (!style || (style.locked && !style.unlock)) return layer;
   const { parts = [], locked, unlock } = style;
   const shared = locked ? { locked, unlock } : undefined;
-  const fields = Object.entries(styleFields).map(([own, spec]): Property => {
+  const usual = layer.html ? undefined : offered(layer);
+  const fields = Object.entries(styleFields).flatMap(([own, spec]) => {
     const part = parts.find((p) => p.name === own);
-    return {
+    if (!part && usual && !usual.includes(own)) return [];
+    const field = {
       ...shared,
       ...(part?.locked && { unlock: undefined }),
       ...spec,
       ...part,
-      name: plainName(layer.name, own),
+      name: plainName(layer, own),
     } as Property;
+    return [field];
   });
   const others = parts.flatMap((part, index): Property[] =>
     part.name !== undefined && styleNames.has(part.name)
@@ -174,13 +261,31 @@ function lift(layer: Layer): Layer {
   };
 }
 
-/** What an engine sent, the way the inspector and the canvas use it. */
-export function readModel(model: WireModel, source: string): Model {
+/** Whether a file uses Nox, so that its elements can use the variables of the theme. */
+export const usesTheme = (layers: readonly WireLayer[]) =>
+  layers.some(isPrimitive);
+/**
+ * What an engine sent, the way the inspector and the canvas use it. `themed` is about the file, if
+ * `model` has only some of its layers.
+ */
+export function readModel(
+  model: WireModel,
+  source: string,
+  themed = usesTheme(model.layers),
+): Model {
   const all = expand(model, source, {
     lockParts: false,
     project: appProject(),
   });
-  return all.layers.some((l) => l.html)
-    ? { ...all, layers: all.layers.map((l) => liftUtilities(lift(l))) }
+  const isLifted = (l: Layer) => l.html || isPrimitive(l);
+  return all.layers.some(isLifted)
+    ? {
+        ...all,
+        layers: all.layers.map((l) =>
+          isLifted(l)
+            ? liftUtilities(lift(themed && l.html ? { ...l, themed } : l))
+            : l,
+        ),
+      }
     : all;
 }
