@@ -3,6 +3,7 @@ import { SegmentedControl, ToggleButton } from "@lesomnus/nox";
 import type { Layer } from "../../../../tooling/catalog";
 import { fieldOf } from "../canvas/edits";
 import { Glyph } from "../icons";
+import { isStyled } from "../state/padding";
 import { setProps } from "../state/store";
 import { isMixed } from "./merge";
 import { Field, Row } from "./fields";
@@ -27,7 +28,8 @@ const sameLayout = (a: { layer: Layer }, b: { layer: Layer }) =>
   own.every((name) => fieldOf(a.layer, name) === fieldOf(b.layer, name)) &&
   // Fields that code decides tell their lines.
   (a.layer.opening === b.layer.opening ||
-    !own.some((name) => fieldOf(a.layer, name)?.locked));
+    !own.some((name) => fieldOf(a.layer, name)?.locked)) &&
+  fieldOf(a.layer, "style/gap") === fieldOf(b.layer, "style/gap");
 
 /** Direction, alignment, gap and wrapping of a Stack in Figma's terms. */
 export const AutoLayout = memo(function AutoLayout({
@@ -157,7 +159,9 @@ export const AutoLayout = memo(function AutoLayout({
       )}
       <Field layer={layer} field={align} />
       <Field layer={layer} field={justify} />
-      {gap && <Field layer={layer} field={gap} />}
+      {gap && !isStyled(layer, "gap", ["gap"]) && (
+        <Field layer={layer} field={gap} />
+      )}
       {gaps.map((field) => (
         <Field key={field.name} layer={layer} field={field} />
       ))}

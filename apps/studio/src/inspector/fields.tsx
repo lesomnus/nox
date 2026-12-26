@@ -49,6 +49,7 @@ import {
   type PropsDrag,
   type Value,
 } from "../state/store";
+import { wordsOf } from "../state/shorthand";
 import { attributeLine } from "../state/source";
 import { ContentField } from "./content";
 import { ClassesField, hasClasses } from "./classes";
@@ -714,12 +715,28 @@ export const NumberField = memo(function NumberField({
     return !typed;
   }
   useLeaving(() => finish(true));
+  // Of several lengths, each one changes by as much, and what is not in pixels stays.
+  const words =
+    typeof value === "string" && field.kind !== "text" ? wordsOf(shown) : [];
+  const shifted = (by: number) =>
+    words
+      .map((word) => {
+        const [, digits] = /^(-?[\d.]+)(?:px)?$/.exec(word) ?? [];
+        const number = Number(digits ?? NaN);
+        if (Number.isNaN(number) || (number && !word.endsWith("px")))
+          return word;
+        const next = tidy(Math.max(min, number + by));
+        return next ? `${next}px` : "0";
+      })
+      .join(" ");
   function step(direction: 1 | -1, large: boolean) {
     if (token && draft === undefined) {
       const next = names[names.indexOf(String(value)) + direction];
       if (next) void setProps(layer.id, { [name]: next });
       return;
     }
+    if (words.length > 1)
+      return change(shifted(direction * small * (large ? 10 : 1)));
     change(
       inPercent(
         String(tidy(round(origin() + direction * small * (large ? 10 : 1)))),
@@ -734,6 +751,10 @@ export const NumberField = memo(function NumberField({
       cursor: "ew-resize",
       move: (event, dx) => {
         const by = dx * small * (event.shiftKey ? 10 : 1);
+        if (words.length > 1) {
+          next = shifted(Math.round(by));
+          return drag(next, next);
+        }
         const number = tidy(round(from + (integer ? dx / 8 : by)));
         next = token ? nearestToken(number, tokens!) : number;
         drag(inPercent(String(token ? toPixels(next, tokens) : next)), next);

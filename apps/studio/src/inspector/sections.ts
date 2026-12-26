@@ -159,6 +159,7 @@ function ownLabel(layer: Layer, name: string) {
   ].find((labels) => Object.hasOwn(labels, name));
   return known ? known[name] : inWords(name);
 }
+const ofAxis = ({ part }: { part: string }) => /^[XY]$/.test(part);
 /** Also for a part, which has a name such as `below/0/columns/1`. */
 const isTrack = (name: string, path: Path) =>
   name === "below" ? path.length > 1 : /^(columns|rows|grid)/.test(name);
@@ -166,6 +167,7 @@ export function labelOf(given: string, layer: Layer) {
   const { name, path } = splitName(given);
   const last = path.at(-1);
   const part = partOfShorthand(given);
+  if (part && ofAxis(part)) return ownLabel(layer, `padding${part.part}`);
   if (part)
     return inWords(
       `${lastName(part.base)
@@ -193,6 +195,7 @@ export function labelOf(given: string, layer: Layer) {
  */
 export function spokenName(given: string, layer: Layer): string {
   const part = partOfShorthand(given);
+  if (part && ofAxis(part)) return `${labelOf(given, layer)} padding`;
   if (part)
     return `${spokenName(part.base, layer)}${upper(part.part).replace(/[A-Z]/g, (c) => " " + c.toLowerCase())}`;
   const { name, path } = splitName(given);
