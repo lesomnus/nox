@@ -566,6 +566,9 @@ pub struct TaskAmendStep {
 #[serde(deny_unknown_fields)]
 pub struct TaskRollback {
     pub task: String,
+    /// A person discards the draft of an AI session that another window answers for.
+    #[serde(default)]
+    pub force: bool,
 }
 
 #[derive(Debug, Deserialize)]

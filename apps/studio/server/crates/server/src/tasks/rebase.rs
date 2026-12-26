@@ -310,7 +310,7 @@ impl Core {
     /// Whether the caller may decide about a task: it is the approver, or that one is gone.
     pub(super) fn answers_for(&self, caller: &Actor, task: &Task) -> bool {
         caller.kind == SessionKind::Human
-            && (task.approver == caller.id || self.sessions.get(&task.approver).is_none())
+            && (task.approver == caller.id || self.is_gone(&task.approver))
     }
 
     /// Opens a cancelled task again, with what still fits of its drafts, for its approver.
