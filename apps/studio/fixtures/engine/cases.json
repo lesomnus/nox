@@ -33960,5 +33960,23 @@
     "expect": {
       "output": "import {\n  Box,\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <Box\n      onClick={(\n        theItemWithALongName,\n      ) =>\n        theItemWithALongName.id\n      }\n      onFocus={() =>\n        setTheNameOfAState(\n          (itIsOnNowAsFar) => !a,\n        )\n      }\n    />\n  </Stack>\n);\n"
     }
+  },
+  {
+    "name": "joined: a value goes below a long name",
+    "source": "import {\n  Box,\n  Grid,\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default () => (\n  <Stack\n    gap={8}\n    padding={8}\n  >\n    <Grid\n      data={{\n        direction:\n          \"column\",\n        gap: \"column and more\",\n        abcde:\n          -12345678901,\n        \"a-b\": aName,\n        count: 123456789012,\n        open: false,\n        empty: {},\n        isEmptied: {},\n      }}\n      gap={2}\n    />\n  </Stack>\n);\n",
+    "options": { "format": { "printWidth": 27 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Box,\n  Grid,\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default () => (\n  <Stack\n    gap={8}\n    padding={8}\n  >\n    <Box padding=\"md\">\n      <Grid\n        data={{\n          direction:\n            \"column\",\n          gap: \"column and more\",\n          abcde:\n            -12345678901,\n          \"a-b\": aName,\n          count: 123456789012,\n          open: false,\n          empty: {},\n          isEmptied: {},\n        }}\n        gap={2}\n      />\n    </Box>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "joined: a word stays behind an element that breaks",
+    "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text>\n      some words\n      <br />\n      <b>\n        that some words of a text and a few more of these\n      </b> people {name} and\n    </Text>\n  </Stack>\n);\n",
+    "options": { "format": { "printWidth": 73 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Box padding=\"md\">\n      <Text>\n        some words\n        <br />\n        <b>\n          that some words of a text and a few more of these\n        </b> people {name} and\n      </Text>\n    </Box>\n  </Stack>\n);\n"
+    }
   }
 ]

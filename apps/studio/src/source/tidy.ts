@@ -74,6 +74,17 @@ const isShort = (node: ts.Expression): boolean =>
     !ts.isBlock(node.body) &&
     !ts.isArrowFunction(node.body) &&
     isShort(node.body));
+/** Whether the value of a member goes below its name where it has no room. */
+const goesBelow = (node: ts.Expression) =>
+  ts.isObjectLiteralExpression(node)
+    ? !node.properties.length
+    : ts.isArrayLiteralExpression(node)
+      ? !node.elements.length
+      : isShort(node) &&
+        !ts.isArrowFunction(node) &&
+        !ts.isNumericLiteral(node) &&
+        node.kind !== ts.SyntaxKind.TrueKeyword &&
+        node.kind !== ts.SyntaxKind.FalseKeyword;
 const exprOf = (node: ts.JsxChild) =>
   ts.isJsxExpression(node) ? node.expression : undefined;
 
@@ -273,9 +284,19 @@ export function tidier(
         .slice(item.getStart(ast), start)
         .replace(/\s*:\s*$/, ": ");
       if (hasBreak(name)) return whole(item);
+      const { flat } = value;
+      const below =
+        flat !== undefined &&
+        goesBelow(item.initializer) &&
+        /^[^/]*: $/.test(name) &&
+        // Prettier leaves it where that would save next to nothing.
+        columns(name.slice(0, -2)) >= columns("\t") + 3;
       return {
-        flat: value.flat === undefined ? undefined : name + value.flat,
-        broken: (indent) => name + value.broken(indent),
+        flat: flat === undefined ? undefined : name + flat,
+        broken: (indent) =>
+          below
+            ? `${name.trimEnd()}${newline}${indent}${style.step(indent)}${flat}`
+            : name + value.broken(indent),
       };
     });
     const size = (item: ts.Node) =>
@@ -645,9 +666,10 @@ export function tidier(
     const crowded = (i: number, used: number) => {
       const flat = print(pieces[i], used, 0);
       if (!fitsAt(flat, used)) return;
-      const next = behind(i, used + columns(flat));
-      return used + columns(flat) + next > width
-        ? print(pieces[i], used, next)
+      const end = used + columns(flat);
+      const next = behind(i, end);
+      return end + next > width
+        ? { text: print(pieces[i], used, next), end }
         : undefined;
     };
     let text = "";
@@ -656,16 +678,17 @@ export function tidier(
     pieces.forEach((piece, i) => {
       const isMeasured = isFirst && isGroup(piece.piece);
       if (isMeasured) isFirst = false;
-      const printed =
-        (isMeasured ? crowded(i, used) : undefined) ?? print(piece, used);
-      const fits = fitsAt(printed, used);
+      const tight = isMeasured ? crowded(i, used) : undefined;
+      const printed = tight?.text ?? print(piece, used);
+      const fits = !!tight || fitsAt(printed, used);
       text += printed;
       used = hasBreak(printed)
         ? columns(printed.slice(printed.lastIndexOf("\n") + 1))
         : used + columns(printed);
       if (i === between.length) return;
       const { gap, code } = between[i];
-      const start = used + columns(gaps[gap]);
+      // Prettier decides about the gap as if the piece were on one line.
+      const start = (tight?.end ?? used) + columns(gaps[gap]);
       if (gap === "line" && fits) isFirst = true;
       const hasRoom = () =>
         fitsAt(print(pieces[i + 1], start), start) ||
@@ -674,7 +697,7 @@ export function tidier(
           crowded(i + 1, start) !== undefined);
       if (gap !== "line" && fits && hasRoom()) {
         text += gaps[gap];
-        used = start;
+        used += columns(gaps[gap]);
       } else {
         text += (code || gap === "space" ? space : "") + newline + indent;
         used = columns(indent);

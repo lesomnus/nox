@@ -75,6 +75,17 @@ fn is_meant(text: &str) -> bool {
     !(is_blank(text) && has_break(text))
 }
 
+/// Whether the value of a member goes below its name where it has no room.
+fn goes_below(value: &Literal) -> bool {
+    match value {
+        Literal::Text(_) | Literal::Short => true,
+        Literal::Number(value) => value.is_sign_negative(),
+        Literal::List(items) => items.is_empty(),
+        Literal::Object(members) => members.is_empty(),
+        _ => false,
+    }
+}
+
 /// What is in front of an arrow, with the parameters if they are nothing but names in parentheses.
 struct Sign<'s> {
     before: &'s str,
@@ -280,6 +291,21 @@ impl<'t> Tidy<'t> {
             return self.whole(member.range);
         }
         let value = self.literal(*range, literal);
+        let label = name.strip_suffix(": ").filter(|name| {
+            // Prettier leaves it where that would save next to nothing.
+            let is_long = self.style.columns(name) >= self.style.columns("\t") + 3;
+            goes_below(literal) && is_long && !name.contains('/')
+        });
+        if let (Some(label), Some(flat)) = (label, &value.flat) {
+            let (label, below) = (label.to_string(), flat.clone());
+            return Printed {
+                flat: Some(format!("{name}{flat}")),
+                broken: Box::new(move |indent| {
+                    let (newline, step) = (newline(self.source), self.style.step(indent));
+                    format!("{label}:{newline}{indent}{step}{below}")
+                }),
+            };
+        }
         Printed {
             flat: value.flat.map(|flat| format!("{name}{flat}")),
             broken: Box::new(move |indent| format!("{name}{}", (value.broken)(indent))),
@@ -894,7 +920,7 @@ impl<'t> Tidy<'t> {
             }
             let end = used + style.columns(&flat);
             let next = behind(index, end);
-            (end + next > style.width).then(|| print(&filled[index], used, Some(next)))
+            (end + next > style.width).then(|| (print(&filled[index], used, Some(next)), end))
         };
         let newline = newline(self.source);
         let start = style.columns(indent);
@@ -903,9 +929,13 @@ impl<'t> Tidy<'t> {
         for (index, piece) in filled.iter().enumerate() {
             let is_measured = is_first && is_group(piece);
             is_first &= !is_measured;
-            let printed = (is_measured.then(|| crowded(index, used)).flatten())
-                .unwrap_or_else(|| print(piece, used, None));
-            let fits = fits_at(&printed, used);
+            let tight = is_measured.then(|| crowded(index, used)).flatten();
+            // Prettier decides about the gap as if the piece were on one line.
+            let (printed, end) = match tight {
+                Some((printed, end)) => (printed, Some(end)),
+                None => (print(piece, used, None), None),
+            };
+            let fits = end.is_some() || fits_at(&printed, used);
             used = match printed.rsplit_once('\n') {
                 Some((_, last)) => style.columns(last),
                 None => used + style.columns(&printed),
@@ -915,7 +945,7 @@ impl<'t> Tidy<'t> {
             else {
                 break;
             };
-            let after = used + gap.flat().len();
+            let after = end.unwrap_or(used) + gap.flat().len();
             is_first |= *gap == Gap::Line && fits;
             let has_room = || {
                 fits_at(&print(next, after, None), after)
@@ -923,7 +953,7 @@ impl<'t> Tidy<'t> {
             };
             if *gap != Gap::Line && fits && has_room() {
                 text += gap.flat();
-                used = after;
+                used += gap.flat().len();
             } else {
                 if *is_code || *gap == Gap::Space {
                     text += &space;
