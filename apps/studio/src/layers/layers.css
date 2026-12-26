@@ -172,6 +172,17 @@
   border: 1px solid var(--studio-accent);
   background: color-mix(in srgb, var(--studio-accent) 12%, transparent);
 }
+.layer-given {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding-left: min(calc(26px + var(--depth) * 12px), 45%);
+  color: var(--ui-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+}
 .layer-badge {
   flex: none;
   display: grid;

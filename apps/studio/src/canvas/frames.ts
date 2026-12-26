@@ -159,8 +159,12 @@ export const linkEvents: LinkEvents = {
     rendered.delete(link);
     const session = getSession();
     const failing = revision || session.getState().revision;
-    void explainLoad(message, getState().model.file).then(({ message, line }) =>
-      session.renderFailed(failing, new Error(message), line),
+    void explainLoad(message, getState().model.file).then(
+      ({ message, line }) => {
+        // It can work by now, or be about another screen.
+        if (rendered.has(link) || getSession() !== session) return;
+        session.renderFailed(failing, new Error(message), line);
+      },
     );
   },
   heard,

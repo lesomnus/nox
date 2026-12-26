@@ -3,7 +3,7 @@ import { Button } from "@lesomnus/nox";
 import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import { componentNamed, titleOf, usesIn } from "../state/component";
 import { leaveComponent } from "../state/screens";
-import { nameOf, useStudio, wholeModel } from "../state/store";
+import { isInside, nameOf, useStudio, wholeModel } from "../state/store";
 import "./component-path.css";
 
 type Use = { path: string; count: number };
@@ -38,17 +38,21 @@ function useOthers(file: string, exports: string) {
 
 /** What is open by itself, the way back to the screen, and where else a change shows. */
 export function ComponentPath() {
+  const inside = useStudio(isInside);
   const name = useStudio((s) => s.component);
-  return name === undefined ? null : <Path name={name} />;
+  return inside ? <Path name={name} /> : null;
 }
-function Path({ name }: { name: string }) {
+function Path({ name }: { name: string | undefined }) {
   const file = useStudio((s) => s.model.file);
   const trail = useStudio((s) => s.trail);
   // Another version can have other uses.
   useStudio((s) => s.model);
   const model = wholeModel();
   const component = componentNamed(model, name);
-  const others = useOthers(file, component?.exports?.join(" ") ?? "");
+  const others = useOthers(
+    file,
+    name === undefined ? "default" : (component?.exports?.join(" ") ?? ""),
+  );
   const own = component ? usesIn(model.layers, component) : 0;
   const count = others && others.reduce((sum, u) => sum + u.count, own);
   const where = [
@@ -70,15 +74,15 @@ function Path({ name }: { name: string }) {
             </button>
           </li>
         ))}
-        <li aria-current="page">{name}</li>
+        <li aria-current="page">{titleOf(file, name)}</li>
       </ol>
-      {!component ? (
+      {name !== undefined && !component ? (
         <small>It is not in {nameOf(file)} any more.</small>
       ) : (
         count !== undefined && (
           <small title={where.join("\n")}>
             {count === 0
-              ? "Not used yet"
+              ? "No use found"
               : `Used in ${count} ${count === 1 ? "place" : "places"}`}
           </small>
         )

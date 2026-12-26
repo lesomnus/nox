@@ -6,7 +6,7 @@ import {
   recentFiles,
   useGone,
 } from "../state/screens";
-import { nameOf, setState, useStudio } from "../state/store";
+import { isInside, nameOf, setState, useStudio } from "../state/store";
 
 type Screens = { current: string; screens: string[] };
 const labelOf = (path: string) => nameOf(path).replace(/\.tsx$/, "");
@@ -17,7 +17,7 @@ const create = "\0new";
 export function ScreenMenu() {
   const [list, setList] = useState<Screens>();
   const file = useStudio((s) => s.trail[0]?.file ?? s.model.file);
-  const inside = useStudio((s) => !!s.component);
+  const inside = useStudio(isInside);
   const gone = useGone();
   const latest = useRef(0);
   // Files come and go outside of Studio. Nothing tells about those that nobody opened yet.

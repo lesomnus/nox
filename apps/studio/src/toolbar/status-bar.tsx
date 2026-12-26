@@ -122,6 +122,7 @@ export function ErrorNotice() {
   const text =
     refused?.message ?? (notice?.tone === "error" ? notice.text : undefined);
   if (!text) return null;
+  const { title } = notice ?? {};
   const travel = refused?.code.startsWith("history_");
   const anyway = refused?.anyway;
   return (
@@ -131,7 +132,7 @@ export function ErrorNotice() {
         <strong>
           {travel
             ? "Nothing was undone or redone"
-            : "Your change was not saved"}
+            : (!refused && title) || "Your change was not saved"}
         </strong>
         <p>{text}</p>
         {anyway && (

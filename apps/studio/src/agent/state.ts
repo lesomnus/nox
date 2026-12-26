@@ -368,7 +368,7 @@ export function workElsewhere(chat: Chat | undefined) {
 }
 /** Shows a screen, and says why if it cannot. */
 export const goTo = (path: string) =>
-  openScreen(path).then(
+  openScreen(path, undefined, true).then(
     () => true,
     (e: Error) => {
       tell(e.message, "error");

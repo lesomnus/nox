@@ -261,6 +261,8 @@ export type StudioState = Focus & {
     text: string;
     /** It tells that somebody else has the file, so it goes away when they are done. */
     held?: boolean;
+    /** Says what went wrong, if it is not an edit. */
+    title?: string;
   };
   /** Dialogs, drawers and menus that are shown open while designing. The source says nothing of it. */
   opened: {
@@ -295,6 +297,9 @@ export type PreviewState = {
 /** Names what is on the canvas: a screen by its path, or a component of a file. */
 export const placeNow = (s: StudioState) =>
   s.component ? `${s.model.file}#${s.component}` : s.model.file;
+/** Whether a component is open by itself. One that has no name is all that its file shows. */
+export const isInside = (s: Pick<InFile, "component" | "trail">) =>
+  s.component !== undefined || s.trail.length > 0;
 /** What a frame passes to the screen. */
 export function shownPreview(
   s: StudioState,
@@ -1128,6 +1133,10 @@ function stateOf(model: Model, source: string, component?: string) {
     opened: { ids: [], lent: [], revision: model.revision },
   } satisfies Partial<StudioState>;
 }
+const anywhere = new Set<StudioState["dialog"]>(["help", "open", "new"]);
+let vanished = (_name: string, _file: string) => {};
+/** Calls back when the open component is not in its file any more. */
+export const onVanished = (heard: typeof vanished) => void (vanished = heard);
 /**
  * Goes on with another screen. The window stays as it is, and everything about the screen before
  * goes away. Call it after `connect`, which has to have the session of the new one.
@@ -1155,7 +1164,8 @@ export function replaceScreen(
     opening,
     pick: state.pick + 1,
     below: undefined,
-    dialog: undefined,
+    // Somebody can be faster than the screen, and these are not about the one before.
+    dialog: anywhere.has(state.dialog) ? state.dialog : undefined,
     asking: undefined,
     insertAt: undefined,
     renaming: undefined,
@@ -1188,6 +1198,13 @@ export function showsExport(shows: string | undefined) {
 /** Show a version of the screen that is about to be, or already is, on the canvas. */
 export function showScreen({ model: shown, source }: ScreenVersion) {
   plain = shown;
+  const { component: open } = state ?? {};
+  // Without any component, the file has an error for now.
+  if (open && shown.components?.length && !componentNamed(shown, open))
+    setTimeout(() => {
+      if (state.component === open && !componentNamed(plain, open))
+        vanished(open, plain.file);
+    });
   const model = viewed(shown);
   const edit = session.getState();
   if (!state) {
@@ -1351,8 +1368,11 @@ export const setPanel = (slot: PanelSlot, patch: Partial<PanelState>) =>
 export function openInsert(insertAt?: Place) {
   if (!denied()) setState({ dialog: "insert", insertAt });
 }
-export const notify = (text: string, tone: "error" | "info" = "info") =>
-  setState({ notice: { tone, text } });
+export const notify = (
+  text: string,
+  tone: "error" | "info" = "info",
+  title?: string,
+) => setState({ notice: { tone, text, title } });
 
 /** Layers of the version before the edit to select afterwards, or what the edit added. */
 type Follow = "new" | readonly string[] | undefined;
@@ -2083,10 +2103,16 @@ export function areLoose(ids: readonly string[], can = isLoose) {
   else notify(whyFixed(layerById(state, fixed ?? "")));
   return false;
 }
+/** A component of the app has no property for a name, unless its code says so. */
+export const canRename = (layer: Layer) => !layer.local && !layer.external;
 /** Type a name in Layers, if the name is not up to code. */
 export function startRename(id: string, canvas = false) {
   const layer = layerById(state, id);
   if (!layer || state.mode !== "design" || denied()) return;
+  if (!canRename(layer))
+    return notify(
+      `A use of ${layer.name} is called like its component. Its own properties tell it from others.`,
+    );
   if (nameField(layer)?.locked)
     return notify("Code decides this layer's properties, so it has no name.");
   const { left } = state.panels;

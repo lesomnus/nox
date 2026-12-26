@@ -45,6 +45,7 @@ import {
   startRename,
   toggleSelected,
   useStudio,
+  wholeModel,
 } from "../state/store";
 import { insertShown } from "../state/overlays";
 import { useOthers } from "../state/others";
@@ -54,6 +55,8 @@ import { selectParent, toggleShown } from "../state/actions";
 import { moveCommands } from "../state/arrange";
 import { fits } from "../state/nesting";
 import { emptySlots } from "../state/slots";
+import { componentNamed } from "../state/component";
+import { givenIn, rowsOfGiven } from "../state/given";
 import {
   childrenOf,
   holdsLayers,
@@ -159,6 +162,13 @@ export function Layers() {
     }
     return visible;
   }, [layers, collapsed, filter]);
+
+  const code = useStudio((s) => (s.component ? s.source : ""));
+  const given = useMemo(() => {
+    const open =
+      code && !filter && componentNamed(wholeModel(), getState().component);
+    return open ? rowsOfGiven(layers, rows, givenIn(code, open)) : undefined;
+  }, [code, layers, rows, filter]);
 
   // A layer picked on the canvas opens its ancestors and scrolls into view.
   useLayoutEffect(() => {
@@ -670,6 +680,18 @@ export function Layers() {
                       </button>
                     </div>
                   ))}
+                {given?.get(l.id)?.map(({ name, start, depth }) => (
+                  <div
+                    key={start}
+                    role="note"
+                    className="layer-given"
+                    title={`Each use of ${getState().component} decides what is here.`}
+                    style={{ "--depth": depth } as React.CSSProperties}
+                  >
+                    <span className="layer-prop">{name}</span>
+                    <span className="layer-text">What a use puts here</span>
+                  </div>
+                ))}
               </Fragment>
             );
           })}

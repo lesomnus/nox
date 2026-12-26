@@ -12,7 +12,13 @@ import {
   useGone,
   usePages,
 } from "../state/screens";
-import { nameOf, placeNow, setState, useStudio } from "../state/store";
+import {
+  isInside,
+  nameOf,
+  placeNow,
+  setState,
+  useStudio,
+} from "../state/store";
 import { Layers } from "./layers";
 import "./pages.css";
 
@@ -22,7 +28,7 @@ const labelOf = (path: string) => nameOf(path).replace(/\.tsx$/, "");
 function Pages() {
   // An open component is a part of the screen that led there.
   const file = useStudio((s) => s.trail[0]?.file ?? s.model.file);
-  const inside = useStudio((s) => !!s.component);
+  const inside = useStudio(isInside);
   const pages = usePages();
   const [open, setOpen] = useState(
     () => load<{ open: boolean }>("pagesOpen").open ?? true,

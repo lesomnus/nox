@@ -72,7 +72,11 @@ export function componentOf(
 ): ComponentType | string {
   if (broken) return broken;
   if (alone !== undefined) {
-    const part = globalThis.__noxScreen?.parts?.[alone];
+    const { parts, model } = globalThis.__noxScreen ?? {};
+    const part = parts?.[alone];
+    // Undo can take it out of the file. Studio leaves it then, which is no error of the app.
+    if (!part && model?.components?.every((c) => c.name !== alone))
+      return () => null;
     return isComponent(part) ? part : `${alone} is not in this file any more.`;
   }
   const named = setupOf(path)?.export;

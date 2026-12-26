@@ -17,6 +17,7 @@ import {
   removeLayers,
   selectNear,
   selectionArrives,
+  isInside,
   setMode,
   setPanel,
   setState,
@@ -243,7 +244,7 @@ export function handleShortcut(e: KeyboardEvent) {
     const chosen = activeLayer(state);
     const isTop = !chosen || !parentOf(state.model.layers, chosen.id);
     // Held down it would leave more than what is on the canvas.
-    if (state.component && isTop)
+    if (isInside(state) && isTop)
       return e.repeat || run(() => leaveComponent());
     return chosen && run(selectParent);
   }

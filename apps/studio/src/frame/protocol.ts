@@ -142,8 +142,8 @@ export type Plan = {
 };
 /** A component that is shown by itself. */
 export type Alone = {
-  /** Its name in the source. */
-  name: string;
+  /** Its name in the source, if it has one. Without, it is what the file shows. */
+  name?: string;
   /** Tells openings apart. Each can come from another use of the component. */
   key: string;
   /** What it gets if nothing else is known. See `unpack`. */
