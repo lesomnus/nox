@@ -17,6 +17,7 @@ export function useDisconnected() {
 
 /** Over the canvas, which shows the last version until Studio is connected again. */
 export function OfflineNotice() {
+  const waiting = useStudio((s) => s.edit.unsent);
   return (
     <div className="offline">
       <div role="status" className="offline-notice">
@@ -24,9 +25,17 @@ export function OfflineNotice() {
         <div>
           <strong>Studio is disconnected</strong>
           <p>
-            Nothing can be edited until it is back. It tries to connect again by
-            itself. If this takes long, look at the terminal that runs Studio.
+            Values that you type in Properties are saved once it is back.
+            Everything else has to wait. It tries to connect again by itself. If
+            this takes long, look at the terminal that runs Studio.
           </p>
+          {waiting > 0 && (
+            <p className="offline-waiting">
+              {waiting === 1
+                ? "1 change is not saved yet."
+                : `${waiting} changes are not saved yet.`}
+            </p>
+          )}
         </div>
       </div>
     </div>

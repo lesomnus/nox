@@ -6,7 +6,7 @@ import { iconOf } from "../layers/row";
 import { appInfo } from "../state/app";
 import { useIssues, useProblems } from "../state/issues";
 import {
-  isLocked,
+  isStill,
   layerById,
   runCode,
   select,
@@ -21,7 +21,7 @@ export function IssuesPanel() {
   const issues = useIssues();
   const state = useStudio((s) => s);
   const problems = useProblems();
-  const locked = useStudio(isLocked);
+  const locked = useStudio(isStill);
   /** The issue whose fix is being looked at. */
   const [review, setReview] = useState<string>();
   const { notices } = appInfo();

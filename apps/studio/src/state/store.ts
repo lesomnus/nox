@@ -500,6 +500,11 @@ export function isLocked(s: StudioState) {
   const holder = holderOf(s);
   return !!holder && !isReviewing(s);
 }
+/**
+ * Whether only values can be changed. Without the server nobody can tell what becomes of the
+ * layers, so everything about their order and number waits for it, while a value is kept.
+ */
+export const isStill = (s: StudioState) => isLocked(s) || !s.edit.connected;
 /** Whether edits go into the finished draft of an agent instead of the file. */
 export function isReviewing(s: StudioState) {
   const { open, task } = holderOf(s) ?? {};
@@ -522,8 +527,17 @@ export function lockedBy(s: StudioState): string | undefined {
     ? `${label} is working on this file. You can edit when it is done, or stop it.`
     : `${label} is editing this file. You can edit when that is done.`;
 }
+const OFFLINE =
+  "Studio is disconnected, so nothing was changed. Only values that you type in Properties are kept until it is back.";
+/** Refuses what cannot wait for the connection, and says so. */
+export function deniedOffline() {
+  if (state.edit.connected) return false;
+  setState({ notice: { tone: "info", text: OFFLINE, held: true } });
+  return true;
+}
 /** Tells why nothing happened, instead of trying an edit that has to fail. */
-function denied() {
+function denied(values = false) {
+  if (!values && deniedOffline()) return true;
   const text = lockedBy(state);
   if (!text) return false;
   setState({ notice: { tone: "info", text, held: true } });
@@ -838,7 +852,7 @@ export function connect(edit: EditSession) {
       staged: staging(next, state.model),
       ...settled(next),
     });
-    if (state.notice?.held && !isLocked(state)) setState({ notice: undefined });
+    if (state.notice?.held && !isStill(state)) setState({ notice: undefined });
     forgetRefusal(next);
   });
   let epoch = client.state?.epoch;
@@ -1314,7 +1328,6 @@ export function run(
 ) {
   const { at = state.model.revision, follow, summary, extend } = options;
   const { layers } = modelAt(at) ?? state.model;
-  if (!leaving && denied()) return Promise.resolve(false);
   const flat = (command: EditCommand | EditCommand[]) =>
     [command]
       .flat()
@@ -1327,6 +1340,10 @@ export function run(
   // The name of a state goes with the label that it was made from.
   const single = flat(scoped);
   const renames = renamesFor(single, layers, sourceAt(at));
+  const values =
+    !renames.length &&
+    single.every((c) => c.type === "set" || c.type === "unset");
+  if (!leaving && denied(values)) return Promise.resolve(false);
   return finish(
     renames.length
       ? session.applyCode([...single, ...renames], {
@@ -1419,7 +1436,7 @@ function noStep(op: Travel) {
 /** Takes the step that `takeStep` offered, and returns the file to show. */
 export async function takeOffered() {
   const { stuck } = state;
-  if (!stuck || stuck.gone || heldByDraft()) return;
+  if (!stuck || stuck.gone || heldByDraft() || deniedOffline()) return;
   const { op, entry } = stuck;
   setState({ stuck: undefined });
   // It can be over since, or somebody else has the file. The edit server tells why then.
@@ -1460,7 +1477,7 @@ function heldByDraft() {
 /** Undo or redo one entry of the history with everything it changed. */
 export function travel(entry: HistoryEntry) {
   const shown = entry.documents.some((d) => d.document === session.document);
-  if (shown && (heldByDraft() || denied())) return;
+  if (deniedOffline() || (shown && (heldByDraft() || denied()))) return;
   const going = entry.undone ? session.redo(entry) : session.undo(entry);
   return finish(going, here());
 }
@@ -1851,7 +1868,7 @@ export function insert(
   index?: number,
   slot?: string,
 ) {
-  if (!isLocked(state)) {
+  if (!isStill(state)) {
     lendOpened(parent);
     keepOpened();
   }

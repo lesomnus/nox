@@ -31,6 +31,7 @@ export function StatusBar() {
   const problems = useProblems();
   const issues = useIssues().length;
   const connected = useStudio((s) => s.edit.connected);
+  const unsent = useStudio((s) => s.edit.unsent);
   const holder = useStudio((s) => {
     const holder = holderOf(s);
     if (holder?.task?.state === "submitted") return "submitted";
@@ -81,7 +82,9 @@ export function StatusBar() {
         data-behind={behind || undefined}
       >
         {!connected
-          ? "Reconnecting to the edit server…"
+          ? unsent
+            ? `Reconnecting… ${unsent === 1 ? "1 change waits" : `${unsent} changes wait`}`
+            : "Reconnecting to the edit server…"
           : deleted
             ? `${file} was deleted`
             : problems.length

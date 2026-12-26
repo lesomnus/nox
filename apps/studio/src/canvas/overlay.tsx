@@ -19,7 +19,7 @@ import {
   current,
   dragShown,
   getState,
-  isLocked,
+  isStill,
   nameOf,
   labelOfItem,
   layerById,
@@ -831,7 +831,7 @@ export function Overlay({ alt }: { alt: boolean }) {
   const hovered = useStudio((s) => layerById(s, s.hovered));
   const drag = useStudio((s) => s.drag);
   const editing = useStudio((s) => s.editing);
-  const locked = useStudio(isLocked);
+  const locked = useStudio(isStill);
   const frames = useStudio((s) => s.frames);
   useStudio((s) => s.frame);
   // New screens arrive with new elements.

@@ -250,18 +250,18 @@ One window changes a file at a time. While somebody else drags or an assistant w
 
 ![A screen that has an error. The last version that worked stays on the canvas](images/problem.png)
 
-| What you see                           | What to do                                                                                                            |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| The canvas has an error                | The last version that worked stays visible. Click the error to see the line in **Code**. `Ctrl+Z` helps if it was you |
-| The screen needs properties            | Choose **Preview props…** and give it example values                                                                  |
-| A property cannot be changed           | Code decides it. The field names the line                                                                             |
-| A component cannot be put somewhere    | Studio says why. A Text, for example, holds no other components                                                       |
-| “Your change was not saved”            | Somebody changed the same element. Look at the new version and make the change again                                  |
-| Everything is disabled                 | Look at the toolbar for who is editing. New code of the assistant may wait for your answer                            |
-| Issues has a number                    | Open it. It lists missing labels, buttons without an action and similar things. Most have a button that fixes them    |
-| Studio is disconnected                 | Check the terminal where it was started. Start it again if it has ended. Saved changes are in the file                |
-| It says that another Studio is running | Only one can run for a project. Use the one that is open, or end it                                                   |
-| A frame says that it cannot be reached | The browser does not open `screen.localhost`. Try Chrome                                                              |
+| What you see                           | What to do                                                                                                             |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| The canvas has an error                | The last version that worked stays visible. Click the error to see the line in **Code**. `Ctrl+Z` helps if it was you  |
+| The screen needs properties            | Choose **Preview states…** and give it example values                                                                  |
+| A property cannot be changed           | Code decides it. The field names the line                                                                              |
+| A component cannot be put somewhere    | Studio says why. A Text, for example, holds no other components                                                        |
+| “Your change was not saved”            | Somebody changed the same element. Look at the new version and make the change again                                   |
+| Everything is disabled                 | Look at the toolbar for who is editing. New code of the assistant may wait for your answer                             |
+| Issues has a number                    | Open it. It lists missing labels, buttons without an action and similar things. Most have a button that fixes them     |
+| Studio is disconnected                 | Check the terminal where it was started. Start it again if it has ended. Values that you type meanwhile are saved then |
+| It says that another Studio is running | Only one can run for a project. Use the one that is open, or end it                                                    |
+| A frame says that it cannot be reached | The browser does not open `screen.localhost`. Try Chrome                                                               |
 
 ## Shortcuts
 

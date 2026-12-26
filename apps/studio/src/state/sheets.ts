@@ -12,7 +12,13 @@ import { isActive, working } from "../client/state";
 import { inspectSheet, isSheet } from "../source/sheet";
 import { classesIn, sheetImports } from "../source/sheet-names";
 import { appProject } from "./app";
-import { getSession, notify, useStudio, type Value } from "./store";
+import {
+  deniedOffline,
+  getSession,
+  notify,
+  useStudio,
+  type Value,
+} from "./store";
 
 /*
  * The CSS Modules that an element takes its classes from. They are documents of the edit server
@@ -213,6 +219,8 @@ export async function setDeclaration(
   value: Value | undefined,
   was?: { value: string | undefined },
 ) {
+  // The rule can be another one once the server is back.
+  if (deniedOffline()) return false;
   await whenSheetFree(document);
   const file = fileOf(document);
   const rule = file?.rules.find((r) => !r.locked && r.name === `.${className}`);

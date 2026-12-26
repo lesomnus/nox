@@ -19,7 +19,7 @@ import {
   consented,
   duplicateLayers,
   getState,
-  isLocked,
+  isStill,
   isLoose,
   isRemovable,
   potentialLayers,
@@ -150,7 +150,7 @@ export function selectionActions(): ActionMenuGroup[] {
   const layers = potentialLayers();
   const targets = possible();
   // Somebody else has the file, so only what changes nothing is left.
-  const locked = isLocked(state);
+  const locked = isStill(state);
   const ids = targets.map((l) => l.id);
   const loose = !locked && targets.length > 0 && targets.every(isLoose);
   const removable = !locked && targets.length > 0 && targets.every(isRemovable);
