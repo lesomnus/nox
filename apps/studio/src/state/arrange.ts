@@ -1,5 +1,5 @@
 import type { Layer, NodeCommand } from "../../../../tooling/catalog";
-import { indexOf, outermost, parentOf } from "./tree";
+import { childrenOf, indexOf, outermost, parentOf } from "./tree";
 
 type Layers = readonly Layer[];
 /** `index` counts the JSX elements of the parent before the edit. The end when omitted. */
@@ -101,12 +101,21 @@ export function wrapCommands(
   return [...gather, { ...wrap, to: ids.at(-1)! }];
 }
 
-/** The first and the last of siblings with nothing between them, or one layer twice. */
+/**
+ * The first and the last of siblings with no other layer between them, or one layer twice. Comments
+ * and code can be between them.
+ */
 export function runOf(layers: Layers, given: readonly string[]) {
   const ids = outermost(layers, given);
   if (ids.length < 2) return ids.length ? [ids[0], ids[0]] : undefined;
-  const places = placesIn(layers, ids)?.places;
-  return places?.every((place, i) => place === places[0] + i)
+  const parent = parentOf(layers, ids[0]);
+  if (!parent) return;
+  const children = childrenOf(layers, parent.id);
+  const places = ids.map((id) => children.findIndex((l) => l.id === id));
+  const isPart = (id: string) => byId(layers, id).prop !== undefined;
+  return places[0] >= 0 &&
+    places.every((place, i) => place === places[0] + i) &&
+    !ids.some(isPart)
     ? [ids[0], ids.at(-1)!]
     : undefined;
 }
