@@ -7,7 +7,11 @@ import {
   type PointerEvent,
 } from "react";
 import type { Layer } from "../../../../tooling/catalog";
-import { useMarks, useMarksShown } from "../state/marks";
+import { ChangeButton } from "../agent/change-card";
+import { openAsk, useAssistant } from "../agent/state";
+import { Work } from "../agent/work";
+import { Glyph } from "../icons";
+import { keyOf, useLayerChanges, useMarksShown } from "../state/marks";
 import { colorOf, useOthers } from "../state/others";
 import { takesAny } from "../palette/components";
 import { fits, isInline } from "../state/nesting";
@@ -61,6 +65,7 @@ import { startGesture } from "./gesture";
 import type { FrameNode } from "./mirror";
 import { useNear } from "./near";
 import { pickAt } from "./pick";
+import { Placed, onScreen } from "./placed";
 import { scopeOf } from "../state/shared";
 import { carriedSlot, straying } from "./preview";
 import { childrenOf, pathTo } from "../state/tree";
@@ -87,34 +92,6 @@ function useScreenRect() {
   });
 }
 const round = (n: number) => Math.round(n * 10) / 10;
-
-/**
- * A box over an element of the screen, or over `area`. It follows a drag by itself, so nothing
- * around it has to be rendered. See `follow.ts`.
- */
-function Placed({
-  on,
-  area = () => (on ? rectOf(on) : undefined),
-  ...props
-}: HTMLAttributes<HTMLDivElement> & {
-  on?: FrameNode;
-  area?: () => Rect | undefined;
-  [data: `data-${string}`]: unknown;
-}) {
-  const view = useStudio((s) => s.view);
-  const box = useRef<HTMLDivElement>(null);
-  useFollow(() => {
-    const at = area();
-    if (at && box.current) put(box.current, onScreen(at, view));
-  }, [on]);
-  return <div ref={box} {...props} />;
-}
-const onScreen = (r: Rect, { x, y, zoom }: View): Rect => ({
-  x: x + r.x * zoom,
-  y: y + r.y * zoom,
-  width: r.width * zoom,
-  height: r.height * zoom,
-});
 
 const edges: { name: string; edge: Edge }[] = [
   { name: "top", edge: { x: 0, y: -1 } },
@@ -719,31 +696,77 @@ function placeLine(drag: Drag | undefined): Rect | undefined {
     : undefined;
 }
 
-/** What the agent changed so far, to see where it works. */
+/** What the agent changed so far, each with a button for its code. */
 function Marks() {
-  const marks = useMarks();
+  const changes = useLayerChanges();
   if (!useMarksShown()) return null;
-  return [...marks].flatMap(([id, mark]) =>
-    nodesOf(id).map((node, index) => (
+  return changes.flatMap((change, at) => {
+    const gone = change.kind === "removed";
+    const order = changes
+      .slice(0, at)
+      .filter((c) => c.node === change.node).length;
+    return nodesOf(change.node).map((node, index) => (
       <Placed
-        key={`${id}-${index}`}
+        key={`${keyOf(change)}-${index}`}
         on={node}
-        className="agent-mark"
-        data-mark={mark}
-      />
-    )),
+        className={gone ? "agent-gone" : "agent-mark"}
+        data-mark={
+          gone ? undefined : change.kind === "added" ? "added" : "changed"
+        }
+      >
+        {index === 0 && <ChangeButton change={change} order={order} />}
+      </Placed>
+    ));
+  });
+}
+
+/** Opens the request for the selection, where it covers nothing that could be selected. */
+function AskButton({ id, box, zoom }: { id: string; box: Rect; zoom: number }) {
+  const offered = useAssistant(
+    (s) => !!s.status?.available && !s.external && !s.ask,
+  );
+  // The size is in the middle.
+  if (!offered || box.width * zoom < 130) return null;
+  const size = { width: 22 / zoom, height: 20 / zoom };
+  const x = right(box) - size.width;
+  const taken = around(id);
+  const free = (y: number) =>
+    !taken.some((r) => overlaps(r, { x, y, ...size }));
+  const side = free(bottom(box) + 7 / zoom)
+    ? "below"
+    : free(box.y - 7 / zoom - size.height)
+      ? "above"
+      : undefined;
+  if (!side) return null;
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      className="ask-open"
+      data-side={side}
+      aria-label="Ask the assistant about this"
+      title="Ask the assistant about this (Ctrl+K)"
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={openAsk}
+    >
+      <Glyph name="agent" size={13} />
+    </button>
   );
 }
 
-/** Where the size fits without covering what is next to the selection. */
-function badgeSide(id: string, box: Rect, zoom: number) {
+/** What is next to a layer and next to those around it. */
+function around(id: string) {
   const layers = layersOf(getState());
   const path = pathTo(layers, id);
   // What surrounds the selection does not count. Its other children do.
-  const near = path
+  return path
     .slice(0, -1)
-    .flatMap((l) => childrenOf(layers, l.id).filter((c) => !path.includes(c)));
-  const rects = near.flatMap((l) => nodesOf(l.id).map(rectOf));
+    .flatMap((l) => childrenOf(layers, l.id).filter((c) => !path.includes(c)))
+    .flatMap((l) => nodesOf(l.id).map(rectOf));
+}
+/** Where the size fits without covering what is next to the selection. */
+function badgeSide(id: string, box: Rect, zoom: number) {
+  const rects = around(id);
   const size = { width: 80 / zoom, height: 18 / zoom };
   const x = box.x + (box.width - size.width) / 2;
   const free = (y: number) =>
@@ -843,6 +866,7 @@ export function Overlay({ alt }: { alt: boolean }) {
       {design && (
         <>
           <Marks />
+          <Work />
           <Visitors />
           {frames.length > 1 && <Echoes />}
           {several && box && !moving && (
@@ -908,6 +932,9 @@ export function Overlay({ alt }: { alt: boolean }) {
                       size={() => rectOf(node)}
                       side={badgeSide(selected.id, box, zoom)}
                     />
+                  )}
+                  {plain && (
+                    <AskButton id={selected.id} box={box} zoom={zoom} />
                   )}
                 </Placed>
                 {plain && !locked && <InsertButtons layer={selected} />}

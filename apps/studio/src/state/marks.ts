@@ -7,6 +7,18 @@ import { subtreeEnd } from "./tree";
 
 export type Mark = "added" | "changed";
 type Marks = ReadonlyMap<string, Mark>;
+/** One layer that a draft is different in. */
+export type LayerChange = {
+  kind: "added" | "changed" | "moved" | "removed";
+  /** The layer now, or the one around the place where it was. */
+  node: string;
+  before?: Layer;
+  after?: Layer;
+  /** Where a removed one was among the children of `node`. */
+  index?: number;
+};
+export const keyOf = ({ kind, node, index }: LayerChange) =>
+  `${kind} ${node} ${index ?? ""}`;
 type Tree = { layer: Layer; own: string; all: string; children: Tree[] };
 
 /** The layers as trees, each with its own text and that of everything inside. */
@@ -42,15 +54,16 @@ function common<T>(before: T[], after: T[], same: (a: T, b: T) => boolean) {
 }
 
 /**
- * Which layers of a version are new or differ from an earlier one. A new layer stands for
- * everything inside it.
+ * The layers that are new, gone or different from an earlier version. One that is new or gone
+ * stands for everything inside it.
  */
-export function changedLayers(
+export function layerChanges(
   before: readonly Layer[],
   after: readonly Layer[],
-): Marks {
-  const marks = new Map<string, Mark>();
-  const compare = (old: Tree[], now: Tree[]) => {
+): LayerChange[] {
+  const changes: LayerChange[] = [];
+  const texts = new Map<LayerChange, string>();
+  const compare = (old: Tree[], now: Tree[], around?: Layer) => {
     const equal = common(old, now, (a, b) => a.all === b.all);
     const kept = new Set(equal.flat());
     const rest = (trees: Tree[]) => trees.filter((t) => !kept.has(t));
@@ -59,19 +72,71 @@ export function changedLayers(
       rest(now),
       (a, b) => a.layer.name === b.layer.name,
     );
-    const known = new Set(pairs.map(([, b]) => b));
+    const known = new Set(pairs.flat());
     for (const [a, b] of pairs) {
-      if (a.own !== b.own) marks.set(b.layer.id, "changed");
-      compare(a.children, b.children);
+      // Two that are equal and not in the same order have changed places.
+      if (a.own !== b.own || a.all === b.all)
+        changes.push({
+          kind: a.own === b.own ? "moved" : "changed",
+          node: b.layer.id,
+          before: a.layer,
+          after: b.layer,
+        });
+      compare(a.children, b.children, b.layer);
     }
-    for (const tree of rest(now))
-      if (!known.has(tree)) marks.set(tree.layer.id, "added");
+    for (const tree of rest(now)) {
+      if (known.has(tree)) continue;
+      const { layer } = tree;
+      const change = { kind: "added", node: layer.id, after: layer } as const;
+      changes.push(change);
+      texts.set(change, tree.all);
+    }
+    const partner = new Map([...equal, ...pairs]);
+    old.forEach((tree, i) => {
+      if (kept.has(tree) || known.has(tree) || !around) return;
+      const sibling = old
+        .slice(0, i)
+        .filter((t) => partner.has(t))
+        .at(-1);
+      const last = sibling && partner.get(sibling)!.layer.index;
+      const change: LayerChange = {
+        kind: "removed",
+        node: around.id,
+        before: tree.layer,
+        index: last === undefined ? 0 : last + 1,
+      };
+      changes.push(change);
+      texts.set(change, tree.all);
+    });
   };
   compare(plant(before), plant(after));
-  return marks;
+  // What is gone in one place and the same in another one was moved.
+  for (const gone of changes.filter((c) => c.kind === "removed")) {
+    const found = changes.find(
+      (c) => c.kind === "added" && texts.get(c) === texts.get(gone),
+    );
+    if (!found) continue;
+    Object.assign(found, { kind: "moved", before: gone.before });
+    changes.splice(changes.indexOf(gone), 1);
+  }
+  return changes;
 }
 
-const none: Marks = new Map();
+/** Which layers of a version are new or differ from an earlier one. */
+export const changedLayers = (
+  before: readonly Layer[],
+  after: readonly Layer[],
+): Marks => marksOf(layerChanges(before, after));
+const marksOf = (changes: readonly LayerChange[]): Marks =>
+  new Map(
+    changes.flatMap(({ kind, node }): [string, Mark][] =>
+      kind === "removed"
+        ? []
+        : [[node, kind === "added" ? "added" : "changed"]],
+    ),
+  );
+
+const none: LayerChange[] = [];
 // The edit session forgets old versions, and has none after a reload.
 const bases = new Map<string, Model>();
 function baseOf(revision: string) {
@@ -86,8 +151,26 @@ async function fetchBase() {
   bases.set(revision, readModel(model, source));
 }
 
+// Several places show the changes of the same two versions.
+let latest: { before?: object; after?: object; changes: LayerChange[] } = {
+  changes: none,
+};
+function changesOf(before: Model, after: Model) {
+  if (latest.before !== before.layers || latest.after !== after.layers)
+    latest = {
+      before: before.layers,
+      after: after.layers,
+      changes: layerChanges(before.layers, after.layers),
+    };
+  return latest.changes;
+}
+
 /** What the open task of an AI session changed on the canvas so far. */
 export function useMarks(): Marks {
+  const changes = useLayerChanges();
+  return useMemo(() => marksOf(changes), [changes]);
+}
+export function useLayerChanges(): readonly LayerChange[] {
   const model = useStudio((s) => s.model);
   const revision = useStudio((s) =>
     holderOf(s)?.kind === "ai" ? s.edit.savedRevision : "",
@@ -104,10 +187,7 @@ export function useMarks(): Marks {
     );
     return () => void (active = false);
   }, [revision, base]);
-  return useMemo(
-    () => (base ? changedLayers(base.layers, model.layers) : none),
-    [base, model],
-  );
+  return base ? changesOf(base, model) : none;
 }
 
 let shown: boolean | undefined;
