@@ -1324,9 +1324,10 @@ export function setEach(
   const { layers } = modelAt(at) ?? state.model;
   const commands = entries.flatMap(([id, given]) => {
     const layer = layers.find((l) => l.id === id);
-    const now =
-      at === state.model.revision && layer ? withPending(layer) : layer;
-    const values = wholeValues(now, given, () => paintOf(id));
+    // The rest of a border is as it is now. It can be newer than what somebody began to type in.
+    const newest = layerById(state, current(id, at));
+    const now = newest ? withPending(newest) : layer;
+    const values = wholeValues(now, given, () => paintOf(newest?.id ?? id));
     const pending =
       at === state.model.revision ? pendingValues(state.edit.overlay, id) : {};
     const shown = layer && layerNow(layer);

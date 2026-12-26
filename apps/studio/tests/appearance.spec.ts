@@ -202,3 +202,22 @@ test("a handle in a corner rounds it on the canvas", async ({
   await page.mouse.up();
   await studio.saved(edged.replace('solid" }}', 'solid", borderRadius: 10 }}'));
 });
+
+test("a part that is typed while the rest is being saved keeps the rest", async ({
+  studio,
+  page,
+}) => {
+  await select(studio, "Box");
+  const border = page.getByRole("textbox", { name: "border", exact: true });
+  const width = studio.field("border width");
+  // The answer takes a while, and the file is newer when the width is entered.
+  await border.fill("line");
+  await border.press("Enter");
+  await width.fill("2");
+  await expect.poll(studio.read).toContain('border="line"');
+  await page.waitForTimeout(500);
+  await width.press("Enter");
+  await expect
+    .poll(studio.read)
+    .toContain('border="2px solid var(--ui-shade-48)"');
+});
