@@ -111,15 +111,19 @@ export function SharedDialog() {
     const what = rows ? "rows" : "instances";
     const all =
       count > 1 ? `all ${count} ${what}` : `every ${what.slice(0, -1)}`;
+    const list = asking.place && layer.scoped?.list;
+    // Without the list, one part of each row goes away and the rows stay.
+    const gone = list && asking.remove;
     shown.current = {
-      title: `This affects ${all}`,
-      text:
-        asking.place && layer.scoped?.list
+      title: gone ? `This removes ${all}` : `This affects ${all}`,
+      text: gone
+        ? `${nameOfLayer(layer)} is one element that code repeats, so the whole list goes away with it. To remove a single row, change the data.`
+        : list
           ? `${nameOfLayer(layer)} is one element that code repeats. Moving, copying or deleting it does that to the whole list. To change a single row, change the data.`
           : rows
             ? `${nameOfLayer(layer)} is one element that code repeats, so a change shows in ${all}.`
             : `${nameOfLayer(layer)} belongs to a component that is used more than once, so a change shows in ${all}.`,
-      yes: `Change ${all}`,
+      yes: `${gone ? "Remove" : "Change"} ${all}`,
     };
   }
   const { title, text, yes } = shown.current;

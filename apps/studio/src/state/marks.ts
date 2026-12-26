@@ -16,6 +16,8 @@ export type LayerChange = {
   after?: Layer;
   /** Where a removed one was among the children of `node`. */
   index?: number;
+  /** Where a moved one was: the container as it is called now, and the place in it. */
+  home?: { node: string; index: number };
 };
 export const keyOf = ({ kind, node, index }: LayerChange) =>
   `${kind} ${node} ${index ?? ""}`;
@@ -73,6 +75,18 @@ export function layerChanges(
       (a, b) => a.layer.name === b.layer.name,
     );
     const known = new Set(pairs.flat());
+    const partner = new Map([...equal, ...pairs]);
+    /** The place after the last of its earlier siblings that `stays`. */
+    const placeOf = (i: number, stays: (tree: Tree) => boolean) => {
+      const sibling = old
+        .slice(0, i)
+        .filter((t) => partner.has(t) && stays(t))
+        .at(-1);
+      const last = sibling && partner.get(sibling)!.layer.index;
+      return last === undefined ? 0 : last + 1;
+    };
+    const moves = ([a, b]: [Tree, Tree]) => a.own === b.own && a.all === b.all;
+    const moved = new Set(pairs.filter(moves).map(([a]) => a));
     for (const [a, b] of pairs) {
       // Two that are equal and not in the same order have changed places.
       if (a.own !== b.own || a.all === b.all)
@@ -81,6 +95,13 @@ export function layerChanges(
           node: b.layer.id,
           before: a.layer,
           after: b.layer,
+          ...(moved.has(a) &&
+            around && {
+              home: {
+                node: around.id,
+                index: placeOf(old.indexOf(a), (t) => !moved.has(t)),
+              },
+            }),
         });
       compare(a.children, b.children, b.layer);
     }
@@ -91,19 +112,13 @@ export function layerChanges(
       changes.push(change);
       texts.set(change, tree.all);
     }
-    const partner = new Map([...equal, ...pairs]);
     old.forEach((tree, i) => {
       if (kept.has(tree) || known.has(tree) || !around) return;
-      const sibling = old
-        .slice(0, i)
-        .filter((t) => partner.has(t))
-        .at(-1);
-      const last = sibling && partner.get(sibling)!.layer.index;
       const change: LayerChange = {
         kind: "removed",
         node: around.id,
         before: tree.layer,
-        index: last === undefined ? 0 : last + 1,
+        index: placeOf(i, () => true),
       };
       changes.push(change);
       texts.set(change, tree.all);
@@ -116,7 +131,11 @@ export function layerChanges(
       (c) => c.kind === "added" && texts.get(c) === texts.get(gone),
     );
     if (!found) continue;
-    Object.assign(found, { kind: "moved", before: gone.before });
+    Object.assign(found, {
+      kind: "moved",
+      before: gone.before,
+      home: { node: gone.node, index: gone.index },
+    });
     changes.splice(changes.indexOf(gone), 1);
   }
   return changes;

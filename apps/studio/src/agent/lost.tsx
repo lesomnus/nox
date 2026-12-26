@@ -105,15 +105,15 @@ export function LostActions({ task }: { task: TaskWithDrafts }) {
   );
 }
 
-/** Says over the canvas that a draft of the open file is gone, until the person has decided. */
+/** Says over the canvas that a draft is gone, until the person has decided. */
 export function LostBanner() {
   const server = useServer();
   const holder = useStudio(holderOf);
   const file = useStudio((s) => s.model.file);
   if (!server || holder) return null;
-  const task = aiTasks(server).find(
-    (t) => isLost(t) && isMine(t) && t.lost.some((l) => l.path === file),
-  );
+  const lost = aiTasks(server).filter((t) => isLost(t) && isMine(t));
+  // One of another screen is named as well, or nobody would look for it.
+  const task = lost.find((t) => t.lost.some((l) => l.path === file)) ?? lost[0];
   if (!task) return null;
   return (
     <section className="lost-banner" aria-label="Lost draft">

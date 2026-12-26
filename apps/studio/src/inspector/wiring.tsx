@@ -42,7 +42,7 @@ const planned = (edit: Edit): Planned => ({
 /** Tells whether it was sent. Otherwise somebody else has the file, and the plan stays. */
 function apply({ commands, summary, at }: Planned) {
   const sent = !isLocked(getState());
-  void runCode(commands, summary, at);
+  void runCode(commands, { summary, at });
   return sent;
 }
 

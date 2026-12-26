@@ -1315,7 +1315,7 @@ p.card-hint.card-hint {
 /* On the canvas */
 .holder-banner {
   position: absolute;
-  z-index: 3;
+  z-index: var(--z-notice);
   left: 50%;
   /* Below the ruler. */
   top: 32px;
@@ -1424,7 +1424,7 @@ p.card-hint.card-hint {
 .ask,
 .change-card {
   position: absolute;
-  z-index: 4;
+  z-index: var(--z-ask);
   left: 0;
   top: 0;
   display: flex;
@@ -1442,7 +1442,7 @@ p.card-hint.card-hint {
   line-height: 18px;
 }
 .change-card {
-  z-index: 3;
+  z-index: var(--z-notice);
   width: max-content;
   min-width: 280px;
   max-width: min(520px, calc(100% - 40px));
@@ -1640,7 +1640,7 @@ p.card-hint.card-hint {
 /* Like the banner of who has the file, with room for what became of a draft. */
 .lost-banner {
   position: absolute;
-  z-index: 3;
+  z-index: var(--z-notice);
   left: 50%;
   top: 32px;
   translate: -50% 0;

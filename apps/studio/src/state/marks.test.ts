@@ -58,3 +58,27 @@ it("tells where something was removed, and what only moved", () => {
     ),
   ).toEqual([["moved", "n2", undefined, "<Button>"]]);
 });
+
+it("tells where a moved layer was", () => {
+  const layers = (body: string) => inspect(screen(body), "a.tsx").model.layers;
+  const homes = (before: string, after: string) =>
+    layerChanges(layers(before), layers(after)).map(({ kind, home }) => [
+      kind,
+      home,
+    ]);
+  const [a, b, c] = ["A", "B", "C"].map((t) => `<Text>${t}</Text>`);
+  const button = "<Button>Go</Button>";
+  expect(
+    homes(
+      `<Stack>${a}${button}${b}${c}</Stack>`,
+      `<Stack>${a}${b}${c}${button}</Stack>`,
+    ),
+  ).toEqual([["moved", { node: "n0", index: 1 }]]);
+  // Into another container.
+  expect(
+    homes(
+      `<Stack>${a}${button}<Stack>${b}</Stack></Stack>`,
+      `<Stack>${a}<Stack>${b}${button}</Stack></Stack>`,
+    ),
+  ).toEqual([["moved", { node: "n0", index: 1 }]]);
+});

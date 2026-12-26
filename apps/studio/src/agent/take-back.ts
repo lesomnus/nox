@@ -1,15 +1,18 @@
 import { StudioError, type AnyCommand } from "../client";
 import type { EditCommand, Layer } from "../../../../tooling/catalog";
+import { moveCommands } from "../state/arrange";
 import type { LayerChange } from "../state/marks";
 import {
   getSession,
   getState,
+  isMovable,
   isRemovable,
   nameOfLayer,
   removeLayers,
   run,
   runCode,
 } from "../state/store";
+import { pathTo } from "../state/tree";
 
 /** The names that a piece of JSX has to have imported, as components. */
 const componentsIn = (code: string) => [
@@ -71,8 +74,10 @@ export function oldProperties({ node, before, after }: LayerChange) {
 }
 
 /** Whether one change can be taken back while the others stay. */
-export const canTakeBack = ({ kind, after }: LayerChange) =>
-  kind !== "moved" && (kind !== "added" || isRemovable(after));
+export const canTakeBack = ({ kind, after, home }: LayerChange) =>
+  kind === "moved"
+    ? !!home && isMovable(after)
+    : kind !== "added" || isRemovable(after);
 
 /**
  * Takes one change out of a draft that waits for review. It is an edit by hand in that draft, so
@@ -80,11 +85,28 @@ export const canTakeBack = ({ kind, after }: LayerChange) =>
  */
 export async function takeBack(change: LayerChange, old: string) {
   const { kind, node, before, index } = change;
-  if (kind === "added") return removeLayers([node]);
   const { client, document } = getSession();
-  const { edit, model } = getState();
+  const { edit, model, selection } = getState();
+  // The person did not select anything else. See `removeLayers`.
+  const inside = (id: string) =>
+    pathTo(model.layers, id).some((l) => l.id === node);
+  if (kind === "added")
+    return removeLayers(
+      [node],
+      selection.filter((id) => !inside(id)),
+    );
   const now = edit.source;
   const summary = `Take back a change of ${nameOfLayer(before!)}`;
+  if (kind === "moved") {
+    const { home } = change;
+    const back = home
+      ? moveCommands(model.layers, [node], {
+          parent: home.node,
+          index: home.index,
+        })
+      : [];
+    return run(back, { at: model.revision, summary });
+  }
   const commands: AnyCommand[] = [];
   if (kind === "removed") {
     const code = old.slice(before!.start, before!.end);
@@ -114,5 +136,10 @@ export async function takeBack(change: LayerChange, old: string) {
     const code = withOldTag(change, old, now);
     commands.push({ type: "replace_range", range: range.id, code });
   }
-  return runCode(commands, summary, model.revision);
+  return runCode(commands, {
+    summary,
+    at: model.revision,
+    // The next request is about something again.
+    follow: kind === "removed" && !selection.length ? "new" : undefined,
+  });
 }

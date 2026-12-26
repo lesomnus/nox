@@ -227,7 +227,15 @@ function Details({
               The same code, in another place among its neighbors.
             </p>
           ) : (
-            <DiffTable path={path} style="unified" {...code} />
+            <DiffTable
+              path={path}
+              style="unified"
+              first={{
+                before: change.before?.line ?? 1,
+                after: change.after?.line ?? 1,
+              }}
+              {...code}
+            />
           )}
         </div>
       )}

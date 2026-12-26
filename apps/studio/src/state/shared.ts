@@ -7,10 +7,10 @@ import type {
 
 /**
  * What a person agreed to once. The rows of a list and the uses of a component come from one
- * element each, so an edit changes all of them. `list` is for moving, copying and deleting a row,
- * which does that to the list as a whole.
+ * element each, so an edit changes all of them. `list` is for moving and copying a row and "remove" for
+ * deleting one, which do that to the list as a whole.
  */
-export type Consent = LayerScope | "list";
+export type Consent = LayerScope | "list" | "remove";
 const given = new Set<Consent>();
 export const allow = (what: readonly Consent[]) =>
   what.forEach((w) => given.add(w));
@@ -20,11 +20,17 @@ export const scopeOf = (layer: Layer | undefined): LayerScope | undefined =>
   layer?.scope ?? layer?.scoped?.scope;
 
 /** What still has to be agreed to before a layer can be changed or, with `place`, moved. */
-export function missingConsent(layer: Layer | undefined, place = false) {
+export function missingConsent(
+  layer: Layer | undefined,
+  place = false,
+  remove = false,
+) {
   const scope = scopeOf(layer);
   const wanted: Consent[] = [
     ...(scope ? [scope] : []),
-    ...(place && layer?.scoped?.list ? (["list"] as const) : []),
+    ...(place && layer?.scoped?.list
+      ? [remove ? ("remove" as const) : ("list" as const)]
+      : []),
   ];
   return wanted.filter((w) => !given.has(w));
 }

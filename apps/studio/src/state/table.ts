@@ -260,7 +260,14 @@ export function tableActions(layers: Layers, id: string) {
       : rows.length
         ? [add("Add column", () => addColumn(table, width))]
         : []),
-    ...(row ? [add("Remove row", () => removeRow(table))] : []),
+    ...(row
+      ? [
+          // One element makes every row of a list.
+          add(row.layer.scoped?.list ? "Remove all rows" : "Remove row", () =>
+            removeRow(table),
+          ),
+        ]
+      : []),
     ...(cell ? [add("Remove column", () => removeColumn(table))] : []),
   ];
 }

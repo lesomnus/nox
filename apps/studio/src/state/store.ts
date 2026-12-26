@@ -198,7 +198,12 @@ export type StudioState = {
   split: boolean;
   dialog?: "help" | "insert" | "open" | "new" | "actions" | "shared" | "states";
   /** What somebody has to agree to, because an edit of this layer changes more than one element. */
-  asking?: { layer: string; consent: readonly Consent[]; place: boolean };
+  asking?: {
+    layer: string;
+    consent: readonly Consent[];
+    place: boolean;
+    remove: boolean;
+  };
   /** Where the insert dialog adds a component, unless it follows the selection. */
   insertAt?: Place;
   /** The layer whose name is being typed in Layers. The canvas gets the focus back if it had it. */
@@ -572,11 +577,17 @@ export function settleConsent(yes: boolean) {
  * Asks once in a session before an edit changes every row of a list or every use of a component.
  * `place` is for moving, copying or deleting. Undefined if there is nothing to ask.
  */
-export function consentTo(ids: readonly string[], place = false) {
+export function consentTo(
+  ids: readonly string[],
+  place = false,
+  remove = false,
+) {
   const missing = ids.flatMap((id) => {
     const layer = layerById(state, id);
-    const consent = missingConsent(layer, place);
-    return layer && consent.length ? [{ layer: layer.id, consent, place }] : [];
+    const consent = missingConsent(layer, place, remove);
+    return layer && consent.length
+      ? [{ layer: layer.id, consent, place, remove }]
+      : [];
   });
   if (!missing.length) return;
   answer?.(false);
@@ -589,10 +600,11 @@ export async function consented(
   ids: readonly string[],
   place: boolean,
   act: () => unknown,
+  remove = false,
 ): Promise<boolean> {
   if (denied()) return false;
   // Without a question the edit starts at once, so that keys pressed in a row stay in order.
-  const asked = consentTo(ids, place);
+  const asked = consentTo(ids, place, remove);
   if (asked && !(await asked)) return false;
   return (await act()) !== false;
 }
@@ -719,6 +731,21 @@ export function connect(edit: EditSession) {
     forget();
   };
 }
+
+// What was selected in each version since the last selection made by hand. A draft can remove a
+// selected layer, and whoever discards it wants to go on with that layer.
+let selectedIn = { picks, ids: new Map<string, readonly string[]>() };
+const VERSIONS = 50;
+function rememberSelection() {
+  if (selectedIn.picks !== picks) selectedIn = { picks, ids: new Map() };
+  const { ids } = selectedIn;
+  if (!state.selection.length) return;
+  ids.delete(state.model.revision);
+  ids.set(state.model.revision, state.selection);
+  if (ids.size > VERSIONS) ids.delete(ids.keys().next().value!);
+}
+const selectedBefore = (revision: string) =>
+  selectedIn.picks === picks ? selectedIn.ids.get(revision) : undefined;
 
 /** What the selected layers are called in the version on the canvas. */
 function selectionIn(model: Model): readonly string[] {
@@ -853,7 +880,11 @@ export function showScreen({ model: shown, source }: ScreenVersion) {
     };
     return;
   }
-  const selection = selectionIn(model);
+  rememberSelection();
+  const found = selectionIn(model);
+  const had = found.length ? undefined : selectedBefore(model.revision);
+  if (had) anchor = { ids: had, revision: model.revision };
+  const selection = had ?? found;
   const openedIn = (ids: readonly string[]) =>
     ids.flatMap(
       (id) => nameIn(id, state.opened.revision, model.revision, model) || [],
@@ -1105,12 +1136,19 @@ export function run(
 /** Write code that Studio made up from a choice in the interface. */
 export function runCode(
   commands: readonly AnyCommand[],
-  summary: string,
-  at = state.model.revision,
+  {
+    summary,
+    at = state.model.revision,
+    follow,
+  }: Pick<RunOptions, "at" | "follow"> & { summary: string },
 ) {
   const { layers } = session.modelOf(at) ?? state.model;
   if (denied()) return Promise.resolve(false);
-  return finish(session.applyCode(commands, { at, summary }), { layers, at });
+  return finish(
+    session.applyCode(commands, { at, summary }),
+    { layers, at },
+    follow,
+  );
 }
 
 let unsent: () => Promise<unknown> | undefined = () => undefined;
@@ -1668,6 +1706,7 @@ export const removeLayers = (
         );
       return removed;
     },
+    true,
   );
 /** The sibling to go on with after layers are removed: the next one, or else the one before. */
 export function neighborOf(given: readonly string[]) {
@@ -1769,6 +1808,7 @@ function onOutermost(
   given: readonly string[],
   place: boolean,
   act: (ids: string[], layers: Layer[]) => unknown,
+  remove = false,
 ) {
   const ids = outermost(state.model.layers, given);
   const open = potentialLayers();
@@ -1779,7 +1819,7 @@ function onOutermost(
   // Nobody has to agree to something that does not work anyway.
   if (fixed !== undefined)
     return void notify(whyFixed(layerById(state, fixed)));
-  return consented(ids, place, () => act(ids, state.model.layers));
+  return consented(ids, place, () => act(ids, state.model.layers), remove);
 }
 /** Copy layers next to themselves and select the copies. */
 export const duplicateLayers = (given: readonly string[]) =>
