@@ -1,15 +1,89 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ScrollArea } from "@lesomnus/nox";
 import { select, useStudio } from "../state/store";
 import { useProblems } from "../state/issues";
+import { useSheetFile } from "../state/sheets";
 import { lineAt } from "../state/source";
 import { useCodeColors } from "./colors";
-import { highlightLines } from "./highlight";
-import { onShowCode } from "./reveal";
+import { highlightLines, type Token } from "./highlight";
+import { hideSheet, onShowCode, useShownSheet } from "./reveal";
 import "./code.css";
 
 /** The version on the canvas with the selected element marked, or the text that has problems. */
 export function CodePanel() {
+  const document = useShownSheet();
+  const sheet = useSheetFile(document);
+  const selected = useStudio((s) => s.selected);
+  const before = useRef(selected);
+  // A person who goes on with another layer is done with the style sheet.
+  useEffect(() => {
+    if (before.current !== selected) hideSheet();
+    before.current = selected;
+  }, [selected]);
+  return sheet ? (
+    <SheetCode path={sheet.path} source={sheet.source} />
+  ) : (
+    <ScreenCode />
+  );
+}
+
+function SheetCode({ path, source }: { path: string; source: string }) {
+  const colors = useCodeColors();
+  const viewport = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(0);
+  const lines = useMemo(() => highlightLines(source), [source]);
+  useEffect(() => onShowCode(setShown), []);
+  useEffect(() => {
+    const row = viewport.current?.querySelector(`[data-line="${shown}"]`);
+    row?.scrollIntoView({ block: "center" });
+  }, [shown]);
+  return (
+    <div className="code-sheet">
+      <p>
+        {path}
+        <button type="button" data-nox-focus-ring="" onClick={hideSheet}>
+          Back to the screen
+        </button>
+      </p>
+      <ScrollArea
+        viewportRef={viewport}
+        horizontalScrollbar
+        scrollbarLabel="Scroll code"
+        horizontalScrollbarLabel="Scroll code horizontally"
+        className="code"
+        style={colors}
+      >
+        <pre aria-label={`Source of ${path}`}>
+          {lines.map((tokens, index) => (
+            <div
+              key={index}
+              data-line={index + 1}
+              data-selected={index + 1 === shown}
+            >
+              <Line number={index + 1} tokens={tokens} />
+            </div>
+          ))}
+        </pre>
+      </ScrollArea>
+    </div>
+  );
+}
+const Line = ({ number, tokens }: { number: number; tokens: Token[] }) => (
+  <>
+    <span className="code-number" aria-hidden="true">
+      {number}
+    </span>
+    <code>
+      {tokens.map((token, i) => (
+        <span key={i} data-kind={token.kind}>
+          {token.text}
+        </span>
+      ))}
+    </code>
+  </>
+);
+
+function ScreenCode() {
   const problems = useProblems();
   const source = useStudio((s) =>
     s.edit.diagnostics.length ? s.edit.source : s.source,
@@ -88,16 +162,7 @@ export function CodePanel() {
                   select(layerAt(line));
               }}
             >
-              <span className="code-number" aria-hidden="true">
-                {line}
-              </span>
-              <code>
-                {tokens.map((token, i) => (
-                  <span key={i} data-kind={token.kind}>
-                    {token.text}
-                  </span>
-                ))}
-              </code>
+              <Line number={line} tokens={tokens} />
             </div>
           );
         })}

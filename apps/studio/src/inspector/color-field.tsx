@@ -26,7 +26,7 @@ import { isMixed } from "./merge";
 import { labelOf, spokenName } from "./sections";
 
 /** Channels of a color as the browser draws it with the current theme. */
-function channels(value: Value | undefined) {
+export function channelsOf(value: Value | undefined) {
   if (value === undefined) return undefined;
   const known = cssOf(value, "color");
   const css =
@@ -36,7 +36,7 @@ function channels(value: Value | undefined) {
   const [r, g, b, a = 1] = (css.match(/[\d.]+/g) ?? []).map(Number);
   return css.startsWith("rgb") ? { r, g, b, a } : undefined;
 }
-const hex = ({
+export const hexOf = ({
   r,
   g,
   b,
@@ -73,8 +73,8 @@ const isBorder = (name: string) => /(^|\/)border$/.test(name);
 /** `#1e90ff` for a computed color, and nothing for one that cannot be seen. */
 export function readableColor(css: string) {
   if (/gradient|url\(/.test(css)) return "Image";
-  const color = channels(css);
-  return color?.a ? hex(color) : "";
+  const color = channelsOf(css);
+  return color?.a ? hexOf(color) : "";
 }
 
 /** A theme color, or any CSS color. Theme colors follow light and dark. */
@@ -282,12 +282,12 @@ export function ColorField({
           >
             <ColorPicker
               label={`Custom ${called}`}
-              value={channels(
+              value={channelsOf(
                 paletteOf(shown) ??
                   ((property === "border" ? chosen : shown) || usual),
               )}
               onChange={(color) => {
-                const color6 = hex(color);
+                const color6 = hexOf(color);
                 picked.current =
                   target === name && property === "border"
                     ? `1px solid ${color6}`

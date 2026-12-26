@@ -954,3 +954,54 @@
   margin: 0 0 4px;
   white-space: pre-line;
 }
+
+.sheet-uses {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: var(--ui-hover);
+  color: var(--ui-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.sheet-rule {
+  display: grid;
+  gap: 8px;
+}
+.sheet-rule + .sheet-rule {
+  padding-top: 10px;
+  border-top: 1px solid var(--studio-line);
+}
+.sheet-rule > p {
+  margin: 0;
+}
+.sheet-rule > p:first-child {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 11px;
+}
+.sheet-rule > p > code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sheet-rule > p > button,
+.sheet-add > button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-muted);
+  font: 11px var(--ui-font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sheet-rule > p > button:hover,
+.sheet-add > button:hover {
+  color: var(--studio-accent);
+}
+.sheet-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}

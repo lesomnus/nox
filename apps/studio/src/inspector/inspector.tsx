@@ -47,6 +47,7 @@ import {
 import { MixedContent } from "./content";
 import { Editable, Field, NumberField, usePreviewCleanup } from "./fields";
 import { hasSides, isPadding, Padding } from "./padding";
+import { StyleSheets } from "./sheet";
 import {
   isRare,
   labelOf,
@@ -327,6 +328,7 @@ function Properties({
           <Wiring layer={chosen[0]} />
         </Editable>
       )}
+      {!several && <StyleSheets layer={chosen[0]} />}
       {/* The values stay readable while somebody else has the file. */}
       <Editable className="inspector-fields">
         {sections.map((name) => {

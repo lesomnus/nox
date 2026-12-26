@@ -1169,7 +1169,8 @@ function alsoIn(op: Travel, going: Promise<EditResult>) {
       if (!others?.length) return;
       const files = others.map((d) => nameOf(d.path)).join(", ");
       const what = op === "undo" ? "Undid" : "Redid";
-      notify(`${what} “${entry!.summary}” also in ${files}.`);
+      const also = entry!.documents.length > others.length ? "also " : "";
+      notify(`${what} “${entry!.summary}” ${also}in ${files}.`);
     },
     () => {},
   );
