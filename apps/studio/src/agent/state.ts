@@ -22,7 +22,10 @@ import {
   type Selection,
   type Task,
 } from "../client";
+import type { Model } from "../../../../tooling/catalog";
+import { matchLayers } from "../client/match";
 import { isActive } from "../client/state";
+import { readModel } from "../state/html";
 import { load, save } from "../state/persist";
 import { openScreen } from "../state/screens";
 import {
@@ -63,6 +66,7 @@ type Place = {
   path: string;
   document: string;
   revision: string;
+  layers: Model["layers"];
   /** The selected layers in that version. */
   ids: readonly string[];
   /** Those besides the last one, by their names. */
@@ -586,6 +590,7 @@ const placeNow = (): Place => ({
   path: getState().model.file,
   document: getSession().document,
   revision: getState().model.revision,
+  layers: getState().model.layers,
   ids: meant(),
   others: others(),
   scope: state.scope,
@@ -654,7 +659,9 @@ export async function send(
   try {
     const { client } = getSession();
     const { external } = state;
-    const selection = away ? await publishFor(on) : await publishNow();
+    const { selection, others } = away
+      ? await publishFor(on)
+      : { selection: await publishNow(), others: on.others };
     const open = chat && !external && openTask(client, chat.getState());
     if (!open && !away) await keepPicture();
     const scope = permissions({ scope: on.scope, selection }, on.document);
@@ -663,7 +670,7 @@ export async function send(
     const writable = open ? open.targets : wide.targets;
     const pathOf = (document: string) =>
       client.state?.documents[document]?.path;
-    const mentions = [...on.others, ...(away ? named : upToDate(named))].map(
+    const mentions = [...others, ...(away ? named : upToDate(named))].map(
       (m) =>
         m.kind === "file"
           ? { ...m, write: writable.some((t) => pathOf(t.document) === m.path) }
@@ -725,18 +732,35 @@ export async function send(
   }
 }
 /** Tells the agent what was selected when the request was written on another screen. */
-async function publishFor({ document, revision, ids, path }: Place) {
+async function publishFor(on: Place) {
   const { client } = getSession();
+  const { document, path } = on;
   lent = true;
   await publishing;
-  try {
-    const node = ids.at(-1);
-    return await publishSelection(client, { document, revision, node });
-  } catch {
+  const now = await client.call("document.preview", { document });
+  const { revision } = now;
+  // The agent can have gone on with it since.
+  const found =
+    revision === on.revision
+      ? undefined
+      : matchLayers(on.layers, readModel(now.model, now.source).layers);
+  const nameNow = (id: string) => (found ? found.get(id)?.to : id);
+  const last = on.ids.at(-1);
+  const node = last && nameNow(last);
+  if (last && !node)
     throw new Error(
-      `${nameOf(path)} changed before this request could start. Open it and send it again.`,
+      `What this request was about is not in ${nameOf(path)} any more. Open it and send it again.`,
     );
-  }
+  const selection = await publishSelection(client, {
+    document,
+    revision,
+    node,
+  });
+  const others = on.others.flatMap((m): Mention[] => {
+    const to = m.kind === "layer" ? nameNow(m.node) : undefined;
+    return m.kind === "layer" && to ? [{ ...m, node: to }] : [];
+  });
+  return { selection, others };
 }
 async function publishNow() {
   await publish();

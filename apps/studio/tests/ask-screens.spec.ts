@@ -124,6 +124,29 @@ test.describe("while the agent works", () => {
   test.afterEach(() => {
     delete process.env.NOX_STUDIO_SCRIPTED_PACE;
   });
+  test("a request that waits stays with the screen it was written on", async ({
+    studio,
+    page,
+  }) => {
+    const { box, in: button, away } = parts(page);
+    await studio.selectLayer(0);
+    await page.keyboard.press("Control+k");
+    await ask(page, "Polish this card");
+    await ask(page, "Make the gap larger");
+    const waiting = box.getByRole("list", { name: "Waiting requests" });
+    await expect(waiting).toContainText("Make the gap larger");
+    await open(page, studio, "second.tsx", "Other screen");
+    await studio.selectLayer(2);
+    await expect(waiting).toHaveCount(0, { timeout: 40_000 });
+    await expect(away).toContainText("Draft in profile.tsx", {
+      timeout: 40_000,
+    });
+    await away.getByRole("button", { name: "Go to profile" }).click();
+    await expect(box).toContainText("The gap is 28px now", { timeout: 40_000 });
+    await button("Accept").click();
+    await expect.poll(studio.read).toContain("gap={28}");
+    expect(readFileSync(fileOf(studio, "second.tsx"), "utf8")).toBe(second);
+  });
   test("a request for another screen waits for its turn", async ({
     studio,
     page,
