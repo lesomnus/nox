@@ -37,6 +37,65 @@ fn function<'e, 'a>(expression: &'e Expression<'a>) -> Option<Body<'e, 'a>> {
     }
 }
 
+/// Whether a value is a function, also inside `memo` and the like.
+pub fn is_function(value: &Expression) -> bool {
+    function(value).is_some()
+}
+
+/// The name that is left of `memo(Card)` and the like.
+fn wrapped(expression: &Expression) -> Option<String> {
+    match bare(expression) {
+        Expression::Identifier(it) => Some(it.name.to_string()),
+        Expression::CallExpression(it) if is_wrapper(&it.callee) => {
+            wrapped(it.arguments.first()?.as_expression()?)
+        }
+        _ => None,
+    }
+}
+
+/// The local names of what a file exports, and the names other files import it by.
+pub fn exports(program: &Program) -> Vec<(String, String)> {
+    let mut found = Vec::new();
+    let mut add = |local: Option<String>, name: Option<String>| {
+        if let Some(local) = local {
+            found.push((local.clone(), name.unwrap_or(local)));
+        }
+    };
+    let id = |it: &Option<BindingIdentifier>| it.as_ref().map(|id| id.name.to_string());
+    let default = || Some("default".into());
+    for statement in &program.body {
+        match statement {
+            Statement::ExportDefaultDeclaration(it) => {
+                let local = match &it.declaration {
+                    ExportDefaultDeclarationKind::FunctionDeclaration(it) => id(&it.id),
+                    ExportDefaultDeclarationKind::ClassDeclaration(it) => id(&it.id),
+                    other => other.as_expression().and_then(wrapped),
+                };
+                add(local, default());
+            }
+            Statement::ExportNamedDeclaration(it) if !it.export_kind.is_type() => {
+                for it in it.specifiers.iter().filter(|s| !s.export_kind.is_type()) {
+                    let name = it.exported.name().to_string();
+                    add(Some(it.local.name().to_string()), Some(name));
+                }
+            }
+            Statement::ExportDeclaration(it) => match &it.declaration {
+                Declaration::FunctionDeclaration(it) => add(id(&it.id), None),
+                Declaration::ClassDeclaration(it) => add(id(&it.id), None),
+                Declaration::VariableDeclaration(it) => {
+                    for it in &it.declarations {
+                        let name = it.id.get_binding_identifier();
+                        add(name.map(|id| id.name.to_string()), None);
+                    }
+                }
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+    found
+}
+
 fn named<'e, 'a>(statement: &'e Statement<'a>, name: &str) -> Option<Option<Body<'e, 'a>>> {
     let variables = |it: &'e VariableDeclaration<'a>| {
         let found = it.declarations.iter().find(|d| {

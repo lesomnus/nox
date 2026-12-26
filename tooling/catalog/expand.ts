@@ -61,13 +61,14 @@ export function expand(
       ],
     };
   });
-  const { revision, file, problems, empty } = model;
+  const { revision, file, problems, empty, components: declared } = model;
   return {
     revision,
     file,
     layers,
     ...(empty && { empty }),
     ...(problems && { problems }),
+    ...(declared && { components: declared }),
   };
 }
 

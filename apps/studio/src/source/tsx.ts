@@ -80,7 +80,7 @@ import {
   unsetPart,
 } from "./literal";
 import { callAround, placementOf } from "./placement";
-import { isBlankElement, rootOf } from "./root";
+import { componentsOf, isBlankElement, rootOf } from "./root";
 import { analyze, isIntrinsic, isNameTaken } from "./scope";
 import { readSnippet } from "./snippet";
 import {
@@ -210,7 +210,7 @@ export function inspect(
     (ast as unknown as { parseDiagnostics: unknown[] }).parseDiagnostics
       .length > 0;
   const { nox: imports, all: imported } = importsOf(ast);
-  const { resolve, sharedAt, isSameScope } = analyze(ast);
+  const { declarations, resolve, sharedAt, isSameScope } = analyze(ast);
   /** The component of the app that an import means. */
   const projectOf = (module: string, name: string) => {
     if (!project.components.length) return;
@@ -555,6 +555,7 @@ export function inspect(
           byElement.has(root.element) &&
           !byElement.get(root.element)!.layer.fragment
         )));
+  const parts = broken ? [] : componentsOf(ast, declarations);
   const wire: WireModel = {
     version: 2,
     revision: revision(source),
@@ -562,6 +563,7 @@ export function inspect(
     layers: infos.map((i) => i.layer),
     ...(isEmpty && { empty: true }),
     ...(problems.length && { problems }),
+    ...(parts.length && { components: parts }),
   };
 
   function preview() {

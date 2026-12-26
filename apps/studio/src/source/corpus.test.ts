@@ -23,6 +23,7 @@ type Case = {
   expect?: unknown;
   expectModel?: unknown;
   expectPreview?: string | null;
+  expectComponents?: unknown;
 };
 const path = "apps/studio/fixtures/engine/cases.json";
 const update = !!process.env.UPDATE_ENGINE_CASES;
@@ -69,6 +70,8 @@ function run(c: Case) {
       expectModel: summary(inspectSheet(source, options!.file!, "").wire),
     };
   const file = inspect(source, options?.file, options);
+  if ("expectComponents" in c)
+    return { expectComponents: file.wire.components ?? [] };
   return "expectModel" in c
     ? { expectModel: summary(file.wire) }
     : { expectPreview: file.preview() };

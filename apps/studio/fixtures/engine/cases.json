@@ -31009,5 +31009,67 @@
       "code": "unavailable_component",
       "message": "tbody holds only tr."
     }
+  },
+  {
+    "name": "components of a file with their exports",
+    "source": "import { memo } from \"react\";\n// 한글 before the first one\nexport function Panel({ title = <b>None</b> }: { title?: string }) {\n  return <section>{title}</section>;\n}\nconst Row = () => <li />, helper = () => <i />, Items = <ul />;\nconst Fast = memo(function Fast() {\n  return <Row />;\n});\nclass Old {}\nexport const Side = withTheme(() => null);\nexport { Row as Line, Fast };\nexport type { Panel as Kind };\nexport default memo(Panel);\n",
+    "expectComponents": [
+      {
+        "name": "Panel",
+        "line": 3,
+        "start": 73,
+        "end": 164,
+        "top": true,
+        "exports": ["Panel", "default"]
+      },
+      {
+        "name": "Row",
+        "line": 6,
+        "start": 171,
+        "end": 189,
+        "top": true,
+        "exports": ["Line"]
+      },
+      {
+        "name": "Fast",
+        "line": 7,
+        "start": 235,
+        "end": 285,
+        "top": true,
+        "exports": ["Fast"]
+      },
+      { "name": "Old", "line": 10, "start": 293, "end": 299, "top": true },
+      {
+        "name": "Side",
+        "line": 11,
+        "start": 313,
+        "end": 341,
+        "top": true,
+        "exports": ["Side"]
+      }
+    ]
+  },
+  {
+    "name": "a component inside of another one",
+    "source": "export default function Screen() {\n  const Inner = ({ a }: { a: string }) => <p>{a}</p>;\n  function Other() {\n    return <Inner a=\"1\" />;\n  }\n  return <Other />;\n}\n",
+    "expectComponents": [
+      {
+        "name": "Screen",
+        "line": 1,
+        "start": 24,
+        "end": 163,
+        "top": true,
+        "exports": ["default"]
+      },
+      { "name": "Inner", "line": 2, "start": 43, "end": 87 },
+      { "name": "Other", "line": 3, "start": 100, "end": 141 }
+    ]
+  },
+  {
+    "name": "the components of a file without a name for its screen",
+    "source": "const Row = () => <li />;\nexport default () => <Row />;\n",
+    "expectComponents": [
+      { "name": "Row", "line": 1, "start": 6, "end": 24, "top": true }
+    ]
   }
 ]

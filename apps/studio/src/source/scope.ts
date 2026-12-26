@@ -1,7 +1,7 @@
 import ts from "typescript";
 import { lastOf } from "./array";
 
-type Declaration = {
+export type Declaration = {
   node: ts.Node;
   name: string;
   /** Where the name is. */
@@ -156,7 +156,7 @@ export function analyze(ast: ts.SourceFile) {
       if (!target.shared && refs.some((r) => !!sharedAt(r.at)))
         changed = target.shared = true;
   }
-  return { resolve, sharedAt, isSameScope };
+  return { declarations, resolve, sharedAt, isSameScope };
 }
 
 /** Whether an identifier is only a name of something, such as a property. */

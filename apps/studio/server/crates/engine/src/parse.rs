@@ -11,7 +11,7 @@ use oxc::syntax::scope::ScopeFlags;
 
 use crate::catalog::{Kind, Spec};
 use crate::imports::{Head, Used};
-use crate::root::{Root, root};
+use crate::root::{Root, exports, is_function, root};
 use crate::scope::{Declaration, Reference};
 
 /// Byte offsets into the source.
@@ -61,6 +61,8 @@ pub struct Parsed {
     /// The modules of all imports.
     pub modules: Vec<String>,
     pub declarations: Vec<Declaration>,
+    /// The local name of every value that the file exports, and the name others import it by.
+    pub exports: Vec<(String, String)>,
     pub references: Vec<Reference>,
     /// Every name that is bound or read, including types.
     pub names: HashSet<String>,
@@ -397,6 +399,7 @@ pub fn parse(source: &str) -> Parsed {
             used: used.0,
             head: Head::read(&result.program),
             root: root(&result.program),
+            exports: exports(&result.program),
             imports: result.program.body.iter().filter_map(import).collect(),
             defaults: (result.program.body.iter())
                 .filter_map(default_import)
@@ -1175,7 +1178,13 @@ impl Reader<'_> {
         (outer, context)
     }
 
-    fn declare(&mut self, name: &BindingIdentifier, span: Span, props: Option<Props>) {
+    fn declare(
+        &mut self,
+        name: &BindingIdentifier,
+        span: Span,
+        props: Option<Props>,
+        is_code: bool,
+    ) {
         if let Some(scope) = self.scopes.last() {
             self.parsed.declarations.push(Declaration {
                 name: name.name.to_string(),
@@ -1183,6 +1192,8 @@ impl Reader<'_> {
                 range: span.into(),
                 scope: *scope,
                 props,
+                is_component: is_code && name.name.starts_with(|c: char| c.is_ascii_uppercase()),
+                is_top: self.scopes.len() == 1,
             });
         }
     }
@@ -1334,7 +1345,7 @@ impl<'a> Visit<'a> for Reader<'_> {
             && it.body.is_some()
             && let Some(id) = &it.id
         {
-            self.declare(id, it.span, parameter(&it.params));
+            self.declare(id, it.span, parameter(&it.params), true);
         }
         self.parsed.regions.push(it.span.into());
         walk::walk_function(self, it, flags);
@@ -1403,7 +1414,7 @@ impl<'a> Visit<'a> for Reader<'_> {
         if it.r#type == ClassType::ClassDeclaration
             && let Some(id) = &it.id
         {
-            self.declare(id, it.span, None);
+            self.declare(id, it.span, None, true);
         }
         if let Some(heritage) = &it.heritage {
             self.ignore(&heritage.expression);
@@ -1415,7 +1426,8 @@ impl<'a> Visit<'a> for Reader<'_> {
         if it.init.is_some()
             && let BindingPattern::BindingIdentifier(id) = &it.id
         {
-            self.declare(id, it.span, variable_props(it));
+            let is_code = it.init.as_ref().is_some_and(is_function);
+            self.declare(id, it.span, variable_props(it), is_code);
         }
         walk::walk_variable_declarator(self, it);
     }

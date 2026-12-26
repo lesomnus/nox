@@ -21,6 +21,7 @@ struct Case {
     expect: Option<Json>,
     expect_model: Option<Json>,
     expect_preview: Option<String>,
+    expect_components: Option<Json>,
 }
 
 /// What the engine knows about the app.
@@ -108,6 +109,13 @@ fn matches_the_typescript_engine() {
                 expect_model: Some(expected),
                 ..
             } => (summary(&engine.inspect(source, file)), expected.clone()),
+            Case {
+                expect_components: Some(expected),
+                ..
+            } => {
+                let found = engine.inspect(source, file).components;
+                (json!(found), expected.clone())
+            }
             Case {
                 expect_preview: Some(expected),
                 ..

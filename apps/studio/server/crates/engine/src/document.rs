@@ -14,7 +14,7 @@ use crate::ids::{Use, duplicate_ids, ids_in, rename_ids, renumber_ids};
 use crate::imports::{self, Clause};
 use crate::literal::{Structure, check, first_part, is_structured, normal, scalar};
 use crate::model::{
-    Action, Definition, Layer, LayerScope, ListChange, Members, Model, NodeRemap,
+    Action, Declared, Definition, Layer, LayerScope, ListChange, Members, Model, NodeRemap,
     Placement as Reason, Property, Scoped, Step, Value,
 };
 use crate::nesting::Placed;
@@ -260,11 +260,31 @@ impl<'a> Document<'a> {
         };
         self.model.empty = self.shows_nothing(&origins);
         self.model.problems = duplicate_ids(&self.ids, &self.lines, closest);
+        self.model.components = self.components(&units);
         self.model.layers = layers;
         self.elements = elements;
         self.access = access;
         self.layers = by_element;
         self.origins = origins;
+    }
+
+    /// The declarations that are components.
+    fn components(&self, units: &Units) -> Vec<Declared> {
+        let found = self.parsed.declarations.iter().filter(|d| d.is_component);
+        let exports = |name: &str| {
+            let own = self.parsed.exports.iter().filter(|(local, _)| local == name);
+            own.map(|(_, exported)| exported.clone()).collect()
+        };
+        found
+            .map(|it| Declared {
+                name: it.name.clone(),
+                line: self.lines.at(it.at),
+                start: units.at(it.at),
+                end: units.at(it.range.end),
+                top: it.is_top,
+                exports: if it.is_top { exports(&it.name) } else { Vec::new() },
+            })
+            .collect()
     }
 
     /// What an action replaces that stands for no element at all, such as a `null`.
