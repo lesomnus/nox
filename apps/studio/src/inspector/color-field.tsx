@@ -17,6 +17,7 @@ import {
   reset,
   Row,
   useDraft,
+  useLeaving,
   useReason,
   type FieldProps,
 } from "./fields";
@@ -146,6 +147,7 @@ export function ColorField({
       );
     if (leaving || !text) cancel();
   };
+  useLeaving(() => finish(true));
   return (
     <>
       <Row

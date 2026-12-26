@@ -131,21 +131,28 @@ const looks = (page: Page) =>
       .querySelector('[role=treeitem][aria-selected="true"]')
       ?.getAttribute("data-layer"),
   }));
-const keys = [
-  ..."abcdefghijklmnopqrstuvwxyz",
-  ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ",
-  ..."0129/?![]-",
-];
+const keys =
+  "abcdefghijklmnopqrstuvwxyz" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + "0129/?![]-";
 async function types(studio: Studio, field: Locator, filters = false) {
   const { page } = studio;
   await expect(field).toBeVisible();
   await field.focus();
   const before = await looks(page);
   const source = studio.read();
-  for (const key of keys) {
-    await page.keyboard.press(key);
-    await expect(field, `after ${key}`).toBeFocused();
-  }
+  // Asking after every key would take minutes on a busy machine, so the page keeps the answer.
+  await field.evaluate((element) => {
+    let key = "";
+    const left: string[] = [];
+    element.addEventListener("keydown", (e) => {
+      key = (e as unknown as { key: string }).key;
+    });
+    element.addEventListener("blur", () => left.push(key));
+    Object.assign(window, { left });
+  });
+  await page.keyboard.type(keys);
+  await expect(field).toBeFocused();
+  const left = () => page.evaluate(() => (window as { left?: string[] }).left);
+  expect(await left(), "the keys that left the field").toEqual([]);
   // A filter leaves out what does not match.
   if (filters) await field.fill("");
   await expect.poll(() => looks(page)).toEqual(before);

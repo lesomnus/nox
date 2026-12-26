@@ -230,6 +230,67 @@ test.describe("a small window", () => {
   });
 });
 
+test.describe("Space and a drag", () => {
+  test.use({ source: board() });
+  test("move the canvas wherever the focus is, except in text", async ({
+    studio,
+    page,
+  }) => {
+    const art = page.locator(".art");
+    const canvas = (await page.locator(".viewport").boundingBox())!;
+    const from = { x: canvas.x + 60, y: canvas.y + canvas.height - 60 };
+    const pan = async () => {
+      const before = (await art.boundingBox())!;
+      await page.mouse.move(from.x - 5, from.y);
+      await page.mouse.move(from.x, from.y);
+      await page.keyboard.down("Space");
+      await expect(page.locator(".viewport")).toHaveAttribute("data-hand");
+      await page.mouse.down();
+      await page.mouse.move(from.x + 40, from.y - 20, { steps: 4 });
+      await page.mouse.up();
+      await page.keyboard.up("Space");
+      await expect(page.locator(".viewport")).not.toHaveAttribute("data-hand");
+      const after = (await art.boundingBox())!;
+      expect(after.x - before.x).toBeCloseTo(40, 0);
+      expect(after.y - before.y).toBeCloseTo(-20, 0);
+      await expect(studio.layers().nth(3)).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+    };
+    // A row of Layers, a toggle, whose state stays, a menu that was used, and a checkbox.
+    await studio.selectLayer(3);
+    await pan();
+    const code = page.locator(".docked").getByRole("button", { name: "Code" });
+    await code.click();
+    await expect(code).toHaveAttribute("aria-pressed", "true");
+    await code.click();
+    await expect(code).toHaveAttribute("aria-pressed", "false");
+    await pan();
+    await expect(code).toHaveAttribute("aria-pressed", "false");
+    await page.getByRole("combobox", { name: "Screen" }).click();
+    await page.keyboard.press("Escape");
+    await pan();
+
+    // Somebody who goes to a button with Tab presses it, wherever the pointer rests.
+    await code.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(code).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(code).toHaveAttribute("aria-pressed", "true");
+    // Text keeps its spaces.
+    const content = page.getByRole("textbox", { name: "content", exact: true });
+    await content.click();
+    await page.mouse.move(from.x, from.y - 200);
+    await page.keyboard.press("End");
+    await page.keyboard.type(" and more");
+    await expect(content).toHaveValue("Beta and more");
+    await page.keyboard.press("Escape");
+    expect(studio.read()).toBe(board());
+  });
+});
+
 test.describe("the name of a hovered element", () => {
   test.use({
     source: `import { Stack, Text } from "@lesomnus/nox";

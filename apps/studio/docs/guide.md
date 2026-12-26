@@ -191,7 +191,7 @@ While the assistant works, you cannot edit the file yourself. When its draft is 
 
 ## Take something back
 
-`Ctrl+Z` takes back your last change, and `Ctrl+Shift+Z` repeats it. One drag is one step, and so is a whole request to the assistant.
+`Ctrl+Z` takes back your last change in the open file, and `Ctrl+Shift+Z` repeats it. One drag is one step, and so is a whole request to the assistant. If your last change was in another file, Studio offers to open that file and undo it there. A change cannot be undone after another program saved the file, and Studio says so.
 
 `H` opens **History** with everything that was saved while Studio is running. Click an entry to see what it changed. Its **Undo** takes back that entry.
 
@@ -205,7 +205,7 @@ Several windows can have the same screen open, on this computer. Each has a colo
 
 ![A colored outline around the element that is selected in Window 2](images/windows.png)
 
-One window changes a file at a time. While somebody else drags or an assistant works, your controls are disabled for that moment, and the toolbar says who is editing. If a developer saves the file in an editor, you see the new version at once and keep your selection.
+One window changes a file at a time. While somebody else drags or an assistant works, your controls are disabled for that moment, and the toolbar says who is editing. A field that you are typing in stays open, and your value is saved when the other one is done. If a developer saves the file in an editor, you see the new version at once and keep your selection.
 
 ## When something is wrong
 

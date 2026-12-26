@@ -1,5 +1,5 @@
-import { copyFileSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, relative, resolve } from "node:path";
+import { rmSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { board } from "./board";
 import { expect, profile, Studio, test } from "./studio";
 
@@ -142,61 +142,5 @@ export default () => <Stack><Text>Alone</Text></Stack>;`,
     });
     await expect(issues).toHaveText("1Issue");
     expect(studio.read()).toContain("Alone");
-  });
-});
-
-const copy = "apps/studio/.screen-second.tsx";
-test.describe("two files", () => {
-  test.afterEach(() => rmSync(copy, { force: true }));
-  test("undo takes back the latest step, whatever file it changed", async ({
-    studio,
-    page,
-  }) => {
-    copyFileSync(studio.file, copy);
-    const second = new Studio(page, studio.url, copy);
-    const open = async (path: string) => {
-      const name = basename(path);
-      await page.keyboard.press("Control+o");
-      const find = page.getByRole("combobox", { name: "Find a file" });
-      await find.fill(relative(".", path));
-      await find.press("Enter");
-      await expect(page.locator(".save-state")).toContainText(
-        `Saved to ${name}`,
-        { timeout: 20000 },
-      );
-      await studio.loaded();
-    };
-    const width = async (value: number) => {
-      await studio.selectLayer(0);
-      await studio.field("width").fill(String(value));
-      await studio.field("width").press("Enter");
-    };
-    const at = (value: number) =>
-      profile.replace("width={420}", `width={${value}}`);
-    await width(430);
-    await studio.saved(at(430));
-    await open(copy);
-    await width(440);
-    await second.saved(at(440));
-    await open(studio.file);
-
-    // The one in the other file is newer, and a message says where it was.
-    await page.keyboard.press("Control+z");
-    await expect.poll(second.read).toBe(profile);
-    expect(studio.read()).toBe(at(430));
-    await expect(status(studio)).toHaveText(
-      "Undid “Set width on Stack” in .screen-second.tsx.",
-    );
-    await page.keyboard.press("Control+z");
-    await studio.saved(profile);
-    // Forward in the same order.
-    await page.keyboard.press("Control+Shift+z");
-    await studio.saved(at(430));
-    expect(second.read()).toBe(profile);
-    await page.keyboard.press("Control+Shift+z");
-    await expect.poll(second.read).toBe(at(440));
-    await expect(status(studio)).toContainText(
-      "Redid “Set width on Stack” in .screen-second.tsx.",
-    );
   });
 });

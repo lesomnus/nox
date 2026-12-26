@@ -101,6 +101,9 @@ type RowProps = Looks & {
   handlers: RowHandlers;
 };
 
+/** What is typed as a name. The input starts again if its layer gets another ID meanwhile. */
+let typedName: string | undefined;
+export const forgetName = () => void (typedName = undefined);
 function NameInput({
   id,
   name,
@@ -123,10 +126,15 @@ function NameInput({
       className="layer-rename"
       aria-label="Layer name"
       placeholder={component}
-      defaultValue={name === component ? "" : name}
+      defaultValue={typedName ?? (name === component ? "" : name)}
       maxLength={100}
       autoFocus
-      onFocus={(e) => e.currentTarget.select()}
+      onFocus={(e) => {
+        const { length } = e.currentTarget.value;
+        if (typedName === undefined) e.currentTarget.select();
+        else e.currentTarget.setSelectionRange(length, length);
+      }}
+      onChange={(e) => void (typedName = e.currentTarget.value)}
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
       onBlur={(e) => finish(e.currentTarget.value)}
