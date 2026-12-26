@@ -57,7 +57,14 @@ const drag = async (
   by: number,
   corner = "top left",
 ) => {
-  const at = (await studio.button(`Radius ${corner}`).boundingBox())!;
+  const handle = studio.button(`Radius ${corner}`);
+  // It goes away for a moment after its rule changed, until the new one is known.
+  let at = { x: 0, y: 0, width: 0, height: 0 };
+  await expect(async () => {
+    await handle.hover({ timeout: 1000 });
+    at = (await handle.boundingBox())!;
+    expect(at).not.toBeNull();
+  }).toPass();
   const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
   const { zoom } = await page.evaluate(() => {
     const frame = document.querySelector<HTMLElement>(".art iframe")!;
