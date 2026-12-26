@@ -20,9 +20,17 @@ let given: Readonly<Record<string, unknown>> | undefined;
 /** Values that somebody typed in Studio for the screen. They win over those of the setup. */
 export const giveProps = (props: typeof given) => void (given = props);
 export function setupOf(path: string): ScreenSetup | undefined {
+  if (alone !== undefined) return given && { props: given };
   const own = setup.screens?.[path];
   return given ? { ...own, props: { ...own?.props, ...given } } : own;
 }
+
+let alone: string | undefined;
+/**
+ * Shows one component of the file by itself, by its name in the source, instead of the screen. The
+ * app's wrapper is still around it, and what the setup says about the screen does not concern it.
+ */
+export const showAlone = (name: string | undefined) => void (alone = name);
 
 let passing:
   | {
@@ -63,6 +71,10 @@ export function componentOf(
   path: string,
 ): ComponentType | string {
   if (broken) return broken;
+  if (alone !== undefined) {
+    const part = globalThis.__noxScreen?.parts?.[alone];
+    return isComponent(part) ? part : `${alone} is not in this file any more.`;
+  }
   const named = setupOf(path)?.export;
   if (named !== undefined) {
     const chosen = module[named];

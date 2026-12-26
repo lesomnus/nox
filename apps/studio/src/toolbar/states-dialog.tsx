@@ -16,6 +16,7 @@ import {
 import {
   getState,
   nameOf,
+  placeNow,
   setState,
   shownPreview,
   useStudio,
@@ -51,15 +52,25 @@ const written = (props: object) =>
 export function StatesDialog() {
   const open = useStudio((s) => s.dialog === "states");
   const file = useStudio((s) => s.model.file);
+  const component = useStudio((s) => s.component);
+  const place = useStudio(placeNow);
+  const sample = useStudio((s) => s.opening?.sample);
   const [drafts, setDrafts] = useState<readonly Draft[]>([]);
   const [chosen, setChosen] = useState(0);
   const [problem, setProblem] = useState<string>();
   const field = useRef<HTMLTextAreaElement>(null);
-  const wanted = appInfo().screenProps?.[file] ?? [];
+  const wanted = component ? [] : (appInfo().screenProps?.[file] ?? []);
   // Something to fill in, rather than an empty field.
   const needed = wanted.filter((p) => !p.optional);
   const start = written(
-    Object.fromEntries(needed.map(({ name }) => [name, null])),
+    component
+      ? Object.fromEntries(
+          // Functions and elements come from the use of the component.
+          Object.entries(sample ?? {}).filter(
+            ([, value]) => typeof value !== "object",
+          ),
+        )
+      : Object.fromEntries(needed.map(({ name }) => [name, null])),
   );
   useEffect(() => {
     if (!open) return;
@@ -94,7 +105,7 @@ export function StatesDialog() {
       states.push({ name: name.trim(), props });
     }
     try {
-      await savePreviewStates(file, states);
+      await savePreviewStates(place, states);
       if (states[chosen]) showPreview(states[chosen].name);
       close();
     } catch (e) {
@@ -113,9 +124,10 @@ export function StatesDialog() {
       </DialogHeader>
       <DialogBody>
         <p>
-          What the canvas passes to {nameOf(file)} in different situations, as
-          JSON. It stays on this machine and never gets into the file. Functions
-          and other values that JSON does not have belong in the setup module.
+          What the canvas passes to {component ?? nameOf(file)} in different
+          situations, as JSON. It stays on this machine and never gets into the
+          file. Functions and other values that JSON does not have belong in the
+          setup module.
         </p>
         <div className="states-list" role="group" aria-label="States">
           {drafts.map(({ name }, i) => (

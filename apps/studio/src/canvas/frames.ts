@@ -1,7 +1,13 @@
 import type { ScreenVersion } from "../client/version";
 import { modifiers, reservedKey } from "../frame/keys";
 import type { Input } from "../frame/protocol";
-import { getSession, getState, setState, showScreen } from "../state/store";
+import {
+  getSession,
+  getState,
+  setState,
+  showScreen,
+  showsExport,
+} from "../state/store";
 import { dom, touchGeometry } from "./dom";
 import { explainLoad } from "./explain";
 import { gestureActive } from "./gesture";
@@ -16,7 +22,8 @@ const rendered = new WeakMap<FrameLink, string>();
 /** Take over what the frame that is being edited shows. The rest of Studio follows it. */
 function adopt(link: FrameLink, version: ScreenVersion | undefined) {
   if (link.index !== getState().frame) return;
-  const { revision, rendered: works } = link.mirror!.snapshot;
+  const { revision, shows, rendered: works } = link.mirror!.snapshot;
+  if (revision) showsExport(shows === undefined ? undefined : String(shows));
   if (version && revision !== getState().model.revision) showScreen(version);
   if (!works) return void rendered.delete(link);
   if (rendered.get(link) === revision) return;

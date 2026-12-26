@@ -16,7 +16,7 @@ export function useStateGroup(): ActionMenuGroup | undefined {
   const shown = useStudio((s) => shownPreview(s)?.name);
   const several = useStudio((s) => !!s.frameStates);
   const takes = useStudio(
-    (s) => !!appInfo().screenProps?.[s.model.file]?.length,
+    (s) => !s.component && !!appInfo().screenProps?.[s.model.file]?.length,
   );
   if (!states.length && !takes) return;
   return {

@@ -58,7 +58,7 @@ impl Head {
 }
 
 /// The names in braces, one per line.
-fn spread(source: &str, names: &[&str], style: &Style) -> String {
+pub fn spread(source: &str, names: &[&str], style: &Style) -> String {
     let (newline, unit) = (newline(source), style.deeper("", source));
     let lines: Vec<_> = (names.iter())
         .map(|name| format!("{newline}{unit}{name}"))
@@ -66,7 +66,7 @@ fn spread(source: &str, names: &[&str], style: &Style) -> String {
     format!("{{{}{}{newline}}}", lines.join(","), style.comma)
 }
 
-fn joined(names: &[&str], style: &Style) -> String {
+pub fn joined(names: &[&str], style: &Style) -> String {
     format!("{{{0}{1}{0}}}", style.pad, names.join(", "))
 }
 
@@ -152,6 +152,21 @@ fn top_of(source: &str) -> usize {
     at
 }
 
+/// Whether the statements of a file end with a semicolon.
+pub fn has_semicolons(source: &str, head: &Head, style: &Style) -> bool {
+    match head.import {
+        Some((range, _)) => range.of(source).ends_with(';'),
+        None => style.semi.unwrap_or_else(|| {
+            source.split('\n').any(|line| {
+                line.strip_suffix('\r')
+                    .unwrap_or(line)
+                    .trim_end_matches([' ', '\t'])
+                    .ends_with(';')
+            })
+        }),
+    }
+}
+
 /// What a new import brings.
 pub enum Clause<'a> {
     Default(&'a str),
@@ -168,18 +183,11 @@ pub fn create(source: &str, head: &Head, module: &str, clause: Clause, style: &S
         _ => "\"",
     };
     let quote = if like.starts_with('\'') { '\'' } else { '"' };
-    let ends = match last {
-        Some((range, _)) => range.of(source).ends_with(';'),
-        None => style.semi.unwrap_or_else(|| {
-            source.split('\n').any(|line| {
-                line.strip_suffix('\r')
-                    .unwrap_or(line)
-                    .trim_end_matches([' ', '\t'])
-                    .ends_with(';')
-            })
-        }),
+    let end = if has_semicolons(source, head, style) {
+        ";"
+    } else {
+        ""
     };
-    let end = if ends { ";" } else { "" };
     let line = |list: String| format!("import {list} from {quote}{module}{quote}{end}");
     let code = match clause {
         Clause::Default(name) => line(name.into()),
@@ -208,33 +216,40 @@ pub fn create(source: &str, head: &Head, module: &str, clause: Clause, style: &S
     Change::insert(at, format!("{newline}{gap}{code}{after}"))
 }
 
-/// Takes a name out of an import, and the import with its last name.
-pub fn remove(source: &str, import: &Import, index: usize, style: &Style) -> Option<Change> {
-    let list = list_of(source, import)?;
-    let cut = |start, end| Change {
-        range: Range { start, end },
-        text: String::new(),
-    };
-    if import.names.len() == 1 {
-        if let Some(default) = import.default {
-            return Some(cut(default, list.end));
-        }
-        let Range { start, end } = import.range;
-        let rest = after_on_line(source, end);
-        if !starts_line(source, start) || !is_blank(rest) {
-            return Some(cut(start, end));
-        }
-        let mut end = source.len().min(end + rest.len() + 1);
+/// Takes a whole import away with its line.
+pub fn cut(source: &str, import: Range) -> Change {
+    let Range { start, mut end } = import;
+    let rest = after_on_line(source, end);
+    if starts_line(source, start) && is_blank(rest) {
+        end = source.len().min(end + rest.len() + 1);
         // Without anything above it, the empty lines after it would be the first of the file.
-        if is_blank(source.get(..start)?) {
-            for line in source.get(end..)?.split_inclusive('\n') {
+        if is_blank(source.get(..start).unwrap_or_default()) {
+            for line in source.get(end..).unwrap_or_default().split_inclusive('\n') {
                 if !line.ends_with('\n') || !is_blank(line) {
                     break;
                 }
                 end += line.len();
             }
         }
-        return Some(cut(start, end));
+    }
+    Change {
+        range: Range { start, end },
+        text: String::new(),
+    }
+}
+
+/// Takes a name out of an import, and the import with its last name.
+pub fn remove(source: &str, import: &Import, index: usize, style: &Style) -> Option<Change> {
+    let list = list_of(source, import)?;
+    let gap = |start, end| Change {
+        range: Range { start, end },
+        text: String::new(),
+    };
+    if import.names.len() == 1 {
+        if let Some(default) = import.default {
+            return Some(gap(default, list.end));
+        }
+        return Some(cut(source, import.range));
     }
     let names: Vec<&str> = import.names.iter().map(|n| n.range.of(source)).collect();
     let mut left = names.clone();
@@ -250,7 +265,7 @@ pub fn remove(source: &str, import: &Import, index: usize, style: &Style) -> Opt
     }
     let own = import.names.get(index)?.range;
     Some(match import.names.get(index + 1) {
-        Some(next) => cut(own.start, next.range.start),
-        None => cut(import.names.get(index.checked_sub(1)?)?.range.end, own.end),
+        Some(next) => gap(own.start, next.range.start),
+        None => gap(import.names.get(index.checked_sub(1)?)?.range.end, own.end),
     })
 }

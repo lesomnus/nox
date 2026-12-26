@@ -103,6 +103,7 @@ export function Artboard() {
   const starts = frameStarts(frames);
   const screenTheme = useStudio((s) => s.screenTheme);
   const states = useStudio((s) => s.previewStates);
+  const opening = useStudio((s) => s.opening);
   const shown = useStudio((s) => s.shownState);
   const frameStates = useStudio((s) => s.frameStates);
   useLayoutEffect(draw, [
@@ -115,6 +116,7 @@ export function Artboard() {
     opened,
     screenTheme,
     states,
+    opening,
     shown,
     frameStates,
   ]);

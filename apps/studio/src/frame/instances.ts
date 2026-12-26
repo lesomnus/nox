@@ -23,6 +23,28 @@ function treeOf(container: Element): Fiber | undefined {
     : undefined;
 }
 
+/** What the app passes to one of the uses of a component, without the mark of Studio. */
+export function propsAt(container: Element, id: string, instance: number) {
+  const found: Record<string, unknown>[] = [];
+  const visit = (first: Fiber | null) => {
+    for (let fiber = first; fiber; fiber = fiber.sibling) {
+      const { type, memoizedProps } = fiber;
+      if (
+        typeof type !== "string" &&
+        memoizedProps?.["data-nox-instance"] === id
+      ) {
+        const { "data-nox-instance": _, ...props } = memoizedProps;
+        found.push(props);
+        // The wrapper of `memo` passes its own on to what is inside.
+        continue;
+      }
+      visit(fiber.child);
+    }
+  };
+  visit(treeOf(container)?.child ?? null);
+  return found[instance] ?? found[0];
+}
+
 /**
  * The components of the app that each element belongs to, from the outside in. Most of them do not
  * pass the mark they get on to their element, so only the element they begin with can stand for them.

@@ -10,6 +10,9 @@ pub struct Declaration {
     pub scope: Range,
     /// The type of the props if it is a component.
     pub props: Option<Props>,
+    pub is_component: bool,
+    /// Not inside of other code.
+    pub is_top: bool,
 }
 
 #[derive(Debug)]

@@ -181,8 +181,29 @@ If you work in a narrow frame of **Compare widths**, **Applies to** at the top o
 
 **Components** has everything that Nox offers. If the screen uses components of the app itself, they are listed under **This project**. Studio knows their properties from the code. A developer can [describe them better](../package/README.md#the-apps-own-components).
 
-- **Repeated** at the top of the properties means that the element is in a list. **Component used** means that it is part of a component that appears several times. A change shows in every copy, so Studio asks first.
+- **Repeated** at the top of the properties means that the element is in a list. A change shows in every copy, so Studio asks first.
 - A Dialog, a Drawer or a menu is closed while you design. The eye in its row in Layers opens it so that you can edit what is inside. This does not change the file.
+
+### Change a component of the app
+
+On a screen, a component of the app is one element, like an instance in Figma. You can move it, delete it, change its properties and what was put into it. Its inside belongs to the component, and a change there shows wherever the component is used.
+
+To change the inside, open the component:
+
+1. Select it and press Enter, or choose **Edit component** in its properties or in the menu of a right click. If something was put into it, Enter selects that first.
+2. The canvas shows the component alone, with the properties of the one you came from. The bar above it says how many places use it.
+3. Change it like a screen.
+4. Click the name of the screen in the bar, or press Esc until nothing is selected and once more.
+
+A component inside of it opens in the same way.
+
+### Make a component
+
+Select an element, or several that are next to each other, and choose **Create component…** in the menu of a right click or with `Ctrl+/`. Type a name and choose a new file or the file of the screen. Your selection becomes the first use of the new component.
+
+What the selection takes from the screen, such as a title, becomes a property of the component. Some things cannot be passed on safely, such as a click that changes something else on the screen. Studio then says what is in the way and changes nothing.
+
+Undo puts the elements back. The new file stays, and a developer can delete it.
 
 ## Make it do something
 
@@ -315,11 +336,11 @@ One window changes a file at a time. While somebody else drags or an assistant w
 | `Shift+Click`          | Add to the selection, or take out                     |
 | `Drag on empty canvas` | Select everything in an area                          |
 | `Ctrl+A`               | Select all siblings                                   |
-| `Enter`                | Select the children, or edit text                     |
+| `Enter`                | Select the children, edit text or open the component  |
 | `↑ ↓`                  | Previous or next row in Layers                        |
 | `← →`                  | Close or open a row in Layers                         |
 | `Shift+Enter`          | Select the parent                                     |
-| `Esc`                  | Select the parent                                     |
+| `Esc`                  | Select the parent, or leave an open component         |
 | `Tab`                  | Next sibling, and after the last one the next control |
 | `Shift+Tab`            | Previous sibling                                      |
 | `Alt+Hover`            | Measure distances                                     |

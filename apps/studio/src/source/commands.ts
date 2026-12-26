@@ -4,7 +4,7 @@ import type {
   Project,
 } from "../../../../tooling/catalog";
 import { EditError } from "./error";
-import { applyChanges, type Edited } from "./layout";
+import { applyChanges, newlineOf, type Edited } from "./layout";
 import { places } from "./nesting";
 import { editSheet, isSheet } from "./sheet";
 import type { Format } from "./style";
@@ -63,6 +63,8 @@ function perform({ operations }: Inspected, command: NodeCommand) {
       );
     case "unwrap":
       return operations.unwrap(id, scope);
+    case "extract":
+      return operations.extract(id, command.name, command);
     case "retag":
       return operations.retag(id, command.name, scope);
     case "paste":
@@ -100,6 +102,7 @@ function flatten(commands: SourceCommand[], expected: string): NodeCommand[] {
       case "reparent":
       case "wrap":
       case "unwrap":
+      case "extract":
       case "retag":
       case "paste":
       case "duplicate":
@@ -168,6 +171,7 @@ function arrange(
   const { isTidy, isLong } = before.tidy();
   const tidy = numbers(isTidy);
   const long = numbers((at) => !isTidy(at) && !isLong(at));
+  for (const at of edited.added ?? []) tidy.push(starts.indexOf(at));
   const range = edited.fresh;
   if (range)
     starts.forEach((at, i) => {
@@ -218,6 +222,8 @@ export function applyBatch(
   );
   /** Components that a step took the last use of. */
   const dropped = new Set<string>();
+  /** The same for anything that is imported, as other files have their own. */
+  const left = new Set<string>();
   const current = (id: string) => {
     if (id === ROOT) return id;
     const node = nodes.find((n) => n.from === id);
@@ -253,8 +259,16 @@ export function applyBatch(
       const unused = new Set(next.unused());
       for (const name of file.used()) if (unused.has(name)) dropped.add(name);
     }
+    if (command.type === "extract" && command.module !== undefined) {
+      const idle = file.idle();
+      for (const name of next.idle()) if (!idle.includes(name)) left.add(name);
+    }
     code = edited.source;
     file = next;
+  }
+  for (const name of left) {
+    const now = read(code);
+    if (now.idle().includes(name)) code = now.withoutAny(name);
   }
   // The steps together decide what is used, so that a layer can leave and come back.
   for (const name of dropped) code = read(code).without(name);
@@ -266,3 +280,24 @@ export const applyCommand = (
   command: SourceCommand,
   options?: SourceOptions,
 ) => applyBatch(source, [command], options).source;
+
+/** The source of a new file with the component that an `extract` with a module is about. */
+export function extractFile(
+  source: string,
+  {
+    id,
+    to,
+    name,
+    scope,
+  }: Omit<Extract<NodeCommand, { type: "extract" }>, "type">,
+  options?: SourceOptions,
+) {
+  const read = (source: string) => inspect(source, options?.file, options);
+  const file = read(source);
+  const edited = file.operations.extract(id, name, {
+    ...{ to, scope },
+    exported: true,
+  });
+  const { after } = arrange(file, edited, read);
+  return file.carried(id, to) + after.functionNamed(name) + newlineOf(source);
+}

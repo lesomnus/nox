@@ -57,6 +57,8 @@ import { ownStates, renamesFor, twinsOf } from "./wiring";
 import { speakerOf } from "./speaker";
 import { load, save } from "./persist";
 import { textTaken } from "./guard";
+import { componentNamed, viewOf, type Focus } from "./component";
+import type { Alone } from "../frame/protocol";
 import {
   allow,
   forgetConsent,
@@ -161,10 +163,26 @@ export type TextEdit = {
   now?: string;
 };
 export type PanelState = { size: number; open: boolean; tab: string };
-export type StudioState = {
+/** What was open before a component, to go back there. */
+export type Stop = {
+  file: string;
+  component?: string;
+  opening?: Opening;
+  /** The layer that was selected in a version of the file. */
+  selected: string;
+  revision: string;
+};
+/** How a component came to be open by itself. See `Alone`. */
+export type Opening = Pick<Alone, "key" | "sample" | "from">;
+/** What of a file is open by itself, and the way there. */
+export type InFile = Pick<StudioState, "component" | "opening" | "trail">;
+export type StudioState = Focus & {
   /** The layers and the text of the version on the canvas, which can be a draft. */
   model: Model;
   source: string;
+  /** The places that lead to the open component, the first one first. */
+  trail: readonly Stop[];
+  opening?: Opening;
   /** What the edit server knows about the file. It can be a step ahead of the canvas. */
   edit: EditState;
   /** The layer selected last. Empty when nothing is selected. */
@@ -196,7 +214,15 @@ export type StudioState = {
   panels: Record<PanelSlot, PanelState>;
   /** The assistant gets its own column next to the properties, where there is room. */
   split: boolean;
-  dialog?: "help" | "insert" | "open" | "new" | "actions" | "shared" | "states";
+  dialog?:
+    | "help"
+    | "insert"
+    | "open"
+    | "new"
+    | "component"
+    | "actions"
+    | "shared"
+    | "states";
   /** What somebody has to agree to, because an edit of this layer changes more than one element. */
   asking?: {
     layer: string;
@@ -261,12 +287,15 @@ export type PreviewState = {
   name: string;
   props: Readonly<Record<string, unknown>>;
 };
+/** Names what is on the canvas: a screen by its path, or a component of a file. */
+export const placeNow = (s: StudioState) =>
+  s.component ? `${s.model.file}#${s.component}` : s.model.file;
 /** What a frame passes to the screen. */
 export function shownPreview(
   s: StudioState,
   frame = s.frame,
 ): PreviewState | undefined {
-  const states = s.previewStates[s.model.file] ?? [];
+  const states = s.previewStates[placeNow(s)] ?? [];
   const name = s.frameStates?.[frame] ?? s.shownState;
   return name === ""
     ? undefined
@@ -428,7 +457,7 @@ function persist(before: StudioState) {
     save("canvas", { rulers, screenTheme });
   const { view, viewReady, frameWidth, frames, frame, selected } = state;
   const { shownState, frameStates } = state;
-  save("screen:" + state.model.file, {
+  save("screen:" + placeNow(state), {
     view: viewReady ? view : undefined,
     frameWidth,
     frames,
@@ -751,15 +780,20 @@ const selecting = (selection: readonly string[]) => ({
   selected: selection.at(-1) ?? "",
 });
 
-/** The model without what the consent to edit shared layers makes possible. */
+/** The model of the whole file, without what the consent to edit shared layers makes possible. */
 let plain: Model;
-/** What a version allows now. */
+/** Every layer and component of the file, also those that are locked in another component. */
+export const wholeModel = () => plain;
+/** What can be changed in a version of the file now. */
+const viewed = (model: Model, focus: Focus = state ?? {}) =>
+  viewOf(openModel(model), focus);
 const modelAt = (revision: string) => {
   const model = session.modelOf(revision);
-  return model && openModel(model);
+  return model && viewed(model);
 };
 /** The layers as they would be if every shared one could be edited, to say what is possible. */
-export const potentialLayers = () => potentialModel(plain).layers;
+export const potentialLayers = () =>
+  viewOf(potentialModel(plain), state).layers;
 let answer: ((yes: boolean) => void) | undefined;
 /** Answers `consentTo`. */
 export function settleConsent(yes: boolean) {
@@ -768,8 +802,8 @@ export function settleConsent(yes: boolean) {
   setState({
     dialog: undefined,
     asking: undefined,
-    model: openModel(plain),
-    staged: staging(state.edit, openModel(plain)),
+    model: viewed(plain),
+    staged: staging(state.edit, viewed(plain)),
   });
   answer?.(yes);
   answer = undefined;
@@ -1021,8 +1055,10 @@ function settled({ busy }: EditState) {
 }
 
 /** What belongs to one screen, as somebody left it the last time. */
-function stateOf(model: Model, source: string) {
-  const saved = load<SavedScreen>("screen:" + model.file);
+function stateOf(model: Model, source: string, component?: string) {
+  const saved = load<SavedScreen>(
+    "screen:" + model.file + (component ? `#${component}` : ""),
+  );
   const selected = model.layers.find(
     (l) => l.id === saved.selected && l.name === saved.name,
   );
@@ -1036,6 +1072,8 @@ function stateOf(model: Model, source: string) {
   return {
     model,
     source,
+    component,
+    shows: undefined,
     edit: session.getState(),
     ...selecting(anchor.ids),
     instance: 0,
@@ -1058,17 +1096,27 @@ function stateOf(model: Model, source: string) {
  * Goes on with another screen. The window stays as it is, and everything about the screen before
  * goes away. Call it after `connect`, which has to have the session of the new one.
  */
-export function replaceScreen({ model: shown, source }: ScreenVersion) {
+export function replaceScreen(
+  { model: shown, source }: ScreenVersion,
+  { component, opening, trail = [] }: Partial<InFile> = {},
+) {
   answer?.(false);
   answer = undefined;
   forgetConsent();
+  // Whoever opened the component by itself knows that its uses change.
+  if (component) allow(["definition"]);
   plain = shown;
   doomed = [];
   refused = undefined;
   picks++;
+  // The same file goes on, with what is still on its way to it.
+  const same = state.model.file === shown.file;
+  const { choices, heldLong } = state;
   state = {
     ...state,
-    ...stateOf(shown, source),
+    ...stateOf(viewed(shown, { component }), source, component),
+    trail,
+    opening,
     pick: state.pick + 1,
     below: undefined,
     dialog: undefined,
@@ -1081,22 +1129,36 @@ export function replaceScreen({ model: shown, source }: ScreenVersion) {
     drag: undefined,
     staged: undefined,
     notice: undefined,
-    choices: [],
-    heldLong: false,
+    choices: same ? choices : [],
+    heldLong: same && heldLong,
     away: undefined,
   };
   for (const notify of listeners) notify();
 }
 
+/** The setup of the app shows this export of the file, which only a frame knows. */
+export function showsExport(shows: string | undefined) {
+  if (shows === state.shows) return;
+  const model = viewed(plain, { component: state.component, shows });
+  const isThere = (id: string) => indexOf(model.layers, id) >= 0;
+  setState({
+    shows,
+    model,
+    staged: staging(state.edit, model),
+    ...selecting(state.selection.filter(isThere)),
+  });
+}
+
 /** Show a version of the screen that is about to be, or already is, on the canvas. */
 export function showScreen({ model: shown, source }: ScreenVersion) {
   plain = shown;
-  const model = openModel(shown);
+  const model = viewed(shown);
   const edit = session.getState();
   if (!state) {
     const canvas = load<{ rulers: boolean; screenTheme: Theme }>("canvas");
     state = {
       ...stateOf(model, source),
+      trail: [],
       pick: 0,
       choices: [],
       heldLong: false,
@@ -1113,7 +1175,9 @@ export function showScreen({ model: shown, source }: ScreenVersion) {
     return;
   }
   rememberSelection();
-  const found = selectionIn(model);
+  // What is inside of another component now cannot stay selected.
+  const isThere = (id: string) => indexOf(model.layers, id) >= 0;
+  const found = selectionIn(model).filter(isThere);
   const had = found.length ? undefined : selectedBefore(model.revision);
   if (had) anchor = { ids: had, revision: model.revision };
   const selection = had ?? found;
@@ -2182,6 +2246,9 @@ export const wrapLayers = (
         summary: `${summaryOf("Wrap", ids)} in ${labelOfItem(name)}`,
       });
   });
+/** Ask for the name of a component that these layers become. */
+export const askComponent = (given: readonly string[]) =>
+  onOutermost(given, false, () => setState({ dialog: "component" }));
 /** Remove a container and leave its children in its place. */
 export const unwrapLayer = (id: string) =>
   onOutermost([id], false, ([id], layers) =>

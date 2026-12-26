@@ -537,3 +537,54 @@ async fn a_css_module_is_edited_and_undone_like_a_screen() {
     }
     assert_eq!(server.text("card.module.css"), CSS);
 }
+
+#[tokio::test]
+async fn a_part_of_a_screen_becomes_a_file() {
+    let source = "import { Stack, Text } from \"@lesomnus/nox\";
+import { star } from \"./star\";
+
+export default function Screen({ title }: { title: string }) {
+  return (
+    <Stack>
+      <Text>{title + star}</Text>
+    </Stack>
+  );
+}
+";
+    let server = Server::tsx(&[("src/screen.tsx", source)]).await;
+    let human = server.client("human").await;
+    let screen = human.open("src/screen.tsx").await;
+    let mut params = json!({
+        "document": screen.id, "revision": screen.revision, "id": "n1", "name": "Heading",
+    });
+    let made = human.ok("document.extract", params.clone()).await;
+    let part = made["source"].as_str().unwrap();
+    assert_eq!(
+        part,
+        "import { Text } from \"@lesomnus/nox\";
+import { star } from \"./star\";
+
+export function Heading({ title }: { title: string }) {
+  return <Text>{title + star}</Text>;
+}
+"
+    );
+    // Nothing is written before somebody creates it.
+    assert_eq!(server.text("src/screen.tsx"), source);
+    let extract =
+        json!([{ "type": "extract", "id": "n1", "name": "Heading", "module": "./heading" }]);
+    change(&human, &screen, extract).await;
+    assert_eq!(
+        server.text("src/screen.tsx"),
+        source
+            .replace(", Text }", " }")
+            .replace("{ star } from \"./star\"", "{ Heading } from \"./heading\"")
+            .replace("<Text>{title + star}</Text>", "<Heading title={title} />")
+    );
+    let code = human.err("document.extract", params.clone()).await;
+    assert_eq!(code, "revision_conflict");
+    params["revision"] = json!(human.read(&screen.id).await.revision);
+    params["id"] = json!("n7");
+    let code = human.err("document.extract", params).await;
+    assert_eq!(code, "edit_rejected");
+}

@@ -154,6 +154,19 @@ export type SourceProblem = {
   /** The closest layer. */
   layer?: string;
 };
+/** A component that the file declares, whether something here uses it or not. */
+export type SourceComponent = {
+  name: string;
+  line: number;
+  /** Where its name is. A layer that uses it has the same `definition.start`. */
+  start: number;
+  /** Where its code ends. */
+  end: number;
+  /** Not inside of other code, so it can be shown on its own. */
+  top?: boolean;
+  /** The names other files import it by. */
+  exports?: string[];
+};
 /** What the engines send. `expand` turns it into a `Model`. */
 export type WireModel = {
   version: 2;
@@ -163,6 +176,8 @@ export type WireModel = {
   /** The screen shows nothing yet. Commands can name what it shows `root`. */
   empty?: boolean;
   problems?: SourceProblem[];
+  /** In the order of the source. */
+  components?: SourceComponent[];
 };
 
 export type Property = PropField &
@@ -186,6 +201,7 @@ export type Model = {
   file: string;
   empty?: boolean;
   problems?: SourceProblem[];
+  components?: SourceComponent[];
 };
 
 /**
@@ -283,6 +299,18 @@ export type NodeCommand =
   | { type: "unwrap"; id: string; scope?: LayerScope }
   /** Turn a container of the catalog into another one, with the properties both of them have. */
   | { type: "retag"; id: string; name: string; scope?: LayerScope }
+  /**
+   * Makes an element, or it and its siblings up to `to`, a component with this name. It goes into
+   * the same file, or is imported from `module`, a file next to this one that has it already.
+   */
+  | {
+      type: "extract";
+      id: string;
+      name: string;
+      to?: string;
+      module?: string;
+      scope?: LayerScope;
+    }
   /**
    * Insert elements written as JSX. They can only be catalog components, under their own names,
    * with literal properties.

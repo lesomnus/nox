@@ -22,6 +22,9 @@ export type EditErrorCode =
   | "unavailable_component"
   | "name_conflict"
   | "not_siblings"
+  | "invalid_name"
+  | "name_taken"
+  | "needs_scope"
   | "unsupported_command";
 
 // The code is stable and shared with the Rust engine. The message may change.

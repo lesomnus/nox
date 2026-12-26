@@ -1,5 +1,6 @@
 import {
   getState,
+  placeNow,
   setState,
   shownPreview,
   type PreviewState,
@@ -45,7 +46,7 @@ export function showPreview(name: string) {
 
 const NONE: readonly PreviewState[] = [];
 export const statesOf = (s: StudioState) =>
-  s.previewStates[s.model.file] ?? NONE;
+  s.previewStates[placeNow(s)] ?? NONE;
 
 /** One frame, or one for every state. All of them can be edited. */
 export function compareStates() {

@@ -24,6 +24,8 @@ export type ScreenHost = {
 type Evaluated = {
   model: WireModel;
   source: string;
+  /** Its top-level components by their names in the file, also those that it does not export. */
+  parts?: ScreenModule;
   /** How often the module ran, which also happens after a change in one of its imports. */
   count: number;
   url: string;

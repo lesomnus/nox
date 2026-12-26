@@ -101,6 +101,16 @@ export function wrapCommands(
   return [...gather, { ...wrap, to: ids.at(-1)! }];
 }
 
+/** The first and the last of siblings with nothing between them, or one layer twice. */
+export function runOf(layers: Layers, given: readonly string[]) {
+  const ids = outermost(layers, given);
+  if (ids.length < 2) return ids.length ? [ids[0], ids[0]] : undefined;
+  const places = placesIn(layers, ids)?.places;
+  return places?.every((place, i) => place === places[0] + i)
+    ? [ids[0], ids.at(-1)!]
+    : undefined;
+}
+
 /** Moves siblings some places towards the start or the end of their parent, as far as it goes. */
 export function shiftCommands(
   layers: Layers,

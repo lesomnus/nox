@@ -110,11 +110,18 @@ A field with `locked` cannot be changed, and a rule applies to every element wit
 
 ### One element that is shown several times
 
-An element inside `.map` or inside a component that the file uses more than once has `scoped` with a `scope`, and its properties have `unlock`. A change shows in every copy. If that is what was asked, add `"scope": "template"` or `"scope": "definition"` to the command. If only one copy should change, that needs code.
+An element inside `.map`, or in an open component that the file uses more than once, has `scoped` with a `scope`, and its properties have `unlock`. A change shows in every copy. If that is what was asked, add `"scope": "template"` or `"scope": "definition"` to the command. If only one copy should change, that needs code.
 
 `placement.reason` says why an element cannot be moved. `removable` layers can still be removed, together with their condition.
 
 ### Components of the app
+
+A component of the app is one element on a screen, whether this file or another one declares it: move it, remove it, and set its properties and what is passed into it. What is inside belongs to the component, and a change there shows wherever it is used. So choose first:
+
+- Only this use should differ: change the properties of the instance. If it has none for that, add one to the component.
+- The component itself should change: open it. For one of this file, name it as `component` in `studio_read` and `studio_edit`; a read lists them under `components`. For an imported one, read and edit its own file, which the task has to name.
+
+Without that, a command about something inside is refused with `inside_component`.
 
 `studio_catalog` lists the app's own components under `project`. Insert one by its `id`, such as `/src/components/card#Card`; its import is added. Their properties are set like those of Nox.
 

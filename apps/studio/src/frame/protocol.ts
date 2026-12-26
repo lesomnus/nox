@@ -89,6 +89,10 @@ export type Snapshot = {
   serial: number;
   /** The screen that is shown, by its path in the workspace. */
   file: string;
+  /** The `key` of the component that is shown by itself, instead of the screen. */
+  component?: string;
+  /** The export that the setup of the app shows for the file. */
+  shows?: string;
   /** The version of the screen that is shown. Empty before any version was loaded. */
   revision: string;
   /** The version rendered without an error. */
@@ -136,9 +140,21 @@ export type Plan = {
   /** Dialogs, drawers and menus that are open whatever the app says. */
   opened: string[];
 };
+/** A component that is shown by itself. */
+export type Alone = {
+  /** Its name in the source. */
+  name: string;
+  /** Tells openings apart. Each can come from another use of the component. */
+  key: string;
+  /** What it gets if nothing else is known. See `unpack`. */
+  sample: Readonly<Record<string, unknown>>;
+  /** The use of it on the canvas before, whose properties it goes on with. */
+  from?: { id: string; instance: number; revision: string };
+};
 export type FrameState = {
   /** The screen, by its path in the workspace. Another one is loaded into the same document. */
   file: string;
+  component?: Alone;
   theme: "light" | "dark";
   design: boolean;
   /** Clicks reach the app while designing. */

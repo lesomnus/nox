@@ -4,16 +4,26 @@
 import { useSyncExternalStore } from "react";
 import { resetFrames } from "../canvas/frames";
 import { cancelGesture } from "../canvas/gesture";
-import { leavePreview } from "../canvas/preview";
+import { aloneIn, leavePreview } from "../canvas/preview";
 import { EditSession } from "../client";
 import { openPath, rememberScreen, type Opened } from "../client/browser";
 import { fetchVersion, followVersionsOf } from "../client/version";
+import { moduleOf, type Layer, type Model } from "../../../../tooling/catalog";
+import { appProject } from "./app";
+import { componentNamed } from "./component";
+import { sampleProps } from "./samples";
 import { whereAre } from "./files";
 import { leaveTyping } from "./guard";
 import { load, save } from "./persist";
 import { followSheets } from "./sheets";
 import {
   connect,
+  nameIn,
+  select,
+  wholeModel,
+  type InFile,
+  type Opening,
+  type Stop,
   getSession,
   getState,
   leaveWaiting,
@@ -26,12 +36,31 @@ import {
   typedIn,
 } from "./store";
 
+const PLACE = "nox-studio-component";
+/** Keeps what of a file is open, for a reload of the page. */
+function rememberPlace(file: string, inside: InFile) {
+  if (inside.component)
+    sessionStorage.setItem(PLACE, JSON.stringify({ file, ...inside }));
+  else sessionStorage.removeItem(PLACE);
+}
+function rememberedPlace(file: string): Target | undefined {
+  try {
+    const last = JSON.parse(sessionStorage.getItem(PLACE) ?? "null");
+    return last?.file === file && Array.isArray(last.trail) ? last : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 type Recent = { files: string[] };
 const RECENT = 12;
 /** The files that were open, with the last one first. */
 export const recentFiles = () => load<Recent>("recent").files ?? [];
-function remember(path: string) {
+function remember(path: string, inside: InFile = { trail: [] }) {
   const { file } = getState().model;
+  rememberPlace(path, inside);
+  // A component is only a part of the screen that led there.
+  if (inside.trail.length) return rememberScreen(path);
   const files = [...new Set([path, file, ...recentFiles()])];
   save("recent", { files: files.slice(0, RECENT) });
   setPages(withPage(path));
@@ -93,9 +122,12 @@ export const usePages = () => useSyncExternalStore(listen, pagesNow);
 /** How long an edit may take that is still being saved. */
 const PATIENCE_MS = 3000;
 
-async function change({ current: path, version }: Opened) {
+async function change(
+  { current: path, version }: Opened,
+  target: Target | undefined,
+) {
   const before = getSession();
-  if (getState().model.file === path) return;
+  if (getState().model.file === path) return changeHere(target);
   cancelGesture();
   const { editing } = getState();
   // Whoever chose the screen left the field to do so. If one is in use, it came as a surprise.
@@ -117,14 +149,17 @@ async function change({ current: path, version }: Opened) {
   // Something can have been typed since.
   dropped = (getState().editing ? undefined : await leaveTyping()) ?? dropped;
   settleInput();
+  const next = shown ?? edit.getState();
+  const inside = target && openedIn(next.model, target);
   const held = leaveWaiting();
   const problem = before.getState().error ?? before.getState().conflict;
-  remember(path);
+  remember(path, inside);
   leavePreview();
   connect(edit);
   followSheets(edit);
   resetFrames();
-  replaceScreen(shown ?? edit.getState());
+  replaceScreen(next, inside);
+  selectAgain(target);
   // It was about the screen before, and nobody has seen it yet.
   if (problem) notify(problem.message, "error");
   const file = nameOf(before.getState().model.file);
@@ -151,13 +186,14 @@ async function change({ current: path, version }: Opened) {
   });
 }
 
-let running: { path: string; done: Promise<void> } | undefined;
+let running: { path: string; target?: Target; done: Promise<void> } | undefined;
 /** Shows another screen, after the one that is on its way. */
-function enter(opened: Opened) {
-  if (running?.path === opened.current) return running.done;
+function enter(opened: Opened, target?: Target) {
+  if (running?.path === opened.current && running.target === target)
+    return running.done;
   const last = running?.done ?? Promise.resolve();
-  const done = last.catch(() => {}).then(() => change(opened));
-  const own = { path: opened.current, done };
+  const done = last.catch(() => {}).then(() => change(opened, target));
+  const own = { path: opened.current, target, done };
   running = own;
   const end = () => {
     if (running === own) running = undefined;
@@ -167,13 +203,128 @@ function enter(opened: Opened) {
 }
 
 let latest = 0;
-/** Opens another TSX file of the workspace here. Returns its path once this window shows it. */
-export async function openScreen(path: string) {
+/**
+ * Opens another TSX file of the workspace here, or a component of one. Returns its path once this
+ * window shows it.
+ */
+export async function openScreen(path: string, target?: Target) {
   const turn = ++latest;
   const opened = await openPath(path);
   // Somebody was faster to choose another one than the dev server to answer.
-  if (turn === latest) await enter(opened);
+  if (turn === latest) await enter(opened, target);
   return opened.current;
+}
+
+/** A component to open by itself, or the place that somebody goes back to. */
+type Target = Partial<Stop> & {
+  /** The name that another file imports it by, if that is all that is known. */
+  exported?: string;
+  trail: readonly Stop[];
+};
+function openedIn(model: Model, { exported, ...target }: Target) {
+  const { trail } = target;
+  if (exported === undefined && !target.component) return { trail };
+  const found =
+    exported === undefined
+      ? componentNamed(model, target.component)
+      : model.components?.find((c) => c.exports?.includes(exported));
+  if (!found && exported !== undefined)
+    throw new Error(
+      `Studio does not find the code of ${exported === "default" ? "this component" : exported} in ${nameOf(model.file)}.`,
+    );
+  // It can have another name since, and then the file is all that is left to show.
+  return found
+    ? { component: found.name, opening: target.opening, trail }
+    : { trail: [] };
+}
+/** Goes on with something else of the file that is open. The session and its history stay. */
+async function changeHere(target: Target = { trail: [] }) {
+  const { component, source, model } = getState();
+  const inside = openedIn(wholeModel(), target);
+  if (!component && !("component" in inside)) return;
+  cancelGesture();
+  const { editing } = getState();
+  if (editing) void saveText(editing, typedIn(editing));
+  settleInput();
+  remember(model.file, inside);
+  leavePreview();
+  const before = aloneIn(getState());
+  replaceScreen({ model: wholeModel(), source }, inside);
+  // A component that is declared in another one is edited where that one is shown.
+  if (aloneIn(getState())?.key !== before?.key) resetFrames();
+  selectAgain(target);
+}
+/** The layer that was selected when somebody left for a component. */
+function selectAgain({ selected, revision }: Partial<Stop> = {}) {
+  if (!selected || !revision) return;
+  const { model } = getState();
+  const id = nameIn(selected, revision, model.revision);
+  if (id && model.layers.some((l) => l.id === id)) select(id);
+}
+
+const say = (e: unknown) =>
+  notify(e instanceof Error ? e.message : String(e), "error");
+/** Whether the source of a component is a part of the app, and not of Nox or of a package. */
+export function isEditable(layer: Layer) {
+  if (layer.local) return true;
+  if (!layer.external || !layer.module) return false;
+  const { file } = getState().model;
+  return moduleOf(appProject(), file, layer.module).startsWith("/");
+}
+/** Opens the component that a layer is one use of. */
+export async function editComponent(id = getState().selected) {
+  const state = getState();
+  const { model } = state;
+  const layer = model.layers.find((l) => l.id === id);
+  if (!layer || !isEditable(layer)) return;
+  const at = { selected: id, revision: model.revision };
+  const trail = [
+    ...state.trail,
+    {
+      ...at,
+      file: model.file,
+      component: state.component,
+      opening: state.opening,
+    },
+  ];
+  const opening: Opening = {
+    key: crypto.randomUUID(),
+    sample: sampleProps(layer),
+    from: { id, instance: state.instance, revision: model.revision },
+  };
+  try {
+    if (layer.definition) {
+      const { start } = layer.definition;
+      const own = wholeModel().components?.find((c) => c.start === start);
+      if (!own) throw new Error(`Studio cannot open ${layer.name} by itself.`);
+      return await changeHere({ component: own.name, opening, trail });
+    }
+    const query = new URLSearchParams({ file: model.file, name: layer.name });
+    const answer = await fetch(`/__nox/component?${query}`);
+    const { home } = answer.ok ? await answer.json() : { home: undefined };
+    if (!home?.path.endsWith(".tsx"))
+      throw new Error(
+        home
+          ? `${layer.name} is in ${nameOf(home.path)}. Studio edits TSX files.`
+          : `Studio does not find the file of ${layer.name}.`,
+      );
+    await openScreen(home.path, { exported: home.name, opening, trail });
+  } catch (e) {
+    say(e);
+  }
+}
+/** Goes back to one of the places that led here, or to the last one. */
+export async function leaveComponent(to = getState().trail.length - 1) {
+  const { trail, model } = getState();
+  const stop = trail[to] ?? { file: model.file };
+  const target = { ...stop, trail: trail.slice(0, Math.max(0, to)) };
+  await openScreen(stop.file, target).catch(say);
+}
+/** Where a reload of the page goes on. */
+export async function reopenComponent() {
+  const { file } = getState().model;
+  const last = rememberedPlace(file);
+  if (last) await changeHere(last).catch(() => {});
 }
 
 /** Does the same for whoever clicks a screen, and says why it cannot be shown. */

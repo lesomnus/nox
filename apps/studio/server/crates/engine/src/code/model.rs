@@ -283,6 +283,7 @@ impl<'de> Deserialize<'de> for EditCommand {
                     | "wrap"
                     | "unwrap"
                     | "retag"
+                    | "extract"
                     | "paste"
                     | "duplicate"
                     | "remove"

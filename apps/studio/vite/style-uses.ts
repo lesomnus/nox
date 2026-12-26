@@ -25,8 +25,18 @@ async function* codeOf(directory: string): AsyncGenerator<string> {
   }
 }
 
-async function* both(...all: AsyncGenerator<string>[]) {
-  for (const files of all) yield* files;
+/**
+ * The code of the app, starting with the folder of one of its files. That one counts whatever it
+ * is called, and most uses are there.
+ */
+export async function* codeAround(root: string, path: string) {
+  const seen = new Set<string>();
+  for (const folder of [join(root, dirname(path)), root])
+    for await (const file of codeOf(folder)) {
+      if (seen.has(file)) continue;
+      if (seen.add(file).size > FILES) return;
+      yield file;
+    }
 }
 
 /**
@@ -36,14 +46,7 @@ async function* both(...all: AsyncGenerator<string>[]) {
 export async function styleUses(root: string, project: Project, path: string) {
   const classes: Record<string, { path: string; count: number }[]> = {};
   const dynamic: string[] = [];
-  // The folder of the style sheet counts whatever it is called, and most uses are there.
-  const seen = new Set<string>();
-  for await (const file of both(
-    codeOf(join(root, dirname(path))),
-    codeOf(root),
-  )) {
-    if (seen.has(file)) continue;
-    if (seen.add(file).size > FILES) break;
+  for await (const file of codeAround(root, path)) {
     if ((await stat(file)).size > LARGEST) continue;
     const source = await readFile(file, "utf8");
     if (!source.includes(".module.css")) continue;

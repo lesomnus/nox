@@ -27,6 +27,8 @@ pub struct Edited {
     pub touched: Vec<usize>,
     /// The elements that start here are new.
     pub fresh: Option<Range>,
+    /// New elements in other places.
+    pub added: Vec<usize>,
     relocation: Relocation,
     /// Where every element started before and after the layout.
     laid: Option<(Vec<usize>, Vec<usize>)>,
@@ -79,6 +81,7 @@ impl Edited {
             renamed: None,
             touched: Vec::new(),
             fresh: None,
+            added: Vec::new(),
             laid: None,
             relocation: Relocation::Changes(changes),
         }
@@ -110,6 +113,7 @@ impl Edited {
             renamed: None,
             touched: Vec::new(),
             fresh: None,
+            added: Vec::new(),
             laid: None,
             relocation: Relocation::Element {
                 range,
@@ -117,6 +121,52 @@ impl Edited {
                 inner,
                 around,
             },
+        }
+    }
+
+    /// Moves elements behind `at`, between `before` and `after`, and puts something else in their
+    /// place. The changes in `inner` are about them.
+    pub fn extract(
+        source: &str,
+        range: Range,
+        instead: String,
+        inner: Vec<Change>,
+        (at, before, after): (usize, &str, &str),
+    ) -> Self {
+        let text = apply(source, &inner);
+        let text = slice(&text, range.start, text.len() - (source.len() - range.end));
+        let start = at + instead.len() - range.len() + before.len();
+        let around = vec![
+            Change {
+                range,
+                text: instead,
+            },
+            Change::insert(at, format!("{before}{text}{after}")),
+        ];
+        Self {
+            source: apply(source, &around),
+            renamed: None,
+            touched: Vec::new(),
+            fresh: Some(Range {
+                start: range.start,
+                end: range.start + 1,
+            }),
+            added: Vec::new(),
+            laid: None,
+            relocation: Relocation::Element {
+                range,
+                start,
+                inner,
+                around,
+            },
+        }
+    }
+
+    /// Where the element that `extract` moved is now.
+    pub fn target(&self) -> Option<usize> {
+        match &self.relocation {
+            Relocation::Element { start, .. } => Some(*start),
+            _ => None,
         }
     }
 
@@ -140,6 +190,7 @@ impl Edited {
             renamed: None,
             touched: Vec::new(),
             fresh: None,
+            added: Vec::new(),
             laid: None,
             relocation: Relocation::Subtrees(subtrees),
         }

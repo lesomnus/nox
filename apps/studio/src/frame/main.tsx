@@ -21,14 +21,21 @@ import {
   type RunningScreen,
   type ScreenHost,
 } from "../client/screen";
-import { giveProps, loadSetup, type ScreenModule } from "../client/setup";
+import {
+  giveProps,
+  loadSetup,
+  setupOf,
+  showAlone,
+  type ScreenModule,
+} from "../client/setup";
 import { isInline } from "../state/nesting";
 import { followLayer } from "../state/tree";
 import { forgetClasses, withoutShown } from "./classes";
 import { draw, tryOut, undraw } from "./draw";
 import { canDraw, clearLive, drawLive, isLive } from "./live";
 import "./frame.css";
-import { ROOTS } from "./instances";
+import { keepProps, propsOf, unpack } from "./given";
+import { propsAt, ROOTS } from "./instances";
 import { forwardInput, holdFocus, holdNavigation } from "./input";
 import {
   checkLooks,
@@ -49,6 +56,7 @@ import {
   addressFor,
   SCREEN_MODULE,
   SCREEN_QUERY,
+  type Alone,
   type Envelope,
   type FrameState,
   type FromFrame,
@@ -72,6 +80,8 @@ let given: FrameState["props"];
 let screen: RunningScreen;
 /** The path of the screen that is open. What `screen` has can still be the one before. */
 let file = firstScreen();
+/** The component of it that is shown by itself. */
+let alone: Alone | undefined;
 /**
  * Studio names the screen in the address of a new frame, and the app never sees that. If the app or
  * Vite loads the document again, the name of the frame still tells.
@@ -315,6 +325,8 @@ const snapshot = () => {
   changes?.();
   return takeSnapshot(container, {
     file,
+    component: alone?.key,
+    shows: setupOf(file)?.export,
     revision: screen.model.revision,
     rendered,
     slot,
@@ -456,18 +468,39 @@ const theme: ThemeStorage = {
   },
 };
 
+/** Reads what the use on the canvas gets, as long as it is there. */
+function takeFrom({ key, from }: Alone) {
+  if (!from || loading || from.revision !== screen.model.revision) return;
+  const props = propsAt(container, from.id, from.instance);
+  if (props) keepProps(key, props);
+}
+
 function receive(message: ToFrame) {
   switch (message.type) {
     case "state": {
       const before = state;
       ({ state } = message);
       letGo();
+      const { component } = state;
+      const another = state.file !== file || component?.key !== alone?.key;
+      if (another && component) takeFrom(component);
       const changed =
+        another ||
         before?.situation !== state.situation ||
         JSON.stringify(before?.props) !== JSON.stringify(state.props);
-      if (changed) giveProps((given = state.props));
+      if (changed)
+        giveProps(
+          (given = component
+            ? {
+                ...(unpack(component.sample) as object),
+                ...propsOf(component.key),
+                ...state.props,
+              }
+            : state.props),
+        );
+      alone = component;
       begin();
-      if (state.file !== file) void open(state.file);
+      if (another) void open(state.file);
       if (loading) return;
       if (before?.theme !== state.theme) for (const notify of heard) notify();
       if (changed) return show({ ...screen });
@@ -603,6 +636,7 @@ async function open(path: string) {
   window.name = NAMED + path;
   globalThis.__noxOpen = path;
   loading = true;
+  showAlone(alone?.name);
   follower?.pause();
   await prepared;
   if (latest !== own) return;

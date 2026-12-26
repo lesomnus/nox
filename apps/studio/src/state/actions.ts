@@ -6,7 +6,7 @@ import { reveal, revealWhenShown } from "../canvas/view";
 import { openable } from "../frame/protocol";
 import { openAsk } from "../agent/state";
 import { showCode } from "../code/reveal";
-import { areSiblings, shiftCommands } from "./arrange";
+import { areSiblings, runOf, shiftCommands } from "./arrange";
 import {
   copyAsTsx,
   copySelection,
@@ -15,6 +15,7 @@ import {
   writeClipboard,
 } from "./clipboard";
 import { canBecome, componentOf, kindsFor, refusal } from "./nesting";
+import { editComponent, isEditable } from "./screens";
 import {
   consented,
   duplicateLayers,
@@ -29,6 +30,7 @@ import {
   onSelection,
   removeLayers,
   retagLayers,
+  askComponent,
   selectAll,
   selectNear,
   startRename,
@@ -252,6 +254,35 @@ export function selectionActions(): ActionMenuGroup[] {
         },
       ],
     },
+    ...(single && isEditable(layer)
+      ? [
+          {
+            label: "",
+            items: [
+              {
+                label: "Edit component",
+                shortcut: ["Enter"],
+                disabled: state.mode !== "design",
+                run: () => void editComponent(layer.id),
+              },
+            ],
+          },
+        ]
+      : []),
+    ...(layer && !locked && runOf(layers, ids)
+      ? [
+          {
+            label: "",
+            items: [
+              {
+                label: "Create component…",
+                // After the menu gave the focus back.
+                run: () => void setTimeout(() => askComponent(ids)),
+              },
+            ],
+          },
+        ]
+      : []),
     {
       label: "",
       items: [

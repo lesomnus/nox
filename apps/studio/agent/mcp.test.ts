@@ -302,6 +302,129 @@ export function ProfileCard() {
     expect(now).toContain("style={{ padding: 4, margin: 2 }}");
   });
 
+  it("changes the inside of a component only where that is open", async () => {
+    const source = `import { Stack, Text } from "@lesomnus/nox";
+function Card({ title }: { title: string }) {
+  return (
+    <Stack gap={4}>
+      <Text>{title}</Text>
+      <Text>Card text</Text>
+    </Stack>
+  );
+}
+export default function Screen() {
+  return (
+    <Stack gap={8}>
+      <Text>Cards</Text>
+      <Card title="One" />
+      <Card title="Two" />
+    </Stack>
+  );
+}
+`;
+    const human = await start({ "profile.tsx": source });
+    const { use } = await agent();
+    const { document } = await human.call("document.open", {
+      path: "profile.tsx",
+    });
+    const scope = defaultScope({ document: document.id });
+    const actor = await session(human);
+    await delegateTask(human, { summary: "Roomier cards", actor, scope });
+    const path = "profile.tsx";
+    const names = (view: { layers: { id: string; name: string }[] }) =>
+      view.layers.map((l) => `${l.id} ${l.name}`);
+
+    const read = await use("studio_read", { path });
+    const screen = ["n3 Stack", "n4 Text", "x0 Card", "x1 Card"];
+    expect(names(read)).toEqual(screen);
+    expect(read.components).toEqual([{ name: "Card", line: 2, used: 2 }]);
+    const { revision } = read;
+    const edit = (commands: unknown[], more = {}) =>
+      use("studio_edit", { path, revision, commands, ...more });
+    const gap = { type: "set", id: "n0", name: "gap", value: 16 };
+    const inside = [
+      gap,
+      { ...gap, scope: "definition" },
+      { type: "set_attribute", id: "n0", name: "gap", code: "16" },
+      { type: "insert_jsx", id: "n0", code: "<Text>More</Text>" },
+      { type: "reparent", id: "n4", parent: "n0" },
+    ];
+    for (const command of inside) {
+      const { error } = await edit([command]);
+      expect(error.code).toBe("inside_component");
+      expect(error.details).toMatchObject({ component: "Card", index: 0 });
+    }
+    const include = ["ranges"];
+    const { ranges } = await use("studio_read", { path, include });
+    const range = ranges.find((r: { symbol: string }) => r.symbol === "Card");
+    const code = {
+      type: "replace_range",
+      range: range.range,
+      code: "<Text />",
+    };
+    expect((await edit([code])).error.code).toBe("inside_component");
+    // The instance is one element, with its properties.
+    const title = { type: "set", id: "x0", name: "title", value: "First" };
+    expect(
+      (await use("studio_validate", { path, revision, commands: [title] }))
+        .valid,
+    ).toBe(true);
+
+    const component = "Card";
+    const opened = await use("studio_read", { path, component });
+    expect(names(opened)).toEqual(["n0 Stack", "n1 Text", "n2 Text"]);
+    expect(opened.open_component).toBe("Card");
+    const changed = await edit([{ ...gap, scope: "definition" }], {
+      component,
+    });
+    expect(changed.error).toBeUndefined();
+    expect(names(changed)).toEqual(names(opened));
+    // What is around it is another place.
+    const outside = await use("studio_edit", {
+      path,
+      component,
+      revision: changed.revision,
+      commands: [{ ...gap, id: "n3" }],
+    });
+    expect(outside.error.details.component).toBe("Screen");
+    const unknown = await use("studio_read", { path, component: "Badge" });
+    expect(unknown.error.code).toBe("unknown_component");
+    expect(unknown.error.details.components).toEqual(["Card", "Screen"]);
+  });
+
+  it("starts in the component that the task is about", async () => {
+    const source = `import { Stack, Text } from "@lesomnus/nox";
+function Card() {
+  return <Text>Card text</Text>;
+}
+export default function Screen() {
+  return (
+    <Stack>
+      <Card />
+    </Stack>
+  );
+}
+`;
+    const human = await start({ "profile.tsx": source });
+    const { use } = await agent();
+    const { document } = await human.call("document.open", {
+      path: "profile.tsx",
+    });
+    const scope = defaultScope({ document: document.id, component: "Card" });
+    const actor = await session(human);
+    await delegateTask(human, { summary: "Another text", actor, scope });
+    const path = "profile.tsx";
+    const { revision, layers } = await use("studio_read", { path });
+    expect(layers.map((l: { name: string }) => l.name)).toEqual(["Text"]);
+    const text = { type: "set", id: "n0", name: "content", value: "New" };
+    const edited = await use("studio_edit", {
+      path,
+      revision,
+      commands: [text],
+    });
+    expect(edited.error).toBeUndefined();
+  });
+
   it("adds a follow button in one task, which one undo takes back", async () => {
     const human = await start();
     const { use } = await agent();

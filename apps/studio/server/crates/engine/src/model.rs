@@ -25,6 +25,9 @@ pub struct Model {
     pub empty: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub problems: Vec<Problem>,
+    /// The components that the file declares, in the order of the source.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub components: Vec<Declared>,
 }
 
 impl Default for Model {
@@ -36,8 +39,26 @@ impl Default for Model {
             layers: Vec::new(),
             empty: false,
             problems: Vec::new(),
+            components: Vec::new(),
         }
     }
+}
+
+/// A component that the file declares, whether something in it uses the component or not.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Declared {
+    pub name: String,
+    pub line: usize,
+    /// Where its name is. A layer that uses it has the same `definition.start`.
+    pub start: usize,
+    /// Where its code ends.
+    pub end: usize,
+    /// Not inside of other code, so it can be shown on its own.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub top: bool,
+    /// The names other files import it by.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exports: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -409,6 +430,18 @@ pub enum Action {
         source: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         to: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scope: Option<LayerScope>,
+    },
+    /// Makes an element, or it and its siblings up to `to`, a component with this name. It goes into
+    /// the same file, or is imported from `module`, a file next to this one that has it already.
+    Extract {
+        id: String,
+        name: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        module: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scope: Option<LayerScope>,
     },

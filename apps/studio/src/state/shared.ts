@@ -91,24 +91,6 @@ export function withScope<C extends EditCommand>(
   return scope && given.has(scope) ? { ...command, scope } : command;
 }
 
-/** Every use of the component that a layer is one use of, or that it is part of. */
-export function usesOf(layers: readonly Layer[], layer: Layer) {
-  const line =
-    layer.definition?.line ??
-    (layer.placement?.by === "component" ? layer.placement.line : undefined);
-  return line === undefined
-    ? []
-    : layers.filter((l) => l.local && l.definition?.line === line);
-}
-/** Where the component that a layer uses, or is in, begins on the canvas. */
-export function definitionOf(layers: readonly Layer[], layer: Layer) {
-  const [use] = usesOf(layers, layer);
-  const at = use?.definition;
-  if (!at) return;
-  const root = layers.find((l) => l.start > at.start && l.depth === 0);
-  return { line: at.line, name: use.name, root };
-}
-
 /** Another screen has other lists and components. Tests also start without what an earlier one agreed to. */
 export function forgetConsent() {
   given.clear();

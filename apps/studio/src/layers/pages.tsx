@@ -8,10 +8,11 @@ import {
   checkPages,
   closePage,
   goToScreen,
+  leaveComponent,
   useGone,
   usePages,
 } from "../state/screens";
-import { nameOf, setState, useStudio } from "../state/store";
+import { nameOf, placeNow, setState, useStudio } from "../state/store";
 import { Layers } from "./layers";
 import "./pages.css";
 
@@ -19,7 +20,9 @@ const labelOf = (path: string) => nameOf(path).replace(/\.tsx$/, "");
 
 /** The screens somebody works on, each one click away. */
 function Pages() {
-  const file = useStudio((s) => s.model.file);
+  // An open component is a part of the screen that led there.
+  const file = useStudio((s) => s.trail[0]?.file ?? s.model.file);
+  const inside = useStudio((s) => !!s.component);
   const pages = usePages();
   const [open, setOpen] = useState(
     () => load<{ open: boolean }>("pagesOpen").open ?? true,
@@ -42,9 +45,9 @@ function Pages() {
     setOpen(!open);
   };
   async function go(path: string) {
-    if (path === file || going) return;
+    if ((path === file && !inside) || going) return;
     setGoing(path);
-    await goToScreen(path);
+    await (path === file ? leaveComponent(0) : goToScreen(path));
     setGoing(undefined);
   }
   const stop = pages.includes(at) ? at : pages.includes(file) ? file : pages[0];
@@ -155,11 +158,11 @@ function Pages() {
 /** The screens, and the layers of the one that is open. */
 export function ScreensAndLayers() {
   // What the tree remembers is about one screen.
-  const file = useStudio((s) => s.model.file);
+  const place = useStudio(placeNow);
   return (
     <div className="pages-layers">
       <Pages />
-      <Layers key={file} />
+      <Layers key={place} />
     </div>
   );
 }

@@ -99,8 +99,26 @@ export function paste(given = clip?.text) {
   const { model } = getState();
   const { layers, revision, file } = model;
   const same = clip && clip.text === given.replace(/\r\n/g, "\n");
-  const roots = rootsOf(given);
+  const session = getSession();
+  // The elements themselves, while they are still what was copied. That also keeps their code.
+  const ids =
+    same && clip!.file === file && session.connects(clip!.revision, revision)
+      ? clip!.ids.flatMap(
+          (id) => session.resolve(id, clip!.revision, revision) ?? [],
+        )
+      : [];
+  const whole =
+    !!ids.length &&
+    ids.length === clip!.ids.length &&
+    textOf(ids) === clip!.text;
+  // A component of the app can only come from its own screen.
+  const roots =
+    rootsOf(given) ??
+    (whole ? ids.map((id) => layers[indexOf(layers, id)].name) : undefined);
   const [, tag] = /^\s*<([A-Za-z]\w*)/.exec(given) ?? [];
+  const { component } = getState();
+  if ((roots || tag) && component && new RegExp(`<${component}\\b`).test(given))
+    return notify(`${component} cannot be inside itself.`);
   if (!roots && tag) {
     const { selection } = getState();
     const at = layers[Math.max(0, indexOf(layers, selection.at(-1) ?? ""))];
@@ -110,14 +128,6 @@ export function paste(given = clip?.text) {
   }
   const source = roots ? given : textSnippet(given);
   const names = roots ?? ["Text"];
-  const session = getSession();
-  // The elements themselves, while they are still what was copied. That also keeps their code.
-  const ids =
-    same && clip!.file === file && session.connects(clip!.revision, revision)
-      ? clip!.ids.flatMap(
-          (id) => session.resolve(id, clip!.revision, revision) ?? [],
-        )
-      : [];
   const place = placeFor(names, ids);
   if (!place) {
     const [root] = layers;
@@ -127,8 +137,7 @@ export function paste(given = clip?.text) {
         "Select a container to paste into, such as a Stack or Box.",
     );
   }
-  if (same && ids.length === clip!.ids.length && textOf(ids) === clip!.text)
-    return copyInto(ids, place);
+  if (whole) return copyInto(ids, place);
   if (hasCode(source))
     return notify(
       "This was copied from another screen and uses its code. Only fixed properties can be pasted.",

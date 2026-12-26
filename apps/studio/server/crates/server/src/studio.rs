@@ -611,6 +611,7 @@ impl Core {
             Request::DocumentCreate(p) => self.create_document(actor, &p),
             Request::DocumentRead(p) => self.read_document(&p.document),
             Request::DocumentPreview(p) => self.preview_document(&p),
+            Request::DocumentExtract(p) => self.extract(actor, &p),
             Request::DocumentOutline(p) => self.outline(actor, &p),
             Request::DocumentRanges(p) => self.ranges(actor, &p),
             Request::DocumentSave(p) => self.save(actor, p),

@@ -121,6 +121,7 @@ export type {
   Placement,
   Property,
   Scalar,
+  SourceComponent,
   SourceProblem,
   Value,
   WireLayer,

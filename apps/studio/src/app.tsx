@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { ResizeHandle } from "@lesomnus/nox";
 import { AwayNotice } from "./canvas/away-notice";
+import { ComponentPath } from "./canvas/component-path";
 import { AskBox } from "./agent/ask-box";
 import { HolderBanner } from "./agent/banner";
 import { LostBanner } from "./agent/lost";
@@ -24,6 +25,7 @@ import { HelpDialog } from "./toolbar/help-dialog";
 import { handleShortcut, listenToClipboard } from "./toolbar/shortcuts";
 import { LostNotice } from "./toolbar/lost-notice";
 import { ErrorNotice, StatusBar } from "./toolbar/status-bar";
+import { CreateComponentDialog } from "./toolbar/create-component";
 import { NewScreenDialog } from "./toolbar/new-screen";
 import { StatesDialog } from "./toolbar/states-dialog";
 import { OpenDialog } from "./toolbar/open-dialog";
@@ -137,6 +139,7 @@ export function Studio() {
         >
           <div className="canvas-area">
             <Canvas />
+            <ComponentPath />
             <AwayNotice />
             <StuckNotice />
             <ProblemNotice />
@@ -197,6 +200,7 @@ export function Studio() {
       <ContextMenu />
       <OpenDialog />
       <NewScreenDialog />
+      <CreateComponentDialog />
       <StatesDialog />
     </div>
   );

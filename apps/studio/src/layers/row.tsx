@@ -6,7 +6,7 @@ import { scopeOf } from "../state/shared";
 import { propOf } from "../state/slots";
 import type { Mark } from "../state/marks";
 import { colorOf, type Other } from "../state/others";
-import { nameField, nameOfLayer } from "../state/store";
+import { getState, nameField, nameOfLayer } from "../state/store";
 
 /** The text of a layer, or else the property that tells it from others. */
 export const labelOf = (layer: Layer) => {
@@ -37,7 +37,10 @@ type Looks = {
 };
 /** What a row shows of its layer. Every version has new layers, which mostly look the same. */
 export function looks(layer: Layer): Looks {
-  const scope = scopeOf(layer);
+  const shared = scopeOf(layer);
+  // All of an open component is in every use of it, which its name on the canvas says.
+  const scope =
+    shared === "definition" && getState().component ? undefined : shared;
   const locked = layer.fields.filter(
     (f) =>
       f.locked &&

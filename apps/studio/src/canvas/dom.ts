@@ -41,6 +41,23 @@ export function frameStarts(frames: readonly number[]) {
 export const frameStart = (frame: number) =>
   frameStarts(getState().frames)[frame] ?? 0;
 
+const known = new WeakMap<object, Set<string>>();
+/**
+ * Whether an element is a layer that belongs to what is open. The inside of a component that a
+ * screen uses is on the canvas like everything else, but only its instance is there to be edited.
+ */
+export function isOpen({ id }: FrameNode) {
+  const { layers } = getState().model;
+  let ids = known.get(layers);
+  if (!ids) known.set(layers, (ids = new Set(layers.map((l) => l.id))));
+  return !!id && ids.has(id);
+}
+/** An element or the closest one around it that is a layer of what is open. */
+export function layerAt(node: FrameNode | undefined): FrameNode | undefined {
+  for (let at = node?.layer(); at; at = at.parent?.layer())
+    if (isOpen(at)) return at;
+}
+
 /** The elements of a layer, which is given by its ID in the version on the canvas. */
 export function nodesOf(id: string, frame = getState().frame) {
   const mirror = dom.links[frame]?.mirror;
@@ -189,7 +206,7 @@ export function hitPath(
   const near: { node: FrameNode; far: number }[] = [];
   const reach = 3 / space().zoom;
   for (const node of mirror.nodes) {
-    if (!node.id) continue;
+    if (!isOpen(node)) continue;
     const r = rectOf(node);
     if (!r.width && !r.height) continue;
     const thin = Math.min(r.width, r.height) < 2 * reach;
@@ -219,7 +236,7 @@ export function hitPath(
     >((best, next) => (best && best.far < next.far ? best : next), undefined);
   hit = closest?.node ?? hit;
   const path: FrameNode[] = [];
-  for (let node = hit; node; node = node.parent?.layer()) path.unshift(node);
+  for (let node = hit; node; node = layerAt(node.parent)) path.unshift(node);
   return path;
 }
 /** Areas outside of which an element is hidden. */

@@ -4,7 +4,7 @@ import type { NodeCommand } from "../client";
 import { appInfo } from "../state/app";
 import { splitClasses, stylesOf } from "../state/tailwind";
 import { knownVersion, latestVersion } from "../client/version";
-import type { Drawn, Plan } from "../frame/protocol";
+import type { Alone, Drawn, Plan } from "../frame/protocol";
 import { cssOf, isToken } from "../frame/styles";
 import {
   getSession,
@@ -14,8 +14,11 @@ import {
   propCommands,
   shownPreview,
   type Rect,
+  type StudioState,
   type Value,
+  wholeModel,
 } from "../state/store";
+import { componentNamed, outermost, screenOf } from "../state/component";
 import { parentOf } from "../state/tree";
 import { dom, frameStart } from "./dom";
 import { watched } from "./follow";
@@ -211,6 +214,20 @@ function planFor(revision: string, index: number): Omit<Plan, "opened"> {
       }),
   };
 }
+/** What the frames render of the file, if that is not its screen. */
+export function aloneIn({
+  component,
+  opening,
+  shows,
+}: StudioState): Alone | undefined {
+  if (!component || !opening) return;
+  const model = wholeModel();
+  const open = componentNamed(model, component);
+  // One that is declared inside of another one cannot be shown without it.
+  const shown = open && !open.top ? outermost(model, open) : open;
+  if (shown && !open!.top && shown === screenOf(model, shows)) return;
+  return { ...opening, name: shown?.name ?? component };
+}
 /** Tell every frame what to draw. A frame draws only what belongs to the version it shows. */
 export function draw() {
   const state = getState();
@@ -234,6 +251,7 @@ export function draw() {
     const preview = shownPreview(state, index);
     link.show({
       file: state.model.file,
+      component: aloneIn(state),
       theme: themeNow(),
       design,
       passing,

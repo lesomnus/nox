@@ -11,6 +11,7 @@ import "./panels/builtin";
 import { followApp } from "./state/follow-app";
 import { loadApp } from "./state/app";
 import { loadPreviewStates } from "./state/preview-states";
+import { reopenComponent } from "./state/screens";
 import { connect, showScreen } from "./state/store";
 import { followSheets } from "./state/sheets";
 import { sendUnsent, watchUnsent } from "./state/unsent";
@@ -26,6 +27,7 @@ try {
   followSheets(edit);
   showScreen((await fetchVersion()) ?? edit.getState());
   await loadPreviewStates();
+  await reopenComponent();
   root.render(
     <ThemeProvider>
       <Studio />

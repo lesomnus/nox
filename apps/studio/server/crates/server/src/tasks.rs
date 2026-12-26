@@ -20,10 +20,10 @@ use crate::history::Entry;
 use crate::leases::grants;
 use crate::preview::Working;
 use crate::protocol::{
-    CodeKind, DocumentOutline, DocumentRanges, Edit, LeaseAcquire, LeaseGrant, LeaseRelease,
-    Operation, SessionKind, Settle, Target, TaskAttach, TaskBatch, TaskBegin, TaskCommit,
-    TaskExecutionResolve, TaskExpand, TaskPreview, TaskRead, TaskResolve, TaskRollback, TaskRun,
-    TaskSubmit,
+    CodeKind, DocumentExtract, DocumentOutline, DocumentRanges, Edit, LeaseAcquire, LeaseGrant,
+    LeaseRelease, Operation, SessionKind, Settle, Target, TaskAttach, TaskBatch, TaskBegin,
+    TaskCommit, TaskExecutionResolve, TaskExpand, TaskPreview, TaskRead, TaskResolve, TaskRollback,
+    TaskRun, TaskSubmit,
 };
 use crate::studio::{Actor, Core, ExecutionPolicy};
 
@@ -1050,6 +1050,28 @@ impl Core {
         let path = &self.document(&params.document)?.relative;
         let outline = guarded(|| self.engine.outline(&source, path))?;
         Ok(json!({ "document": params.document, "outline": outline }))
+    }
+
+    /// The file that a component made of these elements would get. Nothing is written.
+    pub(crate) fn extract(&mut self, caller: &Actor, params: &DocumentExtract) -> Outcome<Value> {
+        let source = self.readable(caller, &params.document, None)?;
+        if crate::workspace::revision(&source) != params.revision {
+            return Err(Failure::new(
+                Code::RevisionConflict,
+                "Source changed. Review the latest version before editing.",
+            ));
+        }
+        let path = &self.document(&params.document)?.relative;
+        let range = (params.id.as_str(), params.to.as_deref());
+        let made = guarded(|| {
+            self.engine
+                .extract(&source, path, &params.name, range, params.scope)
+        })?;
+        let source = made.map_err(|e| {
+            Failure::new(Code::EditRejected, e.message)
+                .with(json!({ "document": params.document, "reason": e.code }))
+        })?;
+        Ok(json!({ "document": params.document, "source": source }))
     }
 
     /// The ranges of the draft that the task may replace, each with its text.

@@ -255,7 +255,10 @@ function translated(
     const target = to(command.to);
     return target === null ? null : { ...command, id, to: target };
   }
-  if (command.type === "wrap" && command.to !== undefined) {
+  if (
+    (command.type === "wrap" || command.type === "extract") &&
+    command.to !== undefined
+  ) {
     const last = to(command.to);
     return last === null ? null : { ...command, id, to: last };
   }
@@ -295,6 +298,7 @@ function applies(command: AnyCommand, at: (id: string) => Match | null) {
     case "move":
       return node.whole && !!at(command.to)?.same;
     case "wrap":
+    case "extract":
       return (
         node.whole && (command.to === undefined || !!at(command.to)?.whole)
       );

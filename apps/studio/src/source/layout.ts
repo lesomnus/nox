@@ -23,6 +23,8 @@ export type Edited = {
   written?: readonly Range[];
   /** The elements that start here are new. */
   fresh?: Range;
+  /** New elements in other places. */
+  added?: readonly number[];
 };
 
 export const unchanged = (source: string): Edited => ({

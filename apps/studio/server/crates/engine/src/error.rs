@@ -36,6 +36,11 @@ pub enum EditError {
     UnavailableComponent(Option<String>),
     NameConflict(String),
     NotSiblings,
+    /// No component can have this name, or no import can name this file.
+    InvalidName,
+    NameTaken(String),
+    /// With why a part of a component cannot become one of its own.
+    NeedsScope(String),
     UnsupportedCommand,
 }
 
@@ -65,6 +70,9 @@ impl EditError {
             Self::UnavailableComponent(_) => "unavailable_component",
             Self::NameConflict(_) => "name_conflict",
             Self::NotSiblings => "not_siblings",
+            Self::InvalidName => "invalid_name",
+            Self::NameTaken(_) => "name_taken",
+            Self::NeedsScope(_) => "needs_scope",
             Self::UnsupportedCommand => "unsupported_command",
         }
     }
@@ -110,6 +118,13 @@ impl fmt::Display for EditError {
                     "{name} already means something else in this file. Import it from Nox under an alias first."
                 );
             }
+            Self::InvalidName => {
+                "Start with a capital letter, and use only letters and digits."
+            }
+            Self::NameTaken(name) => {
+                return write!(f, "{name} already means something else in this file.");
+            }
+            Self::NeedsScope(reason) => reason,
             Self::NotSiblings => "Only direct siblings in a container can be reordered.",
             Self::UnsupportedCommand => "This command does not edit the source.",
         })

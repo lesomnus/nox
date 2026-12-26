@@ -1,8 +1,14 @@
 // What a model knows before it uses a tool: the components, and the screen it is asked about. The
 // tools can tell all of it as well, one question at a time.
 import { readFileSync } from "node:fs";
-import type { WireModel } from "../../../tooling/catalog";
+import type { Model, WireModel } from "../../../tooling/catalog";
 import type { Permissions } from "../src/client/protocol";
+import {
+  componentNamed,
+  screenOf,
+  usesIn,
+  viewOf,
+} from "../src/state/component";
 
 type Field = { name: string; options?: readonly (string | number)[] };
 type Component = { name: string; container?: boolean; fields: Field[] };
@@ -111,7 +117,11 @@ export function screenText(
   }: { path: string; revision: string; source: string; model: WireModel },
   allowed: Pick<Permissions, "operations" | "code" | "imports">,
   places: string[],
+  /** The only component that may change. */
+  component?: string,
 ) {
+  const all = model as unknown as Model;
+  const named = (name: string) => componentNamed(all, name);
   const { operations, code, imports } = allowed;
   const may = [
     ...(operations.length ? ["design commands"] : []),
@@ -125,14 +135,25 @@ export function screenText(
   ];
   if (source.length > SOURCE_LIMIT)
     return `<screen path="${path}">\n${parts.join("\n")}\nThe file is long. Read it with studio_read.\n</screen>`;
-  const layers = model.layers.map(
+  // A component of the app is one layer, unless it is what the task is about.
+  const opened = component === undefined ? undefined : named(component);
+  const isScreen = opened && screenOf(all)?.start === opened.start;
+  const shown = viewOf(all, { component: isScreen ? undefined : component });
+  const inside = (model.components ?? []).filter(
+    (c) => usesIn(all.layers, c) > 0 && c !== opened,
+  );
+  const layers = shown.layers.map(
     ({ id, name, line, depth }) =>
       `${"  ".repeat(depth)}${id} ${name} :${line}`,
   );
   return `<screen path="${path}" revision="${revision}">
 ${parts.join("\n")}
 
-This is what studio_read would return now, so you can edit with this revision and these node IDs right away.
+This is what studio_read would return now, so you can edit with this revision and these node IDs right away.${
+    inside.length
+      ? ` What is inside ${inside.map((c) => c.name).join(", ")} is not listed: open it with \`component\`.`
+      : ""
+  }
 
 <layers>
 ${layers.join("\n")}

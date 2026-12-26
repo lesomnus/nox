@@ -8,8 +8,8 @@ use oxc::parser::Parser;
 use oxc::span::SourceType;
 
 use crate::engine_api::{
-    BatchError, ChangeSummary, Diagnostic, EditCommand, EditError, Edited, Engine, Model, Outline,
-    RangeHandle, Scope,
+    BatchError, ChangeSummary, Diagnostic, EditCommand, EditError, Edited, Engine, LayerScope,
+    Model, Outline, RangeHandle, Scope,
 };
 
 pub struct TsxEngine {
@@ -61,6 +61,19 @@ impl Engine for TsxEngine {
         self.engine
             .edit_batch(source, file, scope, commands)
             .map_err(refused)
+    }
+
+    fn extract(
+        &self,
+        source: &str,
+        file: &str,
+        name: &str,
+        range: (&str, Option<&str>),
+        scope: Option<LayerScope>,
+    ) -> Result<String, EditError> {
+        self.engine
+            .extract_file(source, file, name, range, scope)
+            .map_err(|e| EditError::with_code(e.code(), e.to_string()))
     }
 
     fn outline(&self, source: &str, file: &str) -> Outline {

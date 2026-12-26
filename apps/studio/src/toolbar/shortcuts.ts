@@ -39,7 +39,8 @@ import {
   watchReload,
 } from "../state/guard";
 import { dropText, selectText, textSelected } from "../state/quotes";
-import { siblingsOf } from "../state/tree";
+import { leaveComponent } from "../state/screens";
+import { parentOf, siblingsOf } from "../state/tree";
 
 export { mod };
 /** Shown in the help dialog. Keep next to the handlers below. */
@@ -91,11 +92,11 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [["Shift", "Click"], "Add to the selection, or take out"],
       [["Drag on empty canvas"], "Select everything in an area"],
       [[mod, "A"], "Select all siblings"],
-      [["Enter"], "Select the children, or edit text"],
+      [["Enter"], "Select the children, edit text or open the component"],
       [["↑ ↓"], "Previous or next row in Layers"],
       [["← →"], "Close or open a row in Layers"],
       [["Shift", "Enter"], "Select the parent"],
-      [["Esc"], "Select the parent"],
+      [["Esc"], "Select the parent, or leave an open component"],
       [["Tab"], "Next sibling, and after the last one the next control"],
       [["Shift", "Tab"], "Previous sibling"],
       [["Alt", "Hover"], "Measure distances"],
@@ -245,6 +246,10 @@ export function handleShortcut(e: KeyboardEvent) {
       const { selection } = getState();
       if (selection.length) return removeLayers(selection);
     });
+  if (e.key === "Escape" && state.component && !e.repeat) {
+    const isTop = !layer || !parentOf(state.model.layers, layer.id);
+    if (isTop) return run(() => leaveComponent());
+  }
   if (!layer) return;
   switch (e.key) {
     case "Escape":

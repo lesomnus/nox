@@ -59,7 +59,7 @@ import {
   type SectionName,
 } from "./sections";
 import { AppliesTo } from "./responsive";
-import { SharedBadge } from "./shared";
+import { InstanceBadge, SharedBadge } from "./shared";
 import "./inspector.css";
 
 export function Inspector() {
@@ -110,13 +110,15 @@ export function Inspector() {
 
 function ScreenProperties() {
   const { file, layers } = useStudio((s) => s.model);
+  const component = useStudio((s) => s.component);
   const states = useStudio(statesOf);
   const shown = useStudio(shownPreview);
+  const what = component ? "component" : "screen";
   return (
     <>
       <header className="inspector-title">
-        <Glyph name="frame" />
-        <h2 title={file}>{nameOf(file)}</h2>
+        <Glyph name={component ? "Layer" : "frame"} />
+        <h2 title={file}>{component ?? nameOf(file)}</h2>
         <small>
           {layers.length} {layers.length === 1 ? "layer" : "layers"}
         </small>
@@ -140,8 +142,8 @@ function ScreenProperties() {
         </Button>
         <p className="inspector-hint">
           {shown
-            ? `The canvas shows “${shown.name}” and passes ${Object.keys(shown.props).join(", ") || "nothing more"} to this screen.`
-            : "What a screen gets as properties when it is empty, loads or has an error. It never gets into the file."}
+            ? `The canvas shows “${shown.name}” and passes ${Object.keys(shown.props).join(", ") || "nothing more"} to this ${what}.`
+            : `What a ${what} gets as properties when it is empty, loads or has an error. It never gets into the file.`}
         </p>
       </section>
       <section className="inspector-section" aria-label="Getting started">
@@ -320,6 +322,7 @@ function Properties({
   return (
     <>
       <Title chosen={chosen} layers={layers} locked={!!locked} />
+      {!several && <InstanceBadge layer={chosen[0]} />}
       {!several && <SharedBadge layer={chosen[0]} />}
       {locked && (
         <p

@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::engine_api::{self, Action, CodeAction, Diagnostic, EditCommand, leaves};
+use crate::engine_api::{self, Action, CodeAction, Diagnostic, EditCommand, LayerScope, leaves};
 use crate::error::Failure;
 
 #[derive(Debug, Deserialize)]
@@ -37,6 +37,8 @@ pub enum Request {
     DocumentPreview(DocumentPreview),
     #[serde(rename = "document.outline")]
     DocumentOutline(DocumentOutline),
+    #[serde(rename = "document.extract")]
+    DocumentExtract(DocumentExtract),
     #[serde(rename = "document.ranges")]
     DocumentRanges(DocumentRanges),
     #[serde(rename = "document.save")]
@@ -118,6 +120,7 @@ impl Request {
                 | Request::DocumentRead(_)
                 | Request::DocumentPreview(_)
                 | Request::DocumentOutline(_)
+                | Request::DocumentExtract(_)
                 | Request::DocumentRanges(_)
                 | Request::TaskRead(_)
                 | Request::HistoryRead(_)
@@ -189,6 +192,20 @@ pub struct DocumentOutline {
     pub document: String,
     /// Read the draft of this task, which only its actor and approver may do this way.
     pub task: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DocumentExtract {
+    pub document: String,
+    /// The version that the IDs are from.
+    pub revision: String,
+    pub id: String,
+    /// The last of several siblings.
+    pub to: Option<String>,
+    /// What the component is called.
+    pub name: String,
+    pub scope: Option<LayerScope>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -353,6 +370,7 @@ pub enum Operation {
     Paste,
     Duplicate,
     Remove,
+    Extract,
 }
 
 /// Kinds of code a task may write.
@@ -464,6 +482,7 @@ impl Operation {
             Action::Paste { .. } => Self::Paste,
             Action::Duplicate { .. } => Self::Duplicate,
             Action::Remove { .. } => Self::Remove,
+            Action::Extract { .. } => Self::Extract,
             Action::Batch { .. } | Action::Undo | Action::Redo => return None,
         })
     }

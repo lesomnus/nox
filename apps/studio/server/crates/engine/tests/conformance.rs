@@ -1,7 +1,8 @@
 //! Runs the cases recorded from the TypeScript engine.
 
 use nox_studio_engine::{
-    Catalog, Command, EditError, Engine, Model, NodeRemap, Project, apply, apply_batch, inspect,
+    Action, Catalog, Command, EditError, Engine, Model, NodeRemap, Project, apply, apply_batch,
+    inspect,
 };
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -21,6 +22,8 @@ struct Case {
     expect: Option<Json>,
     expect_model: Option<Json>,
     expect_preview: Option<String>,
+    expect_components: Option<Json>,
+    expect_file: Option<Json>,
 }
 
 /// What the engine knows about the app.
@@ -61,7 +64,7 @@ fn cases() -> Vec<Case> {
 fn error(e: EditError) -> Json {
     match &e {
         // Only the reasons of HTML are the same in both engines.
-        EditError::UnavailableComponent(Some(reason)) => {
+        EditError::UnavailableComponent(Some(reason)) | EditError::NeedsScope(reason) => {
             json!({ "error": true, "code": e.code(), "message": reason })
         }
         _ => json!({ "error": true, "code": e.code() }),
@@ -86,6 +89,27 @@ fn matches_the_typescript_engine() {
         let (actual, expected) = match case {
             Case {
                 command: Some(command),
+                expect_file: Some(expected),
+                ..
+            } => {
+                let Action::Extract {
+                    id,
+                    name,
+                    to,
+                    scope,
+                    ..
+                } = &command.action
+                else {
+                    panic!("{} is about no file", case.name);
+                };
+                let range = (id.as_str(), to.as_deref());
+                let actual = engine
+                    .extract_file(source, file, name, range, *scope)
+                    .map(|output| json!({ "output": output }));
+                (actual.unwrap_or_else(error), expected.clone())
+            }
+            Case {
+                command: Some(command),
                 expect: Some(expected),
                 ..
             } => {
@@ -108,6 +132,13 @@ fn matches_the_typescript_engine() {
                 expect_model: Some(expected),
                 ..
             } => (summary(&engine.inspect(source, file)), expected.clone()),
+            Case {
+                expect_components: Some(expected),
+                ..
+            } => {
+                let found = engine.inspect(source, file).components;
+                (json!(found), expected.clone())
+            }
             Case {
                 expect_preview: Some(expected),
                 ..
