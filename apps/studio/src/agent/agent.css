@@ -1419,3 +1419,221 @@ p.card-hint.card-hint {
   height: auto;
   border: 1px solid var(--studio-line);
 }
+
+/* A request on the canvas, and the code of one change */
+.ask,
+.change-card {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 340px;
+  max-width: calc(100% - 40px);
+  box-sizing: border-box;
+  padding: 6px;
+  border: 1px solid color-mix(in srgb, var(--studio-agent) 60%, transparent);
+  border-radius: 10px;
+  background: var(--studio-panel);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 28%);
+  font-size: 12px;
+  line-height: 18px;
+}
+.change-card {
+  z-index: 3;
+  width: max-content;
+  min-width: 280px;
+  max-width: min(520px, calc(100% - 40px));
+}
+:is(.ask, .change) > header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  padding-left: 4px;
+}
+.ask > header > .glyph {
+  flex: none;
+  color: var(--studio-agent-text);
+}
+:is(.ask, .change) > header b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+:is(.ask, .change) > header small {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--ui-muted);
+}
+.change > header .change-count {
+  flex: none;
+  margin-left: auto;
+}
+:is(.ask, .change) .card-actions {
+  align-items: center;
+  margin: 0;
+}
+:is(.ask-decide, .change) .card-actions button {
+  min-height: 26px;
+  padding: 2px 10px;
+}
+:is(.ask-decide, .change) .card-actions small {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--ui-muted);
+}
+.change {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.ask > .change {
+  padding-top: 4px;
+  border-top: 1px solid var(--studio-line-strong);
+}
+.ask:has(> .change) {
+  width: 420px;
+}
+.ask-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0 4px;
+}
+.ask-status > [role="status"] {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ask-status button {
+  flex: none;
+  min-height: 24px;
+  padding: 2px 8px;
+}
+.elapsed {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-muted);
+}
+:is(.ask-status, .change, .composer footer) button > * {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.composer-stop.composer-stop {
+  flex: none;
+  min-height: 28px;
+  padding: 2px 10px;
+}
+.ask-text {
+  max-height: 132px;
+  overflow: auto;
+  padding: 0 4px;
+  overscroll-behavior: contain;
+}
+.ask .queue {
+  margin: 0;
+}
+.ask form {
+  display: grid;
+  gap: 6px;
+}
+.ask .task-card {
+  margin: 0;
+}
+.ask-field {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--studio-line-strong);
+  border-radius: 7px;
+  background: var(--ui-form-control-background);
+}
+.ask-field:focus-within {
+  border-color: var(--studio-accent);
+}
+.ask-field textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 120px;
+  padding: 5px 6px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  field-sizing: content;
+  background: none;
+  color: var(--ui-shade-237);
+  font: 12px/18px var(--ui-font-sans);
+}
+.ask-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ask-chips button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid var(--studio-line-strong);
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: 11px/17px var(--ui-font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.ask-chips button:hover {
+  background: var(--ui-hover);
+}
+.ask-chips[data-list] {
+  display: grid;
+  gap: 1px;
+}
+.ask-chips[data-list] button {
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 5px;
+}
+.ask-chips[data-list] li:first-child button {
+  background: var(--ui-hover);
+}
+.ask-chips button > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ui-muted);
+}
+.change .diff {
+  max-height: 220px;
+}
+.card-line > .thought {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-style: italic;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.ask, .change-card) {
+    animation: holder-in 120ms backwards;
+  }
+}

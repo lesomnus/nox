@@ -47,8 +47,13 @@ export function DiffTable({
     // Colored as whole files, because a line alone does not tell what it is.
     const old = highlightLines(before);
     const now = highlightLines(after);
+    // What is new or gone as a whole has nothing on the other side, not an empty line.
+    const lines = diffLines(before, after).filter(
+      ({ kind }) =>
+        !(kind === "removed" && !before) && !(kind === "added" && !after),
+    );
     return {
-      hunks: hunksOf(diffLines(before, after), 3),
+      hunks: hunksOf(lines, 3),
       tokensOf: (line: DiffLine) =>
         line.after ? now[line.after - 1] : old[line.before! - 1],
     };

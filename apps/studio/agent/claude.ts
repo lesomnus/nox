@@ -93,6 +93,7 @@ export class Claude implements Provider {
         options: {
           model: this.model,
           systemPrompt: turn.system,
+          ...thinking(this.model),
           // No shell, no files, no web. Only the server below.
           tools: [],
           mcpServers: { [SERVER]: { type: "stdio", ...turn.mcp } },
@@ -125,10 +126,24 @@ export class Claude implements Provider {
             )
               turn.text("");
             if (
-              event.type === "content_block_delta" &&
-              event.delta.type === "text_delta"
+              event.type === "content_block_start" &&
+              event.content_block.type === "thinking"
             )
-              turn.text(event.delta.text);
+              turn.thought("\n");
+            // Writing a long edit takes a while, in which the person should not see nothing.
+            if (
+              event.type === "content_block_start" &&
+              event.content_block.type === "tool_use"
+            )
+              turn.tool(
+                event.content_block.id,
+                event.content_block.name.replace(PREFIX, ""),
+                undefined,
+              );
+            if (event.type !== "content_block_delta") break;
+            if (event.delta.type === "text_delta") turn.text(event.delta.text);
+            if (event.delta.type === "thinking_delta")
+              turn.thought(event.delta.thinking);
             break;
           }
           case "assistant":
@@ -199,6 +214,19 @@ export class Claude implements Provider {
     }
   }
 }
+
+/**
+ * What the models of the fifth generation say between two tools comes as thinking, and without a
+ * summary it is empty. Older ones keep the settings of Claude Code.
+ */
+const thinking = (model: string) =>
+  /claude-[a-z]+-5(?!\d)/.test(model)
+    ? {
+        thinking: { type: "adaptive", display: "summarized" } as const,
+        // An edit of one screen. The person waits next to it.
+        effort: "medium" as const,
+      }
+    : {};
 
 /** The request as one message with pictures in front of the text. */
 async function* withImages({ images, prompt }: Turn) {

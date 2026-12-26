@@ -12,13 +12,52 @@ import { PIXEL, pretendCanvas, PROFILE, Workspace } from "./testing";
 
 type Body = {
   model: string;
-  tools?: { name: string }[];
+  tools?: { name: string; description?: string }[];
+  system?: string | { text: string }[];
+  thinking?: unknown;
+  output_config?: unknown;
   stream?: boolean;
   messages: { role: string; content: unknown }[];
 };
 type Block =
   | { type: "text"; text: string }
   | { type: "tool_use"; id: string; name: string; input: unknown };
+
+type Part = { type: string; text?: string };
+
+/** The first request as a text that is the same on every machine and with every version. */
+function readable(body: Body) {
+  const { model, thinking, output_config, system = [], messages, tools } = body;
+  const text = (content: unknown) =>
+    typeof content === "string"
+      ? content
+      : (content as Part[])
+          .map((p) => (p.type === "text" ? p.text : `[${p.type}]`))
+          .join("\n---\n");
+  return [
+    "# Settings",
+    JSON.stringify({ model, thinking, output_config }, null, 2),
+    "# System",
+    text(system)
+      // This has a hash of the installation in it.
+      .replace(/^x-anthropic-billing-header.*$/m, "[billing header]")
+      // The components come and go. How they are written is enough.
+      .replace(
+        /(\n- Layer .*\n(?:- .*\n){2})(?:- .*\n)+/,
+        "$1[and the other components]\n",
+      ),
+    "# Tools",
+    ...tools!.map((t) => `${t.name}: ${t.description?.split("\n")[0]}`),
+    ...messages.flatMap(({ role, content }) => [
+      `# ${role}`,
+      // What Claude Code tells about the machine and the day.
+      role === "system" ? "[environment]" : text(content),
+    ]),
+  ]
+    .join("\n\n")
+    .replace(/\b(rev_)?[0-9a-f]{16,64}\b/g, "[revision]")
+    .concat("\n");
+}
 
 const options = { skip: !!process.env.NOX_SKIP_STUDIO_SERVER, timeout: 60_000 };
 
@@ -179,6 +218,8 @@ describe("Claude provider", options, () => {
       expect(own).toHaveLength(12);
       expect(own.every((n) => n.startsWith("mcp__nox-studio__"))).toBe(true);
     }
+    // What the model gets to know before it does anything. Read a change of it like a change of code.
+    await expect(readable(turns[0])).toMatchFileSnapshot("request.txt");
     // The attached picture is in the first message, and the screenshot in the last.
     const pictures = turns.map(
       (b) => JSON.stringify(b).split(PIXEL).length - 1,
