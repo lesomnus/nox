@@ -33933,5 +33933,32 @@
     "expect": {
       "output": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text variant=\"muted\">\n      {name}\n      <b title=\"One and two\">\n        that some words of a text and a few more at it\n      </b>{\" \"}\n    </Text>\n  </Stack>\n);\n"
     }
+  },
+  {
+    "name": "joined: a parameter of an argument goes below as well",
+    "source": "import {\n  Box,\n  Grid,\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <Box\n      onFocus={() =>\n        setTheNameOfAState(\n          (itIsOnNowAsFar) =>\n            !itIsOnNowAsFar,\n        )\n      }\n      padding={4}\n    />\n  </Stack>\n);\n",
+    "options": { "format": { "printWidth": 29 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Grid" },
+    "expect": {
+      "output": "import {\n  Box,\n  Grid,\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <Grid\n      columns={2}\n      gap=\"sm\"\n    >\n      <Box\n        onFocus={() =>\n          setTheNameOfAState(\n            (\n              itIsOnNowAsFar,\n            ) =>\n              !itIsOnNowAsFar,\n          )\n        }\n        padding={4}\n      />\n    </Grid>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "joined: a short value stays next to the parameter of an argument",
+    "source": "import {\n  Box,\n  Grid,\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <Box\n      onFocus={() =>\n        setTheNameOfAState(\n          (itIsOnNowAsFar) =>\n            !a,\n        )\n      }\n      padding={4}\n    />\n  </Stack>\n);\n",
+    "options": { "format": { "printWidth": 29 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Grid" },
+    "expect": {
+      "output": "import {\n  Box,\n  Grid,\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <Grid\n      columns={2}\n      gap=\"sm\"\n    >\n      <Box\n        onFocus={() =>\n          setTheNameOfAState(\n            (\n              itIsOnNowAsFar,\n            ) => !a,\n          )\n        }\n        padding={4}\n      />\n    </Grid>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "joined: parameters come back next to each other",
+    "source": "import {\n  Box,\n  Grid,\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <Grid gap={2}>\n      <Box\n        onClick={(\n          theItemWithALongName,\n        ) =>\n          theItemWithALongName.id\n        }\n        onFocus={() =>\n          setTheNameOfAState(\n            (itIsOnNowAsFar) =>\n              !a,\n          )\n        }\n      />\n    </Grid>\n  </Stack>\n);\n",
+    "options": { "format": { "printWidth": 33 } },
+    "command": { "type": "unwrap", "id": "n1" },
+    "expect": {
+      "output": "import {\n  Box,\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default () => (\n  <Stack gap={8} padding={8}>\n    <Box\n      onClick={(\n        theItemWithALongName,\n      ) =>\n        theItemWithALongName.id\n      }\n      onFocus={() =>\n        setTheNameOfAState(\n          (itIsOnNowAsFar) => !a,\n        )\n      }\n    />\n  </Stack>\n);\n"
+    }
   }
 ]

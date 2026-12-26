@@ -330,13 +330,28 @@ export function tidier(
     if (!all.length) return;
     const names = all.map((p) => p.getText(ast));
     const start = source.lastIndexOf("(", all[0].getStart(ast));
-    const text = source.slice(start, arrow.end);
-    return text === `(${names.join(", ")}) =>` &&
+    // They can be on one line or on their own.
+    const text = source.slice(start, arrow.end).replace(/[ \t\r\n]+/g, "");
+    return text.replace(/,(?=\)=>$)/, "") === `(${names.join(",")})=>` &&
       all.every(
         (p) => ts.isIdentifier(p.name) && p.getText(ast) === p.name.text,
       )
-      ? { start, names }
+      ? { start, names, flat: `(${names.join(", ")}) =>` }
       : undefined;
+  }
+  /** An argument on one line, with its parts if it is a function. */
+  function argumentOf(arg: ts.Expression) {
+    const text = arg.getText(ast);
+    if (!ts.isArrowFunction(arg)) return { text };
+    const start = arg.getStart(ast);
+    const raw = source.slice(start, arg.body.getStart(ast)).trimEnd();
+    if (/\/[/*]/.test(raw)) return { text };
+    const parameters = parametersOf(arg);
+    const sign = parameters
+      ? source.slice(start, parameters.start) + parameters.flat
+      : raw;
+    const body = arg.body.getText(ast);
+    return { text: `${sign} ${body}`, sign, body, parameters };
   }
   /** A handler that is one call, which can go below its parameters and have its arguments below. */
   function handler(attr: ts.JsxAttributeLike): Printed | undefined {
@@ -345,8 +360,10 @@ export function tidier(
     if (!expr || !ts.isArrowFunction(expr)) return;
     const { body, equalsGreaterThanToken: arrow } = expr;
     const start = attr.getStart(ast);
-    const head = source.slice(start, arrow.end);
     const parameters = parametersOf(expr);
+    const head = parameters
+      ? source.slice(start, parameters.start) + parameters.flat
+      : source.slice(start, arrow.end);
     /** The start with the parameters below it, if they have no room next to it. */
     const headAt = (indent: string) => {
       if (!parameters || columns(indent + head) <= width) return head;
@@ -381,7 +398,8 @@ export function tidier(
     if (!ts.isCallExpression(body) || body.questionDotToken) return;
     const { expression: callee, arguments: args } = body;
     const called = source.slice(callee.getStart(ast), callee.end);
-    const parts = args.map((arg) => arg.getText(ast));
+    const given = args.map(argumentOf);
+    const parts = given.map((arg) => arg.text);
     const between = [
       source.slice(arrow.end, body.getStart(ast)),
       source.slice(body.end, init!.end - 1),
@@ -415,15 +433,20 @@ export function tidier(
             ? call
             : [
                 `${called}(`,
-                ...args.map((arg, i) => {
+                ...given.map(({ text, sign, body, parameters }, i) => {
                   const end = i < parts.length - 1 ? "," : style.last;
-                  const line = deeper + parts[i] + end;
-                  if (!ts.isArrowFunction(arg) || columns(line) <= width)
-                    return line;
-                  const start = arg.body.getStart(ast);
-                  const sign = source.slice(arg.getStart(ast), start).trimEnd();
+                  const line = deeper + text + end;
+                  if (!sign || columns(line) <= width) return line;
                   const below = newline + deeper + style.step(deeper);
-                  return deeper + sign + below + arg.body.getText(ast) + end;
+                  if (!parameters || columns(deeper + sign) <= width)
+                    return deeper + sign + below + body + end;
+                  // They have no room next to each other either.
+                  const before =
+                    deeper + sign.slice(0, -parameters.flat.length);
+                  const names = parameters.names.join("," + below);
+                  const close = `${deeper}) =>`;
+                  const isBeside = columns(`${close} ${body}${end}`) <= width;
+                  return `${before}(${below}${names}${style.last}${newline}${close}${isBeside ? " " : below}${body}${end}`;
                 }),
                 `${inner})`,
               ].join(newline);

@@ -75,6 +75,44 @@ fn is_meant(text: &str) -> bool {
     !(is_blank(text) && has_break(text))
 }
 
+/// What is in front of an arrow, with the parameters if they are nothing but names in parentheses.
+struct Sign<'s> {
+    before: &'s str,
+    names: Vec<&'s str>,
+    /// On one line, unless something else than the names is not.
+    flat: String,
+}
+
+impl<'s> Sign<'s> {
+    /// `text` ends with the arrow. The names can be on one line or on their own.
+    fn new(text: &'s str) -> Self {
+        let named = || {
+            let (before, list) = text.rsplit_once('(')?;
+            let list = list.strip_suffix("=>")?.trim_end_matches(SPACES);
+            let list = list.strip_suffix(')')?.trim_matches(SPACES);
+            let list = list.strip_suffix(',').unwrap_or(list);
+            let names: Vec<&str> = list.split(',').map(|n| n.trim_matches(SPACES)).collect();
+            let is_name = |name: &&str| {
+                let mut letters = name.chars();
+                !name.is_empty() && letters.all(|c| c.is_alphanumeric() || matches!(c, '_' | '$'))
+            };
+            (names.iter().all(is_name)).then_some((before, names))
+        };
+        match named() {
+            Some((before, names)) => Self {
+                before,
+                flat: format!("{before}({}) =>", names.join(", ")),
+                names,
+            },
+            None => Self {
+                before: "",
+                names: Vec::new(),
+                flat: text.into(),
+            },
+        }
+    }
+}
+
 /// Whether there are several spaces between two words of a line.
 fn has_wide_space(text: &str) -> bool {
     let mut lines = text.split('\n').map(|line| line.trim_matches(SPACES));
@@ -338,22 +376,23 @@ impl<'t> Tidy<'t> {
         let source = self.source;
         let text = |start, end| Range { start, end }.of(source);
         let head = text(attribute.start, it.body.start).trim_end_matches(is_space);
-        if !head.ends_with("=>") || has_break(head) {
+        let sign = Sign::new(head);
+        if !head.ends_with("=>") || has_break(&sign.flat) {
             return None;
         }
+        let head = sign.flat.clone();
         let newline = newline(source);
         let style = &self.style;
-        let names: Vec<&str> = it.parameters.iter().map(|name| name.of(source)).collect();
-        let list = format!("({}) =>", names.join(", "));
-        let named = head.strip_suffix(&list).filter(|_| !names.is_empty());
         // The start with the parameters below it, if they have no room next to it.
-        let head_at = move |indent: &str| match named {
-            Some(before) if style.columns(indent) + style.columns(head) > style.width => {
-                let inner = format!("{newline}{indent}{}", style.step(indent));
-                let names = names.join(&format!(",{inner}"));
-                format!("{before}({inner}{names}{}{newline}{indent}) =>", style.last)
+        let head_at = move |indent: &str| {
+            let is_wide = style.columns(indent) + style.columns(&sign.flat) > style.width;
+            if sign.names.is_empty() || !is_wide {
+                return sign.flat.clone();
             }
-            _ => head.into(),
+            let inner = format!("{newline}{indent}{}", style.step(indent));
+            let names = sign.names.join(&format!(",{inner}"));
+            let before = sign.before;
+            format!("{before}({inner}{names}{}{newline}{indent}) =>", style.last)
         };
         // The body next to the parameters, if those are below their start and leave room.
         let beside = move |head: &str, indent: &str, body: &str| {
@@ -377,7 +416,19 @@ impl<'t> Tidy<'t> {
             });
         };
         let called = call.callee.of(source);
-        let parts: Vec<&str> = (call.args.iter()).map(|(arg, _)| arg.of(source)).collect();
+        // The arguments on one line, those that are functions with their parts.
+        let parts: Vec<(String, Option<(Sign, &str)>)> = (call.args.iter())
+            .map(|(arg, body)| {
+                let whole = || (arg.of(source).to_string(), None);
+                let Some(body) = body else { return whole() };
+                let sign = text(arg.start, *body).trim_end_matches(is_space);
+                if sign.contains("//") || sign.contains("/*") {
+                    return whole();
+                }
+                let (sign, body) = (Sign::new(sign), text(*body, arg.end));
+                (format!("{} {body}", sign.flat), Some((sign, body)))
+            })
+            .collect();
         let is_gap = |text: &str| text.chars().all(|c| c == ',' || is_space(c));
         // Comments keep their place.
         let mut end = call.callee.end;
@@ -405,12 +456,13 @@ impl<'t> Tidy<'t> {
         });
         if !is_plain
             || !is_gap(text(it.body.end, outer.end - 1))
-            || [called].iter().chain(&parts).any(|part| has_break(part))
+            || has_break(called)
+            || parts.iter().any(|(part, _)| has_break(part))
         {
             return None;
         }
-        let args = &call.args;
-        let call = format!("{called}({})", parts.join(", "));
+        let flats: Vec<&str> = parts.iter().map(|(part, _)| part.as_str()).collect();
+        let call = format!("{called}({})", flats.join(", "));
         let flat = Some(format!("{head} {call}}}"));
         let broken = move |indent: &str| {
             let head = head_at(indent);
@@ -422,19 +474,28 @@ impl<'t> Tidy<'t> {
                 return format!("{head}{newline}{inner}{call}{newline}{indent}}}");
             }
             let deeper = format!("{inner}{}", style.step(&inner));
-            let lines = args.iter().enumerate().map(|(index, (range, body))| {
-                let is_last = index + 1 == args.len();
+            let below = format!("{newline}{deeper}{}", style.step(&deeper));
+            let lines = parts.iter().enumerate().map(|(index, (part, function))| {
+                let is_last = index + 1 == parts.len();
                 let end = if is_last { style.last } else { "," };
-                let line = format!("{deeper}{}{end}", range.of(source));
-                match body {
-                    Some(body) if style.columns(&line) > style.width => {
-                        let sign = text(range.start, *body).trim_end_matches(is_space);
-                        let step = style.step(&deeper);
-                        let body = text(*body, range.end);
-                        format!("{deeper}{sign}{newline}{deeper}{step}{body}{end}")
-                    }
-                    _ => line,
+                let line = format!("{deeper}{part}{end}");
+                let Some((sign, body)) = function else {
+                    return line;
+                };
+                if style.columns(&line) <= style.width {
+                    return line;
                 }
+                let flat = format!("{deeper}{}", sign.flat);
+                if sign.names.is_empty() || style.columns(&flat) <= style.width {
+                    return format!("{flat}{below}{body}{end}");
+                }
+                // They have no room next to each other either.
+                let names = sign.names.join(&format!(",{below}"));
+                let close = format!("{deeper}) =>");
+                let is_beside = style.columns(&format!("{close} {body}{end}")) <= style.width;
+                let gap = if is_beside { " " } else { &below };
+                let (before, last) = (sign.before, style.last);
+                format!("{deeper}{before}({below}{names}{last}{newline}{close}{gap}{body}{end}")
             });
             let lines = lines.collect::<Vec<_>>().join(newline);
             format!(

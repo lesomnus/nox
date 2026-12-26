@@ -350,8 +350,6 @@ pub enum Literal {
 pub struct Handler {
     pub body: Range,
     pub call: Option<Call>,
-    /// The parameters, if they are nothing but names.
-    pub parameters: Vec<Range>,
 }
 
 #[derive(Debug)]
@@ -984,26 +982,12 @@ fn literal(expression: &Expression) -> Literal {
 }
 
 fn handler(function: &ArrowFunctionExpression) -> Option<Handler> {
-    let is_name = |it: &FormalParameter| {
-        matches!(it.pattern, BindingPattern::BindingIdentifier(_))
-            && it.type_annotation.is_none()
-            && it.initializer.is_none()
-            && !it.optional
-    };
-    let params = &function.params;
-    let all = params.items.iter();
-    let parameters = if params.rest.is_none() && params.items.iter().all(is_name) {
-        all.map(|it| it.span.into()).collect()
-    } else {
-        Vec::new()
-    };
     let body = function.body.as_expression()?;
     let Expression::CallExpression(call) = body else {
         let is_kept = is_short(body) && !matches!(body, Expression::ArrowFunctionExpression(_));
         return is_kept.then(|| Handler {
             body: body.span().into(),
             call: None,
-            parameters,
         });
     };
     let is_plain = !call.optional && call.type_arguments.is_none() && is_path(&call.callee);
@@ -1023,7 +1007,6 @@ fn handler(function: &ArrowFunctionExpression) -> Option<Handler> {
             callee: call.callee.span().into(),
             args: args.filter(|_| is_plain)?,
         }),
-        parameters,
     })
 }
 
