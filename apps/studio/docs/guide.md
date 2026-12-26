@@ -48,7 +48,7 @@ For your own app, a developer [sets Studio up once](../package/README.md). After
 
 ![The dialog that finds a file by parts of its name](images/open-file.png)
 
-If a screen needs data that the app normally gives it, use **Preview props…**, or ask a developer to add an example to the [setup of Studio](../package/README.md#screens-that-need-something).
+If a screen needs data that the app normally gives it, use **Preview states…**, or ask a developer to add an example to the [setup of Studio](../package/README.md#screens-that-need-something).
 
 ## Make a new screen
 
@@ -216,7 +216,7 @@ Preview runs the code of the app. If the screen is connected to a real account, 
 
 You can type `@` to mention a layer or a file, and paste a picture.
 
-To ask without leaving the canvas, select something and press `Ctrl+K`. A box opens next to it. Write what should change, or click an idea. When the draft is ready, **Accept** saves it, **Discard** takes it back, and another request in the box refines it. `Esc` puts the box away.
+To ask without leaving the canvas, select something and press `Ctrl+K`. A box opens next to it. Write what should change, or click an idea. When the draft is ready, **Save** keeps it, **Discard** takes it back, and another request in the box refines it. `Esc` puts the box away.
 
 Each changed layer has a small mark above its corner. Click it to see the code before and after. **Take back** undoes only that change and leaves the rest of the draft.
 

@@ -343,7 +343,7 @@ function Review({
                   leave();
                 })}
               >
-                Accept
+                Save
               </Button>
               <Button
                 type="button"

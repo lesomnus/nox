@@ -31,7 +31,7 @@ const parts = (page: Page) => ({
   field: page.getByRole("textbox", { name: "Ask about the selection" }),
   accept: page
     .getByRole("region", { name: "Ask the assistant" })
-    .getByRole("button", { name: "Accept" }),
+    .getByRole("button", { name: "Save" }),
   banner: page.locator(".holder-banner"),
   lost: page.getByRole("region", { name: "Lost draft" }),
   notice: page.locator(".status-bar"),
