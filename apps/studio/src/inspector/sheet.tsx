@@ -321,9 +321,11 @@ function Declaration({
   const save = async (next: Value | undefined) => {
     const mark = String(next);
     if (saving.current === mark) return;
+    // What it replaces then is a value of this field that the page may not show yet.
+    const goesOn = saving.current !== undefined;
     saving.current = mark;
     setDraft(next === undefined ? undefined : mark);
-    const was = draft === undefined ? undefined : base.current;
+    const was = draft === undefined || goesOn ? undefined : base.current;
     if (
       await setDeclarations(
         document,

@@ -388,12 +388,22 @@ async function whenSheetFree(document: string) {
 /** How long the screen takes to load the style sheet that was saved. */
 export const RELOAD_MS = 400;
 
+/** Ends when the page knows of the edits so far. */
+let edited: Promise<unknown> = Promise.resolve();
 /**
  * Sets declarations of a class, or removes those without a value. `was` is what they said when
  * somebody began to change them. If another window changed one since, nothing is saved, as with a
  * property.
  */
-export async function setDeclarations(
+export function setDeclarations(
+  ...change: Parameters<typeof changeRule>
+): Promise<boolean> {
+  // The next edit needs the revision that the one before made.
+  const done = edited.then(() => changeRule(...change));
+  edited = done.catch(() => {});
+  return done;
+}
+async function changeRule(
   document: string,
   className: string,
   values: Readonly<Record<string, Value | undefined>>,

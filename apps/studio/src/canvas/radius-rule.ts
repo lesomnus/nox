@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import type { Layer } from "../../../../tooling/catalog";
 import {
   corners,
@@ -65,6 +66,17 @@ function matches(said: Radius, shown: string) {
 let handled: RadiusRule | undefined;
 /** Call it when a handle is taken, so that it stays with its rule. */
 export const holdRule = (rule: RadiusRule | undefined) => void (handled = rule);
+/** Whether a change is on its way. Until it is saved, nobody can tell what the next one starts from. */
+let saving = false;
+const watchers = new Set<() => void>();
+const watch = (notify: () => void) => {
+  watchers.add(notify);
+  return () => void watchers.delete(notify);
+};
+function setSaving(next: boolean) {
+  saving = next;
+  for (const notify of watchers) notify();
+}
 /** The screen has the new style sheet by then. */
 const SETTLED_MS = 5000;
 
@@ -81,7 +93,8 @@ export function useRadiusRule(
   const files = useSheetFiles(
     (classes ?? []).map((c) => opened[c.path]?.document ?? ""),
   );
-  if (!classes) return "unknown";
+  const waits = useSyncExternalStore(watch, () => saving);
+  if (!classes || waits) return "unknown";
   if (classes.some((c, i) => !files[i] && !opened[c.path]?.reason))
     return "unknown";
   if (!shown) return;
@@ -175,9 +188,10 @@ export async function saveRadius(
 ) {
   const { document, className, declared } = rule;
   const was = Object.fromEntries(declared.map((d) => [d.name, d.value]));
-  const saved =
-    (await agreeTo(document, className)) &&
-    (await setDeclarations(document, className, values, was));
+  setSaving(true);
+  const saved = await agreeTo(document, className)
+    .then((yes) => yes && setDeclarations(document, className, values, was))
+    .finally(() => setSaving(false));
   if (saved) setTimeout(clearPreview, RELOAD_MS);
   else clearPreview();
   setTimeout(() => handled === rule && holdRule(undefined), SETTLED_MS);
