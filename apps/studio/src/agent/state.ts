@@ -169,8 +169,11 @@ export function openAsk() {
   if (!state.status?.available || state.external) return showAssistant();
   if (getState().mode !== "design") return;
   set({ ask: state.ask ?? { text: "" }, inspected: undefined });
+  const focus = () => document.getElementById(askId)?.focus();
+  // The next key belongs to the box, also if the page is slow. React has drawn it by then.
+  queueMicrotask(focus);
   // A menu that led here gives the focus back first.
-  setTimeout(() => document.getElementById(askId)?.focus());
+  setTimeout(focus);
 }
 /** Sends what the box has. While the agent works it waits, like a message from the panel. */
 export async function sendAsk(text: string) {

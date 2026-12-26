@@ -30,6 +30,8 @@ export type Problem = {
   message: string;
   /** Somebody else changed the same nodes since. `undo(entry)` or `redo(entry)` does it anyway. */
   anyway?: { op: "undo" | "redo"; entry: string };
+  /** The edit had waited for the server, so whoever made it may do something else by now. */
+  late?: boolean;
 };
 export type EditResult = {
   /** The revision on disk after the edit. */
@@ -527,6 +529,14 @@ export class EditSession {
     if (late) this.notify();
     try {
       return await work;
+    } catch (e) {
+      if (this.confirmed.get(pending)?.late) {
+        const late = (problem: Problem | null) =>
+          problem && { ...problem, late: true };
+        this.error = late(this.error);
+        this.conflict = late(this.conflict);
+      }
+      throw e;
     } finally {
       this.confirmed.delete(pending);
       this.notify();
@@ -1390,6 +1400,13 @@ export class EditSession {
   refuse() {
     this.conflict = { code: "revision_conflict", message: conflict().message };
     this.error = null;
+    this.notify();
+  }
+
+  /** Says what became of edits that waited for the server in an earlier page. */
+  explain(message: string) {
+    this.error = { code: "unsent", message, late: true };
+    this.conflict = null;
     this.notify();
   }
 

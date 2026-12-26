@@ -4,7 +4,12 @@ import type { UnsentEdit } from "../client/session";
 import { getSession, getState, nameOf, notify } from "./store";
 
 const KEY = "nox-studio-unsent";
-type Unsent = { file: string; edits: UnsentEdit[] };
+type Unsent = {
+  file: string;
+  edits: UnsentEdit[];
+  /** Why earlier ones were not saved, as long as nobody has read it. */
+  problem?: string;
+};
 /** What the page before left, without what is saved again by now. */
 let kept: Unsent | undefined;
 
@@ -19,8 +24,12 @@ export function watchUnsent() {
       .filter((e) => JSON.stringify(e.commands) !== same);
     const edits = [...(saving ? [saving] : []), ...rest, ...own];
     const file = kept?.file ?? getState().model.file;
-    if (edits.length)
-      sessionStorage.setItem(KEY, JSON.stringify({ file, edits }));
+    // The dev server can load the page again right after an edit was refused.
+    const { conflict, error } = getSession().getState();
+    const refused = [conflict, error].find((p) => p?.late)?.message;
+    const problem = refused ?? kept?.problem;
+    if (edits.length || problem)
+      sessionStorage.setItem(KEY, JSON.stringify({ file, edits, problem }));
   });
 }
 
@@ -46,24 +55,25 @@ async function stillFit(edits: readonly UnsentEdit[]) {
 export async function sendUnsent() {
   const found = sessionStorage.getItem(KEY);
   if (!found) return;
-  const { file, edits }: Unsent = JSON.parse(found);
-  kept = { file, edits: [...edits] };
+  const { file, edits, problem }: Unsent = JSON.parse(found);
+  kept = { file, edits: [...edits], problem };
   const session = getSession();
   const name = nameOf(file);
-  const done = () => {
+  const done = (refused?: string) => {
     kept = undefined;
     sessionStorage.removeItem(KEY);
+    const text = [problem, refused].filter(Boolean).join(" ");
+    // A notice would give way to the next one.
+    if (text) session.explain(text);
   };
+  if (!edits.length) return done();
   const { model, savedRevision } = session.getState();
   const fits =
     model.file === file && (await stillFit(edits).catch(() => false));
-  if (!fits) {
-    done();
-    return notify(
+  if (!fits)
+    return done(
       `Studio was disconnected before your last change of ${name} was confirmed, and could not repeat it. Check whether the change is there.`,
-      "error",
     );
-  }
   let saved = 0;
   let reason = "";
   for (const { commands, summary } of edits) {
@@ -75,14 +85,10 @@ export async function sendUnsent() {
     }
     kept.edits.shift();
   }
-  done();
-  if (saved === edits.length)
-    return notify(
-      `Saved what you changed in ${name} while Studio was disconnected.`,
+  if (saved < edits.length)
+    return done(
+      `Studio was disconnected, and saved only ${saved} of your ${edits.length} changes in ${name}. ${reason}`,
     );
-  session.dismiss();
-  notify(
-    `Studio was disconnected, and saved only ${saved} of your ${edits.length} changes in ${name}. ${reason}`,
-    "error",
-  );
+  done();
+  notify(`Saved what you changed in ${name} while Studio was disconnected.`);
 }

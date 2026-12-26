@@ -71,10 +71,8 @@ test("a value for a file that changed meanwhile is not lost without a word", asy
   }
 });
 
-test("a value that was typed while the edit server was away is saved later", async ({
-  studio,
-  page,
-}) => {
+/** The process of the edit server, and a way to end it. */
+async function editServer() {
   type Running = Map<
     string,
     { server: Promise<{ pid: number; status: string }> }
@@ -83,7 +81,6 @@ test("a value that was typed while the edit server was away is saved later", asy
     Symbol.for("nox-studio-edit-servers")
   ] as Running;
   const server = await [...servers.values()].at(-1)!.server;
-  await studio.selectLayer(1);
   const end = async () => {
     const { pid } = server;
     process.kill(pid, "SIGKILL");
@@ -91,6 +88,15 @@ test("a value that was typed while the edit server was away is saved later", asy
       .poll(() => server.pid !== pid || server.status !== "running")
       .toBe(true);
   };
+  return { server, end };
+}
+
+test("a value that was typed while the edit server was away is saved later", async ({
+  studio,
+  page,
+}) => {
+  const { server, end } = await editServer();
+  await studio.selectLayer(1);
   await end();
   await type(studio, "27");
   await expect
@@ -199,4 +205,37 @@ test("the keys work again once Studio is connected", async ({
     await page.goto("about:blank");
     await again.close();
   }
+});
+
+test("a refusal after a disconnection is there until somebody has read it", async ({
+  studio,
+  page,
+}) => {
+  const { server, end } = await editServer();
+  await studio.selectLayer(1);
+  await end();
+  await expect.poll(() => server.status).toBe("running");
+  await end();
+  const start = page.getByRole("button", { name: "Start it again" });
+  await expect(start).toBeVisible({ timeout: 20_000 });
+  await type(studio, "27");
+  const other = board().replace("Alpha", "Omega");
+  studio.write(other);
+  await start.click();
+  const alert = page.getByRole("alert");
+  const told = "Check whether the change is there";
+  await expect(alert).toContainText(told, { timeout: 40_000 });
+  // The dev server does this on its own when it was away as well.
+  for (let i = 0; i < 2; i++) {
+    await page.reload();
+    await studio.loaded();
+    await expect(alert).toContainText(told);
+  }
+  expect(studio.read()).toBe(other);
+  await alert.getByRole("button", { name: "Dismiss" }).click();
+  await expect(alert).toHaveCount(0);
+  await page.reload();
+  await studio.loaded();
+  await expect(page.locator(".save-state")).toContainText("Saved to");
+  await expect(alert).toHaveCount(0);
 });

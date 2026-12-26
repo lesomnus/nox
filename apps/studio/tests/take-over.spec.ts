@@ -94,6 +94,9 @@ test("a new tab offers the draft of the tab that was closed", async ({
   // The box offers the same, and nothing that would be refused.
   await tab.selectLayer(0);
   await next.keyboard.press("Control+k");
+  await expect(
+    box.getByRole("button", { name: "Take over this draft" }),
+  ).toBeVisible();
   await expect(box.getByRole("button", { name: "Save" })).toHaveCount(0);
   await next.keyboard.press("Escape");
   await expect(banner).toBeVisible();
