@@ -35,10 +35,12 @@ function depthOf(fiber: Fiber) {
 }
 
 const nameOf = (type: unknown): string => {
-  const { displayName, name, render, type: inner } = (type ?? {}) as Record<
-    string,
-    unknown
-  >;
+  const {
+    displayName,
+    name,
+    render,
+    type: inner,
+  } = (type ?? {}) as Record<string, unknown>;
   if (typeof (displayName ?? name) === "string" && (displayName || name))
     return String(displayName || name);
   return render || inner ? nameOf(render ?? inner) : "A component";
