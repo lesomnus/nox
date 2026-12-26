@@ -17,6 +17,25 @@ export default function Page() {
 `;
 test.use({ source });
 
+/** The app has Tailwind with these classes. */
+const withTailwind = async (studio: Studio) => {
+  const theme: TailwindTheme = {
+    ...{ step: 4, spacing: {}, sizes: {}, text: { sm: 14 }, weights: {} },
+    colors: { "red-500": "#ef4444", white: "#ffffff" },
+    radius: { DEFAULT: 4, md: 6 },
+    shadows: { md: "0 4px 6px rgb(0 0 0 / 0.1)" },
+  };
+  await studio.page.route("**/__nox/app", (route) =>
+    route.fulfill({
+      json: {
+        project: { components: [], aliases: [] },
+        ...{ tailwind: true, utilities: theme, notices: [] },
+      },
+    }),
+  );
+  await studio.page.reload();
+  await studio.loaded();
+};
 const shot = async (page: Page, name: string) => {
   if (process.env.SHOTS)
     await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
@@ -114,24 +133,8 @@ test("an element shows what it has from elsewhere, and says the rest in its styl
 
 test("a class is the place for it if the app has Tailwind", async ({
   studio,
-  page,
 }) => {
-  const theme: TailwindTheme = {
-    ...{ step: 4, spacing: {}, sizes: {}, text: { sm: 14 }, weights: {} },
-    colors: { "red-500": "#ef4444", white: "#ffffff" },
-    radius: { DEFAULT: 4, md: 6 },
-    shadows: { md: "0 4px 6px rgb(0 0 0 / 0.1)" },
-  };
-  await page.route("**/__nox/app", (route) =>
-    route.fulfill({
-      json: {
-        project: { components: [], aliases: [] },
-        ...{ tailwind: true, utilities: theme, notices: [] },
-      },
-    }),
-  );
-  await page.reload();
-  await studio.loaded();
+  await withTailwind(studio);
   await select(studio, "Box");
   await studio.choose("style boxShadow", "md");
   // The property stays the first choice, and the class is for what has none.
@@ -150,8 +153,11 @@ test("a handle in a corner rounds it on the canvas", async ({
 }) => {
   const big = source.replace("padding={16}", "padding={16} height={120}");
   studio.write(big);
-  await studio.saved(big);
   await select(studio, "Box");
+  // A drag ends when the edit server tells about a file that somebody else wrote, so both the
+  // canvas and the server have to be there.
+  await expect(studio.field("height")).toHaveValue("120");
+  await studio.saved(big);
   const box = studio.screen().getByText("Card").locator("..");
   const handle = studio.button("Radius top left");
   const drag = async (by: number) => {
@@ -196,8 +202,9 @@ test("a handle in a corner rounds it on the canvas", async ({
     '{{ height: 80, border: "1px solid" }}',
   );
   studio.write(edged);
-  await studio.saved(edged);
   await select(studio, "Plain");
+  await expect(studio.field("height")).toHaveValue("80");
+  await studio.saved(edged);
   await drag(10);
   await page.mouse.up();
   await studio.saved(edged.replace('solid" }}', 'solid", borderRadius: 10 }}'));
@@ -222,6 +229,22 @@ test("a part that is typed while the rest is being saved keeps the rest", async 
     .toContain('border="2px solid var(--ui-shade-48)"');
 });
 
+test("a class that is typed while another one is being saved keeps that one", async ({
+  studio,
+  page,
+}) => {
+  await withTailwind(studio);
+  await select(studio, "Box");
+  const opacity = studio.field("style opacity");
+  await studio.choose("style boxShadow", "md");
+  await opacity.fill("50");
+  await expect.poll(studio.read).toContain('className="shadow-md"');
+  // The file is newer now than when somebody began to type.
+  await page.waitForTimeout(500);
+  await opacity.press("Enter");
+  await expect.poll(studio.read).toContain('className="shadow-md opacity-50"');
+});
+
 test.describe("with an assistant", () => {
   test.use({ agent: "scripted" });
   test("the handles for the corners are clear of the button that asks", async ({
@@ -233,8 +256,9 @@ test.describe("with an assistant", () => {
       "padding={16} width={140} height={60}",
     );
     studio.write(small);
-    await studio.saved(small);
     await select(studio, "Box");
+    await expect(studio.field("height")).toHaveValue("60");
+    await studio.saved(small);
     const ask = studio.button("Ask the assistant about this");
     const box = (await ask.boundingBox())!;
     for (const corner of ["top left", "top right", "bottom left"]) {

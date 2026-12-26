@@ -195,7 +195,7 @@ const interrupted = () =>
 const unanswered = () =>
   new StudioError(
     "interrupted",
-    "The connection was lost during this edit, and the file has changed since. Check whether the edit is there.",
+    "The connection was lost during this edit, and the file has changed since. Check whether the change is there.",
   );
 const changedOutside = new Set(["external_change", "deleted"]);
 const conflict = () =>
@@ -358,6 +358,8 @@ export class EditSession {
   private grants: LeaseGrant[] = [];
   private renewal: ReturnType<typeof setInterval> | undefined;
   private locked = false;
+  /** Ends when a server that restarted has the document again. */
+  private opening: Promise<void> | undefined;
   private conflict: Problem | null = null;
   private error: Problem | null = null;
   private stop: () => void;
@@ -1032,7 +1034,7 @@ export class EditSession {
     return this.describe(commands, this.modelOf(base)?.layers);
   }
 
-  /** Resolves when the client is connected again. */
+  /** Resolves when the client is connected again, and the server has the document. */
   private async connection() {
     const { client } = this;
     if (client.status === "connecting")
@@ -1045,6 +1047,7 @@ export class EditSession {
       });
     if (client.status === "closed")
       throw new StudioError("closed", "The client was closed.");
+    await this.opening;
   }
 
   /** The commands of an edit made for one version, for the saved content. */
@@ -1144,6 +1147,7 @@ export class EditSession {
     const patience = Date.now() + HELD_MS;
     const current = () =>
       this.reviewed()?.revision ?? client.state?.documents[document]?.revision;
+    if (!client.state?.documents[document]) await this.connection();
     for (let tries = 1; ; tries++) {
       await free?.();
       const open = this.reviewed();
@@ -1179,7 +1183,12 @@ export class EditSession {
           tries--;
           continue;
         }
-        if (code === "unavailable" || code === "session_invalid") {
+        // A server that restarted knows the session a moment before it has the document.
+        if (
+          code === "unavailable" ||
+          code === "session_invalid" ||
+          code === "document_not_found"
+        ) {
           await this.connection();
           await this.refresh();
           // The draft is gone with the server, and the file must not get this in its place.
@@ -1446,8 +1455,9 @@ export class EditSession {
     if (!this.client.state!.documents[this.document]) {
       // The server restarted and forgot the document. Its ID stays the same.
       if (message.type === "status" && message.status === "ready")
-        this.client
+        this.opening = this.client
           .call("document.open", { path: this.path })
+          .then(({ seq }) => this.client.reached(seq))
           .catch((e) => this.fail(e));
       if (this.state) this.notify();
       return;

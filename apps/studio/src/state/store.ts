@@ -1468,17 +1468,21 @@ function command(id: string, given: string, value: AnyValue): NodeCommand {
 const paintOf = (id: string) => nodeOf(id)?.look.paint;
 /**
  * The commands that set properties of a layer. While editing for narrow elements, responsive ones
- * go to the rule for them, which is made or removed as needed.
+ * go to the rule for them, which is made or removed as needed. `at` is the version that `id` and
+ * `layer` are from.
  */
 export function propCommands(
   id: string,
   given: Record<string, AnyValue>,
-  layer = layerById(state, id),
+  at = state.model.revision,
+  layer = layerById(state, current(id, at)),
 ): NodeCommand[] {
   const { below } = state;
-  const values = wholeValues(layer && withPending(layer), given, () =>
-    paintOf(id),
-  );
+  // A class list and a border are written as a whole. The rest of them is as it is now, or an edit
+  // that was saved since `at` would be undone.
+  const newest = layerById(state, current(id, at));
+  const now = newest ? withPending(newest) : layer;
+  const values = wholeValues(now, given, () => paintOf(newest?.id ?? id));
   const field = layer?.fields.find((f) => f.kind === "breakpoints");
   const known = field && !field.locked ? responsiveFields(field) : {};
   const all = Object.entries(values);
@@ -1498,7 +1502,7 @@ export function propCommands(
         id,
         "className",
         withUtilities(
-          withPending(layer),
+          now ?? layer,
           Object.fromEntries(said) as Record<string, Value | undefined>,
         ),
       ),
@@ -1601,14 +1605,14 @@ export function setEach(
         given in pending
           ? fromSource(layer, name, pending[given])
           : isUtility(layer, name)
-            ? partOf(layer && withPending(layer), name)?.value
+            ? partOf(now, name)?.value
             : field?.value;
       return field && !field.locked && (before !== value || field.parts)
         ? [[name, value] as const]
         : [];
     });
     return changed.length
-      ? propCommands(id, Object.fromEntries(changed), layer)
+      ? propCommands(id, Object.fromEntries(changed), at, layer)
       : [];
   });
   clearPreview();
@@ -1658,11 +1662,12 @@ export type PropsDrag = {
 };
 /** Change properties of one element or a group many times and save once. */
 export function dragProps(id: string, summary?: string): PropsDrag {
+  const at = state.model.revision;
   const drag = dragEdit(summary, true);
   return {
     ...drag,
     update: (values) =>
-      drag.update(idsOf(id).flatMap((id) => propCommands(id, values))),
+      drag.update(idsOf(id).flatMap((id) => propCommands(id, values, at))),
   };
 }
 

@@ -31,7 +31,7 @@ export async function sendUnsent() {
     edits.some((e) => !e.commands.length || e.base !== savedRevision)
   )
     return notify(
-      `Studio was disconnected before your last change of ${name} was confirmed, and could not repeat it. Check whether it is there.`,
+      `Studio was disconnected before your last change of ${name} was confirmed, and could not repeat it. Check whether the change is there.`,
       "error",
     );
   try {

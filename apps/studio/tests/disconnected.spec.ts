@@ -59,8 +59,9 @@ test("a value for a file that changed meanwhile is not lost without a word", asy
   studio.write(other);
   const again = await restart(studio);
   try {
+    // Studio may connect again by itself, or the page loads again first. Both say this.
     await expect(page.getByRole("alert")).toContainText(
-      "Check whether it is there",
+      "Check whether the change is there",
       { timeout: 40_000 },
     );
     expect(studio.read()).toBe(other);

@@ -108,6 +108,18 @@ export const cases: Record<string, string> = {
     use("text-field", undefined, 'width="fill"') + use("Button"),
   ),
 
+  card: use("card"),
+  "card with other content": use("card", use("Text", long)),
+  badge: use("row", use("badge") + use("Text", "Inbox")),
+  "badge, long": use("badge", use("Text", long, 'variant="caption"')),
+  price: use("row", use("price") + use("Text", "a month")),
+  avatar: use(
+    "row",
+    use("avatar", undefined, photo) + use("expanded", use("Text", long)),
+  ),
+  "setting row": use("setting-row"),
+  "setting row, long": use("setting-row", use("Text", long) + use("Switch")),
+
   stack: use("Stack", block(40) + block(60)),
   box: use("Box", block(40)),
   grid: use(
