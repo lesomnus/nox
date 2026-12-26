@@ -66,7 +66,10 @@ export default () => (
   }) => {
     await studio.selectLayer(1);
     const inspector = page.getByRole("region", { name: "Properties" });
-    const field = page.getByRole("textbox", { name: "Accessible label", exact: true });
+    const field = page.getByRole("textbox", {
+      name: "Accessible label",
+      exact: true,
+    });
     const section = inspector.getByRole("region", { name: "Accessibility" });
     await expect(section.locator(field)).toBeVisible();
     await expect(section).toContainText("Accessible label");

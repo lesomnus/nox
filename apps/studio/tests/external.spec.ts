@@ -198,7 +198,9 @@ test("edits touch only their own characters, and undo restores the file", async 
       "+\t\t\t<Stack gap={20} padding={8}   width={360}>",
     ]);
   await layer(studio, "Save").click();
-  await page.getByRole("textbox", { name: "Text", exact: true }).fill("Save changes");
+  await page
+    .getByRole("textbox", { name: "Text", exact: true })
+    .fill("Save changes");
   await page.keyboard.press("Enter");
   await expect.poll(app.diff).toEqual([
     "-\t\t\t<Stack gap={16} padding={8}   width={360}>",

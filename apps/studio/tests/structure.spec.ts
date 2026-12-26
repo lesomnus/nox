@@ -161,7 +161,10 @@ export default () => <Stack><Button><Icon name="add" /></Button></Stack>;`,
       "aria-selected",
       "true",
     );
-    const label = page.getByRole("textbox", { name: "Accessible label", exact: true });
+    const label = page.getByRole("textbox", {
+      name: "Accessible label",
+      exact: true,
+    });
     await label.fill("Add");
     await label.press("Enter");
     await expect(
