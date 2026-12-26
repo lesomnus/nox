@@ -221,3 +221,33 @@ test("a part that is typed while the rest is being saved keeps the rest", async 
     .poll(studio.read)
     .toContain('border="2px solid var(--ui-shade-48)"');
 });
+
+test.describe("with an assistant", () => {
+  test.use({ agent: "scripted" });
+  test("the handles for the corners are clear of the button that asks", async ({
+    studio,
+    page,
+  }) => {
+    const small = source.replace(
+      "padding={16}",
+      "padding={16} width={140} height={60}",
+    );
+    studio.write(small);
+    await studio.saved(small);
+    await select(studio, "Box");
+    const ask = studio.button("Ask the assistant about this");
+    const box = (await ask.boundingBox())!;
+    for (const corner of ["top left", "top right", "bottom left"]) {
+      await expect(studio.button(`Radius ${corner}`)).toBeVisible();
+    }
+    const handle = (await studio.button("Radius bottom right").boundingBox())!;
+    expect(handle.y + handle.height).toBeLessThan(box.y);
+    await shot(page, "radius-ask");
+    // The request is over the canvas, and both work.
+    await ask.click();
+    await expect(
+      page.getByRole("textbox", { name: "Ask about the selection" }),
+    ).toBeFocused();
+    await shot(page, "radius-ask-open");
+  });
+});
