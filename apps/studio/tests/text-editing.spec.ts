@@ -130,10 +130,10 @@ test("Delete right after an edit is about the layer that was chosen since", asyn
   await page.keyboard.press("Enter");
   await expect(editor(page)).toHaveCount(0);
   await studio.saved(board(alpha + line("Done") + line("Gamma")));
-  await studio.click(studio.screen().getByText("Gamma"), {
-    modifiers: ["ControlOrMeta"],
-  });
+  // Without any other key.
+  await studio.layers().filter({ hasText: "Gamma" }).last().click();
   await expect(selected(page)).toContainText("Gamma");
+  await page.locator(".viewport").focus();
   await page.keyboard.press("Delete");
   await studio.saved(board(alpha + line("Done")));
 });
