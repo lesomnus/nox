@@ -9,6 +9,7 @@ import {
   holdsText,
   infoOf,
   moduleOf,
+  moduleOfFile,
   htmlProblem,
   nestingProblem,
   swapsOf,
@@ -103,7 +104,7 @@ import { Locals } from "./locals";
 import { callAround, placementOf } from "./placement";
 import { printLiteral } from "./print";
 import { componentsOf, isBlankElement, rootOf } from "./root";
-import { analyze, isIntrinsic, isNameTaken } from "./scope";
+import { analyze, isIntrinsic, isNameTaken, type Declaration } from "./scope";
 import { readSnippet } from "./snippet";
 import {
   branchOf,
@@ -246,6 +247,12 @@ export function inspect(
       (c) => c.export === name && c.modules.includes(path),
     );
   };
+  const here = moduleOfFile(file);
+  /** The same for one that this file declares. */
+  const localOf = ({ name, scope }: Declaration) =>
+    scope.start === 0 && scope.end === ast.end
+      ? project.locals?.find((c) => c.name === name && c.modules[0] === here)
+      : undefined;
   const lineOf = (at: number) => ast.getLineAndCharacterOfPosition(at).line + 1;
 
   /** Whether an element is inside an `<svg>`, whose parts mean nothing on their own. */
@@ -288,6 +295,7 @@ export function inspect(
             local: true,
             definition: { line: lineOf(declared.at), start: declared.at },
             declaration: declared.node,
+            own: localOf(declared),
           };
     const source = imported.get(object.text);
     if (!source) return;
@@ -321,13 +329,15 @@ export function inspect(
       return new Map(
         Object.entries(fieldsOf(components[kind.name as ComponentName])),
       );
-    const specs = kind.declaration
-      ? declaredProps(ast, kind.declaration)
-      : new Map<string, PropField>(
-          kind.html
-            ? Object.entries(htmlInfo(kind.name)!.props)
-            : kind.own?.fields.map(({ name, ...spec }) => [name, spec]),
-        );
+    const specs = new Map<string, PropField>(
+      kind.html
+        ? Object.entries(htmlInfo(kind.name)!.props)
+        : kind.own?.fields.map(({ name, ...spec }) => [name, spec]),
+    );
+    // The types of the app are read some time after the source, which can have more by now.
+    if (kind.declaration)
+      for (const [name, spec] of declaredProps(ast, kind.declaration))
+        if (!specs.has(name)) specs.set(name, spec);
     for (const attr of tag?.attributes.properties ?? []) {
       const name = attributeName(attr);
       if (name === undefined || specs.has(name) || isHidden(name)) continue;
@@ -743,6 +753,10 @@ export function inspect(
   /** The same for a component of the app. */
   function namedOwn(item: ProjectComponent, near: Element | number) {
     const at = typeof near === "number" ? near : near.getStart(ast);
+    // A file does not import itself.
+    const declared = item.modules.includes(here) && resolve(item.name, at);
+    if (declared && declared.scope.end === ast.end)
+      return { tag: item.name, changes: [] };
     for (const [local, { module, name }] of imported) {
       if (resolve(local, at)) continue;
       if (projectOf(module, name) === item) return { tag: local, changes: [] };

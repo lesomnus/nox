@@ -33,6 +33,11 @@ export type ProjectComponent = {
 };
 export type Project = {
   components: ProjectComponent[];
+  /**
+   * What the files declare that are open in the editor, also what they do not export. A layer of the
+   * same file is found by the name of the declaration and the first of `modules`, which is the file.
+   */
+  locals?: ProjectComponent[];
   /** How a file can name a directory of the app: `["@/", "/src/"]`. */
   aliases: [string, string][];
 };
@@ -58,6 +63,18 @@ export function moduleOf(project: Project, file: string, specifier: string) {
     .replace(/(?<=.)\/index$/, "");
 }
 const isCode = /\.[jt]sx?$/;
+/** The component that a layer is a use of, whether its file imports or declares it. */
+export const componentOfLayer = <C extends ProjectComponent>(
+  { components, locals = [] }: { components: C[]; locals?: C[] },
+  { project, local }: { project?: string; local?: boolean },
+) =>
+  project === undefined
+    ? undefined
+    : (local ? locals : components).find((c) => c.id === project);
+/** The module that a file of the app is. */
+export const moduleOfFile = (file: string) =>
+  `/${file}`.replace(/\.[jt]sx?$/, "").replace(/(?<=.)\/index$/, "");
+
 /** With an extension if the file writes those, whatever the rest of the app does. */
 function ending(
   module: string,

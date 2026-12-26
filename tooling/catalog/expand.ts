@@ -1,7 +1,7 @@
 import type { PropField } from "./fields";
 import { htmlInfo } from "./html";
 import { fieldsOf, infoOf } from "./index";
-import type { Project } from "./project";
+import { componentOfLayer, type Project } from "./project";
 import type {
   Layer,
   Model,
@@ -42,8 +42,7 @@ export function expand(
       ? htmlInfo(layer.name)?.props
       : info && fieldsOf(info);
     const known = layer.local || layer.external || layer.fragment ? {} : props;
-    const own =
-      layer.project && project?.components.find((c) => c.id === layer.project);
+    const own = project && componentOfLayer(project, layer);
     const described = own
       ? new Map(own.fields.map((f) => [f.name, f]))
       : undefined;

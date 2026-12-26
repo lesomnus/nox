@@ -100,7 +100,7 @@ const rare = new Set(
 /** Properties most elements leave alone. They stay hidden until they are set. */
 export const isRare = (layer: Layer, field: Property) =>
   // Nobody knows which ones of the app matter.
-  !layer.project &&
+  !(layer.project || layer.local || layer.external) &&
   field.value === undefined &&
   !field.parts &&
   !field.locked &&
@@ -146,7 +146,8 @@ const inWords = (name: string) =>
   name.slice(1).replace(/[A-Z]/g, (c) => " " + c.toLowerCase());
 /** Whether Nox has the component, and not the app or HTML. */
 export const isNox = (layer: Layer) =>
-  !layer.project && !layer.html && Object.hasOwn(components, layer.name);
+  !(layer.project || layer.local || layer.external || layer.html) &&
+  Object.hasOwn(components, layer.name);
 /**
  * Studio knows what a property of Nox and of HTML means. One of the app keeps the name that it has
  * there, whatever it is: a `name` is no icon, and an `as` may be anything.

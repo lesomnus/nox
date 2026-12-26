@@ -111,7 +111,6 @@ function Note({
   await leave(studio, page);
   await expect(studio.screen().getByText("Members only")).toHaveCount(2);
   await studio.click(studio.screen().getByText("Second"));
-  await studio.button("More behavior properties").click();
   await page.getByRole("textbox", { name: "hint" }).fill("Everyone");
   await page.keyboard.press("Enter");
   await studio.saved(

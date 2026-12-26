@@ -1,9 +1,10 @@
 import { gestureActive } from "../canvas/gesture";
+import { connected } from "../client/fresh";
 import { hot } from "../client/hot";
 import { forgetModels } from "../client/models";
 import { APP_EVENT, fetchVersion, forgetVersions } from "../client/version";
 import type { AppInfo } from "../../vite/app";
-import { appInfo, setApp } from "./app";
+import { appInfo, fetchApp, setApp } from "./app";
 import { getSession, getState, showScreen } from "./store";
 
 let next: AppInfo | undefined;
@@ -27,8 +28,19 @@ async function adopt() {
 }
 
 export function followApp() {
+  let heard = false;
   hot?.on(APP_EVENT, (info: AppInfo) => {
+    heard = true;
     next = info;
     void adopt().catch(() => {});
   });
+  // Nobody told this page what came between its first question and now.
+  const catchUp = async () => {
+    await connected();
+    const now = await fetchApp();
+    if (heard || !now) return;
+    next = now;
+    await adopt();
+  };
+  void catchUp().catch(() => {});
 }

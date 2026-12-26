@@ -9,6 +9,11 @@ use crate::catalog::Component;
 pub struct Project {
     #[serde(default)]
     pub components: Vec<ProjectComponent>,
+    /// What the files declare that are open in the editor, also what they do not export. A layer of
+    /// the same file is found by the name of the declaration and the first of `modules`, which is
+    /// the file.
+    #[serde(default)]
+    pub locals: Vec<ProjectComponent>,
     /// How a file can name a directory of the app: `@/` and `/src/`.
     #[serde(default)]
     pub aliases: Vec<(String, String)>,
@@ -52,6 +57,16 @@ fn code_ending(module: &str) -> Option<&'static str> {
     endings.into_iter().find(|end| module.ends_with(end))
 }
 
+/// The module that a file of the app is.
+pub(crate) fn module_of_file(file: &str) -> String {
+    let path = format!("/{file}");
+    let bare = &path[..path.len() - code_ending(&path).map_or(0, str::len)];
+    match bare.strip_suffix("/index") {
+        Some(directory) if !directory.is_empty() => directory.into(),
+        _ => bare.into(),
+    }
+}
+
 impl ProjectComponent {
     /// The template that an `insert` command names.
     pub fn template(&self, name: &str) -> Option<&str> {
@@ -65,7 +80,7 @@ impl ProjectComponent {
 
 impl Project {
     /// The module that an import in a file of the app means. `file` is relative to the root.
-    fn module_of(&self, file: &str, specifier: &str) -> String {
+    pub(crate) fn module_of(&self, file: &str, specifier: &str) -> String {
         let is_relative = matches!(specifier, "." | "..")
             || specifier.starts_with("./")
             || specifier.starts_with("../");
@@ -105,6 +120,17 @@ impl Project {
         self.components
             .iter()
             .position(|c| c.export == name && c.modules.contains(&path))
+    }
+
+    /// The component that a file declares.
+    pub fn local(&self, file: &str, name: &str) -> Option<&ProjectComponent> {
+        if self.locals.is_empty() {
+            return None;
+        }
+        let module = module_of_file(file);
+        let is_it =
+            |c: &&ProjectComponent| c.component.name == name && c.modules.first() == Some(&module);
+        self.locals.iter().find(is_it)
     }
 
     /// Whether a module exports any of the components.

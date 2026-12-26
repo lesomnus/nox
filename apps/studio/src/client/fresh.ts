@@ -43,7 +43,7 @@ export async function keepFresh(
 }
 
 /** Waits until Vite answers over its own connection. Its client holds messages back until then. */
-const connected = () =>
+export const connected = () =>
   new Promise<void>((resolve) => {
     const { hot } = import.meta;
     if (!hot) return resolve();

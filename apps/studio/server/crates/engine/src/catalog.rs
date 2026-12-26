@@ -463,6 +463,7 @@ impl Catalog {
             .iter()
             .chain(&catalog.html.tags)
             .chain(catalog.project.components.iter().map(|c| &c.component))
+            .chain(catalog.project.locals.iter().map(|c| &c.component))
         {
             for field in &component.fields {
                 if field.spec.kind == Kind::Choice && field.spec.options.is_none() {

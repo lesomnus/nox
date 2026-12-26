@@ -28,7 +28,7 @@ use crate::parse::{
     Slot, Tag, is_reserved, parse,
 };
 use crate::print;
-use crate::project::ProjectComponent;
+use crate::project::{ProjectComponent, module_of_file};
 use crate::root::{ROOT, Root, is_blank_element};
 use crate::scope::Scopes;
 use crate::snippet::Snippet;
@@ -400,6 +400,13 @@ impl<'a> Document<'a> {
     fn own(&self, origin: &Origin) -> Option<&'a ProjectComponent> {
         match origin {
             Origin::External { own, .. } => self.catalog.project.components.get((*own)?),
+            Origin::Local(index) => {
+                let declared = &self.parsed.declarations[*index];
+                let project = &self.catalog.project;
+                (declared.is_top)
+                    .then(|| project.local(&self.model.file, &declared.name))
+                    .flatten()
+            }
             _ => None,
         }
     }
@@ -432,8 +439,17 @@ impl<'a> Document<'a> {
                     }
                     None => None,
                 };
-                let members = members.into_iter().flatten();
-                members.map(|(name, spec)| (name.as_str(), spec)).collect()
+                let own = self.own(origin).map(|c| c.component.fields.as_slice());
+                let fields = own.unwrap_or_default().iter();
+                let mut specs: Specs = fields.map(|f| (f.name.as_str(), &f.spec)).collect();
+                // The types of the app are read some time after the source, which can have more by
+                // now.
+                for (name, spec) in members.into_iter().flatten() {
+                    if spec_of(&specs, name).is_none() {
+                        specs.push((name, spec));
+                    }
+                }
+                specs
             }
         };
         for attribute in &element.attributes {
@@ -640,6 +656,7 @@ impl<'a> Document<'a> {
             Origin::Local(index) => {
                 let start = self.parsed.declarations[*index].at;
                 layer.local = true;
+                layer.project = self.own(origin).map(|c| c.id.clone());
                 layer.definition = Some(Definition {
                     line: self.lines.at(start),
                     start: units.at(start),
@@ -1763,6 +1780,13 @@ impl<'a> Document<'a> {
         let file = &self.model.file;
         let is_it = |module: &str, name: &str| project.find(file, module, name) == Some(own);
         let scopes = Scopes::new(&self.parsed);
+        // A file does not import itself.
+        if component.modules.contains(&module_of_file(file))
+            && let Some(declared) = scopes.resolve(name, at)
+            && self.parsed.declarations[declared].is_top
+        {
+            return (name.clone(), None);
+        }
         for (local, module, name) in &self.parsed.bindings {
             if scopes.is_declared(local, at) {
                 continue;

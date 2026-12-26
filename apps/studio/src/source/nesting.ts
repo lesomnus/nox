@@ -1,4 +1,5 @@
 import {
+  componentOfLayer,
   insideProblem,
   type Project,
   type ScreenNode,
@@ -8,15 +9,12 @@ import {
 /** A layer for the rules of the catalog and of HTML. */
 export function placed(
   layer: WireLayer | undefined,
-  { components }: Project,
+  project: Project,
 ): ScreenNode {
   if (!layer || layer.drawing || layer.fragment) return { name: "" };
   const { name } = layer;
   if (layer.local || layer.external) {
-    const own =
-      layer.project === undefined
-        ? undefined
-        : components.find((c) => c.id === layer.project);
+    const own = componentOfLayer(project, layer);
     return { name: "", title: name, ...(own?.root && { root: own.root }) };
   }
   const as = layer.fields.find((f) => f.name === "as")?.value;

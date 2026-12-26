@@ -159,8 +159,13 @@ impl Catalog {
         }
         if layer.local || layer.external {
             let own = layer.project.as_ref().and_then(|id| {
-                let mut components = self.project.components.iter();
-                components.find(|component| component.id == *id)
+                let of_file = &self.project.locals;
+                let all = if layer.local {
+                    of_file
+                } else {
+                    &self.project.components
+                };
+                all.iter().find(|component| component.id == *id)
             });
             return Placed {
                 title: &layer.name,

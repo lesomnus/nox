@@ -22955,6 +22955,367 @@
     }
   },
   {
+    "name": "project: knows the components of the file itself",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nfunction Plain({\n  look = \"solid\",\n  children,\n}: {\n  look?: React.ComponentProps<typeof Button>[\"variant\"];\n  size?: number;\n  children?: ReactNode;\n}) {\n  return (\n    <Stack>\n      <Button type=\"button\" variant={look} />\n      {children}\n    </Stack>\n  );\n}\nexport function Row() {\n  const Plain = () => <p />;\n  return <Plain />;\n}\nexport default () => (\n  <Stack>\n    <Plain look=\"ghost\" />\n    <Row />\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/home.tsx",
+      "project": {
+        "aliases": [],
+        "components": [
+          {
+            "name": "Row",
+            "export": "Row",
+            "modules": ["/src/home"],
+            "text": false,
+            "container": false,
+            "template": "<{tag} />",
+            "fields": [],
+            "from": "/src/home",
+            "id": "/src/home#Row"
+          }
+        ],
+        "locals": [
+          {
+            "name": "Plain",
+            "export": "Plain",
+            "modules": ["/src/home"],
+            "text": true,
+            "container": true,
+            "template": "<{tag} />",
+            "fields": [
+              {
+                "name": "look",
+                "kind": "choice",
+                "options": ["solid", "ghost"]
+              }
+            ],
+            "from": "/src/home",
+            "id": "/src/home#Plain",
+            "root": "div"
+          },
+          {
+            "name": "Row",
+            "export": "Row",
+            "modules": ["/src/home"],
+            "text": false,
+            "container": false,
+            "template": "<{tag} />",
+            "fields": [],
+            "from": "/src/home",
+            "id": "/src/home#Row"
+          }
+        ]
+      }
+    },
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "line": 12,
+          "start": 257,
+          "end": 340,
+          "openingEnd": 264,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 12)",
+            "line": 12
+          },
+          "container": true,
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "locked": "<Button type=\"button\" variant={look} /> {children}",
+              "line": 13
+            }
+          ]
+        },
+        {
+          "id": "n1",
+          "name": "Button",
+          "line": 13,
+          "start": 271,
+          "end": 310,
+          "openingEnd": 310,
+          "depth": 1,
+          "index": 0,
+          "container": true,
+          "fields": [
+            { "name": "variant", "locked": "{look}", "line": 13 },
+            { "name": "type", "value": "button" }
+          ]
+        },
+        {
+          "id": "h0",
+          "name": "p",
+          "html": true,
+          "line": 19,
+          "start": 394,
+          "end": 399,
+          "openingEnd": 399,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 19)",
+            "line": 19
+          },
+          "container": false,
+          "fields": []
+        },
+        {
+          "id": "x0",
+          "name": "Plain",
+          "local": true,
+          "definition": { "line": 19, "start": 380 },
+          "line": 20,
+          "start": 410,
+          "end": 419,
+          "openingEnd": 419,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 20)",
+            "line": 20
+          },
+          "container": false,
+          "fields": []
+        },
+        {
+          "id": "n2",
+          "name": "Stack",
+          "line": 23,
+          "start": 448,
+          "end": 505,
+          "openingEnd": 455,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 23)",
+            "line": 23
+          },
+          "container": true,
+          "fields": []
+        },
+        {
+          "id": "x1",
+          "name": "Plain",
+          "local": true,
+          "definition": { "line": 3, "start": 96 },
+          "project": "/src/home#Plain",
+          "line": 24,
+          "start": 460,
+          "end": 482,
+          "openingEnd": 482,
+          "depth": 1,
+          "index": 0,
+          "container": true,
+          "fields": [
+            {
+              "kind": "choice",
+              "options": ["solid", "ghost"],
+              "name": "look",
+              "value": "ghost"
+            },
+            { "kind": "number", "signed": true, "name": "size" }
+          ],
+          "reorderGroup": "n2"
+        },
+        {
+          "id": "x2",
+          "name": "Row",
+          "local": true,
+          "definition": { "line": 18, "start": 364 },
+          "project": "/src/home#Row",
+          "line": 25,
+          "start": 487,
+          "end": 494,
+          "openingEnd": 494,
+          "depth": 1,
+          "index": 1,
+          "container": false,
+          "fields": [],
+          "reorderGroup": "n2"
+        }
+      ]
+    }
+  },
+  {
+    "name": "project: sets a property that only the types tell about in the file itself",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nfunction Plain({\n  look = \"solid\",\n  children,\n}: {\n  look?: React.ComponentProps<typeof Button>[\"variant\"];\n  size?: number;\n  children?: ReactNode;\n}) {\n  return (\n    <Stack>\n      <Button type=\"button\" variant={look} />\n      {children}\n    </Stack>\n  );\n}\nexport function Row() {\n  const Plain = () => <p />;\n  return <Plain />;\n}\nexport default () => (\n  <Stack>\n    <Plain look=\"ghost\" />\n    <Row />\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/home.tsx",
+      "project": {
+        "aliases": [],
+        "components": [
+          {
+            "name": "Row",
+            "export": "Row",
+            "modules": ["/src/home"],
+            "text": false,
+            "container": false,
+            "template": "<{tag} />",
+            "fields": [],
+            "from": "/src/home",
+            "id": "/src/home#Row"
+          }
+        ],
+        "locals": [
+          {
+            "name": "Plain",
+            "export": "Plain",
+            "modules": ["/src/home"],
+            "text": true,
+            "container": true,
+            "template": "<{tag} />",
+            "fields": [
+              {
+                "name": "look",
+                "kind": "choice",
+                "options": ["solid", "ghost"]
+              }
+            ],
+            "from": "/src/home",
+            "id": "/src/home#Plain",
+            "root": "div"
+          },
+          {
+            "name": "Row",
+            "export": "Row",
+            "modules": ["/src/home"],
+            "text": false,
+            "container": false,
+            "template": "<{tag} />",
+            "fields": [],
+            "from": "/src/home",
+            "id": "/src/home#Row"
+          }
+        ]
+      }
+    },
+    "command": { "type": "set", "id": "x1", "name": "look", "value": "solid" },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nfunction Plain({\n  look = \"solid\",\n  children,\n}: {\n  look?: React.ComponentProps<typeof Button>[\"variant\"];\n  size?: number;\n  children?: ReactNode;\n}) {\n  return (\n    <Stack>\n      <Button type=\"button\" variant={look} />\n      {children}\n    </Stack>\n  );\n}\nexport function Row() {\n  const Plain = () => <p />;\n  return <Plain />;\n}\nexport default () => (\n  <Stack>\n    <Plain look=\"solid\" />\n    <Row />\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "project: puts something into a component of the file itself",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nfunction Plain({\n  look = \"solid\",\n  children,\n}: {\n  look?: React.ComponentProps<typeof Button>[\"variant\"];\n  size?: number;\n  children?: ReactNode;\n}) {\n  return (\n    <Stack>\n      <Button type=\"button\" variant={look} />\n      {children}\n    </Stack>\n  );\n}\nexport function Row() {\n  const Plain = () => <p />;\n  return <Plain />;\n}\nexport default () => (\n  <Stack>\n    <Plain look=\"ghost\" />\n    <Row />\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/home.tsx",
+      "project": {
+        "aliases": [],
+        "components": [
+          {
+            "name": "Row",
+            "export": "Row",
+            "modules": ["/src/home"],
+            "text": false,
+            "container": false,
+            "template": "<{tag} />",
+            "fields": [],
+            "from": "/src/home",
+            "id": "/src/home#Row"
+          }
+        ],
+        "locals": [
+          {
+            "name": "Plain",
+            "export": "Plain",
+            "modules": ["/src/home"],
+            "text": true,
+            "container": true,
+            "template": "<{tag} />",
+            "fields": [
+              {
+                "name": "look",
+                "kind": "choice",
+                "options": ["solid", "ghost"]
+              }
+            ],
+            "from": "/src/home",
+            "id": "/src/home#Plain",
+            "root": "div"
+          },
+          {
+            "name": "Row",
+            "export": "Row",
+            "modules": ["/src/home"],
+            "text": false,
+            "container": false,
+            "template": "<{tag} />",
+            "fields": [],
+            "from": "/src/home",
+            "id": "/src/home#Row"
+          }
+        ]
+      }
+    },
+    "command": { "type": "insert", "id": "x1", "name": "Button" },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nfunction Plain({\n  look = \"solid\",\n  children,\n}: {\n  look?: React.ComponentProps<typeof Button>[\"variant\"];\n  size?: number;\n  children?: ReactNode;\n}) {\n  return (\n    <Stack>\n      <Button type=\"button\" variant={look} />\n      {children}\n    </Stack>\n  );\n}\nexport function Row() {\n  const Plain = () => <p />;\n  return <Plain />;\n}\nexport default () => (\n  <Stack>\n    <Plain look=\"ghost\">\n      <Button type=\"button\">Button</Button>\n    </Plain>\n    <Row />\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "project: does not import a file into itself",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nfunction Plain({\n  look = \"solid\",\n  children,\n}: {\n  look?: React.ComponentProps<typeof Button>[\"variant\"];\n  size?: number;\n  children?: ReactNode;\n}) {\n  return (\n    <Stack>\n      <Button type=\"button\" variant={look} />\n      {children}\n    </Stack>\n  );\n}\nexport function Row() {\n  const Plain = () => <p />;\n  return <Plain />;\n}\nexport default () => (\n  <Stack>\n    <Plain look=\"ghost\" />\n    <Row />\n  </Stack>\n);\n",
+    "options": {
+      "file": "src/home.tsx",
+      "project": {
+        "aliases": [],
+        "components": [
+          {
+            "name": "Row",
+            "export": "Row",
+            "modules": ["/src/home"],
+            "text": false,
+            "container": false,
+            "template": "<{tag} />",
+            "fields": [],
+            "from": "/src/home",
+            "id": "/src/home#Row"
+          }
+        ],
+        "locals": [
+          {
+            "name": "Plain",
+            "export": "Plain",
+            "modules": ["/src/home"],
+            "text": true,
+            "container": true,
+            "template": "<{tag} />",
+            "fields": [
+              {
+                "name": "look",
+                "kind": "choice",
+                "options": ["solid", "ghost"]
+              }
+            ],
+            "from": "/src/home",
+            "id": "/src/home#Plain",
+            "root": "div"
+          },
+          {
+            "name": "Row",
+            "export": "Row",
+            "modules": ["/src/home"],
+            "text": false,
+            "container": false,
+            "template": "<{tag} />",
+            "fields": [],
+            "from": "/src/home",
+            "id": "/src/home#Row"
+          }
+        ]
+      }
+    },
+    "command": { "type": "insert", "id": "n2", "name": "/src/home#Row" },
+    "expect": {
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nfunction Plain({\n  look = \"solid\",\n  children,\n}: {\n  look?: React.ComponentProps<typeof Button>[\"variant\"];\n  size?: number;\n  children?: ReactNode;\n}) {\n  return (\n    <Stack>\n      <Button type=\"button\" variant={look} />\n      {children}\n    </Stack>\n  );\n}\nexport function Row() {\n  const Plain = () => <p />;\n  return <Plain />;\n}\nexport default () => (\n  <Stack>\n    <Plain look=\"ghost\" />\n    <Row />\n    <Row />\n  </Stack>\n);\n"
+    }
+  },
+  {
     "name": "sheet: rules and declarations",
     "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
     "options": { "file": "src/card.module.css" },

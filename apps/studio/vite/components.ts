@@ -9,6 +9,8 @@ import type { ComponentSetup } from "../package/index.mjs";
 export type AppComponent = ProjectComponent & {
   label: string;
   group: string;
+  /** Its module and its name there, as in `renders`. */
+  declared?: string;
   /** Not in the palette, by the configuration or because another entry has it. */
   hidden?: boolean;
   /** Properties that the inspector leaves out. */
@@ -17,8 +19,14 @@ export type AppComponent = ProjectComponent & {
   problem?: string;
   presetLabels: string[];
 };
-export type AppProject = Omit<Project, "components"> & {
+export type AppProject = Omit<Project, "components" | "locals"> & {
   components: AppComponent[];
+  locals?: AppComponent[];
+  /**
+   * The components that each component of the app renders. Both are called by the module and the
+   * name in the source, such as `/src/card#Card`.
+   */
+  renders?: Record<string, string[]>;
 };
 
 export const slashes = (path: string) => path.split(sep).join("/");

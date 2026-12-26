@@ -366,6 +366,58 @@ it("says what a screen takes, and keeps the answer until a file changes", async 
   ]);
 });
 
+it("knows what the files declare and what renders what", () => {
+  const dir = mkdtempSync(join(tmpdir(), "nox-circle-"));
+  const element = `declare const memo: <P>(render: (props: P) => Element) => (props: P) => Element;\n`;
+  const parts = {
+    "src/react.ts": files["src/react.ts"],
+    "tsconfig.json": files["tsconfig.json"],
+    "src/home.tsx": `import type { Element } from "./react";
+import { Outer } from "./parts";
+${element}function Plain(props: { look?: "a" | "b"; children?: string }): Element { return <Outer />; }
+export default function Home() { return <Plain look="a" />; }
+`,
+    "src/parts/index.ts":
+      'export { Outer } from "./outer";\nexport * from "./inner";\n',
+    "src/parts/outer.tsx": `import type { Element } from "../react";
+import { Inner } from ".";
+${element}export const Outer = memo((props: { size?: number }) => <Inner />);
+`,
+    "src/parts/inner.tsx": `import type { Element } from "../react";
+export function Inner(props: { size?: number }): Element { return <p />; }
+`,
+  };
+  for (const [name, text] of Object.entries(parts)) {
+    mkdirSync(dirname(join(dir, name)), { recursive: true });
+    writeFileSync(join(dir, name), text);
+  }
+  try {
+    const { project } = findComponents({
+      root: dir,
+      screens: ["src/home.tsx"],
+    });
+    expect(project.locals).toMatchObject([
+      {
+        name: "Plain",
+        modules: ["/src/home"],
+        hidden: true,
+        fields: [{ name: "look", kind: "choice", options: ["a", "b"] }],
+      },
+    ]);
+    expect(project.renders).toMatchObject({
+      "/src/home#Home": ["/src/home#Plain"],
+      "/src/home#Plain": ["/src/parts/outer#Outer"],
+      "/src/parts/outer#Outer": ["/src/parts/inner#Inner"],
+    });
+    // One that comes through another file is still the one that `renders` tells about.
+    expect(project.components).toMatchObject([
+      { name: "Outer", declared: "/src/parts/outer#Outer" },
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
 it("reads aliases of Vite, and none that leave the root", () => {
   expect(
     aliasesOf("/nowhere/app", {
