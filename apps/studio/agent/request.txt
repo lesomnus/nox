@@ -98,6 +98,16 @@ Prefer design commands. They need no code, show at once, and keep the screen edi
 ]
 ```
 
+### CSS Modules
+
+`studio_read` also takes a `*.module.css` file. Its layers are rules, `r0`, `r1` and so on, and `name` is the selector. Change a declaration with `set` or `unset` and the name of CSS:
+
+```json
+{ "type": "set", "id": "r0", "name": "border-radius", "value": 12 }
+```
+
+A field with `locked` cannot be changed, and a rule applies to every element with its class. The task has to name the style sheet; otherwise ask with `studio_request_scope`.
+
 ### One element that is shown several times
 
 An element inside `.map` or inside a component that the file uses more than once has `scoped` with a `scope`, and its properties have `unlock`. A change shows in every copy. If that is what was asked, add `"scope": "template"` or `"scope": "definition"` to the command. If only one copy should change, that needs code.
@@ -189,7 +199,7 @@ mcp__nox-studio__studio_edit: Changes one file of your task with design commands
 
 mcp__nox-studio__studio_preview: Tells whether the draft runs in the person's browser and which problems it has: syntax errors, failed imports and exceptions while rendering. If the person has not allowed your code to run yet, it says so; go on without waiting.
 
-mcp__nox-studio__studio_read: Reads a .tsx file as your task has changed it so far, with the revision that edits have to name. Any screen of the workspace can be read. Returns JSON, followed by the source as a second text.
+mcp__nox-studio__studio_read: Reads a .tsx file or a CSS Module (.module.css) as your task has changed it so far, with the revision that edits have to name. Any screen of the workspace can be read. Returns JSON, followed by the source as a second text.
 
 mcp__nox-studio__studio_request_scope: Asks the person for more files, parts, kinds of change or imports, and waits for the answer. Give a reason they can judge without reading code. Only a person can say yes. Call it again with the same arguments to go on waiting.
 
