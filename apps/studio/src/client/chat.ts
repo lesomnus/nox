@@ -28,7 +28,8 @@ export type Outcome =
   | "cancelled"
   | "failed"
   | "interrupted";
-export type ToolState = "running" | "done" | "failed";
+/** A step is `stopped` if the turn ended before it did. */
+export type ToolState = "running" | "done" | "failed" | "stopped";
 /** Something the person points at with `@` or by selecting several layers. */
 export type Mention =
   | {
@@ -238,6 +239,12 @@ function change(turn: ChatTurn, event: ChatEvent): ChatTurn {
         ...turn,
         status: "done",
         thought: "",
+        // Nobody tells how a step went that was stopped.
+        parts: parts.map((p) =>
+          p.type === "tool" && p.state === "running"
+            ? { ...p, state: "stopped" }
+            : p,
+        ),
         outcome: event.outcome,
         endedAt: event.at ?? null,
       };

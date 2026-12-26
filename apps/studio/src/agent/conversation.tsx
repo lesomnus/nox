@@ -391,7 +391,16 @@ function Row({
         {state === "running" ? (
           <ActivityDots className="working-dots" />
         ) : (
-          <Glyph name={state === "failed" ? "alert" : "check"} size={14} />
+          <Glyph
+            name={
+              state === "failed"
+                ? "alert"
+                : state === "stopped"
+                  ? "stop"
+                  : "check"
+            }
+            size={14}
+          />
         )}
         <span>{title}</span>
         {children && <Glyph name="chevron" size={12} />}
@@ -487,7 +496,10 @@ function Edit({ part, open }: { part: ToolPart; open: boolean }) {
 
 function Lookups({ parts, chat }: { parts: ToolPart[]; chat: string }) {
   const running = parts.find((p) => p.state === "running");
-  const failed = parts.some((p) => p.state === "failed");
+  const ended =
+    (["failed", "stopped"] as const).find((state) =>
+      parts.some((p) => p.state === state),
+    ) ?? "done";
   const line = (p: ToolPart) =>
     p.detail ? `${p.title}. ${p.detail}` : p.title;
   const pictures = parts.flatMap((p) =>
@@ -510,7 +522,7 @@ function Lookups({ parts, chat }: { parts: ToolPart[]; chat: string }) {
   return (
     <>
       <Row
-        state={running ? "running" : failed ? "failed" : "done"}
+        state={running ? "running" : ended}
         title={running?.title ?? `Looked around in ${parts.length} steps`}
       >
         <ul>
