@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { readTheme, themeFromCss } from "./tailwind";
+import type { Plugin, ResolvedConfig } from "vite";
+import { readTheme, searchingIn, themeFromCss } from "./tailwind";
 
 let root = "";
 beforeEach(() => {
@@ -16,6 +17,26 @@ const write = (name: string, text: string) => {
 };
 const pack = (version: string) =>
   write("node_modules/tailwindcss/package.json", JSON.stringify({ version }));
+
+it("has Tailwind look for classes in the app instead of in Studio", async () => {
+  const seen: string[] = [];
+  const plugin = (name: string): Plugin => ({
+    name,
+    configResolved: ({ root, base }) => void seen.push(name, root, base),
+  });
+  const plugins = (await searchingIn("/app", [
+    [Promise.resolve(plugin("@tailwindcss/vite:scan")), false],
+    plugin("other"),
+  ])) as [[Plugin, false], Plugin];
+  const config = { root: "/studio", base: "/" } as ResolvedConfig;
+  for (const { configResolved } of [plugins[0][0], plugins[1]])
+    if (typeof configResolved === "function")
+      await configResolved.call({} as never, config);
+  expect(seen).toEqual([
+    ...["@tailwindcss/vite:scan", "/app", "/"],
+    ...["other", "/studio", "/"],
+  ]);
+});
 
 describe("the theme of Tailwind", () => {
   it("comes from CSS since version 4", async () => {

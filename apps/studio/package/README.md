@@ -135,7 +135,11 @@ If the app has Tailwind, the inspector and the handles on the canvas read and wr
 
 - What an element has in `style` stays there. An element with a `style` and no class gets further styles there as well.
 - Classes with a variant, such as `md:p-4` or `hover:underline`, are chips that Studio leaves alone. They can still win over what the inspector says.
-- `gap-x-2` and `gap-y-2` lock the gap. A class list that code puts together is locked as a whole.
+- `gap-x-2` and `gap-y-2` are **columnGap** and **rowGap** in the inspector. A gap that you drag on the canvas changes the one of its direction if the element has it, and `gap-2` otherwise.
+- A class list that code puts together is locked as a whole.
+- Tailwind writes the CSS of a class when a file has it. Until it arrives, Studio draws what the class stands for. If it has not come after 15 seconds, the page shows the element without it, for example because Tailwind does not read that file.
+- Tailwind 4 looks for classes below the root of the app's Vite configuration, as it does in the app itself.
+- Colors that a `tailwind.config.*` writes as a function are shown the way they are without transparency.
 
 ## Ask an AI agent
 
@@ -153,7 +157,7 @@ An agent that you already use can connect instead. `npx nox-studio mcp --config`
 - Studio shows one component of a file: the one in `export`, or else the default export, the one named like the file, or the first one.
 - Objects and arrays can be edited while they are literals. A union of objects can too, if a member with a constant in each, such as `kind`, tells them apart. Choosing another one keeps what both need and writes the rest anew. A function is shown as **Handled in code**, with a way to its line.
 - Studio does not read style sheets, apart from the theme of Tailwind. In a project without it, a class list is text.
-- New code follows the Prettier configuration of the project, or `.editorconfig`, except `arrowParens`, `objectWrap` and `quoteProps`. `overrides` and configurations that are not JSON need Prettier installed in the project.
-- What a component of the app renders is unknown, so Studio lets you put one anywhere in a table or a list.
+- New code follows the Prettier configuration of the project, or `.editorconfig`. `overrides` and configurations that are not JSON, such as `prettier.config.js`, need Prettier installed in the project. Without it, Studio says so in the terminal and in Issues, and names the file.
+- Studio knows what a component of the app renders if its source always returns the same element of HTML, such as a `tr`. Then the rules of that element hold for it. Any other component can be put anywhere in a table or a list.
 - A value that code decides is locked and names its line.
 - Lists of `screens` are read again when the menu is loaded, but new dependencies can make the page start over once.

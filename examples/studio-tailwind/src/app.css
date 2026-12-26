@@ -1,11 +1,11 @@
 @import 'tailwindcss';
 
 :root {
-	--ink: #1d2433;
+	--project-ink: #1d2433;
 }
 @theme {
 	--color-brand: #3b5bdb;
-	--color-ink: var(--ink);
+	--color-ink: var(--project-ink);
 	--spacing-gutter: 18px;
 }
 @layer components {
