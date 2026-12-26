@@ -8,7 +8,10 @@ let until = 0;
 let everything = false;
 let typed: string | undefined;
 
-/** The person closed the editor. A key they still hold down must not delete anything. */
+/**
+ * The person closed the editor. A key they still hold down must not delete anything, which is over
+ * once they press another one.
+ */
 export function textClosed() {
   everything = false;
   until = Date.now() + CLOSED_MS;
@@ -153,8 +156,9 @@ export function watchReload() {
 
 /** Whether a key on the canvas was meant for text. */
 export function meantForText(e: KeyboardEvent) {
-  if (e.ctrlKey || e.metaKey || e.altKey) return false;
   const erases = e.key === "Backspace" || e.key === "Delete";
+  if (!erases && !e.repeat && !everything) until = 0;
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
   if (typed !== undefined) {
     if (e.key === "Backspace") typed = typed.slice(0, -1);
     else if (e.key.length === 1) typed += e.key;
