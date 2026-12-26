@@ -85,11 +85,11 @@ Double-click a row in Layers or press `F2` to give a layer a name. It appears in
 
 Select an element. Its properties are on the right.
 
-- **Numbers** — Type a value, press the arrow keys for 1 or with Shift for 10, or drag the label of the property. A field also takes `24*2`, a CSS value such as `50%`, or the name of a token such as `sm`. Enter saves it and goes back to the canvas, and Tab goes to the next field. To remove a value, empty its field and press Enter. A field that you only leave empty keeps its value.
+- **Numbers** — Type a value, press the arrow keys for 1 or with Shift for 10, or drag the label of the property. A field also takes `24*2`, a CSS value such as `50%`, or the name of a token such as `sm`. Enter saves it and goes back to the canvas, and Tab goes to the next field. The right arrow key at the end of a field goes on to its buttons, such as the unit and the × that resets it. To remove a value, empty its field and press Enter. A field that you only leave empty keeps its value.
 - **Tokens** — `sm`, `md` and the others are sizes of the design system. Keep them where you can, because they stay the same on every screen. The unit at the end of a field switches between a token and pixels.
 - **Size** — The three buttons beside **Width** and **Height** are Fixed, Hug and Fill. Fixed keeps the size. Hug follows the content. Fill takes the space that is left.
-- **On the canvas** — Drag the handles of the selection to resize it, and the hatched areas to change padding and gaps. Red lines show what a size is equal to. Hold `Ctrl` to turn snapping off, and Shift to write the nearest token.
-- **Padding** — The buttons beside **Sides** choose one value for all sides, one for each axis, or one for each side. There is no margin. Use the gap of the container to put space between elements.
+- **On the canvas** — Drag the handles of the selection to resize it, and the hatched areas to change padding and gaps. Red lines show what a size is equal to. Hold `Ctrl` to turn snapping off, and Shift to write the nearest token. The padding or the gap can come from a [style sheet](#style-sheets), which is changed then. A component of your app has no handles here, because its size belongs to the component.
+- **Padding** — The buttons beside **Sides** choose one value for all sides, one for each axis, or one for each side. The components of Nox have no margin. Use the gap of the container to put space between them. Elements of HTML also have a **Margin**.
 - **Round corners** — Drag one of the round handles inside the corners. Hold `Alt` for that corner only. The change goes to where the radius comes from, which can be a [style sheet](#style-sheets). An element has them when it has a radius, a background, a border or a shadow, and when its shorter side is at least 24 pixels long on the screen. Zoom in for a smaller one. Corners that are ellipses, such as `40px / 20px`, have none.
 - **Remove a property** — Click the × next to its label. The element then has its default again.
 - **Less common properties** are behind **More** in each section.
@@ -130,10 +130,10 @@ It does not read Sass and Less.
 
 - **Used by 3 elements** means that a change applies to all of them. Studio counts them first, which can take a second or two. Until then nothing can be edited. To change one alone, set the value under **Appearance**.
 - **May be used through code** means that nobody can count them, because code puts the class together or passes it on, such as `styles[size]`. A developer can tell you more. Studio names the files.
-- The round handles in the corners change the rule as well, if the radius comes from it and not from the element. The badge at the pointer then names the class. If other elements have it too, Studio asks once before it saves.
-- A color can be typed by its name in the design system, such as `brand`. The style sheet gets the variable behind it.
+- The round handles in the corners and the areas of padding and gaps change the rule as well, if the value comes from it and not from the element. The badge at the pointer then names the class. If other elements have it too, Studio asks once before it saves.
+- Numbers can be calculated here as well, such as `4*3`. A color can be typed by its name in the design system, such as `brand`. The style sheet gets the variable behind it.
 - If somebody else changes a value while you type in its field, yours is not saved, and Studio says so.
-- Rules for a state or a screen size, such as `:hover` and `@media`, are only shown. So is a value that another rule for the class can replace. Studio says why.
+- Rules for a state or a screen size, such as `:hover` and `@media`, are only shown. So is a value that another rule for the class can replace, and one that is marked as `!important`. Studio says why.
 
 ## Add and arrange
 
@@ -411,5 +411,6 @@ One window changes a file at a time. While somebody else drags or an assistant w
 | `⌫`              | Delete                                                            |
 | `↑ ↓`            | Change a number by 1                                              |
 | `Shift+↑ ↓`      | Change a number by 10                                             |
+| `→ ←`            | Go from the end of a field to its buttons, and back               |
 | `Enter / Esc`    | Finish typing on the canvas, which saves the text                 |
 | `Esc`            | Cancel a drag, or what was typed in a field                       |

@@ -131,6 +131,7 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [["⌫"], "Delete"],
       [["↑ ↓"], "Change a number by 1"],
       [["Shift", "↑ ↓"], "Change a number by 10"],
+      [["→ ←"], "Go from the end of a field to its buttons, and back"],
       [["Enter / Esc"], "Finish typing on the canvas, which saves the text"],
       [["Esc"], "Cancel a drag, or what was typed in a field"],
     ],
