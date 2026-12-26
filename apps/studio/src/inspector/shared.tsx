@@ -95,6 +95,7 @@ export function InstanceBadge({ layer }: { layer: Layer }) {
         <div className="shared-actions">
           <Button
             type="button"
+            variant="outline"
             disabled={locked}
             title="Open the component by itself (Enter)"
             onClick={() => void editComponent(layer.id)}
@@ -104,7 +105,6 @@ export function InstanceBadge({ layer }: { layer: Layer }) {
           {definition && (
             <Button
               type="button"
-              variant="toolbar"
               onClick={() => showCode(definition.line)}
             >
               Go to definition

@@ -188,6 +188,8 @@ If you work in a narrow frame of **Compare widths**, **Applies to** at the top o
 
 On a screen, a component of the app is one element, like an instance in Figma. You can move it, delete it, change its properties and what was put into it. Its inside belongs to the component, and a change there shows wherever the component is used.
 
+![A component on a screen. Its properties are those of this use](images/instance.png)
+
 To change the inside, open the component:
 
 1. Select it and press Enter, or choose **Edit component** in its properties or in the menu of a right click. If something was put into it, Enter selects that first.
@@ -195,11 +197,28 @@ To change the inside, open the component:
 3. Change it like a screen.
 4. Click the name of the screen in the bar, or press Esc until nothing is selected and once more.
 
+![An open component. The bar above it leads back to the screen](images/edit-component.png)
+
 A component inside of it opens in the same way.
+
+### Let every use have its own
+
+A text, a look or the content of an open component is the same wherever the component is used, until you make it a property:
+
+1. In the open component, select the element.
+2. Choose **Make a property…** in Properties, in the menu of a right click or with `Ctrl+/`.
+3. Choose what to make a property: its text, another value that is set, or **What is inside**.
+4. Type a name for it and choose **Make property**.
+
+Nothing looks different at first, because every use keeps what was there. Go back to the screen, select a use and give it its own value in Properties. What was inside becomes the content of the component, so you can then put other elements into a use.
+
+If the code of the component does not allow it, Studio says why and changes nothing. A developer can add the property in the source then.
 
 ### Make a component
 
 Select an element, or several that are next to each other, and choose **Create component…** in the menu of a right click or with `Ctrl+/`. Type a name and choose a new file or the file of the screen. Your selection becomes the first use of the new component.
+
+![The dialog for a new component](images/create-component.png)
 
 What the selection takes from the screen, such as a title, becomes a property of the component. Some things cannot be passed on safely, such as a click that changes something else on the screen. Studio then says what is in the way and changes nothing.
 

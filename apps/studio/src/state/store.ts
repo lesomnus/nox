@@ -220,6 +220,7 @@ export type StudioState = Focus & {
     | "open"
     | "new"
     | "component"
+    | "property"
     | "actions"
     | "shared"
     | "states";
@@ -2304,6 +2305,12 @@ export const wrapLayers = (
 /** Ask for the name of a component that these layers become. */
 export const askComponent = (given: readonly string[]) =>
   onOutermost(given, false, () => setState({ dialog: "component" }));
+/** Ask which value of a layer becomes a property of the open component. */
+export const askProperty = (id: string) =>
+  consented([id], false, () => {
+    select(id);
+    setState({ dialog: "property" });
+  });
 /** Remove a container and leave its children in its place. */
 export const unwrapLayer = (id: string) =>
   onOutermost([id], false, ([id], layers) =>

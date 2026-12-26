@@ -287,6 +287,7 @@ function applies(command: AnyCommand, at: (id: string) => Match | null) {
     case "unset":
     case "unwrap":
     case "retag":
+    case "expose":
       return node.same;
     case "insert":
     case "paste":

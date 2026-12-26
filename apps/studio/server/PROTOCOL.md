@@ -193,6 +193,8 @@ The list leaves out hidden files, what a `.gitignore` or `.ignore` below the roo
 
 `document.extract` fails with `revision_conflict` if the document has moved on, and with `edit_rejected` for the reasons that the command has: `invalid_name` (it does not start with a capital letter), `name_taken`, `not_siblings` and `needs_scope`, whose message names what cannot be passed on.
 
+`expose` makes a value of the element `id` a property of the component around it, called `as`. `name` is the field with the value, `content` for the text. The property is optional and has the old value as its default, so that every use stays as it is, and the command adds its type to that of the props. With `children` as `name` and `as`, what is inside of the element becomes the default of `children`. The component has to be a function that takes no parameter, or one that takes its properties apart, with a type literal or with a type or an interface of the file that nothing else uses. The reasons to refuse it are `invalid_name` (it does not start with a small letter or is a word of the language), `name_taken`, `invalid_path` (there is no such value), `not_container`, `locked_property` and `needs_scope`, whose message says what is in the way. A task needs the operation `expose`, and a target that has the whole component and the type of its props. It needs no `logic` for it.
+
 The `components` of a model are those that the file declares: `name`, `line`, `start` and `end` of the code, `top` if nothing is around it, and the `exports` that other files import it by. An instance of one is a layer with `local` and the same `definition.start`.
 
 ## Leases
@@ -241,14 +243,14 @@ A task records what was asked, who works on it, and what it may change. It is al
 
 **Scope.** A task without permission for a change cannot make it, whichever command it uses.
 
-| Field                  | Allows                                                                                                                                                                         |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `targets[].components` | These top-level components, with everything inside them                                                                                                                        |
-| `targets[].functions`  | These functions, or handlers by their path, such as `ProfileCard.toggleFollow`                                                                                                 |
-| `targets[].jsx`        | The JSX of these components and nothing else of them                                                                                                                           |
-| `operations`           | Design commands by `type`: `set` (also for `list` and `renumber`), `unset`, `insert`, `move`, `reparent`, `wrap`, `unwrap`, `retag`, `paste`, `duplicate`, `remove`, `extract` |
-| `code`                 | `jsx`: elements, attributes and the expressions in them. `logic`: state, handlers and other code of a component.                                                               |
-| `imports`              | Modules whose imports may change, by exact specifier. `*` allows every module.                                                                                                 |
+| Field                  | Allows                                                                                                                                                                                   |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `targets[].components` | These top-level components, with everything inside them                                                                                                                                  |
+| `targets[].functions`  | These functions, or handlers by their path, such as `ProfileCard.toggleFollow`                                                                                                           |
+| `targets[].jsx`        | The JSX of these components and nothing else of them                                                                                                                                     |
+| `operations`           | Design commands by `type`: `set` (also for `list` and `renumber`), `unset`, `insert`, `move`, `reparent`, `wrap`, `unwrap`, `retag`, `paste`, `duplicate`, `remove`, `extract`, `expose` |
+| `code`                 | `jsx`: elements, attributes and the expressions in them. `logic`: state, handlers and other code of a component.                                                                         |
+| `imports`              | Modules whose imports may change, by exact specifier. `*` allows every module.                                                                                                           |
 
 A target without `components`, `functions` and `jsx` is the whole file, and a task shows `components: null` for it. The server refuses a command whose type is not allowed. The engine then compares the file before and after each command, so a `replace_body` that also changes the JSX needs the permission for JSX. Importing a Nox component that a design command inserts needs no permission of its own. Design commands do not lend their permission to code: without `code: ["jsx"]`, send them in a batch of their own.
 

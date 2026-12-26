@@ -12,6 +12,7 @@ import { Glyph } from "../icons";
 import { iconOf } from "../layers/row";
 import {
   activeLayer,
+  askProperty,
   lockedBy,
   isRemovable,
   layerNow,
@@ -31,6 +32,7 @@ import {
   potentialLayers,
 } from "../state/store";
 import { ownOf } from "../state/app";
+import { canExpose } from "../state/expose";
 import { statesOf } from "../state/preview-states";
 import { isRun, runsOf } from "../state/runs";
 import { canBecome, kindsFor } from "../state/nesting";
@@ -456,8 +458,32 @@ function Properties({
           </p>
         </section>
       )}
+      {!several && !locked && <PropertyOfComponent layer={chosen[0]} />}
       {!several && <Source {...sourceOf(layer)} />}
     </>
+  );
+}
+
+/** Lets the uses of the open component have something of a layer their own way. */
+function PropertyOfComponent({ layer }: { layer: Layer }) {
+  const component = useStudio((s) => s.component);
+  const possible = useStudio((s) => canExpose(layer, s));
+  if (!component || !possible) return null;
+  return (
+    <section className="inspector-section" aria-label="Component property">
+      <h3>Property of {component}</h3>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => void askProperty(layer.id)}
+      >
+        Make a property…
+      </Button>
+      <p className="inspector-hint">
+        Every use of {component} can then have its own text, look or content
+        here.
+      </p>
+    </section>
   );
 }
 
