@@ -588,3 +588,119 @@ export function Heading({ title }: { title: string }) {
     let code = human.err("document.extract", params).await;
     assert_eq!(code, "edit_rejected");
 }
+
+#[tokio::test]
+async fn a_new_file_comes_and_goes_with_the_change_that_needs_it() {
+    let source = "import { Stack, Text } from \"@lesomnus/nox\";
+
+export default function Screen() {
+  return (
+    <Stack>
+      <Text>One</Text>
+    </Stack>
+  );
+}
+";
+    let part = "import { Text } from \"@lesomnus/nox\";
+
+export function Part() {
+  return <Text>One</Text>;
+}
+";
+    let server = Server::tsx(&[("src/screen.tsx", source), ("src/other.tsx", source)]).await;
+    let human = server.client("human").await;
+    let screen = human.open("src/screen.tsx").await;
+    let there = || server.path("src/part.tsx").exists();
+    let run = |id: &str, revision: &str, path: &str| {
+        let edit = json!({
+            "document": screen.id, "revision": revision,
+            "type": "extract", "id": id, "name": "Part", "module": "./part",
+        });
+        json!({
+            "summary": "Create", "edits": [edit],
+            "create": { "path": path, "source": part },
+        })
+    };
+    // An edit that fails leaves nothing behind.
+    let wrong = run("n7", &screen.revision, "src/part.tsx");
+    assert_eq!(human.err("task.run", wrong).await, "edit_rejected");
+    assert!(!there());
+    let stale = run("n1", "stale", "src/part.tsx");
+    assert_eq!(human.err("task.run", stale).await, "revision_conflict");
+    assert!(!there());
+    let taken = run("n1", &screen.revision, "src/other.tsx");
+    assert_eq!(human.err("task.run", taken).await, "already_exists");
+    assert_eq!(server.text("src/screen.tsx"), source);
+    let ai = server.client("ai").await;
+    let forbidden = run("n1", &screen.revision, "src/part.tsx");
+    assert_eq!(ai.err("task.run", forbidden).await, "forbidden");
+
+    let created = run("n1", &screen.revision, "src/part.tsx");
+    human.ok("task.run", created).await;
+    let after = server.text("src/screen.tsx");
+    assert_eq!(server.text("src/part.tsx"), part);
+    let lease = async || {
+        let token = human.acquire(&screen.id).await;
+        json!({ "leases": [{ "document": screen.id, "token": token }] })
+    };
+    let undone = human.ok("history.undo", lease().await).await;
+    assert_eq!(undone["kept"], json!(null));
+    assert!(!there());
+    assert_eq!(server.text("src/screen.tsx"), source);
+    human.ok("history.redo", lease().await).await;
+    assert_eq!(server.text("src/part.tsx"), part);
+    assert_eq!(server.text("src/screen.tsx"), after);
+
+    // It stays for whoever uses it.
+    let other = format!("import {{ Part }} from \"./part\";\n{source}");
+    write(&server.path("src/other.tsx"), &other);
+    let undone = human.ok("history.undo", lease().await).await;
+    assert_eq!(undone["kept"], "src/part.tsx");
+    assert!(there());
+    human.ok("history.redo", lease().await).await;
+    write(&server.path("src/other.tsx"), source);
+
+    // Or works on it, or has changed it.
+    let file = human.open("src/part.tsx").await;
+    let token = human.acquire(&file.id).await;
+    let undone = human.ok("history.undo", lease().await).await;
+    assert_eq!(undone["kept"], "src/part.tsx");
+    human
+        .ok(
+            "lease.release",
+            json!({ "leases": [{ "document": file.id, "token": token }] }),
+        )
+        .await;
+    human.ok("history.redo", lease().await).await;
+    write(&server.path("src/part.tsx"), "mine");
+    let undone = human.ok("history.undo", lease().await).await;
+    assert_eq!(undone["kept"], "src/part.tsx");
+    assert_eq!(server.text("src/part.tsx"), "mine");
+}
+
+#[tokio::test]
+async fn a_new_file_goes_also_after_a_restart() {
+    let source = "import { Text } from \"@lesomnus/nox\";
+export default () => <main><Text>One</Text></main>;
+";
+    let server = Server::tsx(&[("src/screen.tsx", source)]).await;
+    let human = server.client("human").await;
+    let screen = human.open("src/screen.tsx").await;
+    let edit = json!({
+        "document": screen.id, "revision": screen.revision,
+        "type": "extract", "id": "n0", "name": "Part", "module": "./part",
+    });
+    let create = json!({ "path": "src/part.tsx", "source": "one" });
+    let params = json!({ "summary": "Create", "edits": [edit], "create": create });
+    let made = human.ok("task.run", params).await;
+    drop(human);
+    let server = server.restart().await;
+    let human = server.client("human").await;
+    let screen = human.open("src/screen.tsx").await;
+    let token = human.acquire(&screen.id).await;
+    let leases = json!([{ "document": screen.id, "token": token }]);
+    let params = json!({ "entry": made["entry"], "leases": leases });
+    human.ok("history.undo", params).await;
+    assert!(!server.path("src/part.tsx").exists());
+    assert_eq!(server.text("src/screen.tsx"), source);
+}

@@ -369,3 +369,54 @@ export default function Screen() {
     await expect(studio.screen().getByText("ADA")).toBeVisible();
   });
 });
+
+test("keys are about the screen that is on its way, also if that takes a while", async ({
+  studio,
+  page,
+}) => {
+  const box = page.getByRole("region", { name: "Component", exact: true });
+  await studio.selectLayer(5);
+  await expect(box).toContainText("Price");
+  const without = source.replace("      <Price amount={12} />\n", "");
+  await page.route(/__nox\/(screens|component)/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await route.continue();
+  });
+  await page.locator(".viewport").focus();
+  const place = page.getByRole("navigation", { name: "Open component" });
+
+  // Nothing is selected in the component that comes, so there is nothing to delete.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Delete");
+  await expect(place).toContainText("Price");
+  expect(studio.read()).toBe(source);
+  expect(readFileSync(studio.file.replace("profile", "price"), "utf8")).toBe(
+    price,
+  );
+
+  // Back on the screen, the instance is selected again.
+  await studio.loaded();
+  await studio.selectLayer(1);
+  await place.getByRole("button", { name: "Close component" }).click();
+  await page.locator(".viewport").focus();
+  await page.keyboard.press("Delete");
+  await studio.saved(without);
+  expect(readFileSync(studio.file.replace("profile", "price"), "utf8")).toBe(
+    price,
+  );
+
+  // Undo is for the screen as well, and not for the file of the component.
+  await page.keyboard.press("Control+z");
+  await studio.saved(source);
+  await studio.selectLayer(5);
+  await page.keyboard.press("Control+/");
+  await page
+    .getByRole("combobox", { name: "Find an action" })
+    .fill("edit comp");
+  await page.keyboard.press("Enter");
+  await expect(place).toContainText("Price");
+  await studio.loaded();
+  await place.getByRole("button", { name: "Close component" }).click();
+  await page.keyboard.press("Control+Shift+z");
+  await studio.saved(without);
+});

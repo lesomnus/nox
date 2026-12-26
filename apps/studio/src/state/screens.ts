@@ -30,6 +30,7 @@ import {
   nameOf,
   notify,
   replaceScreen,
+  screenComes,
   saveText,
   settleInput,
   takeOffered,
@@ -207,7 +208,12 @@ let latest = 0;
  * Opens another TSX file of the workspace here, or a component of one. Returns its path once this
  * window shows it.
  */
-export async function openScreen(path: string, target?: Target) {
+export function openScreen(path: string, target?: Target) {
+  const done = openNow(path, target);
+  screenComes(done);
+  return done;
+}
+async function openNow(path: string, target?: Target) {
   const turn = ++latest;
   const opened = await openPath(path);
   // Somebody was faster to choose another one than the dev server to answer.
@@ -272,7 +278,12 @@ export function isEditable(layer: Layer) {
   return moduleOf(appProject(), file, layer.module).startsWith("/");
 }
 /** Opens the component that a layer is one use of. */
-export async function editComponent(id = getState().selected) {
+export function editComponent(id = getState().selected) {
+  const done = enterComponent(id);
+  screenComes(done);
+  return done;
+}
+async function enterComponent(id: string) {
   const state = getState();
   const { model } = state;
   const layer = model.layers.find((l) => l.id === id);

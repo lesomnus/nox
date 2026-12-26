@@ -389,7 +389,7 @@ impl Tasks {
         id
     }
 
-    fn on<'a>(&'a self, document: &'a str) -> impl Iterator<Item = &'a Task> {
+    pub(crate) fn on<'a>(&'a self, document: &'a str) -> impl Iterator<Item = &'a Task> {
         self.all
             .values()
             .filter(move |t| t.state.active() && t.drafts.contains_key(document))
@@ -1286,7 +1286,34 @@ impl Core {
     }
 
     /// Acquires the files, edits, commits and gives back what the session did not hold before.
-    pub(crate) fn run_task(&mut self, caller: &Actor, params: TaskRun) -> Outcome<Value> {
+    pub(crate) fn run_task(&mut self, caller: &Actor, mut params: TaskRun) -> Outcome<Value> {
+        let Some(file) = params.create.take() else {
+            return self.run_alone(caller, params);
+        };
+        if caller.kind != SessionKind::Human {
+            return Err(Failure::new(
+                Code::Forbidden,
+                "Only a person can add a file.",
+            ));
+        }
+        // One that is there already, and the same, is not taken away again.
+        let added = self.add_file(&file, false)?;
+        let mut result = self.run_alone(caller, params);
+        match &mut result {
+            Ok(done) if added => {
+                if let Some(entry) = done["entry"].as_str() {
+                    self.with_file(entry, file);
+                }
+            }
+            Err(_) if added => {
+                self.take_file(&file);
+            }
+            _ => {}
+        }
+        result
+    }
+
+    fn run_alone(&mut self, caller: &Actor, params: TaskRun) -> Outcome<Value> {
         let documents: BTreeSet<_> = params.edits.iter().map(|e| e.document.clone()).collect();
         let acquire = LeaseAcquire {
             documents: documents.iter().cloned().collect(),

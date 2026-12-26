@@ -368,7 +368,13 @@ type Travel = {
     /** Also if somebody else changed the same nodes since. */
     force?: boolean;
   };
-  result: { entry: HistoryEntry; documents: Revisions };
+  result: {
+    entry: HistoryEntry;
+    documents: Revisions;
+    /** The path of a file that the step could not take away. */ kept:
+      | string
+      | null;
+  };
 };
 type None = Record<string, never>;
 
@@ -520,7 +526,12 @@ export type Operations = {
     result: { task: Task };
   };
   "task.run": {
-    params: { summary: string; edits: Edit[]; extend?: string };
+    params: {
+      summary: string;
+      edits: Edit[];
+      extend?: string;
+      create?: { path: string; source: string };
+    };
     result: {
       task: Task;
       files: DraftFile[];

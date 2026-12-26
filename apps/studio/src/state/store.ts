@@ -574,24 +574,51 @@ function denied(values = false) {
 }
 
 /** Whether an edit made now would be saved, at once or in a moment. Says why not. */
-export const mayEdit = () => comesFree() || !denied();
+export const mayEdit = () => comesFree() || comesBack() || !denied();
+/** How long a connection may be lost before anybody hears of it. */
+export const BLIP_MS = 600;
+/** When the connection was lost. */
+let lost: number | undefined;
+function followConnection() {
+  if (!state) return;
+  lost = state.edit.connected ? undefined : (lost ?? Date.now());
+}
+listeners.add(followConnection);
+/** Whether Studio only just lost the connection, which is mostly back at once. */
+export const comesBack = () =>
+  !state.edit.connected && Date.now() - (lost ?? Date.now()) < BLIP_MS;
+/** Ends when Studio is connected again, or when that takes too long. */
+const back = () =>
+  new Promise<void>((resolve) => {
+    const end = () => {
+      stop();
+      clearTimeout(late);
+      resolve();
+    };
+    const stop = subscribe(() => state.edit.connected && end());
+    const late = setTimeout(end, (lost ?? Date.now()) + BLIP_MS - Date.now());
+  });
 /** Whether another window has the file for a moment. Nobody knows that without the server. */
 const comesFree = () =>
   isLocked(state) && !state.heldLong && state.edit.connected;
 /**
- * Does something to layers once another window is done, whose drag takes a moment. `act` gets their
- * IDs of then. Undefined if there is nothing to wait for, or if it would take too long.
+ * Does something to layers once another window is done, whose drag takes a moment, or once a lost
+ * connection is back. `act` gets their IDs of then. Undefined if there is nothing to wait for, or if
+ * it would take too long.
  */
 function onceFree(
   ids: readonly string[],
   act: (ids: string[]) => unknown,
 ): Promise<boolean> | undefined {
-  if (!comesFree() || leaving) return;
+  if (leaving || !(comesFree() || comesBack())) return;
   const { revision } = state.model;
+  const screen = session;
   const go = async () =>
     (await act(
       ids.flatMap((id) => nameIn(id, revision, state.model.revision) || []),
     )) !== false;
+  // `act` looks again, and says why nothing happens if the connection is still lost.
+  if (comesBack()) return back().then(() => session === screen && go());
   return whenFree(go, undefined, { what: "Your change", limit: LONG_MS });
 }
 
@@ -1327,6 +1354,8 @@ export type RunOptions = {
   summary?: string;
   /** The step in the history that this completes. */
   extend?: string;
+  /** A file that comes with it, for `runCode`. */
+  create?: { path: string; source: string };
 };
 
 /** How long the canvas may take to show what an edit selects. It never does if the app throws. */
@@ -1335,8 +1364,22 @@ const ARRIVAL_MS = 3000;
 let arriving: Promise<void> | undefined;
 /** Actions that wait for that, the last one at the end. */
 let waiting: Promise<void> | undefined;
+/** Another screen that is on its way. */
+let coming: Promise<void> | undefined;
+/** Until this ends, the keys are about the screen that somebody chose, and not about the last one. */
+export function screenComes(done: Promise<unknown>) {
+  const mine: Promise<void> = done
+    .then(
+      () => {},
+      () => {},
+    )
+    .then(() => {
+      if (coming === mine) coming = undefined;
+    });
+  coming = mine;
+}
 /** Whether something else will be selected in a moment, also if nothing is now. */
-export const selectionArrives = () => !!(waiting ?? arriving);
+export const selectionArrives = () => !!(waiting ?? coming ?? arriving);
 /**
  * Does something with the selection once the canvas shows what the last edit selects, in the order
  * of the calls. A key right after Ctrl/Cmd+G is about the new group, not about what is in it now.
@@ -1344,6 +1387,7 @@ export const selectionArrives = () => !!(waiting ?? arriving);
 export function onSelection(action: () => unknown) {
   if (!selectionArrives()) return void action();
   const mine = (waiting ?? Promise.resolve())
+    .then(() => coming)
     .then(() => arriving)
     .then(action)
     .then(
@@ -1393,7 +1437,11 @@ async function settleEdit(
   const { notice } = state;
   if (notice?.tone === "error") setState({ notice: undefined });
   try {
-    const { revision, nodes } = await saving;
+    const { revision, nodes, kept } = await saving;
+    if (kept)
+      notify(
+        `${nameOf(kept)} stays, because it was changed or something else uses it.`,
+      );
     if (started !== picks || !follow) return true;
     const after = modelAt(revision);
     if (follow !== "new") anchor = { ids: follow, revision: before.at };
@@ -1419,11 +1467,20 @@ export function run(
   options: RunOptions = {},
 ) {
   const { at = state.model.revision } = options;
+  // The session keeps values by itself until it is connected again.
+  if (!state.edit.connected && setsValues(command))
+    return runNow(command, options);
   return (
     onceFree([], () => runNow(command, { ...options, at })) ??
     runNow(command, options)
   );
 }
+const flat = (command: EditCommand | EditCommand[]) =>
+  [command]
+    .flat()
+    .flatMap((c) => (c.type === "batch" ? c.commands : [c])) as NodeCommand[];
+const setsValues = (command: EditCommand | EditCommand[]) =>
+  flat(command).every((c) => c.type === "set" || c.type === "unset");
 // Edits run one at a time. Each may use the IDs of the version it was made for.
 function runNow(
   command: EditCommand | EditCommand[],
@@ -1431,10 +1488,6 @@ function runNow(
 ): Promise<boolean> {
   const { at = state.model.revision, follow, summary, extend } = options;
   const { layers } = modelAt(at) ?? state.model;
-  const flat = (command: EditCommand | EditCommand[]) =>
-    [command]
-      .flat()
-      .flatMap((c) => (c.type === "batch" ? c.commands : [c])) as NodeCommand[];
   const twins = twinsOf(flat(command), layers);
   const all = twins.length ? [...flat(command), ...twins] : command;
   const scoped = Array.isArray(all)
@@ -1443,9 +1496,7 @@ function runNow(
   // The name of a state goes with the label that it was made from.
   const single = flat(scoped);
   const renames = renamesFor(single, layers, sourceAt(at));
-  const values =
-    !renames.length &&
-    single.every((c) => c.type === "set" || c.type === "unset");
+  const values = !renames.length && setsValues(single);
   if (!leaving && denied(values)) return Promise.resolve(false);
   return finish(
     renames.length
@@ -1471,15 +1522,15 @@ export function runCode(
   commands: readonly AnyCommand[],
   summary: string,
   at = state.model.revision,
-  options: Pick<RunOptions, "follow" | "extend"> = {},
+  options: Pick<RunOptions, "follow" | "extend" | "create"> = {},
 ): Promise<boolean> {
   const later = onceFree([], () => runCode(commands, summary, at, options));
   if (later) return later;
-  const { follow, extend } = options;
+  const { follow, extend, create } = options;
   const { layers } = session.modelOf(at) ?? state.model;
   if (denied()) return Promise.resolve(false);
   return finish(
-    session.applyCode(commands, { at, summary, extend }),
+    session.applyCode(commands, { at, summary, extend, create }),
     { layers, at },
     follow,
   );
@@ -1493,6 +1544,7 @@ export async function undo() {
   await unsent();
   // So is what still waits for its selection.
   await waiting;
+  await coming;
   await takeStep("undo");
 }
 /** Ends when every edit that was asked for is saved, or refused. */
@@ -1502,7 +1554,10 @@ export async function settleEdits() {
   await waiting;
   await session.settled();
 }
-export const redo = () => takeStep("redo");
+export async function redo() {
+  if (coming) await coming;
+  await takeStep("redo");
+}
 type Travel = "undo" | "redo";
 /**
  * Undo and redo stay in the open file, because a change of another one would go unnoticed. A step
