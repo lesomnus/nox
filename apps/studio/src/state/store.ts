@@ -8,7 +8,7 @@ import {
   type Layer,
   type Model,
 } from "../../../../tooling/catalog";
-import { dom, nodeOf } from "../canvas/dom";
+import { copyNear, dom, nodeOf } from "../canvas/dom";
 import { clearPreview, draw, drawLive } from "../canvas/preview";
 import { cancelGesture, gestureActive } from "../canvas/gesture";
 import { isAmendable } from "../client/state";
@@ -1139,6 +1139,8 @@ export function toggleSelected(id: string, instance = 0) {
   );
 }
 export const isSelected = (id: string) => state.selection.includes(id);
+/** Selects a layer around, in or next to the selected one, in the same item of a list. */
+export const selectNear = (id: string) => select(id, copyNear(id));
 /** Work in another frame. The same element stays selected. */
 export function setFrame(frame: number) {
   if (frame !== state.frame && state.frames[frame])

@@ -15,7 +15,7 @@ import {
   openInsert,
   redo,
   removeLayers,
-  select,
+  selectNear,
   selectionArrives,
   selectAll,
   setMode,
@@ -142,7 +142,7 @@ const step = (by: 1 | -1) => {
   const siblings = siblingsOf(model.layers, selected);
   const index = siblings.findIndex((l) => l.id === selected);
   const next = siblings[index + by];
-  if (next) select(next.id);
+  if (next) selectNear(next.id);
   return !!next;
 };
 

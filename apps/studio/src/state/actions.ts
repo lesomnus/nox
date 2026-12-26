@@ -29,6 +29,7 @@ import {
   removeLayers,
   retagLayers,
   selectAll,
+  selectNear,
   startRename,
   toggleOpened,
   unwrapLayer,
@@ -134,13 +135,15 @@ export function selectChildren() {
   const ids = chosen().flatMap((l) =>
     childrenOf(layers, l.id).map((c) => c.id),
   );
-  if (ids.length) selectAll(ids);
+  if (ids.length === 1) selectNear(ids[0]);
+  else if (ids.length) selectAll(ids);
   return ids.length > 0;
 }
 export function selectParent() {
   const [layer] = chosen();
   const parent = layer && parentOf(getState().model.layers, layer.id);
-  selectAll(parent ? [parent.id] : []);
+  if (parent) selectNear(parent.id);
+  else selectAll([]);
   if (parent) reveal(parent.id);
 }
 

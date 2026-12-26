@@ -20,7 +20,7 @@ import {
   nameOfLayer,
   openInsert,
   retagLayers,
-  select,
+  selectNear,
   setMode,
   setState,
   shownPreview,
@@ -242,7 +242,7 @@ const Title = memo(function Title({
               key={parent.id}
               type="button"
               data-nox-focus-ring=""
-              onClick={() => select(parent.id)}
+              onClick={() => selectNear(parent.id)}
             >
               {nameOfLayer(parent)}
             </button>
