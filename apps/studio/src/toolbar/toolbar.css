@@ -227,7 +227,7 @@
 }
 .offline {
   position: absolute;
-  z-index: 4;
+  z-index: var(--z-offline);
   inset: 0;
   display: grid;
   place-items: center;
@@ -254,7 +254,7 @@
 }
 .error-notice {
   position: absolute;
-  z-index: 3;
+  z-index: var(--z-notice);
   left: 50%;
   bottom: 16px;
   translate: -50% 0;

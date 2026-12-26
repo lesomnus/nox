@@ -698,15 +698,31 @@ function placeLine(drag: Drag | undefined): Rect | undefined {
     : undefined;
 }
 
+/** How much room the button of a change takes. */
+const MARK = 18;
 /** What the agent changed so far, each with a button for its code. */
 function Marks() {
   const changes = useLayerChanges();
+  const view = useStudio((s) => s.view);
   if (!useMarksShown()) return null;
-  return changes.flatMap((change, at) => {
+  // Corners meet where one element is in another without a padding. Each button has its own place.
+  const taken: { x: number; y: number }[] = [];
+  const placeFor = (rect: Rect) => {
+    const { x, y, width } = onScreen(rect, view);
+    for (let order = 0; ; order++) {
+      const at = { x: x + width - order * MARK, y };
+      if (
+        taken.some(
+          (t) => Math.abs(t.x - at.x) < MARK && Math.abs(t.y - at.y) < MARK,
+        )
+      )
+        continue;
+      taken.push(at);
+      return order;
+    }
+  };
+  return changes.flatMap((change) => {
     const gone = change.kind === "removed";
-    const order = changes
-      .slice(0, at)
-      .filter((c) => c.node === change.node).length;
     return nodesOf(change.node).map((node, index) => (
       <Placed
         key={`${keyOf(change)}-${index}`}
@@ -716,7 +732,9 @@ function Marks() {
           gone ? undefined : change.kind === "added" ? "added" : "changed"
         }
       >
-        {index === 0 && <ChangeButton change={change} order={order} />}
+        {index === 0 && (
+          <ChangeButton change={change} order={placeFor(rectOf(node))} />
+        )}
       </Placed>
     ));
   });
@@ -727,6 +745,8 @@ function AskButton({ id, box, zoom }: { id: string; box: Rect; zoom: number }) {
   const offered = useAssistant(
     (s) => !!s.status?.available && !s.external && !s.ask,
   );
+  const changes = useLayerChanges();
+  const marked = useMarksShown();
   // The size is in the middle.
   if (!offered || box.width * zoom < 130) return null;
   const size = { width: 22 / zoom, height: 20 / zoom };
@@ -740,11 +760,17 @@ function AskButton({ id, box, zoom }: { id: string; box: Rect; zoom: number }) {
       ? "above"
       : undefined;
   if (!side) return null;
+  // The buttons of changes are in the same corner.
+  const marks =
+    marked && side === "above"
+      ? changes.filter((c) => c.node === id).length
+      : 0;
   return (
     <button
       type="button"
       tabIndex={-1}
       className="ask-open"
+      style={{ right: marks * MARK }}
       data-side={side}
       aria-label="Ask the assistant about this"
       title={`Ask the assistant about this (${mod}+K)`}
