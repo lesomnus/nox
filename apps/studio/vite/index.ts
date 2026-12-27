@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
@@ -55,6 +56,13 @@ const noSetup = fileURLToPath(
 const own = ["agent", "server", "src", "tests", "vite"].map((name) =>
   fileURLToPath(new URL("../" + name, import.meta.url)),
 );
+/**
+ * The name of a class of a CSS Module. Vite's own names change with every edit of the file. The
+ * sheet then applies before React draws the screen with the new names, and in between nothing on
+ * the screen has the styles of its classes.
+ */
+const classNameIn = (name: string, file: string) =>
+  `_${name}_${createHash("sha256").update(file).digest("hex").slice(0, 8)}`;
 /** What a frame runs besides the screen. */
 const frame = normalizePath(
   fileURLToPath(new URL("../src/frame/main.tsx", import.meta.url)),
@@ -145,7 +153,12 @@ export function noxStudio({
     name: "nox-studio",
     enforce: "pre",
     apply: "serve",
-    config: () => ({
+    config: ({ css }) => ({
+      // An app that names its classes itself keeps its names.
+      ...(css?.modules !== false &&
+        !css?.modules?.generateScopedName && {
+          css: { modules: { generateScopedName: classNameIn } },
+        }),
       server: {
         fs: {
           // The directory has the address and the token of the edit server for AI agents. The

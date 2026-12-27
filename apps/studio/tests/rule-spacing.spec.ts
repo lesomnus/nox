@@ -138,6 +138,38 @@ test("a side and a gap go to the declaration that says them", async ({
   expect(studio.read()).toBe(source);
 });
 
+test("an element keeps its class while a changed style sheet comes in", async ({
+  studio,
+  page,
+}) => {
+  await select(studio, "ul");
+  const list = studio.screen().locator("ul");
+  await expect(list).toHaveCSS("display", "flex");
+  // The new sheet applies at once, and React draws the screen again only some time after.
+  await list.evaluate((node) => {
+    const seen = new Set<string>();
+    Object.assign(window, { seen });
+    const look = () => seen.add(getComputedStyle(node).display);
+    new MutationObserver(look).observe(document.head, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+  });
+  await drag({ studio, page }, "Padding left", { x: 9 });
+  await drop(page);
+  await page.getByRole("button", { name: "Change all 2 elements" }).click();
+  const side = css.replace("padding-left: 40px", "padding-left: 49px");
+  await expect.poll(() => read(studio)).toBe(side);
+  await expect(list).toHaveCSS("padding-left", "49px");
+  await expect(list).not.toHaveAttribute("style", /padding/);
+  expect(
+    await list.evaluate(() => [
+      ...(window as unknown as { seen: Set<string> }).seen,
+    ]),
+  ).toEqual(["flex"]);
+});
+
 test("the element is changed if it says the padding or no editable rule does", async ({
   studio,
   page,
