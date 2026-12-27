@@ -561,7 +561,7 @@ export class AgentRunner {
           },
           signal: abort.signal,
           text: (delta) => {
-            answer = "";
+            if (delta) answer = "";
             thought.flush();
             said.add(delta);
           },

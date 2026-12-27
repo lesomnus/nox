@@ -319,6 +319,16 @@ const scripts: Script[] = [
     },
   },
   {
+    // Something that only the person knows.
+    request: /link (?:it|this) to our (\w+)/i,
+    async run(use, [, place]) {
+      await use("studio_commit", {
+        note: `What is the address of your ${place}?`,
+      });
+      return "";
+    },
+  },
+  {
     request: /fail/i,
     async run() {
       throw new Error("The scripted agent failed, as asked.");

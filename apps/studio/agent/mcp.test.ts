@@ -491,9 +491,7 @@ export default function Screen() {
       message: "Only the last 2 edits of this draft can be taken back.",
     });
     expect((await use("studio_undo", { steps: 2 })).note).toContain("Nothing");
-    await vi.waitFor(() =>
-      expect(current(human, task.id).changes).toEqual([]),
-    );
+    await vi.waitFor(() => expect(current(human, task.id).changes).toEqual([]));
   });
 
   it("holds code to the properties of Nox and to the types of the app", async () => {
