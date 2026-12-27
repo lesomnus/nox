@@ -20,6 +20,22 @@ it("tells what the person points at", () => {
   expect(prompt.endsWith("Align these")).toBe(true);
 });
 
+it("tells an element from others of its name", () => {
+  const selection = { path: "a.tsx", node: "x1", name: "PlanCard" };
+  const told = buildPrompt(
+    "Change this",
+    { ...selection, component: "Plans" },
+    [],
+    {
+      line: 35,
+      tag: '<PlanCard name="Team" />',
+    },
+  );
+  expect(told).toContain(
+    'PlanCard (node x1, line 35: `<PlanCard name="Team" />`) in Plans of a.tsx.',
+  );
+});
+
 it("does not repeat messages that were replaced", () => {
   const turn = (id: number, prompt: string, replaces?: number): ChatEvent => ({
     id,

@@ -120,16 +120,50 @@ pub fn catalog(names: &[&str], own: Option<&str>) -> Result<Value, String> {
             "project": of_app.iter().map(|c| json!({ "id": c["id"], "name": c["name"] })).collect::<Vec<_>>(),
         }));
     }
-    let mut found = Vec::new();
+    let presets = list(&catalog["presets"]);
+    let (mut found, mut sources) = (Vec::new(), Vec::new());
     for name in names {
+        // A preset that is a component goes by the name of that, and has nothing to add.
+        let named = |p: &&Value| p["id"] == *name && p["name"] == *name;
+        if let Some(preset) = presets.iter().find(named) {
+            let component = preset["component"].as_str().unwrap_or_default();
+            let source = preset["template"].as_str().unwrap_or_default();
+            let source = source.replace("{tag}", component);
+            sources.push(json!({ "name": name, "component": component, "source": source }));
+            continue;
+        }
         let component = components
             .iter()
             .find(|c| c["name"] == *name || c["id"] == *name);
-        found.push(
-            component
-                .ok_or_else(|| format!("The catalog has no {name}."))?
-                .clone(),
-        );
+        let mut component = component
+            .ok_or_else(|| format!("The catalog has no {name}."))?
+            .clone();
+        if let Some(view) = component.as_object_mut() {
+            view.shift_remove("omitted");
+        }
+        found.push(component);
     }
-    Ok(json!({ "tokens": catalog["tokens"].take(), "components": found }))
+    let mut view = json!({ "tokens": catalog["tokens"].take(), "components": found });
+    if !sources.is_empty() {
+        view["presets"] = json!(sources);
+    }
+    Ok(view)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tells_the_handlers_of_a_component_and_the_source_of_a_preset() {
+        let found = catalog(&["Dialog", "nox.preset.text-field"], None).unwrap_or_default();
+        let dialog = &found["components"][0];
+        assert_eq!(dialog["events"]["onClose"]["signature"], "() => void");
+        assert_eq!(dialog["bindings"]["open"]["type"], "boolean");
+        assert_eq!(dialog["omitted"], Value::Null);
+        let preset = &found["presets"][0];
+        let source = preset["source"].as_str().unwrap_or_default();
+        assert!(source.starts_with("<FormField"), "{preset}");
+        assert!(catalog(&["Nothing"], None).is_err());
+    }
 }

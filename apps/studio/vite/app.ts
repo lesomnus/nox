@@ -92,8 +92,11 @@ export async function checkNox(root: string, uiNames: ReadonlySet<string>) {
       `The catalog of ${NOX} ${version} has version ${theirs.version}, and this Studio reads ${catalogVersion}. Studio uses its own, so some properties may not match.`,
     );
   }
+  // Code is not held to a catalog that describes another version.
+  const lenient = notices.length > 0 && { attributes: [] };
   const missing = componentNames.filter((name) => !names.has(name));
-  if (!missing.length) return { notices };
+  if (!missing.length)
+    return { notices, ...(lenient && { catalog: { ...own, ...lenient } }) };
   notices.push(
     `${NOX} ${version} of this app lacks ${missing.join(", ")}. Studio does not offer ${missing.length === 1 ? "it" : "them"}.`,
   );
@@ -102,6 +105,7 @@ export async function checkNox(root: string, uiNames: ReadonlySet<string>) {
     missing.some((n) => new RegExp(`<${n}\\b`).test(code));
   const catalog: CatalogData = {
     ...own,
+    ...lenient,
     components: own.components.filter((c) => !gone.has(c.name)),
     presets: own.presets
       .filter((p) => !gone.has(p.component ?? p.name) && !uses(p.template))

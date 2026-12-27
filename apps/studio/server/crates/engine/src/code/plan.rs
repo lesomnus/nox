@@ -147,7 +147,7 @@ impl<'a> File<'a> {
         self.replace(function.body, &snippet::body(code, function)?)
     }
 
-    pub fn add_function(&self, name: &str, code: &str, after: Option<&str>) -> Plan {
+    pub fn add_function(&self, name: Option<&str>, code: &str, after: Option<&str>) -> Plan {
         let (snippet, item) = snippet::statement(code, FUNCTION)?;
         if nature(&item) != Nature::Function || item.function.is_none() {
             return Err(CodeError::InvalidSnippet(FUNCTION));
@@ -155,7 +155,7 @@ impl<'a> File<'a> {
         self.add(name, &snippet, &item, after)
     }
 
-    pub fn add_const(&self, name: &str, code: &str, after: Option<&str>) -> Plan {
+    pub fn add_const(&self, name: Option<&str>, code: &str, after: Option<&str>) -> Plan {
         let (snippet, item) = snippet::statement(code, CONST)?;
         if !item.constant || item.declarators != 1 || nature(&item) != Nature::Value {
             return Err(CodeError::InvalidSnippet(CONST));
@@ -163,7 +163,10 @@ impl<'a> File<'a> {
         self.add(name, &snippet, &item, after)
     }
 
-    fn add(&self, name: &str, snippet: &Snippet, new: &Item, after: Option<&str>) -> Plan {
+    fn add(&self, name: Option<&str>, snippet: &Snippet, new: &Item, after: Option<&str>) -> Plan {
+        let Some(name) = name else {
+            return self.add_on_top(snippet, new, after);
+        };
         let (owner, function) = component(self.syntax, name)?;
         self.check_new(owner, &new.names)?;
         let items = &function.items;
@@ -185,6 +188,55 @@ impl<'a> File<'a> {
             None => limit.checked_sub(1),
         };
         self.place(function, anchor, snippet, new, limit)
+    }
+
+    /// Adds a declaration to the file itself: after `after`, or else after the imports.
+    fn add_on_top(&self, snippet: &Snippet, new: &Item, after: Option<&str>) -> Plan {
+        if new.hook {
+            return Err(CodeError::UnsupportedTarget(
+                "A hook only works in a component. Name it as `component`.",
+            ));
+        }
+        if let Some(name) = new.names.iter().find(|name| is_top(self.syntax, name)) {
+            return Err(CodeError::NameConflict(name.clone()));
+        }
+        let newline = self.newline();
+        let text = snippet.indented("", newline);
+        let previous = match after {
+            Some(after) => {
+                let entry = find(self.syntax, after)?;
+                if !entry.is_top() {
+                    return Err(CodeError::UnsupportedTarget(
+                        "`after` has to be at the top level of the file, like the new one.",
+                    ));
+                }
+                Some(entry.range)
+            }
+            None => {
+                let mut imports = self.syntax.items.iter().filter(|i| i.import.is_some());
+                let last = imports.next_back().map(|item| item.range);
+                last.or(self.syntax.directives.last().copied())
+            }
+        };
+        let Some(previous) = previous else {
+            let start = self.syntax.items.first().map(|item| item.range.start);
+            let at = start.unwrap_or(self.source.len());
+            return Ok(Some(Change::insert(
+                at,
+                format!("{text}{newline}{newline}"),
+            )));
+        };
+        let end = self.line_end(previous.end);
+        let rest = rest_of(self.source, end);
+        let blank = format!("{newline}{newline}");
+        let gap = if rest.starts_with(&blank) || rest.trim().is_empty() {
+            ""
+        } else if rest.starts_with(newline) {
+            newline
+        } else {
+            &blank
+        };
+        Ok(Some(Change::insert(end, format!("{blank}{text}{gap}"))))
     }
 
     pub fn add_state(
@@ -834,14 +886,14 @@ impl<'a> File<'a> {
         }
     }
 
-    /// An element at a place that somebody else worked out.
+    /// Elements at a place that somebody else worked out.
     pub fn put_jsx(&self, place: &Placement, code: &str) -> Plan {
-        let text = snippet::element(code)?.indented(&place.indent, self.newline());
+        let text = snippet::elements(code)?.indented(&place.indent, self.newline());
         Ok(Some(place.insert(&text)))
     }
 
     pub fn insert_jsx(&self, node: usize, index: Option<usize>, code: &str) -> Plan {
-        let snippet = snippet::element(code)?;
+        let snippet = snippet::elements(code)?;
         let fragment = self.syntax.fragments.iter().find(|e| e.range.start == node);
         let element = fragment.map_or_else(|| self.element(node), Ok)?;
         let newline = self.newline();

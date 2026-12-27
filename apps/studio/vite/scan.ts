@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, relative, resolve } from "node:path";
+import type { Checked, TypeProblem } from "./type-check";
 import type * as TS from "typescript";
 import {
   moduleOf,
@@ -139,6 +140,8 @@ type Service = {
   roots: string[];
   /** Imports the components of the configuration, which may be on no screen yet. */
   extra: { path: string; code: string };
+  /** Files as a draft has them, by path. */
+  drafts: Map<string, string>;
   /** Something was added or removed, so imports may mean another file. */
   moved: boolean;
   stamps: Map<string, string>;
@@ -152,6 +155,10 @@ const stampOf = (path: string) => {
     return "none";
   }
 };
+const hashOf = (text: string) =>
+  createHash("sha256").update(text).digest("hex");
+/** What is declared and not used yet is no reason to stop. */
+const UNUSED = new Set([6133, 6138, 6192, 6196, 6198, 6199, 6205]);
 const isInstalled = (path: string) => /\/node_modules\//.test(path);
 const read = (path: string) =>
   existsSync(path) ? readFileSync(path, "utf8") : "";
@@ -201,6 +208,61 @@ export class Scanner {
     return describe(service, program, request, wanted);
   }
 
+  /**
+   * The errors that a draft has and its base had not, or nothing without a compiler. The paths are
+   * absolute.
+   */
+  check(request: Request, files: Checked[]): TypeProblem[] | undefined {
+    const { root } = this;
+    const ts = typescript(root);
+    if (!ts) return;
+    const own = files.map(({ path }) => slashes(path));
+    const service = this.open(ts, request, own);
+    for (const path of service.stamps.keys())
+      if (!isInstalled(path)) service.stamps.delete(path);
+    service.roots = [
+      ...new Set([
+        ...(service.roots.length ? service.roots : service.ambient),
+        ...own,
+      ]),
+    ];
+    const errorsOf = (version: "source" | "base") => {
+      service.drafts = new Map(files.map((f, i) => [own[i], f[version]]));
+      return files.map(({ path }, i) =>
+        [
+          ...service.languages.getSyntacticDiagnostics(own[i]),
+          ...service.languages.getSemanticDiagnostics(own[i]),
+        ]
+          .filter(
+            (d) =>
+              d.category === ts.DiagnosticCategory.Error && !UNUSED.has(d.code),
+          )
+          .map((d) => ({
+            path,
+            line:
+              (d.file?.getLineAndCharacterOfPosition(d.start ?? 0).line ?? 0) +
+              1,
+            message: ts.flattenDiagnosticMessageText(d.messageText, "\n"),
+          })),
+      );
+    };
+    try {
+      const now = errorsOf("source");
+      if (!now.some((found) => found.length)) return [];
+      const before = errorsOf("base");
+      return now.flatMap((found, i) => {
+        const old = before[i].map((e) => e.message);
+        return found.filter(({ message }) => {
+          const at = old.indexOf(message);
+          if (at >= 0) old.splice(at, 1);
+          return at < 0;
+        });
+      });
+    } finally {
+      service.drafts = new Map();
+    }
+  }
+
   private open(ts: typeof TS, request: Request, paths: string[]): Service {
     const { root, service } = this;
     const lock = join(root, "node_modules/.package-lock.json");
@@ -243,20 +305,24 @@ export class Scanner {
       languages: undefined!,
       roots: [],
       extra,
+      drafts: new Map(),
       moved: false,
       stamps: new Map(),
     };
     const { sys } = ts;
     const textOf = (path: string) =>
-      path === extra.path ? extra.code : sys.readFile(path);
+      path === extra.path
+        ? extra.code
+        : (next.drafts.get(path) ?? sys.readFile(path));
     const host: TS.LanguageServiceHost & {
       hasInvalidatedResolutions(path: string): boolean;
     } = {
       getCompilationSettings: () => options,
       getScriptFileNames: () => next.roots,
       getScriptVersion(path) {
-        if (path === extra.path)
-          return createHash("sha256").update(extra.code).digest("hex");
+        if (path === extra.path) return hashOf(extra.code);
+        const draft = next.drafts.get(path);
+        if (draft !== undefined) return hashOf(draft);
         let stamp = next.stamps.get(path);
         if (!stamp) next.stamps.set(path, (stamp = stampOf(path)));
         return stamp;
@@ -501,7 +567,12 @@ function describe(
           .getCallSignatures()
           .some((s) => !takes(s.getReturnType(), checker.getVoidType())),
       );
-      return { kind: "function", ...(returns && { returns: true }) };
+      const signature = checker.typeToString(now).slice(0, 200);
+      return {
+        kind: "function",
+        ...(returns && { returns: true }),
+        signature,
+      };
     }
     if (parts.every((p) => p.flags & ts.TypeFlags.BooleanLike))
       return { kind: "boolean" };

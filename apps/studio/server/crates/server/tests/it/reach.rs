@@ -281,3 +281,29 @@ async fn a_kept_draft_still_asks_after_a_restart() {
         "acknowledgement_required"
     );
 }
+
+#[tokio::test]
+async fn a_host_that_undo_brings_back_has_to_be_agreed_to() {
+    let it = begin(ExecutionPolicy::Ask).await;
+    let (loads, draft) = it.batch(&it.file, load("\"https://a.dev/x\"")).await;
+    let quiet = json!({
+        "type": "replace_declaration",
+        "symbol": "ProfileCard.load",
+        "code": "const load = () => {};",
+    });
+    let (task, _) = it.batch(&draft, quiet).await;
+    assert_eq!(task["capabilities"], json!([]));
+    let agreed = it.answer(2, json!([]));
+    it.human.ok("task.execution.resolve", agreed).await;
+
+    let undo = json!({ "task": it.task, "steps": 1 });
+    let task = it.ai.ok("task.undo", undo).await["task"].clone();
+    assert_eq!(task["capabilities"], loads["capabilities"]);
+    assert_eq!(task["execution"], "pending");
+    let shown = json!({ "document": it.file.id });
+    let shown = it.human.ok("document.preview", shown).await;
+    assert!(!shown.to_string().contains("a.dev"));
+    let refused = it.answer(3, json!([]));
+    let refused = it.human.err("task.execution.resolve", refused).await;
+    assert_eq!(refused, "acknowledgement_required");
+}

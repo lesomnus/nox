@@ -14,7 +14,7 @@ Changes to `@lesomnus/nox`, the component library. The format follows [Keep a Ch
 - `Switch`, `SegmentedControl`, `ValueMenu`, `IconValueMenu`, `PrefixValueMenu`, `SplitLayout` and `ResourceTable` pass `ref`, `className` and native attributes on to their element.
 - `FormField` takes the sizing properties of the primitives. `width="fill"` lets fields share a row.
 - The type `SwitchProps`.
-- `@lesomnus/nox/catalog.json` describes the components for editors such as Nox Studio. Version 1.4.0 of it adds `Comment`, `CommentActions`, `CommentReactions`, `ReactionPicker`, `CommentThread`, `CommentDateDivider`, `Mention`, `CommentComposer` and `CommentFormatToolbar`, the category Discussion and an arrangement with that name.
+- `@lesomnus/nox/catalog.json` describes the components for editors such as Nox Studio. Version 1.5.0 of it adds the handlers of every component with their signatures, the values that an app supplies, and the attributes that code can write. Version 1.4.0 adds `Comment`, `CommentActions`, `CommentReactions`, `ReactionPicker`, `CommentThread`, `CommentDateDivider`, `Mention`, `CommentComposer` and `CommentFormatToolbar`, the category Discussion and an arrangement with that name.
 - A list of the public API, `tooling/api/surface.txt`, which a test compares with the code.
 
 ### Changed

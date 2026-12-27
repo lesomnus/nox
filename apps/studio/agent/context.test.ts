@@ -15,8 +15,11 @@ it("tells every component with its properties in a small text", () => {
       for (const field of fields)
         if (field.name !== "data-nox-name") expect(line).toContain(field.name);
   }
+  expect(text).toMatch(
+    /- Dialog .*\bopen\b.*in code .*onClose: `\(\) => void`/,
+  );
   expect(text).toContain("space (xs, sm, md, lg, xl)");
-  expect(text.length).toBeLessThan(9000);
+  expect(text.length).toBeLessThan(13_000);
 });
 
 it("tells the components of the app by their ID", () => {

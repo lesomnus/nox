@@ -29,6 +29,40 @@ impl Selections {
     }
 }
 
+/// An opening tag on one line, without the end if it is long. It tells an element from the others
+/// of its kind.
+fn opening(source: &str) -> Option<String> {
+    const LIMIT: usize = 160;
+    if !source.starts_with('<') {
+        return None;
+    }
+    let (mut depth, mut quote, mut last) = (0, None, ' ');
+    let mut end = source.len();
+    for (at, c) in source.char_indices() {
+        match (quote, c) {
+            (Some(open), _) if open == c => quote = None,
+            (Some(_), _) => {}
+            (None, '"' | '\'' | '`') => quote = Some(c),
+            (None, '{') => depth += 1,
+            (None, '}') => depth -= 1,
+            (None, '>') if depth == 0 && last != '=' => {
+                end = at + 1;
+                break;
+            }
+            _ => {}
+        }
+        last = c;
+    }
+    let line = source[..end]
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    if line.chars().count() <= LIMIT {
+        return Some(line);
+    }
+    Some(line.chars().take(LIMIT - 1).collect::<String>() + "…")
+}
+
 impl Core {
     pub(crate) fn select(&mut self, actor: &Actor, params: SelectionPublish) -> Outcome<Value> {
         if actor.kind != SessionKind::Human {
@@ -107,14 +141,51 @@ impl Core {
         let named = layer.fields.iter().find(|f| f.name == NAME);
         let label = named.and_then(|f| f.value.as_ref()).map(|v| json!(v));
         let label = label.filter(|v| v.as_str().is_some_and(|s| !s.is_empty()));
+        // The model counts in UTF-16 units.
+        let mut units = 0;
+        let start = source.char_indices().find(|(_, c)| {
+            let is_there = units >= layer.start;
+            units += c.len_utf16();
+            is_there
+        });
+        let start = start.map_or(source.len(), |(at, _)| at);
         let mut place = vec![
             ("name", json!(layer.name)),
             ("line", json!(layer.line)),
+            (
+                "tag",
+                json!(opening(source.get(start..).unwrap_or_default())),
+            ),
             ("component", json!(handle.as_ref().map(|h| &h.symbol))),
             ("range", json!(handle.as_ref().map(|h| h.range))),
         ];
         // What the person calls it.
         place.extend(label.map(|label| ("label", label)));
         Ok(place)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::opening;
+
+    #[test]
+    fn an_opening_tag_ends_where_it_ends() {
+        let tag = |source: &str| opening(source).unwrap_or_default();
+        assert_eq!(
+            tag("<Card\n  name=\"a > b\"\n>\n  text</Card>"),
+            "<Card name=\"a > b\" >"
+        );
+        assert_eq!(
+            tag("<A on={() => go()} b={<i>x</i>} />rest"),
+            "<A on={() => go()} b={<i>x</i>} />"
+        );
+        assert_eq!(
+            tag(&format!("<A b=\"{}\" />", "x".repeat(300)))
+                .chars()
+                .count(),
+            160
+        );
+        assert_eq!(opening(".a { color: red }"), None);
     }
 }

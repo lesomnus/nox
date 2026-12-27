@@ -162,8 +162,10 @@ pub enum CodeAction {
     ReplaceDeclaration { symbol: String, code: String },
     /// Replaces the body of a function with a block.
     ReplaceBody { symbol: String, code: String },
+    /// Without a component, it goes to the top level of the file.
     AddFunction {
-        component: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        component: Option<String>,
         code: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         after: Option<String>,
@@ -180,7 +182,8 @@ pub enum CodeAction {
         init: Option<String>,
     },
     AddConst {
-        component: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        component: Option<String>,
         code: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         after: Option<String>,

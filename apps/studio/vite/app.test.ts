@@ -72,7 +72,9 @@ describe("the Nox of an app", () => {
     const { notices, catalog } = await checkNox(root, ui);
     expect(notices).toHaveLength(1);
     expect(notices[0]).toMatch(/has version 9\.0\.0, and this Studio reads/);
-    expect(catalog).toBeUndefined();
+    // Nobody knows which attributes its components take.
+    expect(catalog!.attributes).toEqual([]);
+    expect(catalog!.components.length).toBeGreaterThan(9);
   });
 
   it("has to have what Studio itself is made of", async () => {
