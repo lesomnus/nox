@@ -276,7 +276,13 @@ export type StudioState = Focus & {
    * Why undo or redo stopped. The next step is in another file, and somebody has to agree to that,
    * or it is `gone` because a file was saved outside Studio.
    */
-  stuck?: { op: "undo" | "redo"; entry: HistoryEntry; gone: boolean };
+  stuck?: {
+    op: "undo" | "redo";
+    entry: HistoryEntry;
+    gone: boolean;
+    /** What the open file has next, which waits for it. */
+    waiting?: HistoryEntry;
+  };
   /** The draft that the agent of the open conversation works on now, also after it finished one. */
   agentTask?: string;
   /** Choices that are saved once nobody else has the file, oldest first. */
@@ -1627,7 +1633,8 @@ function noStep(op: Travel) {
   const over =
     op === "redo" && entries.some((e) => mine(e) && e.at > (gone?.at ?? 0));
   const entry = (!over && gone) || session.stepElsewhere(op);
-  if (entry) setState({ stuck: { op, entry, gone: entry === gone } });
+  const waiting = entry === gone ? undefined : session.waitingStep(op);
+  if (entry) setState({ stuck: { op, entry, gone: entry === gone, waiting } });
 }
 /** Takes the step that `takeStep` offered, and returns the file to show. */
 export async function takeOffered() {
@@ -1662,7 +1669,15 @@ export function undoAnyway() {
     (e) => e.id === anyway?.entry,
   );
   if (!anyway || !entry || heldByDraft() || denied()) return;
-  return finish(session[anyway.op](entry, true), here());
+  const agreed = { force: true, changed: anyway.changed };
+  return finish(session[anyway.op](entry, agreed), here());
+}
+/** Undoes a step whose new file was changed since, once somebody said what becomes of that. */
+export async function undoChanged(changed: "bring_back" | "keep") {
+  const { entry: id } = state.edit.error?.changed ?? {};
+  const entry = session.client.state?.history.entries.find((e) => e.id === id);
+  if (!entry || heldByDraft() || denied()) return;
+  await finish(session.undo(entry, { changed }), here());
 }
 /** Steps from before a draft can only be taken back once somebody decided about it. */
 function heldByDraft() {

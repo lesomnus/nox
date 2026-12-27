@@ -112,7 +112,15 @@ export function OrderCount({ title, count }: { title: string; count: number }) {
     // Whatever was written since is not thrown away.
     writeFileSync(file, `${part}// Mine\n`);
     await page.keyboard.press("Control+z");
+    const question = page.getByRole("dialog", {
+      name: "order-count.tsx was changed after it was created",
+    });
+    await expect(question).toContainText("the screen has no place for");
+    await question
+      .getByRole("button", { name: "Undo and keep order-count.tsx" })
+      .click();
     await studio.saved(source);
+    await expect(question).toHaveCount(0);
     await expect(page.getByText("order-count.tsx stays")).toBeVisible();
     expect(existsSync(file)).toBe(true);
 
@@ -132,6 +140,104 @@ export function OrderCount({ title, count }: { title: string; count: number }) {
   } finally {
     rmSync(file, { force: true });
   }
+});
+
+/** Makes the box with the number a component in a file of its own, and returns that. */
+async function createCount(studio: Studio, page: Page) {
+  const file = studio.file.replace("profile.tsx", "count.tsx");
+  await create(studio, page, "3", "Count");
+  await submit(page);
+  await expect(dialog(page)).toHaveCount(0);
+  await expect.poll(studio.read).toContain("<Count count={count} />");
+  await studio.saved(studio.read());
+  return file;
+}
+const bar = (page: Page) =>
+  page.getByRole("navigation", { name: "Open component" });
+
+test("undo goes back through what was changed inside a new component", async ({
+  studio,
+  page,
+}) => {
+  const file = await createCount(studio, page);
+  const created = readFileSync(file, "utf8");
+  const saved = studio.read();
+  await studio.button("Edit component").click();
+  await expect(bar(page)).toContainText("Count");
+  await studio.loaded();
+  await studio.selectLayer(0);
+  await studio.field("padding").fill("30");
+  await studio.field("padding").press("Enter");
+  const changed = created.replace("padding={8}", "padding={30}");
+  await expect.poll(() => readFileSync(file, "utf8")).toBe(changed);
+  await studio.button("Close component").click();
+  await expect(bar(page)).toHaveCount(0);
+  await studio.loaded();
+
+  await page.keyboard.press("Control+z");
+  const notice = page.getByRole("status", { name: "Undo and redo" });
+  await expect(notice).toContainText("“Create component Count” has to wait");
+  await expect(notice).toContainText(
+    "The next step is “Set padding on Box” in count.tsx.",
+  );
+  expect(studio.read()).toBe(saved);
+  expect(readFileSync(file, "utf8")).toBe(changed);
+  await notice.getByRole("button", { name: "Open count.tsx and undo" }).click();
+  await expect.poll(() => readFileSync(file, "utf8")).toBe(created);
+  await expect(bar(page)).toContainText("Count");
+  await studio.loaded();
+  // It is the same as at first now, so it goes away, although this window has it open.
+  await studio.button("Close component").click();
+  await expect(bar(page)).toHaveCount(0);
+  await studio.loaded();
+  await page.keyboard.press("Control+z");
+  await studio.saved(source);
+  expect(existsSync(file)).toBe(false);
+  // Both come back.
+  await page.keyboard.press("Control+Shift+z");
+  await studio.saved(saved);
+  expect(readFileSync(file, "utf8")).toBe(created);
+  await page.keyboard.press("Control+Shift+z");
+  await notice.getByRole("button", { name: "Open count.tsx and redo" }).click();
+  await expect.poll(() => readFileSync(file, "utf8")).toBe(changed);
+});
+
+test("undo of a component that somebody changed brings its content back", async ({
+  studio,
+  page,
+}) => {
+  const file = await createCount(studio, page);
+  const created = readFileSync(file, "utf8");
+  const saved = studio.read();
+  const changed = created
+    .replace("padding={8}", "padding={30}")
+    .replace("<Text>{count}</Text>", "<Text>{count} orders</Text>");
+  writeFileSync(file, changed);
+  const question = page.getByRole("dialog", {
+    name: "count.tsx was changed after it was created",
+  });
+  await page.keyboard.press("Control+z");
+  await expect(question).toContainText(
+    "goes back into the screen as it is now",
+  );
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(question).toHaveCount(0);
+  expect(studio.read()).toBe(saved);
+  await page.keyboard.press("Control+z");
+  await question
+    .getByRole("button", { name: "Put it back into the screen" })
+    .click();
+  await studio.saved(
+    source
+      .replace("padding={8}", "padding={30}")
+      .replace("<Text>{count}</Text>", "<Text>{count} orders</Text>"),
+  );
+  await expect(question).toHaveCount(0);
+  expect(existsSync(file)).toBe(false);
+  await expect(studio.screen().getByText("3 orders")).toBeVisible();
+  await page.keyboard.press("Control+Shift+z");
+  await studio.saved(saved);
+  expect(readFileSync(file, "utf8")).toBe(changed);
 });
 
 test("a component can stay in the file of the screen", async ({

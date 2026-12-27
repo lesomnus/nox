@@ -30,8 +30,20 @@ export type Problem = {
   code: string;
   message: string;
   /** Somebody else changed the same nodes since. `undo(entry)` or `redo(entry)` does it anyway. */
-  anyway?: { op: "undo" | "redo"; entry: string };
+  anyway?: {
+    op: "undo" | "redo";
+    entry: string;
+    /** What was already said about a file that came with it. */
+    changed?: Agreed["changed"];
+  };
+  /**
+   * The file that came with the entry was changed since, so somebody has to say what becomes of it.
+   * Its content `fits` if it can go back to where it is from. `undo(entry, { changed })` goes on.
+   */
+  changed?: { entry: string; path: string; fits: boolean };
 };
+/** What somebody agreed to. */
+export type Agreed = { force?: boolean; changed?: "bring_back" | "keep" };
 export type EditResult = {
   /** The revision on disk after the edit. */
   revision: string;
@@ -908,12 +920,12 @@ export class EditSession {
    * being saved, or a certain one with all its files. Without one, nothing, and the result has no
    * `entry`. `force` does what was refused because somebody else changed the same nodes since.
    */
-  undo(entry?: HistoryEntry, force = false) {
-    return this.travel("undo", entry, force);
+  undo(entry?: HistoryEntry, agreed: Agreed = {}) {
+    return this.travel("undo", entry, agreed);
   }
 
-  redo(entry?: HistoryEntry, force = false) {
-    return this.travel("redo", entry, force);
+  redo(entry?: HistoryEntry, agreed: Agreed = {}) {
+    return this.travel("redo", entry, agreed);
   }
 
   /**
@@ -1079,13 +1091,26 @@ export class EditSession {
     const outside =
       code === "revision_conflict" ||
       (code === "task_closed" && changedOutside.has(String(details.reason)));
-    const { force, entry, op } = details;
+    const { force, entry, op, created, fits } = details;
     const anyway =
       code === "history_conflict" && force
-        ? { op: op as "undo" | "redo", entry: String(entry) }
+        ? {
+            op: op as "undo" | "redo",
+            entry: String(entry),
+            changed: (details.changed ?? undefined) as Agreed["changed"],
+          }
+        : undefined;
+    const changed =
+      code === "history_conflict" && typeof created === "string"
+        ? { entry: String(entry), path: created, fits: !!fits }
         : undefined;
     if (outside) this.conflict = { code, message: conflict().message };
-    else this.error = { code, message, ...(anyway && { anyway }) };
+    else
+      this.error = {
+        ...{ code, message },
+        ...(anyway && { anyway }),
+        ...(changed && { changed }),
+      };
   }
 
   private async perform(gesture: {
@@ -1513,7 +1538,7 @@ export class EditSession {
   private async travel(
     op: "undo" | "redo",
     entry: HistoryEntry | undefined,
-    force: boolean,
+    { force, changed }: Agreed,
   ): Promise<EditResult> {
     this.conflict = this.error = null;
     return this.enqueue(async () => {
@@ -1532,6 +1557,7 @@ export class EditSession {
         client.call(`history.${op}`, {
           entry: id,
           ...(force && { force }),
+          ...(changed && { changed }),
           leases: await this.acquire(documents),
         });
       const files = documents.map((d) => d.document);
@@ -1633,6 +1659,12 @@ export class EditSession {
     });
   }
 
+  /** The step of this document that waits for the one in `stepElsewhere`, if there is one. */
+  waitingStep(op: "undo" | "redo") {
+    const { step, first } = this.steps(op);
+    return first && step;
+  }
+
   /** The next step in this document, and the one in other files that it has to wait for. */
   private steps(op: "undo" | "redo") {
     const { client, document, sheets } = this;
@@ -1641,9 +1673,15 @@ export class EditSession {
       (e) => e.owner === client.session && e.undone === (op === "redo"),
     );
     if (op === "undo") own.reverse();
-    const files = (e: HistoryEntry) => e.documents.map((d) => d.document);
+    // What was changed in a file that came with a step builds on it.
+    const files = (e: HistoryEntry) => [
+      ...e.documents.map((d) => d.path),
+      ...(e.created ? [e.created] : []),
+    ];
     const step = own.find((e) =>
-      files(e).some((d) => d === document || sheets.has(d)),
+      e.documents.some(
+        (d) => d.document === document || sheets.has(d.document),
+      ),
     );
     if (!step) return {};
     const shared = new Set(files(step));

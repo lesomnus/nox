@@ -246,7 +246,7 @@ Select an element, or several that are next to each other, and choose **Create c
 
 What the selection takes from the screen, such as a title, becomes a property of the component. A click that changes something on the screen still does, because the screen hands it to the component. A comment or a condition between the elements goes along with them. If something cannot be passed on safely, Studio says what is in the way and changes nothing.
 
-Undo puts the elements back and removes the new file, unless it was changed or is used elsewhere by then.
+Undo puts the elements back and removes the new file, unless it is used elsewhere by then. What you changed inside the component comes first, and Studio offers to open it and undo that. If something else changed the file, Studio asks: the content can go back into the screen as it is now, or the file stays.
 
 ## Make it do something
 

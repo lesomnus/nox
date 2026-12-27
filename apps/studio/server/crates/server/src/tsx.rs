@@ -11,7 +11,7 @@ use oxc::span::SourceType;
 
 use crate::engine_api::{
     BatchError, Capability, ChangeSummary, Diagnostic, EditCommand, EditError, Edited, Engine,
-    LayerScope, Load, Model, Outline, RangeHandle, Scope,
+    Extraction, LayerScope, Load, Merge, Model, Outline, RangeHandle, Scope,
 };
 
 pub struct TsxEngine {
@@ -76,6 +76,15 @@ impl Engine for TsxEngine {
         self.engine
             .extract_file(source, file, name, range, scope)
             .map_err(|e| EditError::with_code(e.code(), e.to_string()))
+    }
+
+    fn bring_back(
+        &self,
+        of: &Extraction,
+        (made, now): (&str, &str),
+        merge: Merge,
+    ) -> Option<String> {
+        self.engine.bring_back(of, made, now, merge)
     }
 
     fn circle(

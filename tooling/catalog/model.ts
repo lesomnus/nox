@@ -53,6 +53,8 @@ export type WireProperty = {
   signed?: boolean;
   required?: boolean;
   slot?: boolean;
+  /** What applies as long as nobody sets it. */
+  default?: string | number | boolean;
 };
 
 /** Why code decides where an element appears. */

@@ -45,6 +45,18 @@ export function Card(props: {
 export function helper(a: string) { return a; }
 export const Context = { Provider: 1 };
 `,
+  "src/ui/offer.tsx": `export const Offer = memo(function Offer({
+  off = true, look = "b", count = -2, note: text = "Hi", at = Date.now(), title,
+}: {
+  off?: boolean; look?: "a" | "b"; count?: number; at?: number;
+  /** @default "Old" */
+  note?: string;
+  /** @default "Said" */
+  title?: string;
+}): Element { return null as never; });
+import type { Element } from "../react";
+declare function memo<T>(it: T): T;
+`,
   "src/ui/tag.tsx": `import type { Element } from "../react";
 export default function Tag(props: { children: string }): Element { return props as never; }
 export function Chart(props: { node: HTMLCanvasElement; symbol: symbol }): Element { return props as never; }
@@ -94,6 +106,7 @@ import { Card, helper, Context } from "@/ui";
 import Label, { Chart } from "../ui/tag";
 export default function Home(props: { user: { name: string }; note?: string }): Element { return props as never; }
 `,
+  "src/screens/offer.tsx": 'import { Offer } from "../ui/offer";\n',
   "src/screens/other.tsx": 'import { Card } from "../ui/card";\n',
 };
 beforeAll(() => {
@@ -136,6 +149,22 @@ it("tells from the source what a component renders around everything else", asyn
     Changed: undefined,
   });
 });
+it("tells from the code what a component gives its props", async () => {
+  const { project } = await findComponents({
+    root,
+    screens: ["src/screens/offer.tsx"],
+  });
+  const [{ fields }] = project.components;
+  expect(fields.map((f) => [f.name, f.default])).toEqual([
+    ["off", true],
+    ["look", "b"],
+    ["count", -2],
+    ["at", undefined],
+    ["note", "Hi"],
+    ["title", "Said"],
+  ]);
+});
+
 it("tells from the types what the components of the app take", async () => {
   const { project, notices } = await findComponents({ root, screens });
   expect(notices).toEqual([]);
