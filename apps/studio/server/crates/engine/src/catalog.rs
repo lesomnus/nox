@@ -111,6 +111,22 @@ fn distance(a: &str, b: &str) -> usize {
     row.last().copied().unwrap_or_default()
 }
 
+/// Up to three of these names that somebody may have meant, the nearest first.
+pub fn nearest<'n>(name: &str, names: impl Iterator<Item = &'n str>) -> Vec<&'n str> {
+    let wanted = name.to_lowercase();
+    let mut near: Vec<_> = names
+        .map(|name| (distance(&wanted, &name.to_lowercase()), name))
+        .filter(|(far, name)| {
+            let name = name.to_lowercase();
+            let is_part = name.contains(&wanted) || wanted.contains(&name);
+            *far <= 1 + wanted.len() / 4 || (is_part && wanted.len() > 2 && name.len() > 2)
+        })
+        .collect();
+    near.sort_unstable();
+    near.dedup();
+    near.into_iter().take(3).map(|(_, name)| name).collect()
+}
+
 impl Component {
     fn names(&self) -> impl Iterator<Item = &str> {
         let fields = self.fields.iter().map(|f| &f.name);
@@ -132,23 +148,8 @@ impl Component {
                 format!("Its handlers are {}.", events.join(", "))
             };
         }
-        let wanted = name.to_lowercase();
-        let mut near: Vec<_> = self
-            .names()
-            .map(|name| (distance(&wanted, &name.to_lowercase()), name))
-            .filter(|(far, name)| {
-                let name = name.to_lowercase();
-                let is_part = name.contains(&wanted) || wanted.contains(&name);
-                *far <= 1 + wanted.len() / 4 || (is_part && wanted.len() > 2 && name.len() > 2)
-            })
-            .collect();
-        near.sort_unstable();
-        near.dedup();
-        let near: Vec<_> = near
-            .iter()
-            .take(3)
-            .map(|(_, name)| format!("`{name}`"))
-            .collect();
+        let near = nearest(name, self.names());
+        let near: Vec<_> = near.iter().map(|name| format!("`{name}`")).collect();
         if near.is_empty() {
             "The catalog lists what it takes.".into()
         } else {
@@ -610,6 +611,25 @@ impl Catalog {
     /// The JSX that an `insert` of a tag writes.
     pub(crate) fn template(&self, tag: &str) -> Option<&str> {
         self.html(Some(tag))?.content.template.as_deref()
+    }
+
+    /// Why a command cannot add what it names: there is no such thing, unlike one that has no place
+    /// there.
+    pub(crate) fn unavailable(&self, name: &str) -> EditError {
+        let is_known = self.component(name).is_some()
+            || self.preset(name).is_some()
+            || self.tag(name).is_some();
+        EditError::UnavailableComponent((!is_known).then(|| {
+            let own = self.project.components.iter().map(|c| c.id.as_str());
+            let presets = self.presets.iter().map(|p| p.name.as_str());
+            match nearest(name, presets.chain(own)).as_slice() {
+                [] => format!("There is no component called {name}."),
+                near => format!(
+                    "There is no component called {name}. Did you mean {}?",
+                    near.join(" or ")
+                ),
+            }
+        }))
     }
 
     pub(crate) fn component(&self, name: &str) -> Option<&Component> {

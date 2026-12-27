@@ -650,6 +650,27 @@ export default function Screen() {
     expect((await use("studio_commit")).result).toBe("submitted");
   });
 
+  it("knows every component that code names", async () => {
+    const human = await start();
+    const { use } = await agent();
+    const { task } = await delegate(human);
+    const path = "profile.tsx";
+    const insert = async (code: string) => {
+      const { revision } = await use("studio_read", { path });
+      const commands = [{ type: "insert_jsx", id: "n0", code }];
+      return use("studio_edit", { path, revision, commands });
+    };
+    const { error } = await insert("<Card>x</Card>");
+    expect(error.details.reason).toBe("unknown_component");
+    expect(error.message).toContain("Nothing in this file is called Card.");
+    expect((await insert("<Divider />")).error).toBeUndefined();
+    await vi.waitFor(() =>
+      expect(current(human, task.id).drafts[0].source).toMatch(
+        /import \{[^}]*Divider[^}]*\} from "@lesomnus\/nox"/,
+      ),
+    );
+  });
+
   it("says after a refusal what to do", async () => {
     const source = `import { Stack, Text, Icon } from "@lesomnus/nox";
 import styles from "./card.module.css";
@@ -680,7 +701,22 @@ export function ProfileCard({ wide }: { wide: boolean }) {
     const set = { type: "set", id: "n0", name: "variant", value: "muted" };
     const unknown = await refuse(screen, set);
     expect(unknown).toContain("n0 is Stack, which has no property `variant`");
+    // Also what nobody has set.
     expect(unknown).toContain("`gap`");
+    expect(unknown).toContain("`direction`");
+    const align = { ...set, name: "align", value: "middle" };
+    expect(await refuse(screen, align)).toBe(
+      '`align` of Stack takes one of "start", "center", "end", "stretch", "baseline".',
+    );
+    const padding = { ...set, name: "padding", value: "huge" };
+    expect(await refuse(screen, padding)).toMatch(/number of px.*"md"/);
+    const insert = { type: "insert", id: "n0", name: "Buton" };
+    expect(await refuse(screen, insert)).toContain(
+      "There is no component called Buton. Did you mean Button",
+    );
+    const command = await refuse(screen, { type: "recolor", id: "n0" });
+    expect(command).toContain("There is no command `recolor`.");
+    expect(command).toMatch(/ set, unset, .* insert_jsx,/);
     const shared = { type: "set", id: "n1", name: "content", value: "Line" };
     expect(await refuse(screen, shared)).toContain('add "scope": "template"');
     expect(await refuse(screen, { ...set, name: "gap", value: 8 })).toContain(

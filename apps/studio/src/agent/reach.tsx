@@ -77,7 +77,8 @@ export function Reach({
     return (
       <div className="reach">
         <p className="reach-none">
-          <Glyph name="check" size={14} />
+          {/* A check mark would say that the code is right. */}
+          <Glyph name={task.types.count ? "code" : "check"} size={14} />
           Uses nothing new.
         </p>
         {note}

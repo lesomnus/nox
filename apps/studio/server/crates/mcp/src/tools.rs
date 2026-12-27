@@ -260,6 +260,15 @@ const CODE: [&str; 11] = [
     "replace_range",
 ];
 
+/// What the edit server takes besides, although nobody is told.
+const UNTOLD: [&str; 5] = [
+    "batch",
+    "remove_attribute",
+    "connect_state",
+    "connect_event",
+    "rename_state",
+];
+
 /// One flat object instead of a union, which not every model provider accepts. The edit server
 /// checks the fields of each type.
 fn command() -> Value {
@@ -1122,7 +1131,9 @@ async fn edit(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
         }
         let index = failure.details["index"].as_u64().unwrap_or_default() as usize;
         let command = &given.0["commands"][index];
-        if let Some(advice) = advice(&failure, command, base, shown.as_ref()) {
+        let catalog = studio.catalog();
+        let catalog = crate::content::parsed(catalog.as_deref());
+        if let Some(advice) = advice(&failure, command, base, shown.as_ref(), &catalog) {
             failure.message = advice;
         }
         failure
@@ -1192,6 +1203,27 @@ fn prepare(
             let failure = Failure::new("invalid_request", "A command must be an object.");
             return Err(at(failure));
         };
+        let mut known = OPERATIONS
+            .iter()
+            .chain(&WITH_SET)
+            .chain(&CODE)
+            .chain(&UNTOLD);
+        let kind = command
+            .get("type")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        if !known.any(|name| *name == kind) {
+            let list = |names: &[&str]| names.join(", ");
+            return Err(at(Failure::new(
+                "invalid_request",
+                format!(
+                    "There is no command `{kind}`. Those for the design are {}, {}. Those for code are {}.",
+                    list(&OPERATIONS),
+                    list(&WITH_SET),
+                    list(&CODE),
+                ),
+            )));
+        }
         let mut edit = command.clone();
         if let Some(shown) = shown {
             if edit.get("type").is_some_and(|t| t == "replace_range") {

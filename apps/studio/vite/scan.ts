@@ -235,8 +235,8 @@ export class Scanner {
     ];
     const errorsOf = (version: "source" | "base") => {
       service.drafts = new Map(files.map((f, i) => [own[i], f[version]]));
-      return files.map(({ path }, i) =>
-        [
+      return files.map(({ path }, i) => {
+        const found = [
           ...service.languages.getSyntacticDiagnostics(own[i]),
           ...service.languages.getSemanticDiagnostics(own[i]),
         ]
@@ -250,8 +250,18 @@ export class Scanner {
               (d.file?.getLineAndCharacterOfPosition(d.start ?? 0).line ?? 0) +
               1,
             message: ts.flattenDiagnosticMessageText(d.messageText, "\n"),
-          })),
-      );
+            // The name of an element is wrong in both of its tags.
+            again:
+              !!d.file &&
+              /<\/\s*$/.test(d.file.text.slice(0, d.start).slice(-9)),
+          }));
+        return found
+          .filter(
+            ({ again, message }) =>
+              !again || !found.some((f) => !f.again && f.message === message),
+          )
+          .map(({ again: _, ...problem }) => problem);
+      });
     };
     try {
       const now = errorsOf("source");
