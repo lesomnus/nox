@@ -309,6 +309,18 @@ function stepOf(c: Command, layers: readonly Known[]): Step {
       return whole((what) => `Duplicated ${what}`);
     case "remove":
       return whole((what) => `Removed ${what}`);
+    case "extract": {
+      const more = c.to === undefined || c.to === c.id;
+      return {
+        text: `Made ${called(c.id)}${more ? "" : " and what follows"} a component, ${code(c.name)}`,
+      };
+    }
+    case "expose": {
+      const what = c.name === "content" ? "the text" : c.name;
+      return {
+        text: `Made ${what} of ${called(c.id)} a property of its component, ${code(c.as)}`,
+      };
+    }
     case "renumber":
       return whole((what) => `Gave ${what} an ID of its own`);
     case "add_state":
@@ -319,15 +331,16 @@ function stepOf(c: Command, layers: readonly Known[]): Step {
       );
     case "add_function":
     case "add_const": {
+      const place = c.component ?? "the file";
       const [, found] =
         /(?:const|let|function|class)\s+([\w$]+)/.exec(String(c.code)) ?? [];
       return found
         ? named(
             `code ${c.component}`,
             found,
-            (names) => `Added ${names} to ${c.component}`,
+            (names) => `Added ${names} to ${place}`,
           )
-        : { text: `Added code to ${c.component}` };
+        : { text: `Added code to ${place}` };
     }
     case "remove_declaration":
       return named("undeclare", c.symbol, (names) => `Removed ${names}`);

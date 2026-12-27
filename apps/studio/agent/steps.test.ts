@@ -49,6 +49,9 @@ it("names the layer that a step is about", () => {
       { type: "reparent", id: "n7", parent: "n3" },
       { type: "wrap", id: "n4", name: "Box" },
       { type: "remove", id: "gone" },
+      { type: "extract", id: "n6", to: "n7", name: "Row" },
+      { type: "expose", id: "n7", name: "content", as: "person" },
+      { type: "add_const", code: "const ROWS = [];" },
       { type: "replace_body", symbol: "Card.save", code: "{}" },
     ),
   ).toEqual([
@@ -61,6 +64,9 @@ it("names the layer that a step is about", () => {
     "Moved Text “Lin Park” into Stack with “Plan”",
     "Put Box around Text “Plan”",
     "Removed an element",
+    "Made SectionHeading “Members” and what follows a component, `Row`",
+    "Made the text of Text “Lin Park” a property of its component, `person`",
+    "Added `ROWS` to the file",
     "Rewrote `Card.save`",
   ]);
 });

@@ -622,7 +622,7 @@ export class AgentRunner {
             } catch {
               // The agent has seen it. Only the chat goes without.
             }
-            if (!failed && tool.name === "studio_edit" && task)
+            if (!failed && /_(?:edit|undo)$/.test(tool.name) && task)
               void this.learn(client, task.id, layers);
             const detail = failed
               ? toolProblem(result)
