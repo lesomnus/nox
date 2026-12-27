@@ -158,7 +158,7 @@ fn of_code(reason: &str, failure: &Failure, command: &Value, document: &Value) -
             ))
         }
         ("out_of_scope", "extract") => Some(format!(
-            "The component {} would be a new part of the file, so the task needs the whole file. {WHOLE_FILE}.",
+            "The component {} would be a new part of the file, so the task needs the whole file. Send it without `dry_run`, and Studio asks the person for that.",
             text("name"),
         )),
         ("out_of_scope", "expose") => Some(format!(
