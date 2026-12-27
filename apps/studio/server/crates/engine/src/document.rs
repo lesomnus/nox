@@ -1652,6 +1652,15 @@ impl<'a> Document<'a> {
         Ok((Placement::instead(blank, indent), None))
     }
 
+    /// Where a child of what the screen shows goes, and where that starts unless it is nothing.
+    pub(crate) fn root_place(
+        &self,
+        index: Option<usize>,
+    ) -> Result<(Placement, Option<usize>), EditError> {
+        let (place, element) = self.place(ROOT, index, None, None, &[])?;
+        Ok((place, element.map(|element| element.range.start)))
+    }
+
     /// One more level of indentation.
     fn deeper(&self, indent: &str) -> String {
         format!("{indent}{}", self.style.deeper(indent, &self.source))

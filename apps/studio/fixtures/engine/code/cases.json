@@ -3103,7 +3103,7 @@
         }
       ],
       "expect": {
-        "output": "import { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n      <Text\n        title=\"a\"\n      >\n        b\n      </Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
+        "output": "import { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n      <Text title=\"a\">b</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
         "summary": {
           "symbolsChanged": [
             {
@@ -3181,7 +3181,7 @@
         }
       ],
       "expect": {
-        "output": "import { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text><b>!</b>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
+        "output": "import { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>\n        <b>!</b>\n        {label}\n      </Text>\n      <Text onClick={rename}>Rename</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
         "summary": {
           "symbolsChanged": [
             {
@@ -3353,7 +3353,7 @@
       }
     },
     {
-      "name": "insert: into an element without children",
+      "name": "insert: opening up an element without children",
       "source": "import { Button } from \"@lesomnus/nox\";\nexport const A = () => <Button />;\n",
       "scope": "file",
       "commands": [
@@ -3364,7 +3364,390 @@
         }
       ],
       "expect": {
-        "error": "not_container"
+        "output": "import { Button } from \"@lesomnus/nox\";\nexport const A = () => (\n  <Button>\n    <b />\n  </Button>\n);\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "A",
+              "change": "modified"
+            },
+            {
+              "name": "A.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 2,
+          "bytesChanged": 16
+        }
+      }
+    },
+    {
+      "name": "insert: into a fragment",
+      "source": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n  return (\n    <>\n      <Stack gap=\"md\" />\n    </>\n  );\n}\n",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "insert_jsx",
+          "id": "x0",
+          "code": "<Banner />"
+        }
+      ],
+      "expect": {
+        "output": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n  return (\n    <>\n      <Stack gap=\"md\" />\n      <Banner />\n    </>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Fresh.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 17
+        }
+      }
+    },
+    {
+      "name": "insert: into a screen that shows nothing",
+      "source": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n  return null;\n}\n",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "insert_jsx",
+          "id": "root",
+          "code": "<Banner />"
+        }
+      ],
+      "expect": {
+        "output": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n  return <Banner />;\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Fresh",
+              "change": "modified"
+            },
+            {
+              "name": "Fresh.jsx",
+              "change": "added"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 14
+        }
+      }
+    },
+    {
+      "name": "insert: into a screen with an empty fragment",
+      "source": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n  return <></>;\n}\n",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "insert_jsx",
+          "id": "root",
+          "code": "<Banner />"
+        }
+      ],
+      "expect": {
+        "output": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n  return <Banner />;\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Fresh.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 9
+        }
+      }
+    },
+    {
+      "name": "insert: into the outermost element",
+      "source": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n  return <Stack gap=\"md\" />;\n}\n",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "insert_jsx",
+          "id": "root",
+          "code": "<Banner />"
+        }
+      ],
+      "expect": {
+        "output": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n  return (\n    <Stack gap=\"md\">\n      <Banner />\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Fresh",
+              "change": "modified"
+            },
+            {
+              "name": "Fresh.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 2,
+          "bytesChanged": 20
+        }
+      }
+    },
+    {
+      "name": "insert: with an import that has no room on its line",
+      "source": "import { Stack, Text, Button, Divider, Grid, Image } from \"@lesomnus/nox\";\n\nexport default function Fresh() {\n  return <Stack gap=\"md\" padding=\"lg\"></Stack>;\n}\n",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "add_import",
+          "module": "@lesomnus/nox",
+          "name": "Checkbox"
+        },
+        {
+          "type": "insert_jsx",
+          "id": "n0",
+          "code": "<Checkbox label=\"Agree\" />"
+        }
+      ],
+      "expect": {
+        "output": "import {\n  Stack,\n  Text,\n  Button,\n  Divider,\n  Grid,\n  Image,\n  Checkbox,\n} from \"@lesomnus/nox\";\n\nexport default function Fresh() {\n  return (\n    <Stack gap=\"md\" padding=\"lg\">\n      <Checkbox label=\"Agree\" />\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Fresh",
+              "change": "modified"
+            },
+            {
+              "name": "Fresh.jsx",
+              "change": "modified"
+            }
+          ],
+          "importsAdded": [
+            {
+              "module": "@lesomnus/nox",
+              "name": "Checkbox",
+              "local": "Checkbox"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 137
+        }
+      }
+    },
+    {
+      "name": "insert: into a blank screen",
+      "source": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n  return <Stack gap=\"md\" padding=\"lg\"></Stack>;\n}\n",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "insert_jsx",
+          "id": "n0",
+          "code": "<Banner />"
+        }
+      ],
+      "expect": {
+        "output": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n  return (\n    <Stack gap=\"md\" padding=\"lg\">\n      <Banner />\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Fresh",
+              "change": "modified"
+            },
+            {
+              "name": "Fresh.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 10
+        }
+      }
+    },
+    {
+      "name": "insert: into a blank screen that closes itself",
+      "source": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n  return <Stack gap=\"md\" padding=\"lg\" />;\n}\n",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "insert_jsx",
+          "id": "n0",
+          "code": "<Banner />"
+        }
+      ],
+      "expect": {
+        "output": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n  return (\n    <Stack gap=\"md\" padding=\"lg\">\n      <Banner />\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Fresh",
+              "change": "modified"
+            },
+            {
+              "name": "Fresh.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 2,
+          "bytesChanged": 20
+        }
+      }
+    },
+    {
+      "name": "insert: into an empty layer on a line of its own",
+      "source": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n  return (\n    <Stack gap=\"md\">\n      <Stack width={160} height={30} gap=\"sm\" />\n      <Banner />\n    </Stack>\n  );\n}\n",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "insert_jsx",
+          "id": "n1",
+          "code": "<Banner />"
+        }
+      ],
+      "expect": {
+        "output": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n  return (\n    <Stack gap=\"md\">\n      <Stack width={160} height={30} gap=\"sm\">\n        <Banner />\n      </Stack>\n      <Banner />\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Fresh.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 2,
+          "bytesChanged": 36
+        }
+      }
+    },
+    {
+      "name": "insert: into an empty layer with properties on their lines",
+      "source": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n  return (\n    <Stack gap=\"md\">\n      <Stack\n        width={160}\n        height={30}\n        gap=\"sm\"\n        background=\"linear-gradient(90deg, red, blue)\"\n      />\n    </Stack>\n  );\n}\n",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "insert_jsx",
+          "id": "n1",
+          "code": "<Banner title=\"Winter sale\" text=\"Everything has to go before the end of the month\" />"
+        }
+      ],
+      "expect": {
+        "output": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n  return (\n    <Stack gap=\"md\">\n      <Stack\n        width={160}\n        height={30}\n        gap=\"sm\"\n        background=\"linear-gradient(90deg, red, blue)\"\n      >\n        <Banner\n          title=\"Winter sale\"\n          text=\"Everything has to go before the end of the month\"\n        />\n      </Stack>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Fresh.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 2,
+          "bytesChanged": 111
+        }
+      }
+    },
+    {
+      "name": "insert: into an empty layer with a line comment in its tag",
+      "source": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n  return (\n    <Stack gap=\"md\">\n      <Stack\n        gap=\"sm\" // Tight.\n      />\n    </Stack>\n  );\n}\n",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "insert_jsx",
+          "id": "n1",
+          "code": "<Banner />"
+        }
+      ],
+      "expect": {
+        "output": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n  return (\n    <Stack gap=\"md\">\n      <Stack\n        gap=\"sm\" // Tight.\n      >\n        <Banner />\n      </Stack>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Fresh.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 2,
+          "bytesChanged": 35
+        }
+      }
+    },
+    {
+      "name": "insert: into an arrow function on one line",
+      "source": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default () => <Stack gap=\"md\" />;\n",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "insert_jsx",
+          "id": "n0",
+          "code": "<Banner />"
+        }
+      ],
+      "expect": {
+        "output": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default () => (\n  <Stack gap=\"md\">\n    <Banner />\n  </Stack>\n);\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "default",
+              "change": "modified"
+            },
+            {
+              "name": "default.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 2,
+          "bytesChanged": 20
+        }
+      }
+    },
+    {
+      "name": "insert: into a source that nobody formatted",
+      "source": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n    return <Stack gap=\"md\"><Banner/></Stack>\n}\n",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "insert_jsx",
+          "id": "n0",
+          "code": "<Banner />",
+          "index": 0
+        }
+      ],
+      "expect": {
+        "output": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n    return <Stack gap=\"md\"><Banner /><Banner/></Stack>\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Fresh.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 10
+        }
+      }
+    },
+    {
+      "name": "insert: into a blank screen with tabs",
+      "source": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n\treturn <Stack gap=\"md\" padding=\"lg\"></Stack>;\n}\n",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "insert_jsx",
+          "id": "n0",
+          "code": "<Banner />"
+        }
+      ],
+      "format": {
+        "useTabs": true
+      },
+      "expect": {
+        "output": "import { Stack } from \"@lesomnus/nox\";\nimport Banner from \"./banner\";\n\nexport default function Fresh() {\n\treturn (\n\t\t<Stack gap=\"md\" padding=\"lg\">\n\t\t\t<Banner />\n\t\t</Stack>\n\t);\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Fresh",
+              "change": "modified"
+            },
+            {
+              "name": "Fresh.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 10
+        }
       }
     },
     {
@@ -3405,7 +3788,7 @@
         }
       ],
       "expect": {
-        "output": "import { Stack, Text } from \"@lesomnus/nox\";\r\nimport { useState } from \"react\";\r\nimport type { Holder } from \"./holder\";\r\n\r\nconst LIMIT = 3;\r\n\r\nexport function ProfileCard({ holder }: { holder: Holder }) {\r\n  const label = holder.name; // shown first\r\n  const rename = () => {\r\n    save(label);\r\n  };\r\n\r\n  return (\r\n    <Stack gap={8}>\r\n      <Text>{label}</Text>\r\n      <Text onClick={rename}>Rename</Text>\r\n      <Text>\r\n        a\r\n      </Text>\r\n    </Stack>\r\n  );\r\n}\r\n\r\n// The other card must not change.\r\nexport function OtherCard() {\r\n  const rename = () => {};\r\n  return <Stack onClick={rename}>Other</Stack>;\r\n}\r\n\r\nfunction save(name: string) {\r\n  if (name.length > LIMIT) console.log(name);\r\n}\r\n",
+        "output": "import { Stack, Text } from \"@lesomnus/nox\";\r\nimport { useState } from \"react\";\r\nimport type { Holder } from \"./holder\";\r\n\r\nconst LIMIT = 3;\r\n\r\nexport function ProfileCard({ holder }: { holder: Holder }) {\r\n  const label = holder.name; // shown first\r\n  const rename = () => {\r\n    save(label);\r\n  };\r\n\r\n  return (\r\n    <Stack gap={8}>\r\n      <Text>{label}</Text>\r\n      <Text onClick={rename}>Rename</Text>\r\n      <Text>a</Text>\r\n    </Stack>\r\n  );\r\n}\r\n\r\n// The other card must not change.\r\nexport function OtherCard() {\r\n  const rename = () => {};\r\n  return <Stack onClick={rename}>Other</Stack>;\r\n}\r\n\r\nfunction save(name: string) {\r\n  if (name.length > LIMIT) console.log(name);\r\n}\r\n",
         "summary": {
           "symbolsChanged": [
             {

@@ -47238,5 +47238,41 @@
     "expect": {
       "output": ".card {\n  padding: 8px;\n  margin: 0;\n  width: min-content;\n}\n"
     }
+  },
+  {
+    "name": "a blank screen on one line: insert",
+    "source": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Fresh() {\n  return <Stack gap=\"md\" padding=\"lg\"></Stack>;\n}\n",
+    "command": { "type": "insert", "id": "n0", "name": "Divider" },
+    "expect": {
+      "output": "import { Stack, Divider } from \"@lesomnus/nox\";\n\nexport default function Fresh() {\n  return (\n    <Stack gap=\"md\" padding=\"lg\">\n      <Divider />\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "a blank screen on one line: paste several",
+    "source": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Fresh() {\n  return <Stack gap=\"md\" padding=\"lg\"></Stack>;\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Divider /><Text size=\"sm\">One</Text>"
+    },
+    "expect": {
+      "output": "import { Stack, Divider, Text } from \"@lesomnus/nox\";\n\nexport default function Fresh() {\n  return (\n    <Stack gap=\"md\" padding=\"lg\">\n      <Divider />\n      <Text size=\"sm\">One</Text>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "a blank screen on one line: the screen itself",
+    "source": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Fresh() {\n  return <Stack gap=\"md\" padding=\"lg\" />;\n}\n",
+    "command": { "type": "insert", "id": "root", "name": "Divider" },
+    "expect": {
+      "output": "import { Stack, Divider } from \"@lesomnus/nox\";\n\nexport default function Fresh() {\n  return (\n    <Stack gap=\"md\" padding=\"lg\">\n      <Divider />\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "a blank screen on one line: wrap",
+    "source": "import { Stack } from \"@lesomnus/nox\";\n\nexport default function Fresh() {\n  return <Stack gap=\"md\" padding=\"lg\"></Stack>;\n}\n",
+    "command": { "type": "wrap", "id": "n0", "name": "Box" },
+    "expect": {
+      "output": "import { Stack, Box } from \"@lesomnus/nox\";\n\nexport default function Fresh() {\n  return (\n    <Box padding=\"md\">\n      <Stack gap=\"md\" padding=\"lg\"></Stack>\n    </Box>\n  );\n}\n"
+    }
   }
 ]

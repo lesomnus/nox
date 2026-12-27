@@ -239,6 +239,50 @@ fn a_replacement_changes_nothing_outside_its_range() {
     assert!(done.values().sum::<i32>() > 300, "{done:?}");
 }
 
+/// An element given as code gets the layout that the design command for it has, which Prettier
+/// checks.
+#[test]
+fn an_element_as_code_is_laid_out_like_a_pasted_one() {
+    let cases: Json =
+        serde_json::from_str(include_str!("../../../../fixtures/engine/cases.json")).unwrap();
+    let code = r#"<Text size="sm" weight="bold">Pasted text</Text>"#;
+    let imports = |source: &str| {
+        let end = source.rfind("from \"@lesomnus/nox\"").unwrap_or(0);
+        source[..end].to_owned()
+    };
+    let mut sources: Vec<&str> = (cases.as_array().unwrap().iter())
+        .filter_map(|case| case["source"].as_str())
+        .filter(|source| source.contains("import { ") && !source.contains(" as "))
+        .collect();
+    sources.sort_unstable();
+    sources.dedup();
+    let mut compared = 0;
+    for source in sources {
+        for layer in inspect(source, FILE).layers {
+            let paste = json!({ "type": "paste", "id": layer.id, "source": code });
+            let paste = serde_json::from_value(paste).unwrap();
+            let Ok(pasted) = nox_studio_engine::apply(source, &paste) else {
+                continue;
+            };
+            // An import that was missing is up to whoever gives code.
+            if imports(&pasted) != imports(source) {
+                continue;
+            }
+            let insert = CodeAction::InsertJsx {
+                id: layer.id.clone(),
+                index: None,
+                code: code.into(),
+            };
+            let Ok(inserted) = edit_code(source, FILE, &everything(), &insert.into()) else {
+                panic!("{} in {source}", layer.id);
+            };
+            assert_eq!(inserted.source, pasted, "{} in {source}", layer.id);
+            compared += 1;
+        }
+    }
+    assert!(compared > 100, "{compared}");
+}
+
 /// Random code, most of it wrong. Whatever is accepted must stay inside the handler.
 #[test]
 fn hostile_code_never_leaves_its_target() {

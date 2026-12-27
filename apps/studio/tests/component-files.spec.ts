@@ -350,3 +350,53 @@ test("Ctrl+O right after a component closes opens the dialog", async ({
   }
   expect(existsSync(beside(studio, "price.tsx"))).toBe(true);
 });
+
+/** A screen as Studio makes it, with whatever it shows. */
+const fresh = (shown: string) =>
+  `import { Stack } from "@lesomnus/nox";\n\nexport default function Fresh() {\n  return ${shown};\n}\n`;
+test.describe("a screen that is still empty", () => {
+  test.use({
+    files: {
+      ...files,
+      "blank.tsx": fresh('<Stack gap="md" padding="lg"></Stack>'),
+      "closed.tsx": fresh('<Stack gap="md" padding="lg" />'),
+      "nothing.tsx": fresh("null"),
+    },
+  });
+
+  test("takes a component of the app from another file", async ({
+    studio,
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    const imported = (shown: string) =>
+      fresh(shown).replace(
+        'nox";\n',
+        'nox";\nimport Banner from "./banner";\n',
+      );
+    const inside = imported(
+      '(\n    <Stack gap="md" padding="lg">\n      <Banner />\n    </Stack>\n  )',
+    );
+    for (const [name, saved] of [
+      ["blank.tsx", inside],
+      ["closed.tsx", inside],
+      ["nothing.tsx", imported("<Banner />")],
+    ]) {
+      await openFile(studio, "profile.tsx");
+      await expect(studio.layers()).toHaveCount(6);
+      await studio.selectLayer(2);
+      await page.keyboard.press("ControlOrMeta+c");
+      await openFile(studio, name);
+      const read = () => readFileSync(beside(studio, name), "utf8");
+      const empty = page.getByRole("region", { name: "Empty screen" });
+      await expect(studio.layers().or(empty).first()).toBeVisible();
+      await expect(page.locator(".save-state")).toContainText(name);
+      if (name !== "nothing.tsx") await studio.selectLayer(0);
+      await page.keyboard.press("ControlOrMeta+v");
+      await expect.poll(read).toBe(saved);
+      await expect(chosen(page)).toContainText("Banner");
+      await studio.loaded();
+      await expect(studio.screen().getByText("Winter sale")).toBeVisible();
+    }
+  });
+});

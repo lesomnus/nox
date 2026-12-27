@@ -96,7 +96,7 @@ A design `insert` may import its component from the catalog's module without `im
 
 Every command may have a `revision`, which has to be the one of the source before the batch. Node IDs come from `inspect` and refer to that source as well, even after an earlier command moved the node. Symbols are looked up by name after the commands so far, so a later command can use what an earlier one added.
 
-`code` is parsed alone first and has to be exactly one node of the expected kind. White space around it is dropped. Code written from column 0 gets the indentation and line breaks of its new place, except in template literals; code whose lines already have the indentation stays as it is. Everything else in the file stays the same byte for byte.
+`code` is parsed alone first and has to be exactly one node of the expected kind. White space around it is dropped. Code written from column 0 gets the indentation and line breaks of its new place, except in template literals; code whose lines already have the indentation stays as it is. Everything else in the file stays the same byte for byte. Only `insert_jsx` also lays out the new element and the one it is put into, as Prettier would with the settings of the file, if the file was laid out like that before.
 
 | `type`                | Fields                                                     | Effect                                                                                                                                                |
 | --------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -113,7 +113,7 @@ Every command may have a `revision`, which has to be the one of the source befor
 | `connect_state`       | `id`, `name`, `init`?, `value`, `event`, `sets`?, `reads`? | Adds a state to the component around an element, and binds the attributes `value` and `event` to it. See below.                                       |
 | `rename_state`        | `id`, `value`, `name`                                      | Renames the state that the attribute `value` shows, and its setter. See below.                                                                        |
 | `connect_event`       | `id`, `event`, `state`?, `to`?, `href`?                    | Makes an event change a state, or go to an address. Without `state` and `href` it does nothing any more. See below.                                   |
-| `insert_jsx`          | `id`, `index`?, `code`                                     | Adds one element to the children of a node. `index` counts the children that are not blank text. The end is the default.                              |
+| `insert_jsx`          | `id`, `index`?, `code`                                     | Adds one element to the children of a node. `index` counts the children that are not blank text. The end is the default. `<Stack />` opens up for its first child. |
 | `replace_range`       | `range`, `code`                                            | The Source API, described below.                                                                                                                      |
 
 `add_function` and `add_const` go before the last `return`, or before the first one if they call a hook. `after` names a part of the component without its owner, such as `"label"`. A hook after a possible return is refused.
@@ -240,7 +240,6 @@ IDs in `nodes` are those of all layers: `n…` of Nox, `h…` of HTML and `x…`
 | `stale_revision`     | The `revision` of a command is not the one of the source                     |
 | `unknown_node`       | No node has this ID                                                          |
 | `stale_node`         | An earlier command of the batch replaced this node                           |
-| `not_container`      | The element has no closing tag to insert before                              |
 | `invalid_snippet`    | `code` is not exactly one node of the expected kind                          |
 | `invalid_result`     | The file would have a syntax error                                           |
 | `boundary_escape`    | The edit would change how the code around it is read                         |
