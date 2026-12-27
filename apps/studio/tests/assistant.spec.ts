@@ -407,13 +407,13 @@ test.describe("without an assistant", () => {
       const { revision } = await use("studio_read", { path });
       const command = { type: "set", id: "n1", name: "gap", value: 24 };
       await use("studio_edit", { path, revision, commands: [command] });
-      await use("studio_commit", { note: "The row has 24px now." });
+      await use("studio_commit", { note: "The row has `24px` **now**." });
       const review = page.getByRole("region", {
         name: "Ready for you to review",
       });
-      await expect(
-        page.getByRole("region", { name: "Changes in this draft" }),
-      ).toContainText("The row has 24px now.");
+      const draft = page.getByRole("region", { name: "Changes in this draft" });
+      await expect(draft).toContainText("The row has 24px now.");
+      await expect(draft.locator("strong")).toHaveText("now");
       await review.getByRole("button", { name: "Save" }).click();
       await studio.saved(source.replace("gap={12}", "gap={24}"));
     } finally {
