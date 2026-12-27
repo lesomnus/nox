@@ -59,8 +59,9 @@ export function expectEnd(fiber: Fiber) {
   if (times < LIMIT / 4) return;
   const name = nameOf(fiber.type);
   const others = [...names, name];
+  const several = others.length > 2;
   throw new Error(
-    `${name} renders itself without end${others.length > 2 ? `: ${others.join(" → ")}` : ""}. Remove one of them.`,
+    `${name} renders itself without end${several ? `: ${others.join(" → ")}` : ""}. ${several ? "Remove one of them" : "Remove it from its own content"}.`,
   );
 }
 
