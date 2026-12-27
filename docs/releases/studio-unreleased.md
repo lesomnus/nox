@@ -6,3 +6,13 @@ What comes after the last tag. Move it into the notes of the next version.
 
 - **Tidy** — Put values in the quick way and tidy up afterwards. Studio finds raw values that equal a token or come near one, `style` that a component has a property for, defaults, containers that do nothing, and values that several layers repeat. It applies what leaves the screen as it is in one step, without a model. The assistant does the rest in a draft that says what changed and by how much. See [Tidy](../../apps/studio/docs/guide.md#tidy) in the guide.
 - **Columns of sections** — A section group takes columns, the width where they stack and their order then, and `/` finds Section columns, Section column, Avatar and Page transition. The arrangement of an image that was called Avatar is Round image.
+- **Properties that take any names** — A property of your own component such as `Record<string, number>` gets members in the inspector. Type a name to add one.
+
+## Fixed
+
+- Undo is no longer offered for a step in a file that was deleted since. Studio says so instead.
+- "Make a property…" on a use of your own component says why it has nothing to offer.
+- A handler that Interaction shows is no longer listed a second time under Behavior.
+- The bottom bar says "1 Issue", and the "network" tag has space before it.
+- The inspector shows the properties of your own components also when Studio reads their types while a screen opens. They could stay missing or locked until a reload.
+- Two edits of the classes of an element right after each other, also from two windows, no longer undo one another. Studio and the agents now say which classes come and go instead of sending the whole list.

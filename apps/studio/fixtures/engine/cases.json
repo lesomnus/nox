@@ -48564,6 +48564,166 @@
     "expect": { "error": true, "code": "unavailable_component" }
   },
   {
+    "name": "typed value: adds a member with any name",
+    "source": "import { Bars } from \"./bars\";\nexport default () => <Bars values={{ mon: 3, \"x-y\": a }} />;\n",
+    "options": {
+      "file": "src/page.tsx",
+      "project": {
+        "aliases": [],
+        "components": [
+          {
+            "id": "/src/bars#Bars",
+            "name": "Bars",
+            "export": "Bars",
+            "modules": ["/src/bars"],
+            "from": "/src/bars",
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "values",
+                "kind": "object",
+                "fields": {},
+                "rest": { "kind": "number", "signed": true },
+                "required": true
+              }
+            ],
+            "template": "<{tag} values={{}} />"
+          }
+        ]
+      }
+    },
+    "command": {
+      "type": "set",
+      "id": "x0",
+      "name": "values",
+      "path": ["tue"],
+      "value": 5
+    },
+    "expect": {
+      "output": "import { Bars } from \"./bars\";\nexport default () => <Bars values={{ mon: 3, \"x-y\": a, tue: 5 }} />;\n"
+    }
+  },
+  {
+    "name": "typed value: changes a member with any name",
+    "source": "import { Bars } from \"./bars\";\nexport default () => <Bars values={{ mon: 3, \"x-y\": a }} />;\n",
+    "options": {
+      "file": "src/page.tsx",
+      "project": {
+        "aliases": [],
+        "components": [
+          {
+            "id": "/src/bars#Bars",
+            "name": "Bars",
+            "export": "Bars",
+            "modules": ["/src/bars"],
+            "from": "/src/bars",
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "values",
+                "kind": "object",
+                "fields": {},
+                "rest": { "kind": "number", "signed": true },
+                "required": true
+              }
+            ],
+            "template": "<{tag} values={{}} />"
+          }
+        ]
+      }
+    },
+    "command": {
+      "type": "set",
+      "id": "x0",
+      "name": "values",
+      "path": ["mon"],
+      "value": 4
+    },
+    "expect": {
+      "output": "import { Bars } from \"./bars\";\nexport default () => <Bars values={{ mon: 4, \"x-y\": a }} />;\n"
+    }
+  },
+  {
+    "name": "typed value: refuses a value of another kind for any name",
+    "source": "import { Bars } from \"./bars\";\nexport default () => <Bars values={{ mon: 3, \"x-y\": a }} />;\n",
+    "options": {
+      "file": "src/page.tsx",
+      "project": {
+        "aliases": [],
+        "components": [
+          {
+            "id": "/src/bars#Bars",
+            "name": "Bars",
+            "export": "Bars",
+            "modules": ["/src/bars"],
+            "from": "/src/bars",
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "values",
+                "kind": "object",
+                "fields": {},
+                "rest": { "kind": "number", "signed": true },
+                "required": true
+              }
+            ],
+            "template": "<{tag} values={{}} />"
+          }
+        ]
+      }
+    },
+    "command": {
+      "type": "set",
+      "id": "x0",
+      "name": "values",
+      "path": ["tue"],
+      "value": "five"
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "typed value: refuses a name with a space",
+    "source": "import { Bars } from \"./bars\";\nexport default () => <Bars values={{ mon: 3, \"x-y\": a }} />;\n",
+    "options": {
+      "file": "src/page.tsx",
+      "project": {
+        "aliases": [],
+        "components": [
+          {
+            "id": "/src/bars#Bars",
+            "name": "Bars",
+            "export": "Bars",
+            "modules": ["/src/bars"],
+            "from": "/src/bars",
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "values",
+                "kind": "object",
+                "fields": {},
+                "rest": { "kind": "number", "signed": true },
+                "required": true
+              }
+            ],
+            "template": "<{tag} values={{}} />"
+          }
+        ]
+      }
+    },
+    "command": {
+      "type": "set",
+      "id": "x0",
+      "name": "values",
+      "path": ["wed day"],
+      "value": 1
+    },
+    "expect": { "error": true, "code": "invalid_path" }
+  },
+  {
     "name": "class: add goes to the end",
     "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
     "command": { "type": "class", "id": "h1", "add": ["d"] },

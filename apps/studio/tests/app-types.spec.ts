@@ -157,3 +157,64 @@ test("a member with another type in every one of the objects is edited by the on
   await number.press("Enter");
   await studio.saved(close.replace('"Go" }', '"Go", after: 5 }'));
 });
+
+test.describe("a property that takes any names", () => {
+  const source = `import { Stack } from "@lesomnus/nox";
+import { Bars } from "./bars";
+
+export default function Week() {
+  return (
+    <Stack>
+      <Bars values={{ mon: 3 }} />
+    </Stack>
+  );
+}
+`;
+  test.use({
+    source,
+    files: {
+      "bars.tsx": `export function Bars({ values, labels = {} }: {
+  values: Record<string, number>;
+  labels?: { [name: string]: string };
+}) {
+  return (
+    <ul>
+      {Object.entries(values).map(([k, v]) => (
+        <li key={k}>{labels[k] ?? k}: {v}</li>
+      ))}
+    </ul>
+  );
+}
+`,
+    },
+  });
+  test("gets more of them, each with a value", async ({ studio, page }) => {
+    await studio.selectLayer(1);
+    const own = (name: string) =>
+      page.getByRole("textbox", { name: `Another name in ${name}` });
+    await expect(own("values")).toBeVisible({ timeout: 60_000 });
+    await expect(own("values")).toHaveAttribute("placeholder", "Another name");
+    await own("values").fill("wed day");
+    await own("values").press("Enter");
+    await expect(page.getByRole("alert")).toHaveText(
+      "Type a name of up to 32 characters, without spaces and slashes.",
+    );
+    await own("values").fill("tue");
+    await own("values").press("Enter");
+    const more = source.replace("mon: 3 }", "mon: 3, tue: 0 }");
+    await studio.saved(more);
+    await studio.field("values tue").fill("5");
+    await studio.field("values tue").press("Enter");
+    const five = more.replace("tue: 0", "tue: 5");
+    await studio.saved(five);
+    await expect(studio.screen().getByText("tue: 5")).toBeVisible();
+    await page.getByRole("button", { name: "Set labels" }).click();
+    await own("labels").fill("tue");
+    await own("labels").press("Enter");
+    const label = page.getByRole("textbox", { name: "Labels tue" });
+    await label.fill("Tuesday");
+    await label.press("Enter");
+    await expect.poll(studio.read).toContain('labels={{ tue: "Tuesday" }}');
+    await expect(studio.screen().getByText("Tuesday: 5")).toBeVisible();
+  });
+});

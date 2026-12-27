@@ -174,6 +174,8 @@ export class WorkingFiles {
 
   /** Asks for the screens again, whose layers mean more since the catalog changed. */
   async refresh() {
+    // An answer from before that is still on its way would count as the new one.
+    while (this.running) await this.running;
     this.versions.clear();
     for (const path of this.screens.values())
       this.tried.delete(this.screenIdOf(path));

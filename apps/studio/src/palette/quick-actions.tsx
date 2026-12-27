@@ -11,8 +11,10 @@ import { reloadFrames } from "../canvas/frames";
 import { zoomStep, zoomTo, zoomToFit, zoomToSelection } from "../canvas/view";
 import { Glyph } from "../icons";
 import { selectionActions, selectSiblings } from "../state/actions";
+import { notExposable } from "../state/expose";
 import { fitsRoot, refusalOfNew } from "../state/nesting";
 import {
+  activeLayer,
   canRedo,
   canUndo,
   getState,
@@ -129,6 +131,9 @@ function commands(menus: readonly ActionMenuGroup[]): Finding[] {
     ["New screen…", () => setState({ dialog: "new" })],
     ["Keyboard shortcuts", () => setState({ dialog: "help" })],
   ];
+  // A menu leaves it out where it cannot be. Somebody who looks for it by name should learn why.
+  const layer = design ? activeLayer(state) : undefined;
+  const reason = layer && notExposable(layer, state);
   return [
     ...(design && state.selected ? selectionActions() : [])
       .flatMap((g) => g.items)
@@ -141,6 +146,17 @@ function commands(menus: readonly ActionMenuGroup[]): Finding[] {
         problem,
         run: () => run(undefined as never),
       })),
+    ...(reason
+      ? [
+          {
+            key: "Make-a-property-",
+            label: "Make a property…",
+            group: "Selection",
+            problem: reason,
+            run: () => {},
+          },
+        ]
+      : []),
     ...view
       .filter(([, , enabled]) => enabled !== false)
       .map(([label, run]) => ({

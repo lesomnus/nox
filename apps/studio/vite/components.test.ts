@@ -71,6 +71,13 @@ export const LOOSE = { mark: "?" };
 export default function Tag(props: { children: string }): Element { return props as never; }
 export function Chart(props: { node: HTMLCanvasElement; symbol: symbol }): Element { return props as never; }
 export function Spare(props: { size?: number }): Element { return props as never; }
+export function Bars(props: {
+  values: Record<string, number>;
+  known?: Record<"a" | "b", number>;
+  both?: { title: string; [name: string]: string };
+  calls?: Record<string, () => void>;
+  either?: { kind: "x"; [name: string]: string } | { kind: "y"; [name: string]: string };
+}): Element { return props as never; }
 `,
   "src/ui/cells/index.ts": 'export { default as Cell } from "./cell";\n',
   "src/ui/cells/cell.tsx": `import type { Element } from "../../react";
@@ -116,6 +123,7 @@ import { Card, helper, Context } from "@/ui";
 import Label, { Chart } from "../ui/tag";
 export default function Home(props: { user: { name: string }; note?: string }): Element { return props as never; }
 `,
+  "src/screens/bars.tsx": 'import { Bars } from "../ui/tag";\n',
   "src/screens/offer.tsx": 'import { Offer } from "../ui/offer";\n',
   "src/screens/other.tsx": 'import { Card } from "../ui/card";\n',
 };
@@ -158,6 +166,37 @@ it("tells from the source what a component renders around everything else", asyn
     Free: undefined,
     Changed: undefined,
   });
+});
+it("knows an object that takes any names", async () => {
+  const { project } = await findComponents({
+    root,
+    screens: ["src/screens/bars.tsx"],
+  });
+  const number = { kind: "number", signed: true };
+  expect(project.components[0].fields).toEqual([
+    {
+      name: "values",
+      kind: "object",
+      fields: {},
+      rest: number,
+      required: true,
+    },
+    {
+      name: "known",
+      kind: "object",
+      fields: {
+        a: { ...number, required: true },
+        b: { ...number, required: true },
+      },
+    },
+    {
+      name: "both",
+      kind: "object",
+      fields: { title: { kind: "text", required: true } },
+      rest: { kind: "text" },
+    },
+  ]);
+  expect(project.components[0].template).toBe("<{tag} values={{}} />");
 });
 it("tells from the code what a component gives its props", async () => {
   const { project } = await findComponents({

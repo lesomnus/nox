@@ -3,9 +3,12 @@ import { useBlocked } from "../state/blocked";
 import { useHint } from "../state/hint";
 import { useIssues } from "../state/issues";
 
+/** How many things the Issues panel lists. */
+export const useIssueCount = () =>
+  useIssues().length + useBlocked().length + (useHint() ? 1 : 0);
 /** The icon of the Issues panel, which also tells whether there are any. */
 export function IssueCount() {
-  const length = useIssues().length + useBlocked().length + (useHint() ? 1 : 0);
+  const length = useIssueCount();
   return (
     <span className="issue-count" data-found={length > 0}>
       <Glyph name="alert" size={14} />

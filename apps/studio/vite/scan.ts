@@ -651,7 +651,10 @@ function describe(
     const parts = partsOf(type);
     if (parts.length > MAX_VARIANTS) return;
     const objects = parts.map((part) => structureOf(part, around));
-    const fits = objects.filter((o) => o?.kind === "object");
+    // With names of any kind, nothing would tell which one a member belongs to.
+    const fits = objects.flatMap((o) =>
+      o?.kind === "object" && !o.rest ? [o] : [],
+    );
     if (fits.length < parts.length) return;
     /** The values that a member has in each of them, if they are constants. */
     const valuesOf = (name: string) =>
@@ -744,11 +747,20 @@ function describe(
     if (
       !(type.flags & (ts.TypeFlags.Object | ts.TypeFlags.Intersection)) ||
       type.isClass() ||
-      type.getConstructSignatures().length ||
-      checker.getIndexInfosOfType(type).length
+      type.getConstructSignatures().length
     )
       return;
+    const indexes = checker.getIndexInfosOfType(type);
     const members = checker.getPropertiesOfType(type);
+    // Any names, such as in `Record<string, number>`.
+    const [any] = indexes;
+    const rest =
+      any && indexes.length === 1 && any.keyType.flags & ts.TypeFlags.String
+        ? fieldOf(any.type, inside)
+        : undefined;
+    if (any && (!rest || rest.kind === "function" || rest.kind === "slot"))
+      return;
+    if (rest && !members.length) return { kind: "object", fields: {}, rest };
     if (!members.length || members.length > MAX_MEMBERS) return;
     // Such as a date, or an element of the page.
     const isForeign = (p: TS.Symbol) =>
@@ -756,7 +768,11 @@ function describe(
       p.declarations.some((d) =>
         program.isSourceFileDefaultLibrary(d.getSourceFile()),
       );
-    if (members.every((p) => ambient(p) || isForeign(p))) return;
+    // The names of `Record<"a" | "b", number>` have no place of their own either.
+    const isMapped =
+      (type as TS.ObjectType).objectFlags & ts.ObjectFlags.Mapped &&
+      members.every((p) => !p.declarations?.length);
+    if (!isMapped && members.every((p) => ambient(p) || isForeign(p))) return;
     let partial = false;
     const fields = members.flatMap((p): [string, PropField][] => {
       const required = !(p.flags & ts.SymbolFlags.Optional);
@@ -779,6 +795,7 @@ function describe(
     return {
       kind: "object",
       fields: Object.fromEntries(fields),
+      ...(rest && { rest }),
       ...((partial as boolean) && { partial: true }),
     };
   }

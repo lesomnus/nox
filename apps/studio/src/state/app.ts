@@ -11,8 +11,12 @@ let info: AppInfo = {
   notices: [],
 };
 const listeners = new Set<() => void>();
+let news = 0;
+/** Changes with what is known about the app. Layers that were asked for before can say less. */
+export const appNews = () => news;
 export function setApp(next: AppInfo) {
   info = next;
+  news++;
   if (next.catalog) adoptCatalog(next.catalog);
   for (const notify of listeners) notify();
 }

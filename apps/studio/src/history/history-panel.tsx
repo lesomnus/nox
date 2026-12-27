@@ -18,6 +18,7 @@ import {
   getSession,
   isStill,
   isReviewing,
+  isWithout,
   nameOf,
   useStudio,
 } from "../state/store";
@@ -113,11 +114,14 @@ function Entry({
   const paths = documents.map((d) => d.path);
   // An entry that is only about the open file does not have to say so.
   const elsewhere = paths.some((path) => path !== file) ? paths : [];
+  const lost = !gone && isWithout(entry);
   const note = gone
     ? "Cannot be undone: a file was saved outside Studio"
-    : undone
-      ? "Undone"
-      : undefined;
+    : lost
+      ? `Cannot be ${undone ? "redone" : "undone"}: its file was deleted`
+      : undone
+        ? "Undone"
+        : undefined;
   return (
     <li
       className="history-entry"
@@ -149,7 +153,7 @@ function Entry({
             {authorOf(entry)} · <RelativeTime value={at} />
           </small>
         </button>
-        {next && !locked && <TravelButton entry={entry} />}
+        {next && !locked && !lost && <TravelButton entry={entry} />}
       </div>
       {open && entry.acknowledged.length > 0 && (
         <ul className="history-agreed" aria-label="What you allowed">

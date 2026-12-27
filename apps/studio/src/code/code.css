@@ -150,6 +150,13 @@
   padding: 4px 8px;
   font: 12px/18px var(--ui-font-sans);
 }
+.issues [data-blocked] {
+  gap: 4px 8px;
+}
+.issues [data-blocked] > span {
+  flex: 0 1 auto;
+  min-width: 0;
+}
 
 .code-sheet {
   display: flex;

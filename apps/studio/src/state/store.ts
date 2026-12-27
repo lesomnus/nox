@@ -1680,6 +1680,11 @@ async function takeStep(op: Travel): Promise<void> {
   if ((await going).entry) setState({ stuck: undefined });
   else if (!reviewing) noStep(op);
 }
+/** Whether a file of a step is not there any more, so that nothing in it can be taken back. */
+export const isWithout = ({ documents }: HistoryEntry) =>
+  documents.some(
+    (d) => session.client.state?.documents[d.document]?.deleted === true,
+  );
 /** Says why the open file stays as it is. */
 function noStep(op: Travel) {
   const mine = (e: HistoryEntry) =>

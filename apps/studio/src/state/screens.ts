@@ -14,7 +14,7 @@ import {
   type Model,
   type SourceComponent,
 } from "../../../../tooling/catalog";
-import { appProject } from "./app";
+import { appNews, appProject } from "./app";
 import { componentNamed, screenOf } from "./component";
 import { givenIn, placeholdersOf } from "./given";
 import { readModel } from "./html";
@@ -140,7 +140,7 @@ export const usePages = () => useSyncExternalStore(listen, pagesNow);
 const PATIENCE_MS = 3000;
 
 async function change(
-  { current: path, version }: Opened,
+  { current: path, version, news }: Opened,
   target: Target | undefined,
 ) {
   const before = getSession();
@@ -162,9 +162,16 @@ async function change(
     ),
   ]);
   const edit = await EditSession.open(before.client, path);
-  const shown = followVersionsOf(path, version) ?? (await fetchVersion());
+  let shown = followVersionsOf(path, version) ?? (await fetchVersion());
   // Something can have been typed since.
   dropped = (getState().editing ? undefined : await leaveTyping()) ?? dropped;
+  // The types of the app were read meanwhile. Only the session that is still open heard of it.
+  for (let known = news; known !== appNews(); ) {
+    known = appNews();
+    await edit.reload();
+    followVersionsOf(path);
+    shown = await fetchVersion();
+  }
   settleInput();
   const next = shown ?? edit.getState();
   const inside = target && openedIn(next, target);
@@ -233,7 +240,7 @@ async function openNow(path: string, target: Target | undefined, led: boolean) {
   const turn = ++latest;
   // What is open already needs no answer.
   if (target && path === getState().model.file) {
-    await enter({ current: path }, target);
+    await enter({ current: path, news: appNews() }, target);
     return path;
   }
   const opened = await openPath(path);
