@@ -398,7 +398,9 @@ export class AgentRunner {
       this.save(chat);
       this.leaveWhenDone(chat);
     });
-    const result = { chat: chat.id, turn, session: client.session };
+    const { epoch, seq } = client.state!;
+    const after = { epoch, seq };
+    const result = { chat: chat.id, turn, session: client.session, after };
     return { ...result, task: open?.id ?? null, waits: waits?.id ?? null };
   }
 

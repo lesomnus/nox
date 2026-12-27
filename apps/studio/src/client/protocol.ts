@@ -375,6 +375,8 @@ export type CaptureRequested = {
   node: string | null;
   /** The width of the frame, or that of the one on the canvas. */
   width: number | null;
+  /** A node that is or is in something closed, such as a dialog, to open for the picture. */
+  show: string | null;
 };
 /** A PNG file in base64. */
 export type Picture = {
@@ -384,6 +386,8 @@ export type Picture = {
   revision: string;
   frame: number;
   cut: boolean;
+  /** Layers that go on past the right edge of the frame, where they are cut off. */
+  past?: string[];
   /** Files of the screen that the picture has in another version than the task. */
   outdated?: string[];
   /** Classes that the task brought and that no style sheet of the screen has a rule for. */

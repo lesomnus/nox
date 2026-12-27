@@ -1,16 +1,19 @@
 import { expect, it } from "vitest";
-import { layerChanges } from "../state/marks";
+import { layerChanges } from "../state/compare";
 import { inspect } from "../source/tsx";
 import { codeOf } from "./change-card";
 import {
   classWords,
+  canTakeBack,
   importsOf,
   oldProperties,
   whatItTakes,
   withOldTag,
 } from "./take-back";
 
-const screen = (body: string) => `import { Stack, Text } from "@lesomnus/nox";
+const screen = (
+  body: string,
+) => `import { Box, Grid, Stack, Text } from "@lesomnus/nox";
 export default () => (
   ${body}
 );`;
@@ -33,6 +36,30 @@ it("gives a container its old tag and keeps what changed inside of it", () => {
     after: "<Stack gap={16} wrap>",
   });
   expect(withOldTag(...found)).toBe("<Stack gap={8}><Text>A</Text></Stack>");
+});
+
+it("gives the same things their old container", () => {
+  const found = only(
+    "<Stack gap={8}><Text>A</Text><Text>B</Text></Stack>",
+    "<Grid columns={2}><Text>A</Text><Text>B</Text></Grid>",
+  );
+  expect(found[0].kind).toBe("changed");
+  expect(withOldTag(...found)).toBe(
+    "<Stack gap={8}><Text>A</Text><Text>B</Text></Stack>",
+  );
+});
+
+it("takes back one new layer only if nothing older is inside", () => {
+  const [wrapped] = only(
+    "<Stack><Text>A</Text></Stack>",
+    "<Stack><Box padding={8}><Text>A</Text></Box></Stack>",
+  );
+  expect([wrapped.kind, canTakeBack(wrapped)]).toEqual(["wrapped", true]);
+  const [gone] = only(
+    "<Stack><Box padding={8}><Text>A</Text></Box></Stack>",
+    "<Stack><Text>A</Text></Stack>",
+  );
+  expect([gone.kind, canTakeBack(gone)]).toEqual(["removed", false]);
 });
 
 it("takes the text back together with the tag", () => {
@@ -94,6 +121,8 @@ it("says what goes away with a change", () => {
   expect(whatItTakes(tag)).toBe(
     "Resets gap, padding and radius: all that this draft changed on this element.",
   );
+  const [around] = only("<Text>A</Text>", "<Box><Text>A</Text></Box>");
+  expect(whatItTakes(around)).toBe("Removes it. What is inside stays.");
   const [text] = only("<Text>Old</Text>", "<Text>New</Text>");
   expect(whatItTakes(text, 2)).toBe(
     "Resets the text: all that this draft changed on this element, also from earlier requests.",

@@ -198,3 +198,134 @@ test("a picture names the classes of the draft that have no CSS", async ({
     classes_without_css: ["lost"],
   });
 });
+
+test.describe("of something wide", () => {
+  test.use({
+    source: `import { Box, Stack, Text } from "@lesomnus/nox";
+
+export default function Screen() {
+  return (
+    <Stack>
+      <Box width={300} height={40} background="#ff0000" />
+      <Stack direction="row">
+        <Box width={250} height={40} shrink={0} background="#ff0000" />
+        <Box width={250} height={40} shrink={0} background="#0000ff" />
+        <Box width={250} height={40} shrink={0} background="#ff0000" />
+      </Stack>
+      <Text style={{ whiteSpace: "nowrap" }}>
+        One long line that does not wrap, so it needs far more than a phone has
+      </Text>
+      <div style={{ overflowX: "auto" }}>
+        <Box width={700} height={40} background="#0000ff" />
+      </div>
+      <div style={{ position: "absolute", left: "100%", width: 200 }}>Later</div>
+    </Stack>
+  );
+}
+`,
+  });
+  test("a picture tells what is cut off at the right", async ({
+    studio,
+    page,
+    outside,
+  }) => {
+    await studio.selectLayer(0);
+    await frameWidth(page, "960");
+    await studio.loaded();
+    const path = await outside.ask("Look at it on a phone");
+    const { layers } = await outside.use("studio_read", {
+      path,
+      include: ["layers"],
+    });
+    const ids = (name: string): string[] =>
+      layers
+        .filter((l: { name: string }) => l.name === name)
+        .map((l: { id: string }) => l.id);
+    const [, , second, third] = ids("Box");
+    const [text] = ids("Text");
+    expect((await outside.look()).cut_off_right).toBeUndefined();
+    const narrow = await outside.look({ width: 320 });
+    expect(narrow.cut_off_right).toEqual([second, third, text]);
+    const one = await outside.look({ width: 320, node: second });
+    expect(one.cut_off_right).toEqual([second]);
+    const fits = await outside.look({ width: 320, node: ids("Box")[0] });
+    expect(fits.cut_off_right).toBeUndefined();
+  });
+});
+
+test.describe("of something closed", () => {
+  test.use({
+    source: `import { Box, Dialog, Stack, ValueMenu } from "@lesomnus/nox";
+import { useState } from "react";
+
+export default function Screen() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Stack>
+      <Box width={100} height={40} background="#ff0000" />
+      <ValueMenu
+        label="Color"
+        value="a"
+        options={[{ value: "a", label: "A" }, { value: "b", label: "B" }]}
+        onChange={() => {}}
+      />
+      <Dialog open={open} onClose={() => setOpen(false)} aria-label="Colors">
+        <Box width={200} height={200} background="#0000ff" />
+      </Dialog>
+    </Stack>
+  );
+}
+`,
+  });
+  test("a picture opens a dialog, and nobody else sees that", async ({
+    studio,
+    page,
+    outside,
+  }) => {
+    await studio.selectLayer(0);
+    await studio.loaded();
+    const path = await outside.ask("Look at the dialog");
+    const { layers } = await outside.use("studio_read", {
+      path,
+      include: ["layers"],
+    });
+    const id = (name: string, index = 0): string =>
+      layers.filter((l: { name: string }) => l.name === name)[index].id;
+    // Whether it was ever there on the canvas.
+    const body = studio.screen().locator("body");
+    await body.evaluate((node: HTMLElement) => {
+      const seen = () => node.querySelector("dialog") && (node.title = "seen");
+      new MutationObserver(seen).observe(node, {
+        childList: true,
+        subtree: true,
+      });
+    });
+    const closed = await outside.look();
+    expect(await closed.at(50, 20)).toBe(red);
+    const middle = async (seen: Seen) =>
+      seen.at(Math.round(seen.width / 2), Math.round(seen.height / 2));
+    expect(await middle(closed)).not.toBe(blue);
+
+    // The dialog itself, something inside of it, and something inside of it alone.
+    const open = await outside.look({ show: id("Dialog") });
+    expect(open.width).toBe(closed.width);
+    expect(await middle(open)).toBe(blue);
+    expect(await middle(await outside.look({ show: id("Box", 1) }))).toBe(blue);
+    const box = await outside.look({ node: id("Box", 1), width: 320 });
+    expect(await middle(box)).toBe(blue);
+    expect(box.width).toBeLessThan(open.width);
+    // It is closed again, here and there.
+    expect(await middle(await outside.look())).not.toBe(blue);
+    expect(await middle(await outside.look({ width: 321 }))).not.toBe(blue);
+    expect(await body.getAttribute("title")).toBeNull();
+
+    const menu = await outside.look({ show: id("ValueMenu") });
+    const before = await outside.look();
+    expect(menu.height).toBeGreaterThanOrEqual(before.height);
+    const refused = await outside.refused("studio_screenshot", {
+      show: id("Box"),
+    });
+    expect(refused).toContain("is not something that opens");
+    await expect(page.locator(".holder-banner")).toBeVisible();
+  });
+});

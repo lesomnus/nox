@@ -98,7 +98,7 @@ To change some classes of an element, use the design command `class` with `add` 
 
 Every command may have a `revision`, which has to be the one of the source before the batch. Node IDs come from `inspect` and refer to that source as well, even after an earlier command moved the node. Symbols are looked up by name after the commands so far, so a later command can use what an earlier one added.
 
-`code` is parsed alone first and has to be exactly one node of the expected kind. White space around it is dropped. Code written from column 0 gets the indentation and line breaks of its new place, except in template literals; code whose lines already have the indentation stays as it is. Everything else in the file stays the same byte for byte. Only `insert_jsx` also lays out the new element and the one it is put into, as Prettier would with the settings of the file, if the file was laid out like that before.
+`code` is parsed alone first and has to be exactly one node of the expected kind. White space around it is dropped. Code written from column 0 gets the indentation and line breaks of its new place, except in template literals; code whose lines already have the indentation stays as it is. Everything else in the file stays the same byte for byte. The elements that a command writes, and those it changes or whose lines depend on them, are laid out as Prettier would with the settings of the file, if the file was laid out like that before. So are the imports. An expression or a statement with its own line breaks keeps those: the engine does not print code that it does not know.
 
 | `type`                | Fields                                                     | Effect                                                                                                                                                                                             |
 | --------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -183,7 +183,7 @@ There is no command that adds or removes a top-level declaration, removes an att
 | `element`     | One Nox element, named by `node`; `symbol` is its component | One element                                                     |
 | `import`      | An import declaration                                       | One import declaration                                          |
 
-The text replaces the range literally, without new indentation. `{ "type": "replace_range", "range": "<id>", "code": "…" }` does the same in a batch.
+The text replaces the range literally, without new indentation, unless it is an element, which is laid out like that of any other command. `{ "type": "replace_range", "range": "<id>", "code": "…" }` does the same in a batch.
 
 An ID depends on the revision, the range, its kind and its symbol. The engine keeps no list of them. It issues the ranges of the source again for the scope of the edit and accepts an ID only if it is among them. An ID is therefore not a secret or a permission, and one from a wider scope is worthless in a narrow one. In a batch, handles refer to the source before the batch. They follow earlier commands elsewhere in the file and become stale once a command changes the range itself.
 
@@ -272,4 +272,4 @@ Design commands in a batch keep the codes of `EditError`.
 
 ## Tests
 
-`apps/studio/fixtures/engine/code/cases.json` has the cases with their exact output and summary, including attempts to escape a scope. `tests/code.rs` runs them and also checks random replacements and random hostile code.
+`apps/studio/fixtures/engine/code/cases.json` has the cases with their exact output and summary, including attempts to escape a scope. `tests/code.rs` runs them and also checks random replacements and random hostile code. `layout.json` next to it has random screens with one command each, whose outputs Prettier leaves as they are. `src/source/code-layout.test.ts` checks that and says how to make others.

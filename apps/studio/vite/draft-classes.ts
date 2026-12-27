@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, utimes, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { isCSSRequest, normalizePath } from "vite";
@@ -16,6 +16,7 @@ export class DraftClasses {
   private sheets = new Set<string>();
   private fed = new Set<string>();
   private written = "";
+  private time = 0;
 
   private constructor(readonly file: string) {}
 
@@ -47,6 +48,17 @@ export class DraftClasses {
     return `${code}\n@source ${JSON.stringify(this.file)};\n`;
   }
 
+  /**
+   * Tailwind reads a file again only if its time is another one. Those of the disk go in steps of
+   * some milliseconds, so a scan between two versions, or while one is half written, would hide the
+   * later one for good.
+   */
+  private async write(text: string) {
+    await writeFile(this.file, text);
+    this.time = Math.max(Date.now(), this.time + 1);
+    await utimes(this.file, new Date(this.time), new Date(this.time));
+  }
+
   /** Takes over the drafts. Returns the modules that have to be made anew for them. */
   async take(drafts: readonly { before: string; now: string }[]) {
     const fresh = drafts
@@ -54,7 +66,7 @@ export class DraftClasses {
       .filter((word) => !this.fed.has(word));
     const text = drafts.map(({ now }) => now).join("\n");
     // A style sheet that is opened later reads all of them.
-    if (text && text !== this.written) await writeFile(this.file, text);
+    if (text && text !== this.written) await this.write(text);
     this.written = text || this.written;
     for (const word of fresh) this.fed.add(word);
     return fresh.length ? [...this.sheets] : [];

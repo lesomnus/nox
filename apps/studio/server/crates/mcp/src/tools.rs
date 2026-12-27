@@ -206,6 +206,7 @@ pub fn list() -> Vec<Value> {
                 "path": path,
                 "node": { "type": "string", "description": "Node ID of the element to show, from your last read or edit of the file. Default: the whole screen." },
                 "width": { "type": "integer", "minimum": 160, "maximum": 2560, "description": "Width of the frame in pixels. Default: that of the frame the person looks at." },
+                "show": { "type": "string", "description": "Node ID of a closed Dialog, Drawer, menu or CommentThread, or of something inside it, to open for this picture only." },
             }),
             json!({ "readOnly": true }),
         ),
@@ -1493,7 +1494,7 @@ async fn screenshot(studio: &Studio, given: &Arguments<'_>) -> Outcome<Vec<Part>
             })?,
     };
     let mut params = json!({ "task": task["id"], "document": document });
-    for name in ["node", "width"] {
+    for name in ["node", "width", "show"] {
         if !given.0[name].is_null() {
             params[name] = given.0[name].clone();
         }
@@ -1531,6 +1532,9 @@ async fn screenshot(studio: &Studio, given: &Arguments<'_>) -> Outcome<Vec<Part>
         about.insert("shows_your_draft".into(), json!(same && outdated.is_none()));
         if let Some(files) = outdated {
             about.insert("not_your_version_of".into(), files);
+        }
+        if let Some(layers) = about.shift_remove("past") {
+            about.insert("cut_off_right".into(), layers);
         }
         if let Some(classes) = about.shift_remove("unstyled") {
             about.insert("classes_without_css".into(), classes);

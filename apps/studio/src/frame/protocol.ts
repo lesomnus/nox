@@ -235,6 +235,8 @@ export type ToFrame =
       width: number;
       node?: string;
       classes?: string[];
+      /** Layers to keep open until the picture is taken. */
+      open?: string[];
     };
 
 /** A PNG file in base64, with its size in pixels. */
@@ -244,6 +246,8 @@ export type Captured = {
   height: number;
   /** The page goes on below the picture. */
   cut: boolean;
+  /** Layers that go on past the right edge of the frame, where they are cut off. */
+  past?: string[];
   /** Classes in the picture without a rule. */
   unstyled?: string[];
 };

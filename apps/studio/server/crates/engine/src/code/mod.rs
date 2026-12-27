@@ -532,17 +532,11 @@ impl<'a> Batch<'a> {
             let style = self.engine.catalog.format.of(self.file);
             return self.write_all(changes, touched, None, None, Some(style));
         }
-        // An element among others gets the layout of the file too, and so does what it is put into.
-        // An import has no code of the caller either.
-        let style = matches!(
-            action,
-            CodeAction::InsertJsx { .. } | CodeAction::AddImport { .. }
-        )
-        .then(|| self.engine.catalog.format.of(self.file));
+        let style = Some(self.engine.catalog.format.of(self.file));
         self.write(action, style)
     }
 
-    /// With a style, it is code that nobody wrote by hand, so it gets the layout of the file.
+    /// With a style, the elements that it writes and touches get the layout of the file.
     fn write(&mut self, action: &CodeAction, style: Option<Style>) -> Result<(), CodeError> {
         let Some(change) = self.plan(action, style.unwrap_or(Style::unlimited()))? else {
             return Ok(());
@@ -582,9 +576,21 @@ impl<'a> Batch<'a> {
             | CodeAction::InsertJsx { id, .. } => {
                 vec![self.node(id)?]
             }
+            // With another length, what is around it can need other lines.
+            CodeAction::ReplaceRange { .. } => vec![change.range.start],
             _ => Vec::new(),
         };
-        let fresh = matches!(action, CodeAction::InsertJsx { .. }).then(|| Range {
+        // Whoever replaces the text of other code says how it looks.
+        let is_literal = match action {
+            CodeAction::ReplaceRange { .. } => {
+                let mut elements = self.syntax.elements.iter().map(|e| e.range);
+                !elements.any(|range| range == change.range)
+                    && !self.syntax.jsx.contains(&change.range)
+            }
+            CodeAction::SetAttribute { .. } | CodeAction::RemoveAttribute { .. } => true,
+            _ => false,
+        };
+        let fresh = (!is_literal).then(|| Range {
             start: change.range.start,
             end: change.range.start + change.text.len(),
         });
@@ -781,12 +787,14 @@ impl<'a> Batch<'a> {
                 name,
                 alias,
                 type_only,
-            } => file.add_import(module, name, alias.as_deref(), *type_only),
+            } => (file.add_import(module, name, alias.as_deref(), *type_only))
+                .map(|change| change.map(|change| file.laid_import(change))),
             CodeAction::RemoveImport {
                 module,
                 name,
                 alias,
-            } => file.remove_import(module, name, alias.as_deref()),
+            } => (file.remove_import(module, name, alias.as_deref()))
+                .map(|change| change.map(|change| file.laid_import(change))),
             CodeAction::SetAttribute { id, name, code } => {
                 file.set_attribute(self.node(id)?, name, code)
             }
