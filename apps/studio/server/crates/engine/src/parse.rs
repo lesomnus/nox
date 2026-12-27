@@ -728,12 +728,10 @@ impl<'a> Visit<'a> for Names {
 /// A type or an interface with a name, and its members if it is an object.
 fn object_type(statement: &Statement) -> Option<(String, Option<Fields>)> {
     fn alias(it: &TSTypeAliasDeclaration) -> (String, Option<Fields>) {
-        let members = match &it.type_annotation {
+        let members = match props_type(&it.type_annotation) {
+            Some(Props::Members(members)) => Some(members),
             // What it has is somewhere else if it only names another one.
-            it => match props_type(it) {
-                Some(Props::Members(members)) => Some(members),
-                _ => None,
-            },
+            _ => None,
         };
         (it.id.name.to_string(), members)
     }
