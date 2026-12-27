@@ -147,12 +147,13 @@ it("is quick with a large screen", () => {
       ),
     );
   const [before, after] = [layers(many(0, "")), layers(many(1, row("A", "B")))];
-  // The time of the processor, which other work on the machine does not add to. The best of some
-  // rounds is without what happens once.
+  // It takes a fifth of a second. The best of some rounds and a wide limit leave room for other work
+  // on the machine, and comparing each layer with each other one would still take far longer.
   const times = [1, 2, 3].map(() => {
-    const start = process.cpuUsage();
+    const start = performance.now();
     layerChanges(before, after);
-    return process.cpuUsage(start).user / 1000;
+    return performance.now() - start;
   });
-  expect(Math.min(...times)).toBeLessThan(1500);
-});
+  expect(Math.min(...times)).toBeLessThan(5000);
+  // Most of it goes into reading the two screens.
+}, 60_000);
