@@ -589,13 +589,11 @@ type Sending = {
 let queued = 0;
 /** Sends what is in the field. While the agent works, it waits there for its turn. */
 export function sendDraft() {
-  const { draft, mentions, pictures, chat, external, editing } = state;
+  const { draft, mentions, pictures, editing } = state;
   const prompt = draft.trim();
   if (!prompt) return;
   // A changed message that has to wait is a new one.
-  const waits = (!external && chat?.getState().running) || state.sending;
-  set({ draft: "", mentions: [], pictures: [] });
-  if (!waits) set({ editing: undefined });
+  set({ draft: "", mentions: [], pictures: [], editing: undefined });
   return submit(
     { prompt, mentions, pictures },
     () => {

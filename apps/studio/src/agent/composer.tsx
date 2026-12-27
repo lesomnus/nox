@@ -73,9 +73,12 @@ export function Composer({
   const editing = useAssistant((s) => s.editing);
   const pictures = useAssistant((s) => s.pictures);
   const nothing = useAssistant((s) => allowsNothing(s.scope));
+  const external = useAssistant((s) => !!s.external);
   const offline = useDisconnected();
   const [cursor, setCursor] = useState(0);
   const [refused, setRefused] = useState<string>();
+  /** The text that somebody wanted to send while that was not possible. */
+  const [held, setHeld] = useState<string>();
   const [over, setOver] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const upload = useRef<HTMLInputElement>(null);
@@ -109,20 +112,29 @@ export function Composer({
     : (disabled ??
       (nothing && !goesOn && !running
         ? "Allow at least one change."
-        : undefined));
-  const ready = !!draft.trim() && !sending && !blocked;
+        : // The other agent has no conversation here in which a message could wait.
+          external && sending
+          ? "Your last request is still being handed over. Send this one in a moment."
+          : undefined));
+  const written = !!draft.trim();
+  const send = () => {
+    if (!written) return;
+    if (blocked) return setHeld(draft);
+    void sendDraft();
+  };
+  const problems = problem ?? refused ?? (held === draft ? blocked : undefined);
   return (
     <form
       className="composer"
       aria-label={label}
       onSubmit={(e) => {
         e.preventDefault();
-        if (ready) void sendDraft();
+        send();
       }}
     >
-      {(problem ?? refused) && (
+      {problems && (
         <p className="card-problem" role="alert">
-          {problem ?? refused}
+          {problems}
         </p>
       )}
       <Queue />
@@ -219,7 +231,7 @@ export function Composer({
             if (recall(e.key)) return e.preventDefault();
             if (e.key !== "Enter" || e.shiftKey) return;
             e.preventDefault();
-            if (ready) void sendDraft();
+            send();
           }}
         />
         <footer>
@@ -273,10 +285,12 @@ export function Composer({
               className="composer-send primary"
               aria-label="Send"
               title={
-                blocked ?? (running ? "Send when it is done" : "Send (Enter)")
+                blocked ??
+                (running || sending ? "Send when it is done" : "Send (Enter)")
               }
-              disabled={!ready}
-              loading={sending}
+              disabled={!written || !!blocked}
+              // What is written meanwhile waits its turn.
+              loading={sending && !written}
             >
               <Glyph name="send" size={14} />
             </Button>

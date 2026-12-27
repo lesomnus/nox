@@ -96,6 +96,62 @@ test("while the agent works, the person looks around and writes the next message
   }
 });
 
+test("a message that is written while the last one is handed over waits its turn", async ({
+  studio,
+  page,
+}) => {
+  const { input, chat, dock } = parts(page);
+  const waiting = page.getByRole("list", { name: "Waiting messages" });
+  // Both the message that begins a conversation and one that goes on with it.
+  const held: (() => void)[] = [];
+  await page.route(
+    /__nox\/agent\/chats(\/[^/]+\/messages)?$/,
+    async (route) => {
+      if (route.request().method() === "POST")
+        await new Promise<void>((resolve) => held.push(resolve));
+      await route.continue();
+    },
+  );
+  const isHeld = () => expect.poll(() => held.length).toBe(1);
+  const twice = async (first: string, second: string) => {
+    await ask(page, first);
+    await isHeld();
+    await input.fill(second);
+    await input.press("Enter");
+    await expect(input).toHaveValue("");
+    await expect(waiting).toContainText(second);
+    held.shift()!();
+    // Once the agent is done, the one that waited is sent, and held as well.
+    await isHeld();
+    await expect(waiting).toHaveCount(0);
+    held.shift()!();
+  };
+  await studio.selectLayer(0);
+  await twice("Make this section more compact", "Make the gap larger");
+  await expect(chat).toContainText("The gap is 16px now.", { timeout: 20_000 });
+  await twice("Make the gap larger", "Make the gap larger");
+  await expect(chat).toContainText("The gap is 24px now.", { timeout: 20_000 });
+  await expect(dock).toHaveCount(1);
+  expect(studio.read()).toBe(source);
+});
+
+test("Enter says why a message cannot be sent", async ({ studio, page }) => {
+  const { input } = parts(page);
+  const reason = page.getByRole("alert").filter({ hasText: "Allow at least" });
+  const allowed = page.getByRole("group", { name: "The agent may change" });
+  await studio.selectLayer(0);
+  await page.keyboard.press("Control+j");
+  for (const name of [/^Change layout/, /^Write custom/, /^Add interactive/])
+    await allowed.getByRole("button", { name }).click();
+  await input.fill("Make the gap larger");
+  await expect(reason).toHaveCount(0);
+  await input.press("Enter");
+  await expect(reason).toBeVisible();
+  await expect(input).toHaveValue("Make the gap larger");
+  await allowed.getByRole("button", { name: /^Change layout/ }).click();
+  await expect(reason).toHaveCount(0);
+});
+
 test("save and discard stay in sight below a long conversation", async ({
   studio,
   page,
