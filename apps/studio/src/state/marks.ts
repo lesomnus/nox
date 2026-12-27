@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Layer, Model } from "../../../../tooling/catalog";
+import { matchLayers } from "../client/match";
 import { layerChanges, type LayerChange } from "./compare";
 import { appProject } from "./app";
 import { componentNamed, screenOf, viewOf } from "./component";
@@ -29,7 +30,7 @@ import { getSession, holderOf, useStudio, wholeModel } from "./store";
 
 export type Mark = Exclude<LayerChange["kind"], "removed">;
 type Marks = ReadonlyMap<string, Mark>;
-export { changeKey as keyOf };
+export { changeKey as subjectOf };
 /** Which layers of a version are new or differ from an earlier one. */
 export const changedLayers = (
   before: readonly Layer[],
@@ -58,17 +59,58 @@ async function fetchBase() {
 }
 
 // Several places show the changes of the same two versions.
-let latest: { before?: object; after?: object; changes: LayerChange[] } = {
-  changes: none,
+type Versions = {
+  before: readonly Layer[];
+  after: readonly Layer[];
+  changes: LayerChange[];
 };
-function changesOf(before: Model, after: Model) {
-  if (latest.before !== before.layers || latest.after !== after.layers)
-    latest = {
-      before: before.layers,
-      after: after.layers,
-      changes: layerChanges(before.layers, after.layers),
-    };
+let latest: Versions | undefined;
+/** The versions that a change is between, with the others between them. */
+const versions = new WeakMap<LayerChange, Versions>();
+export function changesOf(before: readonly Layer[], after: readonly Layer[]) {
+  if (latest?.before !== before || latest.after !== after) {
+    latest = { before, after, changes: layerChanges(before, after) };
+    for (const change of latest.changes) versions.set(change, latest);
+  }
   return latest.changes;
+}
+/** Whether the changes were compared yet. Without that, one that is missing may still be there. */
+export const areKnown = (changes: readonly LayerChange[]) => changes !== none;
+
+/** The same change in a later state of the draft, or undefined if it is gone. */
+export function sameChange(
+  change: LayerChange,
+  changes: readonly LayerChange[],
+) {
+  if (!changes.length || changes.includes(change))
+    return changes.length ? change : undefined;
+  const was = versions.get(change);
+  const is = versions.get(changes[0]);
+  if (!was || !is) return undefined;
+  const idIn = (id: string, from: readonly Layer[], to: readonly Layer[]) =>
+    from === to ? id : matchLayers(from, to).get(id)?.to;
+  if (change.before) {
+    const id = idIn(change.before.id, was.before, is.before);
+    const found = changes.filter((c) => c.before?.id === id);
+    // One layer can be changed and moved. The other of the two is not the same.
+    const known = was.changes.filter((c) => c.before === change.before);
+    return (
+      found.find((c) => c.kind === change.kind) ??
+      found.find((c) => known.every(({ kind }) => kind !== c.kind))
+    );
+  }
+  const id = idIn(change.node, was.after, is.after);
+  return changes.find((c) => c.kind !== "removed" && c.node === id);
+}
+
+/** The same for any change that has a mark. */
+export function sameMark(change: Marked, changes: readonly Marked[]) {
+  if (isElsewhere(change))
+    return changes.find((c): c is Elsewhere => markKey(c) === change.key);
+  return sameChange(
+    change,
+    changes.filter((c): c is LayerChange => !isElsewhere(c)),
+  );
 }
 
 /** What the open task of an AI session changed on the canvas so far. */
@@ -106,7 +148,7 @@ export function useLayerChanges(): readonly LayerChange[] {
     );
     return () => void (active = false);
   }, [revision, base]);
-  return base ? changesOf(viewOf(base, focus), model) : none;
+  return base ? changesOf(viewOf(base, focus).layers, model.layers) : none;
 }
 
 /** What to show on the canvas, in the order of its marks. */
@@ -143,6 +185,9 @@ export function useDraft() {
 const models = new Map<string, Model>();
 const asked = new Set<string>();
 let arrived = 0;
+let missing = 0;
+/** Whether models are on their way, without which a change elsewhere can seem to be gone. */
+export const modelsMissing = () => missing > 0;
 const waiters = new Set<() => void>();
 const onModel = (notify: () => void) => {
   waiters.add(notify);
@@ -161,6 +206,12 @@ function modelOf(
     models.clear();
   }
   asked.add(key);
+  missing++;
+  const done = () => {
+    missing--;
+    arrived++;
+    for (const notify of waiters) notify();
+  };
   const { client } = getSession();
   const read =
     op === "document.read"
@@ -169,11 +220,10 @@ function modelOf(
   read.then(
     ({ revision, model, source }) => {
       models.set(`${document}@${revision}`, readModel(model, source));
-      arrived++;
-      for (const notify of waiters) notify();
+      done();
     },
     // The marks are only hints, and the next version asks again.
-    () => {},
+    done,
   );
 }
 function filesOf(

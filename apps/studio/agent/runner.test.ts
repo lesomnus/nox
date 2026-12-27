@@ -462,6 +462,23 @@ describe("chats", options, () => {
     ).rejects.toMatchObject({ code: "invalid_request" });
   });
 
+  it("replaces a message also if the person hears late that its draft is gone", async () => {
+    await start();
+    const talk = await chat("Make the gap larger");
+    expect(await ended(talk)).toBe("review");
+    await phase(talk, "review");
+    const next = await scope();
+    // Events come later than answers on a slow connection.
+    const { socket } = human as unknown as { socket: WebSocket };
+    const hear = socket.onmessage!;
+    socket.onmessage = (e) => void setTimeout(() => hear.call(socket, e), 500);
+    await talk.send("Change the title to Hello", next, { replaces: 1 });
+    expect(await ended(talk)).toBe("review");
+    const { files } = await readTask(human, (await phase(talk, "review")).id);
+    expect(files[0].source).toContain("Hello");
+    expect(files[0].source).toContain("gap={8}");
+  });
+
   it("keeps pictures, and gives out nothing else", async () => {
     await start();
     const asked = pretendCanvas(human);

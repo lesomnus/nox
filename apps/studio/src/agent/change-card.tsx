@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@lesomnus/nox";
 import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import { isActive, readTask, type TaskWithDrafts } from "../client";
@@ -13,14 +13,19 @@ import {
   layerById,
   nameOf,
   nameOfLayer,
+  notify,
   useStudio,
 } from "../state/store";
 import { isRetagged, type LayerChange } from "../state/compare";
 import {
+  areKnown,
   isElsewhere,
   markKey,
+  modelsMissing,
   nodesOfMark,
+  sameMark,
   useDraft,
+  useLayerChanges,
   useMarked,
   useMarksShown,
   type Marked,
@@ -31,7 +36,13 @@ import { openInside } from "../state/screens";
 import { revealWhenShown } from "../canvas/view";
 import { useTexts } from "./changes";
 import { DiffTable } from "./diff-view";
-import { inspect, useAskShows, useAssistant } from "./state";
+import {
+  inspect,
+  inspectSoon,
+  updateInspected,
+  useAskShows,
+  useAssistant,
+} from "./state";
 import {
   besideMove,
   canTakeBack,
@@ -80,7 +91,7 @@ const linesOf = (change: Elsewhere) =>
 async function goInside(change: Elsewhere & { kind: "inside" }) {
   const { node, key } = change.target;
   if (!(await openInside(change.nodes[0], node))) return;
-  inspect(key);
+  inspectSoon(key);
   revealWhenShown(node);
 }
 
@@ -94,7 +105,12 @@ export function ChangeButton({
   order?: number;
 }) {
   const key = markKey(change);
-  const open = useAssistant((s) => s.inspected === key);
+  const held = useStudio((s) => holderOf(s)?.task?.id);
+  const shown = useDraft()?.task.id;
+  const draft = held ?? shown;
+  const open = useAssistant(
+    ({ inspected }) => !!inspected && markKey(inspected.change) === key,
+  );
   const title = titleOf(change);
   const lines = isElsewhere(change) ? linesOf(change) : [];
   const [label, hint] = !isElsewhere(change)
@@ -124,7 +140,7 @@ export function ChangeButton({
       onClick={() =>
         change.kind === "inside"
           ? void goInside(change)
-          : inspect(open ? undefined : key)
+          : inspect(open ? undefined : change, draft)
       }
     >
       <Glyph name={glyphOf(change)} size={10} />
@@ -151,27 +167,70 @@ export function codeOf(change: LayerChange, old: string, now: string) {
 
 /** The change that somebody opened, if it still is one. */
 function useInspected() {
-  const key = useAssistant((s) => s.inspected);
+  const inspected = useAssistant((s) => s.inspected);
   const changes = useMarked();
   const shown = useMarksShown();
   const design = useStudio((s) => s.mode === "design");
+  const file = useStudio((s) => s.model.file);
   const held = useStudio((s) => holderOf(s)?.task?.id);
   const draft = useDraft()?.task;
   const task = useServer()?.tasks.find((t) => t.id === held) ?? draft;
-  const index = changes.findIndex((c) => markKey(c) === key);
-  if (index < 0 || !shown || !design || !task || !isActive(task)) return null;
-  return { change: changes[index], changes, task };
+  const change = useMemo(
+    () => inspected && sameMark(inspected.change, changes),
+    [inspected, changes],
+  );
+  if (!inspected || !change || !shown || !design) return null;
+  if (!task || !isActive(task)) return null;
+  if (inspected.task !== task.id || inspected.file !== file) return null;
+  const { serial } = inspected;
+  return { serial, change, changes, task };
+}
+
+/** Keeps the open change in step with the draft, and closes it once it is not there any more. */
+function useFollowing() {
+  const inspected = useAssistant((s) => s.inspected);
+  const target = useAssistant((s) => s.target);
+  const layers = useLayerChanges();
+  const changes = useMarked();
+  const file = useStudio((s) => s.model.file);
+  const held = useStudio((s) => holderOf(s)?.task?.id);
+  const draft = useDraft()?.task.id;
+  const server = useServer();
+  useEffect(() => {
+    // The component of the change is on the canvas now, and its changes come a moment later.
+    const found = target && changes.find((c) => markKey(c) === target);
+    if (found) inspect(found, held ?? draft);
+  }, [target, changes, held, draft]);
+  useEffect(() => {
+    if (!inspected || !server) return;
+    const { serial, change, leaving } = inspected;
+    const task = server.tasks.find((t) => t.id === inspected.task);
+    // It was saved or discarded, or belongs to another screen, as anybody can see.
+    if (!task || !isActive(task) || inspected.file !== file)
+      return updateInspected(serial, undefined);
+    if ((held ?? draft) !== task.id) return;
+    if (isElsewhere(change) ? modelsMissing() : !areKnown(layers)) return;
+    const now = sameMark(change, changes);
+    if (now)
+      return void (now !== change && updateInspected(serial, { change: now }));
+    updateInspected(serial, undefined);
+    if (!leaving)
+      notify(
+        `“${titleOf(change)}” was closed. The draft no longer has this change.`,
+      );
+  }, [inspected, changes, layers, file, held, draft, server]);
 }
 
 /** One change of a draft: its code before and after, next to its layer. */
 export function ChangeCard() {
+  useFollowing();
   const found = useInspected();
   const inBox = useAskShows(found?.task.id);
   if (!found || inBox) return null;
   const { change } = found;
   return (
     <Anchored
-      key={markKey(change)}
+      key={found.serial}
       className="change-card"
       gap={10}
       area={() => {
@@ -192,38 +251,38 @@ export function ChangeCard() {
 /** The same in the box of the request, which would be in the way of another one. */
 export function ChangeInBox() {
   const found = useInspected();
-  return found && <Details key={markKey(found.change)} {...found} />;
+  return found && <Details key={found.serial} {...found} />;
 }
 
 type Found = {
+  serial: number;
   change: Marked;
   changes: readonly Marked[];
   task: TaskWithDrafts;
 };
-function Details({ change, ...found }: Found) {
-  const { changes } = found;
+function Details({ serial, change, changes, task }: Found) {
   const layers = useMemo(
     () => changes.filter((c): c is LayerChange => !isElsewhere(c)),
     [changes],
   );
   return (
     <div className="change" role="group" aria-label={titleOf(change)}>
-      <Header change={change} changes={changes} />
+      <Header change={change} changes={changes} task={task} />
       {isElsewhere(change) ? (
-        <ElsewhereDetails change={change} task={found.task} />
+        <ElsewhereDetails change={change} task={task} />
       ) : (
-        <LayerDetails change={change} changes={layers} task={found.task} />
+        <LayerDetails {...{ serial, change, task }} changes={layers} />
       )}
     </div>
   );
 }
-function Header({ change, changes }: Omit<Found, "task">) {
+function Header({ change, changes, task }: Omit<Found, "serial">) {
   const around = useStudio((s) =>
     change.kind === "removed" ? layerById(s, change.node) : undefined,
   );
   const at = changes.indexOf(change);
   const go = (by: number) =>
-    inspect(markKey(changes[(at + by + changes.length) % changes.length]));
+    inspect(changes[(at + by + changes.length) % changes.length], task.id);
   return (
     <header>
       <span className="mark-open" data-kind={change.kind}>
@@ -338,10 +397,12 @@ function ElsewhereDetails({
 }
 
 function LayerDetails({
+  serial,
   change,
   changes,
   task,
 }: {
+  serial: number;
   change: LayerChange;
   changes: readonly LayerChange[];
   task: TaskWithDrafts;
@@ -417,10 +478,12 @@ function LayerDetails({
                 title="Undo brings it back. The other changes stay in the draft."
                 onClick={act(async () => {
                   setBusy(true);
+                  updateInspected(serial, { leaving: true });
                   try {
                     await takeBack(change, file.before);
-                    inspect(undefined);
+                    updateInspected(serial, undefined);
                   } finally {
+                    updateInspected(serial, { leaving: false });
                     setBusy(false);
                   }
                 })}
@@ -433,7 +496,8 @@ function LayerDetails({
           )}
         </Actions>
       ) : (
-        reviewing && (
+        reviewing &&
+        !canTakeBack(change) && (
           <p className="card-hint">
             This one cannot be taken back alone. Change it by hand, or discard
             the draft.

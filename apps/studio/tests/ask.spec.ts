@@ -489,6 +489,79 @@ test("a change can be taken back right after another one", async ({
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+test("the next change stays open when the last one was taken back late", async ({
+  studio,
+  page,
+}) => {
+  const { marks, card } = parts(page);
+  await studio.selectLayer(0);
+  await polish(page);
+  await expect(marks).toHaveCount(3);
+  // The canvas has the new version before the answer to the edit is here.
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  let edits = 0;
+  await page.route(/\/v1\/rpc$/, async (route) => {
+    const { op } = route.request().postDataJSON();
+    if (op !== "task.amend" || edits++) return route.continue();
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+  });
+  const back = (name: string) =>
+    card(name).getByRole("button", { name: "Take back" });
+  const open = (kind: string) =>
+    page.locator(`.overlay .mark-open[data-kind="${kind}"]`).click();
+  await open("removed");
+  await back("Removed Text").click();
+  await expect(marks).toHaveCount(2);
+  await open("changed");
+  const button = (await back("Changed Stack").elementHandle())!;
+  const late = page.waitForResponse((r) =>
+    (r.request().postData() ?? "").includes("task.amend"),
+  );
+  answer();
+  await (await late).finished();
+  // The page has read the answer and drawn what follows from it.
+  await page.evaluate(async () => {
+    for (let n = 0; n < 10; n++) await new Promise(requestAnimationFrame);
+  });
+  expect(await button.evaluate((node) => node.isConnected)).toBe(true);
+  await button.click();
+  await expect(marks).toHaveCount(1);
+});
+
+test("an open change stays while the draft goes on, and says when it is gone", async ({
+  studio,
+  page,
+}) => {
+  const { marks, card } = parts(page);
+  await studio.selectLayer(0);
+  await polish(page);
+  await expect(marks).toHaveCount(3);
+  await page.locator('.overlay .mark-open[data-kind="removed"]').click();
+  await card("Removed Text").getByRole("button", { name: "Take back" }).click();
+  await expect(marks).toHaveCount(2);
+  await expect(card("Removed Text")).toHaveCount(0);
+  await page.locator('.overlay .mark-open[data-kind="added"]').click();
+  const back = card("Added Divider").getByRole("button", { name: "Take back" });
+  const button = (await back.elementHandle())!;
+  // The text goes again, and the line behind it gets another ID.
+  await page.locator(".viewport").press("Control+z");
+  await expect(marks).toHaveCount(3);
+  await expect(back).toBeVisible();
+  // It is the same button, which a pointer can be on.
+  expect(await button.evaluate((node) => node.isConnected)).toBe(true);
+
+  await studio.layers().filter({ hasText: "Divider" }).click();
+  await page.keyboard.press("Delete");
+  await expect(card("Added Divider")).toHaveCount(0);
+  await expect(page.locator(".studio-status")).toContainText(
+    "“Added Divider” was closed. The draft no longer has this change.",
+  );
+  await shoot(page, "gone-change");
+});
+
 /** Clicks Save in the page at the very moment at which it can be. */
 const saveAtOnce = (page: Page, where: string) =>
   page.evaluate((where) => {

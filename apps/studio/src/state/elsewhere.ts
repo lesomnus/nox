@@ -18,7 +18,7 @@ import { ruleChanges, type RuleChange } from "./rule-changes";
 
 /** A change that shows on layers which are the same as before. */
 export type Elsewhere = {
-  /** Like `keyOf` of a change of a layer. */
+  /** Like `subjectOf` of a change of a layer. */
   key: string;
   /** The layers of the canvas that show it. */
   nodes: string[];
@@ -189,6 +189,10 @@ function targetOf({ changes: [change], rules: [ruled] }: Part) {
     ? { node: change.node, key: changeKey(change) }
     : { node: ruled.node, key: `rule ${ruled.rule.path} ${ruled.rule.key}` };
 }
-/** Several that are gone can have been in the same place. */
-export const changeKey = ({ kind, node, before }: LayerChange) =>
-  kind === "removed" ? `${kind} ${node} ${before!.id}` : `${kind} ${node}`;
+/**
+ * What a change is about, which stays the same while the draft goes on. Its place does not: the ID
+ * of a layer is another one as soon as something before it comes or goes, and several that are gone
+ * can have been in the same place.
+ */
+export const changeKey = ({ kind, before, node }: LayerChange) =>
+  before ? `${kind} ${before.id}` : `new ${node}`;

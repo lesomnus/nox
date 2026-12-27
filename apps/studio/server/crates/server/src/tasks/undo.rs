@@ -112,6 +112,17 @@ impl Core {
                 drafts.insert(document.clone(), next);
             }
         }
+        // As they are after this step.
+        let changed: Vec<_> = drafts
+            .iter()
+            .chain(
+                task.drafts
+                    .iter()
+                    .filter(|(id, _)| !drafts.contains_key(*id)),
+            )
+            .filter(|(_, d)| d.source != d.base)
+            .map(|(id, d)| (id.clone(), d.source.clone()))
+            .collect();
         let mut files = Vec::new();
         for (document, draft) in &mut drafts {
             let path = &self.document(document)?.relative;
@@ -127,11 +138,13 @@ impl Core {
                     }
                 }
             }
+            let others = changed.iter().map(|(id, s)| (id.as_str(), s.as_str()));
+            let beside = self.beside(document, others)?;
             files.push(json!({
                 "document": document,
                 "revision": draft.revision,
                 "source": draft.source,
-                "model": self.model(&draft.source, path)?,
+                "model": self.model_beside(beside.as_ref(), &draft.source, path)?,
                 "nodes": [],
                 "summary": draft.changes,
             }));
