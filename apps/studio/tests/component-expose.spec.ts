@@ -275,7 +275,10 @@ test.describe("what applies as long as a use says nothing", () => {
     expect(readFileSync(file, "utf8")).toContain('look = "solid"');
     await leave(studio, page);
 
-    await studio.click(studio.screen().getByText("Buy"));
+    // The use that led here is selected again.
+    await expect(
+      page.locator('[role="treeitem"][aria-selected="true"]'),
+    ).toContainText("Offer");
     const off = page.getByRole("checkbox", { name: "Off", exact: true });
     await expect(off).toBeChecked({ timeout: 60_000 });
     await expect(
