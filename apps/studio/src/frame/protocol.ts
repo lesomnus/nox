@@ -223,8 +223,17 @@ export type ToFrame =
   /** Goes on in a new document. */
   | { type: "reload" }
   | { type: "scroll"; by: number }
-  /** Asks for a picture of the page, or of one element, as it is in a window of this width. */
-  | { type: "capture"; key: number; width: number; node?: string };
+  /**
+   * Asks for a picture of the page, or of one element, once the page is as wide as that and rests.
+   * It names which of the `classes` elements have without a rule for them.
+   */
+  | {
+      type: "capture";
+      key: number;
+      width: number;
+      node?: string;
+      classes?: string[];
+    };
 
 /** A PNG file in base64, with its size in pixels. */
 export type Captured = {
@@ -233,6 +242,8 @@ export type Captured = {
   height: number;
   /** The page goes on below the picture. */
   cut: boolean;
+  /** Classes in the picture without a rule. */
+  unstyled?: string[];
 };
 
 type Modifiers = {

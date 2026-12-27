@@ -9,6 +9,7 @@ import { AgentRunner } from "../agent/runner";
 import { StudioClient } from "../src/client/client";
 import { openNetwork, type FrameNetwork } from "../src/client/network";
 import type { ExecutionPolicy } from "../src/client/protocol";
+import { DraftClasses } from "./draft-classes";
 import { useEditServer } from "./edit-server";
 import { findImporter } from "./links";
 import { infoOf, type LiveApp } from "./live-app";
@@ -140,7 +141,7 @@ export function noxStudio({
     };
     try {
       await client.connect();
-      files = new WorkingFiles(vite, client, root);
+      files = new WorkingFiles(vite, client, root, classes);
       screens = await Screens.open(client, files, root, path, patterns);
       // Starts nothing before somebody chats.
       runner = new AgentRunner({
@@ -164,6 +165,9 @@ export function noxStudio({
       throw e;
     }
   }
+
+  /** Set before Vite serves the first style sheet. */
+  let classes: DraftClasses | undefined;
 
   const studio: Plugin = {
     name: "nox-studio",
@@ -206,7 +210,17 @@ export function noxStudio({
       await files?.openModule(id);
       return files?.load(id);
     },
+    transform: {
+      // Before Tailwind, wherever the app has it among its plugins.
+      order: "pre",
+      handler(code, id) {
+        const fed = classes?.addTo(code, id);
+        if (fed) return { code: fed, map: null };
+      },
+    },
     hotUpdate({ type, file, modules }) {
+      // The style sheets were sent when it was written.
+      if (file === classes?.file) return [];
       // The edit server tells about these files, before and after they are written. Tailwind reads
       // them itself and writes its style sheet anew, which depends on them.
       if (files?.manages(file))
@@ -220,6 +234,11 @@ export function noxStudio({
     },
     async configureServer(vite) {
       root = vite.config.root;
+      if (app?.info.tailwind)
+        classes = await DraftClasses.open(
+          realpathSync(workspace),
+          resolve(stateDir ?? join(workspace, ".nox-studio")),
+        );
       const { logger } = vite.config;
       const [{ server, files, screens }, parts] = await Promise.all([
         start(vite),
@@ -276,6 +295,25 @@ export function noxStudio({
             "cache-control": "no-store",
           })
           .end(JSON.stringify(version ?? null));
+      });
+      // For pictures of a screen with the draft of a task. See `DraftNow` in the page.
+      vite.middlewares.use("/__nox/screen/draft", async (req, res) => {
+        const { searchParams } = new URL(req.url ?? "", "http://localhost");
+        const about = await files
+          .draftOn(
+            searchParams.get("path") ?? screens.latest,
+            searchParams.get("task") ?? "",
+            Number(searchParams.get("seq")),
+          )
+          .catch(() => undefined);
+        if (!about) return void res.writeHead(500).end();
+        const scanned = !app?.info.tailwind || !!classes?.isRead;
+        res
+          .writeHead(200, {
+            "content-type": "application/json",
+            "cache-control": "no-store",
+          })
+          .end(JSON.stringify({ ...about, scanned }));
       });
       // Where something is imported that its module does not export.
       vite.middlewares.use("/__nox/screen/importer", async (req, res) => {

@@ -131,7 +131,7 @@ export function Artboard() {
       attributeFilter: ["data-ui-theme"],
     });
     const forget = onVersion(() => {
-      for (const link of dom.links) link?.announced();
+      for (const link of [...dom.links, dom.spare]) link?.announced();
       draw();
     });
     return () => {

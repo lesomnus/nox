@@ -15,6 +15,8 @@ const OPEN_LIMIT: usize = 4;
 const WIDTHS: std::ops::RangeInclusive<u32> = 160..=2560;
 const DATA_LIMIT: usize = 4 * 1024 * 1024;
 const REASON_LIMIT: usize = 500;
+/// How many files and classes a picture can name, and how long each name is.
+const NAMES_LIMIT: usize = 50;
 /// The first bytes of every PNG file, in base64.
 const PNG: &str = "iVBORw0KGgo";
 
@@ -52,7 +54,12 @@ impl Captures {
 }
 
 fn is_picture(picture: &Picture) -> bool {
+    let short = |names: &[String]| {
+        names.len() <= NAMES_LIMIT && names.iter().all(|n| n.len() <= REASON_LIMIT)
+    };
     picture.data.starts_with(PNG)
+        && short(&picture.outdated)
+        && short(&picture.unstyled)
         && picture.data.len() <= DATA_LIMIT
         && picture
             .data

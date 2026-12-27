@@ -356,6 +356,10 @@ export type Picture = {
   revision: string;
   frame: number;
   cut: boolean;
+  /** Files of the screen that the picture has in another version than the task. */
+  outdated?: string[];
+  /** Classes that the task brought and that no style sheet of the screen has a rule for. */
+  unstyled?: string[];
 };
 
 export type Events = {

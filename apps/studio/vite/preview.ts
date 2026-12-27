@@ -7,11 +7,12 @@ import {
 import type { WireModel } from "../../../tooling/catalog";
 import type { StudioClient } from "../src/client/client";
 import type { Diagnostic, Result } from "../src/client/protocol";
-import { working } from "../src/client/state";
+import { isActive, working } from "../src/client/state";
 import { isSheet } from "../src/source/sheet-names";
 import { VERSION_EVENT, type SentVersion } from "../src/client/version";
 import { compile } from "./compile";
-import { MARKED } from "./screen-module";
+import { newWords, type DraftClasses } from "./draft-classes";
+import { filesOf, MARKED } from "./screen-module";
 
 type Version = {
   revision: string;
@@ -49,6 +50,8 @@ export class WorkingFiles {
     private vite: ViteDevServer,
     private client: StudioClient,
     root: string,
+    /** For an app with Tailwind. */
+    private classes?: DraftClasses,
   ) {
     this.root = root;
     this.stop = client.listen((message) => {
@@ -188,9 +191,67 @@ export class WorkingFiles {
     this.stop();
   }
 
+  /**
+   * Everything that a task has as a draft: the file, its content on the disk, and what browsers
+   * should have of it, which is less than the draft if that may not run yet.
+   */
+  private drafts(id?: string) {
+    const { state } = this.client;
+    if (!state) return [];
+    return state.tasks
+      .filter((t) => isActive(t) && (!id || t.id === id))
+      .flatMap((task) =>
+        task.drafts.flatMap(({ document, preview }) => {
+          const { path, source } = state.documents[document] ?? {};
+          const now = working(state, document);
+          if (path === undefined || source === undefined || !now) return [];
+          return [{ path, before: source, ...now, withheld: !!preview }];
+        }),
+      );
+  }
+
+  /**
+   * What a picture of a screen has to know about the draft of a task. Browsers were sent everything
+   * up to the event `seq` before this answers.
+   */
+  async draftOn(path: string, task: string, seq: number) {
+    await this.client.reached(seq);
+    await this.update();
+    const files = filesOf(this.vite, this.screenIdOf(path));
+    const mine = this.drafts(task).filter((d) => files.has(this.idOf(d.path)));
+    const outdated = mine.filter((draft) => {
+      const id =
+        draft.path === path ? this.screenIdOf(path) : this.idOf(draft.path);
+      const known = this.files.get(id)?.revision;
+      return draft.withheld || known !== draft.revision;
+    });
+    return {
+      outdated: outdated.map((d) => d.path),
+      classes: [
+        ...new Set(mine.flatMap((d) => newWords(d.before, d.source))),
+      ].slice(0, 2000),
+    };
+  }
+
+  /** Before the modules, so that no page shows a class without its CSS for longer than it must. */
+  private async styleDrafts() {
+    const drafts = this.drafts().map((d) => ({
+      before: d.before,
+      now: d.source,
+    }));
+    const { client } = this.vite.environments;
+    // Without them the page has no CSS for a new class, which is no reason to keep the draft back.
+    const sheets = await this.classes?.take(drafts).catch(() => []);
+    for (const id of sheets ?? []) {
+      const sheet = client.moduleGraph.getModuleById(id);
+      if (sheet) void client.reloadModule(sheet);
+    }
+  }
+
   private async pass() {
     const { state } = this.client;
     if (!state) return;
+    await this.styleDrafts();
     const changed: string[] = [];
     for (const { id: document, path } of Object.values(state.documents)) {
       const now = working(state, document);
