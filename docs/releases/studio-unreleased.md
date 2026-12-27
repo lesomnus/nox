@@ -14,3 +14,4 @@ What comes after the last tag. Move it into the notes of the next version.
 - "Make a property…" on a use of your own component says why it has nothing to offer.
 - A handler that Interaction shows is no longer listed a second time under Behavior.
 - The bottom bar says "1 Issue", and the "network" tag has space before it.
+- The inspector shows the properties of your own components also when Studio reads their types while a screen opens. They could stay missing or locked until a reload.
