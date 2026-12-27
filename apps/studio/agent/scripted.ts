@@ -343,7 +343,10 @@ const scripts: Script[] = [
         reason: "The button is in another file.",
         imports: ["./words"],
       });
-      const { revision, layers } = await use("studio_read", { path });
+      const { revision, layers } = await use("studio_read", {
+        path,
+        include: LAYERS,
+      });
       const stack = layers.find((l: Layer) => l.name === "Stack");
       await edit(use, path, revision, [
         { type: "add_import", module: "./words", name: "Buton" },
