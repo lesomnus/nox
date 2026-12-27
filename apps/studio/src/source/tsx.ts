@@ -739,8 +739,15 @@ export function inspect(
     new EditError("not_container", "Choose a container.");
   const unavailable = (reason = "This component cannot be added here.") =>
     new EditError("unavailable_component", reason);
-  const because = (layer: WireLayer) =>
-    `${layer.placement?.reason ?? "Code renders this layer more than once"}. Change it in the source.`;
+  /** Why a layer has to stay as it is, and what can be done instead. */
+  function because({ placement }: WireLayer) {
+    const { by, reason } = placement ?? {};
+    if (by === "root")
+      return `${reason}, so nothing can be next to it. Put a container around it first.`;
+    if (by === "prop")
+      return "This is a property of the layer around it. Select that one to change it.";
+    return `${reason ?? "Code renders this layer more than once"}. Change it in the source.`;
+  }
   const shared = (layer: WireLayer) =>
     new EditError("shared_node", because(layer));
   /** The names that components have in this file, and what they need to be imported. */

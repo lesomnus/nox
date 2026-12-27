@@ -1233,11 +1233,21 @@ impl<'a> Document<'a> {
             && (self.known(index)).is_some_and(|line| self.catalog.is_line_for(line, names))
     }
 
+    /// Why a layer has to stay as it is, and what can be done instead.
     fn because(&self, layer: usize) -> String {
-        let placement = self.model.layers[layer].placement.as_ref();
-        placement.map_or("Code renders this layer more than once".into(), |p| {
-            p.reason.clone()
-        })
+        let Some(placement) = &self.model.layers[layer].placement else {
+            return "Code renders this layer more than once. Change it in the source.".into();
+        };
+        let reason = &placement.reason;
+        match placement.by.as_str() {
+            "root" => {
+                format!("{reason}, so nothing can be next to it. Put a container around it first.")
+            }
+            "prop" => {
+                "This is a property of the layer around it. Select that one to change it.".into()
+            }
+            _ => format!("{reason}. Change it in the source."),
+        }
     }
 
     /// The parent and the place of an element that can leave it without changing the code around.

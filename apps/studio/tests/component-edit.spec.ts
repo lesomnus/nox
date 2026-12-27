@@ -480,3 +480,54 @@ test("a click while the canvas goes back selects what is there then", async ({
     await expect(chosen).toHaveCount(1);
   }
 });
+
+test("the outermost element of a component says what can be done", async ({
+  studio,
+  page,
+}) => {
+  const path = studio.file.replace("profile", "price");
+  await studio.selectLayer(5);
+  await studio.button("Edit component").click();
+  await expect(
+    page.getByRole("navigation", { name: "Open component" }),
+  ).toContainText("Price");
+  await studio.loaded();
+  await studio.selectLayer(0);
+  await page.keyboard.press("Control+d");
+  await expect(page.getByRole("status")).toContainText(
+    "This is all that Price shows, so it stays where it is.",
+  );
+  expect(readFileSync(path, "utf8")).toBe(price);
+  await page.getByRole("button", { name: "Wrap in a Stack" }).click();
+  await expect(studio.layers()).toHaveCount(4);
+  await expect(page.getByRole("status")).toHaveText("");
+  await studio.selectLayer(1);
+  await page.keyboard.press("Control+d");
+  await expect(studio.layers()).toHaveCount(7);
+});
+
+test.describe("an element that code passes as a property", () => {
+  test.use({
+    source: `import { Comment, Stack, Text } from "@lesomnus/nox";
+export default function Screen({ isNew = true }) {
+  return (
+    <Stack padding={20}>
+      <Comment author="Kim" actions={isNew ? <Text>New</Text> : undefined}>
+        Hello
+      </Comment>
+    </Stack>
+  );
+}
+`,
+    files: {},
+  });
+  test("leads to the layer that it belongs to", async ({ studio, page }) => {
+    const row = studio.layers().filter({ hasText: "New" });
+    await row.click();
+    await page.keyboard.press("Control+d");
+    await page.getByRole("button", { name: "Select Comment" }).click();
+    await expect(
+      page.locator('[role="treeitem"][aria-selected="true"]'),
+    ).toContainText("Comment");
+  });
+});
