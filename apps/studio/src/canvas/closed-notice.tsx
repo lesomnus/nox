@@ -35,6 +35,7 @@ export function ClosedNotice() {
         </p>
         <Button
           type="button"
+          variant="outline"
           onClick={() => closed.forEach((l) => toggleShown(l.id))}
         >
           Show while designing
