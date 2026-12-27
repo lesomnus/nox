@@ -71,10 +71,18 @@ function readMentions(given: unknown): Mention[] {
     const path = line(item?.path);
     const node = line(item?.node);
     const name = line(item?.name);
+    const label = line(item?.label);
     const component = line(item?.component);
     if (kind === "file" && path) return { kind, path, write: write === true };
     if (kind === "layer" && path && node && name)
-      return { kind, path, node, name, ...(component && { component }) };
+      return {
+        kind,
+        path,
+        node,
+        name,
+        ...(label && { label }),
+        ...(component && { component }),
+      };
     throw new StudioError("invalid_request", "This is not a layer or a file.");
   });
 }

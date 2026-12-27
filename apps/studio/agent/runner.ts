@@ -340,7 +340,11 @@ export class AgentRunner {
     /** Written once the files are handed over, since the person can edit until then. */
     const prompt = (screen?: string) =>
       buildPrompt(text, selection, earlier, {
-        mentions,
+        mentions: mentions?.map((m) =>
+          m.kind === "layer" && m.label
+            ? { ...m, name: `${m.name} “${m.label}”` }
+            : m,
+        ),
         images: images.length,
         again,
         kept,

@@ -1181,6 +1181,10 @@ p.card-hint.card-hint {
   color: var(--studio-accent-text);
 }
 .context b {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
 }
 .context span {

@@ -41,6 +41,8 @@ export type Mention =
       path: string;
       node: string;
       name: string;
+      /** What it says on the screen, by which a person knows it. */
+      label?: string;
       component?: string;
     }
   /** `write` tells whether the request may change the file. */

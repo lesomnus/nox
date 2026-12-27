@@ -214,7 +214,7 @@ export function Request({
           <small key={JSON.stringify(m)} title={m.path}>
             <Glyph name={m.kind === "layer" ? m.name : "code"} size={12} />
             {m.kind === "layer"
-              ? m.name
+              ? (m.label ?? m.name)
               : `${m.path.split("/").at(-1)} (${m.write ? "may change" : "read only"})`}
           </small>
         ))}

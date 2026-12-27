@@ -743,7 +743,7 @@ export async function send(
     if (open) await settleEdits();
     if (external) {
       const points = mentions.map((m) =>
-        m.kind === "file" ? m.path : `${m.name} (${m.node})`,
+        m.kind === "file" ? m.path : `${m.label ?? m.name} (${m.node})`,
       );
       const summary = [prompt, points.join(", ")].filter(Boolean).join(" — ");
       await delegateTask(client, { summary, actor: external, scope: wide });
