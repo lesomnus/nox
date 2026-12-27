@@ -59,15 +59,17 @@ export async function delegateTask(
   { summary, actor, scope, review = true }: Delegation,
 ) {
   const documents = [...new Set(scope.targets.map((t) => t.document))];
+  const find = () =>
+    client.state?.tasks.find(
+      (t) =>
+        isActive(t) &&
+        t.by.kind === "ai" &&
+        t.approver === client.session &&
+        t.attached.some((d) => documents.includes(d)),
+    );
   // One that was saved or discarded a moment ago is not in the way.
-  await client.caughtUp();
-  const earlier = client.state?.tasks.find(
-    (t) =>
-      isActive(t) &&
-      t.by.kind === "ai" &&
-      t.approver === client.session &&
-      t.attached.some((d) => documents.includes(d)),
-  );
+  if (find()) await client.caughtUp();
+  const earlier = find();
   if (earlier)
     throw new StudioError(
       "review_first",
