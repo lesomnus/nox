@@ -204,3 +204,45 @@ test("an agent changes classes next to those that a person adds", async ({
     await outside.close();
   }
 });
+
+test("the classes of a draft are taken back on their own", async ({
+  studio,
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const outside = await outsideAgent(page, {
+    command: process.execPath,
+    args: [resolve("apps/studio/agent/mcp.mjs")],
+    env: { NOX_STUDIO_STATE_DIR: resolve(studio.file, "../state") },
+  });
+  try {
+    await select(studio, "h1");
+    const path = await outside.ask("Give the title some depth");
+    await outside.edit(path, (id) => [
+      {
+        ...{ type: "class", id: id("h1") },
+        ...{ add: ["text-lg", "shadow-md"], remove: ["text-sm"] },
+      },
+      { type: "class", id: id("main"), add: ["gap-2"] },
+    ]);
+    await outside.use("studio_commit", { note: "It has a shadow." });
+    const review = page.getByRole("region", {
+      name: "Ready for you to review",
+    });
+    await expect(review).toBeVisible();
+    await page.getByRole("button", { name: /^Changed h1, line/ }).click();
+    const change = page.getByRole("group", { name: "Changed h1" });
+    await expect(change).toContainText(
+      "Takes away classes text-lg shadow-md and puts back class text-sm",
+    );
+    await change.getByRole("button", { name: "Take back" }).click();
+    await expect(change).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: /^Changed h1, line/ }),
+    ).toHaveCount(0);
+    await review.getByRole("button", { name: "Save" }).click();
+    await studio.saved(source.replace('"flex p-4"', '"flex p-4 gap-2"'));
+  } finally {
+    await outside.close();
+  }
+});

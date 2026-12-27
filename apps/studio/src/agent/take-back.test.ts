@@ -6,6 +6,7 @@ import {
   classWords,
   canTakeBack,
   importsOf,
+  oldClasses,
   oldProperties,
   whatItTakes,
   withOldTag,
@@ -100,6 +101,31 @@ it("names the classes that came and went", () => {
   expect(words("", ' className="a"')).toEqual(["Added class a"]);
   expect(words(' className="a"', ' className="a" title="T"')).toEqual([]);
   expect(words(' className="a"', " className={clsx(x)}")).toEqual([]);
+});
+
+it("takes back single classes, whatever else the element has by then", () => {
+  const found = (before: string, after: string) =>
+    only(`<h1${before}>A</h1>`, `<h1${after}>A</h1>`)[0];
+  const change = found(' className="a b"', ' className="a c d"');
+  expect(oldClasses(change)).toEqual([
+    { type: "class", id: "h0", add: ["b"], remove: ["c", "d"] },
+  ]);
+  expect(whatItTakes(change)).toBe(
+    "Takes away classes c d and puts back class b: all that this draft changed on this element.",
+  );
+  expect(oldClasses(found("", ' className="a"'))).toEqual([
+    { type: "class", id: "h0", remove: ["a"] },
+  ]);
+  // More than the classes changed.
+  const more = found(' className="a"', ' className="b" title="T"');
+  expect(oldClasses(more)).toBeUndefined();
+  expect(oldProperties(more)).toEqual(
+    expect.arrayContaining([
+      { type: "class", id: "h0", add: ["a"], remove: ["b"] },
+      { type: "unset", id: "h0", name: "title" },
+    ]),
+  );
+  expect(oldClasses(found(' className="a"', " className={x}"))).toBeUndefined();
 });
 
 it("shows a removed element as if it began at the start of a line", () => {
