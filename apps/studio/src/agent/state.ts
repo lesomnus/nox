@@ -7,6 +7,7 @@ import {
   defaultScope,
   delegateTask,
   deleteChat,
+  discardTask,
   listChats,
   openTask,
   pictureUrl,
@@ -382,6 +383,15 @@ export const goTo = (path: string) =>
       return false;
     },
   );
+
+/** Ends the work on a task, by the conversation that it belongs to if that is known. */
+export function stopWork(task: Task) {
+  const { client } = getSession();
+  const now = state.chat?.getState();
+  return now?.running && openTask(client, now)?.id === task.id
+    ? state.chat!.cancel()
+    : discardTask(client, task);
+}
 
 let screen = "";
 /** The conversation of a draft comes with the screen that it is about. */

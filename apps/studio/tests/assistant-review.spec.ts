@@ -205,7 +205,7 @@ test("changes open at the width of the window and select what they are about", a
   const added = page.getByRole("treeitem", { name: /Button/ });
   await expect(added).toHaveAttribute("aria-selected", "true");
   await studio.selectLayer(2);
-  await chat.getByRole("button", { name: "Added Button to Stack" }).click();
+  await chat.getByRole("button", { name: /^Added Button to Stack/ }).click();
   await expect(added).toHaveAttribute("aria-selected", "true");
 
   await draft.getByRole("button", { name: "Compare" }).click();
