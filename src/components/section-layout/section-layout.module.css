@@ -85,14 +85,43 @@
   justify-content: flex-end;
   gap: var(--ui-section-heading-action-gap);
 }
+.grid {
+  grid-template-columns: var(--nox-section-tracks);
+}
+.grid[data-single-track] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.grid[data-stacked] > [data-section-corners] {
+  order: var(--nox-stack-order, 0);
+}
+/* A cell can only narrow the corners inherited from its parent. This also
+   works through a scroll viewport surrounding a SectionColumn. */
+.grid > [data-section-corners]:not([data-section-corners~="ss"]),
+.group:not(.grid) > :is(.section, .group):not(:first-child) {
+  --nox-corner-ss: var(--ui-section-inner-radius);
+}
+.grid > [data-section-corners]:not([data-section-corners~="se"]),
+.group:not(.grid) > :is(.section, .group):not(:first-child) {
+  --nox-corner-se: var(--ui-section-inner-radius);
+}
+.grid > [data-section-corners]:not([data-section-corners~="es"]),
+.group:not(.grid) > :is(.section, .group):not(:last-child) {
+  --nox-corner-es: var(--ui-section-inner-radius);
+}
+.grid > [data-section-corners]:not([data-section-corners~="ee"]),
+.group:not(.grid) > :is(.section, .group):not(:last-child) {
+  --nox-corner-ee: var(--ui-section-inner-radius);
+}
 .group > .section {
-  border-radius: var(--ui-section-inner-radius);
+  border-start-start-radius: var(--nox-corner-ss, var(--ui-section-radius));
+  border-start-end-radius: var(--nox-corner-se, var(--ui-section-radius));
+  border-end-start-radius: var(--nox-corner-es, var(--ui-section-radius));
+  border-end-end-radius: var(--nox-corner-ee, var(--ui-section-radius));
 }
-.group > .section:first-child {
-  border-start-start-radius: var(--ui-section-radius);
-  border-start-end-radius: var(--ui-section-radius);
-}
-.group > .section:last-child {
-  border-end-start-radius: var(--ui-section-radius);
-  border-end-end-radius: var(--ui-section-radius);
+/* Content inside a surface starts a fresh group. */
+.section > * {
+  --nox-corner-ss: initial;
+  --nox-corner-se: initial;
+  --nox-corner-es: initial;
+  --nox-corner-ee: initial;
 }

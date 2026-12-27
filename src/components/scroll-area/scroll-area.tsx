@@ -34,7 +34,7 @@ export type ScrollAreaProps = Omit<
 > & {
   children: ReactNode;
   scrollbarLabel?: string;
-  /** Handle-center offset in pixels: positive inside, negative outside. */
+  /** Handle-center offset in pixels: positive inside, negative outside. Defaults to 8px outside vertically and inside horizontally. */
   scrollbarOffset?: number;
   /** Edge used by the vertical scrollbar. */
   scrollbarSide?: "left" | "right";

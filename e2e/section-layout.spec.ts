@@ -313,3 +313,69 @@ test.describe("action sections", () => {
     await expect(disabled.locator("canvas[data-ink-sparkle]")).toHaveCount(0);
   });
 });
+
+test("responsive columns inherit only the outside corners and reflow in place", async ({
+  page,
+}) => {
+  await page.goto(
+    "/iframe.html?id=layout-sectionlayout--responsive-columns&viewMode=story",
+  );
+  const group = page.locator(
+    '[aria-label="Directory"][data-section-layout="group"]',
+  );
+  const pair = page.locator('[aria-label="Permissions"]');
+  const corners = async () =>
+    group.locator("section").evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const css = getComputedStyle(node);
+        return [
+          css.borderTopLeftRadius,
+          css.borderTopRightRadius,
+          css.borderBottomRightRadius,
+          css.borderBottomLeftRadius,
+        ]
+          .map((r) =>
+            r === css.getPropertyValue("--ui-section-radius").trim()
+              ? "O"
+              : r === css.getPropertyValue("--ui-section-inner-radius").trim()
+                ? "i"
+                : "?",
+          )
+          .join("");
+      }),
+    );
+  const order = async () =>
+    pair.locator("section").evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const css = getComputedStyle(node);
+        return { y: node.getBoundingClientRect().y, radius: css.borderRadius };
+      }),
+    );
+  await expect(group).toBeVisible();
+  const wide = ["Oiii", "iiii", "iiiO", "iiii", "iOii", "iiOi"];
+  await expect.poll(corners).toEqual(wide);
+  const boxes = await group
+    .locator(":scope > div")
+    .evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().width));
+  expect(boxes[0] / boxes[1]).toBeCloseTo(2 / 3, 2);
+  await page
+    .locator('[data-section-layout="layout"]')
+    .evaluate((el) => (el.style.width = "640px"));
+  await expect
+    .poll(corners)
+    .toEqual(["OOii", "iiii", "iiii", "iiii", "iiii", "iiOO"]);
+  const [bindings, methods] = await order();
+  expect(bindings.y).toBeGreaterThan(methods.y);
+  expect(bindings.radius).toBe("2px 2px 10px 10px");
+  expect(methods.radius).toBe("10px 10px 2px 2px");
+  await page
+    .locator('[data-section-layout="layout"]')
+    .evaluate((el) => (el.style.width = "800px"));
+  await expect.poll(corners).toEqual(wide);
+  await pair
+    .locator("section")
+    .last()
+    .evaluate((el) => el.remove());
+  await expect(pair.locator("section")).toHaveCSS("border-radius", "10px");
+  await expect(pair.locator("section")).toHaveCSS("width", "800px");
+});

@@ -43,6 +43,8 @@
   background: var(--ui-shade-32);
 }
 .body.body {
+  /* The enclosing panel clips its children. */
+  --ui-scroll-area-rail-offset: calc(-1 * var(--ui-space));
   --ui-scroll-area-background: var(--ui-dialog-body-background);
   background: var(--ui-scroll-area-background);
   margin-left: var(--ui-control-inset);
