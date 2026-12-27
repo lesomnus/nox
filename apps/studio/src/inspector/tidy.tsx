@@ -80,7 +80,7 @@ export function Tidy({ selection }: { selection: readonly string[] }) {
             <SegmentedControl
               label="Show"
               value={shown}
-              onChange={(value) => setShown((filter = value))}
+              onChange={(value) => setShown((filter = value as Filter))}
               options={[
                 { value: "all", label: "All" },
                 { value: "exact", label: `Exact · ${exact.length}` },
