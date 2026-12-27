@@ -929,6 +929,14 @@
   width: 0;
   height: 0;
 }
+button.menu-reason.menu-reason {
+  min-height: 0;
+  padding-top: 0;
+  font-size: 11px;
+}
+button.menu-reason.menu-reason * {
+  white-space: normal;
+}
 .context-menu button[aria-haspopup] {
   opacity: 0;
   pointer-events: none;
