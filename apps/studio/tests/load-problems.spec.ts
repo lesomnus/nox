@@ -122,6 +122,37 @@ test("a file that is saved again at once is shown as it is in the end", async ({
   await expect(notice).toContainText("words.tsx");
 });
 
+test("a problem stays when the version before it is shown once more", async ({
+  studio,
+  page,
+}) => {
+  const words = join(dirname(studio.file), "words.tsx");
+  writeFileSync(words, `export const title = "Hello";\n`);
+  studio.write(good);
+  await expect(studio.node(1)).toHaveText("Hello");
+  writeFileSync(words, `export const heading = "Hello";\n`);
+  const notice = page.locator(".problem-notice");
+  await expect(notice).toContainText("has no export “title”");
+
+  // What Studio reports to the edit server from here on.
+  const reports: number[] = [];
+  page.on("request", (request) => {
+    const text = request.postData();
+    if (!text?.includes('"preview.report"')) return;
+    reports.push(JSON.parse(text).params.diagnostics.length);
+  });
+  await notice.getByRole("button", { name: "Try again" }).click();
+  // The page answers in order, so the version was shown when it has a later change.
+  writeFileSync(words, `export const other = "Hello";\n`);
+  await expect.poll(() => reports.length).toBeGreaterThan(0);
+  expect(reports).not.toContain(0);
+  await expect(notice).toContainText("has no export “title”");
+
+  writeFileSync(words, `export const title = "Again";\n`);
+  await expect(studio.node(1)).toHaveText("Again");
+  await expect(notice).toHaveCount(0);
+});
+
 test.describe("an agent", () => {
   test.use({
     agent: "scripted",
