@@ -20,6 +20,12 @@ import { Glyph } from "../icons";
 import { Inline, Markdown } from "./markdown";
 import { reveal } from "../canvas/view";
 import {
+  firstSentence,
+  isHandedIn,
+  latestThought,
+  tellingParts,
+} from "./prose";
+import {
   current,
   getState,
   hover,
@@ -291,7 +297,7 @@ function Turn({
           </div>
         )}
       </Request>
-      {groups(parts).map((group, index) =>
+      {groups(tellingParts(parts)).map((group, index) =>
         Array.isArray(group) ? (
           <Lookups key={index} parts={group} chat={chat} />
         ) : group.type === "text" ? (
@@ -319,12 +325,12 @@ function Turn({
           </div>
         ),
       )}
-      {running && !busy && (
+      {running && !busy && !isHandedIn(turn) && (
         <p className="card-line" role="status">
           <ActivityDots className="working-dots" />
           {thought.trim() ? (
             <span className="thought" role="presentation" aria-hidden="true">
-              <Inline text={thought.trim()} />
+              {latestThought(thought)}
             </span>
           ) : status === "waiting" ? (
             "Starting…"
@@ -382,9 +388,9 @@ function groups(parts: ChatPart[]) {
   return result;
 }
 
-/** What the agent thought before a step. The first line tells whether the rest is of interest. */
+/** What the agent thought before a step, as one line. All of it is a click away. */
 function Thought({ text }: { text: string }) {
-  const [first, ...rest] = text.split(/\n+/);
+  const { first } = firstSentence(text);
   return (
     <Row
       state="done"
@@ -395,7 +401,7 @@ function Thought({ text }: { text: string }) {
         </span>
       }
     >
-      {rest.length > 0 && <Markdown text={rest.join("\n\n")} />}
+      <Markdown text={text} />
     </Row>
   );
 }

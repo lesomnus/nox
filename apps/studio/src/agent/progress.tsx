@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChatTurn, Places } from "../client";
 import { current } from "../state/store";
+import { isHandedIn, latestThought } from "./prose";
 import { earlierPrompts } from "./state";
 
 /** The end of a text that is still being written, as one line without its Markdown. */
@@ -21,10 +22,11 @@ export function statusOf(turn: ChatTurn) {
   const asking = openRequest(turn);
   if (asking) return `Waiting for you to allow ${asking.asks}`;
   const last = parts.at(-1);
+  if (last?.type === "text" && !thought.trim()) return lastLine(last.text);
+  if (isHandedIn(turn)) return "The draft is ready";
   if (last?.type === "tool" && last.state === "running")
     return last.steps?.at(-1) ?? last.title;
-  if (thought.trim()) return lastLine(thought);
-  if (last?.type === "text") return lastLine(last.text);
+  if (thought.trim()) return latestThought(thought);
   return status === "waiting" ? "Starting…" : "Thinking…";
 }
 

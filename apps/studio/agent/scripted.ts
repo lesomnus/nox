@@ -266,6 +266,36 @@ const scripts: Script[] = [
     },
   },
   {
+    // Thinks a lot, hands the draft in by itself and then takes a while to sum it up.
+    request: /think it over/i,
+    async run(use, _, pause, { think }) {
+      await think(
+        "I'm weighing whether the space belongs to the Stack or to the texts inside it, since the scope only covers this component and the IDs may change. A larger gap is the smaller change.\n\nI'm settling on the gap of n0. Then I check whether that is enough.",
+      );
+      const { path } = await target(use);
+      const { revision, layers } = await use("studio_read", { path });
+      const { id } = layers.find((l: Layer) => l.name === "Stack");
+      await think("The Stack is the first layer.");
+      await edit(use, path, revision, [
+        { type: "set", id, name: "gap", value: 20 },
+      ]);
+      await think("That is enough, so I hand it in.");
+      await use("studio_commit");
+      await pause();
+      return `The texts have more space between them now, and it's ready for you to review. The rest is as it was:
+
+| Property | Before | Now |
+| :-- | --: | --: |
+| \`gap\` | 16 | **20** |
+| \`padding\` | 24 | 24 |
+
+1. **Next:** you could
+   - give the name a larger size
+   - or stack them below \`480\`
+2. Or leave it like that.`;
+    },
+  },
+  {
     // Has something to show already when it asks.
     request: /and ask/i,
     async run(use) {

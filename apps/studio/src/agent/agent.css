@@ -333,6 +333,10 @@ button.tool-head:hover {
   overflow-wrap: anywhere;
 }
 .tool .thought {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-style: italic;
 }
 .tool-head > span + .glyph {
@@ -1673,9 +1677,7 @@ p.card-hint.card-hint {
   max-height: 220px;
 }
 .card-line > .thought {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  white-space: nowrap;
   font-style: italic;
 }
 @media (prefers-reduced-motion: no-preference) {
