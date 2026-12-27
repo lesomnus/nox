@@ -163,7 +163,12 @@ fn of_layer(
     catalog: &Value,
 ) -> Option<String> {
     let text = |name: &str| command[name].as_str().unwrap_or_default();
-    let (id, name) = (text("id"), text("name"));
+    let id = text("id");
+    let name = if command["type"] == "class" {
+        "className"
+    } else {
+        text("name")
+    };
     let kind = layer["name"].as_str().unwrap_or_default();
     let is_rule = id.starts_with('r');
     let fields = items(&layer["fields"]);
@@ -228,6 +233,10 @@ fn of_layer(
         "required_property" => Some(format!(
             "{kind} needs `{name}`, so {id} cannot be without it. Give it another value with `set`."
         )),
+        "invalid_value" if command["type"] == "class" => Some(
+            "Every item of `add` and `remove` is one class, without a space: [\"p-4\", \"gap-2\"]."
+                .into(),
+        ),
         "invalid_value" | "invalid_css" => {
             let own = accepted(catalog, layer);
             let own = own.into_iter().find(|f| f["name"] == name);
