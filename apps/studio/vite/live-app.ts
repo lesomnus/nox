@@ -13,6 +13,7 @@ import {
 import { formatFiles, isFormatFile, readFormats } from "./format";
 import { isThemeFile, readTheme, themeFiles } from "./tailwind";
 import type { Log } from "./edit-server";
+import type { Checked, TypeProblem } from "./type-check";
 
 export type AppOptions = {
   screen: string;
@@ -46,7 +47,7 @@ export class LiveApp {
   private worker: Worker | undefined;
   private requests = new Map<
     number,
-    { resolve(scanned: Scanned): void; reject(error: Error): void }
+    { resolve(answer: unknown): void; reject(error: Error): void }
   >();
   private count = 0;
   private files: string[] = [];
@@ -271,11 +272,24 @@ export class LiveApp {
   }
 
   private scan(request: Request, moved: boolean) {
+    return this.send<Scanned>({ request, moved });
+  }
+
+  /** The errors of types that a draft has and its base had not. */
+  check(files: Checked[]) {
+    const { request } = this.options;
+    return this.send<TypeProblem[] | undefined>({ request, files });
+  }
+
+  private send<T>(message: object) {
     const id = ++this.count;
     this.worker ??= this.start();
-    this.worker.postMessage({ id, request, moved });
-    return new Promise<Scanned>((resolve, reject) =>
-      this.requests.set(id, { resolve, reject }),
+    this.worker.postMessage({ id, ...message });
+    return new Promise<T>((resolve, reject) =>
+      this.requests.set(id, {
+        resolve: resolve as (answer: unknown) => void,
+        reject,
+      }),
     );
   }
 

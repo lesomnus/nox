@@ -215,7 +215,7 @@ describe("Claude provider", options, () => {
       const names = tools!.map((t) => t.name);
       // Claude Code adds this one for itself. It does nothing.
       const own = names.filter((n) => n !== "DeferredToolPlaceholder");
-      expect(own).toHaveLength(12);
+      expect(own).toHaveLength(13);
       expect(own.every((n) => n.startsWith("mcp__nox-studio__"))).toBe(true);
     }
     // What the model gets to know before it does anything. Read a change of it like a change of code.

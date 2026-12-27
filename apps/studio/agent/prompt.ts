@@ -72,6 +72,8 @@ export function buildPrompt(
     kept,
     amended = [],
     screen,
+    tag,
+    line,
   }: {
     mentions?: Mention[];
     images?: number;
@@ -82,6 +84,9 @@ export function buildPrompt(
     amended?: readonly string[];
     /** From `screenText`. */
     screen?: string;
+    /** The opening tag and the line of the selection, which several elements can share a name with. */
+    tag?: string | null;
+    line?: number;
   } = {},
 ) {
   const parts: string[] = [];
@@ -94,7 +99,14 @@ export function buildPrompt(
   if (selection) {
     const { path, node, name, label, component } = selection;
     const called = label ? `${name} “${label}”` : name;
-    const what = node ? `${called} (node ${node})` : "the whole screen";
+    const at = [
+      `node ${node}`,
+      ...(line ? [`line ${line}`] : []),
+      ...(tag ? [`\`${tag}\``] : []),
+    ];
+    // Several can have the same name.
+    const place = at.join(", ").replace(/^(.*?line \d+), /, "$1: ");
+    const what = node ? `${called} (${place})` : "the whole screen";
     const where = component ? ` in ${component}` : "";
     parts.push(`Selected in Studio: ${what}${where} of ${path}.`);
   }
@@ -167,6 +179,12 @@ export function toolTitle(name: string, input: unknown) {
       return `Edited ${path}: ${steps}`;
     case "studio_validate":
       return `Checked ${steps} to ${path}`;
+    case "studio_undo": {
+      const { steps = 1 } = (input ?? {}) as { steps?: unknown };
+      return steps === 1
+        ? "Took back the last edit"
+        : `Took back the last ${steps} edits`;
+    }
     case "studio_request_scope":
       return `Asked for permission: ${given.reason}`;
     case "studio_preview":
@@ -248,6 +266,10 @@ export function toolSteps(
         return `Removed ${node(c.id)}`;
       case "batch":
         return Array.isArray(c.commands) ? c.commands.flatMap(describe) : [];
+      case "extract":
+        return `Made a component ${c.name} of ${node(c.id)}${c.to === undefined || c.to === c.id ? "" : " and its siblings"}`;
+      case "expose":
+        return `Made ${c.name === "content" ? "the text" : c.name} of ${node(c.id)} the property ${c.as} of its component`;
       case "add_state":
         return `Added state ${symbol(c.name)} to ${c.component}`;
       case "add_function":

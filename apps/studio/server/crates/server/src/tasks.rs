@@ -11,9 +11,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::checks::Checked;
 use crate::documents::{Change, SOURCE_LIMIT, check_size, document_id};
 use crate::engine_api::{
-    Allow, ChangeSummary, CodeAction, EditCommand, Scope, ScopeTarget, guarded,
+    Allow, ChangeSummary, CodeAction, EditCommand, Edited, Scope, ScopeTarget, guarded, is_sheet,
 };
 use crate::error::{Code, Failure, Outcome};
 use crate::history::Entry;
@@ -31,14 +32,18 @@ mod amend;
 mod kept;
 mod reach;
 mod rebase;
+mod undo;
 use amend::Amendments;
 pub(crate) use kept::Keeper;
 use reach::Reached;
 use rebase::Lost;
+use undo::{Made, Turned};
 
 /// How many finished tasks can still be looked up.
 const CLOSED_LIMIT: usize = 100;
 const BATCH_LIMIT: usize = 200;
+/// The bytes of a request to an AI session.
+const REQUEST_LIMIT: usize = 64_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -306,6 +311,9 @@ struct Expansion {
 pub struct Task {
     id: String,
     summary: String,
+    /// All that was asked for, if the summary is only the start of it.
+    #[serde(default)]
+    request: Option<String>,
     actor: Actor,
     approver: String,
     /// Digests of the keys of that session and of those before it in the same window, by which the
@@ -330,6 +338,9 @@ pub struct Task {
     extend: Option<String>,
     /// What the approver changed by hand since the actor submitted.
     amended: Amendments,
+    /// What the AI session did, step by step, as far as it can still be taken back.
+    #[serde(default)]
+    made: Vec<Made>,
     /// How it ended, for a task without drafts.
     ended: Option<(Execution, Vec<Value>)>,
     /// What the approver agreed to by name, for this task only. See `reach.rs`.
@@ -438,6 +449,20 @@ impl Tasks {
             .collect()
     }
 
+    /// The files of a task for a check of their types. `made` replaces what is in a draft.
+    pub(crate) fn checked(&self, id: &str, made: &BTreeMap<String, String>) -> Vec<Checked> {
+        let drafts = self.get(id).map(|t| t.drafts.iter());
+        let files = drafts
+            .into_iter()
+            .flatten()
+            .map(|(document, draft)| Checked {
+                document: document.clone(),
+                source: made.get(document).unwrap_or(&draft.source).clone(),
+                base: draft.base.clone(),
+            });
+        files.collect()
+    }
+
     /// Whether the session works on a task that allows this document.
     pub fn targeted(&self, session: &str, document: &str) -> bool {
         self.all.values().any(|t| {
@@ -489,6 +514,7 @@ impl Task {
         let mut view = json!({
             "id": self.id,
             "summary": self.summary,
+            "request": self.request,
             "actor": self.actor.id,
             // The session itself may be gone by now.
             "by": { "kind": self.actor.kind, "label": self.actor.label },
@@ -672,6 +698,10 @@ impl Core {
         if params.summary.is_empty() || params.summary.len() > 2_000 {
             return Err(invalid("The summary must have 1 to 2000 bytes."));
         }
+        let request = params.request.filter(|text| *text != params.summary);
+        if (request.as_ref()).is_some_and(|r| r.is_empty() || r.len() > REQUEST_LIMIT) {
+            return Err(invalid("The request must have 1 to 64000 bytes."));
+        }
         let allowed = Permissions::new(
             params.targets,
             params.operations,
@@ -730,6 +760,7 @@ impl Core {
         let id = self.tasks.insert(|id| Task {
             id,
             summary: params.summary,
+            request,
             review: params.review && actor.id != caller.id,
             actor,
             approver: caller.id.clone(),
@@ -746,6 +777,7 @@ impl Core {
             denied: false,
             extend: None,
             amended: Amendments::default(),
+            made: Vec::new(),
             ended: None,
             acknowledged: BTreeSet::new(),
             reached: Vec::new(),
@@ -990,6 +1022,10 @@ impl Core {
                 .map_err(|f| at(f, first))?;
         }
 
+        let made = |(document, _, edited, ..): &(String, _, Edited, _, _, _)| {
+            (document.clone(), edited.source.clone())
+        };
+        let made: BTreeMap<_, _> = results.iter().filter(|_| params.check).map(made).collect();
         let trusted = self.trusts();
         let expires = self.ttl(None)?.saturating_add(self.clock.now());
         let mut files = Vec::new();
@@ -997,6 +1033,7 @@ impl Core {
         let mut resumed = Vec::new();
         if let Some(task) = self.tasks.get_mut(&params.task) {
             let foreign = task.is_foreign();
+            let mut turned = BTreeMap::new();
             for (document, code, edited, model, total, reached) in results {
                 let Some(draft) = task.drafts.get_mut(&document) else {
                     continue;
@@ -1013,6 +1050,7 @@ impl Core {
                 if draft.source == edited.source || params.dry_run {
                     continue;
                 }
+                let earlier = draft.clone();
                 // Only code that is really there counts.
                 let code = code && foreign && draft.start(params.from_base).1 != edited.source;
                 // An address can come with a design edit too, and is loaded as soon as it shows.
@@ -1033,6 +1071,7 @@ impl Core {
                 if code {
                     task.denied = false;
                 }
+                turned.insert(document.clone(), Turned::of(&earlier, draft));
                 changed.insert(document);
             }
             if !changed.is_empty() {
@@ -1052,7 +1091,14 @@ impl Core {
                         |c: &Value| params.edits.iter().any(|e| c["document"] == e.document);
                     task.commands.retain(|c| !replaced(c));
                 }
-                task.commands.extend(params.edits.iter().map(|e| json!(e)));
+                let commands: Vec<_> = params.edits.iter().map(|e| json!(e)).collect();
+                task.commands.extend(commands.iter().cloned());
+                if params.from_base {
+                    // It took the place of what was there.
+                    task.made.clear();
+                } else if foreign {
+                    task.remember_step(turned, commands);
+                }
             }
         }
         // The leases stood still while the task waited for its approver.
@@ -1062,8 +1108,15 @@ impl Core {
         if !changed.is_empty() {
             self.announce_drafts(&params.task, changed.iter());
         }
+        let check = if params.check {
+            let files = self.tasks.checked(&params.task, &made);
+            self.ask_types(&caller.id, &files)?
+        } else {
+            Value::Null
+        };
         let view = self.tasks.get(&params.task)?.view();
-        Ok(json!({ "task": view, "files": files, "applied": !params.dry_run }))
+        let applied = !params.dry_run;
+        Ok(json!({ "task": view, "files": files, "applied": applied, "check": check }))
     }
 
     /// The drafts with what they are based on.
@@ -1086,6 +1139,7 @@ impl Core {
             "task": task.view(),
             "files": files,
             "commands": task.commands.iter().chain(task.amended.commands()).collect::<Vec<_>>(),
+            "steps": task.steps_view(),
         }))
     }
 
@@ -1163,7 +1217,16 @@ impl Core {
             .get(&params.task)?
             .allowed
             .scope(&params.document, false);
-        let found = guarded(|| self.engine.ranges(&source, &scope))?.map_err(|e| {
+        // A style sheet has rules, and none of them is code to replace.
+        let is_sheet = is_sheet(&self.document(&params.document)?.relative);
+        let ranges = || {
+            if is_sheet {
+                Ok(Vec::new())
+            } else {
+                self.engine.ranges(&source, &scope)
+            }
+        };
+        let found = guarded(ranges)?.map_err(|e| {
             Failure::new(Code::EditRejected, e.message)
                 .with(json!({ "document": params.document, "reason": e.code }))
         })?;
@@ -1454,6 +1517,7 @@ impl Core {
                 summary: params.summary,
                 actor: None,
                 targets: leases.iter().map(|l| Target::whole(&l.document)).collect(),
+                request: None,
                 operations: operations.into_iter().collect(),
                 code,
                 imports,
@@ -1471,6 +1535,7 @@ impl Core {
             edits: params.edits,
             from_base: true,
             dry_run: false,
+            check: false,
         };
         let result = self.batch(caller, batch).and_then(|mut done| {
             let step = self.tasks.get(&task)?.step;
@@ -1534,6 +1599,7 @@ impl Core {
         task.reason = reason.map(str::to_owned);
         task.expansion = None;
         let drafts = std::mem::take(&mut task.drafts);
+        task.made.clear();
         let delegated = task.delegated();
         if delegated && state == State::Cancelled {
             self.keep_lost(id, &drafts);

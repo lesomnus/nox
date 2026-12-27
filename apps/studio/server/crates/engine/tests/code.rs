@@ -205,7 +205,7 @@ fn a_replacement_changes_nothing_outside_its_range() {
             }
             RangeKind::Body => random.pick(&["1", "[`}`, 가]", "{ }"]).to_string(),
             RangeKind::Jsx | RangeKind::Element => {
-                let elements = ["<b />", "<Text a={() => { '}' }}>} 👍</Text>"];
+                let elements = ["<b />", "<Text onClick={() => { '}' }}>} 👍</Text>"];
                 random.pick(&elements).replace("} 👍", "👍")
             }
             // The same declaration with other white space around it.
@@ -311,7 +311,7 @@ fn hostile_code_never_leaves_its_target() {
         let count = 1 + random.below(7);
         let noise: String = (0..count).map(|_| *random.pick(TOKENS)).collect();
         let symbol = "ProfileCard.rename".to_string();
-        let component = "ProfileCard".to_string();
+        let component = Some("ProfileCard".to_string());
         let action = match round % 6 {
             0 => CodeAction::ReplaceBody {
                 symbol,
@@ -461,7 +461,7 @@ fn deep_nesting_is_refused_without_overflowing() {
     let set = |code: String| {
         let action = CodeAction::SetAttribute {
             id: "n0".into(),
-            name: "a".into(),
+            name: "title".into(),
             code,
         };
         edit_code(source, FILE, &everything(), &action.into())

@@ -15,8 +15,8 @@ export type CodeCommand =
       symbol: string;
       code: string;
     }
-  | { type: "add_function"; component: string; code: string; after?: string }
-  | { type: "add_const"; component: string; code: string; after?: string }
+  | { type: "add_function"; component?: string; code: string; after?: string }
+  | { type: "add_const"; component?: string; code: string; after?: string }
   | {
       type: "add_state";
       component: string;
@@ -111,6 +111,8 @@ export const OPERATIONS: Operation[] = [
   "paste",
   "duplicate",
   "remove",
+  "extract",
+  "expose",
 ];
 export type CodeKind = "jsx" | "logic";
 /** One document, or named parts of it. Without any names it is the whole file. */
@@ -186,6 +188,8 @@ export type Expansion = Permissions & { id: string; reason: string };
 export type Task = Permissions & {
   id: string;
   summary: string;
+  /** All that was asked for, if the summary is only the start of it. */
+  request?: string | null;
   actor: string;
   by: Author;
   approver: string;
@@ -241,6 +245,8 @@ type DraftView = {
     summary: ChangeSummary | null;
   })[];
   commands: Edit[];
+  /** The batches of the actor that `task.undo` can take back, oldest first. */
+  steps: { documents: string[]; commands: Edit[] }[];
 };
 type Edited = { task: Task; files: DraftFile[]; applied: boolean };
 /** What a person has selected. `null` fields could not be determined. */
@@ -250,6 +256,8 @@ export type Selection = {
   revision: string;
   node: string | null;
   name?: string;
+  /** Its opening tag on one line, cut if it is long. */
+  tag?: string | null;
   /** What the person calls the layer, if it has a name of its own. */
   label?: string;
   component?: string | null;
@@ -379,6 +387,8 @@ export type Events = {
   };
   "selection.changed": { session: string; selection: Selection | null };
   "capture.requested": CaptureRequested;
+  /** For the development server, which has the compiler. */
+  "check.requested": { check: string };
   "history.changed": { history: History };
   "preview.reported": Report;
   /** What can be edited is described anew. The model of the same revision can be another one. */
@@ -530,6 +540,8 @@ export type Operations = {
   "task.begin": {
     params: {
       summary: string;
+      /** All that is asked of an AI session, if the summary is only the start of it. */
+      request?: string;
       actor?: string;
       targets: Target[];
       operations?: Operation[];
@@ -554,6 +566,8 @@ export type Operations = {
     };
     result: Edited;
   };
+  /** Takes back the last batches of the actor. `DraftView` lists them. */
+  "task.undo": { params: { task: string; steps: number }; result: Edited };
   "task.read": { params: { task: string }; result: DraftView };
   "task.preview": { params: { task: string }; result: DraftView };
   "task.submit": {
@@ -661,6 +675,22 @@ export type Operations = {
   };
   "capture.resolve": {
     params: { capture: string; picture?: Picture; problem?: string };
+    result: None;
+  };
+  /** Tool sessions only, like `check.resolve`. */
+  "check.files": {
+    params: { check: string };
+    result: {
+      files: { document: string; path: string; source: string; base: string }[];
+    };
+  };
+  "check.resolve": {
+    params: {
+      check: string;
+      /** What the draft has and its base had not. */
+      errors?: { document: string; line: number; message: string }[];
+      problem?: string;
+    };
     result: None;
   };
   "history.undo": Travel;

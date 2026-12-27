@@ -485,6 +485,31 @@ async fn code_of_an_ai_session_runs_only_after_the_approver_said_yes() {
 }
 
 #[tokio::test]
+async fn taking_a_step_back_runs_no_code_that_nobody_allowed() {
+    let it = delegated(ExecutionPolicy::Ask, json!({ "request": "All of it" })).await;
+    assert_eq!(it.view().await["request"], "All of it");
+    let gap = |value: u32| json!([{ "type": "set", "id": "n0", "name": "gap", "value": value }]);
+    let (_, coded) = it.batch(&it.file, follow()).await;
+    let (_, _) = it.batch(&coded, gap(16)).await;
+    let approve = it.answer(2, true);
+    it.human.ok("task.execution.resolve", approve).await;
+    let allowed = it.shown().await;
+    assert_eq!(allowed["withheld"], Value::Null);
+
+    // It is another version than the one that was allowed.
+    let undo = json!({ "task": it.task, "steps": 1 });
+    let done = it.ai.ok("task.undo", undo.clone()).await;
+    assert_eq!(done["files"][0]["revision"], coded.revision);
+    assert_eq!(done["task"]["execution"], "pending");
+    assert_eq!(it.shown().await["source"], allowed["source"]);
+    // And without any code there is nothing to ask.
+    let done = it.ai.ok("task.undo", undo).await;
+    assert_eq!(done["files"][0]["source"], it.file.source);
+    assert_eq!(done["task"]["execution"], "not_needed");
+    assert_eq!(it.shown().await["withheld"], Value::Null);
+}
+
+#[tokio::test]
 async fn the_policy_decides_whether_anyone_is_asked() {
     let it = delegated(ExecutionPolicy::TrustedSession, json!({})).await;
     let (_, draft) = it.batch(&it.file, follow()).await;

@@ -15,6 +15,8 @@ use crate::studio::{Failure, Outcome, Studio, is_open, list as items, request_id
 /// Many clients give up on a tool call after a minute.
 const MAX_WAIT: u64 = 50;
 const POLL: Duration = Duration::from_millis(300);
+/// The first check of a large app reads all of its types.
+const TYPES_WAIT: Duration = Duration::from_secs(12);
 
 fn tool(name: &str, title: &str, description: &str, properties: Value, extra: Value) -> Value {
     let read_only = extra["readOnly"] == true;
@@ -34,7 +36,7 @@ fn tool(name: &str, title: &str, description: &str, properties: Value, extra: Va
         "annotations": {
             "readOnlyHint": read_only,
             "destructiveHint": extra["destructive"] == true,
-            "idempotentHint": true,
+            "idempotentHint": extra["repeats"] != true,
             "openWorldHint": false,
         },
     })
@@ -119,14 +121,14 @@ pub fn list() -> Vec<Value> {
         tool(
             "studio_catalog",
             "Look up Nox components",
-            "Without names: all components with the names of their properties, the design tokens and the presets that `insert` takes. With names: every property of these components with its kind, options and limits.",
-            json!({ "components": names("Component names, such as Stack and Button.") }),
+            "Without names: all components with the names of their properties, the design tokens and the presets that `insert` takes. With names: every property of these components with its kind, options and limits, their handlers with signatures, and the source of a preset.",
+            json!({ "components": names("Names of components and presets, such as Stack, Button and nox.preset.text-field.") }),
             json!({ "readOnly": true }),
         ),
         tool(
             "studio_edit",
             "Edit a screen",
-            "Changes one file of your task with design commands (set, unset, list, insert, move, reparent, wrap, duplicate, remove) and code commands (add_state, add_function, insert_jsx, set_attribute and others). The draft changes, not the file on disk. Returns what changed by symbol, the new revision, and the layers with their new node IDs. If a command is refused, `details.index` names it and nothing changes. Sending the same call again after a lost answer does not apply it twice.",
+            "Changes one file of your task with design commands (set, unset, list, insert, move, reparent, wrap, duplicate, remove, extract, expose) and code commands (add_state, add_function, insert_jsx, set_attribute and others). The draft changes, not the file on disk. Returns what changed by symbol, the new revision, the layers with their new node IDs, and `type_errors` if the code does not fit the types of the app. If a command is refused, `details.index` names it and nothing changes. Sending the same call again after a lost answer does not apply it twice.",
             edit.clone(),
             json!({ "required": edited }),
         ),
@@ -136,6 +138,16 @@ pub fn list() -> Vec<Value> {
             "Checks commands exactly like studio_edit and returns what they would change, without changing anything.",
             edit,
             json!({ "readOnly": true, "required": edited }),
+        ),
+        tool(
+            "studio_undo",
+            "Take back my last edits",
+            "Takes back the last edits of your task, and leaves what the person changed by hand. Each studio_edit is one step; studio_task lists them under `steps`, the last one at the end. Returns the files as they are now, with their revision and layers. What is saved already is not part of the task: the person takes it back with Undo in Studio.",
+            json!({
+                "task": task,
+                "steps": { "type": "integer", "minimum": 1, "description": "How many of the last edits. Default: 1." },
+            }),
+            json!({ "repeats": true }),
         ),
         tool(
             "studio_request_scope",
@@ -213,7 +225,7 @@ pub fn list() -> Vec<Value> {
     ]
 }
 
-const OPERATIONS: [&str; 11] = [
+const OPERATIONS: [&str; 13] = [
     "set",
     "unset",
     "insert",
@@ -225,6 +237,8 @@ const OPERATIONS: [&str; 11] = [
     "paste",
     "duplicate",
     "remove",
+    "extract",
+    "expose",
 ];
 /// Design commands that need the permission for `set`.
 const WITH_SET: [&str; 2] = ["list", "renumber"];
@@ -252,23 +266,24 @@ fn command() -> Value {
         "properties": {
             "type": { "enum": types },
             "id": text("Node ID, such as n2, h3 or x1, or r0 for a rule of a CSS Module. All design commands, set_attribute and insert_jsx."),
-            "name": text("Property (set, unset, list), which is a CSS property such as border-radius in a CSS Module, component or preset (insert, wrap), component or HTML tag (retag), attribute (set_attribute), state variable (add_state), or exported name (add_import, remove_import)."),
+            "name": text("Property (set, unset, list), which is a CSS property such as border-radius in a CSS Module, component or preset (insert, wrap), component or HTML tag (retag), the new component (extract), the property with the value, or children (expose), attribute (set_attribute), state variable (add_state), or exported name (add_import, remove_import)."),
             "value": { "type": ["string", "number", "boolean", "array", "object"], "description": "set: the new value. An array or object for a property that takes one: `below` ([{ \"width\": 480, \"direction\": \"column\" }]), `columns` and `rows` ([\"1fr\", 200]) or `style` of an HTML element. list with op insert: the new item." },
             "path": { "type": "array", "items": { "type": ["string", "integer"] }, "description": "set, unset, list: the way to a part of the property. [0, \"direction\"] of `below` is the direction in its first rule, [1] of `columns` the second track, [\"padding\"] of `style` one style." },
             "op": { "enum": ["insert", "remove", "move"], "description": "list: add, remove or move a rule of `below`, a track or another item." },
-            "scope": { "enum": ["template", "definition"], "description": "Allows a design command to change every copy of the element. Only for a layer whose `scoped` or `unlock` names it: template for one that is repeated by .map, definition for one inside the open component, if that is used several times." },
-            "to": { "type": ["string", "integer"], "description": "move: the sibling whose place the node takes. wrap: the last of several siblings to put into the container. list with op move: the new place of the item." },
+            "scope": { "enum": ["template", "definition"], "description": "Allows a design command to change every copy of the element. Only for a layer that has a `scope`: the same one." },
+            "to": { "type": ["string", "integer"], "description": "move: the sibling whose place the node takes. wrap, extract: the last of several siblings that go in. list with op move: the new place of the item." },
             "slot": text("insert, reparent, paste: the property that gets the element, such as icon, in place of an index. reparent needs an empty one."),
+            "as": text("expose: the name of the new property of the component."),
             "parent": text("reparent: node ID of the new container."),
             "index": { "type": "integer", "minimum": 0, "description": "insert, reparent, paste, insert_jsx: the place among the children. The end if omitted. list: the place of the item, which remove and move need." },
             "source": text("paste: elements as JSX. Only catalog components under their own names, with literal properties."),
-            "component": text("add_state, add_function, add_const: the component that gets it."),
+            "component": text("add_state, add_function, add_const: the component that gets it. Without one, add_function and add_const go to the top level of the file."),
             "symbol": text("replace_body, replace_declaration, remove_declaration: a name from the outline."),
-            "code": text("TSX. One element, expression, declaration, or block with braces, depending on the type."),
+            "code": text("TSX. One element or several next to each other, one expression, declaration, or block with braces, depending on the type."),
             "init": text("add_state: the initial value, as an expression."),
             "valueType": text("add_state: a TypeScript type, if it cannot be inferred."),
             "setter": text("add_state: the name of the setter, if not `set` and the name."),
-            "after": text("add_function, add_const: the part of the component to put it after."),
+            "after": text("add_function, add_const: the part of the component, or the declaration at the top level, to put it after."),
             "module": text("add_import, remove_import: the module specifier."),
             "alias": text("add_import, remove_import: the local name, if it differs."),
             "typeOnly": { "type": "boolean", "description": "add_import: a type import." },
@@ -314,6 +329,7 @@ pub async fn call(
         }
         "studio_edit" => edit(studio, &given, false).await.map(one),
         "studio_validate" => edit(studio, &given, true).await.map(one),
+        "studio_undo" => undo(studio, &given).await.map(one),
         "studio_request_scope" => request_scope(studio, &given).await.map(one),
         "studio_preview" => preview(studio, &given).await.map(one),
         "studio_commit" => commit(studio, &given).await.map(one),
@@ -429,12 +445,48 @@ fn scope_view(state: &Value, scope: &Value) -> Map<String, Value> {
     view
 }
 
+/// All that the person wrote. The summary is the line for the history.
+fn request_of(task: &Value) -> &Value {
+    let request = &task["request"];
+    if request.is_null() {
+        &task["summary"]
+    } else {
+        request
+    }
+}
+
+/// The steps that `studio_undo` can take back, without long texts.
+fn steps_view(state: &Value, steps: &Value) -> Value {
+    const SHOWN: usize = 20;
+    let brief = |command: &Value| {
+        let mut view = command.clone();
+        if let Some(view) = view.as_object_mut() {
+            view.shift_remove("document");
+            view.shift_remove("revision");
+            for value in view.values_mut() {
+                if let Some(text) = value.as_str().filter(|t| t.chars().count() > 80) {
+                    *value = json!(text.chars().take(79).collect::<String>() + "…");
+                }
+            }
+        }
+        view
+    };
+    let steps = items(steps);
+    let view = |step: &Value| {
+        let paths = items(&step["documents"]).iter().map(|d| path_of(state, d));
+        let commands: Vec<_> = items(&step["commands"]).iter().map(brief).collect();
+        json!({ "paths": paths.collect::<Vec<_>>(), "commands": commands })
+    };
+    let last = &steps[steps.len().saturating_sub(SHOWN)..];
+    last.iter().map(view).collect()
+}
+
 fn task_view(state: &Value, task: &Value) -> Value {
     let expansion = &task["expansion"];
     let changes: Vec<_> = items(&task["changes"]).iter().map(change_view).collect();
     json!({
         "task": task["id"],
-        "request": task["summary"],
+        "request": request_of(task),
         "state": task["state"],
         "may_change": scope_view(state, task),
         "review_by_person": task["review"],
@@ -470,7 +522,15 @@ async fn task(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
     loop {
         let (state, mine) = studio.state().await?;
         match choose(&mine, given.text("task")) {
-            Ok(task) => return Ok(task_view(&state, &task)),
+            Ok(task) => {
+                let mut view = task_view(&state, &task);
+                if task["step"] != 0 {
+                    let id = json!({ "task": task["id"] });
+                    let read = studio.call("task.read", id).await?;
+                    view["steps"] = steps_view(&state, &read["steps"]);
+                }
+                return Ok(view);
+            }
             Err(failure) if failure.code == "no_task" && Instant::now() < deadline => {
                 sleep(POLL).await;
             }
@@ -486,7 +546,7 @@ async fn task(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
                         "message": failure.message,
                         "last_task": {
                             "task": task["id"],
-                            "request": task["summary"],
+                            "request": request_of(task),
                             "state": task["state"],
                             "reason": task["reason"],
                         },
@@ -511,7 +571,15 @@ async fn selection(studio: &Studio) -> Outcome<Value> {
             )
             .await?;
         let mut view = Map::new();
-        for name in ["path", "node", "name", "component", "line", "revision"] {
+        for name in [
+            "path",
+            "node",
+            "name",
+            "component",
+            "line",
+            "tag",
+            "revision",
+        ] {
             view.insert(name.into(), selection[name].clone());
         }
         view.insert("of_my_task".into(), {
@@ -560,33 +628,106 @@ async fn documents(studio: &Studio) -> Outcome<Value> {
     Ok(json!({ "documents": documents.collect::<Vec<_>>() }))
 }
 
-/// Layers without what only an editor needs.
-fn layers(shown: &View) -> Value {
-    let layers = shown.layers().map(|layer| {
-        let mut view = json!({
-            "id": layer["id"],
-            "name": layer["name"],
-            "depth": layer["depth"],
-            "line": layer["line"],
-        });
-        let mut values = Map::new();
-        let mut code = Vec::new();
-        for field in items(&layer["fields"]) {
-            let name = field["name"].as_str().unwrap_or_default();
-            if field.get("locked").is_some_and(|l| !l.is_null()) {
+/// Why a property cannot be set, in words. Anything else in `locked` is its source.
+const REASONS: [&str; 4] = [
+    "Duplicate attribute",
+    "Shared component",
+    "Shared expression",
+    "Spread props",
+];
+
+/// The value that the parts of an array or an object make up. `path` leads to each of them.
+fn literal(parts: &[Value], is_object: bool) -> Value {
+    let value = |part: &Value| {
+        if let Some(parts) = part["parts"].as_array() {
+            return literal(parts, false);
+        }
+        match part.get("value") {
+            Some(value) => value.clone(),
+            None => json!({ "code": part["locked"] }),
+        }
+    };
+    let name = |part: &Value| part["name"].as_str().map(str::to_owned);
+    if is_object || parts.iter().any(|p| p["name"].is_string()) {
+        let members = parts.iter().filter_map(|p| Some((name(p)?, value(p))));
+        return Value::Object(members.collect());
+    }
+    parts.iter().map(value).collect()
+}
+
+/// A layer with what it takes to plan an edit of it, and without what only an editor needs.
+fn layer(shown: &View, layer: &Value) -> Value {
+    let mut view = Map::new();
+    for name in ["id", "name", "depth", "line"] {
+        view.insert(name.into(), layer[name].clone());
+    }
+    let is_rule = layer["id"].as_str().is_some_and(|id| id.starts_with('r'));
+    let everywhere = &layer["locked"];
+    let (mut values, mut code, mut reasons) = (Map::new(), Vec::new(), Map::new());
+    for field in items(&layer["fields"]) {
+        let name = field["name"].as_str().unwrap_or_default();
+        let lock = &field["locked"];
+        if !lock.is_null() && field["unlock"].is_null() && lock != everywhere {
+            let is_reason = is_rule || REASONS.iter().any(|r| lock == r);
+            if is_reason {
+                reasons.insert(name.into(), lock.clone());
+            } else {
                 code.push(name);
-            } else if let Some(value) = field.get("value") {
-                values.insert(name.into(), value.clone());
             }
+        } else if let Some(parts) = field["parts"].as_array() {
+            let source = field["source"].as_str().unwrap_or_default();
+            let is_object = field["single"] != true && source.starts_with('{');
+            values.insert(name.into(), literal(parts, is_object));
+        } else if let Some(value) = field.get("value") {
+            values.insert(name.into(), value.clone());
         }
-        view["properties"] = Value::Object(values);
-        if !code.is_empty() {
-            // `set` cannot change these.
-            view["set_by_code"] = json!(code);
+    }
+    view.insert("properties".into(), Value::Object(values));
+    if !code.is_empty() {
+        // `set` cannot change these.
+        view.insert("set_by_code".into(), json!(code));
+    }
+    if !reasons.is_empty() {
+        view.insert("locked_properties".into(), Value::Object(reasons));
+    }
+    let has_scope = ["scope", "scoped"].iter().any(|s| !layer[*s].is_null());
+    if !everywhere.is_null() && !has_scope {
+        view.insert("locked".into(), everywhere.clone());
+    }
+    if let Some(scope) = shown.scope_of(layer) {
+        view.insert("scope".into(), json!(scope));
+    }
+    // What it has once the command names the scope.
+    let of = |name: &str| {
+        let scoped = &layer["scoped"][name];
+        if layer[name].is_null() {
+            scoped
+        } else {
+            &layer[name]
         }
-        view
-    });
-    layers.collect()
+        .clone()
+    };
+    let prop = of("prop");
+    if !prop.is_null() {
+        view.insert("prop".into(), prop);
+    } else if of("index").is_null() {
+        if let Some(reason) = layer["placement"]["reason"].as_str() {
+            view.insert("placement".into(), json!(reason));
+        }
+        if of("removable") == true {
+            view.insert("removable".into(), json!(true));
+        }
+    }
+    // The catalog tells it of the others.
+    let is_nox = layer["id"].as_str().is_some_and(|id| id.starts_with('n'));
+    if !is_nox && (layer["container"] == true || layer["scoped"]["container"] == true) {
+        view.insert("container".into(), json!(true));
+    }
+    Value::Object(view)
+}
+
+fn layers(shown: &View) -> Value {
+    shown.layers().map(|l| layer(shown, l)).collect()
 }
 
 async fn open(studio: &Studio, path: &str) -> Outcome<Value> {
@@ -715,13 +856,24 @@ async fn edit(studio: &Studio, given: &Arguments<'_>, dry_run: bool) -> Outcome<
             })?;
         }
         let mut edit = command.clone();
+        let is_design = command.get("type").is_some_and(|t| {
+            let scoped = OPERATIONS.iter().chain(&["list"]);
+            scoped.into_iter().any(|name| t == name)
+        });
+        if let (Some(shown), true) = (&shown, is_design) {
+            shown.complete(&mut edit);
+        }
         edit.insert("document".into(), document["id"].clone());
         edit.insert("revision".into(), json!(revision));
         edits.push(Value::Object(edit));
     }
     let id = task["id"].as_str().unwrap_or_default();
-    let commands = given.0["commands"].to_string();
-    let params = json!({ "task": id, "edits": edits, "dryRun": dry_run });
+    // Opening a component changes what the commands mean.
+    let commands = json!([named, given.0["commands"]]).to_string();
+    // Design commands take what the catalog allows.
+    let writes = |c: &Value| CODE.iter().any(|name| c["type"] == *name);
+    let has_code = items(&given.0["commands"]).iter().any(writes);
+    let params = json!({ "task": id, "edits": edits, "dryRun": dry_run, "check": has_code });
     let result = if dry_run {
         studio.call("task.batch", params).await
     } else {
@@ -746,6 +898,11 @@ async fn edit(studio: &Studio, given: &Arguments<'_>, dry_run: bool) -> Outcome<
             && details.shift_remove("document").is_some()
         {
             details.insert("path".into(), json!(path));
+        }
+        let index = failure.details["index"].as_u64().unwrap_or_default() as usize;
+        let command = &given.0["commands"][index];
+        if let Some(advice) = advice(&failure, command, base) {
+            failure.message = advice;
         }
         failure
     })?;
@@ -782,7 +939,89 @@ async fn edit(studio: &Studio, given: &Arguments<'_>, dry_run: bool) -> Outcome<
             );
         }
     }
+    if has_code {
+        match types(studio, &state, &result["check"]).await {
+            Some(problems) if !problems.is_empty() => view["type_errors"] = json!(problems),
+            Some(_) => {}
+            None => view["types"] = json!("not checked"),
+        }
+    }
     Ok(view)
+}
+
+/// What the compiler of the app finds wrong in a draft. Nothing if nobody can tell in time.
+async fn types(studio: &Studio, state: &Value, check: &Value) -> Option<Vec<Value>> {
+    check.as_str()?;
+    let deadline = Instant::now() + TYPES_WAIT;
+    loop {
+        let params = json!({ "check": check });
+        let answer = studio.call("check.read", params).await.ok()?;
+        match answer["state"].as_str() {
+            Some("waiting") if Instant::now() < deadline => sleep(POLL / 3).await,
+            Some("done") => {
+                let view = |e: &Value| json!({ "path": path_of(state, &e["document"]), "line": e["line"], "message": e["message"] });
+                return Some(items(&answer["errors"]).iter().map(view).collect());
+            }
+            _ => return None,
+        }
+    }
+}
+
+async fn undo(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
+    let (state, task) = current(studio, given).await?;
+    let steps = given.0["steps"].as_u64().unwrap_or(1);
+    let params = json!({ "task": task["id"], "steps": steps });
+    let result = studio.call("task.undo", params).await?;
+    let mut files = Vec::new();
+    for file in items(&result["files"]) {
+        let shown = View::new(&file["model"], None, of_task(&task, &file["document"]))?;
+        files.push(json!({
+            "path": path_of(&state, &file["document"]),
+            "revision": file["revision"],
+            "layers": layers(&shown),
+        }));
+    }
+    let mut view = json!({ "taken_back": steps, "files": files });
+    if items(&result["task"]["changes"]).is_empty() {
+        view["note"] =
+            json!("Nothing of the task is left. If that is all, end it with studio_cancel.");
+    }
+    Ok(view)
+}
+
+/// What to do about a refusal, where the reason of the engine leaves that open.
+fn advice(failure: &Failure, command: &Value, document: &Value) -> Option<String> {
+    let text = |name: &str| command[name].as_str().unwrap_or_default();
+    let reason = failure.details["reason"].as_str();
+    match (reason.unwrap_or(&failure.code), text("type")) {
+        ("unknown_symbol", "add_state" | "add_function" | "add_const") => {
+            let known = items(&document["model"]["components"]).iter();
+            let known: Vec<_> = known.filter_map(|c| c["name"].as_str()).collect();
+            if known.contains(&text("component")) {
+                return None;
+            }
+            Some(format!(
+                "`component` is the component of this file that gets it, and there is none called {}. The file has: {}. To make a new component of elements that are on the screen, use `extract`.",
+                text("component"),
+                known.join(", "),
+            ))
+        }
+        ("out_of_scope", "add_function" | "add_const") if command["component"].is_null() => {
+            Some(format!(
+                "{} Something new at the top level needs the whole file. Ask with studio_request_scope and a target that has only the path, or name the component that gets it.",
+                failure.message,
+            ))
+        }
+        ("out_of_scope", "extract") => Some(format!(
+            "The component {} would be a new part of the file, so the task needs the whole file. Ask with studio_request_scope and a target that has only the path.",
+            text("name"),
+        )),
+        ("out_of_scope", "expose") => Some(format!(
+            "{} A new property needs the whole component and the type of its props. Ask with studio_request_scope for them, or for the whole file with a target that has only the path.",
+            failure.message,
+        )),
+        _ => None,
+    }
 }
 
 /// The request ID of an edit. The same edit of the same draft gets the same ID, so the server
@@ -1044,6 +1283,23 @@ async fn commit(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
         return Ok(submitted(WAITS));
     }
     let step = &task["step"];
+    if task["execution"] != "not_needed" {
+        let asked = studio.call("check.request", json!({ "task": id })).await?;
+        let problems = types(studio, &state, &asked["check"]).await;
+        let problems = problems.filter(|p| !p.is_empty());
+        if let (Some(problems), Ok(mut warned)) = (problems, studio.warned.lock()) {
+            let key = id.as_str().unwrap_or_default().to_owned();
+            // Said once for a step. The person can still get what cannot be better.
+            if warned.insert(key, step.as_u64().unwrap_or_default()) != step.as_u64() {
+                let mut failure = Failure::new(
+                    "type_errors",
+                    "The code has type errors, so it may fail when it runs. Fix them. If one cannot be fixed, call studio_commit again and say so in the note.",
+                );
+                failure.details = json!({ "type_errors": problems });
+                return Err(failure);
+            }
+        }
+    }
     if task["review"] != true {
         studio.call("task.preview", json!({ "task": id })).await?;
         let saved = studio
@@ -1074,4 +1330,87 @@ async fn cancel(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
         .call("task.rollback", json!({ "task": task["id"] }))
         .await?;
     Ok(json!({ "task": task["id"], "result": "discarded" }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read(source: &str, file: &str, component: Option<&str>) -> Vec<Value> {
+        let model = json!(nox_studio_engine::inspect(source, file));
+        let shown = View::new(&model, component, None);
+        let layers = shown.map(|s| layers(&s)).unwrap_or_default();
+        items(&layers).to_vec()
+    }
+
+    #[test]
+    fn tells_what_an_edit_of_a_layer_needs() {
+        let source = r#"import { Grid, Stack, Text } from "@lesomnus/nox";
+export default function Screen({ wide, items, ...rest }: any) {
+  return (
+    <Stack gap={8} width={wide} below={[{ width: 480, direction: "column", gap: wide }]}>
+      <Grid columns={["1fr", 200]} style={{ margin: 4 }}><Text>One</Text></Grid>
+      {wide ? <Text>Wide</Text> : <Text>Narrow</Text>}
+      {items.map((i: any) => <Text key={i} color="muted">Item</Text>)}
+      <Text {...rest}>Rest</Text>
+    </Stack>
+  );
+}
+"#;
+        let layers = read(source, "screen.tsx", None);
+        let of = |index: usize, name: &str| layers[index][name].clone();
+        assert_eq!(
+            of(0, "properties"),
+            json!({ "gap": 8, "below": [{ "width": 480, "direction": "column", "gap": { "code": "wide" } }] })
+        );
+        assert_eq!(of(0, "set_by_code"), json!(["width"]));
+        assert_eq!(of(1, "properties")["columns"], json!(["1fr", 200]));
+        // Nothing to say of an ordinary one.
+        let names: Vec<_> = layers[2].as_object().unwrap().keys().collect();
+        assert_eq!(names, ["id", "name", "depth", "line", "properties"]);
+        assert!(of(3, "placement").is_string());
+        assert_eq!(of(3, "removable"), true);
+        assert_eq!(of(5, "scope"), "template");
+        assert_eq!(
+            of(5, "properties"),
+            json!({ "color": "muted", "content": "Item" })
+        );
+        assert_eq!(of(5, "set_by_code"), Value::Null);
+        assert_eq!(of(6, "locked"), "Spread props");
+    }
+
+    #[test]
+    fn asks_no_scope_of_whoever_opened_the_component() {
+        let source = r#"import { Stack, Text } from "@lesomnus/nox";
+function Card({ title }: { title: string }) {
+  return <Stack gap="sm"><Text>{title}</Text></Stack>;
+}
+export default function Screen() {
+  return <Stack><Card title="One" /><Card title="Two" /></Stack>;
+}
+"#;
+        let layers = read(source, "screen.tsx", Some("Card"));
+        assert_eq!(layers[0]["properties"], json!({ "gap": "sm" }));
+        assert_eq!(layers[0]["scope"], Value::Null);
+        assert_eq!(layers[1]["set_by_code"], json!(["content"]));
+
+        let model = json!(nox_studio_engine::inspect(source, "screen.tsx"));
+        let with_scope = |component, id: &str| {
+            let mut command = json!({ "type": "set", "id": id });
+            let command = command.as_object_mut().unwrap();
+            let shown = View::new(&model, component, None);
+            shown.ok().unwrap().complete(command);
+            command.get("scope").cloned()
+        };
+        assert_eq!(with_scope(Some("Card"), "n0"), Some(json!("definition")));
+        assert_eq!(with_scope(None, "n2"), None);
+    }
+
+    #[test]
+    fn tells_why_a_rule_is_locked() {
+        let source = ".a { color: red; }\n.a:hover { color: blue; }\n";
+        let layers = read(source, "a.module.css", None);
+        assert_eq!(layers[0]["properties"], json!({ "color": "red" }));
+        assert_eq!(layers[1]["locked"], "Not a single class");
+    }
 }

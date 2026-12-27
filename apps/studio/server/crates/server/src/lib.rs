@@ -1,6 +1,7 @@
 //! The local edit server for Nox Studio. The protocol is specified in `PROTOCOL.md`.
 
 mod captures;
+mod checks;
 pub mod clock;
 pub mod contact;
 pub mod disk;

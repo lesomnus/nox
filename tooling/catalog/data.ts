@@ -2,6 +2,12 @@ import { spacing, themeTokens } from "../../src/primitives/tokens";
 import { cssColors } from "./colors";
 import { htmlData, styled } from "./html";
 import {
+  domEvents,
+  elementAttributes,
+  globalAttributes,
+  svgAttributes,
+} from "./native";
+import {
   available,
   catalogVersion,
   componentNames,
@@ -24,6 +30,8 @@ export const catalogData = () => ({
     ]),
   ),
   colors: cssColors,
+  // What code can write on a component besides what the component describes.
+  attributes: [...globalAttributes, ...elementAttributes, ...domEvents],
   components: componentNames.map((name) => ({
     name,
     container: containers.includes(name),
@@ -40,6 +48,14 @@ export const catalogData = () => ({
       ([key, field]) =>
         Object.hasOwn(styled, key) ? [] : [{ name: key, ...field }],
     ),
+    // The rest is for code: elements, values and handlers of the app, and what no editor offers.
+    slots: Object.keys(components[name].slots),
+    bindings: components[name].bindings,
+    events: components[name].events,
+    omitted: [
+      ...components[name].omitted,
+      ...(name === "Icon" ? svgAttributes : []),
+    ],
   })),
   html: htmlData(),
   // Layout presets are inserted by their palette id and components by their name.

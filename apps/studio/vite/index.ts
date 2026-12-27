@@ -29,6 +29,7 @@ import {
 } from "./screen-module";
 import { classesOfSheet } from "../src/source/sheet-names";
 import { handleFormat, Screens } from "./screens";
+import { followChecks } from "./type-check";
 import { handleStyleUses } from "./style-uses";
 import { handleComponents } from "./component-home";
 
@@ -149,6 +150,7 @@ export function noxStudio({
         log,
       });
       const shown = files;
+      followChecks(client, root, app && ((drafts) => app.check(drafts)));
       app?.include(path);
       app?.follow(vite, log, async (info) => {
         await client.call("catalog.reload", {});

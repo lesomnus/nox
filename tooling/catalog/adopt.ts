@@ -45,9 +45,9 @@ export function adoptCatalog(data: CatalogData) {
       category: "Data",
       since: catalogVersion,
       slots: open || container || text ? { children: { accepts } } : {},
-      bindings: {},
-      events: {},
-      omitted: [],
+      bindings: component.bindings ?? {},
+      events: component.events ?? {},
+      omitted: component.omitted ?? [],
       props,
     } as unknown as ComponentInfo;
     names.push(name);

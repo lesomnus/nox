@@ -5,7 +5,12 @@ import { beforeAll, describe, expect, it } from "vitest";
 import * as nox from "@lesomnus/nox";
 import { themeTokens } from "../../src/primitives/tokens";
 import { baseline } from "./baseline";
-import { elementAttributes, globalAttributes, svgAttributes } from "./native";
+import {
+  domEvents,
+  elementAttributes,
+  globalAttributes,
+  svgAttributes,
+} from "./native";
 import {
   available,
   catalogVersion,
@@ -194,6 +199,15 @@ describe.each(componentNames)("%s", (name) => {
         problems.push(`${key} takes a literal but has no field`);
     if (info.interactive && !info.props["aria-label"] && !info.props.label)
       problems.push("has no field for its accessible name");
+    // Code is refused for a handler that neither the component nor the DOM has.
+    for (const key of props.keys())
+      if (
+        /^on[A-Z]/.test(key) &&
+        !described.has(key) &&
+        !domEvents.includes(key) &&
+        !domEvents.includes(key.replace(/Capture$/, ""))
+      )
+        problems.push(`${key} is a handler that nobody describes`);
     for (const key of Object.keys(info.events))
       if (!props.get(key)?.callable) problems.push(`${key} is not callable`);
     for (const [key, field] of Object.entries(info.props)) {

@@ -113,10 +113,13 @@ impl Core {
             };
             steps.push(version);
         }
+        let made = &self.tasks.get(id)?.made;
+        let made = self.carried_steps(made, document, (&base, &current), &path)?;
         let Some(task) = self.tasks.get_mut(id) else {
             return Ok(false);
         };
         task.drafts.insert(document.to_owned(), next);
+        task.made = made;
         let undone = steps.split_off(task.amended.done.len());
         if steps.iter().all(Option::is_some) {
             for (step, version) in task
@@ -145,7 +148,7 @@ impl Core {
         Ok(true)
     }
 
-    fn carried_version(
+    pub(super) fn carried_version(
         &self,
         base: &str,
         version: &Version,
@@ -164,7 +167,13 @@ impl Core {
 
     /// A draft on top of another version of its file, if that has the layers of the draft as they
     /// were.
-    fn carry(&self, base: &str, draft: &str, current: &str, path: &str) -> Outcome<Option<String>> {
+    pub(super) fn carry(
+        &self,
+        base: &str,
+        draft: &str,
+        current: &str,
+        path: &str,
+    ) -> Outcome<Option<String>> {
         if draft == base || draft == current {
             return Ok(Some(current.to_owned()));
         }

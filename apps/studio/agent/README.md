@@ -27,6 +27,7 @@ The agent then appears in Studio as an AI session, and a person delegates a task
 | `studio_catalog`       | Components of Nox and of the app, their properties, tokens and presets       |
 | `studio_edit`          | Changes one file with design and code commands, all or none                  |
 | `studio_validate`      | Checks the same commands without changing anything                           |
+| `studio_undo`          | Takes back the last edits of the task                                        |
 | `studio_request_scope` | Asks the person for more files, kinds of change or imports, and waits        |
 | `studio_preview`       | Tells whether the draft runs, and its problems                               |
 | `studio_screenshot`    | A picture of the screen or one element in the draft, at a chosen frame width |

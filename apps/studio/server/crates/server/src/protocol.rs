@@ -59,6 +59,8 @@ pub enum Request {
     TaskApply(TaskApply),
     #[serde(rename = "task.batch")]
     TaskBatch(TaskBatch),
+    #[serde(rename = "task.undo")]
+    TaskUndo(TaskUndo),
     #[serde(rename = "task.preview")]
     TaskPreview(TaskPreview),
     #[serde(rename = "task.read")]
@@ -101,6 +103,14 @@ pub enum Request {
     CaptureResolve(CaptureResolve),
     #[serde(rename = "capture.read")]
     CaptureRead(CaptureRead),
+    #[serde(rename = "check.request")]
+    CheckRequest(TaskRead),
+    #[serde(rename = "check.files")]
+    CheckFiles(CheckAsk),
+    #[serde(rename = "check.resolve")]
+    CheckResolve(CheckResolve),
+    #[serde(rename = "check.read")]
+    CheckRead(CheckAsk),
     #[serde(rename = "history.read")]
     HistoryRead(HistoryRead),
     #[serde(rename = "history.undo")]
@@ -126,6 +136,9 @@ impl Request {
                 | Request::HistoryRead(_)
                 | Request::CaptureResolve(_)
                 | Request::CaptureRead(_)
+                | Request::CheckFiles(_)
+                | Request::CheckResolve(_)
+                | Request::CheckRead(_)
         )
     }
 }
@@ -279,6 +292,31 @@ pub struct CaptureRead {
     pub capture: String,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CheckAsk {
+    pub check: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CheckResolve {
+    pub check: String,
+    /// What the draft has and its base had not.
+    pub errors: Option<Vec<TypeProblem>>,
+    /// Why there is no answer.
+    pub problem: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TypeProblem {
+    pub document: String,
+    /// Starts at 1.
+    pub line: u32,
+    pub message: String,
+}
+
 /// Where running a document failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -418,6 +456,8 @@ impl Target {
 #[serde(deny_unknown_fields)]
 pub struct TaskBegin {
     pub summary: String,
+    /// All that is asked of an AI session, if the summary is only the start of it.
+    pub request: Option<String>,
     /// The session that will work on the task. Omitted: the caller.
     pub actor: Option<String>,
     pub targets: Vec<Target>,
@@ -515,6 +555,17 @@ pub struct TaskBatch {
     /// Checks the edits and tells what they would do. Nothing changes.
     #[serde(default)]
     pub dry_run: bool,
+    /// Has the types of the result checked, for `check.read`.
+    #[serde(default)]
+    pub check: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskUndo {
+    pub task: String,
+    /// How many of the last batches of the actor to take back.
+    pub steps: usize,
 }
 
 #[derive(Debug, Deserialize)]
