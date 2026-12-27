@@ -147,7 +147,12 @@ it("is quick with a large screen", () => {
       ),
     );
   const [before, after] = [layers(many(0, "")), layers(many(1, row("A", "B")))];
-  const start = performance.now();
-  layerChanges(before, after);
-  expect(performance.now() - start).toBeLessThan(1500);
+  // The time of the processor, which other work on the machine does not add to. The best of some
+  // rounds is without what happens once.
+  const times = [1, 2, 3].map(() => {
+    const start = process.cpuUsage();
+    layerChanges(before, after);
+    return process.cpuUsage(start).user / 1000;
+  });
+  expect(Math.min(...times)).toBeLessThan(1500);
 });
