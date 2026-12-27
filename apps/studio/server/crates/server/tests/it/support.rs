@@ -3,7 +3,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
 use nox_studio_server::clock::Clock;
@@ -317,9 +317,17 @@ impl Server {
 
     pub async fn stop(self) {
         let studio = Arc::downgrade(&self.studio);
+        let (lock, started) = (self.path(".nox-studio/server.lock"), Instant::now());
+        let _dir = self.dir.clone();
         drop(self);
         while studio.strong_count() > 0 {
             tokio::task::yield_now().await;
+        }
+        // The count is zero before the last owner, on any thread, has closed the files.
+        let lock = fs::File::open(lock).unwrap();
+        while lock.try_lock().is_err() {
+            assert!(started.elapsed() < Duration::from_secs(10), "still locked");
+            tokio::time::sleep(Duration::from_millis(1)).await;
         }
     }
 
