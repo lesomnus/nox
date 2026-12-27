@@ -21,6 +21,7 @@ import {
   nestingProblem,
   palette,
   presets,
+  suitsOf,
   type PropField,
 } from "./index";
 
@@ -314,7 +315,18 @@ describe("nesting", () => {
     expect(available("Box")).not.toContain("Spacer");
     expect(available("Layer")).toContain("LayerItem");
     expect(available("Button").sort()).toEqual(["Icon", "Skeleton", "Text"]);
-    expect(available("SectionGroup")).toEqual(["Section", "TableSection"]);
+    expect(available("SectionGroup").sort()).toEqual([
+      "Section",
+      "SectionColumn",
+      "SectionGroup",
+      "TableSection",
+    ]);
+    expect(available("SectionColumn")).not.toContain("SectionColumn");
+    for (const outer of ["Stack", "Section", "SectionLayout", "div"])
+      expect(nestingProblem("SectionColumn", [outer])).toBe(
+        "SectionColumn belongs directly inside SectionGroup.",
+      );
+    expect(suitsOf("SectionGroup")[0]).toBe("Section");
     for (const name of Object.keys(presets))
       expect(nestingProblem(name, [])).toBeUndefined();
   });

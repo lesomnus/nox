@@ -11,7 +11,8 @@ The [guide](https://github.com/lesomnus/nox/blob/studio-v0.1.0/apps/studio/docs/
 - **New screens** — A file from a blank, form, list or dashboard template, or a first component in a screen that returns nothing.
 - **Behavior without code** — A state for a Switch or a Dialog, and what a Button opens, toggles or leads to. The code is shown before it is written.
 - **Several widths** — The screen at 320, 480 and 960 px side by side, each of which can be edited.
-- **Other elements** — Plain HTML with its structure (tags, tables, SVG parts), and the app's own components with the properties, slots, objects and lists that their types name. Tailwind spacing classes are read and written when the app has a theme.
+- **Other elements** — Plain HTML with its structure (tags, tables, SVG parts), and the app's own components with the properties, slots, objects and lists that their types name.
+- **Tailwind 4, as an experiment** — Studio writes styles, also in an app with Tailwind. With `tailwind: true` in `nox-studio.config.ts` or `NOX_STUDIO_TAILWIND=1`, it reads and writes classes instead. It is off by default and can change.
 - **Preview states** — Named sets of properties for a screen that needs them, side by side if you like.
 - **Preview** — The screen runs in an origin of its own, away from the editor. Click and type in it as in the app.
 - **Assistant** — A request in your own words changes a draft inside a scope that you set. Nothing is saved before you agree, and one Undo takes all of it back. An agent that you already use can connect over MCP.
@@ -43,7 +44,8 @@ npm run build && npm pack && node scripts/pack-studio.mjs .
 - **Not on npm.** Neither package is published.
 - **The repository is large to install.** The Claude Agent SDK is a development dependency with a program of about 335 MB (Linux, arm64). An app only needs it for the assistant.
 - **Undo ends with the edit server.** The history is lost when Studio restarts. Use Git for older versions.
-- **Not everything can be edited.** Values that code decides are locked, functions as properties are only shown, and style sheets are not read. Tailwind editing was tested with a stubbed theme, not in a real Tailwind app.
+- **Not everything can be edited.** Values that code decides are locked, functions as properties are only shown, and style sheets are not read.
+- **Tailwind 3 is not supported.** Studio edits such an app like one without Tailwind, and says so if the setting is on.
 - **Of the Prettier settings of an app**, `objectWrap`, `quoteProps` and `arrowParens` are not followed for new code.
 
 The layout primitives are provisional until the first tagged release of Nox. See the [component contract](https://github.com/lesomnus/nox/blob/studio-v0.1.0/docs/contract.md).

@@ -1,9 +1,11 @@
 import { Glyph } from "../icons";
 import { useBlocked } from "../state/blocked";
+import { useHint } from "../state/hint";
 import { useIssues } from "../state/issues";
 
 /** How many things the Issues panel lists. */
-export const useIssueCount = () => useIssues().length + useBlocked().length;
+export const useIssueCount = () =>
+  useIssues().length + useBlocked().length + (useHint() ? 1 : 0);
 /** The icon of the Issues panel, which also tells whether there are any. */
 export function IssueCount() {
   const length = useIssueCount();

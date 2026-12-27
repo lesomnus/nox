@@ -111,6 +111,25 @@ const paths = {
   ListPage: <path d="M2.5 3h11v10h-11zM5 6h6M5 8h6M5 10h6" />,
   DetailPage: <path d="M2.5 3h11v10h-11zM7 3v10M9 6h2.5M9 8.5h2.5" />,
   SectionGroup: <path d="M3 2.5h10V7H3zM3 9h10v4.5H3z" />,
+  SectionColumns: <path d="M2.5 3h4.5v4H2.5zM2.5 9h4.5v4H2.5zM9 3h4.5v10H9z" />,
+  SectionColumn: (
+    <>
+      <path d="M9 3h4.5v10H9z" opacity=".35" />
+      <path d="M2.5 3h4.5v4H2.5zM2.5 9h4.5v4H2.5z" />
+    </>
+  ),
+  Avatar: (
+    <>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M4.6 12.2a3.7 3.7 0 0 1 6.8 0M9.8 6.5a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0z" />
+    </>
+  ),
+  PageTransition: (
+    <>
+      <path d="M2.5 3.5h5v9h-5z" opacity=".35" />
+      <path d="M13.5 3.5h-3v9h3M6 8h5.5M9.5 6l2 2-2 2" />
+    </>
+  ),
   SectionHeading: <path d="M3 4.5h7M3 8h10M3 11h10" />,
   Table: <path d="M2.5 3h11v10h-11zM2.5 6.3h11M2.5 9.6h11M6.5 6.3V13" />,
   TableRow: <path d="M2.5 5.5h11v5h-11zM6.2 5.5v5M9.8 5.5v5" />,
@@ -242,6 +261,7 @@ const alike: Record<string, GlyphName> = {
   "nox.preset.split": "Drawer",
   "nox.preset.card": "Section",
   "nox.preset.avatar": "Image",
+  "nox.preset.section-columns": "SectionColumns",
   "nox.preset.setting-row": "Switch",
   "nox.preset.discussion": "CommentThread",
   CommentActions: "Button",

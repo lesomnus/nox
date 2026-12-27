@@ -1,7 +1,7 @@
 import { dirname, join, relative, resolve } from "node:path";
 import { Worker } from "node:worker_threads";
 import type { ViteDevServer } from "vite";
-import { noApp, usesTailwind, writeCatalog, type AppInfo } from "./app";
+import { noApp, writeCatalog, type AppInfo } from "./app";
 import {
   aliasesOf,
   keepFound,
@@ -11,7 +11,7 @@ import {
   type Scanned,
 } from "./components";
 import { formatFiles, isFormatFile, readFormats } from "./format";
-import { isThemeFile, readTheme, themeFiles } from "./tailwind";
+import { aboutTailwind, tailwindOf } from "./tailwind-setting";
 import type { Log } from "./edit-server";
 import type { Checked, TypeProblem } from "./type-check";
 
@@ -23,6 +23,8 @@ export type AppOptions = {
   /** For answers that take long to find, and the catalog of the edit server. */
   directory: string;
   nox?: Pick<AppInfo, "catalog" | "notices">;
+  /** Whether to write classes if the app has Tailwind. See `wantsTailwind`. */
+  tailwind?: boolean;
 };
 
 const formatsOf = (
@@ -33,6 +35,10 @@ const formatsOf = (
     screen,
     ...[...screens(), ...opened].map((file) => resolve(root, file)),
   ]);
+
+/** The module that knows Tailwind is not even loaded for an app that does without. */
+const themeOf = async (root: string) =>
+  (await import("./tailwind")).readTheme(root);
 
 /** Saves come in groups, and a search is not free. */
 const QUIET_MS = 250;
@@ -60,6 +66,8 @@ export class LiveApp {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private lastTook = 0;
   private closed = false;
+  /** What does not change while Studio is open. */
+  private ownNotices: string[] = [];
   /** What is wrong with the settings of the formatter. */
   private formatNotices: string[] = [];
   private stop = () => {};
@@ -69,18 +77,24 @@ export class LiveApp {
   private constructor(
     private options: AppOptions,
     public info: AppInfo,
+    /** Whether Studio writes classes of Tailwind. */
+    readonly writesClasses: boolean,
   ) {}
 
   static async open(options: AppOptions) {
     const { request, directory, nox, screen } = options;
-    const [kept, tailwind, { format, notices }, utilities] = await Promise.all([
-      readFound(directory, request),
-      usesTailwind(request.root),
-      formatsOf(options, []),
-      readTheme(request.root),
-    ]);
     const { root, viteAlias } = request;
-    const app = new LiveApp(options, {
+    const [kept, version, { format, notices }] = await Promise.all([
+      readFound(directory, request),
+      tailwindOf(root),
+      formatsOf(options, []),
+    ]);
+    const { tailwind, writes, notice, hint } = aboutTailwind(
+      version,
+      !!options.tailwind,
+    );
+    const own = [...(nox?.notices ?? []), ...(notice ? [notice] : [])];
+    const info: AppInfo = {
       project: kept?.found.project ?? {
         components: [],
         aliases: aliasesOf(root, viteAlias),
@@ -88,15 +102,14 @@ export class LiveApp {
       screenProps: kept?.found.screenProps ?? {},
       catalog: nox?.catalog,
       tailwind,
-      utilities: tailwind ? utilities : undefined,
+      utilities: writes ? await themeOf(root) : undefined,
+      hint,
       format,
-      notices: [
-        ...(nox?.notices ?? []),
-        ...(kept?.found.notices ?? []),
-        ...notices,
-      ],
+      notices: [...own, ...(kept?.found.notices ?? []), ...notices],
       ...(!kept?.fresh && { reading: true }),
-    });
+    };
+    const app = new LiveApp(options, info, writes);
+    app.ownNotices = own;
     app.files = kept?.files ?? [];
     app.formatNotices = notices;
     app.wanted = !kept?.fresh;
@@ -124,7 +137,7 @@ export class LiveApp {
       if (!added && event !== "change") return;
       if (isFormatFile(file) || (added && /\.[jt]sx$/.test(file)))
         void this.reformat();
-      if (this.info.tailwind && isThemeFile(file)) void this.retheme();
+      if (this.writesClasses && file.endsWith(".css")) void this.retheme();
       // What Studio serves of itself changes only while somebody works on it.
       if (relative(this.options.request.root, given).startsWith("..")) return;
       if (added ? !/\.[cm]?[jt]sx?$/.test(file) : !this.watched.has(file))
@@ -141,12 +154,7 @@ export class LiveApp {
         "tsconfig.json",
         "node_modules/.package-lock.json",
       ].map((name) => join(root, name));
-      const files = [
-        ...own,
-        ...formatFiles(root),
-        ...(this.info.tailwind ? themeFiles(root) : []),
-        ...this.files,
-      ].map(slashes);
+      const files = [...own, ...formatFiles(root), ...this.files].map(slashes);
       const fresh = files.filter((file) => !this.watched.has(file));
       for (const file of fresh) this.watched.add(file);
       // A directory tells about new files as well, but the root may hold much else.
@@ -201,7 +209,7 @@ export class LiveApp {
   }
 
   private async retheme() {
-    const utilities = await readTheme(this.options.request.root);
+    const utilities = await themeOf(this.options.request.root);
     if (this.closed) return;
     await this.replace({ ...this.info, utilities }).catch((e: Error) =>
       this.log.error(e.message),
@@ -214,7 +222,7 @@ export class LiveApp {
     this.wanted = false;
     const { moved } = this;
     this.moved = false;
-    const { request, directory, nox } = this.options;
+    const { request, directory } = this.options;
     const now: Request = {
       ...request,
       screens: [...new Set([...this.options.screens(), ...this.opened])],
@@ -234,7 +242,7 @@ export class LiveApp {
         ...rest(),
         project,
         screenProps,
-        notices: [...(nox?.notices ?? []), ...notices, ...this.formatNotices],
+        notices: [...this.ownNotices, ...notices, ...this.formatNotices],
       };
       this.files = scanned.files;
       this.watch();

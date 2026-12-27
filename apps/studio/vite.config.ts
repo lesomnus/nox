@@ -8,6 +8,7 @@ import { base, packageRoot as workspace } from "./vite/config";
 import { LiveApp } from "./vite/live-app";
 import { networkFrom } from "./vite/network";
 import { findScreens } from "./vite/screens";
+import { wantsTailwind } from "./vite/tailwind-setting";
 
 // Studio on the examples of this repository. `vite/project.ts` opens other projects.
 // The edit server refuses anything else.
@@ -33,6 +34,7 @@ const openApp = () =>
     screens,
     request: { root: workspace, screens: screens() },
     directory: stateDir ? resolve(stateDir) : join(workspace, ".nox-studio"),
+    tailwind: wantsTailwind(),
   });
 
 export default defineConfig(async () => ({
