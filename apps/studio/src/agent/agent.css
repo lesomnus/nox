@@ -1665,6 +1665,11 @@ p.card-hint.card-hint {
   grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
+.change-lines {
+  margin: 0;
+  padding: 0 4px 0 18px;
+  overflow-wrap: anywhere;
+}
 .ask > .change {
   padding-top: 4px;
   border-top: 1px solid var(--studio-line-strong);

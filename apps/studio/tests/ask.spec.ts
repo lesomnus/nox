@@ -205,6 +205,24 @@ test("each change has a mark with its code, and one can be taken back alone", as
     );
 });
 
+test("the changes are listed in words while there is no mark to click", async ({
+  studio,
+  page,
+}) => {
+  const { box, marks, in: button } = parts(page);
+  await studio.selectLayer(0);
+  await polish(page);
+  await expect(box).toContainText("Click a mark to see one change");
+  await button("Hide marks").click();
+  await expect(marks).toHaveCount(0);
+  await expect(box).not.toContainText("Click a mark");
+  await expect(
+    box.getByRole("list", { name: "Changes in this draft" }),
+  ).toContainText("Changed the layout of ProfileCard in profile.tsx");
+  await button("Show marks").click();
+  await expect(box).toContainText("Click a mark to see one change");
+});
+
 test("the panel shows what the agent says and does, and points at the layers", async ({
   studio,
   page,

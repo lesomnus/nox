@@ -1,16 +1,35 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Layer, Model } from "../../../../tooling/catalog";
 import { layerChanges, type LayerChange } from "./compare";
-import { viewOf } from "./component";
+import { appProject } from "./app";
+import { componentNamed, screenOf, viewOf } from "./component";
+import {
+  changeKey,
+  changesElsewhere,
+  type Elsewhere,
+  type FileVersions,
+} from "./elsewhere";
+import {
+  isActive,
+  working,
+  type ServerState,
+  type TaskWithDrafts,
+} from "../client/state";
+import { isModule, isSheet } from "../source/sheet-names";
 import { readModel } from "./html";
 import { load, save } from "./persist";
-import { getSession, holderOf, useStudio } from "./store";
+import { ruleChanges, ruleWords } from "./rule-changes";
+import {
+  classesOfTag,
+  literalClasses,
+  usePlainSheets,
+  type PlainSheet,
+} from "./sheets";
+import { getSession, holderOf, useStudio, wholeModel } from "./store";
 
 export type Mark = Exclude<LayerChange["kind"], "removed">;
 type Marks = ReadonlyMap<string, Mark>;
-/** Several that are gone can have been in the same place. */
-export const keyOf = ({ kind, node, before }: LayerChange) =>
-  kind === "removed" ? `${kind} ${node} ${before!.id}` : `${kind} ${node}`;
+export { changeKey as keyOf };
 /** Which layers of a version are new or differ from an earlier one. */
 export const changedLayers = (
   before: readonly Layer[],
@@ -55,7 +74,17 @@ function changesOf(before: Model, after: Model) {
 /** What the open task of an AI session changed on the canvas so far. */
 export function useMarks(): Marks {
   const changes = useLayerChanges();
-  return useMemo(() => marksOf(changes), [changes]);
+  const elsewhere = useElsewhere();
+  return useMemo(
+    () =>
+      new Map([
+        ...elsewhere.flatMap(({ nodes }) =>
+          nodes.map((node): [string, Mark] => [node, "changed"]),
+        ),
+        ...marksOf(changes),
+      ]),
+    [changes, elsewhere],
+  );
 }
 export function useLayerChanges(): readonly LayerChange[] {
   const model = useStudio((s) => s.model);
@@ -78,6 +107,189 @@ export function useLayerChanges(): readonly LayerChange[] {
     return () => void (active = false);
   }, [revision, base]);
   return base ? changesOf(viewOf(base, focus), model) : none;
+}
+
+/** What to show on the canvas, in the order of its marks. */
+export type Marked = LayerChange | Elsewhere;
+export const isElsewhere = (change: Marked): change is Elsewhere =>
+  change.kind === "inside" || change.kind === "rule";
+export const markKey = (change: Marked) =>
+  isElsewhere(change) ? change.key : changeKey(change);
+/** The layers that a mark is on. */
+export const nodesOfMark = (change: Marked) =>
+  isElsewhere(change) ? change.nodes : [change.node];
+export function useMarked(): readonly Marked[] {
+  const changes = useLayerChanges();
+  const elsewhere = useElsewhere();
+  return useMemo(() => [...changes, ...elsewhere], [changes, elsewhere]);
+}
+
+const nowhere: Elsewhere[] = [];
+/** The draft that the canvas shows: the one that has the open file, or else the last one. */
+export function useDraft() {
+  const held = useStudio((s) => holderOf(s)?.task?.id);
+  const state = useSyncExternalStore(
+    (notify) => getSession().client.listen(notify),
+    () => getSession().client.state,
+  );
+  const drafts = state?.tasks.filter(
+    (t) => isActive(t) && t.by.kind === "ai" && t.drafts.length > 0,
+  );
+  const task = drafts?.find((t) => t.id === held) ?? drafts?.at(-1);
+  return state && task ? { state, task } : undefined;
+}
+// The models of the files of a draft that are not open, by document and revision. Only the edit server
+// reads code. A draft has few files, and few of their versions are of interest.
+const models = new Map<string, Model>();
+const asked = new Set<string>();
+let arrived = 0;
+const waiters = new Set<() => void>();
+const onModel = (notify: () => void) => {
+  waiters.add(notify);
+  return () => void waiters.delete(notify);
+};
+function modelOf(
+  op: "document.read" | "document.preview",
+  document: string,
+  revision: string,
+) {
+  const key = `${document}@${revision}`;
+  const model = models.get(key);
+  if (model || asked.has(key)) return model;
+  if (asked.size > 100) {
+    asked.clear();
+    models.clear();
+  }
+  asked.add(key);
+  const { client } = getSession();
+  const read =
+    op === "document.read"
+      ? client.call(op, { document }).then((r) => r.document)
+      : client.call(op, { document });
+  read.then(
+    ({ revision, model, source }) => {
+      models.set(`${document}@${revision}`, readModel(model, source));
+      arrived++;
+      for (const notify of waiters) notify();
+    },
+    // The marks are only hints, and the next version asks again.
+    () => {},
+  );
+}
+function filesOf(
+  state: ServerState,
+  drafts: readonly { document: string }[],
+): (FileVersions & { document: string })[] {
+  return drafts.flatMap(({ document }) => {
+    const [base, now] = [state.documents[document], working(state, document)];
+    if (!base || !now) return [];
+    const { path } = base;
+    return [{ document, path, before: base, after: now }];
+  });
+}
+/** What a draft changed in style sheets, in words, by the path of the file. */
+export function useRuleWords(task: TaskWithDrafts) {
+  const { state } = getSession().client;
+  const { drafts } = task;
+  return useMemo(
+    () =>
+      new Map(
+        (state ? filesOf(state, drafts) : [])
+          .filter((f) => isSheet(f.path))
+          .map(({ path, before, after }) => [
+            path,
+            ruleChanges(before.source, after.source, path).map(ruleWords),
+          ]),
+      ),
+    [state, drafts],
+  );
+}
+
+let last: { from: readonly unknown[]; found: Elsewhere[] } = {
+  from: [],
+  found: nowhere,
+};
+/** What the draft changed in the components and the style sheets that the canvas shows. */
+export function useElsewhere(): readonly Elsewhere[] {
+  const draft = useDraft();
+  const view = useStudio((s) => s.model);
+  const source = useStudio((s) => s.source);
+  const component = useStudio((s) => s.component);
+  const shows = useStudio((s) => s.shows);
+  const count = useSyncExternalStore(onModel, () => arrived);
+  const documents = draft?.state.documents;
+  const plain = usePlainSheets(
+    !!draft?.task.drafts.some(({ document }) => {
+      const path = documents?.[document]?.path;
+      return isSheet(path) && !isModule(path);
+    }),
+  );
+  if (!draft) return nowhere;
+  const { state, task } = draft;
+  const whole = wholeModel();
+  const versions = task.drafts.map(({ document }) =>
+    [
+      document,
+      state.documents[document]?.revision,
+      working(state, document)?.revision,
+    ].join(" "),
+  );
+  const saved = state.documents[getSession().document]?.revision;
+  const base = saved ? baseOf(saved) : undefined;
+  const from = [versions.join(), base, count, whole, view, source, plain];
+  if (from.some((part, i) => part !== last.from[i]))
+    last = { from, found: findElsewhere() };
+  return last.found;
+
+  function findElsewhere() {
+    const all = filesOf(state, task.drafts);
+    const files = all
+      .filter((f) => /\.[jt]sx$/.test(f.path) && f.path !== view.file)
+      .map(({ document, path, before, after }): FileVersions => {
+        const { revision } = state.documents[document];
+        const now = working(state, document)!.revision;
+        return {
+          path,
+          before: {
+            source: before.source,
+            model: modelOf("document.read", document, revision),
+          },
+          after: {
+            source: after.source,
+            model: modelOf("document.preview", document, now),
+          },
+        };
+      });
+    // The canvas can be a step behind.
+    const now = { source, model: whole };
+    const own = all.find((f) => f.path === view.file);
+    files.push({
+      path: view.file,
+      before: own ? { ...own.before, model: base } : now,
+      after: now,
+    });
+    return changesElsewhere({
+      ...{ view, files, project: appProject() },
+      sheets: all.filter((f) => isSheet(f.path)),
+      open: component
+        ? componentNamed(whole, component)
+        : screenOf(whole, shows),
+      classesOf: (layer, file) => classesOf(layer, file, plain),
+    });
+  }
+}
+function classesOf(
+  layer: Layer,
+  { path, after }: FileVersions,
+  plain: readonly PlainSheet[] = [],
+) {
+  const names = plain.length ? literalClasses(layer) : [];
+  return [
+    ...classesOfTag(layer.opening, after.source, path),
+    ...plain.flatMap((sheet) =>
+      names.map((name) => ({ path: sheet.path, name })),
+    ),
+  ];
 }
 
 let shown: boolean | undefined;

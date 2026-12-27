@@ -20,7 +20,7 @@ import { useServerState } from "../client/react";
 import { speakerOf } from "../state/speaker";
 import { Glyph } from "../icons";
 import { reveal } from "../canvas/view";
-import { useMarks } from "../state/marks";
+import { useMarks, useRuleWords } from "../state/marks";
 import {
   getSession,
   holderOf,
@@ -111,6 +111,7 @@ export function TaskCard({
 }) {
   const state = useServer();
   const show = useShowChanges(task);
+  const words = useRuleWords(task);
   const phase = taskPhase(task);
   if (phase === "saved") return <Saved task={task} />;
   if (task.reason === "answered")
@@ -122,10 +123,10 @@ export function TaskCard({
   if (phase === "discarded" || phase === "cancelled") {
     return answered || leftNothing(task) ? null : <Ended task={task} />;
   }
-  const files = task.changes.map((changes) => ({
-    path: pathIn(state)(changes.document) ?? changes.file,
-    changes,
-  }));
+  const files = task.changes.map((changes) => {
+    const path = pathIn(state)(changes.document) ?? changes.file;
+    return { path, changes, words: words.get(path) };
+  });
   const review = phase === "review";
   const asks = phase === "asks_scope";
   // The steps above tell it while the agent works, unless there are none.

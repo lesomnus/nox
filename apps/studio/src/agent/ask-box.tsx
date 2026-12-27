@@ -3,6 +3,7 @@ import { ActivityDots, Button } from "@lesomnus/nox";
 import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import {
   cancelChat,
+  describeChanges,
   discardTask,
   openTask,
   type Chat,
@@ -11,9 +12,23 @@ import {
 } from "../client";
 import { useChat } from "../client/react";
 import { Anchored } from "../canvas/anchored";
-import { dom, nodeOf, rectOf, union, useGeometry } from "../canvas/dom";
+import {
+  dom,
+  nodeOf,
+  nodesOf,
+  rectOf,
+  union,
+  useGeometry,
+  useMeasured,
+} from "../canvas/dom";
 import { selectionRect } from "../canvas/view";
 import { Glyph } from "../icons";
+import {
+  nodesOfMark,
+  useMarked,
+  useMarksShown,
+  useRuleWords,
+} from "../state/marks";
 import {
   getSession,
   holderOf,
@@ -352,6 +367,37 @@ function Summary({ text }: { text: string }) {
     </div>
   );
 }
+/** Whether there is a mark on the canvas to click. */
+function useMarksDrawn() {
+  const marked = useMarked();
+  const shown = useMarksShown();
+  const drawn = useMeasured(() =>
+    marked.some((m) => nodesOfMark(m).some((id) => nodesOf(id).length)) ? 1 : 0,
+  );
+  return shown && drawn > 0;
+}
+/** So many changes are in the box, which has to leave room for the canvas. */
+const TOLD = 4;
+/** What a draft changed, where nothing on the canvas can show it. */
+function InWords({ task }: { task: TaskWithDrafts }) {
+  const rules = useRuleWords(task);
+  const documents = useServer()?.documents;
+  const all = task.changes.flatMap((changes) => {
+    const path = documents?.[changes.document]?.path ?? changes.file;
+    const words = rules.get(path) ?? describeChanges(changes);
+    return words.map((text) => `${text} in ${nameOf(path)}`);
+  });
+  if (!all.length) return null;
+  const more = all.length > TOLD + 1 ? all.length - TOLD : 0;
+  return (
+    <ul className="change-lines" aria-label="Changes in this draft">
+      {(more ? all.slice(0, TOLD) : all).map((text) => (
+        <li key={text}>{text}</li>
+      ))}
+      {more > 0 && <li>{more} more</li>}
+    </ul>
+  );
+}
 function Review({
   turn,
   task,
@@ -363,6 +409,7 @@ function Review({
   const unanswered = useUnanswered(task);
   const inspected = useAssistant((s) => s.inspected);
   const files = [...new Set(task.changes.map((c) => nameOf(c.file)))];
+  const pointed = useMarksDrawn();
   return (
     <>
       <div className="ask-body">
@@ -374,6 +421,7 @@ function Review({
             Stopped before you answered. This is what was done so far.
           </p>
         )}
+        {!pointed && !needsRun(task) && <InWords task={task} />}
         <RunCard task={task} />
         <TypeErrors task={task} read={() => textsOf(task)} />
       </div>
@@ -415,7 +463,7 @@ function Review({
                 <small>
                   {yoursOf(task)
                     ? `Includes ${yoursOf(task)}`
-                    : "Click a mark to see one change"}
+                    : pointed && "Click a mark to see one change"}
                   {task.rebased > 0 && " · On the version saved outside"}
                 </small>
               )}
