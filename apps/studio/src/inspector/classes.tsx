@@ -2,15 +2,14 @@ import { useId, useRef, useState } from "react";
 import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import { appInfo } from "../state/app";
 import {
+  editClasses,
   getState,
+  groupId,
   idsOf,
   layerById,
   nameIn,
   notify,
-  setEach,
-  setProps,
   whenFree,
-  withPending,
 } from "../state/store";
 import { isVariant } from "../state/tailwind";
 import { enterField, reset, Row, useLeaving, type FieldProps } from "./fields";
@@ -30,28 +29,17 @@ function addClasses(
   names: readonly string[],
 ) {
   const state = getState();
-  const layers = ids.flatMap(
-    (id) => layerById(state, nameIn(id, revision, state.model.revision)) ?? [],
-  );
-  if (!layers.length) {
+  const there = ids
+    .map((id) => nameIn(id, revision, state.model.revision))
+    .filter((id) => layerById(state, id));
+  if (!there.length) {
     notify(
       `The layer is gone, so “${names.join(" ")}” was not added.`,
       "error",
     );
     return Promise.resolve(false);
   }
-  return setEach(
-    layers.flatMap((layer) => {
-      const field = withPending(layer).fields.find(
-        (f) => f.name === "className",
-      );
-      const own = split(String(field?.value ?? ""));
-      const more = names.filter((name) => !own.includes(name));
-      return more.length
-        ? [[layer.id, { className: [...own, ...more].join(" ") }] as const]
-        : [];
-    }),
-  );
+  return editClasses(groupId(there), { add: names });
 }
 
 /** The classes of an element as chips. The class list keeps its order. */
@@ -61,8 +49,8 @@ export function ClassesField({ layer, field }: FieldProps) {
   const classes = split(String(field.value ?? ""));
   const { utilities } = appInfo();
   const fixed = (name: string) => isVariant(name, utilities?.prefix);
-  const save = (next: readonly string[]) =>
-    void setProps(layer.id, { className: next.join(" ") || undefined });
+  const remove = (name: string) =>
+    void editClasses(layer.id, { remove: [name] });
   /** What is being added, until somebody types on. */
   const adding = useRef<string>(undefined);
   const type = (text: string) => {
@@ -112,7 +100,7 @@ export function ClassesField({ layer, field }: FieldProps) {
                     type="button"
                     data-nox-focus-ring=""
                     aria-label={`Remove class ${name}`}
-                    onClick={() => save(classes.filter((_, i) => i !== index))}
+                    onClick={() => remove(name)}
                   >
                     <CloseIcon size={10} />
                   </button>
@@ -144,7 +132,7 @@ export function ClassesField({ layer, field }: FieldProps) {
               classes.length &&
               !fixed(classes.at(-1)!)
             )
-              save(classes.slice(0, -1));
+              remove(classes.at(-1)!);
           }}
           onBlur={() => void add()}
         />

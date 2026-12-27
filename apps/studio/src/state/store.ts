@@ -12,6 +12,7 @@ import {
 import { copyNear, dom, nodeOf } from "../canvas/dom";
 import { clearPreview, draw, drawLive } from "../canvas/preview";
 import { cancelGesture, gestureActive } from "../canvas/gesture";
+import { isValue } from "../client/session";
 import { isAmendable } from "../client/state";
 import type {
   EditResult,
@@ -37,12 +38,19 @@ import { ownItem } from "./app";
 import { itemize, summarize } from "./summary";
 import { isRun, keepEdges } from "./runs";
 import {
+  changeClasses,
+  classChanges,
+  splitClassList,
+  type ClassChange,
+} from "../source/classes";
+import {
+  clash,
   fromSource,
   isUtility,
   liftUtilities,
   sourceName,
   toSource,
-  withUtilities,
+  utilitiesFor,
 } from "./html";
 import {
   layerBelow,
@@ -402,12 +410,23 @@ export const canRedo = ({ edit }: StudioState) =>
 /** The path of the screen in the workspace without its directories. */
 export const nameOf = (file: string) => file.split("/").at(-1)!;
 
+const classList = (layer: Layer | undefined) =>
+  String(layer?.fields.find((f) => f.name === "className")?.value ?? "");
 /** Values of a layer that are being changed and that `model` does not have yet. */
-export function pendingValues(overlay: readonly NodeCommand[], id: string) {
+export function pendingValues(
+  overlay: readonly NodeCommand[],
+  id: string,
+  /** The class list in `model`, which a command only has some classes of. */
+  classes = "",
+) {
   const values: Record<string, Value | undefined> = {};
   for (const command of overlay)
     if (command.id !== id) continue;
-    else if ("path" in command && command.path) {
+    else if (command.type === "class") {
+      const now = "className" in values ? values.className : classes;
+      const list = changeClasses(splitClassList(String(now ?? "")), command);
+      values.className = list.join(" ") || undefined;
+    } else if ("path" in command && command.path) {
       const name = partName(command.name, ...command.path);
       if (command.type === "unset") values[name] = undefined;
       else if (command.type === "set" && typeof command.value !== "object")
@@ -426,7 +445,7 @@ function chosenNow({ choices, model }: StudioState) {
       model,
       made: choices.flatMap(({ commands, at }) =>
         (commands as NodeCommand[]).flatMap((command) => {
-          if (command.type !== "set" && command.type !== "unset") return [];
+          if (!setsValues(command)) return [];
           const id = nameIn(command.id, at, model.revision, model);
           return id ? [{ ...command, id }] : [];
         }),
@@ -435,9 +454,12 @@ function chosenNow({ choices, model }: StudioState) {
   return chosen.made;
 }
 let merged: { overlay: unknown; waiting: unknown; all: NodeCommand[] };
-/** What is not saved yet: edits on their way, and choices that wait for somebody else. */
+/**
+ * What `model` does not have yet: edits on their way, and choices that wait for somebody else. The
+ * canvas can show an edit already of which the model comes a moment later.
+ */
 export function unsaved(s: StudioState): readonly NodeCommand[] {
-  const { overlay } = s.edit;
+  const overlay = session.ahead(s.model.revision);
   const waiting = chosenNow(s);
   if (!waiting.length) return overlay;
   if (merged?.overlay !== overlay || merged.waiting !== waiting)
@@ -450,16 +472,19 @@ export const isWaiting = (s: StudioState, id: string, name: string) =>
   chosenNow(s).some(
     (c) =>
       idsOf(id).includes(c.id) &&
-      "name" in c &&
-      c.name === sourceName(layerById(s, c.id), splitName(name).name),
+      (c.type === "class" ? "className" : "name" in c && c.name) ===
+        nameInSource(layerById(s, c.id), splitName(name).name),
   );
+/** The attribute that a command for a property is about. */
+const nameInSource = (layer: Layer | undefined, name: string) =>
+  isUtility(layer, name) ? "className" : sourceName(layer, name);
 
 /** A layer with the values that are still being saved. */
 export function withPending(
   layer: Layer,
   overlay: readonly NodeCommand[] = unsaved(state),
 ): Layer {
-  const values = pendingValues(overlay, layer.id);
+  const values = pendingValues(overlay, layer.id, classList(layer));
   if (!Object.keys(values).length) return layer;
   const fields = layer.fields.map((f) =>
     sourceName(layer, f.name) in values
@@ -958,6 +983,7 @@ export function connect(edit: EditSession) {
   session = edit;
   edit.describe = (commands, layers = []) =>
     summarize(commands, layers, labelOfItem);
+  edit.clash = clash;
   edit.itemize = (commands, layers = []) => itemize(commands, layers);
   const { client } = edit;
   const unsubscribe = edit.subscribe(() => {
@@ -1550,7 +1576,7 @@ const flat = (command: EditCommand | EditCommand[]) =>
     .flat()
     .flatMap((c) => (c.type === "batch" ? c.commands : [c])) as NodeCommand[];
 const setsValues = (command: EditCommand | EditCommand[]) =>
-  flat(command).every((c) => c.type === "set" || c.type === "unset");
+  flat(command).every(isValue);
 // Edits run one at a time. Each may use the IDs of the version it was made for.
 function runNow(
   command: EditCommand | EditCommand[],
@@ -1737,6 +1763,46 @@ function command(id: string, given: string, value: AnyValue): NodeCommand {
     : { type: "set", id, name, value, ...at };
 }
 const paintOf = (id: string) => nodeOf(id)?.look.paint;
+/** A layer of an earlier version as it is now, with what is still being saved. */
+function nowOf(id: string, at: string) {
+  const newest = layerById(state, current(id, at));
+  return newest && withPending(newest);
+}
+const classCommands = (
+  id: string,
+  changes: readonly ClassChange[],
+): NodeCommand[] => changes.map((change) => ({ type: "class", id, ...change }));
+/** What somebody did to a class list as a text. The other classes stay what they are by then. */
+function typedClasses(
+  id: string,
+  value: AnyValue | undefined,
+  layer: Layer | undefined,
+): NodeCommand[] {
+  const changes =
+    typeof value === "string"
+      ? classChanges(splitClassList(classList(layer)), splitClassList(value))
+      : undefined;
+  return changes?.length
+    ? classCommands(id, changes)
+    : [command(id, "className", value as AnyValue)];
+}
+/** Changes classes of a layer, or of every one in a group, as a single undo step. */
+export function editClasses(
+  id: string,
+  change: ClassChange,
+  at = state.model.revision,
+) {
+  clearPreview();
+  const commands = idsOf(id).flatMap((id) => {
+    const layer = nowOf(id, at);
+    const now = splitClassList(classList(layer));
+    const next = changeClasses(now, change);
+    return layer && next.join(" ") === now.join(" ")
+      ? []
+      : classCommands(id, [change]);
+  });
+  return commands.length ? runChoice(commands, { at }) : Promise.resolve(true);
+}
 /**
  * The commands that set properties of a layer. While editing for narrow elements, responsive ones
  * go to the rule for them, which is made or removed as needed. `at` is the version that `id` and
@@ -1747,13 +1813,16 @@ export function propCommands(
   given: Record<string, AnyValue>,
   at = state.model.revision,
   layer = layerById(state, current(id, at)),
+  /** The layer whose classes the commands change, such as the one from before a drag. */
+  from?: Layer,
 ): NodeCommand[] {
   const { below } = state;
-  // A class list and a border are written as a whole. The rest of them is as it is now, or an edit
-  // that was saved since `at` would be undone.
-  const newest = layerById(state, current(id, at));
-  const now = newest ? withPending(newest) : layer;
-  const values = wholeValues(now, given, () => paintOf(newest?.id ?? id));
+  // A border is written as a whole. The rest of it is as it is now, or an edit that was saved since
+  // `at` would be undone.
+  const now = nowOf(id, at) ?? layer;
+  const { className, ...values } = wholeValues(now, given, () =>
+    paintOf(now?.id ?? id),
+  );
   const field = layer?.fields.find((f) => f.kind === "breakpoints");
   const known = field && !field.locked ? responsiveFields(field) : {};
   const all = Object.entries(values);
@@ -1767,13 +1836,21 @@ export function propCommands(
     .map(([name, value]) =>
       command(id, sourceName(layer, name), toSource(layer, name, value)),
     );
+  if ("className" in given)
+    rest.push(
+      // Whoever typed it saw the version of then.
+      ...typedClasses(
+        id,
+        className,
+        from ?? (at === state.model.revision ? now : layer),
+      ),
+    );
   if (layer && said.length)
     rest.push(
-      command(
+      ...classCommands(
         id,
-        "className",
-        withUtilities(
-          now ?? layer,
+        utilitiesFor(
+          from ?? now ?? layer,
           Object.fromEntries(said) as Record<string, Value | undefined>,
         ),
       ),
@@ -1854,11 +1931,12 @@ export function setEach(
   const commands = entries.flatMap(([id, given]) => {
     const layer = layers.find((l) => l.id === id);
     // The rest of a border is as it is now. It can be newer than what somebody began to type in.
-    const newest = layerById(state, current(id, at));
-    const now = newest ? withPending(newest) : layer;
-    const values = wholeValues(now, given, () => paintOf(newest?.id ?? id));
+    const now = nowOf(id, at) ?? layer;
+    const values = wholeValues(now, given, () => paintOf(now?.id ?? id));
     const pending =
-      at === state.model.revision ? pendingValues(unsaved(state), id) : {};
+      at === state.model.revision
+        ? pendingValues(unsaved(state), id, classList(layer))
+        : {};
     const shown = layer && layerNow(layer);
     const changed = Object.entries(values).flatMap(([name, chosen]) => {
       const field = partOf(shown, name);
@@ -1934,11 +2012,17 @@ export type PropsDrag = {
 /** Change properties of one element or a group many times and save once. */
 export function dragProps(id: string, summary?: string): PropsDrag {
   const at = state.model.revision;
+  // Each position is about the classes from before the drag, and not about those of the last one.
+  const before = new Map(idsOf(id).map((id) => [id, nowOf(id, at)]));
   const drag = dragEdit(summary, true);
   return {
     ...drag,
     update: (values) =>
-      drag.update(idsOf(id).flatMap((id) => propCommands(id, values, at))),
+      drag.update(
+        [...before].flatMap(([id, from]) =>
+          propCommands(id, values, at, undefined, from),
+        ),
+      ),
   };
 }
 

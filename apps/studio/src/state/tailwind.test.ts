@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { inspect } from "../source/tsx";
 import { noApp } from "../../vite/app";
 import { setApp } from "./app";
-import { isUtility, readModel, withUtilities } from "./html";
+import { isUtility, readModel, utilitiesFor } from "./html";
 import {
   isVariant,
   readUtilities,
@@ -203,7 +203,10 @@ describe("elements with classes", () => {
     expect(isUtility(mixed, "height")).toBe(true);
     expect(isUtility(mixed, "width")).toBe(false);
     expect(isUtility(mixed, "className")).toBe(false);
-    expect(withUtilities(mixed, { height: 40 })).toBe("p-4 h-10");
+    expect(utilitiesFor(mixed, { height: 40 })).toEqual([{ add: ["h-10"] }]);
+    expect(utilitiesFor(mixed, { padding: 24 })).toEqual([
+      { add: ["p-6"], remove: ["p-4"] },
+    ]);
     expect(isUtility(layer("<div />"), "padding")).toBe(true);
     expect(isUtility(layer("<div style={{ width: 80 }} />"), "height")).toBe(
       false,
@@ -212,6 +215,8 @@ describe("elements with classes", () => {
     const image = layer('<img className="w-4" />');
     expect(isUtility(image, "width")).toBe(false);
     expect(isUtility(image, "style/width")).toBe(true);
-    expect(withUtilities(image, { "style/width": undefined })).toBeUndefined();
+    expect(utilitiesFor(image, { "style/width": undefined })).toEqual([
+      { remove: ["w-4"] },
+    ]);
   });
 });

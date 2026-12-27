@@ -2,6 +2,7 @@ import { themeTokens, type ThemeTokenKind } from "@lesomnus/nox";
 import type { Layer } from "../../../../tooling/catalog";
 import type { NodeCommand } from "../client";
 import { appInfo } from "../state/app";
+import { changeClasses } from "../source/classes";
 import { splitClasses, stylesOf } from "../state/tailwind";
 import { knownVersion, latestVersion } from "../client/version";
 import type { Alone, Drawn, Plan } from "../frame/protocol";
@@ -140,17 +141,20 @@ function classStyles(
 ): Drawn[] {
   const theme = appInfo().utilities;
   if (!theme) return [];
-  const given = new Map(
-    commands.flatMap((c) =>
-      (c.type === "set" || c.type === "unset") && c.name === "className"
-        ? [[c.id, c.type === "set" ? String(c.value) : ""] as const]
-        : [],
-    ),
+  const about = commands.filter(
+    (c) => c.type === "class" || ("name" in c && c.name === "className"),
   );
+  const after = (classes: readonly string[], c: NodeCommand) =>
+    c.type === "class"
+      ? changeClasses(classes, c)
+      : c.type === "set"
+        ? splitClasses(String(c.value))
+        : [];
   return (layersAt(revision) ?? []).flatMap((layer) => {
     if (!layer.html) return [];
-    const own = given.get(layer.id);
-    const classes = own === undefined ? classNames(layer) : splitClasses(own);
+    const classes = about
+      .filter((c) => c.id === layer.id)
+      .reduce(after, classNames(layer));
     const isNew = (name: string) =>
       !built.classes.has(name) || built.fresh.has(name);
     if (!classes.some(isNew)) return [];
@@ -204,7 +208,11 @@ function planFor(revision: string, index: number): Omit<Plan, "opened"> {
   ];
   return {
     revision,
-    commands: [...commands, ...classStyles(commands, revision)],
+    // A class draws nothing by itself.
+    commands: [
+      ...commands.filter((c) => c.type !== "class"),
+      ...classStyles(commands, revision),
+    ],
     ...(carried &&
       index === frame && {
         carried: {
