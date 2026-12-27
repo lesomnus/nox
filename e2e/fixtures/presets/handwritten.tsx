@@ -3,6 +3,13 @@ import {
   AppShell,
   Button,
   Checkbox,
+  Comment,
+  CommentActions,
+  CommentComposer,
+  CommentDateDivider,
+  CommentFormatToolbar,
+  CommentReactions,
+  CommentThread,
   DatePicker,
   DetailPage,
   Dialog,
@@ -16,10 +23,12 @@ import {
   FormField,
   LinkButton,
   ListPage,
+  Mention,
   PageSearch,
   PageToolbar,
   Progress,
   Radio,
+  ReactionPicker,
   ResourceLink,
   ResourceTable,
   ScrollArea,
@@ -96,6 +105,39 @@ const options = [
   { value: "two", label: "Two" },
 ];
 const nothing = () => {};
+const emojis = ["👍", "🎉", "❤️"];
+const Avatar = ({ children }: { children?: ReactNode }) => (
+  <div
+    style={{
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      height: "100%",
+      borderRadius: 999,
+    }}
+  >
+    {children && <span style={{ fontSize: "0.75rem" }}>{children}</span>}
+  </div>
+);
+const Actions = () => (
+  <CommentActions>
+    <ReactionPicker choices={emojis} onToggle={nothing} />
+  </CommentActions>
+);
+const Reactions = () => (
+  <CommentReactions
+    reactions={{ "👍": 2, "🎉": 1 }}
+    myReactions={["👍"]}
+    onToggle={nothing}
+  />
+);
+const composer = {
+  label: "Write a comment",
+  submitLabel: "Send",
+  value: "",
+  onChange: nothing,
+  onSubmit: nothing,
+};
 
 /** One column to two columns with 1:2, by the width of what is around it. */
 const Split = ({ children }: { children: ReactNode }) => (
@@ -504,6 +546,69 @@ export const handwritten: Record<string, () => ReactNode> = {
         <span>Say what this drawer is about.</span>
       </div>
     </Drawer>
+  ),
+
+  comments: () => (
+    <div style={column}>
+      <CommentDateDivider value="2026-06-04T09:00:00" />
+      <Comment author="Mina" metadata="09:00">
+        Can you review the chart?
+      </Comment>
+      <Comment
+        author="Mina"
+        metadata="09:00"
+        avatar={<Avatar />}
+        actions={<Actions />}
+        reactions={<Reactions />}
+      >
+        <Mention>@Alex</Mention> {long}
+      </Comment>
+      <CommentThread count={1} expanded onExpandedChange={nothing}>
+        <Comment author="Alex" metadata="09:12">
+          It has the numbers of today now.
+        </Comment>
+      </CommentThread>
+      <CommentThread count={1} expanded={false} onExpandedChange={nothing} />
+      <CommentComposer
+        {...composer}
+        toolbar={
+          <CommentFormatToolbar
+            items={[
+              { value: "**", label: "Bold", icon: "B" },
+              { value: "_", label: "Italic", icon: "I" },
+            ]}
+            onSelect={nothing}
+          />
+        }
+      />
+    </div>
+  ),
+  discussion: () => (
+    <div>
+      <Comment
+        author="Mina"
+        avatar={<Avatar>M</Avatar>}
+        metadata="09:00"
+        actions={<Actions />}
+        reactions={<Reactions />}
+      >
+        Can you review the chart?
+      </Comment>
+      <CommentThread count={1} expanded onExpandedChange={nothing}>
+        <Comment
+          author="Alex"
+          avatar={<Avatar>A</Avatar>}
+          metadata="09:12"
+          replyTo={<Mention>@Mina</Mention>}
+        >
+          It has the numbers of today now.
+        </Comment>
+      </CommentThread>
+      <Comment author="Noor" avatar={<Avatar>N</Avatar>} metadata="09:30">
+        Thanks, I will share it with the team.
+      </Comment>
+      <CommentComposer {...composer} />
+    </div>
   ),
 
   sections: () => (

@@ -4705,6 +4705,263 @@
     }
   },
   {
+    "name": "comment: shows its parts",
+    "source": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Form",
+          "line": 5,
+          "start": 136,
+          "end": 499,
+          "openingEnd": 142,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 5)",
+            "line": 5
+          },
+          "container": true,
+          "fields": []
+        },
+        {
+          "id": "n1",
+          "name": "Comment",
+          "line": 6,
+          "start": 149,
+          "end": 419,
+          "openingEnd": 368,
+          "depth": 1,
+          "index": 0,
+          "container": true,
+          "label": "Can you review the chart?",
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "value": "Can you review the chart?"
+            },
+            { "name": "author", "value": "Mina" },
+            {
+              "name": "reactions",
+              "locked": "{\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }",
+              "line": 8
+            }
+          ],
+          "reorderGroup": "n0"
+        },
+        {
+          "id": "n2",
+          "name": "CommentReactions",
+          "line": 9,
+          "start": 210,
+          "end": 350,
+          "openingEnd": 350,
+          "depth": 2,
+          "prop": "reactions",
+          "placement": {
+            "by": "prop",
+            "reason": "Passed as a prop",
+            "line": 8
+          },
+          "container": false,
+          "fields": [
+            {
+              "name": "reactions",
+              "parts": [
+                { "name": "👍", "value": 2 },
+                { "name": "🔥", "locked": "1", "line": 10 }
+              ],
+              "source": "{ \"👍\": 2, \"🔥\": 1 }"
+            },
+            {
+              "name": "myReactions",
+              "parts": [{ "value": "👍" }],
+              "source": "[\"👍\"]"
+            }
+          ]
+        },
+        {
+          "id": "n3",
+          "name": "ReactionPicker",
+          "line": 18,
+          "start": 426,
+          "end": 487,
+          "openingEnd": 487,
+          "depth": 1,
+          "index": 1,
+          "container": true,
+          "fields": [
+            {
+              "name": "choices",
+              "parts": [{ "value": "👍" }, { "value": "🎉" }],
+              "source": "[\"👍\", \"🎉\"]"
+            }
+          ],
+          "reorderGroup": "n0"
+        }
+      ]
+    }
+  },
+  {
+    "name": "comment: inserts one",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "insert", "id": "n0", "name": "Comment" },
+    "expect": {
+      "output": "import { Stack, Text, Comment } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n      <Comment author=\"Mina\" metadata=\"09:00\">\n        Can you review the chart?\n      </Comment>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "comment: inserts a thread with a reply",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "insert", "id": "n0", "name": "CommentThread" },
+    "expect": {
+      "output": "import { Stack, Text, CommentThread, Comment } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n      <CommentThread count={1} expanded onExpandedChange={() => {}}>\n        <Comment author=\"Alex\" metadata=\"09:12\">\n          It has the numbers of today now.\n        </Comment>\n      </CommentThread>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "comment: inserts a discussion with elements in properties",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "insert",
+      "id": "n0",
+      "name": "nox.preset.discussion"
+    },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Comment,\n  CommentActions,\n  ReactionPicker,\n  CommentReactions,\n  CommentThread,\n  Mention,\n  CommentComposer,\n} from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n      <Stack>\n        <Comment\n          author=\"Mina\"\n          avatar={\n            <Stack\n              align=\"center\"\n              justify=\"center\"\n              width=\"fill\"\n              height=\"fill\"\n              radius=\"full\"\n              background=\"raised\"\n            >\n              <Text size=\"sm\">M</Text>\n            </Stack>\n          }\n          metadata=\"09:00\"\n          actions={\n            <CommentActions>\n              <ReactionPicker\n                choices={[\"👍\", \"🎉\", \"❤️\"]}\n                onToggle={() => {}}\n              />\n            </CommentActions>\n          }\n          reactions={\n            <CommentReactions\n              reactions={{ \"👍\": 2, \"🎉\": 1 }}\n              myReactions={[\"👍\"]}\n              onToggle={() => {}}\n            />\n          }\n        >\n          Can you review the chart?\n        </Comment>\n        <CommentThread count={1} expanded onExpandedChange={() => {}}>\n          <Comment\n            author=\"Alex\"\n            avatar={\n              <Stack\n                align=\"center\"\n                justify=\"center\"\n                width=\"fill\"\n                height=\"fill\"\n                radius=\"full\"\n                background=\"raised\"\n              >\n                <Text size=\"sm\">A</Text>\n              </Stack>\n            }\n            metadata=\"09:12\"\n            replyTo={<Mention>@Mina</Mention>}\n          >\n            It has the numbers of today now.\n          </Comment>\n        </CommentThread>\n        <Comment\n          author=\"Noor\"\n          avatar={\n            <Stack\n              align=\"center\"\n              justify=\"center\"\n              width=\"fill\"\n              height=\"fill\"\n              radius=\"full\"\n              background=\"raised\"\n            >\n              <Text size=\"sm\">N</Text>\n            </Stack>\n          }\n          metadata=\"09:30\"\n        >\n          Thanks, I will share it with the team.\n        </Comment>\n        <CommentComposer\n          label=\"Write a comment\"\n          submitLabel=\"Send\"\n          value=\"\"\n          onChange={() => {}}\n          onSubmit={() => {}}\n        />\n      </Stack>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "comment: inserts actions into their property",
+    "source": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n",
+    "command": {
+      "type": "insert",
+      "id": "n1",
+      "name": "CommentActions",
+      "slot": "actions"
+    },
+    "expect": {
+      "output": "import { Comment, CommentReactions, Form, ReactionPicker, Text, CommentActions } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n        actions={\n          <CommentActions>\n            <ReactionPicker choices={[\"👍\", \"🎉\", \"❤️\"]} onToggle={() => {}} />\n          </CommentActions>\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "comment: refuses actions outside of a comment",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "insert", "id": "n0", "name": "CommentActions" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "comment: refuses a layout as the author",
+    "source": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n",
+    "command": {
+      "type": "insert",
+      "id": "n1",
+      "name": "Stack",
+      "slot": "replyTo"
+    },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "comment: refuses a composer in a form",
+    "source": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n",
+    "command": { "type": "insert", "id": "n0", "name": "CommentComposer" },
+    "expect": {
+      "error": true,
+      "code": "unavailable_component",
+      "message": "CommentComposer is a form, and a form cannot be inside another form."
+    }
+  },
+  {
+    "name": "comment: refuses a composer in a comment of a form",
+    "source": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n",
+    "command": { "type": "insert", "id": "n1", "name": "CommentComposer" },
+    "expect": {
+      "error": true,
+      "code": "unavailable_component",
+      "message": "CommentComposer is a form, and a form cannot be inside another form."
+    }
+  },
+  {
+    "name": "comment: changes a count",
+    "source": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n2",
+      "name": "reactions",
+      "path": ["👍"],
+      "value": 3
+    },
+    "expect": {
+      "output": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 3, \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "comment: adds a count",
+    "source": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n2",
+      "name": "reactions",
+      "path": ["🎉"],
+      "value": 1
+    },
+    "expect": {
+      "output": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🎉\": 1, \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "comment: removes a count",
+    "source": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n",
+    "command": {
+      "type": "unset",
+      "id": "n2",
+      "name": "reactions",
+      "path": ["👍"]
+    },
+    "expect": {
+      "output": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "comment: adds a choice",
+    "source": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n",
+    "command": {
+      "type": "list",
+      "id": "n3",
+      "name": "choices",
+      "op": "insert",
+      "value": "👀"
+    },
+    "expect": {
+      "output": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\", \"👀\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "comment: adds a format",
+    "source": "import { CommentFormatToolbar } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <CommentFormatToolbar\n      items={[{ value: \"**\", label: \"Bold\", icon: \"B\" }]}\n      onSelect={() => {}}\n    />\n  );\n}\n",
+    "command": {
+      "type": "list",
+      "id": "n0",
+      "name": "items",
+      "op": "insert",
+      "value": { "label": "Code", "icon": "<>", "value": "`" }
+    },
+    "expect": {
+      "output": "import { CommentFormatToolbar } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <CommentFormatToolbar\n      items={[\n        { value: \"**\", label: \"Bold\", icon: \"B\" },\n        { label: \"Code\", icon: \"<>\", value: \"`\" },\n      ]}\n      onSelect={() => {}}\n    />\n  );\n}\n"
+    }
+  },
+  {
+    "name": "comment: does not paste elements in properties",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Comment author=\"A\" actions={<Text>B</Text>} />"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
     "name": "paste: a handler that does nothing is still code",
     "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n",
     "command": {

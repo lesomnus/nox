@@ -71,6 +71,23 @@ const scrollBindings = {
 const scrollEvents = {
   onScroll: { signature: "(event: UIEvent) => void" },
 } as const;
+/** Of any other emoji, the app knows how many there are. */
+const reactionCounts = {
+  kind: "object",
+  fields: Object.fromEntries(
+    ["👍", "❤️", "🎉", "😄", "👀", "🚀"].map((emoji) => [emoji, count]),
+  ),
+} as const;
+const emojis = { kind: "list", item: text } as const;
+const mine = { type: "string[]" } as const;
+const toggled = {
+  signature: "(reaction: string) => void",
+  required: true,
+} as const;
+/** Who wrote something, or to whom. */
+const person = {
+  accepts: ["text", "Text", "Mention", "LinkButton", "Icon", "Skeleton"],
+} as const;
 const headingLevel = {
   ...choice("h1", "h2", "h3", "h4", "h5", "h6"),
   default: "h2",
@@ -737,5 +754,174 @@ export const components = {
     bindings: { value: { type: "number", required: true } },
     omitted: ["sparkleOptions"],
     example: "components-progress--default",
+  }),
+  Comment: define<P<"Comment">>()({
+    id: "nox.comment",
+    category: "Discussion",
+    props: {
+      author: required(slotText),
+      replyTo: slotText,
+      metadata: slotText,
+      "aria-label": text,
+    },
+    slots: {
+      children: anything,
+      author: { ...person, required: true },
+      replyTo: person,
+      avatar: anything,
+      metadata: anything,
+      actions: anything,
+      reactions: anything,
+    },
+    example: "components-comment--discussion",
+  }),
+  CommentActions: define<P<"CommentActions">>()({
+    id: "nox.comment-actions",
+    category: "Discussion",
+    props: { "aria-label": text },
+    slots: any,
+    // It appears while the pointer is over the comment around it, in a corner of that.
+    parents: ["Comment"],
+    controls: true,
+    example: "components-comment--discussion",
+  }),
+  CommentReactions: define<P<"CommentReactions">>()({
+    id: "nox.comment-reactions",
+    category: "Discussion",
+    props: {
+      reactions: required(reactionCounts),
+      myReactions: emojis,
+      disabled: flag,
+    },
+    bindings: {
+      reactions: { type: "Record<string, number>", required: true },
+      myReactions: mine,
+      disabled: {
+        type: "boolean | (reaction: string, selected: boolean) => boolean",
+      },
+    },
+    events: { onToggle: toggled },
+    controls: true,
+    example: "components-comment--discussion",
+  }),
+  ReactionPicker: define<P<"ReactionPicker">>()({
+    id: "nox.reaction-picker",
+    category: "Discussion",
+    props: {
+      choices: required(emojis),
+      myReactions: emojis,
+      ...action,
+      effect,
+      loading: flag,
+      "aria-label": text,
+    },
+    slots: { children: label },
+    bindings: {
+      choices: { type: "string[]", required: true },
+      myReactions: mine,
+    },
+    events: { onToggle: toggled },
+    omitted: [...nativeOmitted, "type", "name", "value"],
+    interactive: true,
+    example: "components-comment--discussion",
+  }),
+  CommentThread: define<P<"CommentThread">>()({
+    id: "nox.comment-thread",
+    category: "Discussion",
+    props: {
+      count: required({ ...count, min: 0 }),
+      expanded: required({ kind: "boolean" }),
+    },
+    slots: any,
+    bindings: {
+      count: { type: "number", required: true },
+      expanded: { type: "boolean", required: true },
+    },
+    events: {
+      onExpandedChange: {
+        signature: "(expanded: boolean) => void",
+        required: true,
+      },
+    },
+    controls: true,
+    example: "components-comment--discussion",
+  }),
+  CommentDateDivider: define<P<"CommentDateDivider">>()({
+    id: "nox.comment-date-divider",
+    category: "Discussion",
+    props: { value: current, previous: text, locale: text },
+    slots: { children: label },
+    bindings: {
+      value: { type: "Date | string | number", required: true },
+      previous: { type: "Date | string | number" },
+    },
+    example: "components-comment--discussion",
+  }),
+  Mention: define<P<"Mention">>()({
+    id: "nox.mention",
+    category: "Discussion",
+    slots: { children: { ...label, required: true } },
+    example: "components-comment--discussion",
+  }),
+  CommentComposer: define<P<"CommentComposer">>()({
+    id: "nox.comment-composer",
+    category: "Discussion",
+    props: {
+      label: required(text),
+      submitLabel: required(text),
+      status: slotText,
+      busy: flag,
+      disabled: flag,
+      submitDisabled: flag,
+      value: current,
+    },
+    slots: {
+      toolbar: anything,
+      status: anything,
+      submitIcon: label,
+      suggestions: anything,
+    },
+    bindings: {
+      value: { type: "string", required: true },
+      busy: { type: "boolean" },
+      inputProps: { type: 'ComponentProps<"textarea">' },
+      decorate: { type: "(value: string) => DocumentFragment | undefined" },
+    },
+    events: {
+      onChange: { signature: "(event: ChangeEvent) => void", required: true },
+      onSubmit: { signature: "(value: string) => void", required: true },
+      onCancel: { signature: "() => void" },
+    },
+    // It hands its text to the app and never submits by itself.
+    omitted: ["name", "action", "method"],
+    controls: true,
+    example: "components-comment--discussion",
+  }),
+  CommentFormatToolbar: define<P<"CommentFormatToolbar">>()({
+    id: "nox.comment-format-toolbar",
+    category: "Discussion",
+    props: {
+      "aria-label": text,
+      items: required({
+        kind: "list",
+        item: {
+          kind: "object",
+          fields: {
+            label: required(text),
+            icon: required(slotText),
+            value: required(text),
+          },
+        },
+      }),
+      disabled: flag,
+    },
+    bindings: {
+      items: { type: "{ value, label, icon }[]", required: true },
+    },
+    events: {
+      onSelect: { signature: "(value: string) => void", required: true },
+    },
+    controls: true,
+    example: "components-comment--discussion",
   }),
 };

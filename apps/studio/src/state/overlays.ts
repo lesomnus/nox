@@ -1,11 +1,28 @@
 import { paletteItem } from "../../../../tooling/catalog";
 import { toggleShown } from "./actions";
+import { isForeign } from "./nesting";
+import { emptySlots } from "./slots";
 import { activeLayer, getState, insert, subscribe } from "./store";
 import { insertPart } from "./table";
 
 /** Components that are closed until something opens them, so a new one would not be seen. */
-const overlays = new Set(["Dialog", "Drawer"]);
+const overlays = new Set(["Dialog", "Drawer", "CommentActions"]);
 const PATIENCE_MS = 5000;
+
+/** Where these go in a component that has a property for them. */
+const homes: Readonly<Record<string, string>> = {
+  CommentActions: "actions",
+  CommentReactions: "reactions",
+};
+function homeIn(parent: string, component: string) {
+  const layer = getState().model.layers.find((l) => l.id === parent);
+  const slot = homes[component];
+  return layer?.name === "Comment" &&
+    !isForeign(layer) &&
+    emptySlots(layer).some((f) => f.name === slot)
+    ? slot
+    : undefined;
+}
 
 /** Adds a component and selects it. A dialog or a drawer is shown while designing. */
 export async function insertShown(
@@ -17,6 +34,7 @@ export async function insertShown(
   const part = slot ? undefined : insertPart(parent, name, index);
   if (part !== undefined) return !!(await part);
   const component = paletteItem(name)?.component ?? name;
+  if (index === undefined) slot ??= homeIn(parent, component);
   const before = getState().model.revision;
   const done = await insert(parent, name, index, slot);
   if (!done || !overlays.has(component)) return done;

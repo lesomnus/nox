@@ -11,8 +11,12 @@ type Connection = {
   event: string;
   /** What the event sets it to. Otherwise the event brings the value. */
   sets?: string;
+  /** Where the event has the value, if it is not the value itself. */
+  reads?: string;
   /** What the state is called if the layer has no name that would do. */
   name: string;
+  /** Its label asks for something and names nothing, so the state never gets its name from it. */
+  prompts?: true;
 };
 const overlay = { value: "open", event: "onClose", sets: "false" } as const;
 const connections: Readonly<Record<string, Connection>> = {
@@ -22,6 +26,18 @@ const connections: Readonly<Record<string, Connection>> = {
   Tabs: { value: "value", event: "onValueChange", name: "tab" },
   Dialog: { ...overlay, name: "dialogOpen" },
   Drawer: { ...overlay, name: "drawerOpen" },
+  CommentThread: {
+    value: "expanded",
+    event: "onExpandedChange",
+    name: "repliesOpen",
+  },
+  CommentComposer: {
+    value: "value",
+    event: "onChange",
+    reads: "currentTarget.value",
+    name: "draft",
+    prompts: true,
+  },
 };
 export const connectionOf = (layer: Layer): Connection | undefined =>
   Object.hasOwn(connections, layer.name) && !layer.local && !layer.external
@@ -99,7 +115,23 @@ export function freeName(label: string, fallback: string, source: string) {
 }
 
 const labelOf = (layer: Layer) =>
-  String(layer.fields.find((f) => f.name === "label")?.value ?? "");
+  connectionOf(layer)?.prompts
+    ? ""
+    : String(layer.fields.find((f) => f.name === "label")?.value ?? "");
+/** What the event of a control does to its state. */
+const handlerOf = ({ sets, reads }: Connection, setter: string) =>
+  sets
+    ? `() => ${setter}(${sets})`
+    : reads
+      ? `(event) => ${setter}(event.${reads})`
+      : setter;
+/** The same for a command. */
+const eventOf = ({ value, event, sets, reads }: Connection) => ({
+  value,
+  event,
+  ...(sets && { sets }),
+  ...(reads && { reads }),
+});
 /** What a button says that leaves a dialog. */
 const closing = /^\s*(close|cancel|done|dismiss|got it|ok|okay)\s*$/i;
 /** Gives a control a state of its own. */
@@ -116,7 +148,7 @@ export function addState(
   const name = freeName(labelOf(layer), connection.name, source);
   const init = codeOf(layer, value) ?? (sets ? "false" : '""');
   const setter = setterOf(name);
-  const handler = sets ? `() => ${setter}(${sets})` : setter;
+  const handler = handlerOf(connection, setter);
   const closers = sets
     ? layers.filter(
         (l) =>
@@ -146,9 +178,7 @@ export function addState(
         id: layer.id,
         name,
         init,
-        value,
-        event,
-        ...(sets && { sets }),
+        ...eventOf(connection),
       },
       ...closers.map(({ id }) => ({
         type: "connect_event" as const,
@@ -169,8 +199,7 @@ export function wiredTo(layer: Layer, source: string): Wired | undefined {
   const name = codeOf(layer, connection.value) ?? "";
   if (!/^[A-Za-z_$][\w$]*$/.test(name)) return;
   const setter = setterOf(name);
-  const { sets } = connection;
-  const handler = sets ? `() => ${setter}(${sets})` : setter;
+  const handler = handlerOf(connection, setter);
   if (codeOf(layer, connection.event)?.replace(/\s+/g, " ") !== handler) return;
   const escaped = (text: string) => text.replaceAll("$", "\\$");
   const init = new RegExp(
@@ -181,14 +210,12 @@ export function wiredTo(layer: Layer, source: string): Wired | undefined {
 }
 /** The command that connects a control with a state, which is new if it has an `init`. */
 function connect(layer: Layer, name: string, init?: string): AnyCommand {
-  const { value, event, sets } = connectionOf(layer)!;
   return {
     type: "connect_state",
     id: layer.id,
     name,
     ...(init !== undefined && { init }),
-    ...{ value, event },
-    ...(sets && { sets }),
+    ...eventOf(connectionOf(layer)!),
   };
 }
 
@@ -370,7 +397,8 @@ export function renamesFor(
     const layer = layers.find((l) => l.id === c.id);
     const state = layer && wiredTo(layer, source);
     if (!state || sharesWith(layer, layers, source).length) return [];
-    const { name: fallback, value } = connectionOf(layer)!;
+    const { name: fallback, value, prompts } = connectionOf(layer)!;
+    if (prompts) return [];
     const base = nameFor(labelOf(layer), fallback);
     const next = nameFor(String(c.value), fallback);
     const rest = state.name.startsWith(base)

@@ -1,5 +1,5 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "module": "@lesomnus/nox",
   "spacing": { "xs": 1, "sm": 2, "md": 3, "lg": 4, "xl": 6 },
   "tokens": {
@@ -2655,6 +2655,188 @@
         },
         { "name": "data-nox-name", "kind": "text" }
       ]
+    },
+    {
+      "name": "Comment",
+      "container": true,
+      "open": true,
+      "text": true,
+      "fields": [
+        {
+          "name": "author",
+          "kind": "text",
+          "slot": true,
+          "required": true,
+          "accepts": ["Text", "Mention", "LinkButton", "Icon", "Skeleton"]
+        },
+        {
+          "name": "replyTo",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Mention", "LinkButton", "Icon", "Skeleton"]
+        },
+        { "name": "metadata", "kind": "text", "slot": true },
+        { "name": "aria-label", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "avatar", "kind": "slot" },
+        { "name": "actions", "kind": "slot" },
+        { "name": "reactions", "kind": "slot" }
+      ]
+    },
+    {
+      "name": "CommentActions",
+      "container": true,
+      "open": true,
+      "text": true,
+      "parents": ["Comment"],
+      "controls": true,
+      "fields": [
+        { "name": "aria-label", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "CommentReactions",
+      "container": false,
+      "open": false,
+      "text": false,
+      "controls": true,
+      "fields": [
+        {
+          "name": "reactions",
+          "kind": "object",
+          "fields": {
+            "👍": { "kind": "number", "unit": "count", "min": 1 },
+            "❤️": { "kind": "number", "unit": "count", "min": 1 },
+            "🎉": { "kind": "number", "unit": "count", "min": 1 },
+            "😄": { "kind": "number", "unit": "count", "min": 1 },
+            "👀": { "kind": "number", "unit": "count", "min": 1 },
+            "🚀": { "kind": "number", "unit": "count", "min": 1 }
+          },
+          "required": true
+        },
+        { "name": "myReactions", "kind": "list", "item": { "kind": "text" } },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "ReactionPicker",
+      "container": true,
+      "open": false,
+      "text": true,
+      "interactive": true,
+      "fields": [
+        {
+          "name": "choices",
+          "kind": "list",
+          "item": { "kind": "text" },
+          "required": true
+        },
+        { "name": "myReactions", "kind": "list", "item": { "kind": "text" } },
+        {
+          "name": "variant",
+          "kind": "choice",
+          "options": ["default", "solid", "outline", "toolbar"],
+          "default": "default"
+        },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        {
+          "name": "effect",
+          "kind": "choice",
+          "options": ["sparkle", "none"],
+          "default": "sparkle"
+        },
+        { "name": "loading", "kind": "boolean", "default": false },
+        { "name": "aria-label", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "CommentThread",
+      "container": true,
+      "open": true,
+      "text": true,
+      "controls": true,
+      "fields": [
+        {
+          "name": "count",
+          "kind": "number",
+          "unit": "count",
+          "min": 0,
+          "required": true
+        },
+        { "name": "expanded", "kind": "boolean", "required": true },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "CommentDateDivider",
+      "container": true,
+      "open": false,
+      "text": true,
+      "fields": [
+        { "name": "value", "kind": "text", "required": true },
+        { "name": "previous", "kind": "text" },
+        { "name": "locale", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
+    },
+    {
+      "name": "Mention",
+      "container": true,
+      "open": false,
+      "text": true,
+      "fields": [{ "name": "data-nox-name", "kind": "text" }]
+    },
+    {
+      "name": "CommentComposer",
+      "container": false,
+      "open": false,
+      "text": false,
+      "controls": true,
+      "fields": [
+        { "name": "label", "kind": "text", "required": true },
+        { "name": "submitLabel", "kind": "text", "required": true },
+        { "name": "status", "kind": "text", "slot": true },
+        { "name": "busy", "kind": "boolean", "default": false },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "submitDisabled", "kind": "boolean", "default": false },
+        { "name": "value", "kind": "text", "required": true },
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "toolbar", "kind": "slot" },
+        {
+          "name": "submitIcon",
+          "kind": "slot",
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        { "name": "suggestions", "kind": "slot" }
+      ]
+    },
+    {
+      "name": "CommentFormatToolbar",
+      "container": false,
+      "open": false,
+      "text": false,
+      "controls": true,
+      "fields": [
+        { "name": "aria-label", "kind": "text" },
+        {
+          "name": "items",
+          "kind": "list",
+          "item": {
+            "kind": "object",
+            "fields": {
+              "label": { "kind": "text", "required": true },
+              "icon": { "kind": "text", "slot": true, "required": true },
+              "value": { "kind": "text", "required": true }
+            }
+          },
+          "required": true
+        },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
+      ]
     }
   ],
   "html": {
@@ -3598,7 +3780,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -3631,7 +3816,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -3664,7 +3852,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -3697,7 +3888,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -3730,7 +3924,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -3763,7 +3960,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -3796,7 +3996,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -3829,7 +4032,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -3862,7 +4068,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -3894,7 +4103,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -3928,7 +4140,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -3962,7 +4177,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4002,7 +4220,13 @@
         "TableHead",
         "TableCell",
         "ResourceLink",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "ReactionPicker",
+        "CommentThread",
+        "CommentDateDivider",
+        "Mention"
       ]
     },
     {
@@ -4034,7 +4258,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4074,7 +4301,13 @@
         "TableHead",
         "TableCell",
         "ResourceLink",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "ReactionPicker",
+        "CommentThread",
+        "CommentDateDivider",
+        "Mention"
       ]
     },
     {
@@ -4114,7 +4347,13 @@
         "TableHead",
         "TableCell",
         "ResourceLink",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "ReactionPicker",
+        "CommentThread",
+        "CommentDateDivider",
+        "Mention"
       ]
     },
     {
@@ -4146,7 +4385,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4178,7 +4420,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4212,7 +4457,47 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
+      ]
+    },
+    {
+      "id": "nox.preset.discussion",
+      "name": "nox.preset.discussion",
+      "component": "Stack",
+      "template": "<{tag} />",
+      "starter": "<Comment\n  author=\"Mina\"\n  avatar={\n    <Stack\n      align=\"center\"\n      justify=\"center\"\n      width=\"fill\"\n      height=\"fill\"\n      radius=\"full\"\n      background=\"raised\"\n    >\n      <Text size=\"sm\">M</Text>\n    </Stack>\n  }\n  metadata=\"09:00\"\n  actions={\n    <CommentActions>\n      <ReactionPicker choices={[\"👍\", \"🎉\", \"❤️\"]} onToggle={() => {}} />\n    </CommentActions>\n  }\n  reactions={\n    <CommentReactions\n      reactions={{ \"👍\": 2, \"🎉\": 1 }}\n      myReactions={[\"👍\"]}\n      onToggle={() => {}}\n    />\n  }\n>\n  Can you review the chart?\n</Comment>\n<CommentThread count={1} expanded onExpandedChange={() => {}}>\n  <Comment\n    author=\"Alex\"\n    avatar={\n      <Stack\n        align=\"center\"\n        justify=\"center\"\n        width=\"fill\"\n        height=\"fill\"\n        radius=\"full\"\n        background=\"raised\"\n      >\n        <Text size=\"sm\">A</Text>\n      </Stack>\n    }\n    metadata=\"09:12\"\n    replyTo={<Mention>@Mina</Mention>}\n  >\n    It has the numbers of today now.\n  </Comment>\n</CommentThread>\n<Comment\n  author=\"Noor\"\n  avatar={\n    <Stack\n      align=\"center\"\n      justify=\"center\"\n      width=\"fill\"\n      height=\"fill\"\n      radius=\"full\"\n      background=\"raised\"\n    >\n      <Text size=\"sm\">N</Text>\n    </Stack>\n  }\n  metadata=\"09:30\"\n>\n  Thanks, I will share it with the team.\n</Comment>\n<CommentComposer\n  label=\"Write a comment\"\n  submitLabel=\"Send\"\n  value=\"\"\n  onChange={() => {}}\n  onSubmit={() => {}}\n/>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "FormField",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4243,7 +4528,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4281,7 +4569,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4312,7 +4603,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4344,7 +4638,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4376,7 +4673,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4415,7 +4715,13 @@
         "TableHead",
         "TableCell",
         "ResourceLink",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "ReactionPicker",
+        "CommentThread",
+        "CommentDateDivider",
+        "Mention"
       ]
     },
     {
@@ -4446,7 +4752,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4491,7 +4800,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4529,7 +4841,13 @@
         "TableHead",
         "TableCell",
         "ResourceLink",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "ReactionPicker",
+        "CommentThread",
+        "CommentDateDivider",
+        "Mention"
       ]
     },
     {
@@ -4560,7 +4878,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4591,7 +4912,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4623,7 +4947,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4655,7 +4982,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4687,7 +5017,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4719,7 +5052,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4751,7 +5087,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4783,7 +5122,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4815,7 +5157,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4846,7 +5191,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4877,7 +5225,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4909,7 +5260,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -4976,7 +5330,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -5007,7 +5364,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -5038,7 +5398,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -5069,7 +5432,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -5100,7 +5466,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -5131,7 +5500,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -5162,7 +5534,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -5193,7 +5568,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -5224,7 +5602,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -5257,7 +5638,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -5303,7 +5687,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -5335,7 +5722,10 @@
         "TableSection",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -5369,7 +5759,10 @@
         "TableScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -5449,7 +5842,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -5480,7 +5876,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -5511,7 +5910,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -5542,7 +5944,10 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     },
     {
@@ -5579,7 +5984,13 @@
         "TableHead",
         "TableCell",
         "ResourceLink",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "ReactionPicker",
+        "CommentThread",
+        "CommentDateDivider",
+        "Mention"
       ]
     },
     {
@@ -5610,7 +6021,291 @@
         "SectionScrollArea",
         "TableHead",
         "TableCell",
-        "ScrollArea"
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
+      ]
+    },
+    {
+      "id": "nox.comment",
+      "name": "Comment",
+      "template": "<{tag} author=\"Mina\" metadata=\"09:00\">Can you review the chart?</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
+      ]
+    },
+    {
+      "id": "nox.comment-actions",
+      "name": "CommentActions",
+      "template": "<{tag} />",
+      "starter": "<ReactionPicker choices={[\"👍\", \"🎉\", \"❤️\"]} onToggle={() => {}} />",
+      "parents": ["Comment"],
+      "bound": true
+    },
+    {
+      "id": "nox.comment-reactions",
+      "name": "CommentReactions",
+      "template": "<{tag} reactions={{ \"👍\": 2, \"🎉\": 1 }} myReactions={[\"👍\"]} onToggle={() => {}} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
+      ]
+    },
+    {
+      "id": "nox.reaction-picker",
+      "name": "ReactionPicker",
+      "template": "<{tag} choices={[\"👍\", \"🎉\", \"❤️\"]} onToggle={() => {}} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
+      ]
+    },
+    {
+      "id": "nox.comment-thread",
+      "name": "CommentThread",
+      "template": "<{tag} count={1} expanded onExpandedChange={() => {}} />",
+      "starter": "<Comment author=\"Alex\" metadata=\"09:12\">\n  It has the numbers of today now.\n</Comment>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
+      ]
+    },
+    {
+      "id": "nox.comment-date-divider",
+      "name": "CommentDateDivider",
+      "template": "<{tag} value=\"2026-06-04T09:00:00\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
+      ]
+    },
+    {
+      "id": "nox.mention",
+      "name": "Mention",
+      "template": "<{tag}>@Alex</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Text",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
+      ]
+    },
+    {
+      "id": "nox.comment-composer",
+      "name": "CommentComposer",
+      "template": "<{tag} label=\"Write a comment\" submitLabel=\"Send\" value=\"\" onChange={() => {}} onSubmit={() => {}} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
+      ]
+    },
+    {
+      "id": "nox.comment-format-toolbar",
+      "name": "CommentFormatToolbar",
+      "template": "<{tag} items={[{ label: \"Bold\", value: \"**\", icon: \"B\" }, { label: \"Italic\", value: \"_\", icon: \"I\" }]} onSelect={() => {}} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
       ]
     }
   ]

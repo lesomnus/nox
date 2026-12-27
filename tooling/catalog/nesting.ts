@@ -29,6 +29,10 @@ export function rules(infos: Readonly<Record<string, ComponentInfo>>) {
     !!htmlInfo(tagOf(node))?.interactive ||
     !!info(node.name)?.interactive ||
     (node.name === "Section" && node.props?.as === "button");
+  const isForm = (node: ScreenNode) =>
+    tagOf(node) === "form" ||
+    node.name === "CommentComposer" ||
+    (node.name === "Form" && node.props?.as !== "fieldset");
   /** Whether controls go into it, so that it cannot be in one either. */
   const holdsControls = (node: ScreenNode) => !!info(node.name)?.controls;
   const isNox = ({ name }: ScreenNode) => !!info(name) || name === "text";
@@ -45,6 +49,8 @@ export function rules(infos: Readonly<Record<string, ComponentInfo>>) {
     const title = titleOf(node);
     if (tag === "form" && path.some((a) => tagOf(a) === "form"))
       return "A form cannot be inside another form.";
+    if (node.name === "CommentComposer" && path.some(isForm))
+      return `${title} is a form, and a form cannot be inside another form.`;
     // A link holds what the element around it does.
     let around = path.length - 1;
     while (around >= 0 && path[around].name === "a") around--;

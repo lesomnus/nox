@@ -1,7 +1,7 @@
 // What Studio and the document with the screen tell each other. They have different origins, so
 // this is all that crosses. Nothing sent to the frame is secret, since the screen's code can read
 // it, and nothing from the frame is trusted, since that code can send it as well.
-import type { NodeCommand } from "../../../../tooling/catalog";
+import type { Layer, NodeCommand } from "../../../../tooling/catalog";
 import type { Dropped } from "../client/session";
 
 /**
@@ -117,12 +117,22 @@ export type Snapshot = {
 /** What a frame sends. Without a page, that is the one it sent last. */
 export type SentSnapshot = Omit<Snapshot, "page"> & { page?: Page };
 
-/** Components whose content is hidden until something opens them. */
-export const openable: readonly string[] = [
+/** Components whose children are hidden until something opens them. */
+export const closable: readonly string[] = [
   "Dialog",
   "Drawer",
+  "CommentThread",
+  "CommentActions",
+];
+/** Whether the source shows them anyway. Keeping it open would then keep it from being closed. */
+export const isExpanded = ({ fields }: Pick<Layer, "fields">) =>
+  fields.some((f) => f.name === "expanded" && f.value === true);
+/** The same with those that open a menu of their own. */
+export const openable: readonly string[] = [
+  ...closable,
   "ValueMenu",
   "DatePicker",
+  "ReactionPicker",
 ];
 
 /** `of` is a class that says the same, so nothing is drawn once the page has the CSS for it. */

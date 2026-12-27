@@ -249,7 +249,14 @@ export function homeless(layers: readonly Layer[], name: string) {
   const parents = own ? own.parents : infoOf(component)?.parents;
   if (!own && isPart(component))
     return `${nestingProblem(component, ["div"])} Add that first.`;
-  return parents
-    ? `${component} belongs directly inside ${parents.join(" or ")}. Add that first.`
-    : "This screen has no container for it.";
+  if (parents)
+    return `${component} belongs directly inside ${parents.join(" or ")}. Add that first.`;
+  const reasons = new Set(
+    layers.filter((l) => l.container).map((l) => refusal(layers, l, name)),
+  );
+  // Several say more about each container than about the component.
+  return (
+    (reasons.size === 1 && [...reasons][0]) ||
+    "This screen has no container for it."
+  );
 }

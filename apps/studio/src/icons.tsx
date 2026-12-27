@@ -197,6 +197,27 @@ const paths = {
     <path d="M7 3c.6 3 1.7 4.1 4.7 4.7-3 .6-4.1 1.7-4.7 4.7-.6-3-1.7-4.1-4.7-4.7C5.3 7.1 6.4 6 7 3zM12.5 2v3M14 3.5h-3M12.5 11.5v2.5M13.7 12.7h-2.5" />
   ),
   check: <path d="m3.5 8.5 3 3 6-7" />,
+  Comment: <path d="M3 3.5h10v7H7.5L5 13v-2.5H3zM5.5 6h5M5.5 8h3" />,
+  CommentThread: <path d="M2.5 2.5h7v4.5h-7zM4.5 7v4.5H7M7 9.5h6.5V13H7z" />,
+  CommentComposer: <path d="M2.5 4h11v8h-11zM4.5 6.5h4M9.5 9.5h2" />,
+  ReactionPicker: (
+    <>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M6 6.5h0M10 6.5h0M5.7 9.3a2.6 2.6 0 0 0 4.6 0" />
+    </>
+  ),
+  CommentReactions: (
+    <>
+      <rect x="1.5" y="5" width="6" height="6" rx="3" />
+      <rect x="8.5" y="5" width="6" height="6" rx="3" />
+    </>
+  ),
+  Mention: (
+    <>
+      <circle cx="8" cy="8" r="2.2" />
+      <path d="M10.2 5.8v3a1.6 1.6 0 0 0 3.2 0V8A5.4 5.4 0 1 0 11 12.5" />
+    </>
+  ),
   add: <path d="M8 3.5v9M3.5 8h9" />,
   minus: <path d="M3.5 8h9" />,
   stop: <rect x="4" y="4" width="8" height="8" rx="1.5" />,
@@ -219,6 +240,10 @@ const alike: Record<string, GlyphName> = {
   "nox.preset.card": "Section",
   "nox.preset.avatar": "Image",
   "nox.preset.setting-row": "Switch",
+  "nox.preset.discussion": "CommentThread",
+  CommentActions: "Button",
+  CommentDateDivider: "Divider",
+  CommentFormatToolbar: "PageToolbar",
   DialogHeader: "SectionHeading",
   DialogTitle: "Text",
   DialogDescription: "Text",

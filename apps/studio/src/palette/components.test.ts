@@ -47,6 +47,17 @@ describe("component search", () => {
     ["image", "Image"],
     ["modal", "Dialog"],
     ["Paragraph ", "Text"],
+    ["comment", "Comment"],
+    ["comments", "Discussion"],
+    ["discussion", "Discussion"],
+    ["conversation", "Discussion"],
+    ["thread", "Comment thread"],
+    ["reply", "Comment thread"],
+    ["reaction", "Comment reactions"],
+    ["emoji", "Reaction picker"],
+    ["editor", "Comment composer"],
+    ["composer", "Comment composer"],
+    ["mention", "Mention"],
   ])("puts what people mean by %s first", (query, label) => {
     expect(labels(query)[0]).toBe(label);
   });

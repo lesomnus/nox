@@ -69,6 +69,37 @@ describe("connecting controls", () => {
     ]);
   });
 
+  it("takes the text of a comment out of the event", () => {
+    const { named, source, layers } = read(sources.composer);
+    const composer = named("CommentComposer");
+    expect(needsState(composer)).toBe(true);
+    const { lines, commands } = addState(composer, source);
+    // Its label says what to do, which is no name.
+    expect(lines).toEqual([
+      'const [draft, setDraft] = useState("");',
+      "<CommentComposer value={draft} onChange={(event) => setDraft(event.currentTarget.value)}>",
+    ]);
+    expect(commands).toMatchObject([
+      { name: "draft", event: "onChange", reads: "currentTarget.value" },
+    ]);
+    const wired = read(
+      source
+        .replace(
+          "  return",
+          '  const [draft, setDraft] = useState("");\n  return',
+        )
+        .replace('value=""', "value={draft}")
+        .replace("() => {}", "(event) => setDraft(event.currentTarget.value)"),
+    );
+    const now = wired.named("CommentComposer");
+    expect(wiredTo(now, wired.source)).toEqual({ name: "draft", init: '""' });
+    const label = { id: now.id, name: "label", value: "Answer" } as const;
+    expect(
+      renamesFor([{ type: "set", ...label }], wired.layers, wired.source),
+    ).toEqual([]);
+    expect(layers).toHaveLength(2);
+  });
+
   it("names a state after the label", () => {
     expect(freeName("Weekly digest", "enabled", "")).toBe("weeklyDigest");
     expect(freeName("알림", "enabled", "")).toBe("enabled");

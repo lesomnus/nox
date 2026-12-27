@@ -27,7 +27,7 @@ const list = (section: SectionName, names: string) =>
 const known = new Map([
   ...list(
     "Content",
-    "content name src alt label href placeholder display title",
+    "content name src alt label href placeholder display title author replyTo metadata status count reactions myReactions choices items",
   ),
   ...list(
     "Layout",
@@ -80,6 +80,7 @@ export function sectionOf(
     name = own;
   }
   if (layer.html && htmlSections.has(name)) return htmlSections.get(name)!;
+  if (isNox(layer) && ofComponent[layer.name]?.[name]) return "Content";
   if (known.has(name)) return known.get(name)!;
   if (/width|height|size$|overflow|grow|shrink/i.test(name)) return "Size";
   if (/padding|margin/i.test(name)) return "Spacing";
@@ -133,6 +134,8 @@ const ofNox: Record<string, string> = {
 /** Names that mean something else in every component. */
 const ofComponent: Record<string, Record<string, string>> = {
   Icon: { name: "Icon" },
+  CommentDateDivider: { value: "Date", previous: "Previous date" },
+  CommentComposer: { value: "Text" },
 };
 const upper = (text: string) => text[0].toUpperCase() + text.slice(1);
 /** What a primitive calls a style that it has a property for. */

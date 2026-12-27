@@ -39,7 +39,8 @@ impl Snippet {
         Self::read_as(given, catalog, false)
     }
 
-    /// What the catalog begins with, which can have handlers for the app to replace.
+    /// What the catalog begins with, which can have handlers for the app to replace, and an element
+    /// as the value of a property.
     pub fn starter(given: &str, catalog: &Catalog) -> Result<Self, EditError> {
         Self::read_as(given, catalog, true)
     }
@@ -94,7 +95,19 @@ impl Snippet {
                 }
                 continue;
             };
-            check(element, own, &self.source, catalog, idle)?;
+            let held = |at: Range| elements.iter().find(|it| idle && it.range == at);
+            for attribute in &element.attributes {
+                if let Attribute::Named { name, value, .. } = attribute
+                    && let Some((_, Initializer::Expression(at, _))) = value
+                    && let Some(held) = held(*at)
+                {
+                    let held = Placed::named(&names.get(&held.range.start)?.name);
+                    let parent = Some(Placed::named(&own.name));
+                    catalog.accepts_in(parent, name, &held).ok()?;
+                }
+            }
+            let is_held = |at: Range| held(at).is_some();
+            check(element, own, &self.source, catalog, idle, is_held)?;
             for child in element.elements() {
                 if controls.contains(&child.start) {
                     if own.name != "FormField" {
@@ -250,6 +263,7 @@ fn check(
     source: &str,
     catalog: &Catalog,
     idle: bool,
+    is_held: impl Fn(Range) -> bool,
 ) -> Option<()> {
     let mut seen = HashSet::new();
     let lines = Lines::new(source);
@@ -259,6 +273,9 @@ fn check(
         };
         if !seen.insert(name) {
             return None;
+        }
+        if matches!(value, Some((_, Initializer::Expression(at, _))) if is_held(*at)) {
+            continue;
         }
         let Some(field) = own.fields.iter().find(|f| f.name == *name) else {
             let Some((_, Initializer::Expression(range, _))) = value else {

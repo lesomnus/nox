@@ -166,6 +166,29 @@ export const cases: Record<string, string> = {
   ).replace("open={false}", "open"),
   drawer: use("Drawer").replace("open={false}", "open"),
 
+  comments: use(
+    "column",
+    use("CommentDateDivider") +
+      use("Comment") +
+      use(
+        "Comment",
+        `${use("Mention")} ${long}${use("CommentReactions")}`,
+        `avatar={${use("sized-box", "", 'radius="full"').replaceAll("{96}", '"fill"')}}
+        actions={${use("CommentActions")}}`,
+      ) +
+      use("CommentThread") +
+      use("CommentThread", use("ReactionPicker")).replace(
+        "expanded",
+        "expanded={false}",
+      ) +
+      use(
+        "CommentComposer",
+        undefined,
+        `toolbar={${use("CommentFormatToolbar")}}`,
+      ),
+  ),
+  discussion: use("discussion"),
+
   sections: use(
     "SectionLayout",
     use(

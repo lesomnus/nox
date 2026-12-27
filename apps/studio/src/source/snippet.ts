@@ -4,6 +4,8 @@ import {
   components,
   containers,
   holdsText,
+  infoOf,
+  nestingProblem,
   type ComponentName,
 } from "../../../../tooling/catalog";
 import { literalOf } from "./attribute";
@@ -71,7 +73,10 @@ export type Snippet = {
  */
 export function readSnippet(
   given: string,
-  /** What the catalog begins with can have handlers for the app to replace. */
+  /**
+   * What the catalog begins with can have handlers for the app to replace, and an element as the
+   * value of a property.
+   */
   idle = false,
 ): Snippet {
   const text = given.trim();
@@ -160,6 +165,10 @@ export function readSnippet(
     attributesOf(node, (key, attr) => {
       const spec = Object.hasOwn(props, key) ? props[key] : undefined;
       const value = valueIn(attr);
+      if (idle && infoOf(name)?.slots[key] && value && isElement(value))
+        return (
+          !ts.isJsxFragment(value) && !nestingProblem(check(value), [name], key)
+        );
       if (!spec)
         return (
           idle && key.startsWith("on") && value?.getText(ast) === "() => {}"

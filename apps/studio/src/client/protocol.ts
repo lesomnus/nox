@@ -49,6 +49,8 @@ export type CodeCommand =
       value: string;
       event: string;
       sets?: string;
+      /** Where the event has the value, such as `currentTarget.value`. */
+      reads?: string;
     }
   | { type: "rename_state"; id: string; value: string; name: string }
   | {
