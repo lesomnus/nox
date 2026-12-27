@@ -22,8 +22,8 @@ type Details = {
   /** Also accepts a CSS track list or an array of pixels and CSS tracks. */
   tracks?: boolean;
   /**
-   * The CSS is a list of tracks in `fr` and nothing else. The `syntax` says `tracks` besides, for an
-   * older Studio that reads this catalog and does not know this one.
+   * Also accepts a list of tracks in `fr` as a string, and no other CSS. It goes without `css`: an
+   * older Studio that reads this catalog takes numbers only then, and nothing that would throw.
    */
   fractions?: boolean;
   /** Negative numbers are meaningful. */

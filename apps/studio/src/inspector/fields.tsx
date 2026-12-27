@@ -682,13 +682,8 @@ export const NumberField = memo(function NumberField({
       "a number",
       ...(field.keywords ?? []),
       ...(names.length ? [`a token (${names.join(", ")})`] : []),
-      ...(field.css
-        ? [
-            field.fractions
-              ? "shares such as 2fr 3fr"
-              : "a CSS value such as 50%",
-          ]
-        : []),
+      ...(field.css ? ["a CSS value such as 50%"] : []),
+      ...(field.fractions ? ["shares such as 2fr 3fr"] : []),
     ];
     const last = kinds.pop();
     const list = kinds.length ? `${kinds.join(", ")} or ${last}` : last;
