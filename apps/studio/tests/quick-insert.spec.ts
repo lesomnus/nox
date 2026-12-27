@@ -309,3 +309,64 @@ test.describe("a setting row", () => {
     expect(studio.read()).toContain("<Text>Setting</Text>");
   });
 });
+
+test.describe("beside a form", () => {
+  const source = `import { Form, FormField, Stack } from "@lesomnus/nox";
+
+export default function Screen() {
+  return (
+    <Stack gap={16}>
+      <Form>
+        <FormField label="Name">
+          <input name="name" />
+        </FormField>
+      </Form>
+    </Stack>
+  );
+}
+`;
+  test.use({ source });
+  test("what has a form in it goes next to the form", async ({
+    studio,
+    page,
+  }) => {
+    await studio.selectLayer(1);
+    for (const query of ["comment composer", "discussion"]) {
+      await find(page, query);
+      await expect(first(page)).not.toHaveAttribute("aria-disabled");
+      await expect(first(page)).toContainText("into Stack");
+      await page.keyboard.press("Escape");
+    }
+    await find(page, "discussion");
+    await page.keyboard.press("Enter");
+    await expect.poll(studio.read).toContain("</Form>\n      <Stack>");
+    expect(studio.read()).toContain("        <CommentComposer");
+    await expect(page.locator(".error-notice")).toHaveCount(0);
+  });
+});
+test.describe("in a screen that is a form", () => {
+  test.use({
+    source: `import { Form, Text } from "@lesomnus/nox";
+
+export default function Screen() {
+  return (
+    <Form>
+      <Text>Name</Text>
+    </Form>
+  );
+}
+`,
+  });
+  test("the list says why there is no place for it", async ({
+    studio,
+    page,
+  }) => {
+    await studio.selectLayer(0);
+    await find(page, "discussion");
+    const option = page.getByRole("option", { name: "Discussion" });
+    await expect(option).toHaveAttribute("aria-disabled", "true");
+    await expect(option).toContainText(
+      "CommentComposer is a form, and a form cannot be inside another form.",
+    );
+  });
+});

@@ -173,6 +173,22 @@ export type PaletteItem = {
   /** What it holds after an `insert`. A `wrap` puts something else inside. */
   starter?: string;
 };
+/**
+ * The elements of JSX as the catalog and the configuration of an app have it, in their order. Those
+ * in the properties of another one count as inside of it.
+ */
+export function elementsIn(jsx: string) {
+  const found: { name: string; depth: number }[] = [];
+  let depth = 0;
+  // Text in quotes can have anything. An element starts right before a name or as a fragment.
+  for (const [token, name] of jsx.matchAll(
+    /"[^"]*"|<\/|\/>|<([A-Za-z][\w.-]*|(?=>))/g,
+  )) {
+    if (name !== undefined) found.push({ name, depth: depth++ });
+    else if (token === "</" || token === "/>") depth--;
+  }
+  return found;
+}
 const item = (
   id: string,
   label: string,

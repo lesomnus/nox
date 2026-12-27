@@ -31,7 +31,7 @@ export {
 } from "./project";
 export type { CssSyntax, Field, PropField, RichField, Variant } from "./fields";
 export type { Problem, ScreenNode } from "./nesting";
-export { presets, type PaletteItem } from "./palette";
+export { elementsIn, presets, type PaletteItem } from "./palette";
 export { synonyms, tagWords, words } from "./synonyms";
 
 /**

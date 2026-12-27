@@ -1,5 +1,10 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import {
+  componentNames,
+  elementsIn,
+  palette,
+} from "../../../../tooling/catalog";
 import { inspect } from "../source/tsx";
 import { attributesOf, lintSource } from "./lint";
 import { homeless, refusal } from "./nesting";
@@ -90,6 +95,44 @@ describe("nesting", () => {
     expect(refusal(layers, layers[0], control)).toBeUndefined();
     expect(refusal(layers, link, "form")).toBeUndefined();
     expect(refusal(layers, link, "button")).toMatch(/another control/);
+  });
+});
+
+describe("what a new component brings along", () => {
+  const { layers } = inspect(
+    nox(
+      `<Stack><Form><FormField label="A"><input /></FormField></Form><button><b>Go</b></button></Stack>`,
+      "Stack, Form, FormField",
+    ),
+  ).model;
+  const named = (name: string) => layers.find((l) => l.name === name)!;
+  const why = (parent: string, name: string) =>
+    refusal(layers, named(parent), name);
+  it("is checked as well", () => {
+    expect(why("Form", "nox.preset.discussion")).toBe(
+      "CommentComposer is a form, and a form cannot be inside another form.",
+    );
+    expect(why("Form", "nox.preset.discussion")).toBe(
+      why("Form", "CommentComposer"),
+    );
+    expect(why("Stack", "nox.preset.discussion")).toBeUndefined();
+    expect(why("Form", "nox.preset.setting-row")).toBeUndefined();
+    expect(why("Form", "nox.preset.text-field")).toBeUndefined();
+  });
+  it("is what a file gets", () => {
+    for (const item of palette) {
+      const { component, snippet, starter = "" } = item;
+      const [open, close] = snippet(component).split(/(?=<\/\w+>$)/);
+      const jsx = starter
+        ? `${open.replace(/ \/>$/, ">")}${starter}${close ?? `</${component}>`}`
+        : snippet(component);
+      const { model } = inspect(
+        `import { ${componentNames.join(", ")} } from "@lesomnus/nox";\nexport default () => (${jsx});`,
+      );
+      expect(elementsIn(jsx), item.id).toEqual(
+        model.layers.map(({ name, depth }) => ({ name, depth })),
+      );
+    }
   });
 });
 
