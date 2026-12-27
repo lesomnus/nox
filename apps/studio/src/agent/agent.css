@@ -548,6 +548,7 @@ button.tool-head:hover {
   margin-top: 12px;
 }
 .card-actions button {
+  flex: none;
   min-height: 28px;
   padding: 4px 12px;
 }
