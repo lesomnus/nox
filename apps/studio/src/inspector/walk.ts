@@ -4,12 +4,15 @@
  * More, are not on that way. The right arrow key leads to them from a field, and Left back.
  */
 const group = ".color-panel,.sheet-rule,.inspector-section";
-const isField = (node: Element) =>
-  node.matches("input,textarea,select,[role=radio]") ||
-  // The menu of a value is a field. The one for the unit of a number is not.
-  (node.matches("[aria-haspopup=listbox]") && !node.closest(".number"));
 /** The arrow keys choose another one there. */
 const isRadio = (node: Element) => node.matches("[type=radio],[role=radio]");
+const isMode = (node: Element) =>
+  isRadio(node) && !!node.closest(".field")?.querySelector(".number input");
+const isField = (node: Element) =>
+  // How a size is found, such as Hug, belongs to the number next to it.
+  (node.matches("input,textarea,select,[role=radio]") && !isMode(node)) ||
+  // The menu of a value is a field. The one for the unit of a number is not.
+  (node.matches("[aria-haspopup=listbox]") && !node.closest(".number"));
 
 /** What Tab could reach, in the order of the page. */
 function controlsIn(root: Element) {
@@ -105,7 +108,17 @@ export function walk(e: React.KeyboardEvent<HTMLElement>) {
     from = target;
     return go(e, rowOf(target)[0]);
   }
+  // From the first of several radios the arrow leads back, and else to another one of them.
   if (!buttons.includes(target)) return;
+  if (isRadio(target)) {
+    const all = [
+      ...(target
+        .closest("[role=radiogroup]")
+        ?.querySelectorAll<HTMLElement>("[type=radio],[role=radio]") ?? []),
+    ];
+    const edge = e.key === "ArrowLeft" ? all[0] : all.at(-1);
+    if (target !== edge) return;
+  }
   if (!from?.isConnected || !own.contains(from)) from = undefined;
   const order = rowOf(from);
   const at = order.indexOf(target);

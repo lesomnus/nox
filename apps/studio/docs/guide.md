@@ -75,7 +75,7 @@ Studio writes the file and opens it with its outermost Stack selected, so that `
 - **Click** an element on the canvas. **Double-click** to go inside it, or on a text to type in it, however deep it is. Press `Esc` for the one around it.
 - `Ctrl+Click` selects the innermost element at once.
 - `Shift+Click` adds an element or takes it out. Dragging a rectangle from an empty part of the canvas selects what it touches.
-- `Tab` goes to the next element beside this one, and `Shift+Tab` back.
+- `Tab` goes to the next element beside this one, and `Shift+Tab` back. After the last one, `Tab` leaves the canvas and goes on to the controls of Studio.
 - In **Layers**, click a row. You can search there by name, too.
 - Hold `Alt` and point at another element to see how far apart the two are.
 
@@ -85,7 +85,7 @@ Double-click a row in Layers or press `F2` to give a layer a name. It appears in
 
 Select an element. Its properties are on the right.
 
-- **Numbers** — Type a value, press the arrow keys for 1 or with Shift for 10, or drag the label of the property. A field also takes `24*2`, a CSS value such as `50%`, or the name of a token such as `sm`. Enter saves it and goes back to the canvas, and Tab goes to the next field. The right arrow key at the end of a field goes on to its buttons, such as the unit and the × that resets it. To remove a value, empty its field and press Enter. A field that you only leave empty keeps its value.
+- **Numbers** — Type a value, press the arrow keys for 1 or with Shift for 10, or drag the label of the property. A field also takes `24*2`, a CSS value such as `50%`, or the name of a token such as `sm`. Enter saves it and goes back to the canvas, and Tab goes to the next field, for example from **Width** to **Height**. The right arrow key at the end of a field goes on to its buttons, such as Fixed, Hug and Fill, the unit and the × that resets it. Between Fixed, Hug and Fill, the arrow keys choose another one. To remove a value, empty its field and press Enter. A field that you only leave empty keeps its value.
 - **Tokens** — `sm`, `md` and the others are sizes of the design system. Keep them where you can, because they stay the same on every screen. The unit at the end of a field switches between a token and pixels.
 - **Size** — The three buttons beside **Width** and **Height** are Fixed, Hug and Fill. Fixed keeps the size. Hug follows the content. Fill takes the space that is left.
 - **On the canvas** — Drag the handles of the selection to resize it, and the hatched areas to change padding and gaps. Red lines show what a size is equal to. Hold `Ctrl` to turn snapping off, and Shift to write the nearest token. The padding or the gap can come from a [style sheet](#style-sheets), which is changed then. A component of your app has no handles here, because its size belongs to the component.
@@ -344,6 +344,8 @@ One window changes a file at a time. While somebody else drags or an assistant w
 ## Shortcuts
 
 `?` shows this list in Studio. Single letters work while no field is being edited.
+
+While the keyboard is on a control in Properties, shortcuts do not change or select layers, so `Ctrl+A`, `Ctrl+D` or pasting do nothing there. Click the canvas first, or press Enter in a field. What is about all of Studio works everywhere: undo and redo, `Ctrl+K`, `Ctrl+/`, `Ctrl+J`, `Ctrl+O`, `Ctrl+E`, `Ctrl+\` and the zoom.
 
 ### Tools
 
