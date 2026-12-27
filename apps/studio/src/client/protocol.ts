@@ -165,7 +165,14 @@ export type Capability = {
   host: string | null;
   address: string | null;
   /** Why nobody can tell what is reached. */
-  unclear: "address" | "alias" | "computed" | "text" | "unreadable" | null;
+  unclear:
+    | "address"
+    | "alias"
+    | "computed"
+    | "text"
+    | "elsewhere"
+    | "unreadable"
+    | null;
   /** What to send as `acknowledge` once the person agreed to it. */
   grant: string | null;
   line: number;
