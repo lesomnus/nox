@@ -7,7 +7,8 @@ export type Category =
   | "Controls"
   | "Navigation"
   | "Sections"
-  | "Data";
+  | "Data"
+  | "Discussion";
 
 /** A place that holds other elements. */
 export type Slot = {

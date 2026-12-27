@@ -89,11 +89,30 @@ export const presets = {
   ),
   Skeleton: empty('width="60%"'),
   Progress: empty('aria-label="Progress" value={40}'),
+  Comment: element(
+    'author="Mina" metadata="09:00"',
+    "Can you review the chart?",
+  ),
+  CommentActions: element(),
+  CommentReactions: empty(
+    'reactions={{ "👍": 2, "🎉": 1 }} myReactions={["👍"]} onToggle={() => {}}',
+  ),
+  ReactionPicker: empty('choices={["👍", "🎉", "❤️"]} onToggle={() => {}}'),
+  CommentThread: element("count={1} expanded onExpandedChange={() => {}}"),
+  CommentDateDivider: empty('value="2026-06-04T09:00:00"'),
+  Mention: element("", "@Alex"),
+  CommentComposer: empty(
+    'label="Write a comment" submitLabel="Send" value="" onChange={() => {}} onSubmit={() => {}}',
+  ),
+  CommentFormatToolbar: empty(
+    'items={[{ label: "Bold", value: "**", icon: "B" }, { label: "Italic", value: "_", icon: "I" }]} onSelect={() => {}}',
+  ),
 } satisfies Record<Name, Snippet>;
 
 /**
  * What an inserted component holds at first, where an empty one would show nothing. Catalog
- * components with literal properties, as in a `paste`, or with a handler that does nothing yet.
+ * components with literal properties, as in a `paste`, or with a handler that does nothing yet. A
+ * property that takes elements can hold one.
  */
 export const starters: Partial<Record<Name, string>> = {
   Dialog: `<DialogHeader>
@@ -137,6 +156,10 @@ export const starters: Partial<Record<Name, string>> = {
     <TableCell>Archived</TableCell>
   </TableRow>
 </TableBody>`,
+  CommentActions: `<ReactionPicker choices={["👍", "🎉", "❤️"]} onToggle={() => {}} />`,
+  CommentThread: `<Comment author="Alex" metadata="09:12">
+  It has the numbers of today now.
+</Comment>`,
 };
 
 export type PaletteItem = {
@@ -167,6 +190,20 @@ const item = (
   snippet,
   ...(starter && { starter }),
 });
+
+const avatar = (letter: string) =>
+  `avatar={
+    <Stack
+      align="center"
+      justify="center"
+      width="fill"
+      height="fill"
+      radius="full"
+      background="raised"
+    >
+      <Text size="sm">${letter}</Text>
+    </Stack>
+  }`;
 
 /** Familiar names for arrangements that need no component of their own. */
 export const layoutPresets: readonly PaletteItem[] = [
@@ -322,5 +359,56 @@ export const layoutPresets: readonly PaletteItem[] = [
     "Controls",
     `<Text>Setting</Text>
 <Switch label="Setting" checked={false} onChange={() => {}} />`,
+  ),
+  item(
+    "discussion",
+    "Discussion",
+    "Stack",
+    "Comments with reactions, a reply and a field for the next one",
+    element(),
+    "Discussion",
+    `<Comment
+  author="Mina"
+  ${avatar("M")}
+  metadata="09:00"
+  actions={
+    <CommentActions>
+      <ReactionPicker choices={["👍", "🎉", "❤️"]} onToggle={() => {}} />
+    </CommentActions>
+  }
+  reactions={
+    <CommentReactions
+      reactions={{ "👍": 2, "🎉": 1 }}
+      myReactions={["👍"]}
+      onToggle={() => {}}
+    />
+  }
+>
+  Can you review the chart?
+</Comment>
+<CommentThread count={1} expanded onExpandedChange={() => {}}>
+  <Comment
+    author="Alex"
+    ${avatar("A").replaceAll("\n", "\n  ")}
+    metadata="09:12"
+    replyTo={<Mention>@Mina</Mention>}
+  >
+    It has the numbers of today now.
+  </Comment>
+</CommentThread>
+<Comment
+  author="Noor"
+  ${avatar("N")}
+  metadata="09:30"
+>
+  Thanks, I will share it with the team.
+</Comment>
+<CommentComposer
+  label="Write a comment"
+  submitLabel="Send"
+  value=""
+  onChange={() => {}}
+  onSubmit={() => {}}
+/>`,
   ),
 ];

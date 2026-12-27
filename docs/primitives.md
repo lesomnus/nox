@@ -219,6 +219,7 @@ and Flexible.
 | Heading    | `<Text variant="heading" as="h2">`                                                      |
 | Text field | `<FormField label="Label"><input /></FormField>`                                        |
 | Text area  | `<FormField label="Label"><textarea rows={3} /></FormField>`                            |
+| Discussion | `<Stack>` with [comments](comment.md), reactions, a reply and a composer                |
 
 ## Editing TSX
 

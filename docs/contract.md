@@ -57,7 +57,7 @@ Padding per side (`paddingTop` and the others) belongs to the same group, as par
 - **Primitives** render one native element. They pass on `ref`, `className`, `style`, `data-*`, `aria-*` and every other attribute of that element.
 - **Existing components** do the same where their type includes the attributes of an element. In `surface.txt` these have lines such as `...HTMLAttributes`. An attribute that the component controls itself is left out of the type, such as `role` of `Switch`. A `className` is added to the classes of the component and does not replace them.
 - **Some take only their own properties**, among them `ActionMenu`, `Popover`, `EditableValue`, `SettingField`, `SearchChoice`, `ImageViewer`, `SourceEditor` and `TerminalWorkbench`. They ignore other attributes, so put those on an element around them.
-- `Checkbox`, `Radio`, `PageSearch`, `ListPage` and `DetailPage` have a wrapper. Attributes go to the element inside that they stand for.
+- `Checkbox`, `Radio`, `PageSearch`, `ListPage`, `DetailPage` and `CommentActions` have a wrapper. Attributes go to the element inside that they stand for.
 - The app owns state. Controls get a value and a callback, and Nox does not fetch or route. It stores two things in `localStorage`: the theme, through `ThemeProvider`, and recent choices, if `SearchChoice` gets a `historyKey`.
 
 ### Attributes that Studio uses

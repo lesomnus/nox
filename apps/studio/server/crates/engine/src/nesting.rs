@@ -15,6 +15,8 @@ pub struct Placed<'a> {
     pub root: Option<&'a str>,
     /// Whether it is told to be a button.
     pub button: bool,
+    /// Whether it is told to be a part of a form.
+    pub fieldset: bool,
 }
 
 impl<'a> Placed<'a> {
@@ -28,6 +30,12 @@ impl<'a> Placed<'a> {
 
     fn tag(&self) -> Option<&'a str> {
         self.root.or(self.name)
+    }
+
+    fn is_form(&self) -> bool {
+        self.tag() == Some("form")
+            || self.name == Some("CommentComposer")
+            || self.name == Some("Form") && !self.fieldset
     }
 }
 
@@ -104,6 +112,11 @@ impl Catalog {
         if tag == Some("form") && path.iter().any(|a| a.tag() == tag) {
             return Some("A form cannot be inside another form.".into());
         }
+        if place.name == Some("CommentComposer") && path.iter().any(Placed::is_form) {
+            return Some(format!(
+                "{title} is a form, and a form cannot be inside another form."
+            ));
+        }
         // A link holds what the element around it does.
         let around = path.iter().rposition(|a| a.name != Some("a"));
         if let Some(around) = around.filter(|around| around + 1 < path.len())
@@ -173,11 +186,13 @@ impl Catalog {
                 ..Placed::default()
             };
         }
-        let is_button = |value: &Value| matches!(value, Value::Text(text) if text == "button");
         let mut fields = layer.fields.iter();
-        let field = fields.find(|field| field.name == "as");
+        let kind = fields.find(|field| field.name == "as");
+        let kind = kind.and_then(|field| field.value.as_ref());
+        let is = |tag| matches!(kind, Some(Value::Text(text)) if text == tag);
         Placed {
-            button: field.is_some_and(|field| field.value.as_ref().is_some_and(is_button)),
+            button: is("button"),
+            fieldset: is("fieldset"),
             ..Placed::named(&layer.name)
         }
     }

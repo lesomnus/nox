@@ -15,6 +15,7 @@ const inner: readonly ComponentName[] = [
   "ListPage",
   "DetailPage",
   "PageSearch",
+  "CommentActions",
 ];
 /** They need a document to open in. The browser test of Studio includes them. */
 const portals: readonly ComponentName[] = ["Dialog", "Drawer"];

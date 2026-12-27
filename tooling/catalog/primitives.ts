@@ -235,7 +235,9 @@ export const primitives = {
       ...placement,
       id: text,
     },
-    slots: { children: { accepts: ["text", "Text", "Icon", "LinkButton"] } },
+    slots: {
+      children: { accepts: ["text", "Text", "Icon", "LinkButton", "Mention"] },
+    },
     example: "primitives-text--variants",
   }),
   Grid: define<GridProps>()({

@@ -144,6 +144,12 @@ const elementSlots = [
   "ListPage.toolbar",
   "DetailPage.toolbar",
   "SectionHeading.actions",
+  "Comment.avatar",
+  "Comment.actions",
+  "Comment.reactions",
+  "CommentComposer.toolbar",
+  "CommentComposer.submitIcon",
+  "CommentComposer.suggestions",
 ];
 
 describe.each(componentNames)("%s", (name) => {
@@ -317,6 +323,32 @@ describe("nesting", () => {
     );
     expect(nestingProblem("Switch", ["Form", "FormField"])).toBeUndefined();
     expect(nestingProblem("FormField", ["Dialog", "Form"])).toBeUndefined();
+  });
+  it("keeps the parts of a discussion where they work", () => {
+    expect(nestingProblem("CommentActions", ["Stack"])).toBe(
+      "CommentActions belongs directly inside Comment.",
+    );
+    expect(nestingProblem("CommentActions", ["Comment"], "actions")).toBe(
+      undefined,
+    );
+    expect(nestingProblem("Stack", ["Comment"], "author")).toMatch(
+      /^The author of Comment can only hold text, /,
+    );
+    expect(available("Text")).toContain("Mention");
+    for (const name of ["CommentThread", "CommentActions", "ReactionPicker"])
+      expect(nestingProblem(name, ["Button", "Comment"])).toContain(
+        "cannot be inside Button",
+      );
+    // It renders a form.
+    for (const outer of ["Form", "form", "CommentComposer"])
+      expect(nestingProblem("CommentComposer", [outer, "Box"])).toBe(
+        "CommentComposer is a form, and a form cannot be inside another form.",
+      );
+    const part = { name: "Form", props: { as: "fieldset" } };
+    expect(nestingProblem("CommentComposer", [part])).toBeUndefined();
+    expect(nestingProblem("CommentComposer", ["CommentThread"])).toBe(
+      undefined,
+    );
   });
   it("reports missing names, content and app connections", () => {
     const messages = lintScreen({
