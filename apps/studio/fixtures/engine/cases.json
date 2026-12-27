@@ -47722,7 +47722,7 @@
               "default": -2,
               "name": "count"
             },
-            { "kind": "text", "name": "title" },
+            { "kind": "text", "default": "x", "name": "title" },
             { "kind": "text", "default": "Hi", "name": "note", "value": "Now" },
             { "kind": "boolean", "default": false, "name": "open" },
             { "kind": "text", "name": "sort" }
@@ -47749,5 +47749,571 @@
         }
       ]
     }
+  },
+  {
+    "name": "components: what applies when nobody passes a property",
+    "source": "import { SIZE } from \"./size\";\nconst NOTE = \"from a const\";\nexport const HALF = 1 / 2;\nlet loose = \"changes\";\nconst TONES = { first: \"calm\", second: `lo${\"ud\"}` } as const;\nconst OPEN = { first: \"calm\" };\nconst NEVER = 1 / 0;\n\nfunction Meter({ note = NOTE, ratio = HALF * 3 - 1, size = SIZE, tone = TONES.second, open = OPEN.first, mode = loose, off = !true, none = undefined, nil = null, own = note, never = NEVER, \"aria-label\": label = `${NOTE}!`, ...rest }: {\n  note?: string; ratio?: number; size?: number; tone?: \"calm\" | \"loud\"; open?: string; mode?: string; off?: boolean; none?: string; nil?: string | null; own?: string; never?: number; \"aria-label\"?: string; later?: number;\n}) {\n  const { later = 7 % 4 } = rest;\n  return <p>{note}</p>;\n}\nconst Old = memo((props: { live?: boolean; label?: string; on?: boolean; deep?: number; given?: number }) => {\n  const NOTE = \"another\";\n  const { live = true, label = NOTE, on = Date.now() > 0, ...rest } = props;\n  const { deep = -(2 + 1) as number } = rest!;\n  const { given = 3 } = other;\n  return <p>{label}</p>;\n});\nexport default function Screen() {\n  return <main><Meter /><Old live={false} /></main>;\n}\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "h0",
+          "name": "p",
+          "html": true,
+          "line": 13,
+          "start": 733,
+          "end": 746,
+          "openingEnd": 736,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 13)",
+            "line": 13
+          },
+          "container": false,
+          "label": "{note}",
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "locked": "{note}",
+              "line": 13
+            }
+          ]
+        },
+        {
+          "id": "h1",
+          "name": "p",
+          "html": true,
+          "line": 20,
+          "start": 1051,
+          "end": 1065,
+          "openingEnd": 1054,
+          "depth": 0,
+          "placement": {
+            "by": "call",
+            "reason": "Passed to memo() (line 15)",
+            "line": 15
+          },
+          "container": false,
+          "label": "{label}",
+          "locked": "Shared expression",
+          "scope": "template",
+          "repeated": true,
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "locked": "{label}",
+              "line": 20
+            }
+          ]
+        },
+        {
+          "id": "h2",
+          "name": "main",
+          "html": true,
+          "line": 23,
+          "start": 1115,
+          "end": 1157,
+          "openingEnd": 1121,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 23)",
+            "line": 23
+          },
+          "container": true,
+          "fields": []
+        },
+        {
+          "id": "x0",
+          "name": "Meter",
+          "local": true,
+          "definition": { "line": 9, "start": 236 },
+          "line": 23,
+          "start": 1121,
+          "end": 1130,
+          "openingEnd": 1130,
+          "depth": 1,
+          "index": 0,
+          "container": false,
+          "fields": [
+            { "kind": "text", "default": "from a const", "name": "note" },
+            {
+              "kind": "number",
+              "signed": true,
+              "default": 0.5,
+              "name": "ratio"
+            },
+            { "kind": "number", "signed": true, "coded": true, "name": "size" },
+            {
+              "kind": "choice",
+              "options": ["calm", "loud"],
+              "default": "loud",
+              "name": "tone"
+            },
+            { "kind": "text", "coded": true, "name": "open" },
+            { "kind": "text", "coded": true, "name": "mode" },
+            { "kind": "boolean", "default": false, "name": "off" },
+            { "kind": "text", "name": "none" },
+            { "kind": "text", "name": "nil" },
+            { "kind": "text", "coded": true, "name": "own" },
+            {
+              "kind": "number",
+              "signed": true,
+              "coded": true,
+              "name": "never"
+            },
+            {
+              "kind": "text",
+              "default": "from a const!",
+              "name": "aria-label"
+            },
+            { "kind": "number", "signed": true, "default": 3, "name": "later" }
+          ],
+          "reorderGroup": "h2"
+        },
+        {
+          "id": "x1",
+          "name": "Old",
+          "local": true,
+          "definition": { "line": 15, "start": 756 },
+          "line": 23,
+          "start": 1130,
+          "end": 1150,
+          "openingEnd": 1150,
+          "depth": 1,
+          "index": 1,
+          "container": false,
+          "fields": [
+            {
+              "kind": "boolean",
+              "default": true,
+              "name": "live",
+              "value": false
+            },
+            { "kind": "text", "coded": true, "name": "label" },
+            { "kind": "boolean", "coded": true, "name": "on" },
+            { "kind": "number", "signed": true, "default": -3, "name": "deep" },
+            { "kind": "number", "signed": true, "name": "given" }
+          ],
+          "reorderGroup": "h2"
+        }
+      ]
+    }
+  },
+  {
+    "name": "extract: an import with the ending that the file writes",
+    "source": "import { Card } from \"./card.js\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <p>{tone}</p>\n    </main>\n  );\n}\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": { "components": [], "aliases": [["@/", "/src/"]] }
+    },
+    "command": {
+      "type": "extract",
+      "id": "h1",
+      "name": "HintCard",
+      "module": "./hint-card"
+    },
+    "expect": {
+      "output": "import { Card } from \"./card.js\";\nimport { HintCard } from \"./hint-card.js\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <HintCard tone={tone} />\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "extract: an import with the ending that the file writes, the new file",
+    "source": "import { Card } from \"./card.js\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <p>{tone}</p>\n    </main>\n  );\n}\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": { "components": [], "aliases": [["@/", "/src/"]] }
+    },
+    "command": {
+      "type": "extract",
+      "id": "h1",
+      "name": "HintCard",
+      "module": "./hint-card"
+    },
+    "expectFile": {
+      "output": "import type { Tone } from \"./home.js\";\n\nexport function HintCard({ tone }: { tone: Tone }) {\n  return <p>{tone}</p>;\n}\n"
+    }
+  },
+  {
+    "name": "extract: an import with the extension that the file writes",
+    "source": "import { Card } from \"../ui/card.tsx\";\nimport \"./home.css\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <p>{tone}</p>\n    </main>\n  );\n}\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": { "components": [], "aliases": [["@/", "/src/"]] }
+    },
+    "command": {
+      "type": "extract",
+      "id": "h1",
+      "name": "HintCard",
+      "module": "./hint-card"
+    },
+    "expect": {
+      "output": "import { Card } from \"../ui/card.tsx\";\nimport \"./home.css\";\nimport { HintCard } from \"./hint-card.tsx\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <HintCard tone={tone} />\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "extract: an import with the extension that the file writes, the new file",
+    "source": "import { Card } from \"../ui/card.tsx\";\nimport \"./home.css\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <p>{tone}</p>\n    </main>\n  );\n}\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": { "components": [], "aliases": [["@/", "/src/"]] }
+    },
+    "command": {
+      "type": "extract",
+      "id": "h1",
+      "name": "HintCard",
+      "module": "./hint-card"
+    },
+    "expectFile": {
+      "output": "import type { Tone } from \"./home.tsx\";\n\nexport function HintCard({ tone }: { tone: Tone }) {\n  return <p>{tone}</p>;\n}\n"
+    }
+  },
+  {
+    "name": "extract: an import with the ending of the app",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <p>{tone}</p>\n    </main>\n  );\n}\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "components": [],
+        "aliases": [["@/", "/src/"]],
+        "imports": { "ending": ".js", "alias": false }
+      }
+    },
+    "command": {
+      "type": "extract",
+      "id": "h1",
+      "name": "HintCard",
+      "module": "./hint-card"
+    },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { HintCard } from \"./hint-card.js\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <HintCard tone={tone} />\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "extract: an import with the ending of the app, the new file",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <p>{tone}</p>\n    </main>\n  );\n}\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "components": [],
+        "aliases": [["@/", "/src/"]],
+        "imports": { "ending": ".js", "alias": false }
+      }
+    },
+    "command": {
+      "type": "extract",
+      "id": "h1",
+      "name": "HintCard",
+      "module": "./hint-card"
+    },
+    "expectFile": {
+      "output": "import type { Tone } from \"./home.js\";\n\nexport function HintCard({ tone }: { tone: Tone }) {\n  return <p>{tone}</p>;\n}\n"
+    }
+  },
+  {
+    "name": "extract: an import with the extension of the app and the quotes of its formatter",
+    "source": "export type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <p>{tone}</p>\n    </main>\n  );\n}\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "components": [],
+        "aliases": [["@/", "/src/"]],
+        "imports": { "ending": ".tsx", "alias": true }
+      },
+      "format": { "singleQuote": true, "semi": false }
+    },
+    "command": {
+      "type": "extract",
+      "id": "h1",
+      "name": "HintCard",
+      "module": "./hint-card"
+    },
+    "expect": {
+      "output": "import { HintCard } from './hint-card.tsx'\n\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <HintCard tone={tone} />\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "extract: an import with the extension of the app and the quotes of its formatter, the new file",
+    "source": "export type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <p>{tone}</p>\n    </main>\n  );\n}\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "components": [],
+        "aliases": [["@/", "/src/"]],
+        "imports": { "ending": ".tsx", "alias": true }
+      },
+      "format": { "singleQuote": true, "semi": false }
+    },
+    "command": {
+      "type": "extract",
+      "id": "h1",
+      "name": "HintCard",
+      "module": "./hint-card"
+    },
+    "expectFile": {
+      "output": "import type { Tone } from './home.tsx'\n\nexport function HintCard({ tone }: { tone: Tone }) {\n  return <p>{tone}</p>\n}\n"
+    }
+  },
+  {
+    "name": "extract: an import with an alias, like the others",
+    "source": "import { Card } from \"@/ui/card\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <p>{tone}</p>\n    </main>\n  );\n}\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": { "components": [], "aliases": [["@/", "/src/"]] }
+    },
+    "command": {
+      "type": "extract",
+      "id": "h1",
+      "name": "HintCard",
+      "module": "./hint-card"
+    },
+    "expect": {
+      "output": "import { Card } from \"@/ui/card\";\nimport { HintCard } from \"@/screens/hint-card\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <HintCard tone={tone} />\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "extract: an import with an alias, like the others, the new file",
+    "source": "import { Card } from \"@/ui/card\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <p>{tone}</p>\n    </main>\n  );\n}\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": { "components": [], "aliases": [["@/", "/src/"]] }
+    },
+    "command": {
+      "type": "extract",
+      "id": "h1",
+      "name": "HintCard",
+      "module": "./hint-card"
+    },
+    "expectFile": {
+      "output": "import type { Tone } from \"@/screens/home\";\n\nexport function HintCard({ tone }: { tone: Tone }) {\n  return <p>{tone}</p>;\n}\n"
+    }
+  },
+  {
+    "name": "extract: a neighbor without the alias, like another one",
+    "source": "import { Card } from \"@/ui/card\";\nimport { Row } from \"./row\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <p>{tone}</p>\n    </main>\n  );\n}\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": { "components": [], "aliases": [["@/", "/src/"]] }
+    },
+    "command": {
+      "type": "extract",
+      "id": "h1",
+      "name": "HintCard",
+      "module": "./hint-card"
+    },
+    "expect": {
+      "output": "import { Card } from \"@/ui/card\";\nimport { Row } from \"./row\";\nimport { HintCard } from \"./hint-card\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <HintCard tone={tone} />\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "extract: a neighbor without the alias, like another one, the new file",
+    "source": "import { Card } from \"@/ui/card\";\nimport { Row } from \"./row\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <p>{tone}</p>\n    </main>\n  );\n}\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": { "components": [], "aliases": [["@/", "/src/"]] }
+    },
+    "command": {
+      "type": "extract",
+      "id": "h1",
+      "name": "HintCard",
+      "module": "./hint-card"
+    },
+    "expectFile": {
+      "output": "import type { Tone } from \"./home\";\n\nexport function HintCard({ tone }: { tone: Tone }) {\n  return <p>{tone}</p>;\n}\n"
+    }
+  },
+  {
+    "name": "extract: an import in a file at the root",
+    "source": "import { Card } from \"./ui/card.js\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <p>{tone}</p>\n    </main>\n  );\n}\n",
+    "options": {
+      "file": "home.tsx",
+      "project": { "components": [], "aliases": [["@/", "/src/"]] }
+    },
+    "command": {
+      "type": "extract",
+      "id": "h1",
+      "name": "HintCard",
+      "module": "./hint-card"
+    },
+    "expect": {
+      "output": "import { Card } from \"./ui/card.js\";\nimport { HintCard } from \"./hint-card.js\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <HintCard tone={tone} />\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "extract: an import in a file at the root, the new file",
+    "source": "import { Card } from \"./ui/card.js\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <p>{tone}</p>\n    </main>\n  );\n}\n",
+    "options": {
+      "file": "home.tsx",
+      "project": { "components": [], "aliases": [["@/", "/src/"]] }
+    },
+    "command": {
+      "type": "extract",
+      "id": "h1",
+      "name": "HintCard",
+      "module": "./hint-card"
+    },
+    "expectFile": {
+      "output": "import type { Tone } from \"./home.js\";\n\nexport function HintCard({ tone }: { tone: Tone }) {\n  return <p>{tone}</p>;\n}\n"
+    }
+  },
+  {
+    "name": "project: the first import uses the alias of the app",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ],
+        "imports": { "ending": "", "alias": true }
+      }
+    },
+    "command": { "type": "insert", "id": "n0", "name": "/src/ui/card#Card" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"@/ui/card\";\nexport default () => (\n  <Stack>\n    <Card title=\"Title\" />\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "project: the first import is relative as in the app",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nexport default () => <Stack></Stack>;\n",
+    "options": {
+      "file": "src/screens/home.tsx",
+      "project": {
+        "aliases": [["@/", "/src/"]],
+        "components": [
+          {
+            "id": "/src/ui/card#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/src/ui/card", "/src/ui"],
+            "container": true,
+            "text": true,
+            "fields": [
+              { "name": "title", "kind": "text", "required": true },
+              { "name": "tone", "kind": "choice", "options": ["calm", "loud"] },
+              { "name": "level", "kind": "number", "signed": true },
+              { "name": "open", "kind": "boolean" }
+            ],
+            "template": "<{tag} title=\"Title\" />",
+            "from": "/src/ui/card",
+            "presets": [
+              {
+                "id": "/src/ui/card#Card:loud",
+                "template": "<{tag} title=\"Loud\" tone=\"loud\">\n  <p>Text</p>\n</{tag}>"
+              }
+            ]
+          },
+          {
+            "id": "/src/ui/tag#default",
+            "name": "Tag",
+            "export": "default",
+            "modules": ["/src/ui/tag"],
+            "container": false,
+            "text": true,
+            "fields": [],
+            "template": "<{tag}>Tag</{tag}>",
+            "parents": ["Stack", "Card"],
+            "from": "/src/ui/tag.js"
+          },
+          {
+            "id": "@acme/ui#Badge",
+            "name": "Badge",
+            "export": "Badge",
+            "modules": ["@acme/ui"],
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "count",
+                "kind": "number",
+                "signed": true,
+                "required": true
+              }
+            ],
+            "template": "<{tag} count={1} />",
+            "from": "@acme/ui"
+          }
+        ],
+        "imports": { "ending": "", "alias": false }
+      }
+    },
+    "command": { "type": "insert", "id": "n0", "name": "/src/ui/card#Card" },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui/card\";\nexport default () => (\n  <Stack>\n    <Card title=\"Title\" />\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "puts a native control into a field without one",
+    "source": "import { FormField, Stack } from \"@lesomnus/nox\";\nexport default () => <Stack><FormField label=\"Name\" /></Stack>;\n",
+    "command": { "type": "insert", "id": "n1", "name": "input" },
+    "expect": {
+      "output": "import { FormField, Stack } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <FormField label=\"Name\">\n      <input aria-label=\"Label\" />\n    </FormField>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "puts an area for text into a field",
+    "source": "import { FormField, Stack } from \"@lesomnus/nox\";\nexport default () => <Stack><FormField label=\"Name\"></FormField></Stack>;\n",
+    "command": { "type": "insert", "id": "n1", "name": "textarea" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "refuses a tag that a field does not name",
+    "source": "import { FormField, Stack } from \"@lesomnus/nox\";\nexport default () => <Stack><FormField label=\"Name\" /></Stack>;\n",
+    "command": { "type": "insert", "id": "n1", "name": "section" },
+    "expect": { "error": true, "code": "unavailable_component" }
   }
 ]

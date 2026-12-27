@@ -392,3 +392,38 @@ function Amount({ count }: { count: number }) {
     );
   });
 });
+
+test.describe("in a file that writes the endings of its modules", () => {
+  const card = `import { Text } from '@lesomnus/nox'
+
+export function Card({ title }: { title: string }) {
+  return <Text>{title}</Text>
+}
+`;
+  const own = `import { Stack } from '@lesomnus/nox'
+import { Card } from './card.js'
+
+export type Tone = 'calm' | 'loud'
+export default function Screen({ tone = 'calm' }: { tone?: Tone }) {
+  return (
+    <Stack gap={8}>
+      <Card title={tone} />
+    </Stack>
+  )
+}
+`;
+  test.use({ source: own, files: { "card.tsx": card } });
+  test("both files write them", async ({ studio, page }) => {
+    const file = studio.file.replace("profile.tsx", "hint-card.tsx");
+    await create(studio, page, "calm", "Hint card");
+    await submit(page);
+    await expect(dialog(page)).toHaveCount(0);
+    await expect
+      .poll(studio.read)
+      .toContain("import { HintCard } from './hint-card.js'\n");
+    expect(readFileSync(file, "utf8")).toContain(
+      "import { Card } from './card.js'\nimport type { Tone } from './profile.js'\n",
+    );
+    await expect(studio.screen().getByText("calm")).toBeVisible();
+  });
+});

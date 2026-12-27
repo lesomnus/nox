@@ -4,6 +4,8 @@ import { themeTokens, type ThemeTokenKind } from "../../src/primitives/tokens";
 type Details = {
   /** Value in effect when the prop is omitted. Absent when nothing is applied. */
   default?: string | number | boolean;
+  /** Something is applied then that only running the code tells. */
+  coded?: boolean;
   /** `px` lengths, unitless `ratio` factors and integer `count` values. */
   unit?: "px" | "ratio" | "count";
   /** Token names accepted besides the kind's own values. */

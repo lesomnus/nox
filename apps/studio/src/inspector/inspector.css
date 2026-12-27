@@ -1048,3 +1048,7 @@
   flex-wrap: wrap;
   gap: 4px 12px;
 }
+.field-coded {
+  color: var(--ui-muted);
+  font-size: 12px;
+}

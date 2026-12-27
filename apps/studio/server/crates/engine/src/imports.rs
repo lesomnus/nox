@@ -177,10 +177,11 @@ pub enum Clause<'a> {
 pub fn create(source: &str, head: &Head, module: &str, clause: Clause, style: &Style) -> Change {
     let newline = newline(source);
     let last = head.import;
+    let own = style.quoted("");
     let like = match (last, head.directive) {
         (Some((_, module)), _) => module.of(source),
         (None, Some(directive)) => directive.of(source),
-        _ => "\"",
+        _ => &own,
     };
     let quote = if like.starts_with('\'') { '\'' } else { '"' };
     let end = if has_semicolons(source, head, style) {
@@ -217,20 +218,18 @@ pub fn create(source: &str, head: &Head, module: &str, clause: Clause, style: &S
 }
 
 /// The import of types that a file next to this one has.
-pub fn types(source: &str, head: &Head, file: &str, names: &[&str], style: &Style) -> String {
+pub fn types(source: &str, head: &Head, module: &str, names: &[&str], style: &Style) -> String {
     let own = match head.import {
         Some((_, module)) => module.of(source).to_owned(),
         None => style.quoted(""),
     };
     let quote = if own.starts_with('\'') { '\'' } else { '"' };
-    let module = file.rsplit('/').next().unwrap_or(file);
-    let module = module.strip_suffix(".tsx").unwrap_or(module);
     let end = if has_semicolons(source, head, style) {
         ";"
     } else {
         ""
     };
-    let line = |list: String| format!("import type {list} from {quote}./{module}{quote}{end}");
+    let line = |list: String| format!("import type {list} from {quote}{module}{quote}{end}");
     let short = line(joined(names, style));
     if style.columns(&short) > style.width && names.len() > 1 {
         line(spread(source, names, style))

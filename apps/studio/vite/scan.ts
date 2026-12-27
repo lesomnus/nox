@@ -8,9 +8,16 @@ import {
   moduleOf,
   moduleOfFile,
   noProject,
+  type Project,
   type PropField,
   type Variant,
 } from "../../../tooling/catalog";
+import {
+  constant,
+  defaultsIn,
+  frozen,
+  type Plain,
+} from "../src/source/defaults";
 import type { ComponentSetup } from "../package/index.mjs";
 import {
   aliasesOf,
@@ -457,27 +464,42 @@ function describe(
     functionOf(node)?.body;
   /** What a component gives its props if nobody passes them, as far as that is a plain value. */
   function givenIn({ declarations }: TS.Symbol) {
-    const given = new Map<string, string | number | boolean>();
-    const pattern = functionOf(declarations?.[0])?.parameters[0]?.name;
-    if (!pattern || !ts.isObjectBindingPattern(pattern)) return given;
-    for (const { propertyName, name, initializer: value } of pattern.elements) {
-      const key = propertyName ?? name;
-      if (!value || !(ts.isIdentifier(key) || ts.isStringLiteral(key)))
-        continue;
-      const { TrueKeyword, FalseKeyword, MinusToken } = ts.SyntaxKind;
-      if (ts.isStringLiteral(value)) given.set(key.text, value.text);
-      else if (ts.isNumericLiteral(value))
-        given.set(key.text, Number(value.text));
-      else if (value.kind === TrueKeyword) given.set(key.text, true);
-      else if (value.kind === FalseKeyword) given.set(key.text, false);
-      else if (
-        ts.isPrefixUnaryExpression(value) &&
-        value.operator === MinusToken &&
-        ts.isNumericLiteral(value.operand)
-      )
-        given.set(key.text, -Number(value.operand.text));
-    }
-    return given;
+    const component = functionOf(declarations?.[0]);
+    return component
+      ? defaultsIn(ts, component, meantBy)
+      : new Map<string, Plain | undefined>();
+  }
+  /** The value of a constant, which can come from another file. */
+  function meantBy(
+    it: TS.Identifier | TS.PropertyAccessExpression,
+    depth = 0,
+  ): Plain | undefined {
+    if (depth > MAX_DEPTH) return;
+    const own = ts.isIdentifier(it) ? it : it.expression;
+    // What is short for a member of an object is not that member.
+    const symbol = ts.isShorthandPropertyAssignment(own.parent)
+      ? checker.getShorthandAssignmentValueSymbol(own.parent)
+      : checker.getSymbolAtLocation(own);
+    if (!symbol) return;
+    const { valueDeclaration: node } =
+      symbol.flags & ts.SymbolFlags.Alias
+        ? checker.getAliasedSymbol(symbol)
+        : symbol;
+    if (
+      !node ||
+      !ts.isVariableDeclaration(node) ||
+      !node.initializer ||
+      !ts.isSourceFile(node.parent.parent.parent) ||
+      (node.parent.flags & ts.NodeFlags.BlockScoped) !== ts.NodeFlags.Const
+    )
+      return;
+    const members = frozen(ts, node.initializer);
+    const value = ts.isIdentifier(it)
+      ? members
+        ? undefined
+        : node.initializer
+      : members?.get(it.name.text);
+    return value && constant(ts, value, (next) => meantBy(next, depth + 1));
   }
   /**
    * The tag of HTML that a component always renders around everything else, if it renders any. It
@@ -877,6 +899,12 @@ function describe(
       : built > bare || strict
         ? ".js"
         : "";
+  const imports: Project["imports"] = {
+    ending: ending === "source" ? ".tsx" : ending,
+    alias:
+      own.filter((s) => !s.startsWith(".")).length >
+      own.filter((s) => s.startsWith("../")).length,
+  };
 
   function add(
     symbol: TS.Symbol,
@@ -982,7 +1010,9 @@ function describe(
           ...field,
           ...detailsOf(prop, field),
           // The code knows better than a comment.
-          ...(given.has(name) && { default: given.get(name) }),
+          ...(given.get(name) !== undefined
+            ? { default: given.get(name) }
+            : given.has(name) && { coded: true }),
           ...(!optional && { required: true }),
         } as Field);
     }
@@ -1200,7 +1230,7 @@ function describe(
   }
   return {
     found: {
-      project: { components, locals, aliases, renders },
+      project: { components, locals, aliases, imports, renders },
       screenProps,
       notices,
     },

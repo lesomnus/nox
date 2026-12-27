@@ -447,8 +447,8 @@ impl<'a> Batch<'a> {
         // The engine wrote this import itself, from the catalog.
         verify::permissions(before, after, &scope, |module| {
             let catalog = &self.engine.catalog;
-            let is_new =
-                matches!(&action, Action::Extract { module: Some(new), .. } if new == module);
+            let is_new = matches!(&action, Action::Extract { module: Some(new), .. }
+                if document.beside(new) == module);
             is_new || module == catalog.module || catalog.project.has_module(self.file, module)
         })?;
         let after = self.engine.document(step.source.as_str(), self.file);

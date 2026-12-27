@@ -180,6 +180,12 @@ export function paste(given = clip?.text) {
   const itself = ids.some((id) => into.includes(id));
   const direct = whole && !itself && ids.every((id) => isLoose(byId(id)));
   if (direct) return copyInto(ids, place);
+  // The place is only right for the element itself. What is in it has to be allowed there as well.
+  const home = whole && itself && byId(place.parent);
+  for (const id of home ? ids : []) {
+    const reason = refusal(layers, home as Layer, byId(id)!);
+    if (reason) return notify(reason);
+  }
   // What is around the element has the same values for a copy inside.
   if (whole && itself && hasCode(source)) return pasteInside(ids, place);
   if (whole && !rootsOf(given)) return pasteForeign();
