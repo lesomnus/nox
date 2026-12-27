@@ -931,6 +931,22 @@ async fn an_agent_gets_a_picture_from_the_browser_of_its_approver() {
     let failed = it.ai.ok("capture.read", capture).await;
     assert_eq!(failed["problem"], "Another screen is open.");
 
+    // The problems of the layout alone, without a picture.
+    let mut layout = ask.clone();
+    layout["layout"] = json!(true);
+    let capture = it.ai.ok("capture.request", layout).await;
+    let mut found = capture.clone();
+    found["layout"] =
+        json!({ "revision": it.file.revision, "frame": 480, "broken": vec!["n1"; 51] });
+    assert_eq!(
+        it.human.err("capture.resolve", found.clone()).await,
+        "invalid_request"
+    );
+    found["layout"]["broken"] = json!(["n1"]);
+    it.human.ok("capture.resolve", found.clone()).await;
+    let done = it.ai.ok("capture.read", capture).await;
+    assert_eq!(done, json!({ "state": "done", "layout": found["layout"] }));
+
     it.ai.ok("task.rollback", json!({ "task": it.task })).await;
     assert_eq!(it.ai.err("capture.request", ask).await, "task_closed");
 }
