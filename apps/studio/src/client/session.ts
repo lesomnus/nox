@@ -515,6 +515,11 @@ export class EditSession {
   /** Whether two lists of classes have something to say about the same look. */
   clash: (one: readonly string[], other: readonly string[]) => boolean = () =>
     false;
+  /**
+   * The model of a version that only the screen has shown. The next save can come before this client
+   * has asked the edit server for it, which only has the newest one.
+   */
+  seen: (revision: string) => Model | undefined = () => undefined;
 
   private sheets = new Set<string>();
 
@@ -1017,7 +1022,8 @@ export class EditSession {
   /** The layers of a recent revision without syntax errors. */
   modelOf(revision: string) {
     const known = this.models.get(revision);
-    return known?.diagnostics.length ? undefined : known?.model;
+    if (!known) return this.seen(revision);
+    return known.diagnostics.length ? undefined : known.model;
   }
 
   /**
@@ -1504,9 +1510,15 @@ export class EditSession {
         "Fix the syntax errors in this file before editing.",
       );
     this.followSaved();
-    const way = this.links.trace(from, base, this.left.has(from));
-    if (!way) throw conflict();
-    return way;
+    const trace = () => this.links.trace(from, base, this.left.has(from));
+    const way = trace();
+    if (way) return way;
+    const [seen, now] = [this.modelOf(from), this.modelOf(base)];
+    if (seen && now)
+      this.links.jump(from, base, matchLayers(seen.layers, now.layers));
+    const found = trace();
+    if (!found) throw conflict();
+    return found;
   }
 
   /** Compares each saved version with the one before, if this client did not make it. */

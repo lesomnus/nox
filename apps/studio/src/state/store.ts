@@ -984,6 +984,7 @@ export function connect(edit: EditSession) {
   edit.describe = (commands, layers = []) =>
     summarize(commands, layers, labelOfItem);
   edit.clash = clash;
+  edit.seen = (revision) => knownVersion(revision)?.model;
   edit.itemize = (commands, layers = []) => itemize(commands, layers);
   const { client } = edit;
   const unsubscribe = edit.subscribe(() => {

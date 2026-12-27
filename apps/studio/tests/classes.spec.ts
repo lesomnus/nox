@@ -195,6 +195,7 @@ test("an agent changes classes next to those that a person adds", async ({
     ]);
     await outside.use("studio_commit", { note: "It is larger as well." });
     await page.getByRole("tab", { name: "Assistant" }).click();
+    await expect(page.getByText("It is larger as well.")).toBeVisible();
     await review.getByRole("button", { name: "Save" }).click();
     await studio.saved(
       source.replace('"text-sm"', '"text-lg shadow-md opacity-50 italic"'),

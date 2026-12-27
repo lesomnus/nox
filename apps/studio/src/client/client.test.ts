@@ -553,6 +553,23 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
       expect(list()).toBe("text-sm mt-2 mb-4");
     });
 
+    it("go on from a version that only the screen has shown", async () => {
+      const other = await open();
+      const shown = await other.apply(change("h1", ["shadow-md"]));
+      const { model } = other.getState();
+      await other.apply(change("h1", ["italic"]));
+      await until(() => list() === "text-sm shadow-md italic");
+      const late = await open();
+      const { code } = await failure(
+        late.apply(change("h1", ["opacity-50"]), { at: shown.revision }),
+      );
+      expect(code).toBe("revision_conflict");
+      late.seen = (revision) =>
+        revision === shown.revision ? model : undefined;
+      await late.apply(change("h1", ["opacity-50"]), { at: shown.revision });
+      expect(list()).toBe("text-sm shadow-md italic opacity-50");
+    });
+
     it("tell a page with an older version what it does not have", async () => {
       const edit = await open();
       const { revision } = edit.getState();
