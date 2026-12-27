@@ -1,7 +1,7 @@
 import type { Layer, Model } from "../../../../tooling/catalog";
 import { untidyIn, useUntidy } from "../canvas/untidy";
 import type { TidyItem, TidyList } from "../client/chat";
-import { isExact, lookText, type Finding } from "../state/tidy";
+import { isExact, lookText, textNear, type Finding } from "../state/tidy";
 import type { Suggestion } from "./suggestions";
 
 /*
@@ -28,15 +28,17 @@ const ITEMS_MAX = 100;
 const cut = (text: string) =>
   text.length > 300 ? `${text.slice(0, 299)}…` : text;
 function itemOf(finding: Finding, layers: readonly Layer[]): TidyItem {
-  const { kind, property, has, to, look, note, commands } = finding;
+  const { kind, property, has, to, worth, look, note, commands } = finding;
   const named = finding.layers.slice(0, 50).map((id) => {
     const layer = layers.find((l) => l.id === id);
-    return `${id} ${layer?.name ?? ""}`;
+    const text = textNear(layers, id);
+    return `${id} ${layer?.name ?? ""}${text && ` ${/^around “/.test(text) ? text.slice(0, 60) : `“${text.slice(0, 60)}”`}`}`;
   });
   const by = lookText(finding);
   return {
     ...{ kind, layers: named, property, has: cut(has) },
     ...(to && { to: cut(to) }),
+    ...(worth && { worth }),
     look: look === "same" ? "exact" : "check" in look ? "unsure" : "changes",
     ...(by && { by }),
     ...(note && { note }),

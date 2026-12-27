@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { format, resolveConfig } from "prettier";
+import { tidyItems } from "../agent/tidy";
 import { expect, test, type Studio } from "./studio";
 
 const source = `import { Box, Stack, Text } from "@lesomnus/nox";
@@ -87,6 +89,22 @@ const looks = (studio: Studio) =>
         }),
     );
 
+/** Where each text is and how it looks, which containers do not change. */
+const seen = (studio: Studio) =>
+  studio
+    .screen()
+    .locator("[data-nox-node]")
+    .evaluateAll((nodes) =>
+      nodes
+        .filter((node) => [...node.childNodes].some((n) => n.nodeType === 3))
+        .map((node) => {
+          const { x, y, width, height } = node.getBoundingClientRect();
+          const { color, font, letterSpacing } = getComputedStyle(node);
+          const at = [x, y, width, height].map((v) => Math.round(v * 10));
+          return { text: node.textContent, at, color, font, letterSpacing };
+        }),
+    );
+
 test("what is exact is applied without the assistant, as one step, and the screen stays", async ({
   studio,
   page,
@@ -94,12 +112,24 @@ test("what is exact is applied without the assistant, as one step, and the scree
   const { tidy, toggle, in: button } = parts(page);
   await expect(toggle).toHaveText("Tidy · 9");
   await toggle.click();
-  await expect(tidy.getByRole("group", { name: "Exact" })).toContainText(
-    '16 → padding="lg"',
+  const group = (name: string) => tidy.getByRole("group", { name });
+  // Each line has the name and the text of its layer, and says what changes.
+  await expect(group("Styles with a property")).toContainText(
+    "Text" + "Lin Park",
   );
-  await expect(
-    tidy.getByRole("group", { name: "For you to look at" }),
-  ).toContainText("2 px more");
+  const near = group("Raw values with a token");
+  await expect(near).toContainText("14→lg (16)");
+  await expect(near).toContainText("2 px more");
+  await expect(near).toContainText("around “Seoul”");
+  const rows = tidy.getByRole("listitem");
+  await expect(rows).toHaveCount(9);
+  await tidy.getByRole("radio", { name: "Exact · 7" }).check();
+  await expect(rows).toHaveCount(7);
+  await tidy.getByRole("radio", { name: "Changes · 2" }).check();
+  await expect(rows).toHaveCount(2);
+  await rows.first().hover();
+  await expect(page.locator(".hover")).toContainText("Stack");
+  await tidy.getByRole("radio", { name: "All" }).check();
   const before = await looks(studio);
   await button("Apply 7 exact ones").click();
   await studio.saved(exact);
@@ -200,6 +230,47 @@ test.describe("without an assistant", () => {
   });
 });
 
+/** What somebody made in a hurry. See `state/tidy.rough.txt`. */
+const rough = readFileSync("apps/studio/src/state/tidy.rough.txt", "utf8");
+for (const [width, theme] of [
+  [320, "Light"],
+  [960, "Light"],
+  [960, "Dark"],
+] as const)
+  test.describe(`a rough screen at ${width} px, ${theme}`, () => {
+    test.use({ source: rough, agent: "off" });
+    test("looks the same after what is exact", async ({ studio, page }) => {
+      test.slow();
+      const { toggle, tidy } = parts(page);
+      const bar = page.getByRole("toolbar", { name: "Studio" });
+      await bar.getByRole("radio", { name: String(width) }).check();
+      await studio.button("Theme").click();
+      await page
+        .getByRole("group", { name: "Studio theme" })
+        .getByRole("menuitemcheckbox", { name: theme })
+        .click();
+      await expect(studio.screen().locator("html")).toHaveAttribute(
+        "data-ui-theme",
+        theme.toLowerCase(),
+      );
+      await expect(studio.screen().locator("html")).toHaveJSProperty(
+        "clientWidth",
+        width,
+      );
+      await toggle.click();
+      const before = await seen(studio);
+      const apply = tidy.getByRole("button", { name: /^Apply/ });
+      await apply.click();
+      await expect.poll(studio.read).not.toBe(rough);
+      await studio.saved(studio.read());
+      expect(await seen(studio)).toEqual(before);
+      await isClean(studio.read());
+      await page.locator(".viewport").focus();
+      await page.keyboard.press("Control+z");
+      await studio.saved(rough);
+    });
+  });
+
 test.describe("rows of a list", () => {
   const list = `import { Stack, Text } from "@lesomnus/nox";
 
@@ -254,5 +325,54 @@ export default function Note() {
     // Another rule could win, so somebody has to look.
     await expect(button("Ask the assistant for 1")).toBeVisible();
     await expect(tidy.getByRole("button", { name: /^Apply/ })).toHaveCount(0);
+  });
+});
+
+test.describe("an agent from outside", () => {
+  test.use({ agent: "off" });
+  test("gets what was found with the request", async ({ studio, page }) => {
+    const { toggle, in: button } = parts(page);
+    await studio.button("Assistant").click();
+    const config = JSON.parse(
+      await page.getByLabel("MCP configuration", { exact: true }).innerText(),
+    ).mcpServers["nox-studio"];
+    const [{ Client }, { StdioClientTransport }] = await Promise.all([
+      import("@modelcontextprotocol/client"),
+      import("@modelcontextprotocol/client/stdio"),
+    ]);
+    const env = { ...(process.env as Record<string, string>), ...config.env };
+    const client = new Client({ name: "outside", version: "1" });
+    await client.connect(new StdioClientTransport({ ...config, env }));
+    const use = async (name: string, args: Record<string, unknown> = {}) => {
+      const { content } = await client.callTool({ name, arguments: args });
+      return JSON.parse((content as { text: string }[])[0].text);
+    };
+    try {
+      await use("studio_documents");
+      await page.getByRole("combobox", { name: "Agent" }).click();
+      await page.getByRole("option", { name: "AI agent" }).click();
+      await page.getByRole("tab", { name: "Properties" }).click();
+      await toggle.click();
+      const waiting = use("studio_task", { wait_seconds: 30 });
+      await button("Ask the assistant for the other 2").click();
+      const { request, context, may_change } = await waiting;
+      expect(request).toContain("Tidy the rest of this screen");
+      const items = tidyItems(context);
+      expect(items.map((i) => i.has)).toEqual(["14", '"#1a1a1a"']);
+      const { path } = may_change.targets[0];
+      const { revision } = await use("studio_read", { path });
+      const commands = items.flatMap((i) => i.commands);
+      await use("studio_edit", { path, revision, commands });
+      await use("studio_commit", { note: "Tidied up." });
+      await page
+        .getByRole("button", { name: "Save", exact: true })
+        .first()
+        .click();
+      await studio.saved(
+        source.replace("gap={14}", 'gap="lg"').replace("#1a1a1a", "surface"),
+      );
+    } finally {
+      await client.close();
+    }
   });
 });
