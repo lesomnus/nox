@@ -14,7 +14,7 @@ npx nox-studio
 
 - Use the Studio of the same version as Nox where you can. With another version, Studio offers what the catalog of the app's Nox lists (`@lesomnus/nox/catalog.json`), or leaves out what an older one lacks. It says so in the terminal and in Issues. It starts with every Nox that has the components Studio itself is made of, and otherwise names what is missing.
 - The app needs Vite 7 or later, `@vitejs/plugin-react` and React 19.
-- The first start compiles the edit server, which needs [Rust](https://rustup.rs). `NOX_STUDIO_SERVER` names a server that is already built.
+- The first start compiles the edit server, which needs [Rust](https://rustup.rs) and can take several minutes. The terminal shows the progress. `NOX_STUDIO_SERVER` names a server that is already built.
 - Studio keeps the journal of unfinished edits in `.nox-studio`, which git ignores by itself.
 
 ## Tell it about the app

@@ -37,7 +37,7 @@ npm run dev:studio
 
 The first start takes a few minutes. Open the address that it prints, which is normally <http://127.0.0.1:6010>, in Chrome or another browser based on Chromium, where all of Studio is tested. The basics also work in Firefox. In Safari, some changes that the app makes by itself can be missed, so use another browser for now.
 
-For your own app, a developer [sets Studio up once](../package/README.md). After that, `npx nox-studio` starts it.
+For your own app, a developer [sets Studio up once](../package/README.md). After that, `npx nox-studio` starts it. The first start there also compiles the edit server of Studio, which can take several minutes. The terminal says how far it is. Every later start takes seconds.
 
 **Studio saves every change to the file at once.** There is no separate save button. Commit your work in Git before you try things out, or work on a copy of a screen.
 
@@ -221,7 +221,7 @@ Where a component shows what each use puts into it, Layers has a row such as **c
 
 A component inside of it opens in the same way. A component cannot go into itself, or into one that it contains, because it would then never end. Studio says which one contains which. If the code has such a loop already, the canvas says that the component renders itself without end, and you can still remove one of the elements that make it.
 
-You can copy a use of a component and paste it into another file. Studio adds the import. A component that its file keeps to itself stays there, and Studio says so. A use has no name of its own in Layers, because it is called like its component.
+You can copy a use of a component and paste it into another file, also together with other elements. Studio adds the import. A component that its file does not export cannot be used elsewhere, and Studio says so. A use has no name of its own in Layers, because it is called like its component.
 
 It makes no difference whether a component has a file of its own or is in the file of the screen.
 
