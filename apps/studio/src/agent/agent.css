@@ -614,8 +614,7 @@ p.card-hint.card-hint {
 }
 
 /* What new code can do */
-.task-card p + .reach,
-.task-card p + .reach-none {
+.task-card p + .reach {
   margin-top: 8px;
 }
 .reach-none {
@@ -639,6 +638,10 @@ p.card-hint.card-hint {
   padding: 6px 8px;
   border: 1px solid var(--studio-line-strong);
   border-radius: 6px;
+}
+.reach-note strong {
+  font-weight: 550;
+  color: var(--ui-text);
 }
 .reach-tick small,
 .reach-note {

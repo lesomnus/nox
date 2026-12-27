@@ -29,8 +29,10 @@ export function wordsFor(c: Capability) {
     case "window":
       return `Reaches other windows with ${name}`;
     case "code":
-      return unclear === "unreadable"
-        ? "Has a syntax error, so Studio cannot tell what it does"
+      if (unclear === "unreadable")
+        return "Has a syntax error, so Studio cannot tell what it does";
+      return unclear === "elsewhere"
+        ? `Runs code that this list cannot read, with ${name}`
         : `Runs a text as code with ${name}`;
     case "html":
       return `Makes elements from a text with ${name}`;
@@ -42,6 +44,8 @@ export function permissionFor({ kind, name, host, unclear }: Capability) {
   if (host) return `Let it talk to ${host}`;
   if (unclear === "address")
     return "Let it talk to an address worked out at run time";
+  if (unclear === "elsewhere")
+    return `Let it run code that this list cannot read (${name})`;
   if (kind === "code" || kind === "html")
     return unclear === "unreadable"
       ? "Let it run although nobody can tell what it does"
@@ -60,6 +64,21 @@ export function limitOf(c: Capability, network: FrameNetwork) {
     ? `The network policy lets it reach only ${network.hosts.join(", ")}.`
     : "The network policy lets it reach only this app’s own server.";
 }
+
+/** What holds, whatever the list says. The list is made from the code, and the policy is not. */
+export function certaintyOf({ mode, hosts }: FrameNetwork) {
+  const reading = "This list is a reading of the code, not a guarantee.";
+  if (mode === "open")
+    return `${reading} To block the network, set frameNetwork in nox-studio.config.ts.`;
+  return mode === "listed" && hosts.length
+    ? `${reading} The browser blocks every address but ${hosts.join(", ")} and this app’s own server.`
+    : `${reading} The browser blocks every address but this app’s own server.`;
+}
+export const NETWORK_NAMES: Record<FrameNetwork["mode"], string> = {
+  open: "Network: open to every address",
+  listed: "Network: only listed hosts",
+  "same-origin": "Network: only this app’s own server",
+};
 
 /** One line or tick for the same thing, however often it is in the files. */
 export function oneEach<T>(items: readonly T[], keyOf: (item: T) => string) {

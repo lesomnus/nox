@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { openGrants, type Capability, type Task } from "../client";
-import { limitOf, permissionFor, wordsFor } from "./reach-words";
+import { certaintyOf, limitOf, permissionFor, wordsFor } from "./reach-words";
 
 const some = (c: Partial<Capability>): Capability => ({
   document: "d-1",
@@ -34,6 +34,28 @@ test("says what the code does without a word of code where it can", () => {
   );
   const pad = some({ kind: "import", name: "left-pad", missing: true });
   expect(wordsFor(pad)).toBe("Loads left-pad, which is not in package.json");
+});
+
+test("does not claim more than a reading of the code can tell", () => {
+  const worker = some({
+    kind: "code",
+    name: "Worker",
+    unclear: "elsewhere",
+    grant: "r",
+  });
+  expect(wordsFor(worker)).toBe(
+    "Runs code that this list cannot read, with Worker",
+  );
+  expect(permissionFor(worker)).toContain("cannot read (Worker)");
+  expect(certaintyOf({ mode: "open", hosts: [] })).toMatch(
+    /not a guarantee\. To block the network, set frameNetwork/,
+  );
+  expect(certaintyOf({ mode: "same-origin", hosts: [] })).toMatch(
+    /blocks every address but this app’s own server/,
+  );
+  expect(certaintyOf({ mode: "listed", hosts: ["a.dev"] })).toContain(
+    "but a.dev and",
+  );
 });
 
 test("a tick does not widen the policy, and the card says so", () => {
