@@ -274,6 +274,10 @@ export default function Page() {
     await expect
       .poll(studio.read)
       .toContain("<Card onRetryPress={() => setOpen((value) => !value)} />");
+    // Its place is under Interaction, and not a second time among the other properties.
+    await expect(event).toHaveText("Toggle open");
+    await expect(section(page, "Behavior")).toContainText("On load");
+    await expect(section(page, "Behavior")).not.toContainText("On retry press");
     await page.keyboard.press("p");
     await studio.screen().getByRole("button", { name: "Retry" }).click();
     await expect(studio.screen().getByText("All about it")).toBeVisible();
