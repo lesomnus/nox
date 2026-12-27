@@ -85,8 +85,8 @@ export function declaredProps(
 ): Fields {
   const fields: Fields = new Map();
   const type = propsType(declaration);
-  const members = type && membersOf(ast, type);
-  for (const member of members ?? []) {
+  const found = type && membersOf(ast, type);
+  for (const member of found?.members ?? []) {
     if (!ts.isPropertySignature(member)) continue;
     const { name } = member;
     if (!ts.isIdentifier(name) && !ts.isStringLiteral(name)) continue;
@@ -125,6 +125,23 @@ function functionOf(node: ts.Node): ts.FunctionLikeDeclaration | undefined {
     value = value.arguments[0];
   return functionOf(value);
 }
+/** What the source says about what goes between the tags of a component. */
+export function insideOf(
+  ast: ts.SourceFile,
+  declaration: ts.Node,
+): "any" | "text" | undefined {
+  const type = propsType(declaration);
+  const found = type && membersOf(ast, type);
+  if (found?.withChildren) return "any";
+  const children = found?.members
+    .filter(ts.isPropertySignature)
+    .filter((m) => /^["']?children["']?$/.test(m.name.getText(ast)))
+    .at(-1);
+  const field = fieldOf(children?.type);
+  if (field?.kind === "slot") return "any";
+  if (field?.kind === "text") return field.slot ? "any" : "text";
+}
+
 function propsType(node: ts.Node): ts.TypeNode | undefined {
   // const Card: FC<Props> = …
   if (ts.isVariableDeclaration(node) && node.initializer && node.type)
@@ -133,15 +150,29 @@ function propsType(node: ts.Node): ts.TypeNode | undefined {
       : undefined;
   return functionOf(node)?.parameters[0]?.type;
 }
-function membersOf(ast: ts.SourceFile, type: ts.TypeNode) {
-  if (ts.isTypeLiteralNode(type)) return type.members;
-  if (!ts.isTypeReferenceNode(type) || !ts.isIdentifier(type.typeName)) return;
-  const name = type.typeName.text;
+type Members = { members: readonly ts.TypeElement[]; withChildren?: boolean };
+function membersOf(
+  ast: ts.SourceFile,
+  type: ts.TypeNode,
+  isNamed = false,
+): Members | undefined {
+  if (ts.isTypeLiteralNode(type)) return { members: type.members };
+  if (!ts.isTypeReferenceNode(type)) return;
+  const { typeName, typeArguments } = type;
+  const called = ts.isIdentifier(typeName) ? typeName : typeName.right;
+  if (called.text === "PropsWithChildren") {
+    const [rest] = typeArguments ?? [];
+    if (isNamed && rest && ts.isTypeReferenceNode(rest)) return;
+    const members = rest && membersOf(ast, rest, isNamed)?.members;
+    return { members: members ?? [], withChildren: true };
+  }
+  if (isNamed || !ts.isIdentifier(typeName)) return;
+  const name = typeName.text;
   for (const outer of ast.statements) {
     if (ts.isInterfaceDeclaration(outer) && outer.name.text === name)
-      return outer.members;
+      return { members: outer.members };
     if (ts.isTypeAliasDeclaration(outer) && outer.name.text === name)
-      return ts.isTypeLiteralNode(outer.type) ? outer.type.members : undefined;
+      return membersOf(ast, outer.type, true);
   }
 }
 
