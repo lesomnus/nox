@@ -299,6 +299,42 @@ test.describe("what applies as long as a use says nothing", () => {
   });
 });
 
+test.describe("what applies because of ?? and ||", () => {
+  const given = `import { Button, Text } from "@lesomnus/nox";
+
+type Props = { label?: string; off?: boolean; look?: "solid" | "ghost"; note?: string };
+export function Offer(props: Props) {
+  const { note } = props;
+  return (
+    <>
+      <Button type="button" disabled={props.off ?? true} variant={props.look || "solid"}>
+        {props.label ?? "Buy"}
+      </Button>
+      <Text>{note ?? "Soon"}</Text>
+    </>
+  );
+}
+`;
+  test.use({ types: true, files: { "offer.tsx": given } });
+  test("is what a use without them shows", async ({ studio, page }) => {
+    await studio.layers().filter({ hasText: "Offer" }).click();
+    const off = page.getByRole("checkbox", { name: "Off", exact: true });
+    await expect(off).toBeChecked({ timeout: 60_000 });
+    await expect(
+      page.getByRole("combobox", { name: "Look", exact: true }),
+    ).toHaveText("solid");
+    for (const [name, text] of [
+      ["Label", "Buy"],
+      ["Note", "Soon"],
+    ])
+      await expect(
+        page.getByRole("textbox", { name, exact: true }),
+      ).toHaveAttribute("placeholder", text);
+    await off.click();
+    await expect.poll(studio.read).toContain("<Offer off={false} />");
+  });
+});
+
 test("says why a use of a component has nothing to make a property of", async ({
   studio,
   page,
