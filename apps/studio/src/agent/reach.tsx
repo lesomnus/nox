@@ -5,7 +5,14 @@ import { openNetwork } from "../client/network";
 import { Glyph } from "../icons";
 import { useApp } from "../state/app";
 import { getSession } from "../state/store";
-import { limitOf, oneEach, permissionFor, wordsFor } from "./reach-words";
+import {
+  certaintyOf,
+  limitOf,
+  NETWORK_NAMES,
+  oneEach,
+  permissionFor,
+  wordsFor,
+} from "./reach-words";
 
 // What the person has ticked, for every button that lets the code run, wherever it is.
 let ticked: ReadonlySet<string> = new Set();
@@ -60,14 +67,22 @@ export function Reach({
   const { network = openNetwork } = useApp();
   const asked = answer ? asksFor(task) : [];
   const lines = oneEach(task.capabilities, wordsFor);
-  const code = task.capabilities.some((c) => c.kind !== "import");
+  // Also if the list is empty, which is when somebody would rely on it.
+  const note = (
+    <p className="reach-note">
+      <strong>{NETWORK_NAMES[network.mode]}.</strong> {certaintyOf(network)}
+    </p>
+  );
   if (!lines.length)
     return (
-      <p className="reach-none">
-        {/* A check mark would say that the code is right. */}
-        <Glyph name={task.types.count ? "code" : "check"} size={14} />
-        Uses nothing new.
-      </p>
+      <div className="reach">
+        <p className="reach-none">
+          {/* A check mark would say that the code is right. */}
+          <Glyph name={task.types.count ? "code" : "check"} size={14} />
+          Uses nothing new.
+        </p>
+        {note}
+      </div>
     );
   return (
     <div className="reach">
@@ -98,11 +113,7 @@ export function Reach({
           </label>
         );
       })}
-      {code && (
-        <small className="reach-note">
-          Studio reads the code to tell this, and code can hide what it does.
-        </small>
-      )}
+      {note}
     </div>
   );
 }
