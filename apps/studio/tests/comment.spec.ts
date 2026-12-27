@@ -193,7 +193,7 @@ export default function Talk() {
     await show.click();
     await expect(replies).toHaveCount(0);
     // A reply that is selected in Layers says where it is.
-    await layer(studio, "Alex").click();
+    await layer(studio, "Yes").click();
     const notice = page.getByRole("status", { name: "Not on the canvas" });
     await expect(notice).toContainText("is inside a collapsed thread.");
     await notice.getByRole("button", { name: "Show while designing" }).click();
