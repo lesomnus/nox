@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::checks::Checked;
+use crate::checks::{Checked, Types};
 use crate::documents::{Change, SOURCE_LIMIT, check_size, document_id};
 use crate::engine_api::{
     Allow, ChangeSummary, CodeAction, EditCommand, Edited, Scope, ScopeTarget, guarded, is_sheet,
@@ -342,6 +342,9 @@ pub struct Task {
     /// The last of them has no result yet.
     #[serde(default)]
     asked: bool,
+    /// What is wrong with the types of its drafts. Only for the work of an AI session.
+    #[serde(default)]
+    types: Types,
     /// The approver refused to run the code of the current drafts.
     denied: bool,
     /// The history entry that this change completes.
@@ -473,6 +476,20 @@ impl Tasks {
         files.collect()
     }
 
+    /// What is known about the types of an open task, if an AI session works on it.
+    pub(crate) fn types_of(&mut self, id: &str) -> Option<&mut Types> {
+        let task = self.get_mut(id)?;
+        (task.is_foreign() && task.state.active()).then_some(&mut task.types)
+    }
+
+    /// The open tasks of AI sessions.
+    pub(crate) fn foreign(&self) -> Vec<String> {
+        let all = self.all.values();
+        all.filter(|t| t.is_foreign() && t.state.active())
+            .map(|t| t.id.clone())
+            .collect()
+    }
+
     /// Whether the session works on a task that allows this document.
     pub fn targeted(&self, session: &str, document: &str) -> bool {
         self.all.values().any(|t| {
@@ -549,6 +566,7 @@ impl Task {
             "decisions": self.decisions,
             "followUps": self.follow_ups,
             "asked": self.asked,
+            "types": self.types.view(),
             "byHand": self.amended.view(),
             "rebased": self.rebased,
             "lost": self.lost.iter().map(|(document, lost)| json!({
@@ -658,13 +676,14 @@ fn invalid(message: &str) -> Failure {
 }
 
 impl Core {
-    fn announce_task(&mut self, id: &str) -> Outcome<Value> {
+    pub(crate) fn announce_task(&mut self, id: &str) -> Outcome<Value> {
         let view = self.tasks.get(id)?.view();
         self.emit("task.changed", json!({ "task": view.clone() }));
         Ok(json!({ "task": view }))
     }
 
     fn announce_drafts<'a>(&mut self, id: &str, documents: impl Iterator<Item = &'a String>) {
+        self.look_at_types(id);
         let Ok(task) = self.tasks.get(id) else {
             return;
         };
@@ -680,6 +699,7 @@ impl Core {
             "changes": task.changes(),
             "capabilities": task.capabilities(),
             "acknowledged": task.acknowledged,
+            "types": task.types.view(),
             "byHand": task.amended.view(),
             "rebased": task.rebased,
             "drafts": drafts,
@@ -789,6 +809,7 @@ impl Core {
             answered: Vec::new(),
             follow_ups: Vec::new(),
             asked: false,
+            types: Types::default(),
             denied: false,
             extend: None,
             amended: Amendments::default(),
@@ -1120,16 +1141,17 @@ impl Core {
         for (document, token) in resumed {
             self.leases.extend(&document, token, expires);
         }
-        if !changed.is_empty() {
-            self.announce_drafts(&params.task, changed.iter());
-        }
         let check = if params.check {
             let files = self.tasks.checked(&params.task, &made);
+            let task = (!params.dry_run).then_some(params.task.as_str());
             // The edit is done, whatever becomes of the question.
-            self.ask_types(&caller.id, &files).unwrap_or_default()
+            self.ask_types(&caller.id, task, &files).unwrap_or_default()
         } else {
             Value::Null
         };
+        if !changed.is_empty() {
+            self.announce_drafts(&params.task, changed.iter());
+        }
         let view = self.tasks.get(&params.task)?.view();
         let applied = !params.dry_run;
         Ok(json!({ "task": view, "files": files, "applied": applied, "check": check }))

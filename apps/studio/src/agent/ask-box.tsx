@@ -46,6 +46,7 @@ import {
 import { actionsFor, suggestionsFor } from "./suggestions";
 import { useTidySuggestion } from "./tidy";
 import { TICK_FIRST, useUnanswered } from "./reach";
+import { errorsIn, SaveButton, TypeErrors } from "./type-errors";
 import {
   Actions,
   countOf,
@@ -54,6 +55,7 @@ import {
   isAsking,
   needsRun,
   screenOf,
+  textsOf,
   RunCard,
   saveDraft,
   ScopeRequest,
@@ -190,13 +192,11 @@ function Elsewhere({
               Go to {screenOf(paths[0])}
             </Button>
             {task && isMine(task) && !running && !isAsking(task) && (
-              <Button
-                type="button"
+              <SaveButton
+                task={task}
                 title={`Save this draft to ${paths.map(nameOf).join(", ")}`}
-                onClick={act(() => saveDraft(task))}
-              >
-                Save
-              </Button>
+                save={act(() => saveDraft(task))}
+              />
             )}
             {task && isMine(task) && !running && (
               <Button
@@ -375,15 +375,15 @@ function Review({
           </p>
         )}
         <RunCard task={task} />
+        <TypeErrors task={task} read={() => textsOf(task)} />
       </div>
       <div className="ask-decide" role="group" aria-label="This draft">
         <Actions>
           {(act) => (
             <>
-              <Button
-                type="button"
-                variant="solid"
-                className={execution === "pending" ? undefined : "primary"}
+              <SaveButton
+                task={task}
+                primary={execution !== "pending"}
                 disabled={execution === "denied" || unanswered}
                 title={
                   execution === "denied"
@@ -392,13 +392,11 @@ function Review({
                       ? `Saved code runs. ${TICK_FIRST}.`
                       : `Save this draft to ${files.join(", ")} (Ctrl+Enter)`
                 }
-                onClick={act(async () => {
+                save={act(async () => {
                   await saveDraft(task);
                   leave();
                 })}
-              >
-                Save
-              </Button>
+              />
               <Button
                 type="button"
                 title={
@@ -572,13 +570,20 @@ function Field({
               isMine(task) &&
               !works &&
               !text.trim()
-            )
+            ) {
+              // The button asks whether it should be saved with them.
+              if (errorsIn(task) && !isAsking(task))
+                return e.currentTarget
+                  .closest(".ask")
+                  ?.querySelector<HTMLElement>("[data-save]")
+                  ?.click();
               return void (
                 isAsking(task) ||
                 saveDraft(task).then(leave, (e: Error) =>
                   notify(e.message, "error"),
                 )
               );
+            }
             e.currentTarget.form?.requestSubmit();
           }}
         />

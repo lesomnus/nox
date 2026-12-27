@@ -322,11 +322,50 @@ export function toolAnswer(name: string, result: string) {
   }
 }
 
-/** Why a call failed, from the JSON the adapter returns. */
+const OUTSIDE = "You have not allowed this.";
+const MOVED_ON = "The file had changed in the meantime.";
+const LOCKED = "Code decides about this place.";
+const problems: Record<string, string> = {
+  nothing_changed: "Nothing has changed yet.",
+  type_errors: "The code still has errors.",
+  invalid_result: "The code would not be complete.",
+  unknown_component: "There is no such component.",
+  unavailable_component:
+    "This component does not exist, or has no place there.",
+  unknown_property: "The element has no such property.",
+  unknown_attribute: "The element has no such property.",
+  invalid_value: "The property does not take this value.",
+  invalid_css: "The property does not take this value.",
+  out_of_range: "The property does not take this value.",
+  out_of_scope: OUTSIDE,
+  operation_denied: OUTSIDE,
+  import_denied: OUTSIDE,
+  locked_property: LOCKED,
+  shared_node: LOCKED,
+  not_child: LOCKED,
+  revision_conflict: MOVED_ON,
+  stale_revision: MOVED_ON,
+  stale_range: MOVED_ON,
+  unknown_node: "The element is not there any more.",
+  document_busy: "Somebody else is changing this file.",
+  lease_held: "Somebody else is changing this file.",
+  no_picture: "There was no picture of the screen.",
+  not_shown: "The screen is not open in Studio.",
+};
+
+/**
+ * Why a call failed, from the JSON the adapter returns: in a few words for the person, and what
+ * the agent was told, which names its tools and its IDs.
+ */
 export function toolProblem(result: string) {
+  let told = result;
+  let known: string | undefined;
   try {
-    return String(JSON.parse(result).error.message);
+    const { code, message, details } = JSON.parse(result).error;
+    told = String(message);
+    known = problems[details?.reason] ?? problems[code];
   } catch {
-    return result.slice(0, 300);
+    // Not from the adapter.
   }
+  return { detail: known ?? "This did not work.", told: told.slice(0, 600) };
 }

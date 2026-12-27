@@ -34,6 +34,11 @@ pub enum CodeError {
         name: String,
         instead: String,
     },
+    /// JSX names something that the file neither declares nor imports. With what could be meant.
+    UnknownComponent {
+        name: String,
+        instead: String,
+    },
     /// The handle was issued for other content.
     StaleRange,
     /// No range with this handle was issued for this source and scope.
@@ -62,6 +67,7 @@ impl CodeError {
             Self::MissingImport(_) => "missing_import",
             Self::NestedComponent(_) => "nested_component",
             Self::UnknownAttribute { .. } => "unknown_attribute",
+            Self::UnknownComponent { .. } => "unknown_component",
             Self::StaleRange => "stale_range",
             Self::UnknownRange => "unknown_range",
             Self::TooComplex => "too_complex",
@@ -105,6 +111,9 @@ impl fmt::Display for CodeError {
                 name,
                 instead,
             } => write!(f, "{component} has no property `{name}`. {instead}"),
+            Self::UnknownComponent { name, instead } => {
+                write!(f, "Nothing in this file is called {name}.{instead}")
+            }
             Self::StaleRange => {
                 f.write_str("Source changed. Request the ranges of the latest version.")
             }
