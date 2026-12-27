@@ -221,7 +221,7 @@ export default function Screen() {
       layers.filter((l: { name: string }) => l.name === name)[index].id;
     // Whether it was ever there on the canvas.
     const body = studio.screen().locator("body");
-    await body.evaluate((node) => {
+    await body.evaluate((node: HTMLElement) => {
       const seen = () => node.querySelector("dialog") && (node.title = "seen");
       new MutationObserver(seen).observe(node, {
         childList: true,
