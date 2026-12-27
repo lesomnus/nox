@@ -432,12 +432,22 @@ fn scope_view(state: &Value, scope: &Value) -> Map<String, Value> {
     view
 }
 
+/// All that the person wrote. The summary is the line for the history.
+fn request_of(task: &Value) -> &Value {
+    let request = &task["request"];
+    if request.is_null() {
+        &task["summary"]
+    } else {
+        request
+    }
+}
+
 fn task_view(state: &Value, task: &Value) -> Value {
     let expansion = &task["expansion"];
     let changes: Vec<_> = items(&task["changes"]).iter().map(change_view).collect();
     json!({
         "task": task["id"],
-        "request": task["summary"],
+        "request": request_of(task),
         "state": task["state"],
         "may_change": scope_view(state, task),
         "review_by_person": task["review"],
@@ -489,7 +499,7 @@ async fn task(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
                         "message": failure.message,
                         "last_task": {
                             "task": task["id"],
-                            "request": task["summary"],
+                            "request": request_of(task),
                             "state": task["state"],
                             "reason": task["reason"],
                         },

@@ -412,6 +412,8 @@ impl Target {
 #[serde(deny_unknown_fields)]
 pub struct TaskBegin {
     pub summary: String,
+    /// All that is asked of an AI session, if the summary is only the start of it.
+    pub request: Option<String>,
     /// The session that will work on the task. Omitted: the caller.
     pub actor: Option<String>,
     pub targets: Vec<Target>,

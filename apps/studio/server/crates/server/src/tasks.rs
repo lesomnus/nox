@@ -37,6 +37,8 @@ use rebase::Lost;
 /// How many finished tasks can still be looked up.
 const CLOSED_LIMIT: usize = 100;
 const BATCH_LIMIT: usize = 200;
+/// The bytes of a request to an AI session.
+const REQUEST_LIMIT: usize = 64_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -301,6 +303,9 @@ struct Expansion {
 pub struct Task {
     id: String,
     summary: String,
+    /// All that was asked for, if the summary is only the start of it.
+    #[serde(default)]
+    request: Option<String>,
     actor: Actor,
     approver: String,
     /// Digests of the keys of that session and of those before it in the same window, by which the
@@ -478,6 +483,7 @@ impl Task {
         let mut view = json!({
             "id": self.id,
             "summary": self.summary,
+            "request": self.request,
             "actor": self.actor.id,
             // The session itself may be gone by now.
             "by": { "kind": self.actor.kind, "label": self.actor.label },
@@ -657,6 +663,10 @@ impl Core {
         if params.summary.is_empty() || params.summary.len() > 2_000 {
             return Err(invalid("The summary must have 1 to 2000 bytes."));
         }
+        let request = params.request.filter(|text| *text != params.summary);
+        if (request.as_ref()).is_some_and(|r| r.is_empty() || r.len() > REQUEST_LIMIT) {
+            return Err(invalid("The request must have 1 to 64000 bytes."));
+        }
         let allowed = Permissions::new(
             params.targets,
             params.operations,
@@ -715,6 +725,7 @@ impl Core {
         let id = self.tasks.insert(|id| Task {
             id,
             summary: params.summary,
+            request,
             review: params.review && actor.id != caller.id,
             actor,
             approver: caller.id.clone(),
@@ -1410,6 +1421,7 @@ impl Core {
                 summary: params.summary,
                 actor: None,
                 targets: leases.iter().map(|l| Target::whole(&l.document)).collect(),
+                request: None,
                 operations: operations.into_iter().collect(),
                 code,
                 imports,

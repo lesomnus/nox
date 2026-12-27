@@ -163,6 +163,8 @@ export type Expansion = Permissions & { id: string; reason: string };
 export type Task = Permissions & {
   id: string;
   summary: string;
+  /** All that was asked for, if the summary is only the start of it. */
+  request?: string | null;
   actor: string;
   by: Author;
   approver: string;
@@ -495,6 +497,8 @@ export type Operations = {
   "task.begin": {
     params: {
       summary: string;
+      /** All that is asked of an AI session, if the summary is only the start of it. */
+      request?: string;
       actor?: string;
       targets: Target[];
       operations?: Operation[];

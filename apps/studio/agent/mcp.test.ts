@@ -439,6 +439,15 @@ export default function Screen() {
     expect(open().execution).toBe("not_needed");
   });
 
+  it("gets all of a long request", async () => {
+    const human = await start();
+    const { use } = await agent();
+    const request = `${"Please look at every line of the card. ".repeat(12)}\n\n- And keep the name.`;
+    const { task } = await delegate(human, {}, request);
+    expect(task.summary).toHaveLength(160);
+    expect((await use("studio_task")).request).toBe(request);
+  });
+
   it("starts in the component that the task is about", async () => {
     const source = `import { Stack, Text } from "@lesomnus/nox";
 function Card() {

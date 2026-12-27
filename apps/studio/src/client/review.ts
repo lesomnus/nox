@@ -41,7 +41,7 @@ async function acquire(client: StudioClient, documents: string[]) {
 }
 
 export type Delegation = {
-  /** What the person asked for. It becomes the name of the history entry. */
+  /** What the person asked for. Its start becomes the name of the history entry. */
   summary: string;
   /** The AI session, from `startChat` or `aiSessions`. */
   actor: string;
@@ -77,9 +77,11 @@ export async function delegateTask(
       { task: earlier.id },
     );
   const leases = await acquire(client, documents);
+  // It is one line in the history, and the AI session gets all of it.
+  const line = shorten(summary);
   const begun = await client.call("task.begin", {
-    // It is one line in the history.
-    summary: shorten(summary),
+    summary: line,
+    ...(line !== summary.trim() && { request: summary.trim() }),
     actor,
     ...scope,
     review,
