@@ -64,6 +64,8 @@ export type Usage = {
   output: number;
   /** In US dollars, as the provider estimates it. */
   cost?: number;
+  /** The person has a plan that covers it, so the cost is what an API key would have paid. */
+  plan?: boolean;
 };
 /** Steps of an edit that are told in one line, by their places in `steps`. */
 export type StepGroup = { text: string; steps: number[] };
@@ -260,8 +262,8 @@ function change(turn: ChatTurn, event: ChatEvent): ChatTurn {
       };
     }
     case "usage": {
-      const { input, output, cost } = event;
-      return { ...turn, usage: { input, output, cost } };
+      const { input, output, cost, plan } = event;
+      return { ...turn, usage: { input, output, cost, plan } };
     }
     case "error":
       return {

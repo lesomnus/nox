@@ -170,6 +170,17 @@ export class AgentRunner {
     };
   }
 
+  /** Tells in the terminal who answers a chat, or why nobody does. */
+  async announce(log: { info(text: string): void }) {
+    const { provider, model, available, reason } = await this.status();
+    const who = [this.provider?.label ?? provider, model && `(${model})`];
+    log.info(
+      available
+        ? `The Assistant uses ${who.filter(Boolean).join(" ")}.`
+        : `The Assistant is not available. ${reason}`,
+    );
+  }
+
   list(): ChatInfo[] {
     return [...this.chats.values()]
       .map((chat) => ({ ...chat, updatedAt: updatedAt(chat) }))

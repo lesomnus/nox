@@ -10,6 +10,7 @@ export type Seen = {
   shows_your_draft: boolean;
   not_your_version_of?: string[];
   classes_without_css?: string[];
+  note?: string;
   /** The color at a place of the picture. */
   at(x: number, y: number): Promise<string>;
 };

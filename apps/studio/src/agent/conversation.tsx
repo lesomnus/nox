@@ -35,6 +35,7 @@ import {
 } from "../state/store";
 import { Elapsed, idsNow, timeText } from "./progress";
 import { editTurn, refreshChats, retryTurn, useAssistant } from "./state";
+import { costOf } from "./cost";
 import { isMine, leftNothing, TaskCard, useServer } from "./task-card";
 
 type ToolPart = Extract<ChatPart, { type: "tool" }>;
@@ -368,7 +369,7 @@ function Turn({
       {usage && status === "done" && (
         <p className="usage" title={usageTitle(usage)}>
           {count(usage.input + usage.output)} tokens
-          {usage.cost !== undefined && ` · ${money(usage.cost)}`}
+          {costOf(usage) && ` · ${costOf(usage)}`}
           {took && ` · ${took}`}
         </p>
       )}
@@ -378,8 +379,6 @@ function Turn({
 
 const count = (tokens: number) =>
   tokens < 1000 ? String(tokens) : `${(tokens / 1000).toFixed(1)}k`;
-const money = (dollars: number) =>
-  dollars < 0.01 ? "under $0.01" : `about $${dollars.toFixed(2)}`;
 const usageTitle = ({ input, output }: Usage) =>
   `${input.toLocaleString("en")} tokens read and ${output.toLocaleString("en")} written, as the provider counts them`;
 

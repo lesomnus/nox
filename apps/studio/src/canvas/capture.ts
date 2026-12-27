@@ -113,7 +113,11 @@ async function take(
     if (!isPicture(picture)) throw new Error("The screen sent no picture.");
     const { data, width, height, cut } = picture;
     const unstyled = names(picture.unstyled);
-    return { data, width, height, cut: !!cut, frame, revision, unstyled };
+    const used = linkNow()?.wasUsed;
+    return {
+      ...{ data, width, height, cut: !!cut, frame, revision, unstyled },
+      ...(used && { used }),
+    };
   }
   throw new Error("The screen loads again and again.");
 }

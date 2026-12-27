@@ -78,7 +78,7 @@ More to give the agent:
 
 **When the file is saved outside** — A finished draft moves on to the new version, with your edits by hand, as long as nobody changed the same layers. If somebody did, the canvas says so. **Apply what still fits** opens the draft again with everything whose place is still the same, **Show changes** and **Copy changes** give you all of it as code, and **Try again on the new version** sends the same request once more. If the agent was still at work, its draft is stopped in the same way. A finished draft also survives a restart of Studio.
 
-The pencil below your last message lets you change it, and what the message did is taken back. Earlier conversations are behind the button at the top of the panel. The number of tokens stands below an answer, with the cost if the provider tells it.
+The pencil below your last message lets you change it, and what the message did is taken back. Earlier conversations are behind the button at the top of the panel. The number of tokens stands below an answer, with the cost if the provider tells it. With a Claude Code login, that is what it would cost with a key.
 
 ### Set it up
 
@@ -89,6 +89,8 @@ Studio is complete without an assistant. To turn it on, start Studio with one of
 | `ANTHROPIC_API_KEY=…`       | Requests go to Claude with your key                                                 |
 | `NOX_STUDIO_CLAUDE_LOGIN=1` | Uses your Claude Code login. **This tells the model your account's email address**  |
 | `NOX_STUDIO_AGENT=scripted` | A demo without a model or a network. It knows the suggested requests and a few more |
+
+The terminal says at the start which model answers, or why none does.
 
 The model gets your request, the conversation, the selection, and the source, layers and paths of the files that it reads with the Studio tools. It has no shell, no other files and no web access. Conversations are stored in the state directory, not in the product.
 

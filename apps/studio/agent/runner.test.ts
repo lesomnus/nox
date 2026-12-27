@@ -396,6 +396,11 @@ describe("chats", options, () => {
     expect(await post({ origin })).toBe(400);
     const off = await agentStatus(agent());
     expect(off).toMatchObject({ provider: "off", available: false });
+    const said: string[] = [];
+    await runner.announce({ info: (text) => said.push(text) });
+    expect(said).toEqual([
+      "The Assistant is not available. The chat is turned off by NOX_STUDIO_AGENT.",
+    ]);
     expect(off.external.config).toContain("mcp.mjs");
     const { agentToken, token } = workspace.server.current!;
     expect(JSON.stringify(off)).not.toContain(agentToken);

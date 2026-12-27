@@ -284,6 +284,9 @@ pub struct Picture {
     /// Classes that the task brought and that no style sheet of the screen has a rule for.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unstyled: Vec<String>,
+    /// The person used the app before, which keeps its state, such as typed text.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub used: bool,
 }
 
 #[derive(Debug, Deserialize)]

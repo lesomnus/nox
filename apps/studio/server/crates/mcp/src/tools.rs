@@ -1199,6 +1199,9 @@ async fn screenshot(studio: &Studio, given: &Arguments<'_>) -> Outcome<Vec<Part>
         if let Some(classes) = about.shift_remove("unstyled") {
             about.insert("classes_without_css".into(), classes);
         }
+        if about.shift_remove("used").is_some() {
+            about.insert("note".into(), json!("The person has used the app in this frame, and it keeps its state. Typed text, open menus and the like can be theirs and not from the code."));
+        }
     }
     Ok(vec![Part::Picture(data), Part::Text(about.to_string())])
 }

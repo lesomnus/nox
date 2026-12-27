@@ -360,6 +360,8 @@ export type Picture = {
   outdated?: string[];
   /** Classes that the task brought and that no style sheet of the screen has a rule for. */
   unstyled?: string[];
+  /** The person used the app before, which keeps its state, such as typed text. */
+  used?: boolean;
 };
 
 export type Events = {
