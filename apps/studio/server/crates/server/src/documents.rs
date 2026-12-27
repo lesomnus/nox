@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::disk::sync_directory;
-use crate::engine_api::{Model, guarded};
+use crate::engine_api::{Engine, Model, guarded};
 use crate::error::{Code, Failure, Outcome};
 use crate::history::FileChange;
 use crate::journal::{Entry, Record, Recovered, Recovery, staged_name};
@@ -274,10 +274,40 @@ impl Core {
         Ok(model)
     }
 
+    /// The engine for a document of a draft, whose other files can have components with properties
+    /// that the types of the app do not tell yet. Those are read from the disk.
+    pub(crate) fn beside<'s>(
+        &self,
+        document: &str,
+        changed: impl IntoIterator<Item = (&'s str, &'s str)>,
+    ) -> Outcome<Option<Arc<dyn Engine>>> {
+        let mut files = Vec::new();
+        for (id, source) in changed {
+            if id != document {
+                files.push((self.document(id)?.relative.as_str(), source));
+            }
+        }
+        if files.is_empty() {
+            return Ok(None);
+        }
+        guarded(|| self.engine.beside(&files))
+    }
+
+    /// The model of a document of a draft. It is not kept, because it depends on other files.
+    pub(crate) fn model_beside(
+        &self,
+        engine: Option<&Arc<dyn Engine>>,
+        source: &str,
+        file: &str,
+    ) -> Outcome<Value> {
+        match engine {
+            Some(engine) => in_json(&guarded(|| engine.inspect(source, file))?),
+            None => self.model(source, file),
+        }
+    }
+
     pub(crate) fn model(&self, source: &str, file: &str) -> Outcome<Value> {
-        let model = self.inspect(source, file)?;
-        serde_json::to_value(&*model)
-            .map_err(|_| Failure::new(Code::EngineFailed, "The engine returned an invalid model."))
+        in_json(self.inspect(source, file)?.as_ref())
     }
 
     /// Compares the document with the disk and adopts whatever was saved outside the server.
@@ -581,4 +611,9 @@ pub(crate) fn check_size(length: usize) -> Outcome<()> {
         ));
     }
     Ok(())
+}
+
+fn in_json(model: &Model) -> Outcome<Value> {
+    serde_json::to_value(model)
+        .map_err(|_| Failure::new(Code::EngineFailed, "The engine returned an invalid model."))
 }

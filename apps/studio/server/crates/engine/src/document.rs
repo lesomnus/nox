@@ -24,11 +24,11 @@ use crate::model::{
 };
 use crate::nesting::Placed;
 use crate::parse::{
-    Around, Attribute, Child, Context, Element, Held, Initializer, Literal, Parsed, Place, Props,
-    Range, Slot, Tag, is_reserved, parse,
+    Around, Attribute, Child, Context, Element, Fields, Held, Initializer, Like, Literal, Parsed,
+    Place, Props, Range, Slot, Tag, is_reserved, parse,
 };
 use crate::print;
-use crate::project::{ProjectComponent, module_of_file};
+use crate::project::{Drafted, DraftedProp, ProjectComponent, module_of_file};
 use crate::root::{ROOT, Root, is_blank_element};
 use crate::scope::Scopes;
 use crate::snippet::Snippet;
@@ -56,6 +56,8 @@ enum Origin {
         module: String,
         /// With an index into the components of the app.
         own: Option<usize>,
+        /// The same in the draft of its file.
+        drafted: Option<usize>,
     },
     /// With an index into the elements of HTML in the catalog.
     Html(usize),
@@ -82,6 +84,21 @@ const REPEATS: [&str; 5] = ["map", "flatMap", "forEach", "from", "reduce"];
 
 /// Every property an element can have, in the order of the catalog.
 type Specs<'d> = Vec<(&'d str, &'d Spec)>;
+
+/// `more` in place of what is known, unless only its source tells what it is.
+fn learn<'d>(
+    specs: &mut Specs<'d>,
+    more: impl Iterator<Item = (&'d str, &'d Spec, Option<&'d str>)>,
+) {
+    for (name, spec, like) in more {
+        match specs.iter_mut().find(|(n, _)| *n == name) {
+            // The catalog says more about a property than the types of the app do.
+            Some(known) if like.is_some() => known.1 = spec,
+            Some(_) => {}
+            None => specs.push((name, spec)),
+        }
+    }
+}
 
 fn spec_of<'d>(specs: &Specs<'d>, name: &str) -> Option<&'d Spec> {
     specs
@@ -198,8 +215,107 @@ impl<'a> Document<'a> {
             parsed,
             style: catalog.format.of(file),
         };
+        document.resolve();
         document.read();
         document
+    }
+
+    /// Gives the props that have the type of a property of an element what the catalog says.
+    fn resolve(&mut self) {
+        let mut types = std::mem::take(&mut self.parsed.types);
+        let mut declarations = std::mem::take(&mut self.parsed.declarations);
+        let imported = self.imported();
+        let own = declarations.iter_mut().filter_map(|d| match &mut d.props {
+            Some(Props::Members(fields)) => Some(fields),
+            _ => None,
+        });
+        for fields in types.values_mut().flatten().chain(own) {
+            fields.retain_mut(|it| {
+                let Some(of) = &it.of else { return true };
+                let Some(found) = self.like(of, &imported) else {
+                    return false;
+                };
+                let required = it.spec.required;
+                it.spec = found.1.clone();
+                it.spec.required = required;
+                // It applies inside of the component, which can have another.
+                it.spec.default = None;
+                it.spec.coded = false;
+                it.like = Some(found.0);
+                true
+            });
+        }
+        self.parsed.types = types;
+        self.parsed.declarations = declarations;
+    }
+
+    /// The property of the catalog with the name that the model has for it.
+    fn like(&self, of: &Like, imported: &HashMap<&str, Imported>) -> Option<(String, &'a Spec)> {
+        let from = |object: &str| {
+            imported
+                .get(object)
+                .filter(|i| i.module == self.catalog.module)
+        };
+        let component = match &of.tag {
+            Tag::Html(name) => self.catalog.html.tags.get(self.catalog.tag(name)?),
+            Tag::Name(name) => {
+                let name = from(name)?.name;
+                self.catalog.components.get(self.catalog.index_of(name)?)
+            }
+            Tag::Member(object, name) => {
+                from(object).filter(|i| i.name == "*")?;
+                self.catalog.components.get(self.catalog.index_of(name)?)
+            }
+            Tag::Other => None,
+        }?;
+        let field = component.fields.iter().find(|f| f.name == of.name)?;
+        Some((format!("{}.{}", component.name, field.name), &field.spec))
+    }
+
+    /// What the source says about the props of a component.
+    fn declared(&self, index: usize) -> &Fields {
+        static NONE: Fields = Vec::new();
+        let members = match &self.parsed.declarations[index].props {
+            Some(Props::Members(members)) => Some(members),
+            Some(Props::Named(name)) => self.parsed.types.get(name).and_then(Option::as_ref),
+            None => None,
+        };
+        members.unwrap_or(&NONE)
+    }
+
+    /// The components that the file exports, for the files that use them.
+    pub(crate) fn drafted(&self) -> Vec<Drafted> {
+        let mut found = Vec::new();
+        for (index, declared) in self.parsed.declarations.iter().enumerate() {
+            if !declared.is_top {
+                continue;
+            }
+            let props = || {
+                let props = self.declared(index).iter().map(|it| {
+                    let given = declared.defaults.iter().rev().find(|(n, _)| *n == it.name);
+                    let mut spec = it.spec.clone();
+                    if let Some((_, value)) = given {
+                        spec.default.clone_from(value);
+                        spec.coded = value.is_none();
+                    }
+                    DraftedProp {
+                        name: it.name.clone(),
+                        spec,
+                        like: it.like.clone(),
+                    }
+                });
+                props.collect()
+            };
+            let exports = self.parsed.exports.iter();
+            for (_, export) in exports.filter(|(local, _)| *local == declared.name) {
+                found.push(Drafted {
+                    module: module_of_file(&self.model.file),
+                    export: export.clone(),
+                    props: props(),
+                });
+            }
+        }
+        found
     }
 
     /// Where each layer starts, in bytes.
@@ -405,6 +521,7 @@ impl<'a> Document<'a> {
             name: member.map_or_else(|| object.into(), |name| format!("{object}.{name}")),
             module: module.into(),
             own: self.catalog.project.find(&self.model.file, module, name),
+            drafted: self.catalog.project.draft(&self.model.file, module, name),
         })
     }
 
@@ -428,6 +545,28 @@ impl<'a> Document<'a> {
                     .flatten()
             }
             _ => None,
+        }
+    }
+
+    fn drafted_props(&self, origin: &Origin) -> &'a [DraftedProp] {
+        let Origin::External { drafted, .. } = origin else {
+            return &[];
+        };
+        let drafted = drafted.and_then(|index| self.catalog.project.drafts.get(index));
+        drafted.map_or(&[], |d| d.props.as_slice())
+    }
+
+    /// The property of an element whose type a property has, by the source of the component.
+    fn like_of(&self, origin: &Origin, name: &str) -> Option<&String> {
+        match origin {
+            Origin::Local(index) => {
+                let mut declared = self.declared(*index).iter();
+                declared.find(|it| it.name == name)?.like.as_ref()
+            }
+            _ => {
+                let mut drafted = self.drafted_props(origin).iter();
+                drafted.find(|it| it.name == name)?.like.as_ref()
+            }
         }
     }
 
@@ -457,29 +596,23 @@ impl<'a> Document<'a> {
                 }
                 fields
             }
-            Origin::External { .. } => {
-                let own = self.own(origin).map(|c| c.component.fields.as_slice());
-                let fields = own.unwrap_or_default().iter();
-                fields.map(|f| (f.name.as_str(), &f.spec)).collect()
-            }
-            Origin::Local(index) => {
-                let members = match &self.parsed.declarations[*index].props {
-                    Some(Props::Members(members)) => Some(members),
-                    Some(Props::Named(name)) => {
-                        self.parsed.types.get(name).and_then(Option::as_ref)
-                    }
-                    None => None,
-                };
+            // The types of the app are read some time after the source, which can have more by now.
+            Origin::External { .. } | Origin::Local(_) => {
                 let own = self.own(origin).map(|c| c.component.fields.as_slice());
                 let fields = own.unwrap_or_default().iter();
                 let mut specs: Specs = fields.map(|f| (f.name.as_str(), &f.spec)).collect();
-                // The types of the app are read some time after the source, which can have more by
-                // now.
-                for (name, spec) in members.into_iter().flatten() {
-                    if spec_of(&specs, name).is_none() {
-                        specs.push((name, spec));
-                    }
+                if let Origin::Local(index) = origin {
+                    let declared = self.declared(*index).iter();
+                    learn(
+                        &mut specs,
+                        declared.map(|it| (it.name.as_str(), &it.spec, it.like.as_deref())),
+                    );
                 }
+                let drafted = self.drafted_props(origin).iter();
+                learn(
+                    &mut specs,
+                    drafted.map(|it| (it.name.as_str(), &it.spec, it.like.as_deref())),
+                );
                 specs
             }
         };
@@ -598,8 +731,14 @@ impl<'a> Document<'a> {
                     field.required = spec.required;
                     field.slot = spec.slot;
                     let given = self.default_in(origin, name);
-                    field.default = given.flatten().or(spec.default.as_ref()).cloned();
-                    field.coded = field.default.is_none() && (given.is_some() || spec.coded);
+                    field.like = self.like_of(origin, name).cloned();
+                    // The types of the app can know it from a comment.
+                    let known = own.and_then(|c| c.fields.iter().find(|f| f.name == name));
+                    let known = known.map_or(spec, |f| &f.spec);
+                    let usual = spec.default.as_ref().or(known.default.as_ref());
+                    field.default = given.flatten().or(usual).cloned();
+                    field.coded =
+                        field.default.is_none() && (given.is_some() || spec.coded || known.coded);
                 }
                 fields.push(lock(field, true));
             }

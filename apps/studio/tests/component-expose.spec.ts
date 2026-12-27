@@ -136,6 +136,31 @@ function Note({
   await studio.saved(source);
 });
 
+// Nothing here has read the types of the app, as in the moment after a change.
+test("a look becomes a property with the same choices at once", async ({
+  studio,
+  page,
+}) => {
+  await edit(studio, "First", "Note");
+  await studio.click(studio.screen().getByText("First", { exact: true }));
+  await studio.button("Make a property…").click();
+  await dialog(page).getByRole("radio", { name: "Weight" }).check();
+  await dialog(page).getByLabel("Name").fill("look");
+  await submit(page);
+  await expect(dialog(page)).toHaveCount(0);
+  await expect
+    .poll(studio.read)
+    .toContain('look?: React.ComponentProps<typeof Text>["weight"];');
+  await leave(studio, page);
+  await studio.click(studio.screen().getByText("Second"));
+  const look = page.getByRole("combobox", { name: "Look", exact: true });
+  await expect(look).toHaveText("bold");
+  await studio.choose("look", "semibold");
+  await expect
+    .poll(studio.read)
+    .toContain('<Note title="Second" look="semibold" />');
+});
+
 test("what is inside of an element becomes the content of the component", async ({
   studio,
   page,

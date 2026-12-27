@@ -194,7 +194,7 @@ export class ScreenBoundary extends Component<Props, State> {
     const { edit, screen, onShow } = this.props;
     if (this.state.failed || this.broken === screen) return;
     this.last = undefined;
-    edit.renderSucceeded(screen.model.revision);
+    if (!screen.outdated?.()) edit.renderSucceeded(screen.model.revision);
     onShow?.(screen);
   }
 }
