@@ -14,7 +14,8 @@ use serde_json::{Value, json};
 use crate::checks::{Checked, Types};
 use crate::documents::{Change, SOURCE_LIMIT, check_size, document_id};
 use crate::engine_api::{
-    Allow, ChangeSummary, CodeAction, EditCommand, Edited, Scope, ScopeTarget, guarded, is_sheet,
+    Action, Allow, ChangeSummary, CodeAction, EditCommand, Edited, Scope, ScopeTarget, guarded,
+    is_sheet, leaves,
 };
 use crate::error::{Code, Failure, Outcome};
 use crate::history::Entry;
@@ -528,6 +529,12 @@ impl Tasks {
 }
 
 impl Task {
+    /// The drafts that are different from their files, by document.
+    pub(crate) fn changed(&self) -> impl Iterator<Item = (&str, &str)> {
+        let changed = self.drafts.iter().filter(|(_, d)| d.source != d.base);
+        changed.map(|(id, draft)| (id.as_str(), draft.source.as_str()))
+    }
+
     /// What a commit by this session would write, by document.
     pub(crate) fn texts_for(&self, session: &str) -> Vec<(String, String)> {
         if self.approver != session && self.actor.id != session {
@@ -989,7 +996,15 @@ impl Core {
         }
         let is_code = |c: &EditCommand| matches!(c, EditCommand::Code(_));
         let mut results = Vec::new();
-        for (document, (indices, commands)) in &grouped {
+        // A property that one file gets can be set in the others with the same edit.
+        let gives = |c: &EditCommand| match c {
+            EditCommand::Code(_) => true,
+            EditCommand::Design(c) => (leaves(&c.action).iter())
+                .any(|a| matches!(a, Action::Expose { .. } | Action::Extract { .. })),
+        };
+        let mut order: Vec<_> = grouped.iter().collect();
+        order.sort_by_key(|(_, (_, commands))| !commands.iter().any(gives));
+        for (document, (indices, commands)) in order {
             let Some(draft) = task.drafts.get(*document) else {
                 continue;
             };
@@ -1012,8 +1027,17 @@ impl Core {
             let (_, start) = draft.start(params.from_base);
             let path = &self.document(document)?.relative;
             let scope = task.allowed.scope(document, !code);
+            let made = results
+                .iter()
+                .map(|(d, _, edited, ..): &(String, _, Edited, _, _, _)| {
+                    (d.as_str(), edited.source.as_str())
+                });
+            let known = |id: &str| results.iter().any(|(d, ..)| d == id);
+            let others = task.changed().filter(|(id, _)| !known(id));
+            let beside = self.beside(document, others.chain(made))?;
+            let engine = beside.as_ref().unwrap_or(&self.engine);
             let edited =
-                guarded(|| self.engine.edit(start, path, &scope, commands))?.map_err(|failed| {
+                guarded(|| engine.edit(start, path, &scope, commands))?.map_err(|failed| {
                     let index = indices.get(failed.index).copied().unwrap_or(indices[0]);
                     let reason = failed.error.code;
                     let code = match reason {
@@ -1029,7 +1053,7 @@ impl Core {
                     )
                 })?;
             check_size(edited.source.len())?;
-            let model = self.model(&edited.source, path)?;
+            let model = self.model_beside(beside.as_ref(), &edited.source, path)?;
             let total = if start == draft.base {
                 Some(edited.summary.clone())
             } else {
@@ -1169,7 +1193,8 @@ impl Core {
             let mut file = draft.view(document);
             file["path"] = json!(path);
             file["baseSource"] = json!(draft.base);
-            file["model"] = self.model(&draft.source, path)?;
+            let beside = self.beside(document, task.changed())?;
+            file["model"] = self.model_beside(beside.as_ref(), &draft.source, path)?;
             file["summary"] = json!(draft.changes);
             files.push(file);
         }

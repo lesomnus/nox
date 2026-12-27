@@ -76,6 +76,24 @@ impl Engine {
         Self { catalog }
     }
 
+    /// The same engine for a file whose neighbours are `files`, which are not on disk yet. Their
+    /// components have properties that the types of the app do not know. Nothing if they export none.
+    pub fn with_drafts<'f>(
+        &self,
+        files: impl IntoIterator<Item = (&'f str, &'f str)>,
+    ) -> Option<Self> {
+        let files = files.into_iter().filter(|(file, _)| !sheet::is_sheet(file));
+        let drafts: Vec<_> = files
+            .flat_map(|(file, source)| self.document(source, file).drafted())
+            .collect();
+        if drafts.is_empty() {
+            return None;
+        }
+        let mut next = self.clone();
+        next.catalog.project.drafts = drafts;
+        Some(next)
+    }
+
     fn document<'a>(&'a self, source: impl Into<Cow<'a, str>>, file: &str) -> Document<'a> {
         Document::new(source, file, &self.catalog)
     }

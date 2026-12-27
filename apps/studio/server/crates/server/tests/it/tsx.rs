@@ -536,6 +536,51 @@ export default function Page() {
 }
 
 #[tokio::test]
+async fn a_property_from_the_draft_of_another_file_can_be_set() {
+    let card = "import { Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return <Text weight=\"bold\">A</Text>;\n}\n";
+    let page = "import { Card } from \"./card\";\nexport default function Page() {\n  return <Card />;\n}\n";
+    // The page comes before the card, and needs what the card gets.
+    let server = Server::tsx(&[("a/page.tsx", page), ("a/card.tsx", card)]).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    let (page, card) = (
+        human.open("a/page.tsx").await,
+        human.open("a/card.tsx").await,
+    );
+    let task = begin(&human, &ai, &[&page, &card]).await;
+    let look = |value: &str| json!({ "type": "set", "id": "x0", "name": "look", "value": value });
+    let expose = json!({ "type": "expose", "id": "n0", "name": "weight", "as": "look" });
+    let made = ai
+        .batch(
+            &task,
+            json!([edit(&page, look("medium")), edit(&card, expose)]),
+        )
+        .await;
+    let on = |id: &str| made.iter().find(|d| d.id == id).unwrap();
+    // The person gets the same choices, and changes the draft by hand.
+    let read = human.ok("task.read", json!({ "task": task })).await;
+    let files = read["files"].as_array().unwrap();
+    let file = files.iter().find(|f| f["path"] == "a/page.tsx").unwrap();
+    let field = &file["model"]["layers"][0]["fields"][0];
+    assert_eq!(field["like"], "Text.weight");
+    assert_eq!(field["value"], "medium");
+    assert_eq!(field["default"], "bold");
+    let shown = human
+        .ok("document.preview", json!({ "document": page.id }))
+        .await;
+    assert_eq!(
+        shown["model"]["layers"][0]["fields"][0]["like"],
+        "Text.weight"
+    );
+    ai.batch(&task, json!([edit(on(&page.id), look("semibold"))]))
+        .await;
+    let back = ai
+        .ok("task.undo", json!({ "task": task, "steps": 1 }))
+        .await;
+    let layer = &back["files"][0]["model"]["layers"][0];
+    assert_eq!(layer["fields"][0]["value"], "medium");
+}
+
+#[tokio::test]
 async fn a_css_module_is_edited_and_undone_like_a_screen() {
     const CSS: &str = ".card {\n  gap: 4px; /* ink */\n}\n\n.card:hover {\n  gap: 8px;\n}\n";
     let server = Server::tsx(&[("card.module.css", CSS), ("card.scss", CSS)]).await;

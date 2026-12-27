@@ -23821,7 +23821,7 @@
   },
   {
     "name": "project: knows the components of the file itself",
-    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nfunction Plain({\n  look = \"solid\",\n  children,\n}: {\n  look?: React.ComponentProps<typeof Button>[\"variant\"];\n  size?: number;\n  children?: ReactNode;\n}) {\n  return (\n    <Stack>\n      <Button type=\"button\" variant={look} />\n      {children}\n    </Stack>\n  );\n}\nexport function Row() {\n  const Plain = () => <p />;\n  return <Plain />;\n}\nexport default () => (\n  <Stack>\n    <Plain look=\"ghost\" />\n    <Row />\n  </Stack>\n);\n",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nimport type { Looks } from \"./looks\";\nfunction Plain({\n  look = \"solid\",\n  children,\n}: {\n  look?: Looks[\"variant\"];\n  size?: number;\n  children?: ReactNode;\n}) {\n  return (\n    <Stack>\n      <Button type=\"button\" variant={look} />\n      {children}\n    </Stack>\n  );\n}\nexport function Row() {\n  const Plain = () => <p />;\n  return <Plain />;\n}\nexport default () => (\n  <Stack>\n    <Plain look=\"ghost\" />\n    <Row />\n  </Stack>\n);\n",
     "options": {
       "file": "src/home.tsx",
       "project": {
@@ -23877,15 +23877,15 @@
         {
           "id": "n0",
           "name": "Stack",
-          "line": 12,
-          "start": 257,
-          "end": 340,
-          "openingEnd": 264,
+          "line": 13,
+          "start": 265,
+          "end": 348,
+          "openingEnd": 272,
           "depth": 0,
           "placement": {
             "by": "root",
-            "reason": "The outermost layer of its component (line 12)",
-            "line": 12
+            "reason": "The outermost layer of its component (line 13)",
+            "line": 13
           },
           "container": true,
           "fields": [
@@ -23893,22 +23893,22 @@
               "kind": "text",
               "name": "content",
               "locked": "<Button type=\"button\" variant={look} /> {children}",
-              "line": 13
+              "line": 14
             }
           ]
         },
         {
           "id": "n1",
           "name": "Button",
-          "line": 13,
-          "start": 271,
-          "end": 310,
-          "openingEnd": 310,
+          "line": 14,
+          "start": 279,
+          "end": 318,
+          "openingEnd": 318,
           "depth": 1,
           "index": 0,
           "container": true,
           "fields": [
-            { "name": "variant", "locked": "{look}", "line": 13 },
+            { "name": "variant", "locked": "{look}", "line": 14 },
             { "name": "type", "value": "button" }
           ]
         },
@@ -23916,28 +23916,10 @@
           "id": "h0",
           "name": "p",
           "html": true,
-          "line": 19,
-          "start": 394,
-          "end": 399,
-          "openingEnd": 399,
-          "depth": 0,
-          "placement": {
-            "by": "root",
-            "reason": "The outermost layer of its component (line 19)",
-            "line": 19
-          },
-          "container": false,
-          "fields": []
-        },
-        {
-          "id": "x0",
-          "name": "Plain",
-          "local": true,
-          "definition": { "line": 19, "start": 380 },
           "line": 20,
-          "start": 410,
-          "end": 419,
-          "openingEnd": 419,
+          "start": 402,
+          "end": 407,
+          "openingEnd": 407,
           "depth": 0,
           "placement": {
             "by": "root",
@@ -23948,17 +23930,35 @@
           "fields": []
         },
         {
-          "id": "n2",
-          "name": "Stack",
-          "line": 23,
-          "start": 448,
-          "end": 505,
-          "openingEnd": 455,
+          "id": "x0",
+          "name": "Plain",
+          "local": true,
+          "definition": { "line": 20, "start": 388 },
+          "line": 21,
+          "start": 418,
+          "end": 427,
+          "openingEnd": 427,
           "depth": 0,
           "placement": {
             "by": "root",
-            "reason": "The outermost layer of its component (line 23)",
-            "line": 23
+            "reason": "The outermost layer of its component (line 21)",
+            "line": 21
+          },
+          "container": false,
+          "fields": []
+        },
+        {
+          "id": "n2",
+          "name": "Stack",
+          "line": 24,
+          "start": 456,
+          "end": 513,
+          "openingEnd": 463,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 24)",
+            "line": 24
           },
           "container": true,
           "fields": []
@@ -23967,12 +23967,12 @@
           "id": "x1",
           "name": "Plain",
           "local": true,
-          "definition": { "line": 3, "start": 96 },
+          "definition": { "line": 4, "start": 134 },
           "project": "/src/home#Plain",
-          "line": 24,
-          "start": 460,
-          "end": 482,
-          "openingEnd": 482,
+          "line": 25,
+          "start": 468,
+          "end": 490,
+          "openingEnd": 490,
           "depth": 1,
           "index": 0,
           "container": true,
@@ -23992,12 +23992,12 @@
           "id": "x2",
           "name": "Row",
           "local": true,
-          "definition": { "line": 18, "start": 364 },
+          "definition": { "line": 19, "start": 372 },
           "project": "/src/home#Row",
-          "line": 25,
-          "start": 487,
-          "end": 494,
-          "openingEnd": 494,
+          "line": 26,
+          "start": 495,
+          "end": 502,
+          "openingEnd": 502,
           "depth": 1,
           "index": 1,
           "container": false,
@@ -24009,7 +24009,7 @@
   },
   {
     "name": "project: sets a property that only the types tell about in the file itself",
-    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nfunction Plain({\n  look = \"solid\",\n  children,\n}: {\n  look?: React.ComponentProps<typeof Button>[\"variant\"];\n  size?: number;\n  children?: ReactNode;\n}) {\n  return (\n    <Stack>\n      <Button type=\"button\" variant={look} />\n      {children}\n    </Stack>\n  );\n}\nexport function Row() {\n  const Plain = () => <p />;\n  return <Plain />;\n}\nexport default () => (\n  <Stack>\n    <Plain look=\"ghost\" />\n    <Row />\n  </Stack>\n);\n",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nimport type { Looks } from \"./looks\";\nfunction Plain({\n  look = \"solid\",\n  children,\n}: {\n  look?: Looks[\"variant\"];\n  size?: number;\n  children?: ReactNode;\n}) {\n  return (\n    <Stack>\n      <Button type=\"button\" variant={look} />\n      {children}\n    </Stack>\n  );\n}\nexport function Row() {\n  const Plain = () => <p />;\n  return <Plain />;\n}\nexport default () => (\n  <Stack>\n    <Plain look=\"ghost\" />\n    <Row />\n  </Stack>\n);\n",
     "options": {
       "file": "src/home.tsx",
       "project": {
@@ -24062,12 +24062,12 @@
     },
     "command": { "type": "set", "id": "x1", "name": "look", "value": "solid" },
     "expect": {
-      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nfunction Plain({\n  look = \"solid\",\n  children,\n}: {\n  look?: React.ComponentProps<typeof Button>[\"variant\"];\n  size?: number;\n  children?: ReactNode;\n}) {\n  return (\n    <Stack>\n      <Button type=\"button\" variant={look} />\n      {children}\n    </Stack>\n  );\n}\nexport function Row() {\n  const Plain = () => <p />;\n  return <Plain />;\n}\nexport default () => (\n  <Stack>\n    <Plain look=\"solid\" />\n    <Row />\n  </Stack>\n);\n"
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nimport type { Looks } from \"./looks\";\nfunction Plain({\n  look = \"solid\",\n  children,\n}: {\n  look?: Looks[\"variant\"];\n  size?: number;\n  children?: ReactNode;\n}) {\n  return (\n    <Stack>\n      <Button type=\"button\" variant={look} />\n      {children}\n    </Stack>\n  );\n}\nexport function Row() {\n  const Plain = () => <p />;\n  return <Plain />;\n}\nexport default () => (\n  <Stack>\n    <Plain look=\"solid\" />\n    <Row />\n  </Stack>\n);\n"
     }
   },
   {
     "name": "project: puts something into a component of the file itself",
-    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nfunction Plain({\n  look = \"solid\",\n  children,\n}: {\n  look?: React.ComponentProps<typeof Button>[\"variant\"];\n  size?: number;\n  children?: ReactNode;\n}) {\n  return (\n    <Stack>\n      <Button type=\"button\" variant={look} />\n      {children}\n    </Stack>\n  );\n}\nexport function Row() {\n  const Plain = () => <p />;\n  return <Plain />;\n}\nexport default () => (\n  <Stack>\n    <Plain look=\"ghost\" />\n    <Row />\n  </Stack>\n);\n",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nimport type { Looks } from \"./looks\";\nfunction Plain({\n  look = \"solid\",\n  children,\n}: {\n  look?: Looks[\"variant\"];\n  size?: number;\n  children?: ReactNode;\n}) {\n  return (\n    <Stack>\n      <Button type=\"button\" variant={look} />\n      {children}\n    </Stack>\n  );\n}\nexport function Row() {\n  const Plain = () => <p />;\n  return <Plain />;\n}\nexport default () => (\n  <Stack>\n    <Plain look=\"ghost\" />\n    <Row />\n  </Stack>\n);\n",
     "options": {
       "file": "src/home.tsx",
       "project": {
@@ -24120,12 +24120,12 @@
     },
     "command": { "type": "insert", "id": "x1", "name": "Button" },
     "expect": {
-      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nfunction Plain({\n  look = \"solid\",\n  children,\n}: {\n  look?: React.ComponentProps<typeof Button>[\"variant\"];\n  size?: number;\n  children?: ReactNode;\n}) {\n  return (\n    <Stack>\n      <Button type=\"button\" variant={look} />\n      {children}\n    </Stack>\n  );\n}\nexport function Row() {\n  const Plain = () => <p />;\n  return <Plain />;\n}\nexport default () => (\n  <Stack>\n    <Plain look=\"ghost\">\n      <Button type=\"button\">Button</Button>\n    </Plain>\n    <Row />\n  </Stack>\n);\n"
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nimport type { Looks } from \"./looks\";\nfunction Plain({\n  look = \"solid\",\n  children,\n}: {\n  look?: Looks[\"variant\"];\n  size?: number;\n  children?: ReactNode;\n}) {\n  return (\n    <Stack>\n      <Button type=\"button\" variant={look} />\n      {children}\n    </Stack>\n  );\n}\nexport function Row() {\n  const Plain = () => <p />;\n  return <Plain />;\n}\nexport default () => (\n  <Stack>\n    <Plain look=\"ghost\">\n      <Button type=\"button\">Button</Button>\n    </Plain>\n    <Row />\n  </Stack>\n);\n"
     }
   },
   {
     "name": "project: does not import a file into itself",
-    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nfunction Plain({\n  look = \"solid\",\n  children,\n}: {\n  look?: React.ComponentProps<typeof Button>[\"variant\"];\n  size?: number;\n  children?: ReactNode;\n}) {\n  return (\n    <Stack>\n      <Button type=\"button\" variant={look} />\n      {children}\n    </Stack>\n  );\n}\nexport function Row() {\n  const Plain = () => <p />;\n  return <Plain />;\n}\nexport default () => (\n  <Stack>\n    <Plain look=\"ghost\" />\n    <Row />\n  </Stack>\n);\n",
+    "source": "import { Button, Stack } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nimport type { Looks } from \"./looks\";\nfunction Plain({\n  look = \"solid\",\n  children,\n}: {\n  look?: Looks[\"variant\"];\n  size?: number;\n  children?: ReactNode;\n}) {\n  return (\n    <Stack>\n      <Button type=\"button\" variant={look} />\n      {children}\n    </Stack>\n  );\n}\nexport function Row() {\n  const Plain = () => <p />;\n  return <Plain />;\n}\nexport default () => (\n  <Stack>\n    <Plain look=\"ghost\" />\n    <Row />\n  </Stack>\n);\n",
     "options": {
       "file": "src/home.tsx",
       "project": {
@@ -24178,7 +24178,7 @@
     },
     "command": { "type": "insert", "id": "n2", "name": "/src/home#Row" },
     "expect": {
-      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nfunction Plain({\n  look = \"solid\",\n  children,\n}: {\n  look?: React.ComponentProps<typeof Button>[\"variant\"];\n  size?: number;\n  children?: ReactNode;\n}) {\n  return (\n    <Stack>\n      <Button type=\"button\" variant={look} />\n      {children}\n    </Stack>\n  );\n}\nexport function Row() {\n  const Plain = () => <p />;\n  return <Plain />;\n}\nexport default () => (\n  <Stack>\n    <Plain look=\"ghost\" />\n    <Row />\n    <Row />\n  </Stack>\n);\n"
+      "output": "import { Button, Stack } from \"@lesomnus/nox\";\nimport type { ReactNode } from \"react\";\nimport type { Looks } from \"./looks\";\nfunction Plain({\n  look = \"solid\",\n  children,\n}: {\n  look?: Looks[\"variant\"];\n  size?: number;\n  children?: ReactNode;\n}) {\n  return (\n    <Stack>\n      <Button type=\"button\" variant={look} />\n      {children}\n    </Stack>\n  );\n}\nexport function Row() {\n  const Plain = () => <p />;\n  return <Plain />;\n}\nexport default () => (\n  <Stack>\n    <Plain look=\"ghost\" />\n    <Row />\n    <Row />\n  </Stack>\n);\n"
     }
   },
   {
@@ -48722,6 +48722,297 @@
       "value": 1
     },
     "expect": { "error": true, "code": "invalid_path" }
+  },
+  {
+    "name": "like: a property has what the catalog says about another",
+    "source": "import * as Nox from \"@lesomnus/nox\";\nimport { Stack, Text as Words } from \"@lesomnus/nox\";\nimport type { ComponentProps } from \"react\";\n\nfunction Card({\n  weight = \"bold\",\n  color,\n}: {\n  weight?: React.ComponentProps<typeof Words>[\"weight\"];\n  color?: ComponentProps<typeof Nox.Text>[\"color\"] | undefined;\n  gap: React.ComponentPropsWithoutRef<typeof Stack>[\"gap\"];\n  kind?: React.ComponentProps<\"button\">[\"type\"];\n  below?: React.ComponentProps<typeof Stack>[\"below\"];\n  none?: React.ComponentProps<typeof Words>[\"nothing\"];\n  other?: React.ComponentProps<typeof Other>[\"weight\"];\n  odd?: Record<string, string>[\"weight\"];\n}) {\n  return (\n    <Stack>\n      <Words weight={weight} color={color}>\n        Hi\n      </Words>\n    </Stack>\n  );\n}\nexport default () => <Card gap=\"sm\" />;\n",
+    "options": { "file": "screen.tsx" },
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "line": 19,
+          "start": 646,
+          "end": 736,
+          "openingEnd": 653,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 19)",
+            "line": 19
+          },
+          "container": true,
+          "fields": []
+        },
+        {
+          "id": "n1",
+          "name": "Text",
+          "line": 20,
+          "start": 660,
+          "end": 723,
+          "openingEnd": 697,
+          "depth": 1,
+          "index": 0,
+          "container": true,
+          "label": "Hi",
+          "fields": [
+            { "kind": "text", "name": "content", "value": "Hi" },
+            { "name": "color", "locked": "{color}", "line": 20 },
+            { "name": "weight", "locked": "{weight}", "line": 20 }
+          ]
+        },
+        {
+          "id": "x0",
+          "name": "Card",
+          "local": true,
+          "definition": { "line": 5, "start": 147 },
+          "line": 26,
+          "start": 765,
+          "end": 782,
+          "openingEnd": 782,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 26)",
+            "line": 26
+          },
+          "container": false,
+          "fields": [
+            {
+              "kind": "choice",
+              "like": "Text.weight",
+              "options": ["regular", "medium", "semibold", "bold"],
+              "default": "bold",
+              "name": "weight"
+            },
+            { "kind": "color", "like": "Text.color", "name": "color" },
+            {
+              "kind": "space",
+              "like": "Stack.gap",
+              "required": true,
+              "name": "gap",
+              "value": "sm"
+            },
+            {
+              "kind": "choice",
+              "like": "button.type",
+              "options": ["button", "submit", "reset"],
+              "name": "kind"
+            },
+            { "kind": "breakpoints", "like": "Stack.below", "name": "below" }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "like: the catalog knows more than the types of the app",
+    "source": "import * as Nox from \"@lesomnus/nox\";\nimport { Stack, Text as Words } from \"@lesomnus/nox\";\nimport type { ComponentProps } from \"react\";\n\nfunction Card({\n  weight = \"bold\",\n  color,\n}: {\n  weight?: React.ComponentProps<typeof Words>[\"weight\"];\n  color?: ComponentProps<typeof Nox.Text>[\"color\"] | undefined;\n  gap: React.ComponentPropsWithoutRef<typeof Stack>[\"gap\"];\n  kind?: React.ComponentProps<\"button\">[\"type\"];\n  below?: React.ComponentProps<typeof Stack>[\"below\"];\n  none?: React.ComponentProps<typeof Words>[\"nothing\"];\n  other?: React.ComponentProps<typeof Other>[\"weight\"];\n  odd?: Record<string, string>[\"weight\"];\n}) {\n  return (\n    <Stack>\n      <Words weight={weight} color={color}>\n        Hi\n      </Words>\n    </Stack>\n  );\n}\nexport default () => <Card gap=\"sm\" />;\n",
+    "options": {
+      "file": "screen.tsx",
+      "project": {
+        "aliases": [],
+        "components": [],
+        "locals": [
+          {
+            "id": "/screen#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/screen"],
+            "from": "/screen",
+            "container": false,
+            "text": false,
+            "template": "<{tag} />",
+            "fields": [
+              {
+                "name": "weight",
+                "kind": "choice",
+                "options": ["regular", "bold"]
+              },
+              { "name": "color", "kind": "text", "default": "muted" }
+            ]
+          }
+        ]
+      }
+    },
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Stack",
+          "line": 19,
+          "start": 646,
+          "end": 736,
+          "openingEnd": 653,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 19)",
+            "line": 19
+          },
+          "container": true,
+          "fields": []
+        },
+        {
+          "id": "n1",
+          "name": "Text",
+          "line": 20,
+          "start": 660,
+          "end": 723,
+          "openingEnd": 697,
+          "depth": 1,
+          "index": 0,
+          "container": true,
+          "label": "Hi",
+          "fields": [
+            { "kind": "text", "name": "content", "value": "Hi" },
+            { "name": "color", "locked": "{color}", "line": 20 },
+            { "name": "weight", "locked": "{weight}", "line": 20 }
+          ]
+        },
+        {
+          "id": "x0",
+          "name": "Card",
+          "local": true,
+          "definition": { "line": 5, "start": 147 },
+          "project": "/screen#Card",
+          "line": 26,
+          "start": 765,
+          "end": 782,
+          "openingEnd": 782,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 26)",
+            "line": 26
+          },
+          "container": false,
+          "fields": [
+            {
+              "kind": "choice",
+              "like": "Text.weight",
+              "options": ["regular", "medium", "semibold", "bold"],
+              "default": "bold",
+              "name": "weight"
+            },
+            {
+              "kind": "color",
+              "like": "Text.color",
+              "default": "muted",
+              "name": "color"
+            },
+            {
+              "kind": "space",
+              "like": "Stack.gap",
+              "required": true,
+              "name": "gap",
+              "value": "sm"
+            },
+            {
+              "kind": "choice",
+              "like": "button.type",
+              "options": ["button", "submit", "reset"],
+              "name": "kind"
+            },
+            { "kind": "breakpoints", "like": "Stack.below", "name": "below" }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "like: sets options, tokens and numbers",
+    "source": "import * as Nox from \"@lesomnus/nox\";\nimport { Stack, Text as Words } from \"@lesomnus/nox\";\nimport type { ComponentProps } from \"react\";\n\nfunction Card({\n  weight = \"bold\",\n  color,\n}: {\n  weight?: React.ComponentProps<typeof Words>[\"weight\"];\n  color?: ComponentProps<typeof Nox.Text>[\"color\"] | undefined;\n  gap: React.ComponentPropsWithoutRef<typeof Stack>[\"gap\"];\n  kind?: React.ComponentProps<\"button\">[\"type\"];\n  below?: React.ComponentProps<typeof Stack>[\"below\"];\n  none?: React.ComponentProps<typeof Words>[\"nothing\"];\n  other?: React.ComponentProps<typeof Other>[\"weight\"];\n  odd?: Record<string, string>[\"weight\"];\n}) {\n  return (\n    <Stack>\n      <Words weight={weight} color={color}>\n        Hi\n      </Words>\n    </Stack>\n  );\n}\nexport default () => <Card gap=\"sm\" />;\n",
+    "options": { "file": "screen.tsx" },
+    "commands": [
+      { "type": "set", "id": "x0", "name": "weight", "value": "semibold" },
+      { "type": "set", "id": "x0", "name": "color", "value": "success" },
+      { "type": "set", "id": "x0", "name": "gap", "value": 12 },
+      { "type": "set", "id": "x0", "name": "kind", "value": "submit" }
+    ],
+    "expect": {
+      "output": "import * as Nox from \"@lesomnus/nox\";\nimport { Stack, Text as Words } from \"@lesomnus/nox\";\nimport type { ComponentProps } from \"react\";\n\nfunction Card({\n  weight = \"bold\",\n  color,\n}: {\n  weight?: React.ComponentProps<typeof Words>[\"weight\"];\n  color?: ComponentProps<typeof Nox.Text>[\"color\"] | undefined;\n  gap: React.ComponentPropsWithoutRef<typeof Stack>[\"gap\"];\n  kind?: React.ComponentProps<\"button\">[\"type\"];\n  below?: React.ComponentProps<typeof Stack>[\"below\"];\n  none?: React.ComponentProps<typeof Words>[\"nothing\"];\n  other?: React.ComponentProps<typeof Other>[\"weight\"];\n  odd?: Record<string, string>[\"weight\"];\n}) {\n  return (\n    <Stack>\n      <Words weight={weight} color={color}>\n        Hi\n      </Words>\n    </Stack>\n  );\n}\nexport default () => (\n  <Card weight=\"semibold\" color=\"success\" gap={12} kind=\"submit\" />\n);\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": "n1" },
+        { "from": "x0", "to": "x0" }
+      ]
+    }
+  },
+  {
+    "name": "like: sets one next to the types of the app",
+    "source": "import * as Nox from \"@lesomnus/nox\";\nimport { Stack, Text as Words } from \"@lesomnus/nox\";\nimport type { ComponentProps } from \"react\";\n\nfunction Card({\n  weight = \"bold\",\n  color,\n}: {\n  weight?: React.ComponentProps<typeof Words>[\"weight\"];\n  color?: ComponentProps<typeof Nox.Text>[\"color\"] | undefined;\n  gap: React.ComponentPropsWithoutRef<typeof Stack>[\"gap\"];\n  kind?: React.ComponentProps<\"button\">[\"type\"];\n  below?: React.ComponentProps<typeof Stack>[\"below\"];\n  none?: React.ComponentProps<typeof Words>[\"nothing\"];\n  other?: React.ComponentProps<typeof Other>[\"weight\"];\n  odd?: Record<string, string>[\"weight\"];\n}) {\n  return (\n    <Stack>\n      <Words weight={weight} color={color}>\n        Hi\n      </Words>\n    </Stack>\n  );\n}\nexport default () => <Card gap=\"sm\" />;\n",
+    "options": {
+      "file": "screen.tsx",
+      "project": {
+        "aliases": [],
+        "components": [],
+        "locals": [
+          {
+            "id": "/screen#Card",
+            "name": "Card",
+            "export": "Card",
+            "modules": ["/screen"],
+            "from": "/screen",
+            "container": false,
+            "text": false,
+            "template": "<{tag} />",
+            "fields": [
+              {
+                "name": "weight",
+                "kind": "choice",
+                "options": ["regular", "bold"]
+              },
+              { "name": "color", "kind": "text", "default": "muted" }
+            ]
+          }
+        ]
+      }
+    },
+    "commands": [
+      { "type": "set", "id": "x0", "name": "weight", "value": "semibold" }
+    ],
+    "expect": {
+      "output": "import * as Nox from \"@lesomnus/nox\";\nimport { Stack, Text as Words } from \"@lesomnus/nox\";\nimport type { ComponentProps } from \"react\";\n\nfunction Card({\n  weight = \"bold\",\n  color,\n}: {\n  weight?: React.ComponentProps<typeof Words>[\"weight\"];\n  color?: ComponentProps<typeof Nox.Text>[\"color\"] | undefined;\n  gap: React.ComponentPropsWithoutRef<typeof Stack>[\"gap\"];\n  kind?: React.ComponentProps<\"button\">[\"type\"];\n  below?: React.ComponentProps<typeof Stack>[\"below\"];\n  none?: React.ComponentProps<typeof Words>[\"nothing\"];\n  other?: React.ComponentProps<typeof Other>[\"weight\"];\n  odd?: Record<string, string>[\"weight\"];\n}) {\n  return (\n    <Stack>\n      <Words weight={weight} color={color}>\n        Hi\n      </Words>\n    </Stack>\n  );\n}\nexport default () => <Card weight=\"semibold\" gap=\"sm\" />;\n",
+      "nodes": [
+        { "from": "n0", "to": "n0" },
+        { "from": "n1", "to": "n1" },
+        { "from": "x0", "to": "x0" }
+      ]
+    }
+  },
+  {
+    "name": "like: refuses an option that does not exist",
+    "source": "import * as Nox from \"@lesomnus/nox\";\nimport { Stack, Text as Words } from \"@lesomnus/nox\";\nimport type { ComponentProps } from \"react\";\n\nfunction Card({\n  weight = \"bold\",\n  color,\n}: {\n  weight?: React.ComponentProps<typeof Words>[\"weight\"];\n  color?: ComponentProps<typeof Nox.Text>[\"color\"] | undefined;\n  gap: React.ComponentPropsWithoutRef<typeof Stack>[\"gap\"];\n  kind?: React.ComponentProps<\"button\">[\"type\"];\n  below?: React.ComponentProps<typeof Stack>[\"below\"];\n  none?: React.ComponentProps<typeof Words>[\"nothing\"];\n  other?: React.ComponentProps<typeof Other>[\"weight\"];\n  odd?: Record<string, string>[\"weight\"];\n}) {\n  return (\n    <Stack>\n      <Words weight={weight} color={color}>\n        Hi\n      </Words>\n    </Stack>\n  );\n}\nexport default () => <Card gap=\"sm\" />;\n",
+    "options": { "file": "screen.tsx" },
+    "commands": [
+      { "type": "set", "id": "x0", "name": "weight", "value": "heavy" }
+    ],
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "like: cannot take away one that is needed",
+    "source": "import * as Nox from \"@lesomnus/nox\";\nimport { Stack, Text as Words } from \"@lesomnus/nox\";\nimport type { ComponentProps } from \"react\";\n\nfunction Card({\n  weight = \"bold\",\n  color,\n}: {\n  weight?: React.ComponentProps<typeof Words>[\"weight\"];\n  color?: ComponentProps<typeof Nox.Text>[\"color\"] | undefined;\n  gap: React.ComponentPropsWithoutRef<typeof Stack>[\"gap\"];\n  kind?: React.ComponentProps<\"button\">[\"type\"];\n  below?: React.ComponentProps<typeof Stack>[\"below\"];\n  none?: React.ComponentProps<typeof Words>[\"nothing\"];\n  other?: React.ComponentProps<typeof Other>[\"weight\"];\n  odd?: Record<string, string>[\"weight\"];\n}) {\n  return (\n    <Stack>\n      <Words weight={weight} color={color}>\n        Hi\n      </Words>\n    </Stack>\n  );\n}\nexport default () => <Card gap=\"sm\" />;\n",
+    "options": { "file": "screen.tsx" },
+    "commands": [{ "type": "unset", "id": "x0", "name": "gap" }],
+    "expect": { "error": true, "code": "required_property" }
+  },
+  {
+    "name": "like: does not know a property that nobody has",
+    "source": "import * as Nox from \"@lesomnus/nox\";\nimport { Stack, Text as Words } from \"@lesomnus/nox\";\nimport type { ComponentProps } from \"react\";\n\nfunction Card({\n  weight = \"bold\",\n  color,\n}: {\n  weight?: React.ComponentProps<typeof Words>[\"weight\"];\n  color?: ComponentProps<typeof Nox.Text>[\"color\"] | undefined;\n  gap: React.ComponentPropsWithoutRef<typeof Stack>[\"gap\"];\n  kind?: React.ComponentProps<\"button\">[\"type\"];\n  below?: React.ComponentProps<typeof Stack>[\"below\"];\n  none?: React.ComponentProps<typeof Words>[\"nothing\"];\n  other?: React.ComponentProps<typeof Other>[\"weight\"];\n  odd?: Record<string, string>[\"weight\"];\n}) {\n  return (\n    <Stack>\n      <Words weight={weight} color={color}>\n        Hi\n      </Words>\n    </Stack>\n  );\n}\nexport default () => <Card gap=\"sm\" />;\n",
+    "options": { "file": "screen.tsx" },
+    "commands": [{ "type": "set", "id": "x0", "name": "none", "value": "x" }],
+    "expect": { "error": true, "code": "unknown_property" }
+  },
+  {
+    "name": "like: does not know one of another component",
+    "source": "import * as Nox from \"@lesomnus/nox\";\nimport { Stack, Text as Words } from \"@lesomnus/nox\";\nimport type { ComponentProps } from \"react\";\n\nfunction Card({\n  weight = \"bold\",\n  color,\n}: {\n  weight?: React.ComponentProps<typeof Words>[\"weight\"];\n  color?: ComponentProps<typeof Nox.Text>[\"color\"] | undefined;\n  gap: React.ComponentPropsWithoutRef<typeof Stack>[\"gap\"];\n  kind?: React.ComponentProps<\"button\">[\"type\"];\n  below?: React.ComponentProps<typeof Stack>[\"below\"];\n  none?: React.ComponentProps<typeof Words>[\"nothing\"];\n  other?: React.ComponentProps<typeof Other>[\"weight\"];\n  odd?: Record<string, string>[\"weight\"];\n}) {\n  return (\n    <Stack>\n      <Words weight={weight} color={color}>\n        Hi\n      </Words>\n    </Stack>\n  );\n}\nexport default () => <Card gap=\"sm\" />;\n",
+    "options": { "file": "screen.tsx" },
+    "commands": [
+      { "type": "set", "id": "x0", "name": "other", "value": "bold" }
+    ],
+    "expect": { "error": true, "code": "unknown_property" }
   },
   {
     "name": "class: add goes to the end",
