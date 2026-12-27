@@ -34,6 +34,39 @@ function selectors() {
   return found;
 }
 
+/**
+ * Those of the given classes that elements have and that no rule of the page names, at whatever
+ * width or state it counts. Such an element does not look as its code says.
+ */
+export function unstyled(classes: readonly string[]) {
+  const used = classes.filter((name) =>
+    document.querySelector(`[class~="${CSS.escape(name)}"]`),
+  );
+  if (!used.length) return [];
+  const named = new Set<string>();
+  const read = (sheet: { cssRules: CSSRuleList }) => {
+    let rules: CSSRuleList;
+    try {
+      rules = sheet.cssRules;
+    } catch {
+      return;
+    }
+    for (const rule of rules) {
+      if (rule instanceof CSSStyleRule)
+        for (const [, name] of rule.selectorText.matchAll(
+          /\.((?:\\[\da-f]{1,6}\s?|\\.|[\w-]|[^\0-\x7f])+)/gi,
+        ))
+          named.add(name);
+      if (rule instanceof CSSImportRule)
+        rule.styleSheet && read(rule.styleSheet);
+      else if ("cssRules" in rule) read(rule as CSSGroupingRule);
+    }
+  };
+  for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets])
+    read(sheet);
+  return used.filter((name) => !named.has(CSS.escape(name)));
+}
+
 /** Whether an element has a class and the page has the CSS for it, so that it shows by itself. */
 function shows({ id, of }: Drawn) {
   const nodes = [...document.querySelectorAll(selectorOf(id))];

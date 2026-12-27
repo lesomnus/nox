@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityDots, Button } from "@lesomnus/nox";
 import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import {
@@ -26,8 +26,9 @@ import {
 import { useDisconnected } from "../toolbar/connection";
 import { MarksToggle } from "./banner";
 import { ChangeInBox } from "./change-card";
-import { Markdown } from "./markdown";
-import { Elapsed, idsNow, statusOf, useRecall } from "./progress";
+import { Inline, Markdown } from "./markdown";
+import { firstSentence } from "./prose";
+import { Elapsed, idsNow, openRequest, statusOf, useRecall } from "./progress";
 import {
   askId,
   closeAsk,
@@ -55,6 +56,7 @@ import {
   RunCard,
   saveDraft,
   ScopeRequest,
+  stopTitle,
   useServer,
   yoursOf,
 } from "./task-card";
@@ -279,24 +281,25 @@ function Working({
   task: TaskWithDrafts | undefined;
 }) {
   const last = turn?.parts.at(-1);
+  const asking = turn && openRequest(turn);
   const streams = !!turn?.thought.trim() || last?.type === "text";
   return (
     <>
       <p className="ask-status">
         <ActivityDots className="working-dots" />
         {/* Text that is being written would be read out word by word. */}
-        <span role="status" aria-live={streams ? "off" : "polite"}>
-          {task?.expansion
-            ? "Waiting for your answer"
-            : turn
-              ? statusOf(turn)
-              : "Starting…"}
+        <span
+          role="status"
+          aria-live={streams ? "off" : "polite"}
+          data-asks={asking ? "" : undefined}
+        >
+          {turn ? statusOf(turn) : "Starting…"}
         </span>
-        {turn && <Elapsed turn={turn} />}
+        {turn && <Elapsed since={asking ? asking.at : turn.startedAt} />}
         {turn && chat && (
           <Button
             type="button"
-            title="Stop and discard this draft"
+            title={stopTitle(!!task?.expansion)}
             onClick={() => {
               // This button goes away, and the next request is written there.
               document.getElementById(askId)?.focus();
@@ -321,6 +324,36 @@ const textOf = ({ parts }: ChatTurn) => {
   const last = parts.filter((p) => p.type === "text").at(-1);
   return last?.type === "text" ? last.text : "";
 };
+/** The first sentence of an answer, which has to leave room for the canvas. */
+function Summary({ text }: { text: string }) {
+  const [all, setAll] = useState(false);
+  const { first, more } = firstSentence(text);
+  const button = more && (
+    <button
+      type="button"
+      className="ask-more"
+      data-nox-focus-ring=""
+      aria-expanded={all}
+      onClick={() => setAll(!all)}
+    >
+      {all ? "less" : "more"}
+    </button>
+  );
+  return (
+    <div className="ask-text" data-all={all ? "" : undefined}>
+      {all ? (
+        <>
+          <Markdown text={text} />
+          {button}
+        </>
+      ) : (
+        <p>
+          <Inline text={first} /> {button}
+        </p>
+      )}
+    </div>
+  );
+}
 function Review({
   turn,
   task,
@@ -336,9 +369,12 @@ function Review({
     <>
       <div className="ask-body">
         {turn && !inspected && textOf(turn) && (
-          <div className="ask-text">
-            <Markdown text={textOf(turn)} />
-          </div>
+          <Summary key={turn.turn} text={textOf(turn)} />
+        )}
+        {turn?.outcome === "stopped" && (
+          <p className="card-hint">
+            Stopped before you answered. This is what was done so far.
+          </p>
         )}
         <RunCard task={task} />
       </div>
@@ -399,22 +435,21 @@ function Review({
 function Answer({ turn }: { turn: ChatTurn }) {
   const error = turn.parts.filter((p) => p.type === "error").at(-1);
   const text =
-    turn.outcome === "cancelled"
-      ? "Stopped. Nothing was changed."
-      : turn.outcome === "review" || turn.outcome === "saved"
-        ? ""
-        : textOf(turn);
+    turn.outcome === "review" || turn.outcome === "saved" ? "" : textOf(turn);
   if (error?.type === "error")
     return (
       <p className="card-problem" role="alert">
         {error.message}
       </p>
     );
-  return text ? (
-    <div className="ask-text">
-      <Markdown text={text} />
-    </div>
-  ) : null;
+  // These are words of Studio, which are short enough to be shown whole.
+  if (turn.outcome === "cancelled")
+    return (
+      <div className="ask-text">
+        <p>Stopped. Nothing was changed.</p>
+      </div>
+    );
+  return text ? <Summary key={turn.turn} text={text} /> : null;
 }
 
 function Waiting() {

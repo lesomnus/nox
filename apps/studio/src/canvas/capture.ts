@@ -3,18 +3,26 @@ import type { CaptureRequested } from "../client/protocol";
 import type { Captured } from "../frame/protocol";
 import { getState, nameOf, subscribe } from "../state/store";
 import { dom } from "./dom";
+import type { FrameLink } from "./link";
+import { restSpare, spareAt, spareFailure } from "./spare";
 
 const PATIENCE_MS = 10_000;
 /** As base64, which the edit server accepts up to 4 MiB of. */
 const SIZE_MAX = 4 * 1024 * 1024;
+/** The edit server takes no more of them. */
+const NAMES_MAX = 50;
 
 /** Waits until something is true of the canvas, which changes with every measurement. */
 function until(true_: () => boolean, problem: string) {
   return new Promise<void>((resolve, reject) => {
     const look = () => {
-      if (!true_()) return;
+      try {
+        if (!true_()) return;
+        resolve();
+      } catch (e) {
+        reject(e);
+      }
       end();
-      resolve();
     };
     const end = () => {
       clearInterval(timer);
@@ -31,39 +39,78 @@ function until(true_: () => boolean, problem: string) {
   });
 }
 
-/** The screen as the frame draws it. Nothing the screen says is trusted, so it is checked. */
+const names = (given: unknown) =>
+  Array.isArray(given) ? given.map(String).slice(0, NAMES_MAX) : [];
+
+/** Pictures at other widths come one after another, because they share a frame. */
+let line: Promise<unknown> = Promise.resolve();
+
+type Options = {
+  /** The version that it has to be, or else the one that the canvas goes to. */
+  of?: string;
+  /** See `FrameLink.capture`. */
+  copied?: () => void;
+  /** Tells which of these have no CSS. */
+  classes?: string[];
+};
+/** The screen as a frame draws it. Nothing the screen says is trusted, so it is checked. */
 export async function captureScreen(
   width?: number,
   node?: string,
-  {
-    of,
-    copied,
-  }: {
-    /** The version that it has to be, or else the one that the canvas goes to. */
-    of?: string;
-    /** See `FrameLink.capture`. */
-    copied?: () => void;
-  } = {},
+  options: Options = {},
 ) {
-  await until(() => {
-    const { model, edit } = getState();
-    const { mirror } = dom.link ?? {};
-    return (
-      model.revision === (of ?? edit.revision) &&
-      mirror?.snapshot.revision === model.revision &&
-      mirror.snapshot.rendered
+  const { frameWidth } = getState();
+  const frame = Math.round(width ?? frameWidth);
+  if (frame === Math.round(frameWidth))
+    return take(() => dom.link, frame, node, options);
+  const picture = line.then(async () => {
+    try {
+      return await take(() => spareAt(frame), frame, node, options);
+    } finally {
+      restSpare();
+    }
+  });
+  line = picture.catch(() => {});
+  return picture;
+}
+async function take(
+  linkNow: () => FrameLink | null,
+  frame: number,
+  node: string | undefined,
+  { of, copied, classes }: Options,
+) {
+  // A page that has to load again for a change starts over, and so does the picture.
+  for (let left = 3; left; left--) {
+    await until(() => {
+      const { model, edit } = getState();
+      const link = linkNow();
+      const { snapshot } = link?.mirror ?? {};
+      const wrong =
+        link && link === dom.spare ? spareFailure(model.revision) : undefined;
+      if (wrong)
+        throw new Error(
+          `The screen has a problem at ${frame} pixels: ${wrong}`,
+        );
+      return !!(
+        model.revision === (of ?? edit.revision) &&
+        link?.drawn &&
+        snapshot?.revision === model.revision &&
+        snapshot.rendered
+      );
+    }, "The browser does not show the current version. The screen may have a problem, which studio_preview tells.");
+    const message = await linkNow()!.capture(
+      { width: frame, node, classes },
+      copied,
     );
-  }, "The browser does not show the current version. The screen may have a problem, which studio_preview tells.");
-  const frame = Math.round(width ?? getState().frameWidth);
-  const { picture, problem, revision } = await dom.link!.capture(
-    frame,
-    node,
-    copied,
-  );
-  if (!picture) throw new Error(problem || "The screen could not be drawn.");
-  if (!isPicture(picture)) throw new Error("The screen sent no picture.");
-  const { data, width: wide, height, cut } = picture;
-  return { data, width: wide, height, cut: !!cut, frame, revision };
+    if (!message) continue;
+    const { picture, problem, revision } = message;
+    if (!picture) throw new Error(problem || "The screen could not be drawn.");
+    if (!isPicture(picture)) throw new Error("The screen sent no picture.");
+    const { data, width, height, cut } = picture;
+    const unstyled = names(picture.unstyled);
+    return { data, width, height, cut: !!cut, frame, revision, unstyled };
+  }
+  throw new Error("The screen loads again and again.");
 }
 const isPicture = ({ data, width, height }: Captured) =>
   typeof data === "string" &&
@@ -71,9 +118,29 @@ const isPicture = ({ data, width, height }: Captured) =>
   data.length <= SIZE_MAX &&
   [width, height].every((n) => Number.isInteger(n) && n > 0 && n < 10_000);
 
+/** What the dev server says about the draft of a task on a screen. See `WorkingFiles.draftOn`. */
+type DraftNow = {
+  /** Files of the screen that browsers have in another version. */
+  outdated: string[];
+  /** What the draft has that can be a class. */
+  classes: string[];
+  /** Tailwind has read the draft, if the app has Tailwind. */
+  scanned: boolean;
+};
+/** Asks for it once browsers were sent everything up to an event. */
+async function draftOn(path: string, task: string, seq: number) {
+  const query = new URLSearchParams({ path, task, seq: String(seq) });
+  const response = await fetch(`/__nox/screen/draft?${query}`);
+  if (!response.ok) throw new Error("The development server does not answer.");
+  return (await response.json()) as DraftNow;
+}
+
 /** Takes the pictures that the agents of this page ask for. */
 export function answerCaptures(client: StudioClient) {
-  const answer = async ({ capture, document, ...asked }: CaptureRequested) => {
+  const answer = async (
+    { capture, document, task, ...asked }: CaptureRequested,
+    seq: number,
+  ) => {
     const { file } = getState().model;
     const wanted = client.state?.documents[document]?.path;
     try {
@@ -81,11 +148,19 @@ export function answerCaptures(client: StudioClient) {
         throw new Error(
           `Studio shows ${nameOf(file)}, so there is no picture of ${nameOf(wanted ?? "the other file")}.`,
         );
+      const { outdated, classes, scanned } = await draftOn(file, task, seq);
       const picture = await captureScreen(
         asked.width ?? undefined,
         asked.node ?? undefined,
+        { classes },
       );
-      await client.call("capture.resolve", { capture, picture });
+      // Tailwind will have the CSS once the file is saved, and until then the screen looks wrong.
+      if (!scanned && picture.unstyled.length && !outdated.includes(file))
+        outdated.push(file);
+      await client.call("capture.resolve", {
+        capture,
+        picture: { ...picture, outdated: outdated.slice(0, NAMES_MAX) },
+      });
     } catch (e) {
       const problem = e instanceof Error ? e.message : String(e);
       await client.call("capture.resolve", { capture, problem });
@@ -98,6 +173,6 @@ export function answerCaptures(client: StudioClient) {
       message.data.session === client.session
     )
       // The agent stops to wait by itself.
-      void answer(message.data).catch(() => {});
+      void answer(message.data, message.seq).catch(() => {});
   });
 }

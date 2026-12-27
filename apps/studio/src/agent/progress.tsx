@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChatTurn, Places } from "../client";
 import { current } from "../state/store";
+import { isHandedIn, latestThought } from "./prose";
 import { earlierPrompts } from "./state";
 
 /** The end of a text that is still being written, as one line without its Markdown. */
@@ -10,13 +11,22 @@ export const lastLine = (text: string) =>
     "",
   );
 
+/** The question that the agent waits with, if it asked for more permissions. */
+export function openRequest({ parts }: ChatTurn) {
+  const last = parts.filter((p) => p.type === "tool" && p.asks).at(-1);
+  return last?.type === "tool" && last.state === "running" ? last : undefined;
+}
 /** What the agent does now, in one line. */
-export function statusOf({ status, thought, parts }: ChatTurn) {
+export function statusOf(turn: ChatTurn) {
+  const { status, thought, parts } = turn;
+  const asking = openRequest(turn);
+  if (asking) return `Waiting for you to allow ${asking.asks}`;
   const last = parts.at(-1);
+  if (last?.type === "text" && !thought.trim()) return lastLine(last.text);
+  if (isHandedIn(turn)) return "The draft is ready";
   if (last?.type === "tool" && last.state === "running")
-    return last.steps?.at(-1) ?? last.title;
-  if (thought.trim()) return lastLine(thought);
-  if (last?.type === "text") return lastLine(last.text);
+    return last.groups?.at(-1)?.text ?? last.steps?.at(-1) ?? last.title;
+  if (thought.trim()) return latestThought(thought);
   return status === "waiting" ? "Starting…" : "Thinking…";
 }
 
@@ -41,16 +51,16 @@ export function timeText(ms: number) {
     : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
 }
 /** How long the agent has been at work. Nothing reads it out, since it changes all the time. */
-export function Elapsed({ turn: { startedAt } }: { turn: ChatTurn }) {
+export function Elapsed({ since }: { since: number | null | undefined }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  if (startedAt === null) return null;
+  if (!since) return null;
   return (
     <span className="elapsed" aria-hidden="true">
-      {timeText(now - startedAt)}
+      {timeText(now - since)}
     </span>
   );
 }

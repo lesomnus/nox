@@ -162,8 +162,7 @@ describe("chats", options, () => {
       "Added ProfileCard.following",
       "Added ProfileCard.toggleFollow",
       "Changed the layout of ProfileCard",
-      "Imported Button from @lesomnus/nox",
-      "Imported useState from react",
+      "Imported Button from @lesomnus/nox; useState from react",
     ]);
     const shown = () =>
       human.call("document.preview", { document: task.attached[0] });
@@ -221,6 +220,51 @@ describe("chats", options, () => {
     await talk.send("add a follow button", await scope({ imports: [] }));
     await approveScope(human, await phase(talk, "asks_scope"));
     expect(await ended(talk)).toBe("review");
+  });
+
+  it("waits for a permission as long as it takes, and asks once", async () => {
+    await start();
+    const talk = await chat("Space them out and ask for a chart");
+    const asking = await phase(talk, "asks_scope");
+    const question = () =>
+      last(talk).parts.filter(
+        (p) => p.type === "tool" && p.name === "studio_request_scope",
+      );
+    expect(question()).toMatchObject([
+      {
+        state: "running",
+        title: "Asked for imports from charts",
+        asks: "imports from charts",
+        steps: ["The chart comes from another module."],
+        at: expect.any(Number),
+      },
+    ]);
+    // The script asks for an answer within a second, and the person takes longer.
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    expect(question()).toMatchObject([{ state: "running" }]);
+    await approveScope(human, asking);
+    expect(await ended(talk)).toBe("review");
+    expect(question()).toMatchObject([
+      { state: "done", detail: "You allowed it" },
+    ]);
+    const task = openTask(human, talk.getState())!;
+    expect(task.imports).toContain("charts");
+    expect(last(talk).parts.at(-1)).toMatchObject({
+      text: "The gap is 20px, and I may use the chart now.",
+    });
+  });
+
+  it("keeps the draft for review if the person stops instead of answering", async () => {
+    await start();
+    const talk = await chat("Space them out and ask for a chart");
+    await phase(talk, "asks_scope");
+    await talk.cancel();
+    expect(await ended(talk)).toBe("stopped");
+    const task = await phase(talk, "review");
+    expect(task.expansion).toBeNull();
+    expect(task.changes).toHaveLength(1);
+    await commitTask(human, task);
+    expect(read()).toBe(PROFILE.replace("gap={8}", "gap={20}"));
   });
 
   it("cancels, fails and answers without leaving a task open", async () => {

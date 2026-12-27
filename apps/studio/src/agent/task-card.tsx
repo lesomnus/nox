@@ -215,6 +215,11 @@ export function Dock() {
     </div>
   );
 }
+/** An agent that waits for a permission is stopped without a loss. */
+export const stopTitle = (asks: boolean) =>
+  asks
+    ? "Stop without an answer. What the agent did so far stays for you to review."
+    : "Stop and discard this draft";
 export const needsRun = ({ execution }: TaskWithDrafts) =>
   execution === "pending" || execution === "denied";
 /** Whether a draft has a question that has to be answered before it is saved. */

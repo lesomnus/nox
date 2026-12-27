@@ -881,7 +881,14 @@ async fn an_agent_gets_a_picture_from_the_browser_of_its_approver() {
             "invalid_request"
         );
     }
-    it.human.ok("capture.resolve", good).await;
+    let mut lagging = good;
+    lagging["picture"]["outdated"] = json!(vec!["x.tsx"; 51]);
+    assert_eq!(
+        it.human.err("capture.resolve", lagging.clone()).await,
+        "invalid_request"
+    );
+    lagging["picture"]["outdated"] = json!(["x.tsx"]);
+    it.human.ok("capture.resolve", lagging).await;
     assert_eq!(
         it.human.err("capture.read", capture.clone()).await,
         "invalid_request"
@@ -889,6 +896,8 @@ async fn an_agent_gets_a_picture_from_the_browser_of_its_approver() {
     let done = it.ai.ok("capture.read", capture.clone()).await;
     assert_eq!(done["state"], "done");
     assert_eq!(done["picture"]["data"], "iVBORw0KGgoAAAA=");
+    assert_eq!(done["picture"]["outdated"], json!(["x.tsx"]));
+    assert!(done["picture"].get("unstyled").is_none());
     // It is kept for one answer only.
     assert_eq!(it.ai.err("capture.read", capture).await, "invalid_request");
 

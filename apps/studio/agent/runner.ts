@@ -20,6 +20,7 @@ import type {
   Mention,
   NewChatEvent,
   Outcome,
+  StepGroup,
 } from "../src/client/chat";
 import { StudioClient } from "../src/client/client";
 import { shorten as summaryOf } from "../src/client/review";
@@ -31,18 +32,17 @@ import { readCatalog, screenText } from "./context";
 import { keepPicture, readPicture, type Picture } from "./pictures";
 import {
   buildPrompt,
-  layerNames,
   standing,
   systemFor,
   toolAnswer,
   toolPlaces,
   toolProblem,
-  toolSteps,
   toolTargets,
   toolTitle,
 } from "./prompt";
 import type { Provider } from "./provider";
 import { Scripted } from "./scripted";
+import { askedFor, describeEdit, Layers, pasted } from "./steps";
 
 const PROMPT_LIMIT = 20_000;
 const RUNNING_LIMIT = 4;
@@ -233,7 +233,10 @@ export class AgentRunner {
   }
   private pictures = (id: string) => join(this.folder, id);
 
-  /** Stops the turn and discards its task. */
+  /**
+   * Stops the turn and discards its task. If the agent only waited for a permission, what it did
+   * before stays for review.
+   */
   async cancel(id: string) {
     const chat = this.get(id);
     chat.running?.abort();
@@ -526,9 +529,17 @@ export class AgentRunner {
     const thought = new Words((delta) => emit({ type: "thought", delta }));
     const tools = new Map<
       string,
-      { name: string; title: string; steps?: string[]; input: unknown }
+      {
+        name: string;
+        title: string;
+        steps?: string[];
+        groups?: StepGroup[];
+        asks?: string;
+        at?: number;
+        input: unknown;
+      }
     >();
-    let names = new Map<string, string>();
+    const layers = new Layers();
     let failure: string | undefined;
     let unwatch = () => {};
     let renewal: ReturnType<typeof setInterval> | undefined;
@@ -543,7 +554,7 @@ export class AgentRunner {
         renewal = setInterval(() => void renew(client, task!.id), RENEW_MS);
         emit({ type: "status", status: "working" });
         await provider.run({
-          prompt: turn.prompt(await this.screen(client, task, chat)),
+          prompt: turn.prompt(await this.screen(client, task, chat, layers)),
           message: turn.message,
           images: turn.images,
           system: systemFor(readCatalog(this.options.server.catalog)),
@@ -564,9 +575,24 @@ export class AgentRunner {
           tool: (call, name, input) => {
             thought.flush();
             said.flush();
-            const steps = toolSteps(name, input, names);
-            const title = toolTitle(name, input);
-            const tool = { name, title, ...(steps.length && { steps }) };
+            const asks =
+              name === "studio_request_scope" && input !== undefined
+                ? askedFor(input)
+                : undefined;
+            const { reason } = (input ?? {}) as { reason?: unknown };
+            const { revision } = (input ?? {}) as { revision?: unknown };
+            const { steps, groups } =
+              name === "studio_edit"
+                ? describeEdit(input, layers.of(revision))
+                : { steps: asks ? [String(reason)] : [], groups: [] };
+            const title = asks ? `Asked for ${asks}` : toolTitle(name, input);
+            const tool = {
+              name,
+              title,
+              ...(steps.length && { steps }),
+              ...(groups.length && { groups }),
+              ...(asks && { asks, at: Date.now() }),
+            };
             tools.set(call, { ...tool, input });
             const places = toolTargets(name, input);
             emit({
@@ -585,16 +611,19 @@ export class AgentRunner {
             const given = tools.get(call);
             if (!given) return;
             const { input, ...tool } = given;
-            const places = failed
+            if (!failed) layers.hear(result);
+            const found = failed
               ? undefined
               : toolPlaces(tool.name, input, result);
+            const places = pasted(input, found, layers.of(found?.revision));
             let image: string | undefined;
             try {
               if (picture) image = keepPicture(this.pictures(chat.id), picture);
             } catch {
               // The agent has seen it. Only the chat goes without.
             }
-            if (!failed) names = layerNames(result) ?? names;
+            if (!failed && /_(?:edit|undo)$/.test(tool.name) && task)
+              void this.learn(client, task.id, layers);
             const detail = failed
               ? toolProblem(result)
               : toolAnswer(tool.name, result);
@@ -642,11 +671,20 @@ export class AgentRunner {
     emit({ type: "done", outcome, at: Date.now(), ...(after && { after }) });
   }
 
+  /** What the layers of a draft show, for the words of the next step. */
+  private async learn(client: StudioClient, id: string, known: Layers) {
+    const { files } = await client
+      .call("task.read", { task: id })
+      .catch(() => ({ files: [] }));
+    known.learn(files);
+  }
+
   /** What the model gets to see of the screen before it asks. It can still read it by itself. */
   private async screen(
     client: StudioClient,
     { id, targets, ...allowed }: TaskWithDrafts,
     { approver }: Chat,
+    known: Layers,
   ) {
     try {
       const selected = client.state?.selections[approver]?.document;
@@ -656,6 +694,7 @@ export class AgentRunner {
       const file =
         files.find((f) => f.document === document) ??
         (await client.call("document.read", { document })).document;
+      known.learn([...files, file]);
       const { components, functions, jsx } = target;
       const parts = [
         ...(components ?? []),
@@ -717,6 +756,9 @@ export class AgentRunner {
     const { task } = await client.call("task.read", { task: id });
     if (task.state === "committed") return "saved";
     if (!isActive(task)) return "cancelled";
+    // Nobody said no to what is there. The person only did not want to answer the question.
+    const unanswered = discard && !!task.expansion && !!task.changes.length;
+    if (unanswered) discard = false;
     if (discard || !task.changes.length) {
       const { seq } = await client.call("task.rollback", { task: id });
       await client.reached(seq);
@@ -730,7 +772,7 @@ export class AgentRunner {
       });
       await client.reached(seq);
     }
-    return "review";
+    return unanswered ? "stopped" : "review";
   }
 
   private emit(chat: Chat, turn: number, data: NewChatEvent) {
