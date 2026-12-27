@@ -1,4 +1,5 @@
 import {
+  elementsIn,
   type Model,
   htmlInfo,
   infoOf,
@@ -81,6 +82,41 @@ function comesAlong(
   }
 }
 
+/** The elements that an item of the palette puts into a file, by its name. */
+function partsOf(name: string) {
+  const own = ownItem(name);
+  const item = own ? undefined : paletteItem(name);
+  const jsx = own
+    ? (own.presets?.find((p) => p.id === name)?.template ?? own.template)
+    : item && `${item.snippet(item.component)}${item.starter ?? ""}`;
+  if (!jsx) return [];
+  let parts = known.get(jsx);
+  if (!parts) {
+    parts = elementsIn(jsx);
+    // The starter is inside of what the snippet has.
+    const inside = item?.starter ? elementsIn(item.starter).length : 0;
+    parts = parts.map((part, i) =>
+      i < parts!.length - inside ? part : { ...part, depth: part.depth + 1 },
+    );
+    known.set(jsx, parts);
+  }
+  return parts;
+}
+const known = new Map<string, ReturnType<typeof elementsIn>>();
+/** The same for what a new component has inside from the start, such as the field of a discussion. */
+function comesInside(name: string, around: readonly ScreenNode[]) {
+  const path: { depth: number; node: ScreenNode }[] = [];
+  for (const { name: tag, depth } of partsOf(name)) {
+    while (path.length && path.at(-1)!.depth >= depth) path.pop();
+    const node = { name: infoOf(tag) || htmlInfo(tag) ? tag : "" };
+    const inner = path.map((p) => p.node);
+    // The rules for the outermost one know more about it.
+    const problem = depth && insideProblem(node, [...around, ...inner]);
+    if (problem) return problem;
+    if (tag) path.push({ depth, node });
+  }
+}
+
 /** Why a component, or a layer with all that it holds, cannot go into a layer. */
 export function refusal(
   layers: readonly Layer[],
@@ -118,7 +154,9 @@ export function refusal(
     (isFree
       ? insideProblem(node, ancestors)
       : nestingProblem(node, ancestors, slot)) ??
-    (moved && comesAlong(from, moved, ancestors));
+    (moved
+      ? comesAlong(from, moved, ancestors)
+      : comesInside(item as string, ancestors));
   if (problem || slot) return problem;
   if (!parent.container)
     return `Code controls what is inside this ${parent.name}.`;
@@ -251,12 +289,13 @@ export function homeless(layers: readonly Layer[], name: string) {
     return `${nestingProblem(component, ["div"])} Add that first.`;
   if (parents)
     return `${component} belongs directly inside ${parents.join(" or ")}. Add that first.`;
-  const reasons = new Set(
-    layers.filter((l) => l.container).map((l) => refusal(layers, l, name)),
-  );
-  // Several say more about each container than about the component.
-  return (
-    (reasons.size === 1 && [...reasons][0]) ||
-    "This screen has no container for it."
-  );
+  const containers = layers.filter((l) => l.container);
+  // One that holds a layout refuses it for what it is, and a line of text refuses most things.
+  const general = containers.filter((l) => fits(layers, l, "Stack"));
+  for (const some of [general, containers]) {
+    const reasons = new Set(some.map((l) => refusal(layers, l, name)));
+    // Several say more about each container than about the component.
+    if (reasons.size === 1) return [...reasons][0];
+  }
+  return "This screen has no container for it.";
 }

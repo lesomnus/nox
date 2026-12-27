@@ -421,6 +421,15 @@ impl<'a> Document<'a> {
         }
     }
 
+    /// What a component of this file gives a property that is not there.
+    fn default_in(&self, origin: &Origin, name: &str) -> Option<&Value> {
+        let Origin::Local(index) = origin else {
+            return None;
+        };
+        let mut given = self.parsed.declarations[*index].defaults.iter().rev();
+        given.find(|(n, _)| n == name).map(|(_, value)| value)
+    }
+
     fn specs<'d>(&'d self, element: &'d Element, origin: &Origin) -> Specs<'d> {
         let mut specs: Specs = match origin {
             Origin::Fragment | Origin::Drawing(_) => return Vec::new(),
@@ -576,6 +585,9 @@ impl<'a> Document<'a> {
                     field.signed = spec.signed;
                     field.required = spec.required;
                     field.slot = spec.slot;
+                    field.default = (self.default_in(origin, name))
+                        .or(spec.default.as_ref())
+                        .cloned();
                 }
                 fields.push(lock(field, true));
             }
@@ -1652,6 +1664,15 @@ impl<'a> Document<'a> {
         Ok((Placement::instead(blank, indent), None))
     }
 
+    /// Where a child of what the screen shows goes, and where that starts unless it is nothing.
+    pub(crate) fn root_place(
+        &self,
+        index: Option<usize>,
+    ) -> Result<(Placement, Option<usize>), EditError> {
+        let (place, element) = self.place(ROOT, index, None, None, &[])?;
+        Ok((place, element.map(|element| element.range.start)))
+    }
+
     /// One more level of indentation.
     fn deeper(&self, indent: &str) -> String {
         format!("{indent}{}", self.style.deeper(indent, &self.source))
@@ -1755,10 +1776,43 @@ impl<'a> Document<'a> {
         else {
             return Vec::new();
         };
+        self.idle_in(&after.source)
+    }
+
+    /// The names that this version uses and that another one only imports.
+    pub(crate) fn idle_in(&self, other: &str) -> Vec<String> {
         let old = extract::idle(&self.source);
-        let mut new = extract::idle(&after.source);
+        let mut new = extract::idle(other);
         new.retain(|name| !old.contains(name));
         new
+    }
+
+    /// Text whose lines are part of a value.
+    pub(crate) fn verbatim(&self) -> &[Range] {
+        &self.parsed.verbatim
+    }
+
+    /// Where an `extract` of these layers takes its code from.
+    pub(crate) fn stretch(&self, id: &str, to: &str) -> Result<Range, EditError> {
+        Ok(self.extracted(self.position(id)?, to)?.0)
+    }
+
+    /// The source with other elements in place of a layer and those next to it. They get the layout
+    /// of the file, if the layer had it.
+    pub(crate) fn replaced(&self, id: &str, range: Range, text: String) -> Option<String> {
+        let layer = self.position(id).ok()?;
+        let at = self.element(layer).range.start;
+        let mut around = self.tidy().around(at);
+        around.extend(self.direct(layer).map(|parent| parent.range.start));
+        let tidy = self.tidy().is_tidy(at);
+        let length = text.len();
+        let mut edited = self.edited(Some(Change { range, text })).touching(around);
+        edited.fresh = tidy.then_some(Range {
+            start: range.start,
+            end: range.start + length,
+        });
+        let (_, after) = self.arranged(edited);
+        (!after.parsed.broken).then(|| after.source.into_owned())
     }
 
     /// The source without the import of any name, if nothing uses that.

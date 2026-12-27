@@ -46,6 +46,23 @@ const endless = inner
 const bar = (page: Page) =>
   page.getByRole("navigation", { name: "Open component" });
 const problem = (page: Page) => page.locator(".problem-notice");
+/** Nothing that is told above the canvas is on top of something else there, at any width. */
+async function expectApart(page: Page) {
+  const size = page.viewportSize()!;
+  for (const width of [900, 1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: size.height });
+    const path = (await bar(page).boundingBox())!;
+    const notice = (await problem(page).boundingBox())!;
+    expect(path.y + path.height, `${width}`).toBeLessThanOrEqual(notice.y);
+    for (const box of [path, notice])
+      expect(box.x + box.width, `${width}`).toBeLessThanOrEqual(width);
+    // Fails if something else would take the click.
+    await page
+      .getByRole("button", { name: "Close component" })
+      .click({ trial: true });
+  }
+  await page.setViewportSize(size);
+}
 const beside = (studio: Studio, name: string) =>
   resolve(dirname(studio.file), name);
 
@@ -204,5 +221,20 @@ test.describe("without a loop yet", () => {
     await page.keyboard.press("Delete");
     await expect(problem(page)).toHaveCount(0);
     await expect(studio.screen().getByText("Above")).toBeVisible();
+  });
+
+  test("what is told about a component leaves the way out of it free", async ({
+    studio,
+    page,
+  }) => {
+    await studio.selectLayer(3);
+    await studio.button("Edit component").click();
+    await expect(bar(page)).toContainText("Inner");
+    await studio.loaded();
+    writeFileSync(beside(studio, "inner.tsx"), endless);
+    await expect(problem(page)).toContainText("renders itself without end");
+    await expectApart(page);
+    await page.getByRole("button", { name: "Close component" }).click();
+    await expect(bar(page)).toHaveCount(0);
   });
 });

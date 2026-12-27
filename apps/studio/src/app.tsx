@@ -27,6 +27,7 @@ import { handleShortcut, listenToClipboard } from "./toolbar/shortcuts";
 import { LostNotice } from "./toolbar/lost-notice";
 import { ErrorNotice, StatusBar } from "./toolbar/status-bar";
 import { CreateComponentDialog } from "./toolbar/create-component";
+import { ChangedFileDialog } from "./history/changed-file";
 import { MakePropertyDialog } from "./toolbar/make-property";
 import { NewScreenDialog } from "./toolbar/new-screen";
 import { StatesDialog } from "./toolbar/states-dialog";
@@ -141,14 +142,16 @@ export function Studio() {
         >
           <div className="canvas-area">
             <Canvas />
-            <ComponentPath />
-            <AwayNotice />
-            <StuckNotice />
-            <ProblemNotice />
+            <div className="canvas-top">
+              <ComponentPath />
+              <AwayNotice />
+              <StuckNotice />
+              <ProblemNotice />
+              <LostNotice />
+              <HolderBanner />
+              <LostBanner />
+            </div>
             <ErrorNotice />
-            <HolderBanner />
-            <LostBanner />
-            <LostNotice />
             <ChangeCard />
             <AskBox />
           </div>
@@ -205,6 +208,7 @@ export function Studio() {
       <NewScreenDialog />
       <CreateComponentDialog />
       <MakePropertyDialog />
+      <ChangedFileDialog />
       <StatesDialog />
     </div>
   );

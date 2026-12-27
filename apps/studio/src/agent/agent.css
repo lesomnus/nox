@@ -1362,18 +1362,10 @@ p.card-hint.card-hint {
 
 /* On the canvas */
 .holder-banner {
-  position: absolute;
-  z-index: var(--z-notice);
-  left: 50%;
-  /* Below the ruler. */
-  top: 32px;
-  translate: -50% 0;
   display: flex;
   align-items: center;
   gap: 8px;
   width: max-content;
-  max-width: calc(100% - 32px);
-  box-sizing: border-box;
   min-height: 34px;
   padding: 3px 12px;
   border: 1px solid var(--studio-line-strong);
@@ -1434,11 +1426,6 @@ p.card-hint.card-hint {
   from {
     opacity: 0;
   }
-}
-/* A problem with the file is about the same place and more urgent. */
-.canvas-area:has(.problem-notice) .holder-banner {
-  top: auto;
-  bottom: 12px;
 }
 @media (prefers-reduced-motion: reduce) {
   .holder-banner {
@@ -1714,13 +1701,8 @@ p.card-hint.card-hint {
 }
 /* Like the banner of who has the file, with room for what became of a draft. */
 .lost-banner {
-  position: absolute;
-  z-index: var(--z-notice);
-  left: 50%;
-  top: 32px;
-  translate: -50% 0;
   width: max-content;
-  max-width: min(540px, calc(100% - 32px));
+  max-width: min(540px, 100%);
   box-sizing: border-box;
   padding: 10px 14px;
   border: 1px solid var(--ui-action-error-color);

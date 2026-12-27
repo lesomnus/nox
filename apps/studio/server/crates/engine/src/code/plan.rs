@@ -9,10 +9,10 @@ use super::outline::{component, find};
 use super::snippet::{self, Nature, Snippet, nature};
 use super::syntax::{Element, Function, Import, Item, Syntax, encloses};
 use super::verify::is_top;
-use crate::edit::Change;
+use crate::edit::{Change, Placement, is_block};
 use crate::imports;
 use crate::parse::{self, Range};
-use crate::print::is_blank;
+use crate::print::{is_blank, is_space};
 use crate::style::Style;
 
 type Plan = Result<Option<Change>, CodeError>;
@@ -851,18 +851,60 @@ impl<'a> File<'a> {
         Ok(None)
     }
 
+    /// `<Stack />` gets a closing tag for its first child.
+    fn open_up(&self, element: &Element, snippet: &Snippet) -> Change {
+        let newline = self.newline();
+        let range = element.opening;
+        let slash = range.end - 2;
+        let head = Range {
+            start: range.start,
+            end: slash,
+        };
+        let start = range.start + self.text(head).trim_end_matches(is_space).len();
+        let gap = Range { start, end: slash };
+        // The tag of a line comment has a line of its own.
+        let open = if self.text(gap).contains('\n') {
+            format!("{newline}{}>", indent(self.source, slash))
+        } else {
+            ">".into()
+        };
+        let outer = indent(self.source, range.start);
+        let name = self.text(element.name);
+        let text = if is_block(self.source, range) {
+            let inner = format!("{outer}{}", self.step());
+            let text = snippet.indented(&inner, newline);
+            format!("{open}{newline}{inner}{text}{newline}{outer}</{name}>")
+        } else {
+            format!("{open}{}</{name}>", snippet.indented(outer, newline))
+        };
+        Change {
+            range: Range {
+                start,
+                end: range.end,
+            },
+            text,
+        }
+    }
+
+    /// Elements at a place that somebody else worked out.
+    pub fn put_jsx(&self, place: &Placement, code: &str) -> Plan {
+        let text = snippet::elements(code)?.indented(&place.indent, self.newline());
+        Ok(Some(place.insert(&text)))
+    }
+
     pub fn insert_jsx(&self, node: usize, index: Option<usize>, code: &str) -> Plan {
         let snippet = snippet::elements(code)?;
-        let element = self.element(node)?;
-        let closing = element
-            .closing
-            .ok_or(CodeError::Edit(crate::error::EditError::NotContainer))?;
+        let fragment = self.syntax.fragments.iter().find(|e| e.range.start == node);
+        let element = fragment.map_or_else(|| self.element(node), Ok)?;
         let newline = self.newline();
         let count = element.children.len();
         let index = index.unwrap_or(count);
         if index > count {
             return Err(CodeError::InvalidIndex);
         }
+        let Some(closing) = element.closing else {
+            return Ok(Some(self.open_up(element, &snippet)));
+        };
         if let Some(next) = element.children.get(index) {
             let indent = indent(self.source, next.start);
             let text = snippet.indented(indent, newline);

@@ -1465,7 +1465,7 @@ impl Core {
                 }
             }
             Err(_) if added => {
-                self.take_file(&file);
+                self.take_file(&file, &caller.id);
             }
             _ => {}
         }
