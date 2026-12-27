@@ -38,7 +38,7 @@ import {
   expressionOf,
   literalOf,
 } from "./attribute";
-import { declaredProps, inferField, isHidden } from "./component";
+import { declaredProps, defaultsOf, inferField, isHidden } from "./component";
 import { changeContent, contentOf, soleText } from "./content";
 import { EditError } from "./error";
 import { nestingOf, placed as placedIn } from "./nesting";
@@ -201,6 +201,7 @@ const brief = (spec: PropField): Partial<WireProperty> => ({
   ...(spec.signed && { signed: true }),
   ...(spec.required && { required: true }),
   ...(spec.slot && { slot: true }),
+  ...(spec.default !== undefined && { default: spec.default }),
 });
 /** Whether elements can be the value of a property. */
 const takesElements = (spec: PropField) =>
@@ -340,9 +341,14 @@ export function inspect(
         : kind.own?.fields.map(({ name, ...spec }) => [name, spec]),
     );
     // The types of the app are read some time after the source, which can have more by now.
-    if (kind.declaration)
+    if (kind.declaration) {
       for (const [name, spec] of declaredProps(ast, kind.declaration))
         if (!specs.has(name)) specs.set(name, spec);
+      for (const [name, value] of defaultsOf(kind.declaration)) {
+        const spec = specs.get(name);
+        if (spec) specs.set(name, { ...spec, default: value });
+      }
+    }
     for (const attr of tag?.attributes.properties ?? []) {
       const name = attributeName(attr);
       if (name === undefined || specs.has(name) || isHidden(name)) continue;

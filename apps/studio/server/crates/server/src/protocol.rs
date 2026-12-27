@@ -281,6 +281,12 @@ pub struct Picture {
     pub frame: u32,
     /// The screen goes on below the picture.
     pub cut: bool,
+    /// Files of the screen that the picture has in another version than the task.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outdated: Vec<String>,
+    /// Classes that the task brought and that no style sheet of the screen has a rule for.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unstyled: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -740,6 +746,19 @@ pub struct HistoryStep {
     /// Apply it although somebody else has changed the same nodes since.
     #[serde(default)]
     pub force: bool,
+    /// What becomes of a file that came with the entry and that somebody changed since. Without it,
+    /// undo refuses.
+    #[serde(default)]
+    pub changed: Option<ChangedFile>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChangedFile {
+    /// Its content goes back into the file that it came from.
+    BringBack,
+    /// It stays as it is, next to the file from before.
+    Keep,
 }
 
 #[derive(Debug, Clone, Serialize)]

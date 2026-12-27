@@ -15,6 +15,7 @@ import { gestureActive } from "./gesture";
 import { moved } from "./follow";
 import type { FrameLink, Heard, LinkEvents } from "./link";
 import { draw } from "./preview";
+import { closeSpare } from "./spare";
 import { framesMeasured } from "./view";
 
 /** The version each frame showed without an error, to tell the edit server once. */
@@ -40,6 +41,7 @@ export function adoptActive() {
 
 /** Every frame goes on with another screen. */
 export function resetFrames() {
+  closeSpare();
   for (const link of dom.links) {
     if (!link) continue;
     rendered.delete(link);
@@ -181,6 +183,7 @@ export const retry = () => {
 };
 /** Loads the screen anew in every frame, for what the running app keeps or left behind. */
 export const reloadFrames = () => {
+  closeSpare();
   setState({ blocked: [] });
   for (const link of dom.links) link?.post({ type: "reload" });
 };

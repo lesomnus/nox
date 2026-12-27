@@ -8,7 +8,7 @@ import { nameOf, setState, useStudio } from "../state/store";
 export function StuckNotice() {
   const stuck = useStudio((s) => s.stuck);
   if (!stuck) return null;
-  const { op, entry, gone } = stuck;
+  const { op, entry, gone, waiting } = stuck;
   const files = entry.documents.map((d) => nameOf(d.path));
   const done = op === "undo" ? "undone" : "redone";
   return (
@@ -18,7 +18,9 @@ export function StuckNotice() {
         <strong>
           {gone
             ? `“${entry.summary}” cannot be ${done}`
-            : `Nothing more to ${op} in this file`}
+            : waiting
+              ? `“${waiting.summary}” has to wait`
+              : `Nothing more to ${op} in this file`}
         </strong>
         <p>
           {gone

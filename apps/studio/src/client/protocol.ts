@@ -304,6 +304,8 @@ export type HistoryEntry = {
     path: string;
     changes: ChangeSummary | null;
   }[];
+  /** The path of a file that came with it. Changes of that build on this entry. */
+  created?: string | null;
 };
 export type History = {
   entries: HistoryEntry[];
@@ -360,6 +362,10 @@ export type Picture = {
   revision: string;
   frame: number;
   cut: boolean;
+  /** Files of the screen that the picture has in another version than the task. */
+  outdated?: string[];
+  /** Classes that the task brought and that no style sheet of the screen has a rule for. */
+  unstyled?: string[];
 };
 
 export type Events = {
@@ -418,6 +424,11 @@ type Travel = {
     entry?: string;
     /** Also if somebody else changed the same nodes since. */
     force?: boolean;
+    /**
+     * What becomes of a file that came with the entry and was changed since: its content goes back
+     * into the file it is from, or it stays.
+     */
+    changed?: "bring_back" | "keep";
   };
   result: {
     entry: HistoryEntry;

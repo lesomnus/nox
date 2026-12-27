@@ -86,7 +86,7 @@ export class FrameLink {
   private waiting = new Map<number, (trials: (Box | null)[]) => void>();
   private captures = new Map<
     number,
-    { copied: () => void; done: (message: CapturedMessage) => void }
+    { copied: () => void; done: (message?: CapturedMessage) => void }
   >();
   private keys = 0;
   /** The last measurements, if nobody knew their version. */
@@ -108,6 +108,7 @@ export class FrameLink {
     this.iframe.removeEventListener("load", this.loaded);
     clearTimeout(this.strange);
     this.settle();
+    for (const { done } of [...this.captures.values()]) done();
   }
 
   /** Whether the frame shows the screen, maybe not at its final height yet. */
@@ -218,21 +219,21 @@ export class FrameLink {
 
   /**
    * A picture of the page. The code of the screen could have made it up. `copied` tells that a
-   * change of the page does not matter to it any more, which is long before it is drawn.
+   * change of the page does not matter to it any more, which is long before it is drawn. Without
+   * an answer, the page has gone and another one takes its place.
    */
   capture(
-    width: number,
-    node?: string,
+    asked: { width: number; node?: string; classes?: string[] },
     copied = () => {},
-  ): Promise<CapturedMessage> {
+  ): Promise<CapturedMessage | undefined> {
     const key = ++this.keys;
-    this.post({ type: "capture", key, width, node });
+    this.post({ type: "capture", key, ...asked });
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.captures.delete(key);
         reject(new Error("The screen did not answer."));
       }, CAPTURE_MS);
-      const done = (message: CapturedMessage) => {
+      const done = (message?: CapturedMessage) => {
         clearTimeout(timer);
         this.captures.delete(key);
         resolve(message);
@@ -288,6 +289,7 @@ export class FrameLink {
         this.sent = "";
         this.page = undefined;
         this.settle();
+        for (const { done } of [...this.captures.values()]) done();
         return this.events.resized();
       case "ready":
         this.ready = true;

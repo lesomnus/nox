@@ -9,6 +9,7 @@ mod error;
 mod model;
 mod outline;
 mod plan;
+mod restore;
 mod snippet;
 mod source;
 mod syntax;
@@ -22,6 +23,7 @@ pub use model::{
     Turn,
 };
 pub use outline::outline;
+pub use restore::{Extraction, Merge};
 
 use std::collections::HashMap;
 
@@ -31,6 +33,7 @@ use crate::edit::{Change, Edited as Step};
 use crate::error::EditError;
 use crate::model::{Action, Command, NodeRemap};
 use crate::parse::Range;
+use crate::root::ROOT;
 use crate::sheet;
 use crate::style::Style;
 use plan::File;
@@ -438,9 +441,16 @@ impl<'a> Batch<'a> {
                 .map(|o| o.start)
                 .collect();
             let style = self.engine.catalog.format.of(self.file);
-            return self.write_all(changes, touched, Some(style));
+            return self.write_all(changes, touched, None, None, Some(style));
         }
-        self.write(action, None)
+        // An element among others gets the layout of the file too, and so does what it is put into.
+        // An import has no code of the caller either.
+        let style = matches!(
+            action,
+            CodeAction::InsertJsx { .. } | CodeAction::AddImport { .. }
+        )
+        .then(|| self.engine.catalog.format.of(self.file));
+        self.write(action, style)
     }
 
     /// With a style, it is code that nobody wrote by hand, so it gets the layout of the file.
@@ -469,20 +479,37 @@ impl<'a> Batch<'a> {
             }
             self.made = new.items.into_iter().flat_map(|item| item.names).next();
         }
+        let document = self.engine.document(self.source.as_str(), self.file);
+        let mut vacant = None;
         let touched = match action {
-            CodeAction::SetAttribute { id, .. } | CodeAction::RemoveAttribute { id, .. } => {
+            CodeAction::InsertJsx { id, .. } if id == ROOT => {
+                let (place, parent) = document.root_place(None)?;
+                // A screen that shows nothing gets its first element.
+                vacant = parent.is_none().then_some(place.range);
+                Vec::from_iter(parent)
+            }
+            CodeAction::SetAttribute { id, .. }
+            | CodeAction::RemoveAttribute { id, .. }
+            | CodeAction::InsertJsx { id, .. } => {
                 vec![self.node(id)?]
             }
             _ => Vec::new(),
         };
-        self.write_all(vec![change], touched, style)
+        let fresh = matches!(action, CodeAction::InsertJsx { .. }).then(|| Range {
+            start: change.range.start,
+            end: change.range.start + change.text.len(),
+        });
+        self.write_all(vec![change], touched, fresh, vacant, style)
     }
 
-    /// Writes changes that do not overlap, in their order. The layout is about what is `touched`.
+    /// Writes changes that do not overlap, in their order. The layout is about what is `touched`, and
+    /// the elements that start in `fresh` afterwards. `vacant` is a place without JSX that gets some.
     fn write_all(
         &mut self,
         mut changes: Vec<Change>,
         touched: Vec<usize>,
+        fresh: Option<Range>,
+        vacant: Option<Range>,
         style: Option<Style>,
     ) -> Result<(), CodeError> {
         if changes.is_empty() {
@@ -493,9 +520,11 @@ impl<'a> Batch<'a> {
             .map(|change| difference(change.range.of(&self.source), &change.text))
             .map(|trimmed| trimmed.range.len() + trimmed.text.len())
             .sum::<usize>();
-        let step = Step::new(&self.source, changes.iter().map(copy).collect());
+        let mut step = Step::new(&self.source, changes.iter().map(copy).collect());
+        step.fresh = fresh;
         let syntax = read(&step.source).ok_or(CodeError::InvalidResult)?;
-        let (before, mut after) = self.versions(&step.source, &syntax);
+        let (mut before, mut after) = self.versions(&step.source, &syntax);
+        before.vacant = vacant;
         after.made = made.as_deref();
         verify::boundaries(before, after, &changes)?;
         verify::nesting(before.syntax, after.syntax)?;
@@ -505,7 +534,8 @@ impl<'a> Batch<'a> {
         let (step, next, syntax) = if style.is_some() {
             let (step, next) = document.arranged(step.touching(touched));
             let syntax = read(&step.source).ok_or(CodeError::InvalidResult)?;
-            let (before, mut after) = self.versions(&step.source, &syntax);
+            let (mut before, mut after) = self.versions(&step.source, &syntax);
+            before.vacant = vacant;
             after.made = made.as_deref();
             verify::permissions(before, after, self.scope, |_| false)?;
             (step, next, syntax)
@@ -666,6 +696,10 @@ impl<'a> Batch<'a> {
             } => file.remove_import(module, name, alias.as_deref()),
             CodeAction::SetAttribute { id, name, code } => {
                 file.set_attribute(self.node(id)?, name, code)
+            }
+            CodeAction::InsertJsx { id, index, code } if id == ROOT => {
+                let document = self.engine.document(self.source.as_str(), self.file);
+                file.put_jsx(&document.root_place(*index)?.0, code)
             }
             CodeAction::InsertJsx { id, index, code } => {
                 file.insert_jsx(self.node(id)?, *index, code)

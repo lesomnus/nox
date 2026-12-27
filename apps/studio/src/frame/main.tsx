@@ -32,7 +32,7 @@ import {
 } from "../client/setup";
 import { isInline } from "../state/nesting";
 import { followLayer } from "../state/tree";
-import { forgetClasses, withoutShown } from "./classes";
+import { forgetClasses, unstyled, withoutShown } from "./classes";
 import { draw, tryOut, undraw } from "./draw";
 import { canDraw, clearLive, drawLive, isLive } from "./live";
 import "./frame.css";
@@ -52,6 +52,7 @@ import {
   takeSnapshot,
 } from "./measure";
 import { holdMenus, keepOpen, openedNow } from "./opened";
+import { settle } from "./settle";
 import { showStyles, someHidden } from "./sheets";
 import { Traces } from "./traces";
 import {
@@ -530,16 +531,17 @@ function receive(message: ToFrame) {
       if (loading) return;
       return show({ ...screen });
     case "capture": {
-      const { key, width, node } = message;
+      const { key, width, node, classes = [] } = message;
       let revision = "";
-      return void import("./capture")
-        .then(({ capture }) => {
+      return void Promise.all([import("./capture"), settle(width, moves)])
+        .then(async ([{ capture }]) => {
           // The page can have another version since it was asked.
           settleScreen();
           revision = screen?.model.revision ?? "";
           const drawn = capture(width, node);
+          const without = unstyled(classes);
           post({ type: "copied", key });
-          return drawn;
+          return { ...(await drawn), unstyled: without };
         })
         .then(
           (picture) => post({ type: "captured", key, revision, picture }),

@@ -1421,13 +1421,18 @@ async fn screenshot(studio: &Studio, given: &Arguments<'_>) -> Outcome<Vec<Part>
     let (state, task) = current(studio, given).await?;
     let document = match given.text("path") {
         None => {
-            // A style sheet has no picture of its own.
+            // What the person has open. The files of the task are in no particular order.
+            let open = items(&state["selections"])
+                .iter()
+                .find(|s| s["session"] == task["approver"])
+                .map(|s| &s["selection"]["document"]);
             let targets = items(&task["targets"]).iter().map(|t| &t["document"]);
+            // A style sheet has no picture of its own.
             let is_screen = |d: &&Value| {
                 let path = path_of(&state, d);
                 path.as_str().is_some_and(|p| p.ends_with(".tsx"))
             };
-            let mut screens = targets.filter(is_screen);
+            let mut screens = open.into_iter().chain(targets).filter(is_screen);
             screens.next().cloned().ok_or_else(|| {
                 Failure::new("not_shown", "Your task has no screen, only other files. Name the .tsx file that shows the change as `path`.")
             })?
@@ -1485,10 +1490,15 @@ async fn screenshot(studio: &Studio, given: &Arguments<'_>) -> Outcome<Vec<Part>
     if let Some(about) = about.as_object_mut() {
         about.shift_remove("data");
         about.insert("path".into(), shown["path"].clone());
-        about.insert(
-            "shows_your_draft".into(),
-            json!(shown["withheld"].is_null() && shown["revision"] == about["revision"]),
-        );
+        let same = shown["withheld"].is_null() && shown["revision"] == about["revision"];
+        let outdated = about.shift_remove("outdated");
+        about.insert("shows_your_draft".into(), json!(same && outdated.is_none()));
+        if let Some(files) = outdated {
+            about.insert("not_your_version_of".into(), files);
+        }
+        if let Some(classes) = about.shift_remove("unstyled") {
+            about.insert("classes_without_css".into(), classes);
+        }
     }
     Ok(vec![Part::Picture(data), Part::Text(about.to_string())])
 }

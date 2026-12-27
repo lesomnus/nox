@@ -1,8 +1,8 @@
 // Draws the page in the frame into a picture, for an agent that wants to see it. A page cannot
 // read its own pixels, so this copies the document with all its styles, fonts and images into an
 // SVG file and draws that. It needs no server and no other program, and the page stays as it is.
-// What it cannot copy are frames of other sites, and layouts that scripts compute from the width
-// of the window.
+// The page has the width of the picture already, because scripts compute layouts from it. What it
+// cannot copy are frames of other sites.
 import { selectorOf } from "../client/overlay";
 import type { Captured } from "./protocol";
 

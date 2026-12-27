@@ -173,6 +173,12 @@ function nested(r: Random, depth: number): string {
     `<>${code}</>`,
   ]);
 }
+/** The start of a new screen, whose `return` is a line of its own. */
+function blank(r: Random) {
+  const name = r.pick(["Stack", "Stack", "Grid", "div"]);
+  const open = `${name}${r.pick(["", ' gap="md" padding="lg"', ` ${r.pick(attributes[name])}`])}`;
+  return r.pick([`<${open}></${name}>`, `<${open}></${name}>`, `<${open} />`]);
+}
 const around = [
   (jsx: string) => `export default () => ${jsx};`,
   (jsx: string) => `export default function Page() { return ${jsx}; }`,
@@ -285,7 +291,7 @@ function command(r: Random, source: string): SourceCommand {
     {
       type: "paste",
       id,
-      source: '<Text variant="muted" color="primary">Pasted text</Text>',
+      source: '<Text size="sm" weight="bold">Pasted text</Text>',
       index,
       scope,
     },
@@ -364,6 +370,12 @@ describe("layout", () => {
 
   it("leaves formatted source formatted", async () => {
     await compare((seed) => check(seed));
+  }, 600_000);
+
+  it("formats a screen that starts as one line", async () => {
+    await compare((seed) =>
+      check(seed, seed % 2 ? settings(seed) : undefined, blank),
+    );
   }, 600_000);
 
   it("joins the lines around code that got shorter", async () => {

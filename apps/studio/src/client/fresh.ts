@@ -47,8 +47,13 @@ export const connected = () =>
   new Promise<void>((resolve) => {
     const { hot } = import.meta;
     if (!hot) return resolve();
-    hot.on(CONNECTED, () => resolve());
+    const answer = () => {
+      clearTimeout(limit);
+      hot.off(CONNECTED, answer);
+      resolve();
+    };
+    const limit = setTimeout(answer, 5000);
+    hot.on(CONNECTED, answer);
     hot.send(CONNECTED);
-    setTimeout(resolve, 5000);
   });
 const CONNECTED = "nox:connected";

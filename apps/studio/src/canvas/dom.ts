@@ -14,6 +14,8 @@ export const dom = {
   arts: [] as (HTMLDivElement | null)[],
   /** What each frame shows, as far as Studio knows. */
   links: [] as (FrameLink | null)[],
+  /** A frame that nobody sees, for pictures at another width. See `spareAt`. */
+  spare: null as FrameLink | null,
   /** The frame that is being edited. */
   get art(): HTMLDivElement | null {
     return this.arts[getState()?.frame ?? 0] ?? null;

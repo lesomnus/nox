@@ -181,17 +181,30 @@
 .empty-screen-more:hover {
   background: var(--ui-shade-40);
 }
-.problem-notice,
-.away-notice {
+/* All that is told above the canvas, one below the other, so that nothing covers a button. */
+.canvas-top {
   position: absolute;
   z-index: var(--z-notice);
-  left: 50%;
-  top: 32px;
-  translate: -50% 0;
+  /* Next to the rulers. */
+  inset: 32px 16px auto 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+:where(.canvas-top > *) {
+  flex: none;
+  max-width: 100%;
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+.problem-notice,
+.away-notice {
   display: flex;
   gap: 10px;
   width: max-content;
-  max-width: min(560px, calc(100% - 32px));
+  max-width: min(560px, 100%);
   box-sizing: border-box;
   padding: 10px 14px;
   border: 1px solid var(--ui-action-error-color);

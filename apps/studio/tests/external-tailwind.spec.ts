@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { layer, test } from "./external";
+import { built, layer, test } from "./external";
+import { outsideAgent } from "./pictures";
 import { expect } from "./studio";
 
 // The CSS on the page is what Tailwind writes, which `tailwind.spec.ts` only has a stub for.
@@ -142,4 +143,58 @@ test("the look of an element is written as classes", async ({
   await expect(card).toHaveCSS("box-shadow", /6px/);
   await expect(card).toHaveCSS("border-top-left-radius", "8px");
   expect(app.diff()).toHaveLength(2);
+});
+
+test("a draft has the CSS of its classes before it is saved", async ({
+  app,
+  studio,
+}) => {
+  const { page } = studio;
+  await layer(studio, "main").click();
+  const outside = await outsideAgent(page, {
+    command: process.execPath,
+    args: [app.cli, "mcp", "--root", app.root],
+    env: {
+      NOX_STUDIO_STATE_DIR: "",
+      NOX_STUDIO_MCP: process.env.NOX_STUDIO_MCP ?? built("nox-studio-mcp"),
+    },
+  });
+  try {
+    await page
+      .getByRole("radiogroup", { name: "Frame width" })
+      .first()
+      .getByRole("radio", { name: "960", exact: true })
+      .click();
+    const path = await outside.ask("Make the card larger and rounder");
+    const { width } = await outside.look({ width: 800 });
+    expect(width).toBe(800);
+    const change = async (className: string) => {
+      await outside.edit(path, (id) => [
+        { type: "set", id: id("div"), name: "className", value: className },
+      ]);
+      return outside.look({ width: 800 });
+    };
+    const own = "card flex flex-wrap gap-x-2 gap-y-6 p-gutter";
+    // Nothing else in the app has these, and Studio draws no variant by itself.
+    let seen = await change(`${own} rounded-xl shadow-lg md:p-12 bg-[#ff0000]`);
+    expect(seen.shows_your_draft).toBe(true);
+    expect(seen.classes_without_css).toBeUndefined();
+    // The card begins 16 pixels below the title, and its corners are round.
+    const card = studio.screen().locator(".card");
+    const top = await card.evaluate((n) => (n as HTMLElement).offsetTop);
+    expect(await seen.at(400, top + 5)).toBe("255,0,0");
+    expect(await seen.at(17, top + 1)).not.toBe("255,0,0");
+    await expect(card).toHaveCSS("border-top-left-radius", "12px");
+    await expect(card).toHaveCSS("box-shadow", /15px/);
+    await expect(card).toHaveCSS("padding-left", "48px");
+    // Another one follows, and Tailwind does not know everything.
+    seen = await change(`${own} md:p-14 bg-[#0000ff] rounded-huge`);
+    expect(await seen.at(400, top + 5)).toBe("0,0,255");
+    expect(seen.classes_without_css).toEqual(["rounded-huge"]);
+    await expect(card).toHaveCSS("padding-left", "56px");
+    expect(app.diff()).toEqual([]);
+    await outside.use("studio_cancel");
+  } finally {
+    await outside.close();
+  }
 });

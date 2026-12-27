@@ -183,7 +183,9 @@ function revisionsNow() {
     edit.revision,
     edit.savedRevision,
     latestVersion(),
-    ...dom.links.flatMap((link) => link?.mirror?.revision || []),
+    ...[...dom.links, dom.spare].flatMap(
+      (link) => link?.mirror?.revision || [],
+    ),
   ]);
 }
 function planFor(revision: string, index: number): Omit<Plan, "opened"> {
@@ -239,8 +241,9 @@ export function draw() {
   if (appInfo().utilities) followSaved(edit.savedRevision);
   const revisions = revisionsNow();
   const dropped = getSession().dropped();
-  dom.links.forEach((link, index) => {
+  [...dom.links, dom.spare].forEach((link) => {
     if (!link) return;
+    const { index } = link;
     const plans = [...revisions].map(
       (revision): Plan => ({
         ...planFor(revision, index),
@@ -251,7 +254,7 @@ export function draw() {
           : [],
       }),
     );
-    const preview = shownPreview(state, index);
+    const preview = shownPreview(state, index < 0 ? state.frame : index);
     link.show({
       file: state.model.file,
       component: aloneIn(state),

@@ -188,7 +188,8 @@ export function ErrorNotice() {
   const text =
     refused?.message ?? (notice?.tone === "error" ? notice.text : undefined);
   if (missed) return <MissedNotice missed={missed} />;
-  if (!text) return null;
+  // A dialog asks about that.
+  if (!text || refused?.changed) return null;
   const { title } = notice ?? {};
   const travel = refused?.code.startsWith("history_");
   const anyway = refused?.anyway;

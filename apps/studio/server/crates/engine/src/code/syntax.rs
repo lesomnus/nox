@@ -27,6 +27,8 @@ pub struct Syntax {
     pub nodes: Vec<(AstType, Range)>,
     pub texts: Vec<Range>,
     pub elements: Vec<Element>,
+    /// Elements without a name, which can only get children.
+    pub fragments: Vec<Element>,
     /// JSX that is not inside other JSX.
     pub jsx: Vec<Range>,
     pub templates: Vec<Range>,
@@ -121,6 +123,8 @@ impl Import {
 pub struct Element {
     pub range: Range,
     pub opening: Range,
+    /// The tag name without its type arguments.
+    pub name: Range,
     /// The end of the tag name and its type arguments.
     pub name_end: usize,
     /// Spread attributes have no name.
@@ -588,6 +592,7 @@ impl Reader<'_> {
         Element {
             range: it.span.into(),
             opening: opening.span.into(),
+            name: name.into(),
             name_end: name_end.end as usize,
             attributes: opening
                 .attributes
@@ -606,16 +611,34 @@ impl Reader<'_> {
                     JSXAttributeItem::SpreadAttribute(it) => (None, it.span.into(), None),
                 })
                 .collect(),
-            children: it
-                .children
-                .iter()
-                .filter_map(|child| match child {
-                    JSXChild::Text(it) => self.trimmed(it.span.into()),
-                    other => Some(other.span().into()),
-                })
-                .collect(),
+            children: self.children(&it.children),
             closing: it.closing_element.as_ref().map(|c| c.span.start as usize),
         }
+    }
+
+    fn fragment(&self, it: &JSXFragment) -> Element {
+        let opening: Range = it.opening_fragment.span.into();
+        let name = Range {
+            start: opening.start + 1,
+            end: opening.start + 1,
+        };
+        Element {
+            range: it.span.into(),
+            opening,
+            name,
+            name_end: name.end,
+            attributes: Vec::new(),
+            children: self.children(&it.children),
+            closing: Some(it.closing_fragment.span.start as usize),
+        }
+    }
+
+    fn children(&self, children: &[JSXChild]) -> Vec<Range> {
+        let shown = children.iter().filter_map(|child| match child {
+            JSXChild::Text(it) => self.trimmed(it.span.into()),
+            other => Some(other.span().into()),
+        });
+        shown.collect()
     }
 }
 
@@ -637,6 +660,10 @@ impl<'a> Visit<'a> for Reader<'_> {
                 if let AstKind::JSXElement(it) = kind {
                     let element = self.element(it);
                     self.syntax.elements.push(element);
+                }
+                if let AstKind::JSXFragment(it) = kind {
+                    let fragment = self.fragment(it);
+                    self.syntax.fragments.push(fragment);
                 }
             }
             AstKind::TemplateElement(_) => self.syntax.templates.push(range),
@@ -682,6 +709,14 @@ impl<'a> Visit<'a> for Reader<'_> {
             AstKind::Program(_) => return,
             _ => {}
         }
+        // `<Stack />` can become `<Stack>` for its first child. The attributes are nodes themselves.
+        let range = match kind {
+            AstKind::JSXOpeningElement(_) => Range {
+                start: range.start,
+                end: range.start + 1,
+            },
+            _ => range,
+        };
         self.syntax.nodes.push((kind.ty(), range));
     }
 

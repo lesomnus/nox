@@ -179,7 +179,19 @@ impl Core {
         check_size(file.source.len())?;
         let target = self.workspace.vacant(&file.path)?;
         match self.disk.create(&target, file.source.as_bytes()) {
-            Ok(()) => Ok(true),
+            Ok(()) => {
+                // It is back as the history left it.
+                let known = self.documents.values_mut().find(|d| d.path == target);
+                if let Some(document) = known
+                    && document.presence == Presence::Deleted
+                    && document.source == file.source
+                {
+                    document.presence = Presence::Present;
+                    let id = document.id.clone();
+                    self.adopt(&id, file.source.clone(), json!({ "kind": "redo" }));
+                }
+                Ok(true)
+            }
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
                 let same = || {
                     self.disk
@@ -198,9 +210,9 @@ impl Core {
         }
     }
 
-    /// Removes such a file, unless somebody changed it, works on it or uses it. Tells whether it is
-    /// gone.
-    pub(crate) fn take_file(&mut self, file: &NewFile) -> bool {
+    /// Removes such a file, unless somebody changed it, somebody else works on it or something uses
+    /// it. Tells whether it is gone.
+    pub(crate) fn take_file(&mut self, file: &NewFile, actor: &str) -> bool {
         let Ok(target) = self.workspace.vacant(&file.path) else {
             return false;
         };
@@ -216,11 +228,30 @@ impl Core {
         let open = self.documents.iter().find(|(_, d)| d.path == target);
         let open = open.map(|(id, _)| id.clone());
         if let Some(id) = &open
-            && (self.leases.get(id).is_some() || self.tasks.on(id).next().is_some())
+            && (self.leases.get(id).is_some_and(|l| l.owner != actor)
+                || self.tasks.on(id).next().is_some())
         {
             return false;
         }
-        self.disk.discard(&target).is_ok()
+        let gone = self.disk.discard(&target).is_ok();
+        // Nobody else took it away, so what the history knows about it stays true.
+        if gone
+            && let Some(id) = open
+            && let Some(document) = self.documents.get_mut(&id)
+        {
+            document.presence = Presence::Deleted;
+            self.emit("document.deleted", json!({ "document": id }));
+            self.drop_lease(&id, "deleted");
+        }
+        gone
+    }
+
+    /// What the file of a change has now, if it is not the same any more.
+    pub(crate) fn changed_file(&self, file: &NewFile) -> Option<String> {
+        let target = self.workspace.vacant(&file.path).ok()?;
+        let bytes = self.disk.read(&target).ok()?;
+        let now = String::from_utf8_lossy(&bytes);
+        (now != file.source).then(|| now.into_owned())
     }
 
     /// The latest content together with the engine's model of it.

@@ -1,3 +1,4 @@
+use crate::model::Value;
 use crate::parse::{Parsed, Props, Range};
 
 #[derive(Debug)]
@@ -10,6 +11,8 @@ pub struct Declaration {
     pub scope: Range,
     /// The type of the props if it is a component.
     pub props: Option<Props>,
+    /// What it gives its props if nobody passes them.
+    pub defaults: Vec<(String, Value)>,
     pub is_component: bool,
     /// Not inside of other code.
     pub is_top: bool,
