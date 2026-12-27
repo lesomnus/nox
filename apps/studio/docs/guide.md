@@ -282,7 +282,7 @@ Preview runs the code of the app. If the screen is connected to a real account, 
 New code runs in the screen, on your computer, and can do what the app can. So Studio reads it first and lists what it newly does, for example **Talks to example.com with fetch** or **Loads left-pad, which is not in package.json**. **Uses nothing new** means that Studio found nothing of that kind.
 
 - **A tick for each address** — If the code talks to a computer that the file did not call before, **Run code** and **Save** stay off until you tick **Let it talk to example.com**. Tick it only if you know why the screen needs that address.
-- **An address worked out at run time** — Studio cannot tell where the code sends something. Choose **Read it first**, or ask the assistant to write the address out.
+- **An address worked out at run time** — Studio cannot tell where the code sends something, or whether a style loads a picture from somewhere. Choose **Read it first**, or ask the assistant to write the address out.
 - **Code that this list cannot read** — A worker or a text runs as code. Studio lists the addresses that it finds in there, and there can be more.
 - **If you are not sure** — Choose **Don't run**, or **Discard**. Nothing has happened until then.
 
