@@ -197,6 +197,16 @@ export const cases: Record<string, string> = {
         use("Section", use("SectionScrollArea")),
     ),
   ),
+  "section columns": use("section-columns"),
+  "section columns, nested": use(
+    "section-columns",
+    use(
+      "SectionColumn",
+      use("Section") + use("SectionGroup", use("Section").repeat(2)),
+    ) + use("Section", long),
+  ),
+  avatars: use("row", use("Avatar") + use("Avatar", undefined, "size={64}")),
+  "page transition": use("PageTransition", use("Text", long)),
   table: table(use("TableBody", use("TableRow", use("TableCell")))),
   "resource table": use(
     "ResourceTable",
