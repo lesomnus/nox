@@ -142,14 +142,16 @@ export function Studio() {
         >
           <div className="canvas-area">
             <Canvas />
-            <ComponentPath />
-            <AwayNotice />
-            <StuckNotice />
-            <ProblemNotice />
+            <div className="canvas-top">
+              <ComponentPath />
+              <AwayNotice />
+              <StuckNotice />
+              <ProblemNotice />
+              <LostNotice />
+              <HolderBanner />
+              <LostBanner />
+            </div>
             <ErrorNotice />
-            <HolderBanner />
-            <LostBanner />
-            <LostNotice />
             <ChangeCard />
             <AskBox />
           </div>
