@@ -1,7 +1,7 @@
 import { StudioError, type AnyCommand } from "../client";
 import type { EditCommand, Layer } from "../../../../tooling/catalog";
 import { moveCommands } from "../state/arrange";
-import type { LayerChange } from "../state/marks";
+import type { LayerChange } from "../state/compare";
 import {
   getSession,
   getState,
@@ -40,11 +40,26 @@ export const isWhole = ({ before, after }: LayerChange) =>
   !after!.container ||
   (contentOf(before!) !== undefined && contentOf(after!) !== undefined);
 
+/** Whether a change is about a tag, and what is inside of it is there in both versions. */
+export const isTagOnly = (change: LayerChange) =>
+  change.kind === "wrapped" ||
+  !!change.open ||
+  (change.kind === "changed" && !isWhole(change));
+
+const nameIn = (tag: string) => /^<([\w$.-]*)/.exec(tag)![1];
 /** An element with the opening tag it had before and with the children it has now. */
 export function withOldTag(change: LayerChange, old: string, now: string) {
   const { before, after } = change;
   const tag = old.slice(before!.start, before!.openingEnd);
-  const inside = now.slice(after!.openingEnd, after!.end);
+  // The agent can have used another component for the same things.
+  const inside = now
+    .slice(after!.openingEnd, after!.end)
+    .replace(
+      new RegExp(
+        `</${nameIn(after!.opening).replaceAll(/[$.]/g, "\\$&")}(\\s*>)$`,
+      ),
+      (_, end: string) => `</${nameIn(tag)}${end}`,
+    );
   // Without children there is no closing tag that could stay.
   return isWhole(change) || tag.endsWith("/>") || !inside
     ? old.slice(before!.start, before!.end)
@@ -92,6 +107,7 @@ function changedIn({ before, after }: LayerChange) {
 export function whatItTakes(change: LayerChange, requests = 1) {
   const { kind } = change;
   if (kind === "added") return "Removes it with all that is inside.";
+  if (kind === "wrapped") return "Removes it. What is inside stays.";
   if (kind === "removed") return "Puts it back as it was before this draft.";
   if (kind === "moved") return "Moves it back. What changed in it stays.";
   const names = changedIn(change);
@@ -103,10 +119,13 @@ export function whatItTakes(change: LayerChange, requests = 1) {
 }
 
 /** Whether one change can be taken back while the others stay. */
-export const canTakeBack = ({ kind, after, home }: LayerChange) =>
-  kind === "moved"
-    ? !!home && isMovable(after)
-    : kind !== "added" || isRemovable(after);
+export const canTakeBack = ({ kind, after, home, open }: LayerChange) =>
+  // What is inside would go or be there twice.
+  open
+    ? false
+    : kind === "moved"
+      ? !!home && isMovable(after)
+      : !(kind === "added" || kind === "wrapped") || isRemovable(after);
 
 /**
  * Takes one change out of a draft that waits for review. It is an edit by hand in that draft, so
@@ -125,6 +144,11 @@ export async function takeBack(change: LayerChange, old: string) {
       [node],
       selection.filter((id) => !inside(id)),
     );
+  if (kind === "wrapped")
+    return run([{ type: "unwrap", id: node }], {
+      at: model.revision,
+      summary: `Take back ${nameOfLayer(change.after!)}`,
+    });
   const summary = `Take back a change of ${nameOfLayer(before!)}`;
   if (kind === "moved") {
     const { home } = change;
@@ -137,8 +161,8 @@ export async function takeBack(change: LayerChange, old: string) {
     return run(back, { at: model.revision, summary });
   }
   const commands: AnyCommand[] = [];
-  if (kind === "removed") {
-    const code = old.slice(before!.start, before!.end);
+  /** A name that is not used any more is not imported either. */
+  const importFor = (code: string) => {
     const [had, has] = [importsOf(old), importsOf(now)];
     for (const local of componentsIn(code)) {
       const from = had.get(local);
@@ -149,6 +173,10 @@ export async function takeBack(change: LayerChange, old: string) {
           ...(from.name !== local && { alias: local }),
         });
     }
+  };
+  if (kind === "removed") {
+    const code = old.slice(before!.start, before!.end);
+    importFor(code);
     commands.push({ type: "insert_jsx", id: node, code, index });
   } else {
     const task = edit.pendingTask!.id;
@@ -163,6 +191,7 @@ export async function takeBack(change: LayerChange, old: string) {
         "This one cannot be taken back alone. Change it by hand, or discard the draft.",
       );
     const code = withOldTag(change, old, now);
+    importFor(code);
     commands.push({ type: "replace_range", range: range.id, code });
   }
   return runCode(commands, summary, model.revision, {

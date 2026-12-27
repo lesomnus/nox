@@ -1,6 +1,12 @@
 import { test as base } from "@playwright/test";
 import { execFileSync, spawn } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -13,7 +19,7 @@ import { expect, slowEvents, Studio } from "./studio";
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 
 export class App {
-  constructor(readonly example: string) {}
+  constructor(readonly example: Example) {}
   readonly root = mkdtempSync(join(tmpdir(), "nox-external-app-"));
 
   run(command: string, ...args: string[]) {
@@ -35,7 +41,9 @@ export class App {
   read = (file: string) => readFileSync(join(this.root, file), "utf8");
 
   install() {
-    cpSync(resolve("examples", this.example), this.root, { recursive: true });
+    cpSync(resolve("examples", this.example.name), this.root, {
+      recursive: true,
+    });
     const packages = join(this.root, "packages");
     execFileSync(npm, ["run", "build"], { stdio: "ignore" });
     execFileSync("node", ["scripts/pack-studio.mjs", packages]);
@@ -61,6 +69,8 @@ export class App {
       `${mcp}@${devDependencies[mcp]}`,
     );
     rmSync(packages, { recursive: true });
+    for (const [file, text] of Object.entries(this.example.files ?? {}))
+      writeFileSync(join(this.root, file), text);
     this.git("init", "--quiet");
     this.git("add", ".");
     this.git("commit", "--quiet", "--message", "The app");
@@ -109,7 +119,12 @@ export const built = (name: string) =>
     process.platform === "win32" ? `${name}.exe` : name,
   );
 
-type Example = { name: string; screen: string };
+type Example = {
+  name: string;
+  screen: string;
+  /** What some files of the copy say instead, also of the installed packages. */
+  files?: Record<string, string>;
+};
 export const test = base.extend<
   { studio: Studio },
   { app: App; example: Example }
@@ -120,7 +135,7 @@ export const test = base.extend<
   ],
   app: [
     async ({ example }, use) => {
-      const app = new App(example.name);
+      const app = new App(example);
       try {
         app.install();
         await use(app);

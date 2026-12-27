@@ -10,7 +10,7 @@ import { hearLastChange } from "./last-change";
 import { StudioClient } from "../src/client/client";
 import { openNetwork, type FrameNetwork } from "../src/client/network";
 import type { ExecutionPolicy } from "../src/client/protocol";
-import { DraftClasses } from "./draft-classes";
+import type { DraftClasses } from "./draft-classes";
 import { useEditServer } from "./edit-server";
 import { findImporter } from "./links";
 import { infoOf, type LiveApp } from "./live-app";
@@ -236,11 +236,13 @@ export function noxStudio({
     },
     async configureServer(vite) {
       root = vite.config.root;
-      if (app?.info.tailwind)
+      if (app?.writesClasses) {
+        const { DraftClasses } = await import("./draft-classes");
         classes = await DraftClasses.open(
           realpathSync(workspace),
           resolve(stateDir ?? join(workspace, ".nox-studio")),
         );
+      }
       const { logger } = vite.config;
       const [{ server, files, screens }, parts] = await Promise.all([
         start(vite),

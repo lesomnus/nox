@@ -28,7 +28,7 @@ s26 display: flex; box-sizing: border-box; color: rgb(237, 237, 237); font-famil
 s27 display: block; box-sizing: border-box; cursor: pointer; color: rgb(237, 237, 237); fill: rgb(237, 237, 237); stroke-width: 1.5px; font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; text-align: center
 s28 display: flex; box-sizing: border-box; padding-top: 8px; padding-bottom: 12px; border-top-left-radius: 2px; border-top-right-radius: 2px; border-bottom-right-radius: 2px; border-bottom-left-radius: 2px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-direction: column; row-gap: 4px; column-gap: 4px
 s29 display: flex; padding-right: 8px; padding-left: 12px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-shrink: 0; align-items: center; justify-content: space-between; row-gap: 12px; column-gap: 12px
-s30 position: relative; box-sizing: border-box; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden; flex-shrink: 0
+s30 position: relative; box-sizing: border-box; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-shrink: 0
 s31 box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: auto; overflow-y: auto
 s32 display: flow-root; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
 s33 color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
@@ -42,7 +42,7 @@ s40 position: absolute; box-sizing: border-box; z-index: 2; pointer-events: none
 s41 display: grid; box-sizing: border-box; padding-top: 8px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 2px; border-top-right-radius: 2px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
 s42 display: flex; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-wrap: wrap; row-gap: 4px; column-gap: 4px
 s43 display: flex; box-sizing: border-box; padding-top: 8px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 2px; border-bottom-left-radius: 2px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-direction: column; row-gap: 4px; column-gap: 4px
-s44 position: relative; box-sizing: border-box; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden; flex-grow: 1; flex-basis: 0%
+s44 position: relative; box-sizing: border-box; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-grow: 1; flex-basis: 0%
 s45 box-sizing: border-box; margin-top: 14px; margin-bottom: 14px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
 s46 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-shrink: 0
 s47 display: flex; box-sizing: border-box; padding-top: 8px; padding-bottom: 12px; border-top-left-radius: 2px; border-top-right-radius: 2px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-direction: column; row-gap: 4px; column-gap: 4px
@@ -55,6 +55,12 @@ s53 display: block; box-sizing: border-box; cursor: pointer; color: rgb(237, 237
 s54 display: grid; position: relative; opacity: 0.4; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 2px; border-top-right-radius: 2px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(24, 24, 24); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; text-align: start; row-gap: 4px; column-gap: 4px
 s55 display: flex; position: relative; box-sizing: border-box; z-index: 1; cursor: default; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; align-items: center; justify-content: flex-start; row-gap: 4px; column-gap: 4px
 s56 display: block; box-sizing: border-box; cursor: default; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s57 display: grid; box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 10px; border-top-right-radius: 2px; border-bottom-right-radius: 2px; border-bottom-left-radius: 2px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
+s58 display: grid; box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 2px; border-top-right-radius: 2px; border-bottom-right-radius: 2px; border-bottom-left-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
+s59 display: grid; box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 2px; border-top-right-radius: 10px; border-bottom-right-radius: 2px; border-bottom-left-radius: 2px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
+s60 display: grid; box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 2px; border-top-right-radius: 2px; border-bottom-right-radius: 10px; border-bottom-left-radius: 2px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
+s61 display: grid; box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 10px; border-top-right-radius: 2px; border-bottom-right-radius: 2px; border-bottom-left-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
+s62 display: grid; box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 2px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 2px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
 
 # layout-sectionlayout--default
 div 0 0 1280 712.8 s0
@@ -276,7 +282,7 @@ div 0 0 1280 575.2 s0
                         td 340 147.6 600 46 s37
               div 340 147.6 600 0 s38
               div 340 479.6 600 0 s39
-              div 920 235.6 24 128 s40
+              div 936 235.6 24 128 s40
           section 340 495.6 600 67.6 s41
             header 340 503.6 600 24 s22
               h2 352 505.1 45 21 s23
@@ -323,7 +329,7 @@ div 0 0 1280 524 s0
                   p 352 126 576 19.6 s45
               div 352 112 576 0 s38
               div 352 256.4 576 0 s39
-              div 908 130.2 24 108 s40
+              div 924 130.2 24 108 s40
             footer 352 260.4 576 19.6 s46
           section 340 296 600 216 s47
             header 340 304 600 24 s29
@@ -341,7 +347,7 @@ div 0 0 1280 524 s0
                         td 340 360 600 46 s37
               div 340 360 600 0 s38
               div 340 500 600 0 s39
-              div 920 353 24 126 s40
+              div 936 353 24 126 s40
 div 0 524 1280 0 s0
 
 # layout-sectionlayout--actions
@@ -362,3 +368,23 @@ div 0 0 1280 254.4 s0
         button 340 210.4 600 32 s5
           span 350 216.6 580 19.6 s6
 div 0 254.4 1280 0 s0
+
+# layout-sectionlayout--responsive-columns
+div 0 0 1280 238.4 s0
+  div 0 0 540 238.4 s1
+    div 0 0 1280 238.4 s2
+      div 12 12 1256 214.4 s19
+        div 12 12 1256 138.8 s7
+          div 12 12 500.8 138.8 s7
+            section 12 12 500.8 43.6 s57
+            section 12 59.6 500.8 43.6 s16
+            div 12 107.2 500.8 43.6 s7
+              section 12 107.2 248.4 43.6 s58
+              section 264.4 107.2 248.4 43.6 s16
+          div 516.8 12 751.2 138.8 s7
+            section 516.8 12 751.2 67.4 s59
+            section 516.8 83.4 751.2 67.4 s60
+        div 12 182.8 1256 43.6 s7
+          section 12 182.8 626 43.6 s61
+          section 642 182.8 626 43.6 s62
+div 0 238.4 1280 0 s0

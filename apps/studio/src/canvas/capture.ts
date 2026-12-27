@@ -1,7 +1,8 @@
 import type { StudioClient } from "../client";
 import type { CaptureRequested } from "../client/protocol";
-import type { Captured } from "../frame/protocol";
+import { isExpanded, openable, type Captured } from "../frame/protocol";
 import { getState, nameOf, subscribe } from "../state/store";
+import { pathTo } from "../state/tree";
 import { dom } from "./dom";
 import { isActive } from "../client/state";
 import type { FrameLink } from "./link";
@@ -14,7 +15,7 @@ const SIZE_MAX = 4 * 1024 * 1024;
 const NAMES_MAX = 50;
 
 /** Waits until something is true of the canvas, which changes with every measurement. */
-function until(true_: () => boolean, problem: string) {
+export function until(true_: () => boolean, problem: string) {
   return new Promise<void>((resolve, reject) => {
     const look = () => {
       try {
@@ -40,6 +41,8 @@ function until(true_: () => boolean, problem: string) {
   });
 }
 
+const LATE =
+  "The browser does not show the current version. The screen may have a problem, which studio_preview tells.";
 const names = (given: unknown) =>
   Array.isArray(given) ? given.map(String).slice(0, NAMES_MAX) : [];
 
@@ -53,23 +56,44 @@ type Options = {
   copied?: () => void;
   /** Tells which of these have no CSS. */
   classes?: string[];
+  /** A layer that is or is in something closed, to open for the picture. */
+  show?: string;
   /** Throws once nobody wants the picture any more. */
   wanted?: () => void;
 };
+/** What has to be open to see a layer. */
+const closedAround = (id: string) =>
+  pathTo(getState().model.layers, id)
+    .filter((l) => openable.includes(l.name) && !isExpanded(l))
+    .map((l) => l.id);
 /** The screen as a frame draws it. Nothing the screen says is trusted, so it is checked. */
 export async function captureScreen(
   width?: number,
   node?: string,
   options: Options = {},
 ) {
+  const { show, of } = options;
+  // Node IDs belong to the version that the agent has read.
+  if (show || node)
+    await until(() => {
+      const { model, edit } = getState();
+      return model.revision === (of ?? edit.revision);
+    }, LATE);
+  const wanted = [show, node].filter((id) => id !== undefined);
+  const open = [...new Set(wanted.flatMap(closedAround))];
+  if (show && !closedAround(show).length)
+    throw new Error(
+      `${show} is not something that opens, and not in it either. These can be shown open: ${openable.join(", ")}.`,
+    );
   const { frameWidth } = getState();
   const frame = Math.round(width ?? frameWidth);
-  if (frame === Math.round(frameWidth))
+  // The person does not have to see how something opens and closes again.
+  if (frame === Math.round(frameWidth) && !open.length)
     return take(() => dom.link, frame, node, options);
   const picture = line.then(async () => {
     options.wanted?.();
     try {
-      return await take(() => spareAt(frame), frame, node, options);
+      return await take(() => spareAt(frame), frame, node, options, open);
     } finally {
       restSpare();
     }
@@ -82,6 +106,7 @@ async function take(
   frame: number,
   node: string | undefined,
   { of, copied, classes, wanted }: Options,
+  open: string[] = [],
 ) {
   // A page that has to load again for a change starts over, and so does the picture.
   for (let left = 3; left; left--) {
@@ -102,9 +127,9 @@ async function take(
         snapshot?.revision === model.revision &&
         snapshot.rendered
       );
-    }, "The browser does not show the current version. The screen may have a problem, which studio_preview tells.");
+    }, LATE);
     const message = await linkNow()!.capture(
-      { width: frame, node, classes },
+      { width: frame, node, classes, open },
       copied,
     );
     if (!message) continue;
@@ -112,10 +137,10 @@ async function take(
     if (!picture) throw new Error(problem || "The screen could not be drawn.");
     if (!isPicture(picture)) throw new Error("The screen sent no picture.");
     const { data, width, height, cut } = picture;
-    const unstyled = names(picture.unstyled);
+    const [past, unstyled] = [names(picture.past), names(picture.unstyled)];
     const used = linkNow()?.wasUsed;
     return {
-      ...{ data, width, height, cut: !!cut, frame, revision, unstyled },
+      ...{ data, width, height, cut: !!cut, past, frame, revision, unstyled },
       ...(used && { used }),
     };
   }
@@ -163,6 +188,7 @@ export function answerCaptures(client: StudioClient) {
         asked.node ?? undefined,
         {
           classes,
+          show: asked.show ?? undefined,
           wanted: () => {
             const now = client.state?.tasks.find((t) => t.id === task);
             if (!now || !isActive(now))

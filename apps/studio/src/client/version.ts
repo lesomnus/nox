@@ -37,8 +37,11 @@ export function onVersion(listener: () => void) {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 }
+/** Changes when answers that are still on their way no longer count. */
+let era = 0;
 /** Forgets what was sent, because the same versions have other layers now. */
 export function forgetVersions() {
+  era++;
   known.clear();
   asked.clear();
 }
@@ -56,16 +59,23 @@ export const latestVersion = () => latest;
 export const knownVersion = (revision: string) => known.get(revision);
 
 /** Asks the dev server for a version of the screen, or for the latest one. */
-export function fetchVersion(revision?: string) {
+export function fetchVersion(
+  revision?: string,
+): Promise<ScreenVersion | undefined> {
   const query = new URLSearchParams({
     ...(file !== undefined && { path: file }),
     ...(revision && { revision }),
   }).toString();
   const running = asked.get(query);
   if (running) return running;
-  const request = fetch(`/__nox/screen/version?${query}`)
+  const [asking, about] = [era, file];
+  const request: Promise<ScreenVersion | undefined> = fetch(
+    `/__nox/screen/version?${query}`,
+  )
     .then((response) => (response.ok ? response.json() : undefined))
     .then((sent?: SentVersion | null) => {
+      if (era !== asking)
+        return file === about ? fetchVersion(revision) : undefined;
       // An answer about an old version must not count as news.
       const before = latest;
       if (!sent || (file !== undefined && sent.model.file !== file)) return;
@@ -74,7 +84,9 @@ export function fetchVersion(revision?: string) {
       return version;
     })
     .catch(() => undefined)
-    .finally(() => asked.delete(query));
+    .finally(() => {
+      if (asked.get(query) === request) asked.delete(query);
+    });
   asked.set(query, request);
   return request;
 }

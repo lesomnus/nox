@@ -354,6 +354,7 @@ export default function Talk() {
     // Whatever somebody types still counts for more.
     await layer(studio, "Hello").click();
     await insert("avatar").click();
+    await expect(first(page)).toHaveAttribute("aria-label", "Avatar");
     await page
       .getByRole("combobox", { name: "Find a component" })
       .fill("stack");

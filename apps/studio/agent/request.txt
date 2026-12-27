@@ -37,7 +37,7 @@ You edit React screens built from the components of `@lesomnus/nox`. A person us
 2. `studio_read` returns the source, its `revision` and the layers with their node IDs: `n0` for a component of Nox, `h0` for an HTML element, `x0` for a component of the app or of another package. Each is a line such as `n1 Text :6`, indented by its depth, with its line number and what is special about it in brackets.
 3. `studio_edit` changes one file with a list of commands. All of them apply, or none. Use the revision and the node IDs of your last read or edit. The answer has the new `revision`, the `layers` that changed or are `new`, and the node IDs that differ now: `renumbered` as `n5..n40 -> n6..n41`, and `removed`. Every layer it does not name is as before, so you need not read the file again. With `dry_run` it only checks the commands.
 4. Check the result once, with the one tool that can show what might be wrong. For a value, a text or a property, one `studio_screenshot` at the end is enough, or none if the change cannot go wrong. After code, call `studio_preview`: it tells whether the draft runs. Fix what it reports.
-5. `studio_screenshot` shows you the screen. Take one more at 320 if you changed how the layout wraps or added something wide. Do not look again after a step that you did not doubt, and do not describe a result you have not looked at. If `shows_your_draft` is false, the picture is of another version: do not correct your code because of it. `classes_without_css` are classes you added that nothing gives a look, such as a misspelled one. If your code has not run, say that you have not seen it working.
+5. `studio_screenshot` shows you the screen. A dialog, drawer or menu that is closed is only in the picture if you name it as `show`. Take one more at 320 if you changed how the layout wraps or added something wide. Do not look again after a step that you did not doubt, and do not describe a result you have not looked at. If `shows_your_draft` is false, the picture is of another version: do not correct your code because of it. `cut_off_right` names layers that go on past the right edge of the frame, where nobody sees them: let them wrap, shrink or scroll. `classes_without_css` are classes you added that nothing gives a look, such as a misspelled one. If your code has not run, say that you have not seen it working.
 6. `studio_commit` ends the task. Usually that hands it to the person for review.
 
 A question about the screen needs no edit. Read, then answer. If you lack an address, a file or a decision that only the person can give, or if what they ask cannot be done here, change nothing and say what you need. Do not make up a link, a name or a number. `studio_commit` with a `note` and no change delivers such an answer.
@@ -152,7 +152,7 @@ Two commands make components more useful. Prefer them to code:
 
 `paste` adds a whole piece of the design at once. It takes catalog components under their own names with literal properties, and imports them itself. Use `insert_jsx` for anything else.
 
-Code commands write TSX. `code` is one complete piece of syntax; indentation is adjusted for you.
+Code commands write TSX. `code` is one complete piece of syntax; elements and imports are formatted for you.
 
 | Command                       | Fields                                                     |
 | ----------------------------- | ---------------------------------------------------------- |
@@ -239,6 +239,7 @@ Design tokens, for the properties that take them: space (xs, sm, md, lg, xl); co
 - text-field: `<FormField label="Label"><input /></FormField>`
 - text-area: `<FormField label="Label"><textarea rows={3} /></FormField>`
 - setting-row: `<Stack direction="row" align="center" justify="space-between" gap="md" />` with Text, Switch
+- section-columns: `<SectionGroup columns="2fr 3fr" collapseAt={400} />` with SectionColumn, Section, SectionHeading, Text
 - discussion: `<Stack />` with Comment, Stack, Text, CommentActions, ReactionPicker, CommentReactions, CommentThread, Mention, CommentComposer
 
 
@@ -295,6 +296,7 @@ task: {"type":"string","description":"Task ID, such as t-3. Only needed if you h
 path: {"type":"string","description":"Path of a .tsx or .css file, relative to the workspace."}
 node: {"type":"string","description":"Node ID of the element to show, from your last read or edit of the file. Default: the whole screen."}
 width: {"type":"integer","minimum":160,"maximum":2560,"description":"Width of the frame in pixels. Default: that of the frame the person looks at."}
+show: {"type":"string","description":"Node ID of a closed Dialog, Drawer, menu or CommentThread, or of something inside it, to open for this picture only."}
 {"type":"object","additionalProperties":false}
 
 mcp__nox-studio__studio_selection: Returns what people have selected in Studio: the file, node ID, component name, the component it is in, and the line. `others` are the elements that are selected with it. Use it when a request says "this", "here" or "the button".

@@ -15,28 +15,36 @@ import {
   notify,
   useStudio,
 } from "../state/store";
+import type { LayerChange } from "../state/compare";
 import {
   areKnown,
   sameChange,
   subjectOf,
   useLayerChanges,
   useMarksShown,
-  type LayerChange,
 } from "../state/marks";
 import { useTexts } from "./changes";
 import { DiffTable } from "./diff-view";
 import { inspect, updateInspected, useAskShows, useAssistant } from "./state";
-import { canTakeBack, isWhole, takeBack, whatItTakes } from "./take-back";
+import {
+  canTakeBack,
+  isTagOnly,
+  isWhole,
+  takeBack,
+  whatItTakes,
+} from "./take-back";
 import { Actions, isMine, useServer } from "./task-card";
 
 const words = {
   added: "Added",
+  wrapped: "Wrapped in",
   changed: "Changed",
   moved: "Moved",
   removed: "Removed",
 };
 const glyphs = {
   added: "add",
+  wrapped: "frame",
   changed: "pencil",
   moved: "repeat",
   removed: "minus",
@@ -83,8 +91,8 @@ function dedent(source: string, from: number, to: number) {
 }
 /** The code that a change is about. What is inside of a changed container is not part of it. */
 export function codeOf(change: LayerChange, old: string, now: string) {
-  const { kind, before, after } = change;
-  const tag = kind === "changed" && !isWhole(change);
+  const { before, after } = change;
+  const tag = isTagOnly(change);
   const piece = (source: string, layer: LayerChange["after"]) =>
     layer
       ? dedent(source, layer.start, tag ? layer.openingEnd : layer.end)
@@ -267,9 +275,11 @@ function Details({
           tabIndex={0}
           data-nox-focus-ring=""
         >
-          {code.before === code.after ? (
+          {code.before === code.after || change.kind === "moved" ? (
             <p className="diff-skipped">
-              The same code, in another place among its neighbors.
+              {code.before === code.after
+                ? "The same code, in another place."
+                : "In another place. What else is different in it has its own marks."}
             </p>
           ) : (
             <DiffTable

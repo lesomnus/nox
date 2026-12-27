@@ -81,7 +81,7 @@ s79 box-sizing: border-box; padding-top: 2px; padding-right: 8px; padding-bottom
 s80 box-sizing: border-box; margin-right: 202px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
 s81 display: flex; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-wrap: wrap; row-gap: 16px; column-gap: 16px
 s82 box-sizing: border-box; margin-top: 214px; margin-right: 202px; margin-bottom: 214px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
-s83 position: relative; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden; flex-shrink: 0
+s83 position: relative; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-shrink: 0
 s84 box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: auto; overflow-y: auto
 s85 display: flow-root; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
 s86 position: absolute; box-sizing: border-box; opacity: 0; z-index: 1; pointer-events: none; background-image: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0)); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
@@ -780,9 +780,9 @@ div 202 214 572 292 s82
                 td 671.6 1684 86.4 46 s40
       div 218 258 540 0 s86
       div 218 466 540 24 s87
-      div 738 262.5 24 195 s88
-        div 738 262.5 24 34 s89
-          span 748 262.5 4 34 s90
+      div 754 262.5 24 195 s88
+        div 754 262.5 24 34 s89
+          span 764 262.5 4 34 s90
 div 976 360 0 0 s19
 
 # components-table--horizontal-overflow
@@ -967,9 +967,9 @@ div 202 214 572 292 s82
                   td 638 1684 80 46 s40
         div 218 258 320 0 s86
         div 218 442 320 24 s87
-        div 518 271.5 24 177 s88
-          div 518 271.5 24 32 s89
-            span 528 271.5 4 32 s90
+        div 534 271.5 24 177 s88
+          div 534 271.5 24 32 s89
+            span 544 271.5 4 32 s90
         div 282.5 466 191 24 s88
           div 282.5 466 67 24 s89
             span 282.5 476 67 4 s91

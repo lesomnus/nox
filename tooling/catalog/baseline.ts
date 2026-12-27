@@ -442,6 +442,9 @@ export const baseline: {
     DetailPage: ["scrollbarLabel", "toolbar", "children"],
     SectionLayout: ["maxWidth", "align", "children"],
     SectionGroup: ["children", "columns", "collapseAt", "reverseOnCollapse"],
+    SectionColumn: ["children"],
+    Avatar: ["name", "src", "size"],
+    PageTransition: ["name", "children"],
     Section: ["aria-label", "as", "disabled", "children"],
     SectionHeading: ["titleAs", "titleId", "title", "actions"],
     SectionScrollArea: [

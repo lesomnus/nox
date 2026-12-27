@@ -9,6 +9,7 @@ import type {
   SessionKind,
 } from "../src/client/protocol";
 import { EditServer } from "../vite/edit-server";
+import { whyNotBuilt } from "./built-server";
 
 export const PROFILE = `import { Stack, Text } from "@lesomnus/nox";
 
@@ -55,6 +56,8 @@ export class Workspace {
   private clients: StudioClient[] = [];
 
   static async start(files: Record<string, string>, policy?: ExecutionPolicy) {
+    const problem = whyNotBuilt();
+    if (problem) throw new Error(problem);
     const workspace = new Workspace();
     for (const [path, text] of Object.entries(files))
       workspace.write(path, text);

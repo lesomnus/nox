@@ -66,6 +66,7 @@ export const presets = {
   DetailPage: element(),
   SectionLayout: element(),
   SectionGroup: element(),
+  SectionColumn: element(),
   Section: element('aria-label="Section"'),
   SectionHeading: empty('title="Section"'),
   SectionScrollArea: element('scrollbarLabel="Scroll section"', "Content"),
@@ -89,6 +90,8 @@ export const presets = {
   ),
   Skeleton: empty('width="60%"'),
   Progress: empty('aria-label="Progress" value={40}'),
+  Avatar: empty('name="Mina"'),
+  PageTransition: element(),
   Comment: element(
     'author="Mina" metadata="09:00"',
     "Can you review the chart?",
@@ -132,6 +135,10 @@ export const starters: Partial<Record<Name, string>> = {
 <Stack gap="sm">
   <Text>Say what this section is about.</Text>
 </Stack>`,
+  SectionColumn: `<Section aria-label="Section">
+  <SectionHeading title="Section" />
+  <Text>Say what this section is about.</Text>
+</Section>`,
   Table: `<TableHeader>
   <TableRow>
     <TableHead>Name</TableHead>
@@ -328,9 +335,9 @@ export const layoutPresets: readonly PaletteItem[] = [
   ),
   item(
     "avatar",
-    "Avatar",
+    "Round image",
     "Image",
-    "A round picture of somebody",
+    "A picture cut to a circle",
     empty('alt="" width={40} height={40} radius="full" placeholder="raised"'),
     "Media",
   ),
@@ -375,6 +382,34 @@ export const layoutPresets: readonly PaletteItem[] = [
     "Controls",
     `<Text>Setting</Text>
 <Switch label="Setting" checked={false} onChange={() => {}} />`,
+  ),
+  item(
+    "section-columns",
+    "Section columns",
+    "SectionGroup",
+    "Sections side by side, below each other when the group is 400px wide or less",
+    element('columns="2fr 3fr" collapseAt={400}'),
+    "Sections",
+    `<SectionColumn>
+  <Section aria-label="Profile">
+    <SectionHeading title="Profile" />
+    <Text>Say who this is about.</Text>
+  </Section>
+  <Section aria-label="Contact">
+    <SectionHeading title="Contact" />
+    <Text>Say where they are.</Text>
+  </Section>
+</SectionColumn>
+<SectionColumn>
+  <Section aria-label="Activity">
+    <SectionHeading title="Activity" />
+    <Text>Say what happened last.</Text>
+  </Section>
+  <Section aria-label="Notes">
+    <SectionHeading title="Notes" />
+    <Text>Say what else to know.</Text>
+  </Section>
+</SectionColumn>`,
   ),
   item(
     "discussion",

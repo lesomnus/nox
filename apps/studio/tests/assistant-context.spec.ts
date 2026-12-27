@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, test } from "./studio";
+import { expect, slowEvents, test } from "./studio";
 
 const source = `import { Stack, Text, Box } from "@lesomnus/nox";
 
@@ -361,4 +361,34 @@ export default function Plans() {
     await input.press("Enter");
     await expect(input).toHaveValue("Like @Starter plan ");
   });
+});
+
+test("a request knows what was done a moment ago, also if the page hears of it late", async ({
+  studio,
+  page,
+}) => {
+  await slowEvents(page, 700);
+  await page.reload();
+  await studio.loaded();
+  const { input, options, dock, chat, button } = parts(page);
+  await studio.selectLayer(1);
+  await page.keyboard.press("Control+j");
+  await input.pressSequentially("Like @detail");
+  await expect(options.getByRole("option").first()).toContainText("detail.tsx");
+  await input.press("Tab");
+  await button("The agent may change detail.tsx").click();
+  await input.fill("Change the title to Mina");
+  await input.press("Enter");
+  // The file was opened for the request.
+  await expect(chat).toContainText("detail.tsx (may change)");
+  await expect(chat).toContainText("The title says “Mina” now.");
+  await expect(dock).toBeVisible();
+  // The agent discards its draft, and the next one is about the same file.
+  await button("Change this message").click();
+  await input.fill("Change the title to Noa");
+  await input.press("Enter");
+  await expect(chat).toContainText("The title says “Noa” now.");
+  await dock.getByRole("button", { name: "Discard" }).click();
+  await expect(dock).toHaveCount(0);
+  expect(studio.read()).toBe(source);
 });

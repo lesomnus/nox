@@ -2968,6 +2968,18 @@
       "omitted": []
     },
     {
+      "name": "SectionColumn",
+      "container": true,
+      "open": false,
+      "text": false,
+      "parents": ["SectionGroup"],
+      "fields": [{ "name": "data-nox-name", "kind": "text" }],
+      "slots": ["children"],
+      "bindings": {},
+      "events": {},
+      "omitted": []
+    },
+    {
       "name": "Section",
       "container": true,
       "open": true,
@@ -3460,6 +3472,36 @@
       "bindings": { "value": { "type": "number", "required": true } },
       "events": {},
       "omitted": ["sparkleOptions"]
+    },
+    {
+      "name": "Avatar",
+      "container": false,
+      "open": false,
+      "text": false,
+      "fields": [
+        { "name": "name", "kind": "text", "required": true },
+        { "name": "src", "kind": "text" },
+        { "name": "size", "kind": "number", "unit": "px", "default": 32 },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
+      "slots": [],
+      "bindings": {},
+      "events": {},
+      "omitted": []
+    },
+    {
+      "name": "PageTransition",
+      "container": true,
+      "open": true,
+      "text": true,
+      "fields": [
+        { "name": "name", "kind": "text", "default": "content" },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
+      "slots": ["children"],
+      "bindings": {},
+      "events": {},
+      "omitted": ["as"]
     },
     {
       "name": "Comment",
@@ -4691,6 +4733,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -4727,6 +4770,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -4763,6 +4807,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -4799,6 +4844,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -4835,6 +4881,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -4871,6 +4918,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -4907,6 +4955,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -4943,6 +4992,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -4979,6 +5029,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5014,6 +5065,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5051,6 +5103,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5088,6 +5141,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5131,6 +5185,7 @@
         "TableCell",
         "ResourceLink",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "ReactionPicker",
@@ -5169,6 +5224,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5212,6 +5268,7 @@
         "TableCell",
         "ResourceLink",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "ReactionPicker",
@@ -5258,6 +5315,7 @@
         "TableCell",
         "ResourceLink",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "ReactionPicker",
@@ -5296,6 +5354,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5331,6 +5390,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5368,6 +5428,46 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
+      ]
+    },
+    {
+      "id": "nox.preset.section-columns",
+      "name": "nox.preset.section-columns",
+      "component": "SectionGroup",
+      "template": "<{tag} columns=\"2fr 3fr\" collapseAt={400} />",
+      "starter": "<SectionColumn>\n  <Section aria-label=\"Profile\">\n    <SectionHeading title=\"Profile\" />\n    <Text>Say who this is about.</Text>\n  </Section>\n  <Section aria-label=\"Contact\">\n    <SectionHeading title=\"Contact\" />\n    <Text>Say where they are.</Text>\n  </Section>\n</SectionColumn>\n<SectionColumn>\n  <Section aria-label=\"Activity\">\n    <SectionHeading title=\"Activity\" />\n    <Text>Say what happened last.</Text>\n  </Section>\n  <Section aria-label=\"Notes\">\n    <SectionHeading title=\"Notes\" />\n    <Text>Say what else to know.</Text>\n  </Section>\n</SectionColumn>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "SectionGroup",
+        "SectionColumn",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5405,6 +5505,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5439,6 +5540,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5480,6 +5582,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5514,6 +5617,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5549,6 +5653,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5584,6 +5689,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5626,6 +5732,7 @@
         "TableCell",
         "ResourceLink",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "ReactionPicker",
@@ -5663,6 +5770,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5711,6 +5819,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5752,6 +5861,7 @@
         "TableCell",
         "ResourceLink",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "ReactionPicker",
@@ -5789,6 +5899,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5823,6 +5934,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5858,6 +5970,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5893,6 +6006,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5928,6 +6042,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5963,6 +6078,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -5998,6 +6114,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6033,6 +6150,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6068,6 +6186,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6102,6 +6221,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6136,6 +6256,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6171,6 +6292,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6241,6 +6363,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6275,6 +6398,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6309,6 +6433,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6343,6 +6468,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6377,6 +6503,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6411,6 +6538,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6445,6 +6573,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6479,6 +6608,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6508,15 +6638,26 @@
         "ListPage",
         "DetailPage",
         "SectionLayout",
+        "SectionGroup",
+        "SectionColumn",
         "Section",
         "SectionScrollArea",
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
       ]
+    },
+    {
+      "id": "nox.section-column",
+      "name": "SectionColumn",
+      "template": "<{tag} />",
+      "starter": "<Section aria-label=\"Section\">\n  <SectionHeading title=\"Section\" />\n  <Text>Say what this section is about.</Text>\n</Section>",
+      "parents": ["SectionGroup"],
+      "bound": true
     },
     {
       "id": "nox.section",
@@ -6544,11 +6685,13 @@
         "DetailPage",
         "SectionLayout",
         "SectionGroup",
+        "SectionColumn",
         "Section",
         "SectionScrollArea",
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6593,11 +6736,13 @@
         "DetailPage",
         "SectionLayout",
         "SectionGroup",
+        "SectionColumn",
         "Section",
         "SectionScrollArea",
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6633,6 +6778,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6670,6 +6816,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6753,6 +6900,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6787,6 +6935,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6821,6 +6970,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6855,6 +7005,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6895,6 +7046,7 @@
         "TableCell",
         "ResourceLink",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "ReactionPicker",
@@ -6932,6 +7084,77 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
+      ]
+    },
+    {
+      "id": "nox.avatar",
+      "name": "Avatar",
+      "template": "<{tag} name=\"Mina\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread"
+      ]
+    },
+    {
+      "id": "nox.page-transition",
+      "name": "PageTransition",
+      "template": "<{tag} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -6966,6 +7189,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -7008,6 +7232,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -7042,6 +7267,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -7077,6 +7303,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -7111,6 +7338,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -7146,6 +7374,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -7179,6 +7408,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"
@@ -7213,6 +7443,7 @@
         "TableHead",
         "TableCell",
         "ScrollArea",
+        "PageTransition",
         "Comment",
         "CommentActions",
         "CommentThread"

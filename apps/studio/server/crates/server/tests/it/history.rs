@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 use nox_studio_server::disk::RealDisk;
 use nox_studio_server::studio::{Settings, Studio};
@@ -580,4 +581,26 @@ async fn one_server_per_workspace() {
     assert_eq!(error.kind(), std::io::ErrorKind::ResourceBusy);
     let ignore = server.text(".nox-studio/.gitignore");
     assert_eq!(ignore, "*\n");
+}
+
+#[tokio::test]
+async fn a_new_server_waits_for_the_one_that_ends() {
+    let first = Server::start(&FILES).await;
+    let dir = first.dir.clone();
+    let mut settings = Settings::new(dir.path());
+    settings.patience = Duration::from_secs(10);
+    let second = tokio::task::spawn_blocking(move || {
+        let engine = Arc::new(TsxEngine::default());
+        Studio::new(
+            settings,
+            engine,
+            Arc::new(RealDisk),
+            Arc::<FakeClock>::default(),
+        )
+        .map(drop)
+    });
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(!second.is_finished());
+    first.stop().await;
+    second.await.unwrap().unwrap();
 }

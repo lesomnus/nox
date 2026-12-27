@@ -298,3 +298,31 @@ test.describe("what applies as long as a use says nothing", () => {
     await expect(off).toBeChecked();
   });
 });
+
+test("says why a use of a component has nothing to make a property of", async ({
+  studio,
+  page,
+}) => {
+  const search = async (text: string) => {
+    await studio.click(
+      studio.screen().getByText(text, { exact: true }).first(),
+    );
+    await page.keyboard.press("Control+/");
+    await page
+      .getByRole("combobox", { name: "Find an action" })
+      .fill("make a property");
+    return page.getByRole("option", { name: "Make a property…" });
+  };
+  const item = await search("First");
+  await expect(item).toHaveAttribute("aria-disabled", "true");
+  await expect(item).toContainText("Open Note first");
+  await page.keyboard.press("Enter");
+  // The list stays, and says it below as well.
+  await expect(page.locator(".quick-hint")).toContainText("Open Note first");
+  await page.keyboard.press("Escape");
+
+  // A layer that has nothing of its own set.
+  await edit(studio, "First", "Note");
+  await studio.click(studio.screen().getByText("First", { exact: true }));
+  await expect(await search("First")).toBeVisible();
+});

@@ -10528,6 +10528,253 @@
     }
   },
   {
+    "name": "section column: shows a screen with all of them",
+    "source": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "PageTransition",
+          "line": 5,
+          "start": 143,
+          "end": 471,
+          "openingEnd": 173,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 5)",
+            "line": 5
+          },
+          "container": true,
+          "label": "people",
+          "fields": [{ "name": "name", "value": "people" }]
+        },
+        {
+          "id": "n1",
+          "name": "SectionGroup",
+          "line": 6,
+          "start": 180,
+          "end": 449,
+          "openingEnd": 247,
+          "depth": 1,
+          "index": 0,
+          "container": true,
+          "fields": [
+            { "name": "columns", "value": "2fr 3fr" },
+            { "name": "collapseAt", "value": 640 },
+            { "name": "reverseOnCollapse", "value": true }
+          ]
+        },
+        {
+          "id": "n2",
+          "name": "SectionColumn",
+          "line": 7,
+          "start": 256,
+          "end": 398,
+          "openingEnd": 271,
+          "depth": 2,
+          "index": 0,
+          "container": true,
+          "fields": [],
+          "reorderGroup": "n1"
+        },
+        {
+          "id": "n3",
+          "name": "Section",
+          "line": 8,
+          "start": 282,
+          "end": 373,
+          "openingEnd": 291,
+          "depth": 3,
+          "index": 0,
+          "container": true,
+          "fields": []
+        },
+        {
+          "id": "n4",
+          "name": "Avatar",
+          "line": 9,
+          "start": 304,
+          "end": 352,
+          "openingEnd": 352,
+          "depth": 4,
+          "index": 0,
+          "container": false,
+          "label": "Mina",
+          "fields": [
+            { "name": "name", "value": "Mina" },
+            { "name": "src", "value": "/mina.png" },
+            { "name": "size", "value": 48 }
+          ]
+        },
+        {
+          "id": "n5",
+          "name": "Section",
+          "line": 12,
+          "start": 407,
+          "end": 427,
+          "openingEnd": 416,
+          "depth": 2,
+          "index": 1,
+          "container": true,
+          "label": "B",
+          "fields": [{ "kind": "text", "name": "content", "value": "B" }],
+          "reorderGroup": "n1"
+        }
+      ]
+    }
+  },
+  {
+    "name": "section column: inserts SectionGroup",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "insert", "id": "n0", "name": "SectionGroup" },
+    "expect": {
+      "output": "import { Stack, Text, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n      <SectionGroup />\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "section column: inserts Avatar",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "insert", "id": "n0", "name": "Avatar" },
+    "expect": {
+      "output": "import { Stack, Text, Avatar } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n      <Avatar name=\"Mina\" />\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "section column: inserts PageTransition",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "insert", "id": "n0", "name": "PageTransition" },
+    "expect": {
+      "output": "import { Stack, Text, PageTransition } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n      <PageTransition />\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "section column: inserts nox.preset.section-columns",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n    </Stack>\n  );\n}\n",
+    "command": {
+      "type": "insert",
+      "id": "n0",
+      "name": "nox.preset.section-columns"
+    },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  SectionGroup,\n  SectionColumn,\n  Section,\n  SectionHeading,\n} from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={400}>\n        <SectionColumn>\n          <Section aria-label=\"Profile\">\n            <SectionHeading title=\"Profile\" />\n            <Text>Say who this is about.</Text>\n          </Section>\n          <Section aria-label=\"Contact\">\n            <SectionHeading title=\"Contact\" />\n            <Text>Say where they are.</Text>\n          </Section>\n        </SectionColumn>\n        <SectionColumn>\n          <Section aria-label=\"Activity\">\n            <SectionHeading title=\"Activity\" />\n            <Text>Say what happened last.</Text>\n          </Section>\n          <Section aria-label=\"Notes\">\n            <SectionHeading title=\"Notes\" />\n            <Text>Say what else to know.</Text>\n          </Section>\n        </SectionColumn>\n      </SectionGroup>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "section column: refuses one outside of a group",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n    </Stack>\n  );\n}\n",
+    "command": { "type": "insert", "id": "n0", "name": "SectionColumn" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "section column: refuses one in a section",
+    "source": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n",
+    "command": { "type": "insert", "id": "n3", "name": "SectionColumn" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "section column: refuses one in another",
+    "source": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n",
+    "command": { "type": "insert", "id": "n2", "name": "SectionColumn" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "section column: inserts one into a group",
+    "source": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n",
+    "command": { "type": "insert", "id": "n1", "name": "SectionColumn" },
+    "expect": {
+      "output": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup, SectionHeading, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n        <SectionColumn>\n          <Section aria-label=\"Section\">\n            <SectionHeading title=\"Section\" />\n            <Text>Say what this section is about.</Text>\n          </Section>\n        </SectionColumn>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "section column: inserts a group into one",
+    "source": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n",
+    "command": { "type": "insert", "id": "n2", "name": "SectionGroup" },
+    "expect": {
+      "output": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n          <SectionGroup />\n        </SectionColumn>\n        <Section>B</Section>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "section column: refuses a layout in one",
+    "source": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n",
+    "command": { "type": "insert", "id": "n2", "name": "Stack" },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "section column: inserts nothing into an avatar",
+    "source": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n",
+    "command": { "type": "insert", "id": "n4", "name": "Text" },
+    "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "section column: refuses a move out of the group",
+    "source": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n",
+    "command": { "type": "reparent", "id": "n2", "parent": "n0", "index": 0 },
+    "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "section column: wraps a section",
+    "source": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n",
+    "command": { "type": "wrap", "id": "n5", "name": "SectionColumn" },
+    "expect": {
+      "output": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <SectionColumn>\n          <Section>B</Section>\n        </SectionColumn>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "avatar: a name",
+    "source": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n",
+    "command": { "type": "set", "id": "n4", "name": "name", "value": "Noor" },
+    "expect": {
+      "output": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Noor\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "avatar: a picture",
+    "source": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n4",
+      "name": "src",
+      "value": "/noor.png"
+    },
+    "expect": {
+      "output": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/noor.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "avatar: a size",
+    "source": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n",
+    "command": { "type": "set", "id": "n4", "name": "size", "value": 64 },
+    "expect": {
+      "output": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={64} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "avatar: no share as a size",
+    "source": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n",
+    "command": { "type": "set", "id": "n4", "name": "size", "value": "50%" },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "avatar: a negative size",
+    "source": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n",
+    "command": { "type": "set", "id": "n4", "name": "size", "value": -4 },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "page transition: a name",
+    "source": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "name",
+      "value": "projects"
+    },
+    "expect": {
+      "output": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"projects\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n"
+    }
+  },
+  {
     "name": "css: background #99999999",
     "source": "import { Stack, Text, Box, Grid, Button, Image, Tabs } from \"@lesomnus/nox\";\nexport default () => <Stack />;\n",
     "command": {
@@ -48315,5 +48562,165 @@
     "source": "import { FormField, Stack } from \"@lesomnus/nox\";\nexport default () => <Stack><FormField label=\"Name\" /></Stack>;\n",
     "command": { "type": "insert", "id": "n1", "name": "section" },
     "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "typed value: adds a member with any name",
+    "source": "import { Bars } from \"./bars\";\nexport default () => <Bars values={{ mon: 3, \"x-y\": a }} />;\n",
+    "options": {
+      "file": "src/page.tsx",
+      "project": {
+        "aliases": [],
+        "components": [
+          {
+            "id": "/src/bars#Bars",
+            "name": "Bars",
+            "export": "Bars",
+            "modules": ["/src/bars"],
+            "from": "/src/bars",
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "values",
+                "kind": "object",
+                "fields": {},
+                "rest": { "kind": "number", "signed": true },
+                "required": true
+              }
+            ],
+            "template": "<{tag} values={{}} />"
+          }
+        ]
+      }
+    },
+    "command": {
+      "type": "set",
+      "id": "x0",
+      "name": "values",
+      "path": ["tue"],
+      "value": 5
+    },
+    "expect": {
+      "output": "import { Bars } from \"./bars\";\nexport default () => <Bars values={{ mon: 3, \"x-y\": a, tue: 5 }} />;\n"
+    }
+  },
+  {
+    "name": "typed value: changes a member with any name",
+    "source": "import { Bars } from \"./bars\";\nexport default () => <Bars values={{ mon: 3, \"x-y\": a }} />;\n",
+    "options": {
+      "file": "src/page.tsx",
+      "project": {
+        "aliases": [],
+        "components": [
+          {
+            "id": "/src/bars#Bars",
+            "name": "Bars",
+            "export": "Bars",
+            "modules": ["/src/bars"],
+            "from": "/src/bars",
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "values",
+                "kind": "object",
+                "fields": {},
+                "rest": { "kind": "number", "signed": true },
+                "required": true
+              }
+            ],
+            "template": "<{tag} values={{}} />"
+          }
+        ]
+      }
+    },
+    "command": {
+      "type": "set",
+      "id": "x0",
+      "name": "values",
+      "path": ["mon"],
+      "value": 4
+    },
+    "expect": {
+      "output": "import { Bars } from \"./bars\";\nexport default () => <Bars values={{ mon: 4, \"x-y\": a }} />;\n"
+    }
+  },
+  {
+    "name": "typed value: refuses a value of another kind for any name",
+    "source": "import { Bars } from \"./bars\";\nexport default () => <Bars values={{ mon: 3, \"x-y\": a }} />;\n",
+    "options": {
+      "file": "src/page.tsx",
+      "project": {
+        "aliases": [],
+        "components": [
+          {
+            "id": "/src/bars#Bars",
+            "name": "Bars",
+            "export": "Bars",
+            "modules": ["/src/bars"],
+            "from": "/src/bars",
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "values",
+                "kind": "object",
+                "fields": {},
+                "rest": { "kind": "number", "signed": true },
+                "required": true
+              }
+            ],
+            "template": "<{tag} values={{}} />"
+          }
+        ]
+      }
+    },
+    "command": {
+      "type": "set",
+      "id": "x0",
+      "name": "values",
+      "path": ["tue"],
+      "value": "five"
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "typed value: refuses a name with a space",
+    "source": "import { Bars } from \"./bars\";\nexport default () => <Bars values={{ mon: 3, \"x-y\": a }} />;\n",
+    "options": {
+      "file": "src/page.tsx",
+      "project": {
+        "aliases": [],
+        "components": [
+          {
+            "id": "/src/bars#Bars",
+            "name": "Bars",
+            "export": "Bars",
+            "modules": ["/src/bars"],
+            "from": "/src/bars",
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "values",
+                "kind": "object",
+                "fields": {},
+                "rest": { "kind": "number", "signed": true },
+                "required": true
+              }
+            ],
+            "template": "<{tag} values={{}} />"
+          }
+        ]
+      }
+    },
+    "command": {
+      "type": "set",
+      "id": "x0",
+      "name": "values",
+      "path": ["wed day"],
+      "value": 1
+    },
+    "expect": { "error": true, "code": "invalid_path" }
   }
 ]

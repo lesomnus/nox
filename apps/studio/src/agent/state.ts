@@ -32,7 +32,7 @@ import { matchLayers } from "../client/match";
 import { isActive } from "../client/state";
 import { viewOf } from "../state/component";
 import { readModel } from "../state/html";
-import type { LayerChange } from "../state/marks";
+import type { LayerChange } from "../state/compare";
 import { load, save } from "../state/persist";
 import { openScreen } from "../state/screens";
 import {
@@ -716,7 +716,7 @@ async function widen(scope: Permissions, mentions: Mention[]) {
   const targets = [...scope.targets];
   for (const { path } of files) {
     const { document, seq } = await client.call("document.open", { path });
-    // The request says of each file whether it may change, by what is open.
+    // What the request says about the file is looked up in the state.
     await client.reached(seq);
     const at = targets.findIndex((t) => t.document === document.id);
     // The whole file, also where only a component of it was meant before.

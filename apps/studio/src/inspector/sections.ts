@@ -31,7 +31,7 @@ const known = new Map([
   ),
   ...list(
     "Layout",
-    "direction align justify gap wrap rowGap columnGap columns rows below span rowSpan column row anchor x y vertical side",
+    "direction align justify gap wrap rowGap columnGap columns collapseAt reverseOnCollapse rows below span rowSpan column row anchor x y vertical side",
   ),
   ...list("Size", "ratio basis alignSelf justifySelf fullWidth fillHeight"),
   ...list("Spacing", "gutter inset"),

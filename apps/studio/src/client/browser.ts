@@ -1,3 +1,4 @@
+import { appNews } from "../state/app";
 import { StudioClient } from "./client";
 import { EditSession } from "./session";
 import { followVersionsOf, type SentVersion } from "./version";
@@ -9,16 +10,22 @@ export const rememberScreen = (path: string) =>
   sessionStorage.setItem(SHOWN, path);
 
 /** What `/__nox/screens` answers when it opened one. */
-export type Opened = { current: string; version?: SentVersion };
+export type Opened = {
+  current: string;
+  version?: SentVersion;
+  /** `appNews` from when it was asked. */
+  news: number;
+};
 /** Asks the dev server to serve a file as a screen. Other windows stay where they are. */
 export async function openPath(path: string): Promise<Opened> {
+  const news = appNews();
   const response = await fetch("/__nox/screens", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ path }),
   });
   if (!response.ok) throw new Error(await response.text());
-  return response.json();
+  return { ...(await response.json()), news };
 }
 
 /** The screen that this window had, or else the one that somebody opened last. */

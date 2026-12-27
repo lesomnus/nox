@@ -14,11 +14,16 @@ Changes to `@lesomnus/nox`, the component library. The format follows [Keep a Ch
 - `Switch`, `SegmentedControl`, `ValueMenu`, `IconValueMenu`, `PrefixValueMenu`, `SplitLayout` and `ResourceTable` pass `ref`, `className` and native attributes on to their element.
 - `FormField` takes the sizing properties of the primitives. `width="fill"` lets fields share a row.
 - The type `SwitchProps`.
-- `@lesomnus/nox/catalog.json` describes the components for editors such as Nox Studio. Version 1.6.0 of it adds `columns`, `collapseAt` and `reverseOnCollapse` of `SectionGroup`. Version 1.5.0 adds the handlers of every component with their signatures, the values that an app supplies, and the attributes that code can write. Version 1.4.0 adds `Comment`, `CommentActions`, `CommentReactions`, `ReactionPicker`, `CommentThread`, `CommentDateDivider`, `Mention`, `CommentComposer` and `CommentFormatToolbar`, the category Discussion and an arrangement with that name.
+- `@lesomnus/nox/catalog.json` describes the components for editors such as Nox Studio. Version 1.6.0 of it adds `SectionColumn`, `Avatar`, `PageTransition`, the properties `columns`, `collapseAt` and `reverseOnCollapse` of `SectionGroup`, and an arrangement of sections in two columns. Version 1.5.0 adds the handlers of every component with their signatures, the values that an app supplies, and the attributes that code can write. Version 1.4.0 adds `Comment`, `CommentActions`, `CommentReactions`, `ReactionPicker`, `CommentThread`, `CommentDateDivider`, `Mention`, `CommentComposer` and `CommentFormatToolbar`, the category Discussion and an arrangement with that name.
 - A list of the public API, `tooling/api/surface.txt`, which a test compares with the code.
 
 ### Changed
 
 - `FormField` labels an `input`, `textarea` or `select` that is its only child, without `htmlFor`. It renders a `label` instead of a `span` and gives the control an `id` if it has none. A control with `aria-label` or `aria-labelledby` stays as it was.
+- `ScrollArea` puts its vertical handle 8px outside the edge and gives the content the full width. Before, the handle was inside and took 14px. The area no longer clips what is outside its viewport, and its viewport and fades follow the corners of the area. Leave room beside it, or set a positive `scrollbarOffset` in a container that clips. See [ScrollArea](docs/scroll-area.md#scrollbar-offset). This also shows in:
+  - `CardStack`, `Card` and the resource pages: scrolled content is up to 14px wider. `CardStack` keeps its handle inside.
+  - `Table` and `SectionScrollArea`: the handle is 16px further to the right. Their content keeps its size.
+  - `NavigationPanel`: the handle stays inside, and the viewport of the body has the round corners of the panel at the top.
+- The tokens behind it have other values: `--ui-scroll-area-content-inset` is `0px` instead of `14px`, and `--ui-scroll-area-rail-offset` is `calc(-8px - var(--ui-scroll-area-hit-size) / 2)` instead of `calc(-1 * var(--ui-space))`.
 
-The exports, defaults and styles of existing components are the same as before.
+The layout primitives changed no exports, defaults or styles of existing components.

@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { inspect } from "../source/tsx";
-import { changedLayers, changesOf, layerChanges, sameChange } from "./marks";
+import { layerChanges } from "./compare";
+import { changedLayers, changesOf, sameChange } from "./marks";
 
 const screen = (body: string) =>
   `import { Button, Stack, Text } from "@lesomnus/nox";
@@ -31,8 +32,7 @@ it("marks what differs and nothing around it", () => {
   ).toEqual(["added <Button>"]);
   expect(marks(card, card.replace("<Text>A</Text>", ""))).toEqual([]);
   expect(marks(card, `<Stack direction="row">${card}</Stack>`)).toEqual([
-    'changed <Stack direction="row">',
-    "added <Stack gap={8}>",
+    'wrapped <Stack direction="row">',
   ]);
 });
 
@@ -110,5 +110,29 @@ it("finds a change again after the draft went on", () => {
     undefined,
     undefined,
     undefined,
+  ]);
+});
+
+it("does not take one change of a layer for the other one", () => {
+  const layers = (body: string) => inspect(screen(body), "a.tsx").model.layers;
+  const saved = layers(
+    `<Stack><Text>Some words</Text><Button>Go</Button><Text>End</Text></Stack>`,
+  );
+  const text = (tag: string) => `<Text${tag}>Some words</Text>`;
+  const draft = (inside: string) =>
+    changesOf(saved, layers(`<Stack>${inside}</Stack>`));
+  const rest = `<Button>Go</Button><Text>End</Text>`;
+  const both = draft(`${rest}${text(' size="sm"')}`);
+  expect(both.map((c) => c.kind)).toEqual(["changed", "moved"]);
+  // The next state still has both, then only one of them.
+  const again = draft(`${rest}${text(' size="lg"')}`);
+  expect(both.map((c) => sameChange(c, again)?.kind)).toEqual([
+    "changed",
+    "moved",
+  ]);
+  const moved = draft(`${rest}${text("")}`);
+  expect(both.map((c) => sameChange(c, moved)?.kind)).toEqual([
+    undefined,
+    "moved",
   ]);
 });

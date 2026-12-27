@@ -192,7 +192,7 @@ test("code that stays at home needs no tick", async ({ studio, page }) => {
 
 test.describe("with a policy", () => {
   const issues = async (page: Page) => {
-    await page.getByRole("button", { name: /Issues$/ }).click();
+    await page.getByRole("button", { name: /Issues?$/ }).click();
     return page.locator(".issues [data-blocked]");
   };
   test.describe("of the same origin", () => {
@@ -224,6 +224,15 @@ test.describe("with a policy", () => {
       await expect(blocked).toContainText(
         `The screen tried to reach ${host}, which the frame policy blocks.`,
       );
+      // The button counts it, and what the list says of it stands apart.
+      await expect(
+        page.locator(".docked").getByRole("button", { name: /Issue/ }),
+      ).toHaveText("1Issue");
+      const [text, tag] = await Promise.all([
+        blocked.locator("span").first().boundingBox(),
+        blocked.locator("small").boundingBox(),
+      ]);
+      expect(tag!.x - (text!.x + text!.width)).toBeGreaterThanOrEqual(8);
       // Once for each place.
       await press(studio);
       await blocked.getByRole("button", { name: `Dismiss: ${host}` }).click();
