@@ -116,6 +116,7 @@
     transparent
   );
   --ui-space: 4px;
+  --ui-form-actions-gap: calc(6 * var(--ui-space));
   --ui-sliding-pages-duration: 360ms;
   --ui-sliding-pages-easing: cubic-bezier(0.22, 0.61, 0.36, 1);
   --ui-date-picker-trigger-width: 180px;
@@ -275,7 +276,7 @@
   --ui-checkbox-size: 18px;
   --ui-popover-background: var(--ui-shade-51);
   --ui-scroll-area-background: var(--ui-shade-24);
-  --ui-scroll-area-content-inset: 14px;
+  --ui-scroll-area-content-inset: 0px;
   --ui-scroll-area-hit-size: 24px;
   --ui-scroll-area-near-distance: 32px;
   --ui-scroll-area-handle-color: var(--ui-shade-122);
@@ -289,7 +290,7 @@
   --ui-scroll-area-rail-max-size: 320px;
   --ui-scroll-area-rail-max-ratio: 0.75;
   --ui-scroll-area-rail-growth: 0.35;
-  --ui-scroll-area-rail-offset: calc(-1 * var(--ui-space));
+  --ui-scroll-area-rail-offset: calc(-8px - var(--ui-scroll-area-hit-size) / 2);
   --ui-scroll-area-rail-blur: var(--ui-dropdown-blur);
   --ui-scroll-area-rail-background: color-mix(
     in srgb,
