@@ -484,8 +484,11 @@ export default function Screen() {
       message: "Only the last 2 edits of this draft can be taken back.",
     });
     expect((await use("studio_undo", { steps: 2 })).note).toContain("Nothing");
-    expect(human.state!.tasks.find((t) => t.id === task.id)!.changes).toEqual(
-      [],
+    // The person hears of it on another connection.
+    await vi.waitFor(() =>
+      expect(human.state!.tasks.find((t) => t.id === task.id)!.changes).toEqual(
+        [],
+      ),
     );
   });
 
