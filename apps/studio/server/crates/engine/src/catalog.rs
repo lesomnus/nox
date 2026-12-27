@@ -55,6 +55,9 @@ pub struct Component {
     /// Whether any element can be a child, also one the catalog does not know.
     #[serde(default)]
     pub open: bool,
+    /// The elements of HTML that can be a child of one that is not open.
+    #[serde(default)]
+    pub tags: Vec<String>,
     /// Whether a literal between its tags is allowed. It is edited as `content`.
     #[serde(default)]
     pub text: bool,
@@ -233,7 +236,7 @@ pub struct Spec {
     pub values: Option<usize>,
     #[serde(default)]
     pub tracks: bool,
-    /// The CSS is a list of tracks in `fr`.
+    /// Also takes a list of tracks in `fr`, and no other CSS.
     #[serde(default)]
     pub fractions: bool,
     #[serde(default)]
@@ -276,6 +279,9 @@ pub struct Spec {
     /// What applies as long as nobody sets it.
     #[serde(default)]
     pub default: Option<Value>,
+    /// Something applies then that only running the code tells.
+    #[serde(default)]
+    pub coded: bool,
 }
 
 /// Several objects that the value of the member `by` tells apart.
@@ -358,6 +364,7 @@ impl Spec {
             },
             allowed: None,
             default: None,
+            coded: false,
         }
     }
 
@@ -653,12 +660,15 @@ impl Catalog {
             return Err(EditError::UnavailableComponent(problem));
         }
         let of_nox = |name: Option<&'_ str>| name.is_some_and(|name| self.tag(name).is_none());
+        let tag = child.name.unwrap_or_default();
         let parent = parent.and_then(|parent| parent.name);
         let parent = parent.filter(|name| of_nox(Some(name)));
         let child = child.name.filter(|name| of_nox(Some(name)));
         let fits = match (parent, child) {
             (_, Some(child)) => self.preset(child).is_some_and(|preset| preset.fits(parent)),
-            (Some(parent), None) => self.component(parent).is_some_and(|c| c.open),
+            (Some(parent), None) => self
+                .component(parent)
+                .is_some_and(|c| c.open || c.tags.iter().any(|name| name == tag)),
             (None, None) => true,
         };
         if fits {

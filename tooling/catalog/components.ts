@@ -326,6 +326,17 @@ export const components = {
           "Stack",
           "Box",
         ],
+        suits: [
+          "input",
+          "textarea",
+          "select",
+          "ValueMenu",
+          "DatePicker",
+          "Checkbox",
+          "Switch",
+          "SegmentedControl",
+          "Radio",
+        ],
         required: true,
         min: 1,
       },
@@ -526,7 +537,7 @@ export const components = {
     category: "Sections",
     props: {
       // Without it the sections are one below the other. Other tracks than `fr` throw.
-      columns: { ...count, css: true, syntax: "tracks", fractions: true },
+      columns: { ...count, fractions: true },
       collapseAt: pixels,
       reverseOnCollapse: flag,
     },

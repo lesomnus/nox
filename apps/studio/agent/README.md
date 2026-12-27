@@ -65,13 +65,22 @@ The resources `nox://guide`, `nox://catalog`, `nox://docs/component-composition`
 | `NOX_STUDIO_EXECUTION_POLICY` | `ask` (default), `trusted-session` or `never`                                  |
 
 - **Claude** (`claude.ts`) uses the Claude Agent SDK, a development dependency that is loaded with the first chat. User settings, `CLAUDE.md`, memory, plugins and connectors are off, and the turn ends if any other tool shows up.
-- **The scripted agent** (`scripted.ts`) needs no model and no network. It knows “add a follow button”, “make this section more compact”, “stack these fields below 480px”, “make the gap larger”, “… in every file”, “change the title to …”, “add a loading state”, “polish this card”, which changes, adds and removes a layer and talks in between, “take a screenshot at 320”, “link it to our office”, which it answers with a question, and “load the note from https://…”, which is code with a request to that address, and does them through the same MCP tools. Use it to work on the UI and in tests.
+- **The scripted agent** (`scripted.ts`) needs no model and no network. It knows “add a follow button”, “make this section more compact”, “stack these fields below 480px”, “make the gap larger”, “… in every file”, “change the title to …”, “add a loading state”, “tidy this screen”, which does what the list with the request says, “polish this card”, which changes, adds and removes a layer and talks in between, “take a screenshot at 320”, “link it to our office”, which it answers with a question, and “load the note from https://…”, which is code with a request to that address, and does them through the same MCP tools. Use it to work on the UI and in tests.
 - **What the model knows before its first call.** The system prompt has the workflow, all commands, every component with its properties, and the design tokens. A message has the screen as the draft has it: what may change, the layers with their IDs, the source, and how the file is styled (`context.ts`). A small change then needs one call instead of four. Files over 60,000 characters are left to `studio_read`. [request.txt](request.txt) is the first request as the test sees it. If you change the prompt, run `npx vitest run apps/studio/agent/claude.test.ts --update` and read the difference.
 - **Thinking.** Models of the fifth generation run with `effort: "medium"` and summaries of their thinking, because that is where they say what they do between two tools. Other models keep the defaults of the SDK.
 - **What is sent to the model.** The request with its pictures and what was named with `@`, the conversation, the selection, and what the tools return: source, layers, pictures of the screen and paths relative to the workspace. `claude.test.ts` checks the requests of the real SDK for the home directory, the user name, email addresses and tokens.
 - **A Claude Code login adds your email address.** Claude Code tells the model the address of the logged-in account and has no setting against it. That is why Studio does not use a login unless you set `NOX_STUDIO_CLAUDE_LOGIN=1`. With a key it also hides an existing login from the SDK.
 
 Conversations are kept as JSON in `chats` in the state directory, for the last 50 chats, with their pictures beside them. They never become part of the product.
+
+### Tidy
+
+“Tidy this screen”, “Tidy this” and “Tidy the rest of this” are ordinary messages with a list. The page finds what is untidy without a model (`src/state/tidy.ts`) when it sends the message, so a request that waited or is sent again is about the present version.
+
+- **The list** — `tidy` is `{ items, more }`. An item has its `kind`, the `layers` with their node IDs, the `property`, what the file `has`, what it could say (`to`), the design `commands` for that, and `look`: `exact`, `changes` or `unsure`, with the difference in `by`. A page sends up to 100, and `more` counts the others.
+- **The rules** — [tidy.ts](tidy.ts) puts the list and what to do with it before the message, and nothing of it is in the system prompt. The agent applies what is exact, prefers the token for what is near, follows a convention of the app that the list does not know, touches nothing else, and ends with the changes in the groups “Exact” and “Changes the look”.
+- **The kinds** — `token`, `property`, `default`, `class`, `wrapper` and `repeat`. `class` is a `style` that a class of the element says as well. That is also the place for a finder that suggests a class the element does not have yet: it needs the declarations that each class stands for, as `declared` of `Context` tells them for style sheets.
+- **An agent elsewhere** gets only the words of the message and not the list.
 
 ### Endpoints
 
@@ -94,6 +103,7 @@ A message can also have
 - `images`: up to 4 pictures as `{ data }`, PNG, JPEG, GIF or WebP in base64 of up to 3.7 MB, or as `{ name }` of one that the conversation has.
 - `replaces`: the number of the last turn, which this message takes the place of. Its open task is discarded.
 - `again`: true if an earlier draft was lost because somebody saved the file.
+- `tidy`: what is untidy, for a request to tidy up. See below.
 
 If `task` is null, the page has 30 seconds to begin one with `session` as the actor. The events are `turn`, `status`, `task`, `thought`, `text`, `tool`, `usage`, `error` and `done`; `ChatEvent` has their types.
 

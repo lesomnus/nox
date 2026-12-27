@@ -18,6 +18,7 @@ import {
   useAssistant,
 } from "./state";
 import { suggestionsFor } from "./suggestions";
+import { useTidySuggestion } from "./tidy";
 import { Dock, isMine, useServer } from "./task-card";
 import "./agent.css";
 import "../code/code.css";
@@ -183,6 +184,7 @@ function Empty() {
   );
   const last = selected.at(-1);
   const name = last && nameOfLayer(last);
+  const tidy = useTidySuggestion(selection);
   return (
     <ScrollArea scrollbarLabel="Scroll suggestions" className="thread">
       <div className="empty">
@@ -196,7 +198,7 @@ function Empty() {
           You see each change on the canvas and decide whether to keep it.
         </p>
         <ul aria-label="Suggestions">
-          {suggestionsFor(selected).map(({ text, glyph }) => (
+          {[...suggestionsFor(selected), ...tidy].map(({ text, glyph }) => (
             <li key={text}>
               <Button
                 type="button"

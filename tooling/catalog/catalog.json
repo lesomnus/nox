@@ -2606,6 +2606,7 @@
       "name": "FormField",
       "container": true,
       "open": false,
+      "tags": ["input", "textarea", "select"],
       "text": true,
       "controls": true,
       "fields": [
@@ -2955,8 +2956,6 @@
           "kind": "number",
           "unit": "count",
           "min": 1,
-          "css": true,
-          "syntax": "tracks",
           "fractions": true
         },
         { "name": "collapseAt", "kind": "number", "unit": "px" },

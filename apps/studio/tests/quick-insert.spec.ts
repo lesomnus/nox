@@ -370,3 +370,72 @@ export default function Screen() {
     );
   });
 });
+
+test.describe("a form made from the keyboard", () => {
+  test.use({ source: screen("") });
+  const parents = (page: Page) =>
+    page.getByRole("treeitem").evaluateAll((rows) => {
+      const path: string[] = [];
+      return rows.map((row) => {
+        const depth = Number(row.getAttribute("aria-level")) - 1;
+        path.length = depth;
+        const [name] = (row as unknown as { innerText: string }).innerText
+          .trim()
+          .split(/\s/);
+        path.push(name);
+        return path.join(">");
+      });
+    });
+  const add = async (page: Page, query: string, count: number) => {
+    await find(page, query);
+    await expect(first(page)).not.toHaveAttribute("aria-disabled");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("treeitem")).toHaveCount(count);
+  };
+
+  test("has its fields next to each other", async ({ studio, page }) => {
+    await studio.selectLayer(1);
+    await add(page, "form", 3);
+    await add(page, "text field", 5);
+    await add(page, "setting row", 8);
+    await add(page, "select", 9);
+    await add(page, "text area", 11);
+    await add(page, "button", 12);
+    const form = "Stack>Form";
+    expect(await parents(page)).toEqual([
+      "Stack",
+      "Stack>Text",
+      form,
+      `${form}>FormField`,
+      `${form}>FormField>input`,
+      `${form}>Stack`,
+      `${form}>Stack>Text`,
+      `${form}>Stack>Switch`,
+      `${form}>ValueMenu`,
+      `${form}>FormField`,
+      `${form}>FormField>textarea`,
+      `${form}>Button`,
+    ]);
+    const menu = studio.screen().getByRole("combobox", { name: "Option" });
+    expect((await studio.box(menu)).width).toBeGreaterThan(40);
+  });
+
+  test("offers an input first where a field has none", async ({
+    studio,
+    page,
+  }) => {
+    await studio.selectLayer(1);
+    await add(page, "form", 3);
+    await add(page, "text field", 5);
+    await studio.selectLayer(4);
+    await page.keyboard.press("Delete");
+    await expect(studio.layers()).toHaveCount(4);
+    await studio.selectLayer(3);
+    await page.keyboard.press("/");
+    await expect(dialog(page, "Insert into FormField")).toBeVisible();
+    await expect(first(page)).toHaveAttribute("aria-label", "<input>");
+    await page.keyboard.press("Enter");
+    await expect(studio.layers()).toHaveCount(5);
+    expect((await parents(page)).at(-1)).toBe("Stack>Form>FormField>input");
+  });
+});

@@ -197,6 +197,9 @@ const paths = {
     <path d="M7 3c.6 3 1.7 4.1 4.7 4.7-3 .6-4.1 1.7-4.7 4.7-.6-3-1.7-4.1-4.7-4.7C5.3 7.1 6.4 6 7 3zM12.5 2v3M14 3.5h-3M12.5 11.5v2.5M13.7 12.7h-2.5" />
   ),
   check: <path d="m3.5 8.5 3 3 6-7" />,
+  tidy: (
+    <path d="M3 13 9.5 6.5M8 5l3 3M11.5 2.5v3M10 4h3M4.5 3.5v2M3.5 4.5h2M12.5 9.5v2M11.5 10.5h2" />
+  ),
   Comment: <path d="M3 3.5h10v7H7.5L5 13v-2.5H3zM5.5 6h5M5.5 8h3" />,
   CommentThread: <path d="M2.5 2.5h7v4.5h-7zM4.5 7v4.5H7M7 9.5h6.5V13H7z" />,
   CommentComposer: <path d="M2.5 4h11v8h-11zM4.5 6.5h4M9.5 9.5h2" />,

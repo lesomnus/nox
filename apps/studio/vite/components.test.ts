@@ -46,16 +46,26 @@ export function helper(a: string) { return a; }
 export const Context = { Provider: 1 };
 `,
   "src/ui/offer.tsx": `export const Offer = memo(function Offer({
-  off = true, look = "b", count = -2, note: text = "Hi", at = Date.now(), title,
+  off = true, look = "b", count = -2, note: text = "Hi", at = Date.now(), title, ...rest
 }: {
   off?: boolean; look?: "a" | "b"; count?: number; at?: number;
+  most?: number; mark?: string; loose?: string;
   /** @default "Old" */
   note?: string;
   /** @default "Said" */
   title?: string;
-}): Element { return null as never; });
+}): Element {
+  const { most = LIMITS.most, mark = MARK, loose = LOOSE.mark } = rest;
+  return null as never;
+});
 import type { Element } from "../react";
+import { LIMITS, LOOSE, MARK } from "../limits";
 declare function memo<T>(it: T): T;
+`,
+  "src/limits.ts": `const LEAST = 4;
+export const LIMITS = { least: LEAST, most: LEAST * 2 } as const;
+export const MARK = "*" + "!";
+export const LOOSE = { mark: "?" };
 `,
   "src/ui/tag.tsx": `import type { Element } from "../react";
 export default function Tag(props: { children: string }): Element { return props as never; }
@@ -155,11 +165,14 @@ it("tells from the code what a component gives its props", async () => {
     screens: ["src/screens/offer.tsx"],
   });
   const [{ fields }] = project.components;
-  expect(fields.map((f) => [f.name, f.default])).toEqual([
+  expect(fields.map((f) => [f.name, f.coded ?? f.default])).toEqual([
     ["off", true],
     ["look", "b"],
     ["count", -2],
-    ["at", undefined],
+    ["at", true],
+    ["most", 8],
+    ["mark", "*!"],
+    ["loose", true],
     ["note", "Hi"],
     ["title", "Said"],
   ]);
@@ -456,6 +469,11 @@ export function Inner(props: { size?: number }): Element { return <p />; }
   } finally {
     rmSync(dir, { recursive: true });
   }
+});
+
+it("tells how the app imports its files", async () => {
+  const { project } = await findComponents({ root, screens });
+  expect(project.imports).toEqual({ ending: "", alias: false });
 });
 
 it("reads aliases of Vite, and none that leave the root", () => {

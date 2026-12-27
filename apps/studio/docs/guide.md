@@ -21,6 +21,7 @@ This guide uses `Ctrl`. On a Mac, press ⌘ instead. Press `?` in Studio for the
 - [Make it do something](#make-it-do-something)
 - [Try the screen](#try-the-screen)
 - [Ask the assistant](#ask-the-assistant)
+- [Tidy](#tidy)
 - [Take something back](#take-something-back)
 - [Work with others](#work-with-others)
 - [When something is wrong](#when-something-is-wrong)
@@ -67,7 +68,7 @@ Studio writes the file and opens it with its outermost Stack selected, so that `
 
 - Scroll to pan, or hold Space and drag. Hold `Ctrl` and scroll to zoom at the pointer.
 - `Shift+1` shows everything, `Shift+2` the selection, and `Ctrl+0` the real size.
-- The moon or the sun in the toolbar switches between dark and light, for Studio and for the screen separately.
+- The moon or the sun in the toolbar switches between dark and light, for Studio and for the screen separately. **Automatic** shows the screen like Studio, unless the page of the app is always light or always dark.
 - Drag the inner edge of a side panel to resize it. The button in its corner hides it. `Ctrl+\` hides everything except the canvas.
 
 ## Select
@@ -94,7 +95,7 @@ Select an element. Its properties are on the right.
 - **Remove a property** — Click the × next to its label. The element then has its default again.
 - **Less common properties** are behind **More** in each section.
 
-A drag is saved when you release it. `Esc` cancels it. A field that is grey and shows code is decided by a developer, and Studio says on which line.
+A drag is saved when you release it. `Esc` cancels it. A field that is grey and shows code is decided by a developer, and Studio says on which line. **Set in code** in an empty field means that the component has a value of its own there, which only its code knows.
 
 With several elements selected, you change all of them. **Mixed** marks what differs.
 
@@ -139,7 +140,7 @@ It does not read Sass and Less.
 
 ![The search for a component. What does not fit at this place is grey](images/insert.png)
 
-- **Insert** — Press `/`, type a name and press Enter. It goes into the selected container, or next to the element you selected. What cannot go there is grey and says why. Other names work as well, such as `card`, `dropdown` or `price`. After a `<`, as in `<table`, the elements of HTML come first. You can also drag from **Components**.
+- **Insert** — Press `/`, type a name and press Enter. It goes into the selected container, or next to the element you selected. A form field that has its input is full, so the next field goes after it. A new dialog or drawer is open until you select something outside of it. What cannot go there is grey and says why. Other names work as well, such as `card`, `dropdown` or `price`. After a `<`, as in `<table`, the elements of HTML come first. You can also drag from **Components**.
 - **Tables** — A new Table has a header and rows to start with. Select it or a cell, and use **Table** on the right or in the menu of a right click to add and remove rows and columns. A cell from `/` adds a whole column, so that all rows stay equally long.
 - **Text** — `T` inserts a text, and you can type at once.
 - **Containers** — `F` and then a drag on the canvas makes a Stack, and `R` a Box. A Stack puts its children in a row or a column. A Box is one area with a background or padding.
@@ -306,6 +307,21 @@ While the assistant works, you cannot edit the file yourself. When its draft is 
 If you close the window that asked, the draft is not lost. Open the screen in another window and choose **Take over this draft**. **Discard…** works in every window, after a question.
 
 ![A bar above a draft whose window was closed, with the button to take it over](images/take-over.png)
+
+## Tidy
+
+Put values in the quick way: a gap of 14, a color you picked, a `style` here and there. Tidy moves them afterwards to what the project really uses.
+
+If Studio finds something, **Properties** has a line such as **Tidy · 9**, about the selected layer and everything in it, or about the whole screen with nothing selected. Click it for the list. A line of the list selects its layer.
+
+- **Exact** — The screen stays as it is: a gap of 16 is the token `lg`, a `style` says what the component has a property for, a value applies anyway, or a container does nothing. **Apply 7 exact ones** does all of them as one step, without the assistant.
+- **For you to look at** — A value is near a token, and the line says by how much the screen changes. Or Studio cannot tell alone, for example with a color that five layers repeat. **Ask the assistant for the other 2** makes a draft of them, which says what moved and by how much. **Save** or **Discard** it like any other.
+
+You can also ask in your own words with **Tidy this screen**, or `/tidy` in the box of `Ctrl+K`. The assistant then does both kinds in one draft and lists them apart.
+
+A color that is equal to one of the theme looks the same now. As a token it also follows light and dark, so look at the other theme once.
+
+![The list of what is untidy on a screen, with the two ways to tidy up](images/tidy.png)
 
 ## Take something back
 
