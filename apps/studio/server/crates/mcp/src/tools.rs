@@ -944,10 +944,18 @@ async fn screenshot(studio: &Studio, given: &Arguments<'_>) -> Outcome<Vec<Part>
     if let Some(about) = about.as_object_mut() {
         about.shift_remove("data");
         about.insert("path".into(), shown["path"].clone());
+        let same = shown["withheld"].is_null() && shown["revision"] == about["revision"];
+        let outdated = about.shift_remove("outdated");
         about.insert(
             "shows_your_draft".into(),
-            json!(shown["withheld"].is_null() && shown["revision"] == about["revision"]),
+            json!(same && outdated.is_none()),
         );
+        if let Some(files) = outdated {
+            about.insert("not_your_version_of".into(), files);
+        }
+        if let Some(classes) = about.shift_remove("unstyled") {
+            about.insert("classes_without_css".into(), classes);
+        }
     }
     Ok(vec![Part::Picture(data), Part::Text(about.to_string())])
 }

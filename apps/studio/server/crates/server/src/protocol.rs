@@ -265,6 +265,12 @@ pub struct Picture {
     pub frame: u32,
     /// The screen goes on below the picture.
     pub cut: bool,
+    /// Files of the screen that the picture has in another version than the task.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outdated: Vec<String>,
+    /// Classes that the task brought and that no style sheet of the screen has a rule for.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unstyled: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
