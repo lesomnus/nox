@@ -40,6 +40,8 @@ fn a_request_names_its_host_and_needs_a_grant() {
 #[test]
 fn every_way_to_send_something_is_one() {
     for (code, host) in [
+        ("document.location.href = 'https://a.dev'", "a.dev"),
+        ("navigation.navigate('https://a.dev')", "a.dev"),
         ("window.fetch('https://a.dev/')", "a.dev"),
         ("globalThis.fetch(`https://a.dev/x`)", "a.dev"),
         ("(window as any).fetch('https://a.dev')", "a.dev"),
@@ -263,6 +265,10 @@ fn text_that_becomes_code_or_elements_can_do_anything() {
         ("new Function('return 1')", Reach::Code),
         ("(() => {}).constructor('return 1')()", Reach::Code),
         ("setTimeout('go()', 1)", Reach::Code),
+        (
+            "document.createElement('script').text = 'go()'",
+            Reach::Code,
+        ),
         ("import('data:text/javascript,1')", Reach::Code),
         ("node.innerHTML = text", Reach::Html),
         ("node.insertAdjacentHTML('beforeend', text)", Reach::Html),

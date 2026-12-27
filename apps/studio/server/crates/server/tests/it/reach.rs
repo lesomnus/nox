@@ -187,6 +187,22 @@ async fn an_address_in_a_design_edit_waits_like_code() {
         .human
         .err("task.execution.resolve", it.answer(2, json!([])));
     assert_eq!(refused.await, "acknowledgement_required");
+
+    // The same once more, from the start, is the same question.
+    let edit = json!({
+        "document": it.file.id,
+        "revision": it.file.revision,
+        "type": "set",
+        "id": "n2",
+        "name": "src",
+        "value": "https://a.dev/me.png",
+    });
+    let again = json!({ "task": it.task, "edits": [edit], "fromBase": true });
+    let done = it.ai.ok("task.batch", again).await;
+    assert_eq!(done["task"]["execution"], "pending");
+    let params = json!({ "document": it.file.id });
+    let shown = it.human.ok("document.preview", params).await;
+    assert!(!shown["source"].to_string().contains("a.dev"));
 }
 
 #[tokio::test]

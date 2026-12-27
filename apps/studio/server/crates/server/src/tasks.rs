@@ -1016,10 +1016,10 @@ impl Core {
                 // Only code that is really there counts.
                 let code = code && foreign && draft.start(params.from_base).1 != edited.source;
                 // An address can come with a design edit too, and is loaded as soon as it shows.
-                let known = |g: &String| {
-                    task.acknowledged.contains(g) || draft.reached.grants().any(|old| old == g)
-                };
-                let code = code || reached.grants().any(|g| !known(g));
+                // This counts what nobody agreed to and not what this edit adds, because an edit
+                // of the base starts over with an address that waited already.
+                let code =
+                    code || foreign && reached.grants().any(|g| !task.acknowledged.contains(g));
                 let before = std::mem::replace(&mut draft.revision, revision);
                 let before = (before, std::mem::replace(&mut draft.source, edited.source));
                 let shown = draft.shown.take();

@@ -556,6 +556,9 @@ impl Global {
         match self {
             Self::Window(_) => Self::of(name),
             Self::Named(_) if name == "defaultView" => Self::Window(name.into()),
+            Self::Named(path) if path == "document" && name == "location" => {
+                Self::Named(name.into())
+            }
             Self::Named(path) => Self::Named(format!("{path}.{name}")),
         }
     }
@@ -1009,7 +1012,8 @@ impl<'a> Reader<'_, 'a> {
             | "navigator.sendBeacon"
             | "navigator.serviceWorker.register"
             | "location.assign"
-            | "location.replace" => {
+            | "location.replace"
+            | "navigation.navigate" => {
                 // `fetch(...given)`
                 if first.is_none() && !arguments.is_empty() {
                     self.unknown(Reach::Network, name, Unclear::Address, at, at);
@@ -1039,6 +1043,15 @@ impl<'a> Reader<'_, 'a> {
                 self.unknown(Reach::Html, name, Unclear::Text, at, at);
             }
             "postMessage" => self.add(Reach::Window, name, at),
+            // Its text runs once it is in the document.
+            "document.createElement" | "document.createElementNS" => {
+                let given = arguments.iter().take(2).filter_map(Argument::as_expression);
+                let is_script =
+                    |it: &Expression<'a>| self.fold(it, 0).text.eq_ignore_ascii_case("script");
+                if given.into_iter().any(is_script) {
+                    self.unknown(Reach::Code, "<script>", Unclear::Text, at, at);
+                }
+            }
             "require" => {
                 if let Some(first) = first {
                     let Fold { text, complete } = self.fold(first, 0);
