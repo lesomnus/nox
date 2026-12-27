@@ -39,7 +39,14 @@ import {
   expressionOf,
   literalOf,
 } from "./attribute";
-import { declaredProps, defaultsOf, inferField, isHidden } from "./component";
+import {
+  declaredProps,
+  defaultsOf,
+  inferField,
+  isHidden,
+  type Like,
+  type SourceField,
+} from "./component";
 import { changeContent, contentOf, soleText } from "./content";
 import { EditError } from "./error";
 import { nestingOf, placed as placedIn } from "./nesting";
@@ -196,8 +203,9 @@ const isPlainText = (name: string) =>
 const tagOf = (node: Exclude<Element, ts.JsxFragment>) =>
   ts.isJsxElement(node) ? node.openingElement : node;
 /** What an engine says about a property that the catalog does not have. */
-const brief = (spec: PropField): Partial<WireProperty> => ({
+const brief = (spec: SourceField): Partial<WireProperty> => ({
   kind: spec.kind,
+  ...(spec.like && { like: spec.like }),
   ...(spec.kind === "choice" && { options: spec.options }),
   ...(spec.signed && { signed: true }),
   ...(spec.required && { required: true }),
@@ -327,26 +335,60 @@ export function inspect(
     };
   }
 
+  /** The property of the catalog that a type in the source is about. */
+  function like({ of, name }: Like): SourceField | undefined {
+    let tag: string;
+    let fields: Readonly<Record<string, PropField>> | undefined;
+    if (typeof of === "string") {
+      tag = of;
+      fields = htmlInfo(of)?.props;
+    } else {
+      const [object, member] = ts.isIdentifier(of)
+        ? [of, undefined]
+        : [of.left, of.right.text];
+      const source = ts.isIdentifier(object) && imported.get(object.text);
+      if (!source || source.module !== NOX) return;
+      if (member !== undefined && source.name !== "*") return;
+      tag = member ?? source.name;
+      fields = Object.hasOwn(components, tag)
+        ? fieldsOf(components[tag as ComponentName])
+        : undefined;
+    }
+    if (!fields || !Object.hasOwn(fields, name)) return;
+    // The default applies inside of the component, which can have another.
+    const { default: _, coded: __, ...field } = fields[name];
+    return { ...field, like: `${tag}.${name}` } as SourceField;
+  }
   function specsOf(kind: Kind, tag?: ts.JsxOpeningLikeElement) {
     if (
       kind.fragment ||
       kind.drawing ||
       (kind.html && htmlInfo(kind.name)!.still)
     )
-      return new Map<string, PropField>();
+      return new Map<string, SourceField>();
     if (!kind.html && !kind.local && !kind.external)
       return new Map(
         Object.entries(fieldsOf(components[kind.name as ComponentName])),
       );
-    const specs = new Map<string, PropField>(
+    const specs = new Map<string, SourceField>(
       kind.html
         ? Object.entries(htmlInfo(kind.name)!.props)
         : kind.own?.fields.map(({ name, ...spec }) => [name, spec]),
     );
     // The types of the app are read some time after the source, which can have more by now.
     if (kind.declaration) {
-      for (const [name, spec] of declaredProps(ast, kind.declaration))
-        if (!specs.has(name)) specs.set(name, spec);
+      for (const [name, spec] of declaredProps(ast, kind.declaration, like)) {
+        const known = specs.get(name);
+        // The catalog says more about a property than the types of the app do.
+        if (!known) specs.set(name, spec);
+        else if (spec.like)
+          specs.set(name, {
+            ...spec,
+            ...(known.default !== undefined
+              ? { default: known.default }
+              : known.coded && { coded: true }),
+          });
+      }
       for (const [name, value] of defaultsOf(ast, kind.declaration)) {
         const spec = specs.get(name);
         if (spec)

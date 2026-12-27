@@ -38,17 +38,19 @@ fn quoted<'a>(names: impl Iterator<Item = &'a str>) -> String {
 fn accepted<'c>(catalog: &'c Value, layer: &Value) -> Vec<&'c Value> {
     let html = &catalog["html"];
     let project = &catalog["project"];
-    let lists = if layer["html"] == true {
-        vec![&html["tags"]]
+    // Two files can have a component of the same name.
+    let is_app = layer["local"] == true || layer["external"] == true;
+    let (all, key, name) = if layer["html"] == true {
+        (&html["tags"], "name", &layer["name"])
+    } else if layer["local"] == true {
+        (&project["locals"], "id", &layer["project"])
+    } else if is_app {
+        (&project["components"], "id", &layer["project"])
     } else {
-        vec![
-            &catalog["components"],
-            &project["components"],
-            &project["locals"],
-        ]
+        (&catalog["components"], "name", &layer["name"])
     };
-    let mut all = lists.into_iter().flat_map(items);
-    let Some(found) = all.find(|c| c["name"] == layer["name"]) else {
+    let mut all = items(all).iter().filter(|_| !name.is_null());
+    let Some(found) = all.find(|c| c[key] == *name) else {
         return Vec::new();
     };
     let has_looks = layer["html"] == true || found["styled"] == true;
@@ -56,8 +58,24 @@ fn accepted<'c>(catalog: &'c Value, layer: &Value) -> Vec<&'c Value> {
     items(&found["fields"]).iter().chain(common).collect()
 }
 
+/// The property of the catalog whose type a property of the app has: see `like` in
+/// `tooling/catalog/model.ts`.
+fn described<'c>(field: &'c Value, catalog: &'c Value) -> &'c Value {
+    let like = field["like"].as_str().and_then(|like| like.split_once('.'));
+    let Some((tag, name)) = like else {
+        return field;
+    };
+    let lists = [&catalog["components"], &catalog["html"]["tags"]];
+    let tag = lists.into_iter().flat_map(items).find(|c| c["name"] == tag);
+    let own = tag.map(|c| items(&c["fields"])).unwrap_or_default();
+    let common = items(&catalog["html"]["common"]);
+    let mut all = own.iter().chain(common);
+    all.find(|f| f["name"] == name).unwrap_or(field)
+}
+
 /// What can be written for a property.
 fn values(field: &Value, catalog: &Value) -> Option<String> {
+    let field = described(field, catalog);
     let text = |name: &str| field[name].as_str();
     let options = items(&field["options"]);
     if !options.is_empty() {
@@ -211,6 +229,12 @@ fn of_layer(
                     known.push(name);
                 }
             }
+            // Such as a property of a component that somebody has changed a moment ago.
+            if known.contains(&name) {
+                return Some(format!(
+                    "Studio does not know yet what `{name}` of {kind} takes, so `set` cannot change it on {id}. Write it with `set_attribute`."
+                ));
+            }
             let takes = if known.is_empty() {
                 "Nothing of it can be set.".to_owned()
             } else {
@@ -260,5 +284,47 @@ fn of_layer(
             })
         }
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn refused(reason: &str, value: &str, layer: Value, catalog: &Value) -> String {
+        let command = json!({ "type": "set", "id": "x0", "name": "look", "value": value });
+        of_layer(reason, &command, &layer, None, catalog).unwrap_or_default()
+    }
+
+    #[test]
+    fn never_says_that_a_component_has_no_property_that_it_takes() {
+        let card = |file: &str, name: &str| {
+            json!({
+                "id": format!("/{file}#Card"), "name": "Card", "fields": [{ "name": name }],
+            })
+        };
+        let locals = [card("other", "look"), card("page", "title")];
+        let catalog = json!({ "project": { "locals": locals } });
+        let layer = |project: &str| json!({ "name": "Card", "local": true, "project": project });
+        // Another file has a component with the same name.
+        let told = refused("unknown_property", "a", layer("/page#Card"), &catalog);
+        assert_eq!(
+            told,
+            "x0 is Card, which has no property `look` to set. It takes `title`."
+        );
+        let told = refused("unknown_property", "a", layer("/other#Card"), &catalog);
+        assert!(told.starts_with("Studio does not know yet"), "{told}");
+        assert!(told.contains("`set_attribute`"), "{told}");
+    }
+
+    #[test]
+    fn lists_what_a_property_with_the_type_of_another_takes() {
+        let catalog = crate::content::parsed(None);
+        let fields = json!([{ "name": "look", "kind": "color", "like": "Text.color" }]);
+        let layer = json!({ "name": "Card", "local": true, "fields": fields });
+        let told = refused("invalid_value", "a", layer, &catalog);
+        assert!(told.contains("\"success\""), "{told}");
     }
 }

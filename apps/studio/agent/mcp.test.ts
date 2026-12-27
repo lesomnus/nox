@@ -447,6 +447,86 @@ export default function Screen() {
     expect(open().execution).toBe("not_needed");
   });
 
+  it("sets a property that it has made a moment before", async () => {
+    const card = `import { Text } from "@lesomnus/nox";
+
+export function Offer() {
+  return <Text weight="bold">Offer</Text>;
+}
+`;
+    const page = `import { Stack, Text } from "@lesomnus/nox";
+import { Offer } from "./offer";
+
+function Price({ price }: { price: string }) {
+  return (
+    <Text color="muted" weight="regular">
+      {price}
+    </Text>
+  );
+}
+
+export function ProfileCard() {
+  return (
+    <Stack>
+      <Price price="$8" />
+      <Offer />
+    </Stack>
+  );
+}
+`;
+    const human = await start({ "profile.tsx": page, "offer.tsx": card });
+    const { use } = await agent();
+    const { task } = await delegate(human);
+    const targets = [{ path: "profile.tsx" }, { path: "offer.tsx" }];
+    const asked = use("studio_request_scope", { reason: "Both.", targets });
+    const open = () => human.state!.tasks.find((t) => t.id === task.id)!;
+    await vi.waitFor(() => expect(open().expansion).toBeTruthy());
+    await approveScope(human, open());
+    expect((await asked).answer).toBe("approved");
+
+    const edit = async (path: string, commands: object[], component?: string) =>
+      use("studio_edit", {
+        path,
+        revision: (await use("studio_read", { path })).revision,
+        commands,
+        ...(component && { component }),
+      });
+    const expose = (id: string, name: string, as: string) => ({
+      ...{ type: "expose", id, name, as },
+    });
+    const set = (id: string, name: string, value: string) => ({
+      ...{ type: "set", id, name, value },
+    });
+    // In the same file, and in another that nobody has saved yet.
+    const both = [
+      expose("n0", "color", "tone"),
+      expose("n0", "weight", "priceWeight"),
+    ];
+    const price = await edit("profile.tsx", both, "Price");
+    expect(price.error).toBeUndefined();
+    const weight = expose("n0", "weight", "weight");
+    const offer = await edit("offer.tsx", [weight], "Offer");
+    expect(offer.error).toBeUndefined();
+    const wrong = await edit("profile.tsx", [set("x0", "tone", "greenish")]);
+    expect(wrong.error.message).toContain('"success"');
+    const missing = await edit("profile.tsx", [set("x0", "size", "xl")]);
+    expect(missing.error.message).toBe(
+      "x0 is Price, which has no property `size` to set. It takes `price`, `tone`, `priceWeight`.",
+    );
+    const done = await edit("profile.tsx", [
+      set("x0", "tone", "success"),
+      set("x0", "priceWeight", "semibold"),
+      set("x1", "weight", "medium"),
+    ]);
+    expect(done.error).toBeUndefined();
+    const { source } = await use("studio_read", { path: "profile.tsx" });
+    expect(source).toContain(
+      '<Price price="$8" tone="success" priceWeight="semibold" />',
+    );
+    expect(source).toContain('<Offer weight="medium" />');
+    expect(open().execution).toBe("not_needed");
+  });
+
   it("gets all of a long request", async () => {
     const human = await start();
     const { use } = await agent();
