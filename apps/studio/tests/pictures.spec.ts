@@ -184,6 +184,60 @@ test("a picture names the classes of the draft that have no CSS", async ({
   });
 });
 
+test.describe("of something wide", () => {
+  test.use({
+    source: `import { Box, Stack, Text } from "@lesomnus/nox";
+
+export default function Screen() {
+  return (
+    <Stack>
+      <Box width={300} height={40} background="#ff0000" />
+      <Stack direction="row">
+        <Box width={250} height={40} shrink={0} background="#ff0000" />
+        <Box width={250} height={40} shrink={0} background="#0000ff" />
+        <Box width={250} height={40} shrink={0} background="#ff0000" />
+      </Stack>
+      <Text style={{ whiteSpace: "nowrap" }}>
+        One long line that does not wrap, so it needs far more than a phone has
+      </Text>
+      <div style={{ overflowX: "auto" }}>
+        <Box width={700} height={40} background="#0000ff" />
+      </div>
+      <div style={{ position: "absolute", left: "100%", width: 200 }}>Later</div>
+    </Stack>
+  );
+}
+`,
+  });
+  test("a picture tells what is cut off at the right", async ({
+    studio,
+    page,
+    outside,
+  }) => {
+    await studio.selectLayer(0);
+    await frameWidth(page, "960");
+    await studio.loaded();
+    const path = await outside.ask("Look at it on a phone");
+    const { layers } = await outside.use("studio_read", {
+      path,
+      include: ["layers"],
+    });
+    const ids = (name: string): string[] =>
+      layers
+        .filter((l: { name: string }) => l.name === name)
+        .map((l: { id: string }) => l.id);
+    const [, , second, third] = ids("Box");
+    const [text] = ids("Text");
+    expect((await outside.look()).cut_off_right).toBeUndefined();
+    const narrow = await outside.look({ width: 320 });
+    expect(narrow.cut_off_right).toEqual([second, third, text]);
+    const one = await outside.look({ width: 320, node: second });
+    expect(one.cut_off_right).toEqual([second]);
+    const fits = await outside.look({ width: 320, node: ids("Box")[0] });
+    expect(fits.cut_off_right).toBeUndefined();
+  });
+});
+
 test.describe("of something closed", () => {
   test.use({
     source: `import { Box, Dialog, Stack, ValueMenu } from "@lesomnus/nox";
@@ -216,7 +270,10 @@ export default function Screen() {
     await studio.selectLayer(0);
     await studio.loaded();
     const path = await outside.ask("Look at the dialog");
-    const { layers } = await outside.use("studio_read", { path });
+    const { layers } = await outside.use("studio_read", {
+      path,
+      include: ["layers"],
+    });
     const id = (name: string, index = 0): string =>
       layers.filter((l: { name: string }) => l.name === name)[index].id;
     // Whether it was ever there on the canvas.

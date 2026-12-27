@@ -283,6 +283,9 @@ pub struct Picture {
     pub frame: u32,
     /// The screen goes on below the picture.
     pub cut: bool,
+    /// Layers that go on past the right edge of the frame, where they are cut off.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub past: Vec<String>,
     /// Files of the screen that the picture has in another version than the task.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub outdated: Vec<String>,

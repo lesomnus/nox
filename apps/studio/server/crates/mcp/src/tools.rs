@@ -1497,6 +1497,9 @@ async fn screenshot(studio: &Studio, given: &Arguments<'_>) -> Outcome<Vec<Part>
         if let Some(files) = outdated {
             about.insert("not_your_version_of".into(), files);
         }
+        if let Some(layers) = about.shift_remove("past") {
+            about.insert("cut_off_right".into(), layers);
+        }
         if let Some(classes) = about.shift_remove("unstyled") {
             about.insert("classes_without_css".into(), classes);
         }

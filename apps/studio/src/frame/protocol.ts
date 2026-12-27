@@ -244,6 +244,8 @@ export type Captured = {
   height: number;
   /** The page goes on below the picture. */
   cut: boolean;
+  /** Layers that go on past the right edge of the frame, where they are cut off. */
+  past?: string[];
   /** Classes in the picture without a rule. */
   unstyled?: string[];
 };

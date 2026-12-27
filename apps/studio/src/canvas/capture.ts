@@ -132,8 +132,17 @@ async function take(
     if (!picture) throw new Error(problem || "The screen could not be drawn.");
     if (!isPicture(picture)) throw new Error("The screen sent no picture.");
     const { data, width, height, cut } = picture;
-    const unstyled = names(picture.unstyled);
-    return { data, width, height, cut: !!cut, frame, revision, unstyled };
+    const [past, unstyled] = [names(picture.past), names(picture.unstyled)];
+    return {
+      data,
+      width,
+      height,
+      cut: !!cut,
+      past,
+      frame,
+      revision,
+      unstyled,
+    };
   }
   throw new Error("The screen loads again and again.");
 }

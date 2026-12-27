@@ -909,6 +909,7 @@ async fn an_agent_gets_a_picture_from_the_browser_of_its_approver() {
         "invalid_request"
     );
     lagging["picture"]["outdated"] = json!(["x.tsx"]);
+    lagging["picture"]["past"] = json!(["n4"]);
     it.human.ok("capture.resolve", lagging).await;
     assert_eq!(
         it.human.err("capture.read", capture.clone()).await,
@@ -918,6 +919,7 @@ async fn an_agent_gets_a_picture_from_the_browser_of_its_approver() {
     assert_eq!(done["state"], "done");
     assert_eq!(done["picture"]["data"], "iVBORw0KGgoAAAA=");
     assert_eq!(done["picture"]["outdated"], json!(["x.tsx"]));
+    assert_eq!(done["picture"]["past"], json!(["n4"]));
     assert!(done["picture"].get("unstyled").is_none());
     // It is kept for one answer only.
     assert_eq!(it.ai.err("capture.read", capture).await, "invalid_request");
