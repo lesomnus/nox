@@ -44,6 +44,11 @@ test("a value becomes a class, and Tailwind takes over from Studio", async ({
   const main = studio.screen().locator("main");
   await expect(main).toHaveCSS("padding-top", "16px");
   await expect(main).toHaveCSS("color", "rgb(29, 36, 51)");
+  // The dark canvas of Studio would hide such a text.
+  await expect(studio.screen().locator("body")).toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
   await layer(studio, "main").click();
   await expect(studio.field("padding")).toHaveValue("16");
   await studio.field("padding").fill("44");

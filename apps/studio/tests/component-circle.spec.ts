@@ -281,6 +281,22 @@ test.describe("without a loop yet", () => {
     await expect(studio.screen().getByText("Above")).toBeVisible();
   });
 
+  test("one that has itself in it is told from several", async ({
+    studio,
+    page,
+  }) => {
+    await expect(studio.screen().getByText("Inner text")).toHaveCount(2);
+    writeFileSync(
+      beside(studio, "inner.tsx"),
+      inner.replace("    </Stack>", "      <Inner />\n    </Stack>"),
+    );
+    await expect(problem(page)).toContainText(
+      "Inner renders itself without end. Remove it from its own content.",
+    );
+    writeFileSync(beside(studio, "inner.tsx"), inner);
+    await expect(problem(page)).toHaveCount(0);
+  });
+
   test("what is told about a component leaves the way out of it free", async ({
     studio,
     page,
