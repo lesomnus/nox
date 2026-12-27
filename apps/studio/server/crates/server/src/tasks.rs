@@ -1188,7 +1188,16 @@ impl Core {
             .get(&params.task)?
             .allowed
             .scope(&params.document, false);
-        let found = guarded(|| self.engine.ranges(&source, &scope))?.map_err(|e| {
+        // A style sheet has rules, and none of them is code to replace.
+        let is_sheet = is_sheet(&self.document(&params.document)?.relative);
+        let ranges = || {
+            if is_sheet {
+                Ok(Vec::new())
+            } else {
+                self.engine.ranges(&source, &scope)
+            }
+        };
+        let found = guarded(ranges)?.map_err(|e| {
             Failure::new(Code::EditRejected, e.message)
                 .with(json!({ "document": params.document, "reason": e.code }))
         })?;

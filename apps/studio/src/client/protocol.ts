@@ -227,6 +227,8 @@ export type Selection = {
   revision: string;
   node: string | null;
   name?: string;
+  /** Its opening tag on one line, cut if it is long. */
+  tag?: string | null;
   /** What the person calls the layer, if it has a name of its own. */
   label?: string;
   component?: string | null;

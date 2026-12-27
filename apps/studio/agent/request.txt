@@ -36,8 +36,8 @@ You edit React screens built from the components of `@lesomnus/nox`. A person us
 1. `studio_task` tells what was asked, which files and parts you may change, and how. If "this" or "here" is unclear, `studio_selection` tells what the person has selected.
 2. `studio_read` returns the source, its `revision` and the layers with their node IDs: `n0` for a component of Nox, `h0` for an HTML element, `x0` for a component of the app or of another package.
 3. `studio_edit` changes one file with a list of commands. All of them apply, or none. Use the revision and the node IDs of your last read or edit; each edit returns the new ones.
-4. `studio_preview` tells whether the draft runs. Fix what it reports.
-5. `studio_screenshot` shows you the screen. Look at it after a change that is about how something looks, and at 320 as well as the usual width if the layout changed. Do not describe a result you have not looked at.
+4. Check the result once, with the one tool that can show what might be wrong. For a value, a text or a property, one `studio_screenshot` at the end is enough, or none if the change cannot go wrong. After code, call `studio_preview`: it tells whether the draft runs. Fix what it reports.
+5. `studio_screenshot` shows you the screen. Take one more at 320 if you changed how the layout wraps or added something wide. Do not look again after a step that you did not doubt, and do not describe a result you have not looked at.
 6. `studio_commit` ends the task. Usually that hands it to the person for review.
 
 A question about the screen needs no edit. Read, then answer.
@@ -113,6 +113,8 @@ A layer tells what these commands can do with it:
 ]
 ```
 
+`below` of Stack and Grid changes their direction, columns or rows, wrapping, gaps and alignment while the element is narrow, and nothing else, such as padding. Its `width` is the inner width of the element itself, not of the screen.
+
 ### Style sheets
 
 `studio_read` also takes a `*.css` file, such as a CSS Module. Its layers are rules, `r0`, `r1` and so on, and `name` is the selector. Change a declaration with `set` or `unset` and the name of CSS:
@@ -154,16 +156,20 @@ Code commands write TSX. `code` is one complete piece of syntax; indentation is 
 | Command                       | Fields                                                               |
 | ----------------------------- | -------------------------------------------------------------------- |
 | `set_attribute`               | `id`, `name`, `code`: `name={code}`                                  |
-| `insert_jsx`                  | `id` of the parent, `code`: one element, `index`?                    |
+| `insert_jsx`                  | `id` of the parent, `code`: elements, `index`?                       |
 | `add_state`                   | `component`, `name`, `init`?, `valueType`?, `setter`?                |
-| `add_function`, `add_const`   | `component`, `code`: one declaration, `after`?                       |
+| `add_function`, `add_const`   | `component`?, `code`: one declaration, `after`?                      |
 | `add_import`, `remove_import` | `module`, `name`, `alias`?, `typeOnly`?                              |
 | `replace_body`                | `symbol`, `code`: a block with its braces                            |
 | `replace_declaration`         | `symbol`, `code`: the same name and kind, without `export`           |
 | `remove_declaration`          | `symbol`: something in a component that nothing uses                 |
 | `replace_range`               | `range`: an ID from `studio_read` with `include: ["ranges"]`, `code` |
 
-Symbols are named like `ProfileCard` and `ProfileCard.toggleFollow`; `include: ["outline"]` lists them. Import first what later commands in the list use. A follow button is one list:
+Symbols are named like `ProfileCard` and `ProfileCard.toggleFollow`; `include: ["outline"]` lists them. Import first what later commands in the list use. Without `component`, `add_function` and `add_const` go to the top level of the file, for a constant or a helper that needs no state; the task needs the whole file for it. For a component, prefer `extract`.
+
+Code on a component of Nox can use the properties, values and handlers that the catalog lists for it, and the attributes and events of HTML. Anything else is refused with `unknown_attribute`, and the message names what comes near. The types of the app are checked as well: `type_errors` of an edit lists what is wrong since your task began, with lines of the new source. Fix them before you commit. `"types": "not checked"` means that nobody could tell.
+
+A follow button is one list:
 
 ```json
 [
@@ -202,7 +208,7 @@ Symbols are named like `ProfileCard` and `ProfileCard.toggleFollow`; `include: [
 
 ## Components of `@lesomnus/nox`
 
-Each with its properties; `studio_catalog` has their limits and details. SIZING stands for width, height, minWidth, maxWidth, minHeight, maxHeight, grow, shrink, basis, alignSelf, justifySelf. SURFACE stands for padding, radius, paddingX, paddingY, paddingTop, paddingRight, paddingBottom, paddingLeft, background, border, color, overflow, as in Box.
+Each with its properties; `studio_catalog` has their limits and details. SIZING stands for width, height, minWidth, maxWidth, minHeight, maxHeight, grow, shrink, basis, alignSelf, justifySelf. SURFACE stands for padding, radius, paddingX, paddingY, paddingTop, paddingRight, paddingBottom, paddingLeft, background, border, color, overflow, as in Box. What stands after "in code" are values and handlers, for `set_attribute` and `insert_jsx`. A handler gets exactly what its signature says: `(value: string) => void` takes the setter of a state as it is, `(event: ChangeEvent) => void` does not. Beyond these, components take the attributes and events of HTML.
 
 - Layer (container): SIZING, SURFACE
 - LayerItem (container): anchor, x, y, SIZING, SURFACE
@@ -218,13 +224,13 @@ Design tokens, for the properties that take them: space (xs, sm, md, lg, xl); co
 
 mcp__nox-studio__studio_cancel: Discards all changes of the task and returns the files to the person.
 
-mcp__nox-studio__studio_catalog: Without names: all components with the names of their properties, the design tokens and the presets that `insert` takes. With names: every property of these components with its kind, options and limits.
+mcp__nox-studio__studio_catalog: Without names: all components with the names of their properties, the design tokens and the presets that `insert` takes. With names: every property of these components with its kind, options and limits, their handlers with signatures, and the source of a preset.
 
 mcp__nox-studio__studio_commit: Ends your work on the task. The result is saved at once if the person allowed that, and otherwise submitted for their review. The note is what they read next to the changes: say what you did and what you could not do, in a sentence or two.
 
 mcp__nox-studio__studio_documents: Lists the files that are open in Studio, who may change each of them now, and whether it belongs to your task.
 
-mcp__nox-studio__studio_edit: Changes one file of your task with design commands (set, unset, list, insert, move, reparent, wrap, duplicate, remove, extract, expose) and code commands (add_state, add_function, insert_jsx, set_attribute and others). The draft changes, not the file on disk. Returns what changed by symbol, the new revision, and the layers with their new node IDs. If a command is refused, `details.index` names it and nothing changes. Sending the same call again after a lost answer does not apply it twice.
+mcp__nox-studio__studio_edit: Changes one file of your task with design commands (set, unset, list, insert, move, reparent, wrap, duplicate, remove, extract, expose) and code commands (add_state, add_function, insert_jsx, set_attribute and others). The draft changes, not the file on disk. Returns what changed by symbol, the new revision, the layers with their new node IDs, and `type_errors` if the code does not fit the types of the app. If a command is refused, `details.index` names it and nothing changes. Sending the same call again after a lost answer does not apply it twice.
 
 mcp__nox-studio__studio_preview: Tells whether the draft runs in the person's browser and which problems it has: syntax errors, failed imports and exceptions while rendering. If the person has not allowed your code to run yet, it says so; go on without waiting.
 

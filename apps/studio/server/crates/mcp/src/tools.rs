@@ -571,7 +571,15 @@ async fn selection(studio: &Studio) -> Outcome<Value> {
             )
             .await?;
         let mut view = Map::new();
-        for name in ["path", "node", "name", "component", "line", "revision"] {
+        for name in [
+            "path",
+            "node",
+            "name",
+            "component",
+            "line",
+            "tag",
+            "revision",
+        ] {
             view.insert(name.into(), selection[name].clone());
         }
         view.insert("of_my_task".into(), {

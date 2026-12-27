@@ -648,6 +648,7 @@ export default function Screen() {
         node: "n1",
         name: "Text",
         component: "ProfileCard",
+        tag: "<Text>",
         of_my_task: true,
       }),
     ]);

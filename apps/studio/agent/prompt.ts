@@ -72,6 +72,8 @@ export function buildPrompt(
     kept,
     amended = [],
     screen,
+    tag,
+    line,
   }: {
     mentions?: Mention[];
     images?: number;
@@ -82,6 +84,9 @@ export function buildPrompt(
     amended?: readonly string[];
     /** From `screenText`. */
     screen?: string;
+    /** The opening tag and the line of the selection, which several elements can share a name with. */
+    tag?: string | null;
+    line?: number;
   } = {},
 ) {
   const parts: string[] = [];
@@ -94,7 +99,14 @@ export function buildPrompt(
   if (selection) {
     const { path, node, name, label, component } = selection;
     const called = label ? `${name} “${label}”` : name;
-    const what = node ? `${called} (node ${node})` : "the whole screen";
+    const at = [
+      `node ${node}`,
+      ...(line ? [`line ${line}`] : []),
+      ...(tag ? [`\`${tag}\``] : []),
+    ];
+    // Several can have the same name.
+    const place = at.join(", ").replace(/^(.*?line \d+), /, "$1: ");
+    const what = node ? `${called} (${place})` : "the whole screen";
     const where = component ? ` in ${component}` : "";
     parts.push(`Selected in Studio: ${what}${where} of ${path}.`);
   }
