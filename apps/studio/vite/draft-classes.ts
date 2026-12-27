@@ -2,19 +2,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { isCSSRequest, normalizePath } from "vite";
+import { newWords } from "./class-words";
 
-/** Everything in a text that Tailwind could take for a class. */
-export const wordsOf = (text: string) =>
-  new Set(
-    text
-      .split(/[\s"'`]+/)
-      .filter((word) => /^[!@*a-z[-]/i.test(word) && !/[={(]$/.test(word)),
-  );
-/** The words that a text has and the one before did not. */
-export function newWords(before: string, now: string) {
-  const old = wordsOf(before);
-  return [...wordsOf(now)].filter((word) => !old.has(word));
-}
+export { newWords };
 
 /**
  * Shows drafts to Tailwind. It looks for classes in the files on the disk, and a draft is not there,

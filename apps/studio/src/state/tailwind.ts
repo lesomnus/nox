@@ -2,15 +2,13 @@ import type { Value } from "../../../../tooling/catalog";
 
 /** What the utilities of a project stand for. Lengths are pixels. */
 export type TailwindTheme = {
-  /** In front of every utility: `tw:` since version 4, `tw-` before. */
+  /** In front of every utility, such as `tw:`. */
   prefix?: string;
   /** One step of a scale without an end, as in `p-13`. */
   step?: number;
   spacing: Readonly<Record<string, number>>;
   /** Names for widths alone, such as `md` in `max-w-md`. */
   sizes: Readonly<Record<string, number>>;
-  /** Those names are for `max-w` and nothing else. */
-  sizesForMax?: boolean;
   colors: Readonly<Record<string, string>>;
   text: Readonly<Record<string, number>>;
   weights: Readonly<Record<string, number>>;
@@ -181,9 +179,7 @@ export function paletteColor(
 
 /** The names of widths that a utility takes. */
 const sizesFor = (utility: string, theme: TailwindTheme) =>
-  !sized.test(utility) || (theme.sizesForMax && utility !== "max-w")
-    ? {}
-    : theme.sizes;
+  sized.test(utility) ? theme.sizes : {};
 
 const own = <T>(map: Readonly<Record<string, T>>, name: string) =>
   Object.hasOwn(map, name) ? map[name] : undefined;
@@ -322,11 +318,8 @@ function round(corners = "", value: Value): Meaning | undefined {
 export const splitClasses = (text: string) => text.split(/\s+/).filter(Boolean);
 /** The part after the prefix, or undefined for a class with a variant or of another origin. */
 function utilityIn(name: string, { prefix = "" }: TailwindTheme) {
-  // The sign goes before the prefix of version 3.
-  const sign = prefix.endsWith("-") && name.startsWith("-") ? "-" : "";
-  const rest = name.slice(sign.length);
-  if (!rest.startsWith(prefix)) return;
-  const utility = sign + rest.slice(prefix.length);
+  if (!name.startsWith(prefix)) return;
+  const utility = name.slice(prefix.length);
   return isVariant(utility) || /^!|!$/.test(utility) ? undefined : utility;
 }
 /** Whether a class counts only in some cases, such as `md:p-4` or `hover:underline`. */
@@ -367,12 +360,7 @@ const bracketed = (value: Value) =>
 
 /** The utility for a value: the one of the theme, or else one with the value in brackets. */
 export function utilityFor(prop: string, value: Value, theme: TailwindTheme) {
-  const add = (utility: string) => {
-    const { prefix = "" } = theme;
-    return utility.startsWith("-") && prefix.endsWith("-")
-      ? `-${prefix}${utility.slice(1)}`
-      : prefix + utility;
-  };
+  const add = (utility: string) => (theme.prefix ?? "") + utility;
   if (Object.hasOwn(words, prop)) {
     const wanted = String(value).replace(/^flex-(start|end)$/, "$1");
     const word = keyOf(words[prop], wanted);
@@ -408,9 +396,8 @@ export function utilityFor(prop: string, value: Value, theme: TailwindTheme) {
   }
   if (prop === "borderWidth") {
     if (value === 1) return add("border");
-    const known = [0, 2, 4, 8].includes(value as number);
     return add(
-      known || (theme.step && Number.isInteger(value))
+      Number.isInteger(value)
         ? `border-${value}`
         : `border-${bracketed(value)}`,
     );
@@ -457,9 +444,7 @@ export function utilityFor(prop: string, value: Value, theme: TailwindTheme) {
   if (prop === "opacity") {
     const percent = Math.round(Number(value) * 1e4) / 100;
     return add(
-      Number.isInteger(theme.step ? percent : percent / 5)
-        ? `opacity-${percent}`
-        : `opacity-[${value}]`,
+      Number.isInteger(percent) ? `opacity-${percent}` : `opacity-[${value}]`,
     );
   }
 }

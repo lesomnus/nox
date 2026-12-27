@@ -30,6 +30,11 @@ export type StudioConfig = {
   /** Such as `api.example.com`, `*.example.com` or `localhost:8080`. Only for `listed`. */
   frameHosts?: readonly string[];
   /**
+   * Experimental. Reads and writes the classes of Tailwind 4 instead of styles. The environment
+   * variable `NOX_STUDIO_TAILWIND`, `1` or `0`, wins. Default: `false`.
+   */
+  tailwind?: boolean;
+  /**
    * What to say about components of the app, by module and export: `src/ui/card.tsx#Card`,
    * `src/ui/tag.tsx` for a default export, `@acme/ui#Badge`. Those that a screen imports are found
    * without this.

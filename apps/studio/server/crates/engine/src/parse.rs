@@ -10,9 +10,8 @@ use oxc::syntax::operator::UnaryOperator;
 use oxc::syntax::scope::ScopeFlags;
 
 use crate::catalog::{Kind, Spec};
+use crate::defaults::{Constants, Defaults, constants, defaults};
 use crate::imports::{Head, Used};
-use crate::literal::scalar;
-use crate::model::Value;
 use crate::root::{Root, exports, is_function, root};
 use crate::scope::{Declaration, Reference};
 
@@ -403,6 +402,7 @@ pub fn parse(source: &str) -> Parsed {
     used.visit_program(&result.program);
     let mut reader = Reader {
         source,
+        constants: constants(&result.program),
         parsed: Parsed {
             names: names.0,
             used: used.0,
@@ -763,7 +763,7 @@ fn props(members: &[TSSignature]) -> Fields {
 }
 
 /// A name that is written as it is or in quotes.
-fn key(key: &PropertyKey) -> Option<String> {
+pub(crate) fn key(key: &PropertyKey) -> Option<String> {
     match key {
         PropertyKey::StaticIdentifier(it) => Some(it.name.to_string()),
         PropertyKey::StaticStringLiteral(it) => Some(it.value.as_str()?.into()),
@@ -842,20 +842,6 @@ fn parameter(it: &FormalParameters) -> Option<Props> {
     props_type(&it.items.first()?.type_annotation.as_ref()?.type_annotation)
 }
 
-/// What a component gives its props if nobody passes them, as far as that is a plain value.
-fn defaults(it: &FormalParameters) -> Vec<(String, Value)> {
-    let Some(BindingPattern::ObjectPattern(pattern)) = it.items.first().map(|p| &p.pattern) else {
-        return Vec::new();
-    };
-    let given = pattern.properties.iter().filter_map(|property| {
-        let BindingPattern::AssignmentPattern(it) = &property.value else {
-            return None;
-        };
-        Some((key(&property.key)?, scalar(&literal(&it.right))?))
-    });
-    given.collect()
-}
-
 /// The type of the props of a component in a variable.
 fn variable_props(it: &VariableDeclarator) -> Option<Props> {
     // const Card: FC<Props> = …
@@ -865,11 +851,13 @@ fn variable_props(it: &VariableDeclarator) -> Option<Props> {
         };
         return props_type(it.type_arguments.as_ref()?.params.first()?);
     }
-    parameter(variable_params(it)?)
+    parameter(variable_function(it)?.0)
 }
 
-/// The parameters of a component in a variable.
-fn variable_params<'b>(it: &'b VariableDeclarator<'_>) -> Option<&'b FormalParameters<'b>> {
+/// The parameters and the body of a component in a variable.
+fn variable_function<'b, 'a>(
+    it: &'b VariableDeclarator<'a>,
+) -> Option<(&'b FormalParameters<'a>, Option<&'b FunctionBody<'a>>)> {
     let mut value = it.init.as_ref()?;
     // memo(function Card(props: Props) {})
     while let Expression::CallExpression(call) = value
@@ -878,8 +866,14 @@ fn variable_params<'b>(it: &'b VariableDeclarator<'_>) -> Option<&'b FormalParam
         value = first.as_expression()?;
     }
     match value {
-        Expression::ArrowFunctionExpression(it) => Some(&it.params),
-        Expression::FunctionExpression(it) => Some(&it.params),
+        Expression::ArrowFunctionExpression(it) => {
+            let body = match &it.body {
+                ArrowFunctionBody::FunctionBody(it) => Some(&**it),
+                _ => None,
+            };
+            Some((&it.params, body))
+        }
+        Expression::FunctionExpression(it) => Some((&it.params, it.body.as_deref())),
         _ => None,
     }
 }
@@ -926,6 +920,7 @@ enum Node {
 
 struct Reader<'s> {
     source: &'s str,
+    constants: Constants,
     parsed: Parsed,
     frames: Vec<Frame>,
     /// The number of enclosing conditions.
@@ -1243,7 +1238,7 @@ impl Reader<'_> {
         &mut self,
         name: &BindingIdentifier,
         span: Span,
-        props: (Option<Props>, Vec<(String, Value)>),
+        props: (Option<Props>, Defaults),
         is_code: bool,
     ) {
         if let Some(scope) = self.scopes.last() {
@@ -1410,12 +1405,8 @@ impl<'a> Visit<'a> for Reader<'_> {
             && it.body.is_some()
             && let Some(id) = &it.id
         {
-            self.declare(
-                id,
-                it.span,
-                (parameter(&it.params), defaults(&it.params)),
-                true,
-            );
+            let given = defaults(&it.params, it.body.as_deref(), &self.constants);
+            self.declare(id, it.span, (parameter(&it.params), given), true);
         }
         self.parsed.regions.push(it.span.into());
         walk::walk_function(self, it, flags);
@@ -1497,7 +1488,9 @@ impl<'a> Visit<'a> for Reader<'_> {
             && let BindingPattern::BindingIdentifier(id) = &it.id
         {
             let is_code = it.init.as_ref().is_some_and(is_function);
-            let given = variable_params(it).map(defaults).unwrap_or_default();
+            let given = variable_function(it)
+                .map(|(params, body)| defaults(params, body, &self.constants))
+                .unwrap_or_default();
             self.declare(id, it.span, (variable_props(it), given), is_code);
         }
         walk::walk_variable_declarator(self, it);

@@ -326,6 +326,17 @@ export const components = {
           "Stack",
           "Box",
         ],
+        suits: [
+          "input",
+          "textarea",
+          "select",
+          "ValueMenu",
+          "DatePicker",
+          "Checkbox",
+          "Switch",
+          "SegmentedControl",
+          "Radio",
+        ],
         required: true,
         min: 1,
       },
@@ -531,8 +542,28 @@ export const components = {
       reverseOnCollapse: flag,
     },
     // Corners follow direct children, so nothing else may sit between them.
-    slots: { children: { accepts: ["Section", "TableSection"], min: 1 } },
+    slots: {
+      children: {
+        accepts: ["Section", "TableSection", "SectionColumn", "SectionGroup"],
+        suits: ["Section", "TableSection"],
+        min: 1,
+      },
+    },
     example: "layout-sectionlayout--default",
+  }),
+  SectionColumn: define<P<"SectionColumn">>()({
+    id: "nox.section-column",
+    category: "Sections",
+    // The corners follow direct children here as well.
+    slots: {
+      children: {
+        accepts: ["Section", "TableSection", "SectionGroup"],
+        min: 1,
+      },
+    },
+    // It is one cell of the columns there.
+    parents: ["SectionGroup"],
+    example: "layout-sectionlayout--responsive-columns",
   }),
   Section: define<P<"Section">>()({
     id: "nox.section",
@@ -769,6 +800,27 @@ export const components = {
     omitted: ["sparkleOptions"],
     example: "components-progress--default",
   }),
+  Avatar: define<P<"Avatar">>()({
+    id: "nox.avatar",
+    category: "Media",
+    props: {
+      name: required(text),
+      src: text,
+      size: { ...pixels, default: 32 },
+    },
+    example: "components-avatar--initial",
+  }),
+  // It has no look of its own, and moves only when code of the app starts a transition. So it is
+  // there for whoever looks for it, without a preset and without a common word that leads to it.
+  PageTransition: define<P<"PageTransition">>()({
+    id: "nox.page-transition",
+    category: "Navigation",
+    props: { name: { ...text, default: "content" } },
+    slots: any,
+    // Another container is a component, which only code can name.
+    omitted: ["as"],
+    example: "components-pagetransition--state-navigation",
+  }),
   Comment: define<P<"Comment">>()({
     id: "nox.comment",
     category: "Discussion",
@@ -782,7 +834,7 @@ export const components = {
       children: anything,
       author: { ...person, required: true },
       replyTo: person,
-      avatar: anything,
+      avatar: { ...anything, suits: ["Avatar"] },
       metadata: anything,
       actions: { ...anything, suits: ["CommentActions"] },
       reactions: { ...anything, suits: ["CommentReactions"] },

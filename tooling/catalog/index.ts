@@ -21,6 +21,7 @@ export {
   type HtmlInfo,
 } from "./html";
 export {
+  fromOf,
   componentOfLayer,
   moduleOf,
   moduleOfFile,

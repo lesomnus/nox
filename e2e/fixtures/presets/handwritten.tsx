@@ -33,6 +33,9 @@ import {
   ResourceTable,
   ScrollArea,
   Section,
+  Avatar as NoxAvatar,
+  PageTransition,
+  SectionColumn,
   SectionGroup,
   SectionHeading,
   SectionLayout,
@@ -118,6 +121,14 @@ const Avatar = ({ children }: { children?: ReactNode }) => (
   >
     {children && <span style={{ fontSize: "0.75rem" }}>{children}</span>}
   </div>
+);
+const StarterSection = () => (
+  <Section aria-label="Section">
+    <SectionHeading title="Section" />
+    <div style={{ ...column, gap: 8 }}>
+      <span>Say what this section is about.</span>
+    </div>
+  </Section>
 );
 const Actions = () => (
   <CommentActions>
@@ -625,6 +636,53 @@ export const handwritten: Record<string, () => ReactNode> = {
         </Section>
       </SectionGroup>
     </SectionLayout>
+  ),
+  "section columns": () => (
+    <SectionGroup columns="2fr 3fr" collapseAt={400}>
+      <SectionColumn>
+        <Section aria-label="Profile">
+          <SectionHeading title="Profile" />
+          <span>Say who this is about.</span>
+        </Section>
+        <Section aria-label="Contact">
+          <SectionHeading title="Contact" />
+          <span>Say where they are.</span>
+        </Section>
+      </SectionColumn>
+      <SectionColumn>
+        <Section aria-label="Activity">
+          <SectionHeading title="Activity" />
+          <span>Say what happened last.</span>
+        </Section>
+        <Section aria-label="Notes">
+          <SectionHeading title="Notes" />
+          <span>Say what else to know.</span>
+        </Section>
+      </SectionColumn>
+    </SectionGroup>
+  ),
+  "section columns, nested": () => (
+    <SectionGroup columns="2fr 3fr" collapseAt={400}>
+      <SectionColumn>
+        <StarterSection />
+        <SectionGroup>
+          <StarterSection />
+          <StarterSection />
+        </SectionGroup>
+      </SectionColumn>
+      <Section aria-label="Section">{long}</Section>
+    </SectionGroup>
+  ),
+  avatars: () => (
+    <div style={row}>
+      <NoxAvatar name="Mina" />
+      <NoxAvatar name="Mina" size={64} />
+    </div>
+  ),
+  "page transition": () => (
+    <PageTransition>
+      <span>{long}</span>
+    </PageTransition>
   ),
   table: () => (
     <TableSection aria-label="Records">

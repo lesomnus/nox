@@ -211,6 +211,33 @@ export function refusalOfNew(
     );
   return nestingProblem(componentOf(name), aroundOf(layers, parent.id));
 }
+const controls = new Set([
+  ...["input", "textarea", "select"],
+  ...["Checkbox", "Radio", "Switch", "SegmentedControl"],
+  ...["ValueMenu", "DatePicker"],
+]);
+const isControl = (layer: Layer) => controls.has(ruledName(layer));
+/**
+ * Whether a layer has all that it is for: a field with its control, or a row of a label and a
+ * control. What is inserted next to them goes on after it, and only on purpose into it.
+ */
+export function isFull(layers: readonly Layer[], layer: Layer, name?: string) {
+  const inside = childrenOf(layers, layer.id);
+  if (catalogName(layer) === "FormField") return inside.some(isControl);
+  const isRow =
+    catalogName(layer) === "Stack" &&
+    layer.fields.some((f) => f.name === "direction" && f.value === "row");
+  if (!isRow || name === undefined || inside.length !== 2) return false;
+  if (!inside.some(isControl)) return false;
+  if (!inside.some((l) => ["Text", "label", "span"].includes(ruledName(l))))
+    return false;
+  const component = componentOf(name);
+  return (
+    component === "FormField" ||
+    controls.has(component) ||
+    partsOf(name).some((part) => controls.has(part.name))
+  );
+}
 /** The plain containers, which can stand in for each other. */
 export const boxes = ["Stack", "Grid", "Box"] as const;
 /** What a layer could be instead, if its place and its content allow it. */

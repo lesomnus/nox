@@ -69,6 +69,7 @@ export const quickActions: (Suggestion & { name: string })[] = [
   { name: "compact", ...compact },
   { name: "responsive", ...responsive },
   { name: "loading", ...loading },
+  { name: "tidy", text: "Tidy this", glyph: "tidy" },
   { name: "polish", text: "Polish this", glyph: "agent" },
   {
     name: "text",

@@ -348,11 +348,13 @@ export default function Talk() {
     await insert("actions").click();
     await expect(first(page)).toHaveAttribute("aria-label", "Comment actions");
     await page.keyboard.press("Enter");
-    await expect.poll(studio.read).toContain("actions={");
+    // "reactions={" is there from the start.
+    await expect.poll(studio.read).toMatch(/\sactions=\{/);
     await studio.saved(studio.read());
     // Whatever somebody types still counts for more.
     await layer(studio, "Hello").click();
     await insert("avatar").click();
+    await expect(first(page)).toHaveAttribute("aria-label", "Avatar");
     await page
       .getByRole("combobox", { name: "Find a component" })
       .fill("stack");
