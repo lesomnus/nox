@@ -631,6 +631,7 @@ impl Core {
                 },
             ),
             Request::TaskBatch(p) => self.batch(actor, p),
+            Request::TaskUndo(p) => self.undo_steps(actor, &p),
             Request::TaskPreview(p) => self.preview(actor, p),
             Request::TaskRead(p) => self.read_task(&p),
             Request::TaskSubmit(p) => self.submit(actor, p),

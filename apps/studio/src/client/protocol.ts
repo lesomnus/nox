@@ -216,6 +216,8 @@ type DraftView = {
     summary: ChangeSummary | null;
   })[];
   commands: Edit[];
+  /** The batches of the actor that `task.undo` can take back, oldest first. */
+  steps: { documents: string[]; commands: Edit[] }[];
 };
 type Edited = { task: Task; files: DraftFile[]; applied: boolean };
 /** What a person has selected. `null` fields could not be determined. */
@@ -523,6 +525,8 @@ export type Operations = {
     };
     result: Edited;
   };
+  /** Takes back the last batches of the actor. `DraftView` lists them. */
+  "task.undo": { params: { task: string; steps: number }; result: Edited };
   "task.read": { params: { task: string }; result: DraftView };
   "task.preview": { params: { task: string }; result: DraftView };
   "task.submit": {

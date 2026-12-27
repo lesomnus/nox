@@ -152,6 +152,7 @@ describe("MCP adapter", options, () => {
       "studio_catalog",
       "studio_edit",
       "studio_validate",
+      "studio_undo",
       "studio_request_scope",
       "studio_preview",
       "studio_screenshot",
@@ -446,6 +447,46 @@ export default function Screen() {
     const { task } = await delegate(human, {}, request);
     expect(task.summary).toHaveLength(160);
     expect((await use("studio_task")).request).toBe(request);
+  });
+
+  it("takes back its last edits", async () => {
+    const human = await start();
+    const { use } = await agent();
+    const { task } = await delegate(human);
+    const path = "profile.tsx";
+    let { revision } = await use("studio_read", { path });
+    const set = async (id: string, name: string, value: unknown) => {
+      const commands = [{ type: "set", id, name, value }];
+      ({ revision } = await use("studio_edit", { path, revision, commands }));
+    };
+    await set("n0", "gap", 16);
+    await set("n0", "padding", 32);
+    await set("n2", "content", "Engineer ".repeat(20));
+    const { steps } = await use("studio_task");
+    expect(steps).toHaveLength(3);
+    expect(steps[0]).toEqual({
+      paths: [path],
+      commands: [{ type: "set", id: "n0", name: "gap", value: 16 }],
+    });
+    expect(steps[2].commands[0].value).toHaveLength(80);
+
+    const undone = await use("studio_undo", { steps: 2 });
+    expect(undone).toMatchObject({ taken_back: 2, files: [{ path }] });
+    expect(undone.files[0].layers[0].properties).toEqual({
+      gap: 16,
+      padding: 24,
+    });
+    // It goes on from there.
+    ({ revision } = undone.files[0]);
+    await set("n0", "gap", 12);
+    expect((await use("studio_undo", { steps: 5 })).error).toMatchObject({
+      code: "history_conflict",
+      message: "Only the last 2 edits of this draft can be taken back.",
+    });
+    expect((await use("studio_undo", { steps: 2 })).note).toContain("Nothing");
+    expect(human.state!.tasks.find((t) => t.id === task.id)!.changes).toEqual(
+      [],
+    );
   });
 
   it("starts in the component that the task is about", async () => {

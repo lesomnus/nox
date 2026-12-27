@@ -30,9 +30,11 @@ use crate::studio::{Actor, Core, ExecutionPolicy};
 mod amend;
 mod kept;
 mod rebase;
+mod undo;
 use amend::Amendments;
 pub(crate) use kept::Keeper;
 use rebase::Lost;
+use undo::{Made, Turned};
 
 /// How many finished tasks can still be looked up.
 const CLOSED_LIMIT: usize = 100;
@@ -330,6 +332,9 @@ pub struct Task {
     extend: Option<String>,
     /// What the approver changed by hand since the actor submitted.
     amended: Amendments,
+    /// What the AI session did, step by step, as far as it can still be taken back.
+    #[serde(default)]
+    made: Vec<Made>,
     /// How it ended, for a task without drafts.
     ended: Option<(Execution, Vec<Value>)>,
     /// Whether everybody was told that the window of the approver is closed.
@@ -742,6 +747,7 @@ impl Core {
             denied: false,
             extend: None,
             amended: Amendments::default(),
+            made: Vec::new(),
             ended: None,
             unattended: false,
             rebased: 0,
@@ -985,6 +991,7 @@ impl Core {
         let mut resumed = Vec::new();
         if let Some(task) = self.tasks.get_mut(&params.task) {
             let foreign = task.actor.kind == SessionKind::Ai;
+            let mut turned = BTreeMap::new();
             for (document, code, edited, model, total) in results {
                 let Some(draft) = task.drafts.get_mut(&document) else {
                     continue;
@@ -1001,6 +1008,7 @@ impl Core {
                 if draft.source == edited.source || params.dry_run {
                     continue;
                 }
+                let earlier = draft.clone();
                 // Only code that is really there counts.
                 let code = code && foreign && draft.start(params.from_base).1 != edited.source;
                 let before = std::mem::replace(&mut draft.revision, revision);
@@ -1015,6 +1023,7 @@ impl Core {
                 if code {
                     task.denied = false;
                 }
+                turned.insert(document.clone(), Turned::of(&earlier, draft));
                 changed.insert(document);
             }
             if !changed.is_empty() {
@@ -1034,7 +1043,14 @@ impl Core {
                         |c: &Value| params.edits.iter().any(|e| c["document"] == e.document);
                     task.commands.retain(|c| !replaced(c));
                 }
-                task.commands.extend(params.edits.iter().map(|e| json!(e)));
+                let commands: Vec<_> = params.edits.iter().map(|e| json!(e)).collect();
+                task.commands.extend(commands.iter().cloned());
+                if params.from_base {
+                    // It took the place of what was there.
+                    task.made.clear();
+                } else if foreign {
+                    task.remember_step(turned, commands);
+                }
             }
         }
         // The leases stood still while the task waited for its approver.
@@ -1068,6 +1084,7 @@ impl Core {
             "task": task.view(),
             "files": files,
             "commands": task.commands.iter().chain(task.amended.commands()).collect::<Vec<_>>(),
+            "steps": task.steps_view(),
         }))
     }
 
@@ -1500,6 +1517,7 @@ impl Core {
         task.reason = reason.map(str::to_owned);
         task.expansion = None;
         let drafts = std::mem::take(&mut task.drafts);
+        task.made.clear();
         let delegated = task.delegated();
         if delegated && state == State::Cancelled {
             self.keep_lost(id, &drafts);

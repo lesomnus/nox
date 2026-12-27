@@ -59,6 +59,8 @@ pub enum Request {
     TaskApply(TaskApply),
     #[serde(rename = "task.batch")]
     TaskBatch(TaskBatch),
+    #[serde(rename = "task.undo")]
+    TaskUndo(TaskUndo),
     #[serde(rename = "task.preview")]
     TaskPreview(TaskPreview),
     #[serde(rename = "task.read")]
@@ -511,6 +513,14 @@ pub struct TaskBatch {
     /// Checks the edits and tells what they would do. Nothing changes.
     #[serde(default)]
     pub dry_run: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskUndo {
+    pub task: String,
+    /// How many of the last batches of the actor to take back.
+    pub steps: usize,
 }
 
 #[derive(Debug, Deserialize)]

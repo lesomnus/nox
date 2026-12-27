@@ -51,6 +51,10 @@ it("survives what a model may send", () => {
   expect(toolSteps("studio_edit", undefined, names)).toEqual([]);
   expect(steps({})).toEqual(["Rewrote a part of the code"]);
   expect(layerNames("no JSON")).toBeUndefined();
+  expect(toolTitle("studio_undo", {})).toBe("Took back the last edit");
+  expect(toolTitle("studio_undo", { steps: 2 })).toBe(
+    "Took back the last 2 edits",
+  );
   expect(toolTitle("studio_read", { path: "src/a/card.tsx" })).toBe(
     "Read card.tsx",
   );

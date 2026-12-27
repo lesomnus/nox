@@ -34,7 +34,7 @@ fn tool(name: &str, title: &str, description: &str, properties: Value, extra: Va
         "annotations": {
             "readOnlyHint": read_only,
             "destructiveHint": extra["destructive"] == true,
-            "idempotentHint": true,
+            "idempotentHint": extra["repeats"] != true,
             "openWorldHint": false,
         },
     })
@@ -136,6 +136,16 @@ pub fn list() -> Vec<Value> {
             "Checks commands exactly like studio_edit and returns what they would change, without changing anything.",
             edit,
             json!({ "readOnly": true, "required": edited }),
+        ),
+        tool(
+            "studio_undo",
+            "Take back my last edits",
+            "Takes back the last edits of your task, and leaves what the person changed by hand. Each studio_edit is one step; studio_task lists them under `steps`, the last one at the end. Returns the files as they are now, with their revision and layers. What is saved already is not part of the task: the person takes it back with Undo in Studio.",
+            json!({
+                "task": task,
+                "steps": { "type": "integer", "minimum": 1, "description": "How many of the last edits. Default: 1." },
+            }),
+            json!({ "repeats": true }),
         ),
         tool(
             "studio_request_scope",
@@ -317,6 +327,7 @@ pub async fn call(
         }
         "studio_edit" => edit(studio, &given, false).await.map(one),
         "studio_validate" => edit(studio, &given, true).await.map(one),
+        "studio_undo" => undo(studio, &given).await.map(one),
         "studio_request_scope" => request_scope(studio, &given).await.map(one),
         "studio_preview" => preview(studio, &given).await.map(one),
         "studio_commit" => commit(studio, &given).await.map(one),
@@ -442,6 +453,32 @@ fn request_of(task: &Value) -> &Value {
     }
 }
 
+/// The steps that `studio_undo` can take back, without long texts.
+fn steps_view(state: &Value, steps: &Value) -> Value {
+    const SHOWN: usize = 20;
+    let brief = |command: &Value| {
+        let mut view = command.clone();
+        if let Some(view) = view.as_object_mut() {
+            view.shift_remove("document");
+            view.shift_remove("revision");
+            for value in view.values_mut() {
+                if let Some(text) = value.as_str().filter(|t| t.chars().count() > 80) {
+                    *value = json!(text.chars().take(79).collect::<String>() + "…");
+                }
+            }
+        }
+        view
+    };
+    let steps = items(steps);
+    let view = |step: &Value| {
+        let paths = items(&step["documents"]).iter().map(|d| path_of(state, d));
+        let commands: Vec<_> = items(&step["commands"]).iter().map(brief).collect();
+        json!({ "paths": paths.collect::<Vec<_>>(), "commands": commands })
+    };
+    let last = &steps[steps.len().saturating_sub(SHOWN)..];
+    last.iter().map(view).collect()
+}
+
 fn task_view(state: &Value, task: &Value) -> Value {
     let expansion = &task["expansion"];
     let changes: Vec<_> = items(&task["changes"]).iter().map(change_view).collect();
@@ -483,7 +520,15 @@ async fn task(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
     loop {
         let (state, mine) = studio.state().await?;
         match choose(&mine, given.text("task")) {
-            Ok(task) => return Ok(task_view(&state, &task)),
+            Ok(task) => {
+                let mut view = task_view(&state, &task);
+                if task["step"] != 0 {
+                    let id = json!({ "task": task["id"] });
+                    let read = studio.call("task.read", id).await?;
+                    view["steps"] = steps_view(&state, &read["steps"]);
+                }
+                return Ok(view);
+            }
             Err(failure) if failure.code == "no_task" && Instant::now() < deadline => {
                 sleep(POLL).await;
             }
@@ -880,6 +925,28 @@ async fn edit(studio: &Studio, given: &Arguments<'_>, dry_run: bool) -> Outcome<
                 "This code does not run in the preview until the person allows it. Go on without waiting."
             );
         }
+    }
+    Ok(view)
+}
+
+async fn undo(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
+    let (state, task) = current(studio, given).await?;
+    let steps = given.0["steps"].as_u64().unwrap_or(1);
+    let params = json!({ "task": task["id"], "steps": steps });
+    let result = studio.call("task.undo", params).await?;
+    let mut files = Vec::new();
+    for file in items(&result["files"]) {
+        let shown = View::new(&file["model"], None, of_task(&task, &file["document"]))?;
+        files.push(json!({
+            "path": path_of(&state, &file["document"]),
+            "revision": file["revision"],
+            "layers": layers(&shown),
+        }));
+    }
+    let mut view = json!({ "taken_back": steps, "files": files });
+    if items(&result["task"]["changes"]).is_empty() {
+        view["note"] =
+            json!("Nothing of the task is left. If that is all, end it with studio_cancel.");
     }
     Ok(view)
 }

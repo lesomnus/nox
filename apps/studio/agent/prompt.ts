@@ -167,6 +167,12 @@ export function toolTitle(name: string, input: unknown) {
       return `Edited ${path}: ${steps}`;
     case "studio_validate":
       return `Checked ${steps} to ${path}`;
+    case "studio_undo": {
+      const { steps = 1 } = (input ?? {}) as { steps?: unknown };
+      return steps === 1
+        ? "Took back the last edit"
+        : `Took back the last ${steps} edits`;
+    }
     case "studio_request_scope":
       return `Asked for permission: ${given.reason}`;
     case "studio_preview":

@@ -117,6 +117,74 @@ async fn what_the_person_saw_is_not_what_is_saved_after_the_file_changed() {
 }
 
 #[tokio::test]
+async fn an_agent_takes_back_its_last_steps_and_not_those_of_the_person() {
+    let server = Server::tsx(&[("pair.tsx", PAIR)]).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    let (pair, task) = draft(&human, &ai).await;
+    let undo = |steps: u32| json!({ "task": task, "steps": steps });
+    let current = async || ai.preview(&task).await["files"][0].clone();
+    let revision = |file: &Value| Document {
+        id: pair.id.clone(),
+        revision: file["revision"].as_str().unwrap().into(),
+        ..pair.clone()
+    };
+
+    // The next one is on top of what the person did by hand.
+    let read = current().await;
+    let more = set("n1", "content", json!("first"));
+    ai.batch(&task, json!([edit(&revision(&read), more)])).await;
+    let steps = ai.preview(&task).await["steps"].clone();
+    assert_eq!(steps.as_array().unwrap().len(), 2);
+    assert_eq!(steps[1]["commands"][0]["value"], "first");
+
+    assert_eq!(human.err("task.undo", undo(1)).await, "forbidden");
+    assert_eq!(ai.err("task.undo", undo(0)).await, "invalid_request");
+    assert_eq!(ai.err("task.undo", undo(3)).await, "history_conflict");
+    let done = ai.ok("task.undo", undo(1)).await;
+    assert_eq!(done["files"][0]["source"], drafted());
+    // The gap goes, and the text that the person wrote after it stays.
+    let done = ai.ok("task.undo", undo(1)).await;
+    assert_eq!(done["files"][0]["source"], PAIR.replace("two", "mine"));
+    let read = ai.preview(&task).await;
+    assert_eq!(read["steps"], json!([]));
+    let left = read["commands"].as_array().unwrap();
+    assert_eq!((left.len(), &left[0]["value"]), (1, &json!("mine")));
+    assert_eq!(ai.err("task.undo", undo(1)).await, "history_conflict");
+}
+
+#[tokio::test]
+async fn a_step_is_not_taken_back_under_what_the_person_changed_there() {
+    let server = Server::tsx(&[("pair.tsx", PAIR)]).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    let (pair, task) = draft(&human, &ai).await;
+    let mut now = pair.clone();
+    let read = human.task(&task).await;
+    now.revision = read["drafts"][0]["revision"].as_str().unwrap().into();
+    amend(&human, &task, &now, set("n0", "gap", json!(32))).await;
+    let undo = json!({ "task": task, "steps": 1 });
+    assert_eq!(ai.err("task.undo", undo).await, "history_conflict");
+    assert_eq!(human.task(&task).await["state"], "submitted");
+}
+
+#[tokio::test]
+async fn steps_can_be_taken_back_after_the_file_was_saved_and_after_a_restart() {
+    let server = Server::tsx(&[("pair.tsx", PAIR)]).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    let (pair, task) = draft(&human, &ai).await;
+    write(&server.path("pair.tsx"), &PAIR.replace("one", "saved"));
+    human.read(&pair.id).await;
+    assert_eq!(human.task(&task).await["state"], "submitted");
+    let (server, key) = restart(server, human, ai).await;
+    let (human, ai) = (resumed(&server, &key).await, server.client("ai").await);
+    let continues = json!({ "task": task, "actor": ai.session });
+    human.ok("task.continue", continues).await;
+    let undo = json!({ "task": task, "steps": 1 });
+    let done = ai.ok("task.undo", undo).await;
+    let expected = PAIR.replace("one", "saved").replace("two", "mine");
+    assert_eq!(done["files"][0]["source"], expected);
+}
+
+#[tokio::test]
 async fn a_draft_that_does_not_fit_is_kept_and_partly_restored() {
     let server = Server::tsx(&[("pair.tsx", PAIR)]).await;
     let (human, ai) = (server.client("human").await, server.client("ai").await);
