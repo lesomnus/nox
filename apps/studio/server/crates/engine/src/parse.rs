@@ -11,6 +11,8 @@ use oxc::syntax::scope::ScopeFlags;
 
 use crate::catalog::{Kind, Spec};
 use crate::imports::{Head, Used};
+use crate::literal::scalar;
+use crate::model::Value;
 use crate::root::{Root, exports, is_function, root};
 use crate::scope::{Declaration, Reference};
 
@@ -840,6 +842,20 @@ fn parameter(it: &FormalParameters) -> Option<Props> {
     props_type(&it.items.first()?.type_annotation.as_ref()?.type_annotation)
 }
 
+/// What a component gives its props if nobody passes them, as far as that is a plain value.
+fn defaults(it: &FormalParameters) -> Vec<(String, Value)> {
+    let Some(BindingPattern::ObjectPattern(pattern)) = it.items.first().map(|p| &p.pattern) else {
+        return Vec::new();
+    };
+    let given = pattern.properties.iter().filter_map(|property| {
+        let BindingPattern::AssignmentPattern(it) = &property.value else {
+            return None;
+        };
+        Some((key(&property.key)?, scalar(&literal(&it.right))?))
+    });
+    given.collect()
+}
+
 /// The type of the props of a component in a variable.
 fn variable_props(it: &VariableDeclarator) -> Option<Props> {
     // const Card: FC<Props> = …
@@ -849,6 +865,11 @@ fn variable_props(it: &VariableDeclarator) -> Option<Props> {
         };
         return props_type(it.type_arguments.as_ref()?.params.first()?);
     }
+    parameter(variable_params(it)?)
+}
+
+/// The parameters of a component in a variable.
+fn variable_params<'b>(it: &'b VariableDeclarator<'_>) -> Option<&'b FormalParameters<'b>> {
     let mut value = it.init.as_ref()?;
     // memo(function Card(props: Props) {})
     while let Expression::CallExpression(call) = value
@@ -857,8 +878,8 @@ fn variable_props(it: &VariableDeclarator) -> Option<Props> {
         value = first.as_expression()?;
     }
     match value {
-        Expression::ArrowFunctionExpression(it) => parameter(&it.params),
-        Expression::FunctionExpression(it) => parameter(&it.params),
+        Expression::ArrowFunctionExpression(it) => Some(&it.params),
+        Expression::FunctionExpression(it) => Some(&it.params),
         _ => None,
     }
 }
@@ -1222,7 +1243,7 @@ impl Reader<'_> {
         &mut self,
         name: &BindingIdentifier,
         span: Span,
-        props: Option<Props>,
+        props: (Option<Props>, Vec<(String, Value)>),
         is_code: bool,
     ) {
         if let Some(scope) = self.scopes.last() {
@@ -1231,7 +1252,8 @@ impl Reader<'_> {
                 at: name.span.start as usize,
                 range: span.into(),
                 scope: *scope,
-                props,
+                props: props.0,
+                defaults: props.1,
                 is_component: is_code && name.name.starts_with(|c: char| c.is_ascii_uppercase()),
                 is_top: self.scopes.len() == 1,
             });
@@ -1388,7 +1410,12 @@ impl<'a> Visit<'a> for Reader<'_> {
             && it.body.is_some()
             && let Some(id) = &it.id
         {
-            self.declare(id, it.span, parameter(&it.params), true);
+            self.declare(
+                id,
+                it.span,
+                (parameter(&it.params), defaults(&it.params)),
+                true,
+            );
         }
         self.parsed.regions.push(it.span.into());
         walk::walk_function(self, it, flags);
@@ -1457,7 +1484,7 @@ impl<'a> Visit<'a> for Reader<'_> {
         if it.r#type == ClassType::ClassDeclaration
             && let Some(id) = &it.id
         {
-            self.declare(id, it.span, None, true);
+            self.declare(id, it.span, (None, Vec::new()), true);
         }
         if let Some(heritage) = &it.heritage {
             self.ignore(&heritage.expression);
@@ -1470,7 +1497,8 @@ impl<'a> Visit<'a> for Reader<'_> {
             && let BindingPattern::BindingIdentifier(id) = &it.id
         {
             let is_code = it.init.as_ref().is_some_and(is_function);
-            self.declare(id, it.span, variable_props(it), is_code);
+            let given = variable_params(it).map(defaults).unwrap_or_default();
+            self.declare(id, it.span, (variable_props(it), given), is_code);
         }
         walk::walk_variable_declarator(self, it);
     }

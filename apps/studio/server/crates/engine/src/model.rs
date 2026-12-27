@@ -226,6 +226,9 @@ pub struct Property {
     pub required: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub slot: bool,
+    /// What applies as long as nobody sets it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<Value>,
 }
 
 /// One element of an array literal or one member of an object literal.

@@ -350,26 +350,58 @@ function describe(
   const keyOf = (node: TS.Declaration) =>
     `${moduleAt(node.getSourceFile().fileName)}#${nameOf(node)}`;
   /** The function behind a component, also inside `memo` and `forwardRef`. */
-  function bodyOf(node: TS.Node | undefined): TS.Node | undefined {
+  function functionOf(
+    node: TS.Node | undefined,
+  ):
+    | TS.FunctionDeclaration
+    | TS.FunctionExpression
+    | TS.ArrowFunction
+    | undefined {
     if (!node) return;
     if (
       ts.isFunctionDeclaration(node) ||
       ts.isFunctionExpression(node) ||
       ts.isArrowFunction(node)
     )
-      return node.body;
+      return node;
     if (ts.isVariableDeclaration(node))
       return ts.getCombinedNodeFlags(node) & ts.NodeFlags.Const
-        ? bodyOf(node.initializer)
+        ? functionOf(node.initializer)
         : undefined;
     if (ts.isExportAssignment(node) || ts.isParenthesizedExpression(node))
-      return bodyOf(node.expression);
-    if (ts.isIdentifier(node)) return bodyOf(declarationOf(node));
+      return functionOf(node.expression);
+    if (ts.isIdentifier(node)) return functionOf(declarationOf(node));
     if (
       ts.isCallExpression(node) &&
       /^(React\.)?(memo|forwardRef)$/.test(node.expression.getText())
     )
-      return bodyOf(node.arguments[0]);
+      return functionOf(node.arguments[0]);
+  }
+  const bodyOf = (node: TS.Node | undefined): TS.Node | undefined =>
+    functionOf(node)?.body;
+  /** What a component gives its props if nobody passes them, as far as that is a plain value. */
+  function givenIn({ declarations }: TS.Symbol) {
+    const given = new Map<string, string | number | boolean>();
+    const pattern = functionOf(declarations?.[0])?.parameters[0]?.name;
+    if (!pattern || !ts.isObjectBindingPattern(pattern)) return given;
+    for (const { propertyName, name, initializer: value } of pattern.elements) {
+      const key = propertyName ?? name;
+      if (!value || !(ts.isIdentifier(key) || ts.isStringLiteral(key)))
+        continue;
+      const { TrueKeyword, FalseKeyword, MinusToken } = ts.SyntaxKind;
+      if (ts.isStringLiteral(value)) given.set(key.text, value.text);
+      else if (ts.isNumericLiteral(value))
+        given.set(key.text, Number(value.text));
+      else if (value.kind === TrueKeyword) given.set(key.text, true);
+      else if (value.kind === FalseKeyword) given.set(key.text, false);
+      else if (
+        ts.isPrefixUnaryExpression(value) &&
+        value.operator === MinusToken &&
+        ts.isNumericLiteral(value.operand)
+      )
+        given.set(key.text, -Number(value.operand.text));
+    }
+    return given;
   }
   /**
    * The tag of HTML that a component always renders around everything else, if it renders any. It
@@ -846,6 +878,7 @@ function describe(
     const unknown: string[] = [];
     let children: TS.Symbol | undefined;
     const hiddenProps = [...(setup?.hidden ?? [])];
+    const given = givenIn(target);
     for (const prop of checker.getPropertiesOfType(props)) {
       const { name } = prop;
       if (name === "children") children = prop;
@@ -867,6 +900,8 @@ function describe(
           name,
           ...field,
           ...detailsOf(prop, field),
+          // The code knows better than a comment.
+          ...(given.has(name) && { default: given.get(name) }),
           ...(!optional && { required: true }),
         } as Field);
     }

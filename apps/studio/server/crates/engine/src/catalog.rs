@@ -184,6 +184,9 @@ pub struct Spec {
     /// The only numbers it takes.
     #[serde(default)]
     pub allowed: Option<Vec<f64>>,
+    /// What applies as long as nobody sets it.
+    #[serde(default)]
+    pub default: Option<Value>,
 }
 
 /// Several objects that the value of the member `by` tells apart.
@@ -263,6 +266,7 @@ impl Spec {
                 max: None,
             },
             allowed: None,
+            default: None,
         }
     }
 

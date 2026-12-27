@@ -421,6 +421,15 @@ impl<'a> Document<'a> {
         }
     }
 
+    /// What a component of this file gives a property that is not there.
+    fn default_in(&self, origin: &Origin, name: &str) -> Option<&Value> {
+        let Origin::Local(index) = origin else {
+            return None;
+        };
+        let mut given = self.parsed.declarations[*index].defaults.iter().rev();
+        given.find(|(n, _)| n == name).map(|(_, value)| value)
+    }
+
     fn specs<'d>(&'d self, element: &'d Element, origin: &Origin) -> Specs<'d> {
         let mut specs: Specs = match origin {
             Origin::Fragment | Origin::Drawing(_) => return Vec::new(),
@@ -576,6 +585,9 @@ impl<'a> Document<'a> {
                     field.signed = spec.signed;
                     field.required = spec.required;
                     field.slot = spec.slot;
+                    field.default = (self.default_in(origin, name))
+                        .or(spec.default.as_ref())
+                        .cloned();
                 }
                 fields.push(lock(field, true));
             }

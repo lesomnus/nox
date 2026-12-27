@@ -7254,6 +7254,7 @@
             {
               "kind": "choice",
               "options": ["sm", "lg"],
+              "default": "sm",
               "name": "size",
               "value": "lg"
             },
@@ -7297,7 +7298,12 @@
               "locked": "{name}",
               "line": 30
             },
-            { "kind": "choice", "options": ["sm", "lg"], "name": "size" },
+            {
+              "kind": "choice",
+              "options": ["sm", "lg"],
+              "default": "sm",
+              "name": "size"
+            },
             { "kind": "number", "signed": true, "name": "count" },
             { "kind": "boolean", "name": "open", "value": true },
             { "kind": "text", "name": "extra", "value": "x" },
@@ -23412,6 +23418,7 @@
             {
               "kind": "choice",
               "options": ["solid", "ghost"],
+              "default": "solid",
               "name": "look",
               "value": "ghost"
             },
@@ -47273,6 +47280,135 @@
     "command": { "type": "wrap", "id": "n0", "name": "Box" },
     "expect": {
       "output": "import { Stack, Box } from \"@lesomnus/nox\";\n\nexport default function Fresh() {\n  return (\n    <Box padding=\"md\">\n      <Stack gap=\"md\" padding=\"lg\"></Stack>\n    </Box>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "inspect: what a component of the file gives its properties",
+    "source": "import { Button, Text } from \"@lesomnus/nox\";\nfunction Offer({\n  off = true,\n  \"data-look\": look = \"solid\",\n  count = -2,\n  title = `x`,\n  note = \"Hi\",\n  open: shown = false,\n  sort = null,\n}: {\n  off?: boolean;\n  \"data-look\"?: \"solid\" | \"outline\";\n  count?: number;\n  title?: string;\n  note?: string;\n  open?: boolean;\n  sort?: string | null;\n}) {\n  return <Button disabled={off}>{note}</Button>;\n}\nconst Tile = memo(({ wide = true }: { wide?: boolean; high?: boolean }) => <Text>{wide}</Text>);\nexport default () => (\n  <main>\n    <Offer note=\"Now\" />\n    <Tile />\n  </main>\n);\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Button",
+          "line": 19,
+          "start": 358,
+          "end": 396,
+          "openingEnd": 381,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 19)",
+            "line": 19
+          },
+          "container": true,
+          "label": "{note}",
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "locked": "{note}",
+              "line": 19
+            },
+            { "name": "disabled", "locked": "{off}", "line": 19 }
+          ]
+        },
+        {
+          "id": "n1",
+          "name": "Text",
+          "line": 21,
+          "start": 475,
+          "end": 494,
+          "openingEnd": 481,
+          "depth": 0,
+          "placement": {
+            "by": "call",
+            "reason": "Passed to memo() (line 21)",
+            "line": 21
+          },
+          "container": false,
+          "label": "{wide}",
+          "locked": "Shared expression",
+          "scope": "template",
+          "repeated": true,
+          "scoped": { "scope": "template", "container": true },
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "locked": "{wide}",
+              "line": 21
+            }
+          ]
+        },
+        {
+          "id": "h0",
+          "name": "main",
+          "html": true,
+          "line": 23,
+          "start": 522,
+          "end": 576,
+          "openingEnd": 528,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 23)",
+            "line": 23
+          },
+          "container": true,
+          "fields": []
+        },
+        {
+          "id": "x0",
+          "name": "Offer",
+          "local": true,
+          "definition": { "line": 2, "start": 55 },
+          "line": 24,
+          "start": 533,
+          "end": 553,
+          "openingEnd": 553,
+          "depth": 1,
+          "index": 0,
+          "container": false,
+          "fields": [
+            { "kind": "boolean", "default": true, "name": "off" },
+            {
+              "kind": "choice",
+              "options": ["solid", "outline"],
+              "default": "solid",
+              "name": "data-look"
+            },
+            {
+              "kind": "number",
+              "signed": true,
+              "default": -2,
+              "name": "count"
+            },
+            { "kind": "text", "name": "title" },
+            { "kind": "text", "default": "Hi", "name": "note", "value": "Now" },
+            { "kind": "boolean", "default": false, "name": "open" },
+            { "kind": "text", "name": "sort" }
+          ],
+          "reorderGroup": "h0"
+        },
+        {
+          "id": "x1",
+          "name": "Tile",
+          "local": true,
+          "definition": { "line": 21, "start": 406 },
+          "line": 25,
+          "start": 558,
+          "end": 566,
+          "openingEnd": 566,
+          "depth": 1,
+          "index": 1,
+          "container": false,
+          "fields": [
+            { "kind": "boolean", "default": true, "name": "wide" },
+            { "kind": "boolean", "name": "high" }
+          ],
+          "reorderGroup": "h0"
+        }
+      ]
     }
   }
 ]
