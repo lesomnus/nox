@@ -28,7 +28,7 @@ test("an external change cancels a drag in progress", async ({
   await studio.selectLayer(0);
   await studio.dragBy(studio.button("Resize right"), 30, 0);
   await expect(studio.node(0)).toHaveCSS("width", "450px");
-  studio.write(external);
+  await studio.writeOutside(external);
   await expect(studio.node(0)).toHaveCSS("gap", "20px");
   await expect(studio.node(0)).toHaveCSS("width", "420px");
   await page.mouse.up();
