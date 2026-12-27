@@ -898,7 +898,14 @@ const PICTURE_WAIT: Duration = Duration::from_secs(25);
 async fn screenshot(studio: &Studio, given: &Arguments<'_>) -> Outcome<Vec<Part>> {
     let (state, task) = current(studio, given).await?;
     let document = match given.text("path") {
-        None => task["targets"][0]["document"].clone(),
+        // What the person has open. The files of the task are in no particular order.
+        None => items(&state["selections"])
+            .iter()
+            .find(|s| s["session"] == task["approver"])
+            .map(|s| &s["selection"]["document"])
+            .filter(|open| open.is_string())
+            .unwrap_or(&task["targets"][0]["document"])
+            .clone(),
         Some(path) => items(&state["documents"])
             .iter()
             .find(|d| d["path"] == path)
@@ -946,10 +953,7 @@ async fn screenshot(studio: &Studio, given: &Arguments<'_>) -> Outcome<Vec<Part>
         about.insert("path".into(), shown["path"].clone());
         let same = shown["withheld"].is_null() && shown["revision"] == about["revision"];
         let outdated = about.shift_remove("outdated");
-        about.insert(
-            "shows_your_draft".into(),
-            json!(same && outdated.is_none()),
-        );
+        about.insert("shows_your_draft".into(), json!(same && outdated.is_none()));
         if let Some(files) = outdated {
             about.insert("not_your_version_of".into(), files);
         }

@@ -10,7 +10,6 @@ export type Seen = {
   shows_your_draft: boolean;
   not_your_version_of?: string[];
   classes_without_css?: string[];
-  error?: { message: string };
   /** The color at a place of the picture. */
   at(x: number, y: number): Promise<string>;
 };
@@ -84,6 +83,7 @@ export async function outsideAgent(
     async look(args: Record<string, unknown> = {}): Promise<Seen> {
       const parts = await call("studio_screenshot", args);
       const about = JSON.parse(parts.at(-1)!.text!);
+      expect(about.error).toBeUndefined();
       const { data } = parts[0];
       return { ...about, at: (x, y) => colorAt(data!, x, y) };
     },
