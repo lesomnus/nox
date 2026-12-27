@@ -58,8 +58,10 @@ export async function freePort(): Promise<number> {
  * With `NOX_STUDIO_EVENT_DELAY=500` a page hears that much later what the edit server tells, as on a
  * slow machine. A test that acts before Studio knows of a change then fails every time.
  */
-export async function slowEvents(page: Page) {
-  const delay = Number(process.env.NOX_STUDIO_EVENT_DELAY ?? 0);
+export async function slowEvents(
+  page: Page,
+  delay = Number(process.env.NOX_STUDIO_EVENT_DELAY ?? 0),
+) {
   if (!delay) return;
   await page.routeWebSocket(/\/v1\/events$/, (socket) => {
     const server = socket.connectToServer();
