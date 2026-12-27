@@ -19,7 +19,13 @@ import { keyOf, useLayerChanges, useMarksShown } from "../state/marks";
 import { useTexts } from "./changes";
 import { DiffTable } from "./diff-view";
 import { inspect, useAskShows, useAssistant } from "./state";
-import { canTakeBack, isTagOnly, takeBack } from "./take-back";
+import {
+  canTakeBack,
+  isTagOnly,
+  isWhole,
+  takeBack,
+  whatItTakes,
+} from "./take-back";
 import { Actions, isMine, useServer } from "./task-card";
 
 const words = {
@@ -143,6 +149,10 @@ function Details({
   const reviewing = useStudio(isReviewing) && isMine(task);
   const around = useStudio((s) => layerById(s, change.node));
   const colors = useCodeColors();
+  const requests = useAssistant(
+    (s) =>
+      s.chat?.getState().turns.filter((t) => t.task === task.id).length ?? 1,
+  );
   const [busy, setBusy] = useState(false);
   const { texts, problem } = useTexts(true, task.step, async () =>
     (await readTask(getSession().client, task.id)).files.map(
@@ -260,7 +270,7 @@ function Details({
                 <Glyph name="undo" size={12} />
                 Take back
               </Button>
-              <small>Only this change. The rest of the draft stays.</small>
+              <small>{whatItTakes(change, requests)}</small>
             </>
           )}
         </Actions>

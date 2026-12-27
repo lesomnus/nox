@@ -270,6 +270,30 @@ test("every mark can be clicked while the container is selected", async ({
   }
 });
 
+test("taking back a change says that it is about every request of the draft", async ({
+  studio,
+  page,
+}) => {
+  const { field, in: button, card } = parts(page);
+  await studio.selectLayer(0);
+  await polish(page);
+  await page.locator('.overlay .mark-open[data-kind="changed"]').click();
+  await expect(card("Changed Stack")).toContainText(
+    /Resets gap: all that this draft changed on this element\./,
+  );
+  await field.fill("Make the gap larger");
+  await field.press("Enter");
+  await expect(button("Save")).toBeVisible({ timeout: 20_000 });
+  // It is still open.
+  const change = card("Changed Stack");
+  await expect(change).toContainText("gap={28}");
+  await expect(change).toContainText("also from earlier requests");
+  await shoot(page, "take-back");
+  await change.getByRole("button", { name: "Take back" }).click();
+  await button("Save").click();
+  await expect.poll(() => studio.read()).toContain("<Stack gap={16} padding");
+});
+
 test("the code of a change has the line numbers of the file", async ({
   studio,
   page,

@@ -282,9 +282,10 @@ New code runs in the screen, on your computer, and can do what the app can. So S
 
 - **A tick for each address** — If the code talks to a computer that the file did not call before, **Run code** and **Save** stay off until you tick **Let it talk to example.com**. Tick it only if you know why the screen needs that address.
 - **An address worked out at run time** — Studio cannot tell where the code sends something. Choose **Read it first**, or ask the assistant to write the address out.
+- **Code that this list cannot read** — A worker or a text runs as code. Studio lists the addresses that it finds in there, and there can be more.
 - **If you are not sure** — Choose **Don't run**, or **Discard**. Nothing has happened until then.
 
-The list helps you to decide. It is not a guarantee, because code can hide what it does. A developer can [close the network of the screen](../README.md#the-network-of-the-screen). Then the question says which addresses stay blocked, whatever you tick, and **Issues** names what the screen tried to reach.
+The list is a reading of the code, not a guarantee, because code can hide what it does. That is also true of **Uses nothing new**. Below the list, the card says where the network of the screen is open to. A developer can [close the network of the screen](../README.md#the-network-of-the-screen). Then the question says which addresses stay blocked, whatever you tick, and **Issues** names what the screen tried to reach.
 
 ![A finished draft with its summary, which waits for Save or Discard](images/assistant.png)
 

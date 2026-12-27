@@ -2,7 +2,13 @@ import { expect, it } from "vitest";
 import { layerChanges } from "../state/compare";
 import { inspect } from "../source/tsx";
 import { codeOf } from "./change-card";
-import { canTakeBack, importsOf, oldProperties, withOldTag } from "./take-back";
+import {
+  canTakeBack,
+  importsOf,
+  oldProperties,
+  whatItTakes,
+  withOldTag,
+} from "./take-back";
 
 const screen = (
   body: string,
@@ -92,6 +98,22 @@ it("shows a removed element as if it began at the start of a line", () => {
     before: "<Stack>\n  <Text>A</Text>\n</Stack>",
     after: "",
   });
+});
+
+it("says what goes away with a change", () => {
+  const [tag] = only(
+    "<Stack gap={8} padding={4}><Text>A</Text></Stack>",
+    "<Stack gap={16} radius={2}><Text>A</Text></Stack>",
+  );
+  expect(whatItTakes(tag)).toBe(
+    "Resets gap, padding and radius: all that this draft changed on this element.",
+  );
+  const [around] = only("<Text>A</Text>", "<Box><Text>A</Text></Box>");
+  expect(whatItTakes(around)).toBe("Removes it. What is inside stays.");
+  const [text] = only("<Text>Old</Text>", "<Text>New</Text>");
+  expect(whatItTakes(text, 2)).toBe(
+    "Resets the text: all that this draft changed on this element, also from earlier requests.",
+  );
 });
 
 it("reads the names of imports", () => {

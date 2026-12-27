@@ -4,6 +4,7 @@ import { isExpanded, openable, type Captured } from "../frame/protocol";
 import { getState, nameOf, subscribe } from "../state/store";
 import { pathTo } from "../state/tree";
 import { dom } from "./dom";
+import { isActive } from "../client/state";
 import type { FrameLink } from "./link";
 import { restSpare, spareAt, spareFailure } from "./spare";
 
@@ -57,6 +58,8 @@ type Options = {
   classes?: string[];
   /** A layer that is or is in something closed, to open for the picture. */
   show?: string;
+  /** Throws once nobody wants the picture any more. */
+  wanted?: () => void;
 };
 /** What has to be open to see a layer. */
 const closedAround = (id: string) =>
@@ -88,6 +91,7 @@ export async function captureScreen(
   if (frame === Math.round(frameWidth) && !open.length)
     return take(() => dom.link, frame, node, options);
   const picture = line.then(async () => {
+    options.wanted?.();
     try {
       return await take(() => spareAt(frame), frame, node, options, open);
     } finally {
@@ -101,12 +105,13 @@ async function take(
   linkNow: () => FrameLink | null,
   frame: number,
   node: string | undefined,
-  { of, copied, classes }: Options,
+  { of, copied, classes, wanted }: Options,
   open: string[] = [],
 ) {
   // A page that has to load again for a change starts over, and so does the picture.
   for (let left = 3; left; left--) {
     await until(() => {
+      wanted?.();
       const { model, edit } = getState();
       const link = linkNow();
       const { snapshot } = link?.mirror ?? {};
@@ -133,15 +138,10 @@ async function take(
     if (!isPicture(picture)) throw new Error("The screen sent no picture.");
     const { data, width, height, cut } = picture;
     const [past, unstyled] = [names(picture.past), names(picture.unstyled)];
+    const used = linkNow()?.wasUsed;
     return {
-      data,
-      width,
-      height,
-      cut: !!cut,
-      past,
-      frame,
-      revision,
-      unstyled,
+      ...{ data, width, height, cut: !!cut, past, frame, revision, unstyled },
+      ...(used && { used }),
     };
   }
   throw new Error("The screen loads again and again.");
@@ -186,7 +186,15 @@ export function answerCaptures(client: StudioClient) {
       const picture = await captureScreen(
         asked.width ?? undefined,
         asked.node ?? undefined,
-        { classes, show: asked.show ?? undefined },
+        {
+          classes,
+          show: asked.show ?? undefined,
+          wanted: () => {
+            const now = client.state?.tasks.find((t) => t.id === task);
+            if (!now || !isActive(now))
+              throw new Error("The agent was stopped.");
+          },
+        },
       );
       // Tailwind will have the CSS once the file is saved, and until then the screen looks wrong.
       if (!scanned && picture.unstyled.length && !outdated.includes(file))

@@ -161,11 +161,11 @@ test("layers and files are named with @, and a file can be opened to changes", a
   await input.pressSequentially("Like @Lin");
   await expect(options.getByRole("option").first()).toContainText("Lin Park");
   await input.press("Enter");
-  await expect(input).toHaveValue("Like @Text ");
+  await expect(input).toHaveValue("Like @Lin Park ");
   await input.pressSequentially("in @detail");
   await expect(options.getByRole("option").first()).toContainText("detail.tsx");
   await input.press("Tab");
-  await expect(input).toHaveValue("Like @Text in @detail.tsx ");
+  await expect(input).toHaveValue("Like @Lin Park in @detail.tsx ");
   const access = button("The agent may change detail.tsx");
   await expect(access).toHaveAttribute("aria-pressed", "false");
   await access.click();
@@ -214,7 +214,7 @@ test("typing goes on behind a name, also before the next frame", async ({
   await input.pressSequentially("in");
   await page.waitForTimeout(700);
   await input.pressSequentially(" a row");
-  await expect(input).toHaveValue("Like @Text in a row here");
+  await expect(input).toHaveValue("Like @Lin Park in a row here");
 });
 
 test("the last message can be changed, and earlier conversations come back", async ({

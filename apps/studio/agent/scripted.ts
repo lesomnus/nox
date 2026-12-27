@@ -200,8 +200,8 @@ const scripts: Script[] = [
   },
   {
     // Code that a person has to look at twice.
-    request: /load (?:the |a )?note from (\S+)/i,
-    async run(use, [, from]) {
+    request: /load (?:the |a )?note (in a worker )?from (\S+)/i,
+    async run(use, [, hidden, from]) {
       const { path, component } = await target(use);
       const include = ["layers", "outline"];
       const read = await use("studio_read", { path, include });
@@ -219,7 +219,13 @@ const scripts: Script[] = [
         {
           type: "add_function",
           component: owner,
-          code: `const loadNote = () => {
+          code: hidden
+            ? `const loadNote = () => {
+  const code = 'fetch(${JSON.stringify(from)}).then((a) => a.text()).then(postMessage)';
+  const worker = new Worker(URL.createObjectURL(new Blob([code])));
+  worker.onmessage = (e) => setNote(e.data);
+};`
+            : `const loadNote = () => {
   fetch(${address})
     .then((answer) => answer.text())
     .then(setNote, () => setNote("No answer"));
@@ -332,6 +338,35 @@ const scripts: Script[] = [
     request: /fail/i,
     async run() {
       throw new Error("The scripted agent failed, as asked.");
+    },
+  },
+  {
+    // Writes code that cannot be loaded, and tells what the preview says once it may run.
+    request: /button that does not exist/i,
+    async run(use, _, pause) {
+      const { path } = await target(use);
+      await use("studio_request_scope", {
+        reason: "The button is in another file.",
+        imports: ["./words"],
+      });
+      const { revision, layers } = await use("studio_read", {
+        path,
+        include: LAYERS,
+      });
+      const stack = layers.find((l: Layer) => l.name === "Stack");
+      await edit(use, path, revision, [
+        { type: "add_import", module: "./words", name: "Buton" },
+        { type: "insert_jsx", id: stack.id, code: "<Buton />" },
+      ]);
+      for (;;) {
+        const { ok, files } = await use("studio_preview");
+        const [{ shows_your_draft, problems, note }] = files;
+        if (shows_your_draft)
+          return ok
+            ? `The preview is fine. ${note}`
+            : `The preview says: ${problems[0].message}`;
+        await pause();
+      }
     },
   },
   {

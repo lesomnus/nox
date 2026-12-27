@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { shoot } from "./replay";
 import { expect, test } from "./studio";
 
 const good = `import { Stack, Text } from "@lesomnus/nox";
@@ -13,7 +14,7 @@ const wrong = good
   .replace("{title}<", "{title}{subtitle}<");
 
 // Vite logs the wrong import as well.
-test.use({ logs: /^\[vite\]/ });
+test.use({ logs: /^\[vite\]|status of 500.*words\.tsx/ });
 test("an import that does not exist is named with its file and line", async ({
   studio,
   page,
@@ -58,6 +59,69 @@ test("an import that does not exist is named with its file and line", async ({
   studio.write(good);
   await expect(studio.node(1)).toHaveText("Again");
   await expect(notice).toHaveCount(0);
+});
+
+test("a file that the screen imports can be what is wrong", async ({
+  studio,
+  page,
+}) => {
+  const words = join(dirname(studio.file), "words.tsx");
+  writeFileSync(words, `export const title = "Hello";\n`);
+  studio.write(good);
+  await expect(studio.node(1)).toHaveText("Hello");
+
+  // The screen itself stays the same.
+  writeFileSync(words, `export const heading = "Hello";\n`);
+  const notice = page.locator(".problem-notice");
+  await expect(notice).toContainText(
+    "“./words” has no export “title”. profile.tsx imports it.",
+  );
+  await page.getByRole("button", { name: /Issues/ }).click();
+  await expect(page.locator(".issues, .issues-panel").first()).toContainText(
+    "no export “title”",
+  );
+  writeFileSync(words, `export const title = "Again";\n`);
+  await expect(studio.node(1)).toHaveText("Again");
+  await expect(notice).toHaveCount(0);
+
+  writeFileSync(words, `export const title = "Broken;\n`);
+  await expect(notice).toContainText("words.tsx");
+  writeFileSync(words, `export const title = "Works";\n`);
+  await expect(studio.node(1)).toHaveText("Works");
+  await expect(notice).toHaveCount(0);
+});
+
+test.describe("an agent", () => {
+  test.use({
+    agent: "scripted",
+    source: good.replace("{title}", "Hi").replace(/.*words.*\n/, ""),
+  });
+
+  test("hears that its draft cannot be loaded, and so does the person", async ({
+    studio,
+    page,
+  }) => {
+    writeFileSync(
+      join(dirname(studio.file), "words.tsx"),
+      `export const title = "Hello";\n`,
+    );
+    await studio.selectLayer(0);
+    await page.keyboard.press("Control+j");
+    const input = page.getByRole("textbox", { name: "Request" });
+    await input.fill("Add a button that does not exist");
+    await input.press("Enter");
+    await page.getByRole("button", { name: "Allow", exact: true }).click();
+    await page.getByRole("button", { name: "Run code" }).click();
+    const log = page.getByRole("log", { name: "Conversation" });
+    await expect(log).toContainText(
+      "The preview says: “./words” has no export “Buton”.",
+      { timeout: 20_000 },
+    );
+    await expect(page.locator(".problem-notice")).toContainText(
+      "no export “Buton”",
+    );
+    await shoot(page, "silent-import");
+  });
 });
 
 test("a screen that opens with a wrong import says so, and recovers", async ({

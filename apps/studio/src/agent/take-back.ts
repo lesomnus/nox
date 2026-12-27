@@ -88,6 +88,36 @@ export function oldProperties({ node, before, after }: LayerChange) {
   return commands.length ? commands : undefined;
 }
 
+/** The properties that are not what they were, with the text among them. */
+function changedIn({ before, after }: LayerChange) {
+  const [was, is] = [before!, after!].map(
+    (l) => new Map(l.fields.map((f) => [f.name, f])),
+  );
+  return [...new Set([...was.keys(), ...is.keys()])]
+    .filter((name) => {
+      const [a, b] = [was.get(name), is.get(name)];
+      return a?.value !== b?.value || a?.source !== b?.source;
+    })
+    .map((name) => (name === "content" ? "the text" : name));
+}
+/**
+ * What the button does. A draft can have come from several requests, and only knows what an
+ * element was before all of them.
+ */
+export function whatItTakes(change: LayerChange, requests = 1) {
+  const { kind } = change;
+  if (kind === "added") return "Removes it with all that is inside.";
+  if (kind === "wrapped") return "Removes it. What is inside stays.";
+  if (kind === "removed") return "Puts it back as it was before this draft.";
+  if (kind === "moved") return "Moves it back. What changed in it stays.";
+  const names = changedIn(change);
+  const what = names.length
+    ? names.join(", ").replace(/, ([^,]*)$/, " and $1")
+    : "its code";
+  const all = requests > 1 ? ", also from earlier requests" : "";
+  return `Resets ${what}: all that this draft changed on this element${all}.`;
+}
+
 /** Whether one change can be taken back while the others stay. */
 export const canTakeBack = ({ kind, after, home, open }: LayerChange) =>
   // What is inside would go or be there twice.
