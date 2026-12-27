@@ -1107,6 +1107,21 @@ impl<'a> Reader<'_, 'a> {
             return;
         }
         let Some(object) = object else { return };
+        // Vite makes an import of every file that fits.
+        if matches!(object, Expression::ImportMeta(_)) && method == "glob" {
+            let patterns: Vec<_> = match argument(0).map(Expression::get_inner_expression) {
+                Some(Expression::ArrayExpression(all)) => {
+                    let items = all.elements.iter();
+                    items.filter_map(|e| e.as_expression()).collect()
+                }
+                one => one.into_iter().collect(),
+            };
+            for pattern in patterns {
+                let Fold { text, .. } = self.fold(pattern, 0);
+                self.add(Reach::Import, &text, it.span);
+            }
+            return;
+        }
         let on = self.global(object, 0);
         match method {
             "open" if it.arguments.len() > 1 && on.is_none() => {

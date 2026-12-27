@@ -62,7 +62,6 @@ impl Code {
             | Code::OperationDenied
             | Code::ImportDenied
             | Code::ExecutionDenied
-            | Code::AcknowledgementRequired
             | Code::PathOutsideWorkspace => StatusCode::FORBIDDEN,
             Code::InvalidRequest | Code::UnsupportedFile | Code::HardLinked => {
                 StatusCode::BAD_REQUEST
@@ -84,6 +83,7 @@ impl Code {
             | Code::TaskClosed
             | Code::NotPreviewed
             | Code::ExecutionPending
+            | Code::AcknowledgementRequired
             | Code::ExecutionNotPending
             | Code::ReviewRequired
             | Code::ExpansionPending

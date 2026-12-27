@@ -330,6 +330,12 @@ fn data_and_windows_are_named_without_a_grant() {
         ),
         ("export * from './b'", Reach::Import, "./b"),
         ("import('./b')", Reach::Import, "./b"),
+        (
+            "import.meta.glob('../../*', { query: '?raw' })",
+            Reach::Import,
+            "../../*",
+        ),
+        ("import.meta.glob(['./a/*', '/b/*'])", Reach::Import, "/b/*"),
         ("import(`./pages/${a}.tsx`)", Reach::Import, "./pages/…"),
     ] {
         let found = all(code);

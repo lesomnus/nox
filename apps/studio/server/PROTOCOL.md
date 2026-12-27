@@ -488,7 +488,7 @@ Only one server can run per workspace. A second one exits with an error, because
 | `execution_denied`         | 403    | The approver or the policy refuses to run this code                                                                              |
 | `execution_pending`        | 409    | Saving would run code the approver has not allowed yet. Submit the task.                                                         |
 | `execution_not_pending`    | 409    | This step does not wait for permission to run. `details` has the `step` and `execution`.                                         |
-| `acknowledgement_required` | 403    | The code can [reach](#what-the-code-can-reach) something that nobody agreed to by name. `details` has the missing `acknowledge`. |
+| `acknowledgement_required` | 409    | The code can [reach](#what-the-code-can-reach) something that nobody agreed to by name. `details` has the missing `acknowledge`. |
 | `review_required`          | 409    | The approver commits this task. Submit it.                                                                                       |
 | `expansion_pending`        | 409    | An earlier scope request is still open                                                                                           |
 | `expansion_not_found`      | 404    | The scope request was answered already or never existed                                                                          |
