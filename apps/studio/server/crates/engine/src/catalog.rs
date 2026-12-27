@@ -236,6 +236,9 @@ pub struct Spec {
     pub values: Option<usize>,
     #[serde(default)]
     pub tracks: bool,
+    /// The CSS is a list of tracks in `fr`.
+    #[serde(default)]
+    pub fractions: bool,
     #[serde(default)]
     pub signed: bool,
     #[serde(default)]
@@ -343,6 +346,7 @@ impl Spec {
             syntax: None,
             values: None,
             tracks: false,
+            fractions: false,
             signed: false,
             required: false,
             slot: false,
@@ -398,6 +402,9 @@ impl Spec {
     fn css_syntax(&self) -> Option<Syntax> {
         if self.tracks {
             return Some(Syntax::Tracks);
+        }
+        if self.fractions {
+            return Some(Syntax::Fractions);
         }
         let fallback = if self.kind == Kind::Color {
             Syntax::Color
