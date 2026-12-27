@@ -12,6 +12,7 @@ import {
   refusalOfNew,
   ROOT,
   taken,
+  isFull,
 } from "../state/nesting";
 import { takesAny } from "../palette/components";
 import {
@@ -1051,12 +1052,17 @@ export function insertTarget(name?: string) {
   let layer = layers.find((l) => l.id === selected) ?? layers[0];
   const takes = (layer: Layer) =>
     name ? !refusalOfNew(layers, layer, name) : takesAnyOnce(layers, layer);
-  while (layer && !takes(layer)) {
+  let full: Layer | undefined;
+  while (layer) {
+    if (takes(layer)) {
+      if (!isFull(layers, layer, name)) return layer;
+      full ??= layer;
+    }
     const home = name && partHome(layers, layer, name);
     if (home) return home;
     layer = parentOf(layers, layer.id)!;
   }
-  return layer as Layer | undefined;
+  return full;
 }
 let taking: {
   layers: readonly Layer[];
