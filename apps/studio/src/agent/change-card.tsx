@@ -14,15 +14,15 @@ import {
   nameOfLayer,
   useStudio,
 } from "../state/store";
-import type { LayerChange } from "../state/compare";
+import { isRetagged, type LayerChange } from "../state/compare";
 import { keyOf, useLayerChanges, useMarksShown } from "../state/marks";
 import { useTexts } from "./changes";
 import { DiffTable } from "./diff-view";
 import { inspect, useAskShows, useAssistant } from "./state";
 import {
+  besideMove,
   canTakeBack,
   isTagOnly,
-  isWhole,
   takeBack,
   whatItTakes,
 } from "./take-back";
@@ -44,7 +44,7 @@ const glyphs = {
 } as const;
 const layerOf = ({ after, before }: LayerChange) => (after ?? before)!;
 const titleOf = (change: LayerChange) =>
-  `${words[change.kind]} ${nameOfLayer(layerOf(change))}`;
+  `${words[change.kind]}${isRetagged(change) ? " to" : ""} ${nameOfLayer(layerOf(change))}`;
 
 /** What a click on a changed layer opens. It is on the corner that has no handle over it. */
 export function ChangeButton({
@@ -164,15 +164,19 @@ function Details({
     ),
   );
   const file = texts?.find((t) => t.path === path);
+  const other = besideMove(change, changes);
+  const alsoMoved =
+    change.kind === "changed" &&
+    changes.some((c) => c.kind === "moved" && c.node === change.node);
   const code = useMemo(() => {
     if (!file) return undefined;
     // The canvas can be a step ahead of what was read.
     const fits = (source: string, layer: LayerChange["after"]) =>
       !layer || source.slice(layer.start, layer.openingEnd) === layer.opening;
     return fits(file.before, change.before) && fits(file.after, change.after)
-      ? codeOf(change, file.before, file.after)
+      ? codeOf(other || change, file.before, file.after)
       : undefined;
-  }, [file, change]);
+  }, [file, change, other]);
   const at = changes.indexOf(change);
   const go = (by: number) =>
     inspect(keyOf(changes[(at + by + changes.length) % changes.length]));
@@ -230,13 +234,18 @@ function Details({
           tabIndex={0}
           data-nox-focus-ring=""
         >
-          {code.before === code.after || change.kind === "moved" ? (
+          {(change.kind === "moved" || alsoMoved) && (
             <p className="diff-skipped">
-              {code.before === code.after
-                ? "The same code, in another place."
-                : "In another place. What else is different in it has its own marks."}
+              {other
+                ? "In another place, and different too:"
+                : alsoMoved
+                  ? "It is in another place too."
+                  : code.before === code.after
+                    ? "The same code, in another place."
+                    : "In another place. What else is different in it has its own marks."}
             </p>
-          ) : (
+          )}
+          {(change.kind !== "moved" || other) && (
             <DiffTable
               path={path}
               style="unified"
@@ -270,7 +279,7 @@ function Details({
                 <Glyph name="undo" size={12} />
                 Take back
               </Button>
-              <small>{whatItTakes(change, requests)}</small>
+              <small>{whatItTakes(change, requests, changes)}</small>
             </>
           )}
         </Actions>

@@ -120,6 +120,40 @@ it("marks another container around the same layers", () => {
   ).toEqual(["changed <Grid columns={3}>"]);
 });
 
+it("marks a text that is code now, or other code", () => {
+  const show = (text: string) => stack(`<Text>${text}</Text>`, "<Divider />");
+  expect(changes(show("Studio team"), show("{teamName}"))).toEqual([
+    "changed <Text>",
+  ]);
+  expect(changes(show("{first}"), show("{second}"))).toEqual([
+    "changed <Text>",
+  ]);
+  // What a container shows besides its layers is not the code of those layers.
+  expect(changes(stack("{note}"), stack("{note}", "<Text>New</Text>"))).toEqual(
+    ["added <Text>New"],
+  );
+});
+
+it("marks the same text in another element once", () => {
+  const part = (tag: string, text: string) => `<${tag}>${text}</${tag}>`;
+  expect(
+    changes(
+      stack(part("h3", "Orders"), "<Text>12</Text>"),
+      stack(part("h4", "Orders"), "<Text>12</Text>"),
+    ),
+  ).toEqual(["changed <h4>Orders"]);
+  expect(
+    changes(
+      `<Stack gap={8}>${rows.join("")}</Stack>`,
+      `<Box padding={8}>${rows.join("")}</Box>`,
+    ),
+  ).toEqual(["changed <Box padding={8}>"]);
+  // Another one with another text is another one.
+  expect(
+    changes(stack(part("h3", "Orders")), stack(part("h4", "Stock"))),
+  ).toEqual(["added <h4>Stock", "removed <h3>Orders"]);
+});
+
 it("does not mark a tag that only has other line breaks", () => {
   expect(
     changes(

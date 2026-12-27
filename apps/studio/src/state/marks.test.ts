@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { inspect } from "../source/tsx";
 import { layerChanges } from "./compare";
-import { changedLayers } from "./marks";
+import { changedLayers, keyOf } from "./marks";
 
 const screen = (body: string) =>
   `import { Button, Stack, Text } from "@lesomnus/nox";
@@ -81,4 +81,17 @@ it("tells where a moved layer was", () => {
       `<Stack>${a}<Stack>${b}${button}</Stack></Stack>`,
     ),
   ).toEqual([["moved", { node: "n0", index: 1 }]]);
+});
+
+it("tells several apart that are gone from the same place", () => {
+  const list = (...names: string[]) =>
+    inspect(
+      screen(
+        `<Stack>${names.map((n) => `<Text>${n}</Text>`).join("")}</Stack>`,
+      ),
+      "a.tsx",
+    ).model.layers;
+  const keys = layerChanges(list("A", "B", "C", "D"), list("A")).map(keyOf);
+  expect(keys).toHaveLength(3);
+  expect(new Set(keys).size).toBe(3);
 });

@@ -15,15 +15,19 @@ export type LayerChange = {
   home?: { node: string; index: number };
   /** Of an added or removed one: it has layers inside that are older, or that are still there. */
   open?: true;
+  /** Of a changed one: it is about all of the element and not only about its tag. */
+  whole?: true;
 };
 
 type Tree = {
   layer: Layer;
   parent?: Tree;
   children: Tree[];
-  /** Its own text without that of the layers inside, and its words. */
+  /** Its tag and its words, without the layers inside. */
   own: string;
-  content: string;
+  words: string;
+  /** What it shows by code, if no layers are inside. */
+  code: string;
   /** Equal for trees that are the same. */
   all: number;
   size: number;
@@ -38,6 +42,17 @@ const flat = (code: string) =>
     (_, text?: string) => text ?? "",
   );
 
+/** Whether it is between the tags of its parent, and not in a property. */
+const isWithin = ({ layer, parent }: Tree) =>
+  layer.start >= parent!.layer.openingEnd;
+/** The words of an element, and the code for what it shows apart from other layers. */
+function contentOf({ fields }: Layer, full: boolean) {
+  const all = fields.filter((f) => /^content(\.|$)/.test(f.name));
+  const words = all.flatMap((f) => f.value ?? []).join("<>");
+  const code = full ? "" : all.map((f) => f.locked ?? "").join("");
+  return { words: words.trim(), code };
+}
+
 /** The layers as trees, the outermost first, and all of them in the order of the file. */
 function plant(layers: readonly Layer[], numbers: Map<string, number>) {
   const every: Tree[] = [];
@@ -46,19 +61,19 @@ function plant(layers: readonly Layer[], numbers: Map<string, number>) {
     for (let i = from; i < to; ) {
       const end = subtreeEnd(layers, i);
       const layer = layers[i];
-      const value = layer.fields.find((f) => f.name === "content")?.value;
-      const content = value === undefined ? "" : String(value).trim();
       const tree: Tree = {
         layer,
         parent,
         children: [],
         own: "",
-        content,
+        words: "",
+        code: "",
         all: 0,
         size: end - i,
       };
       every.push(tree);
       tree.children = grow(i + 1, end, tree);
+      Object.assign(tree, contentOf(layer, tree.children.some(isWithin)));
       // A layer in a property has a change of its own.
       let opening = "";
       let at = layer.start;
@@ -68,8 +83,8 @@ function plant(layers: readonly Layer[], numbers: Map<string, number>) {
           at = inner.end;
         }
       opening += layer.opening.slice(at - layer.start);
-      tree.own = `${flat(opening)}\0${content}`;
-      const all = `${tree.own}\0${tree.children.map((c) => c.all).join()}`;
+      tree.own = `${flat(opening)}\0${tree.words}`;
+      const all = `${tree.own}\0${tree.code}\0${tree.children.map((c) => c.all).join()}`;
       tree.all = numbers.get(all) ?? numbers.size + 1;
       numbers.set(all, tree.all);
       trees.push(tree);
@@ -93,7 +108,7 @@ function pairAll(a: Tree, b: Tree) {
 
 /** The words in a tree, or its tags if it has none. */
 function* told(tree: Tree, words: boolean): Generator<string> {
-  yield words ? tree.content : tree.own;
+  yield words ? tree.words || tree.code : tree.own;
   for (const child of tree.children) yield* told(child, words);
 }
 /** How much two have in common, from 0 to 1. */
@@ -118,6 +133,13 @@ function likeness(a: Tree, b: Tree, words: boolean) {
 const resembles = (a: Tree, b: Tree) =>
   likeness(a, b, true) ?? likeness(a, b, false) ?? 0;
 
+const saysTheSame = (a: Tree, b: Tree) =>
+  !a.children.length &&
+  !b.children.length &&
+  !!(a.words || a.code) &&
+  a.words === b.words &&
+  a.code === b.code;
+
 /**
  * Finds which children of two versions of a container are the same, in their order: those that are
  * known already, then equal ones, then those that have the most in common.
@@ -126,7 +148,8 @@ function alignChildren(before: Tree[], after: Tree[]) {
   const score = (a: Tree, b: Tree) => {
     if (a.twin || b.twin) return a.twin === b ? 100 : 0;
     if (a.all === b.all) return 10;
-    if (a.layer.name !== b.layer.name) return 0;
+    // The same text in another element, such as a heading of another level.
+    if (a.layer.name !== b.layer.name) return saysTheSame(a, b) ? 0.6 : 0;
     const like = resembles(a, b);
     // One with other things inside is another one, but a text can be a new text.
     if (!like && a.children.length && b.children.length)
@@ -266,6 +289,10 @@ function findTwins(
   }
 }
 
+/** Whether a changed layer is another element now, such as `h4` for `h3`. */
+export const isRetagged = ({ kind, before, after }: LayerChange) =>
+  kind === "changed" && before!.name !== after!.name;
+
 /** The closest layer around one that is in both versions. */
 function around({ parent }: Tree) {
   while (parent && !parent.twin) parent = parent.parent;
@@ -360,7 +387,14 @@ export function layerChanges(
     const node = layer.id;
     if (twin) {
       const both = { node, before: twin.layer, after: layer };
-      if (twin.own !== b.own) changes.push({ kind: "changed", ...both });
+      const isFull = [twin, b].some((t) => t.children.some(isWithin));
+      const says = twin.words !== b.words;
+      if (twin.own !== b.own || (!isFull && twin.code !== b.code))
+        changes.push({
+          kind: "changed",
+          ...both,
+          ...((says || !isFull) && { whole: true }),
+        });
       if (moved.has(b))
         changes.push({
           kind: "moved",

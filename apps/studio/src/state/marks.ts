@@ -8,8 +8,9 @@ import { getSession, holderOf, useStudio } from "./store";
 
 export type Mark = Exclude<LayerChange["kind"], "removed">;
 type Marks = ReadonlyMap<string, Mark>;
-export const keyOf = ({ kind, node, index }: LayerChange) =>
-  `${kind} ${node} ${index ?? ""}`;
+/** Several that are gone can have been in the same place. */
+export const keyOf = ({ kind, node, before }: LayerChange) =>
+  kind === "removed" ? `${kind} ${node} ${before!.id}` : `${kind} ${node}`;
 /** Which layers of a version are new or differ from an earlier one. */
 export const changedLayers = (
   before: readonly Layer[],
