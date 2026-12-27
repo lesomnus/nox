@@ -778,9 +778,7 @@ export class EditSession {
       const { entry } = await client.call("history.read", { entry: step.id });
       const { before, after } =
         entry.files.find((f) => f.document === document)?.revisions ?? {};
-      const values = entry.commands.every((c) =>
-        isValue(c as AnyCommand),
-      );
+      const values = entry.commands.every((c) => isValue(c as AnyCommand));
       if (after !== at || !before || !values) return false;
       at = before;
     }
