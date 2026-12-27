@@ -238,7 +238,7 @@ function mismatches(key: string, field: PropField, prop: PropType) {
   if (field.kind === "number" || field.kind === "space")
     need(prop.number, "is not a number");
   if (field.kind === "text") need(prop.open, "is not free text");
-  if (field.css) need(prop.open, "does not take raw CSS");
+  if (field.css || field.fractions) need(prop.open, "does not take raw CSS");
   for (const keyword of field.keywords ?? [])
     need(literals.includes(keyword), `has no keyword ${keyword}`);
   if (field.tokens)

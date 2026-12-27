@@ -21,6 +21,11 @@ type Details = {
   values?: number;
   /** Also accepts a CSS track list or an array of pixels and CSS tracks. */
   tracks?: boolean;
+  /**
+   * Also accepts a list of tracks in `fr` as a string, and no other CSS. It goes without `css`: an
+   * older Studio that reads this catalog takes numbers only then, and nothing that would throw.
+   */
+  fractions?: boolean;
   /** Negative numbers are meaningful. */
   signed?: boolean;
   /** Can be overridden in the component's `below` rules. */
@@ -41,7 +46,8 @@ export type CssSyntax =
   | "background"
   | "border"
   | "ratio"
-  | "tracks";
+  | "tracks"
+  | "fractions";
 
 export type Field = Details &
   (

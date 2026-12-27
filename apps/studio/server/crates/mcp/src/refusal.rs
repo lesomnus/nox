@@ -77,7 +77,9 @@ fn values(field: &Value, catalog: &Value) -> Option<String> {
     let names = tokens.iter().chain(items(&field["keywords"]));
     let names: Vec<_> = names.map(Value::to_string).collect();
     takes.extend((!names.is_empty()).then(|| format!("one of {}", names.join(", "))));
-    if field["css"] == true && !takes.is_empty() {
+    if field["fractions"] == true {
+        takes.push("shares as text such as 2fr 3fr".into());
+    } else if field["css"] == true && !takes.is_empty() {
         takes.push("CSS as text".into());
     }
     (!takes.is_empty()).then(|| takes.join(", or "))
