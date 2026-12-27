@@ -9,6 +9,7 @@ import {
   comesBack,
   deniedOffline,
   areLoose,
+  isLoose,
   copyInto,
   getSession,
   getState,
@@ -18,9 +19,10 @@ import {
   removeLayers,
   run,
   runCode,
+  separateCopies,
   wholeModel,
 } from "./store";
-import { indexOf, outermost, parentOf } from "./tree";
+import { indexOf, outermost, parentOf, pathTo } from "./tree";
 
 /** What was copied last on this page. The system clipboard has the same as text. */
 let clip:
@@ -172,7 +174,19 @@ export function paste(given = clip?.text) {
         "Select a container to paste into, such as a Stack or Box.",
     );
   }
-  if (whole) return copyInto(ids, place);
+  // A copy next to the element goes on to its place, which works neither for one that nothing can
+  // be next to nor for a place in the element itself. Those start with what they look like now.
+  const into = pathTo(layers, place.parent).map((l) => l.id);
+  const itself = ids.some((id) => into.includes(id));
+  const direct = whole && !itself && ids.every((id) => isLoose(byId(id)));
+  if (direct) return copyInto(ids, place);
+  // What is around the element has the same values for a copy inside.
+  if (whole && itself && hasCode(source)) return pasteInside(ids, place);
+  if (whole && !rootsOf(given)) return pasteForeign();
+  if (whole && hasCode(source))
+    return notify(
+      "This layer uses code of its place, so a copy of it can only go inside of it.",
+    );
   if (hasCode(source))
     return notify(
       "This was copied from another screen and uses its code. Only fixed properties can be pasted.",
@@ -187,6 +201,29 @@ export function paste(given = clip?.text) {
       (ok) => ok && notify("Pasted the text of the clipboard as a Text."),
     );
   return added;
+}
+
+const byId = (id: string) => {
+  const { layers } = getState().model;
+  return layers[indexOf(layers, id)] as Layer | undefined;
+};
+/** Paste elements with their code into one of them. */
+async function pasteInside(ids: readonly string[], { parent, index }: Place) {
+  const { revision } = getState().model;
+  const saved = runCode(
+    textsOf(ids).map((code, i) => ({
+      type: "insert_jsx" as const,
+      id: parent,
+      code,
+      ...(index !== undefined && { index: index + i }),
+    })),
+    `Paste ${counted(ids.length)}`,
+    revision,
+    { follow: "new" },
+  );
+  if (!(await saved)) return;
+  const { model, selection } = getState();
+  await separateCopies(selection, model.revision, saved);
 }
 
 /** Paste components of the app with the imports that they need here. */
