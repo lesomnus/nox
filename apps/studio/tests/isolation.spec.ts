@@ -438,22 +438,25 @@ test.describe("the files", () => {
     expect((await get(`/@fs${inside}/notes.txt`)).text).toBe("of the project");
   });
 
-  test("are not read by an import from somewhere else", async ({ studio }) => {
-    const good = studio.read();
-    for (const [file, end] of [
-      ["secret.txt", "?raw"],
-      ["secret.txt", "?url"],
-      ["secret.json", ""],
-    ]) {
+  for (const [file, end] of [
+    ["secret.txt", "?raw"],
+    ["secret.txt", "?url"],
+    ["secret.json", ""],
+  ])
+    test(`are not read by an import of ${file}${end} from somewhere else`, async ({
+      studio,
+    }) => {
       const path = join(outside, file);
-      studio.write(
-        good.replace(
-          "import {Stack",
-          `import secret from "${path}${end}";\n$&`,
-        ) + `\nconsole.log(JSON.stringify(secret));\n`,
+      const refused = studio.page.waitForEvent("console", (message) =>
+        message.text().includes("Failed to reload"),
       );
-      const notice = studio.page.locator(".problem-notice");
-      await expect(notice).toBeVisible();
+      studio.write(
+        studio
+          .read()
+          .replace("import {Stack", `import secret from "${path}${end}";\n$&`) +
+          `\nconsole.log(JSON.stringify(secret));\n`,
+      );
+      await refused;
       const frame = await frameOf(studio);
       // Vite serves what a module names, and the module above did.
       const texts = await frame.evaluate(
@@ -462,10 +465,7 @@ test.describe("the files", () => {
         ["", "?raw", "?import&raw", "?import"].map((e) => `/@fs${path}${e}`),
       );
       expect(texts.join()).not.toMatch(leak);
-      await studio.writeOutside(good);
-      await expect(notice).toHaveCount(0);
-    }
-  });
+    });
 });
 
 test("only a page of Studio can make Vite open an editor", async ({
