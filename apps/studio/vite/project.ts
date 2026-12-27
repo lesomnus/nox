@@ -18,6 +18,8 @@ import { searchingIn } from "./tailwind";
 import { base, packageRoot, studioRoot } from "./config";
 import { noxStudio } from "./index";
 import { LiveApp } from "./live-app";
+import { networkFrom } from "./network";
+import { linkedPackages } from "./reading";
 import { findScreens } from "./screens";
 
 export type ProjectOptions = {
@@ -123,6 +125,17 @@ async function uiNames() {
   return new Set(names.flat());
 }
 
+/** The files and directories that the app has short names for. */
+function aliased({ resolve: names }: UserConfig) {
+  const all: unknown[] = Array.isArray(names?.alias)
+    ? names.alias.map((a: { replacement: string }) => a.replacement)
+    : Object.values(names?.alias ?? {});
+  return all.filter(
+    (path): path is string =>
+      typeof path === "string" && isAbsolute(path) && existsSync(path),
+  );
+}
+
 /** What a project says about itself, and where it is. */
 async function readProject(from: string, named?: string) {
   const file = named ? resolve(from, named) : found(from, "nox-studio.config");
@@ -204,6 +217,7 @@ export async function projectConfig(
     nox,
   });
   for (const notice of about.info.notices) console.warn(notice);
+  const network = networkFrom(config.frameNetwork, config.frameHosts);
   const port = options.port ?? config.port;
   if (port !== undefined && !(Number.isInteger(port) && port >= 0))
     throw new Error("The port has to be a number.");
@@ -219,7 +233,19 @@ export async function projectConfig(
       server: {
         ...(port !== undefined && { port }),
         fs: {
-          allow: [packageRoot, root, searchForWorkspaceRoot(root)],
+          // Not the whole workspace, which has the sources and the notes of other projects.
+          allow: [
+            packageRoot,
+            root,
+            directory,
+            appDirectory,
+            join(searchForWorkspaceRoot(root), "node_modules"),
+            ...linkedPackages(root),
+            ...aliased(app),
+            ...(app.server?.fs?.allow ?? []).map((path) =>
+              resolve(appDirectory, app.root ?? "", path),
+            ),
+          ],
         },
       },
       optimizeDeps: {
@@ -241,6 +267,7 @@ export async function projectConfig(
           setup,
           stateDir,
           app: about,
+          network,
           executionPolicy: (process.env.NOX_STUDIO_EXECUTION_POLICY ||
             undefined) as ExecutionPolicy | undefined,
         }),

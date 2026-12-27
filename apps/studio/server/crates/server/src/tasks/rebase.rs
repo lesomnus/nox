@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::amend::Version;
-use super::{Draft, Execution, State, Task};
+use super::{Draft, Execution, Reached, State, Task};
 use crate::engine_api::guarded;
 use crate::error::{Code, Failure, Outcome};
 use crate::merge::{Hunk, fits, hunks, join, merge, names_known, parts};
@@ -94,6 +94,11 @@ impl Core {
             shown,
             code: draft.code,
             changes: guarded(|| self.engine.summarize(&current, &source, &path))?,
+            reached: if self.tasks.get(id)?.is_foreign() {
+                self.reach(&current, &source, &path)?
+            } else {
+                Reached::default()
+            },
             base: current.clone(),
             source,
         };
@@ -396,6 +401,7 @@ impl Core {
             task.reason = None;
             task.step += 1;
         }
+        self.assess(&params.task)?;
         self.announce_task(&params.task)?;
         self.announce_drafts(&params.task, documents.iter());
         let view = self.tasks.get(&params.task)?.view();

@@ -36,6 +36,7 @@ pub enum Code {
     ExecutionPending,
     ExecutionDenied,
     ExecutionNotPending,
+    AcknowledgementRequired,
     ReviewRequired,
     ExpansionPending,
     ExpansionNotFound,
@@ -82,6 +83,7 @@ impl Code {
             | Code::TaskClosed
             | Code::NotPreviewed
             | Code::ExecutionPending
+            | Code::AcknowledgementRequired
             | Code::ExecutionNotPending
             | Code::ReviewRequired
             | Code::ExpansionPending

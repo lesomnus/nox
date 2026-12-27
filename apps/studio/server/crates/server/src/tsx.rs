@@ -2,14 +2,16 @@
 
 use std::sync::Arc;
 
-use nox_studio_engine::{BatchError as Refused, Catalog, Engine as Tsx, is_broken_sheet, is_sheet};
+use nox_studio_engine::{
+    BatchError as Refused, Catalog, Engine as Tsx, capabilities, is_broken_sheet, is_sheet,
+};
 use oxc::allocator::Allocator;
 use oxc::parser::Parser;
 use oxc::span::SourceType;
 
 use crate::engine_api::{
-    BatchError, ChangeSummary, Diagnostic, EditCommand, EditError, Edited, Engine, LayerScope,
-    Load, Model, Outline, RangeHandle, Scope,
+    BatchError, Capability, ChangeSummary, Diagnostic, EditCommand, EditError, Edited, Engine,
+    LayerScope, Load, Model, Outline, RangeHandle, Scope,
 };
 
 pub struct TsxEngine {
@@ -84,6 +86,10 @@ impl Engine for TsxEngine {
         load: Load,
     ) -> Option<String> {
         self.engine.circle(file, before, after, code, load)
+    }
+
+    fn capabilities(&self, before: &str, after: &str, file: &str) -> Vec<Capability> {
+        capabilities(before, after, file)
     }
 
     fn outline(&self, source: &str, file: &str) -> Outline {

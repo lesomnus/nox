@@ -7,6 +7,7 @@ import { catalogVersion, componentNames } from "../../../tooling/catalog";
 import type { CatalogData } from "../../../tooling/catalog/adopt";
 import type { AppProject, ScreenProp } from "./components";
 import type { TailwindTheme } from "../src/state/tailwind";
+import type { FrameNetwork } from "../src/client/network";
 import type { Formats } from "./format";
 
 /** What Studio knows about the app besides its files. The page gets all of it. */
@@ -23,6 +24,8 @@ export type AppInfo = {
   format?: Formats;
   /** What does not fit together, for the person at the screen. */
   notices: string[];
+  /** Where the code of the screens may go. */
+  network?: FrameNetwork;
   /** The types are being read. The components are missing, or those of an earlier start. */
   reading?: boolean;
 };

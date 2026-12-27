@@ -256,6 +256,8 @@ export const test = base.extend<{
   types: boolean;
   /** Other files next to the screen, by name. */
   files: Record<string, string>;
+  /** Where the code of the screen may go: a mode, and the hosts after it. */
+  network: string;
   studio: Studio;
 }>({
   source: [profile, { option: true }],
@@ -264,7 +266,11 @@ export const test = base.extend<{
   logs: [undefined, { option: true }],
   types: [false, { option: true }],
   files: [{}, { option: true }],
-  studio: async ({ page, source, agent, logs, types, files }, use) => {
+  network: ["", { option: true }],
+  studio: async ({ page, source, agent, logs, types, files, network }, use) => {
+    const [mode = "", ...hosts] = network.split(" ");
+    process.env.NOX_STUDIO_FRAME_NETWORK = mode;
+    process.env.NOX_STUDIO_FRAME_HOSTS = hosts.join();
     const root = resolve("apps/studio");
     const dir = mkdtempSync(resolve(root, ".screen-"));
     const file = resolve(dir, "profile.tsx");

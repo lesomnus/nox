@@ -34,6 +34,7 @@ import { goTo, pathsOf, retryTask, takeOver, useAssistant } from "./state";
 import { DiffDialog } from "./diff-view";
 import { Changes, useTexts } from "./changes";
 import { isLost, LostActions } from "./lost";
+import { agreedTo, asksFor, Reach, TICK_FIRST, useUnanswered } from "./reach";
 import { endOf, kindsOf, placesOf } from "./words";
 
 export const useServer = () => useServerState(getSession().client);
@@ -216,6 +217,9 @@ export function Dock() {
 }
 export const needsRun = ({ execution }: TaskWithDrafts) =>
   execution === "pending" || execution === "denied";
+/** Whether a draft has a question that has to be answered before it is saved. */
+export const isAsking = (task: TaskWithDrafts) =>
+  needsRun(task) || asksFor(task).length > 0;
 
 function Decision({ task }: { task: TaskWithDrafts }) {
   // The agent can go on with a draft that it finished before, and that one is not the last then.
@@ -271,6 +275,7 @@ export function countOf({ changes }: TaskWithDrafts) {
 /** Saves or discards a finished draft. */
 export function Decide({ task }: { task: TaskWithDrafts }) {
   const { execution } = task;
+  const unanswered = useUnanswered(task);
   return (
     <Actions>
       {(act) => (
@@ -280,11 +285,13 @@ export function Decide({ task }: { task: TaskWithDrafts }) {
             variant="solid"
             // The first question is whether the code may run.
             className={execution === "pending" ? undefined : "primary"}
-            disabled={execution === "denied"}
+            disabled={execution === "denied" || unanswered}
             title={
               execution === "denied"
                 ? "Saved code runs. Allow it first."
-                : undefined
+                : unanswered
+                  ? `Saved code runs. ${TICK_FIRST}.`
+                  : undefined
             }
             onClick={act(() => saveDraft(task))}
           >
@@ -312,7 +319,7 @@ export async function saveDraft({ id }: TaskWithDrafts) {
   const { client } = getSession();
   await settleEdits();
   const task = client.state?.tasks.find((t) => t.id === id);
-  if (task && isActive(task)) await commitTask(client, task);
+  if (task && isActive(task)) await commitTask(client, task, agreedTo(task));
 }
 /** Says what became of what the person changed in the draft. */
 export function yoursOf({ byHand }: TaskWithDrafts) {
@@ -392,16 +399,33 @@ export function RunCard({ task }: { task: TaskWithDrafts }) {
   const { execution } = task;
   const [reading, setReading] = useState(false);
   const code = useTexts(reading, task.step, () => textsOf(task));
-  if (execution !== "pending" && execution !== "denied") return null;
+  const unanswered = useUnanswered(task);
+  const mine = isMine(task);
+  const policy = state?.policy.execution;
+  const trusted = policy === "trusted-session" && task.capabilities.length > 0;
+  if (!isAsking(task) && !(trusted && task.state === "submitted")) return null;
   const icon = <Glyph name="play" size={14} />;
   const client = () => getSession().client;
-  if (state?.policy.execution === "never")
+  const reach = <Reach task={task} answer={mine} />;
+  // It runs already, and what is left is to say what it does.
+  if (!needsRun(task))
+    return (
+      <Card
+        icon={icon}
+        title={trusted ? "What the new code does" : "Before you save this"}
+        tone={trusted ? undefined : "ask"}
+      >
+        {reach}
+      </Card>
+    );
+  if (policy === "never")
     return (
       <Card icon={icon} title="This code runs after you save it">
         <p>
           Studio is set up not to run code from an agent before that. The canvas
           shows the version without it.
         </p>
+        {reach}
       </Card>
     );
   const denied = execution === "denied";
@@ -418,9 +442,10 @@ export function RunCard({ task }: { task: TaskWithDrafts }) {
           ? "The canvas shows the version without it. Run it after all, or discard the changes."
           : `${speakerOf(task.by.label)} wrote new code. Until you run it, the canvas shows the version without it.`}
         {!denied &&
-          " It runs with the screen, where it can use the network but not the edit server."}
+          " It runs with the screen, and has no access to the edit server."}
       </p>
-      {isMine(task) ? (
+      {reach}
+      {mine ? (
         <Actions>
           {(act) => (
             <>
@@ -428,7 +453,11 @@ export function RunCard({ task }: { task: TaskWithDrafts }) {
                 type="button"
                 variant="solid"
                 className={denied ? undefined : "primary"}
-                onClick={act(() => approveExecution(client(), task))}
+                disabled={unanswered}
+                title={unanswered ? `${TICK_FIRST}.` : undefined}
+                onClick={act(() =>
+                  approveExecution(client(), task, agreedTo(task)),
+                )}
               >
                 Run code
               </Button>

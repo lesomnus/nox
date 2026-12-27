@@ -591,6 +591,9 @@ pub struct TaskExecutionResolve {
     /// The step the answer is about.
     pub step: u64,
     pub approve: bool,
+    /// The `grant` of every capability that the person agreed to by name.
+    #[serde(default)]
+    pub acknowledge: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -601,6 +604,9 @@ pub struct TaskCommit {
     /// The answer to the last batch showed the step to the person, so it needs no preview.
     #[serde(default)]
     pub shown: bool,
+    /// As in `TaskExecutionResolve`.
+    #[serde(default)]
+    pub acknowledge: Vec<String>,
 }
 
 /// One change of a person from the lease to the file.

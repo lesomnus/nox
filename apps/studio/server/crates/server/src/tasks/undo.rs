@@ -113,8 +113,20 @@ impl Core {
             }
         }
         let mut files = Vec::new();
-        for (document, draft) in &drafts {
+        for (document, draft) in &mut drafts {
             let path = &self.document(document)?.relative;
+            if task.is_foreign() {
+                draft.reached = self.reach(&draft.base, &draft.source, path)?;
+                // An address that nobody agreed to waits, however it came back.
+                let mut grants = draft.reached.grants();
+                if !self.trusts() && grants.any(|g| !task.acknowledged.contains(g)) {
+                    draft.code = true;
+                    if let Some(old) = task.drafts.get(document) {
+                        let now = || (old.revision.clone(), old.source.clone());
+                        draft.shown.get_or_insert_with(now);
+                    }
+                }
+            }
             files.push(json!({
                 "document": document,
                 "revision": draft.revision,

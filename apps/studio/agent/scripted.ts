@@ -192,6 +192,43 @@ const scripts: Script[] = [
     },
   },
   {
+    // Code that a person has to look at twice.
+    request: /load (?:the |a )?note from (\S+)/i,
+    async run(use, [, from]) {
+      const { path, component } = await target(use);
+      const include = ["layers", "outline"];
+      const read = await use("studio_read", { path, include });
+      const owner: string =
+        component ??
+        read.outline.find((s: { kind: string }) => s.kind === "component").name;
+      const stack = read.layers.find((l: Layer) => l.name === "Stack");
+      if (!stack) return "There is no Stack here that could hold the note.";
+      const isAddress = /^(https?:|\/)/.test(from);
+      const address = isAddress ? JSON.stringify(from) : `String(${from})`;
+      await edit(use, path, read.revision, [
+        { type: "add_import", module: "react", name: "useState" },
+        { type: "add_import", module: "@lesomnus/nox", name: "Button" },
+        { type: "add_state", component: owner, name: "note", init: '"Load"' },
+        {
+          type: "add_function",
+          component: owner,
+          code: `const loadNote = () => {
+  fetch(${address})
+    .then((answer) => answer.text())
+    .then(setNote, () => setNote("No answer"));
+};`,
+        },
+        {
+          type: "insert_jsx",
+          id: stack.id,
+          code: "<Button onClick={loadNote}>{note}</Button>",
+        },
+      ]);
+      await use("studio_preview");
+      return `Added a button that loads the note from ${from}.`;
+    },
+  },
+  {
     request: /gap (?:larger|bigger)|(?:larger|bigger) gap/i,
     async run(use) {
       const { path } = await target(use);
@@ -386,7 +423,7 @@ export class Scripted implements Provider {
           `I got ${turn.images.map((i) => i.type).join(" and ")}, but I am a script and cannot see.`,
         );
       await say(
-        "I am a script and know these requests:\n\n- Add a follow button\n- Make this section more compact\n- Stack these fields below 480px\n- Add a loading state\n- Polish this card\n- Make the gap larger\n- Change the title to …\n- Take a screenshot",
+        "I am a script and know these requests:\n\n- Add a follow button\n- Make this section more compact\n- Stack these fields below 480px\n- Add a loading state\n- Polish this card\n- Make the gap larger\n- Change the title to …\n- Take a screenshot\n- Load the note from …",
       );
     } finally {
       // About what the words would be for a model.

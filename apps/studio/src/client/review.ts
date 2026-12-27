@@ -3,6 +3,7 @@ import type { StudioClient } from "./client";
 import {
   OPERATIONS,
   StudioError,
+  type Capability,
   type ChangeSummary,
   type LeaseGrant,
   type Permissions,
@@ -121,11 +122,27 @@ export async function denyScope(client: StudioClient, task: Task) {
 }
 
 /**
- * Lets the code of the step the person looked at run in the preview. Pass the task that was on
- * the screen, not a newer one.
+ * What a person has to agree to by name before the code of a task runs, once each. The server
+ * refuses `approveExecution` and `commitTask` without the `grant` of each.
  */
-export const approveExecution = (client: StudioClient, task: Task) =>
-  answerExecution(client, task, true);
+export function openGrants({ capabilities, acknowledged }: Task): Capability[] {
+  const open = capabilities.filter(
+    ({ grant }) => grant !== null && !acknowledged.includes(grant),
+  );
+  return open.filter(
+    (c, at) => open.findIndex(({ grant }) => grant === c.grant) === at,
+  );
+}
+
+/**
+ * Lets the code of the step the person looked at run in the preview. Pass the task that was on
+ * the screen, not a newer one, and what the person agreed to of its `openGrants`.
+ */
+export const approveExecution = (
+  client: StudioClient,
+  task: Task,
+  acknowledge: string[] = [],
+) => answerExecution(client, task, true, acknowledge);
 export const denyExecution = (client: StudioClient, task: Task) =>
   answerExecution(client, task, false);
 
@@ -133,14 +150,21 @@ async function answerExecution(
   client: StudioClient,
   { id, step }: Task,
   approve: boolean,
+  acknowledge: string[] = [],
 ) {
-  const params = { task: id, step, approve };
+  const params = { task: id, step, approve, acknowledge };
   return (await client.call("task.execution.resolve", params)).task;
 }
 
-/** Saves a submitted task as one history entry. This also allows its code to run. */
-export const commitTask = (client: StudioClient, { id, step }: Task) =>
-  client.call("task.commit", { task: id, step });
+/**
+ * Saves a submitted task as one history entry. This also allows its code to run, so it needs what
+ * `approveExecution` does.
+ */
+export const commitTask = (
+  client: StudioClient,
+  { id, step }: Task,
+  acknowledge: string[] = [],
+) => client.call("task.commit", { task: id, step, acknowledge });
 
 /** Discards a task, also while the AI session still works on it. The files come back. */
 export const discardTask = async (client: StudioClient, { id }: Task) =>
