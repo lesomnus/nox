@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { normalizePath, type Plugin, type ViteDevServer } from "vite";
 import { AGENT_PREFIX, handleAgent } from "../agent/http";
 import { AgentRunner } from "../agent/runner";
+import { hearLastChange } from "./last-change";
 import { StudioClient } from "../src/client/client";
 import { openNetwork, type FrameNetwork } from "../src/client/network";
 import type { ExecutionPolicy } from "../src/client/protocol";
@@ -252,6 +253,7 @@ export function noxStudio({
         ),
       ]);
       prebuilt = parts;
+      hearLastChange(vite);
       if (parts.sources.length) {
         vite.watcher.add(parts.sources);
         vite.watcher.on("all", (_, file) => {

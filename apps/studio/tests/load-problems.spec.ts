@@ -91,6 +91,37 @@ test("a file that the screen imports can be what is wrong", async ({
   await expect(notice).toHaveCount(0);
 });
 
+test("a file that is saved again at once is shown as it is in the end", async ({
+  studio,
+  page,
+}) => {
+  const words = join(dirname(studio.file), "words.tsx");
+  writeFileSync(words, `export const title = "Hello";\n`);
+  studio.write(good);
+  await expect(studio.node(1)).toHaveText("Hello");
+
+  // Such as by a formatter, once the page has the version before it.
+  const saveAgain = async (first: string, second: string) => {
+    const served = page.waitForResponse(/words\.tsx\?t=/);
+    writeFileSync(words, first);
+    await served;
+    writeFileSync(words, second);
+  };
+  const notice = page.locator(".problem-notice");
+  for (const n of [1, 2, 3]) {
+    await saveAgain(
+      `export const title = "Saved ${n}";\n`,
+      `export const title = "Formatted ${n}";\n`,
+    );
+    await expect(studio.node(1)).toHaveText(`Formatted ${n}`);
+  }
+  await saveAgain(
+    `export const title = "Fine";\n`,
+    `export const title = "Broken;\n`,
+  );
+  await expect(notice).toContainText("words.tsx");
+});
+
 test.describe("an agent", () => {
   test.use({
     agent: "scripted",
