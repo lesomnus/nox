@@ -10291,6 +10291,243 @@
     }
   },
   {
+    "name": "section group: three columns",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": { "type": "set", "id": "n0", "name": "columns", "value": 3 },
+    "expect": {
+      "output": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={3}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "section group: columns 2fr 3fr",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "columns",
+      "value": "2fr 3fr"
+    },
+    "expect": {
+      "output": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns=\"2fr 3fr\">\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "section group: columns 1.5fr  1fr",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "columns",
+      "value": "1.5fr  1fr"
+    },
+    "expect": {
+      "output": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns=\"1.5fr  1fr\">\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "section group: columns 2fr",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": { "type": "set", "id": "n0", "name": "columns", "value": "2fr" },
+    "expect": {
+      "output": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns=\"2fr\">\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "section group: columns 0fr 1fr",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "columns",
+      "value": "0fr 1fr"
+    },
+    "expect": { "error": true, "code": "invalid_css" }
+  },
+  {
+    "name": "section group: columns .5fr 1fr",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "columns",
+      "value": ".5fr 1fr"
+    },
+    "expect": { "error": true, "code": "invalid_css" }
+  },
+  {
+    "name": "section group: columns -1fr 1fr",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "columns",
+      "value": "-1fr 1fr"
+    },
+    "expect": { "error": true, "code": "invalid_css" }
+  },
+  {
+    "name": "section group: columns 240px 1fr",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "columns",
+      "value": "240px 1fr"
+    },
+    "expect": { "error": true, "code": "invalid_css" }
+  },
+  {
+    "name": "section group: columns auto",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "columns",
+      "value": "auto"
+    },
+    "expect": { "error": true, "code": "invalid_css" }
+  },
+  {
+    "name": "section group: columns inherit",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "columns",
+      "value": "inherit"
+    },
+    "expect": { "error": true, "code": "invalid_css" }
+  },
+  {
+    "name": "section group: columns repeat(2, 1fr)",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "columns",
+      "value": "repeat(2, 1fr)"
+    },
+    "expect": { "error": true, "code": "invalid_css" }
+  },
+  {
+    "name": "section group: columns 1fr,1fr",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "columns",
+      "value": "1fr,1fr"
+    },
+    "expect": { "error": true, "code": "invalid_css" }
+  },
+  {
+    "name": "section group: columns 1e2fr 1fr",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "columns",
+      "value": "1e2fr 1fr"
+    },
+    "expect": { "error": true, "code": "invalid_css" }
+  },
+  {
+    "name": "section group: columns 1e2",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": { "type": "set", "id": "n0", "name": "columns", "value": "1e2" },
+    "expect": { "error": true, "code": "invalid_css" }
+  },
+  {
+    "name": "section group: columns empty",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": { "type": "set", "id": "n0", "name": "columns", "value": "" },
+    "expect": { "error": true, "code": "invalid_css" }
+  },
+  {
+    "name": "section group: columns 0",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": { "type": "set", "id": "n0", "name": "columns", "value": 0 },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "section group: columns 1.5",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": { "type": "set", "id": "n0", "name": "columns", "value": 1.5 },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "section group: columns as a list",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "columns",
+      "value": ["2fr", "3fr"]
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "section group: far too large a share",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "columns",
+      "value": "1000000fr 1fr"
+    },
+    "expect": { "error": true, "code": "out_of_range" }
+  },
+  {
+    "name": "section group: stacks below a width",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "collapseAt",
+      "value": 720
+    },
+    "expect": {
+      "output": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2} collapseAt={720}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "section group: stacks below a width in px",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "collapseAt",
+      "value": "720px"
+    },
+    "expect": {
+      "output": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2} collapseAt={720}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "section group: a percentage to stack at",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "collapseAt",
+      "value": "50%"
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "section group: reverses when stacked",
+    "source": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2}>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "reverseOnCollapse",
+      "value": true
+    },
+    "expect": {
+      "output": "import { Section, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <SectionGroup columns={2} reverseOnCollapse>\n      <Section>A</Section>\n      <Section>B</Section>\n    </SectionGroup>\n  );\n}\n"
+    }
+  },
+  {
     "name": "css: background #99999999",
     "source": "import { Stack, Text, Box, Grid, Button, Image, Tabs } from \"@lesomnus/nox\";\nexport default () => <Stack />;\n",
     "command": {

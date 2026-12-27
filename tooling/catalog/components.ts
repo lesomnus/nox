@@ -524,6 +524,12 @@ export const components = {
   SectionGroup: define<P<"SectionGroup">>()({
     id: "nox.section-group",
     category: "Sections",
+    props: {
+      // Without it the sections are one below the other. Other tracks than `fr` throw.
+      columns: { ...count, css: true, syntax: "tracks", fractions: true },
+      collapseAt: pixels,
+      reverseOnCollapse: flag,
+    },
     // Corners follow direct children, so nothing else may sit between them.
     slots: { children: { accepts: ["Section", "TableSection"], min: 1 } },
     example: "layout-sectionlayout--default",
