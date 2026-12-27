@@ -529,3 +529,56 @@ export default () => <Stack padding={20} height={500}>
     expect(places[4]! - places[0]!).toBeGreaterThan(30);
   });
 });
+
+test.describe("the document of a frame", () => {
+  /** Loads it again, and once more as soon as it is there if `twice`. */
+  const reload = (page: Page, twice = false) =>
+    page.evaluate((twice) => {
+      const art = document.querySelector<HTMLElement>(".art")!;
+      const iframe = art.querySelector("iframe")!;
+      const seen = { loads: 0, blank: false };
+      Object.assign(window, { seen });
+      const go = () =>
+        iframe.contentWindow!.postMessage({ nox: { type: "reload" } }, "*");
+      iframe.addEventListener("load", () => {
+        if (++seen.loads === 1 && twice) go();
+      });
+      new MutationObserver(() => {
+        seen.blank ||= "blank" in art.dataset && !("ready" in art.dataset);
+      }).observe(art, { attributes: true });
+      go();
+    }, twice);
+  const seen = (page: Page) =>
+    page.evaluate(
+      () =>
+        (window as unknown as { seen: { loads: number; blank: boolean } }).seen,
+    );
+
+  test("stays if another one was there a moment before", async ({
+    studio,
+    page,
+  }) => {
+    await reload(page, true);
+    await expect.poll(async () => (await seen(page)).loads).toBe(2);
+    await studio.loaded();
+    // Longer than Studio waits for a document to say that it is its own.
+    await page.waitForTimeout(1200);
+    expect((await seen(page)).loads).toBe(2);
+    await expect(studio.screen().getByText("Designer")).toBeVisible();
+  });
+
+  test("is hidden until the screen is in it", async ({ studio, page }) => {
+    await reload(page);
+    await expect.poll(async () => (await seen(page)).loads).toBe(1);
+    await studio.loaded();
+    expect((await seen(page)).blank).toBe(true);
+    await expect(studio.screen().getByText("Designer")).toBeVisible();
+  });
+
+  test("comes back after a page of somebody else", async ({ studio, page }) => {
+    const [frame] = page.frames().filter((f) => f !== page.mainFrame());
+    await frame.goto("about:blank");
+    await expect(studio.screen().getByText("Designer")).toBeVisible();
+    await studio.loaded();
+  });
+});

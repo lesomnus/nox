@@ -68,8 +68,12 @@ export class FrameLink {
   /** The focus is in a text field of the app. */
   typing = false;
   private ready = false;
-  /** The frame loads a document of Studio, and not one the app went to. */
+  /** A document of Studio said that it is here, and the event about its load is still to come. */
   private own = false;
+  /** Runs while a document loaded that did not say so yet. */
+  private strange = 0;
+  /** The document is new and has not told how it looks, so there is nothing to see in it. */
+  private empty = false;
   private state: FrameState | undefined;
   private sent = "";
   /** The position of a drag that the frame draws now, and the one that follows it. */
@@ -102,14 +106,24 @@ export class FrameLink {
   close() {
     window.removeEventListener("message", this.receive);
     this.iframe.removeEventListener("load", this.loaded);
+    clearTimeout(this.strange);
     this.settle();
+  }
+
+  /** Whether the frame shows the screen, maybe not at its final height yet. */
+  get drawn() {
+    return !!this.mirror && !this.empty;
   }
 
   /** Whether the frame shows the screen at its final height. */
   get settled() {
     const { snapshot } = this.mirror ?? {};
     // The first document has nothing in it.
-    return !!snapshot?.revision && snapshot.viewport === this.height.viewport;
+    return (
+      this.drawn &&
+      !!snapshot?.revision &&
+      snapshot.viewport === this.height.viewport
+    );
   }
 
   /** Forgets the screen, because the frame shows another one from now on. */
@@ -239,12 +253,16 @@ export class FrameLink {
   }
 
   private loaded = () => {
+    clearTimeout(this.strange);
+    const { own } = this;
+    this.own = false;
+    if (own) return;
     // The message of a document can come a moment after the event about it.
-    setTimeout(() => {
+    this.strange = window.setTimeout(() => {
+      this.strange = 0;
       // The app got away. Its page has another origin, so nothing else is known about it.
-      if (!this.own && this.iframe.isConnected)
+      if (this.iframe.isConnected)
         this.iframe.src = screenOrigin(location) + "/";
-      this.own = false;
     }, 500);
   };
 
@@ -259,13 +277,18 @@ export class FrameLink {
       case undefined:
         return;
       case "document":
-        this.own = true;
+        // The next load can come at once, so each one counts by itself.
+        this.own = !this.strange;
+        clearTimeout(this.strange);
+        this.strange = 0;
+        this.empty = true;
         this.ready = this.typing = false;
         clearTimeout(this.flying?.timer);
         this.flying = this.next = undefined;
         this.sent = "";
         this.page = undefined;
-        return this.settle();
+        this.settle();
+        return this.events.resized();
       case "ready":
         this.ready = true;
         if (this.state) this.show(this.state);
@@ -333,6 +356,7 @@ export class FrameLink {
     this.unknown = undefined;
     if (snapshot.revision !== this.mirror?.revision) this.stale = true;
     this.mirror = new Mirror(this.index, snapshot);
+    this.empty = false;
     // A frame that tries another height during a drag would flicker.
     const again =
       this.stale &&

@@ -52,10 +52,10 @@ const Frame = memo(function Frame({
     const now = `${height().shown}px`;
     if (style.height !== now) style.height = now;
   });
-  // 0: nothing was heard of it yet, 1: it has another height soon, 2: it is as it will stay.
+  // 0: nothing was heard of its document yet, 1: it has another height soon, 2: it is as it will stay.
   const phase = useMeasured(() => {
     const link = dom.links[index];
-    return link?.settled ? 2 : link?.mirror ? 1 : 0;
+    return link?.settled ? 2 : link?.drawn ? 1 : 0;
   });
   return (
     <div
