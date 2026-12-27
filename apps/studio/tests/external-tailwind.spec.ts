@@ -242,10 +242,13 @@ test("edits that follow each other at once all have their CSS", async ({
         await expect(screen.locator(".card")).toHaveCSS("padding-top", last(1));
       };
       await isStyled();
+      await expect(page.locator(".holder-banner")).toBeVisible();
       await page.getByRole("radio", { name: "Preview" }).check();
       await isStyled();
       await page.keyboard.press("Control+e");
       await outside.use("studio_cancel");
+      // The page takes the next request once it knows that this one is over.
+      await expect(page.locator(".holder-banner")).toHaveCount(0);
     }
     expect(app.diff()).toEqual([]);
   } finally {
