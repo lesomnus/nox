@@ -441,7 +441,7 @@ export function TextField({ layer, field }: FieldProps) {
         aria-label={spokenName(field.name, layer)}
         type="text"
         maxLength={512}
-        placeholder={isMixed(field) ? "Mixed" : String(field.default ?? "None")}
+        placeholder={isMixed(field) ? "Mixed" : usualOf(field, "None")}
         data-idle={!typing}
         value={draft ?? String(field.value ?? "")}
         onChange={(e) => start(e.target.value)}
@@ -461,6 +461,11 @@ export function TextField({ layer, field }: FieldProps) {
   );
 }
 
+const IN_CODE = "Set in code";
+/** What a field shows without a value. */
+const usualOf = ({ default: usual, coded }: Shown["field"], none: string) =>
+  usual !== undefined ? String(usual) : coded ? IN_CODE : none;
+
 export function ChoiceField({ layer, field, inherited }: Shown) {
   if (field.kind !== "choice") return null;
   const value = field.value ?? field.default;
@@ -475,7 +480,13 @@ export function ChoiceField({ layer, field, inherited }: Shown) {
       <ValueMenu
         label={spokenName(field.name, layer)}
         value={own}
-        display={mixed ? "Mixed" : own ? undefined : inherited || "Auto"}
+        display={
+          mixed
+            ? "Mixed"
+            : own
+              ? undefined
+              : inherited || usualOf(field, "Auto")
+        }
         muted={field.value === undefined}
         searchable={icons}
         options={options.map((value) => ({
@@ -504,7 +515,7 @@ function AllowedField({ layer, field }: FieldProps) {
       <ValueMenu
         label={spokenName(field.name, layer)}
         value={own}
-        display={mixed ? "Mixed" : own || "Auto"}
+        display={mixed ? "Mixed" : own || usualOf(field, "Auto")}
         muted={field.value === undefined}
         options={options.map((value) => ({ value, label: value }))}
         choose={(value) =>
@@ -519,6 +530,7 @@ function AllowedField({ layer, field }: FieldProps) {
 
 export function BooleanField({ layer, field }: FieldProps) {
   const id = useId();
+  const isCoded = !!field.coded && !isMixed(field) && field.value === undefined;
   return (
     <Row
       label={labelOf(field.name, layer)}
@@ -529,11 +541,12 @@ export function BooleanField({ layer, field }: FieldProps) {
         id={id}
         aria-label={spokenName(field.name, layer)}
         checked={!isMixed(field) && !!(field.value ?? field.default)}
-        indeterminate={isMixed(field)}
+        indeterminate={isMixed(field) || isCoded}
         onChange={(e) =>
           void setProps(layer.id, { [field.name]: e.target.checked })
         }
       />
+      {isCoded && <span className="field-coded">{IN_CODE}</span>}
     </Row>
   );
 }
@@ -793,16 +806,18 @@ export const NumberField = memo(function NumberField({
         ? String(Math.round(measured ?? 0))
         : fallback !== undefined
           ? String(fallback)
-          : inherited
-            ? inherited
-            : measured !== undefined
-              ? String(Math.round(measured))
-              : (field.kind === "space" && name !== "basis") ||
-                  name === "radius"
-                ? "0"
-                : /^(min|max)[WH]/.test(name)
-                  ? "None"
-                  : "Auto";
+          : field.coded
+            ? IN_CODE
+            : inherited
+              ? inherited
+              : measured !== undefined
+                ? String(Math.round(measured))
+                : (field.kind === "space" && name !== "basis") ||
+                    name === "radius"
+                  ? "0"
+                  : /^(min|max)[WH]/.test(name)
+                    ? "None"
+                    : "Auto";
   const plain = draft === undefined && !token;
   const control = (
     <div className="number" data-token={token && draft === undefined}>

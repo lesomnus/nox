@@ -1,5 +1,6 @@
 import ts from "typescript";
 import type { PropField } from "../../../../tooling/catalog";
+import { constantsOf, defaultsIn, type Plain } from "./defaults";
 import { scalar } from "./literal";
 
 type Fields = Map<string, PropField>;
@@ -66,37 +67,28 @@ export function declaredProps(
 }
 const unsettable = (name: string) => ["key", "ref", "children"].includes(name);
 
-/** What a component gives its props if nobody passes them, as far as that is a plain value. */
-export function defaultsOf(declaration: ts.Node) {
-  const defaults = new Map<string, string | number | boolean>();
-  const pattern = propsParameter(declaration)?.name;
-  if (!pattern || !ts.isObjectBindingPattern(pattern)) return defaults;
-  for (const { propertyName, name, initializer } of pattern.elements) {
-    const key = propertyName ?? name;
-    const value = scalar(initializer);
-    if (
-      (ts.isIdentifier(key) || ts.isStringLiteral(key)) &&
-      value !== undefined
-    )
-      defaults.set(key.text, value as string | number | boolean);
-  }
-  return defaults;
+/** What a component gives its props if nobody passes them. Undefined for what only code tells. */
+export function defaultsOf(ast: ts.SourceFile, declaration: ts.Node) {
+  const component = functionOf(declaration);
+  if (!component) return new Map<string, Plain | undefined>();
+  const constants = constantsOf(ts, ast);
+  return defaultsIn(ts, component, (it) => constants.get(it.getText(ast)));
 }
 
-/** The first parameter of a component. */
-function propsParameter(node: ts.Node): ts.ParameterDeclaration | undefined {
+/** The function of a component, also if a variable has it. */
+function functionOf(node: ts.Node): ts.FunctionLikeDeclaration | undefined {
   if (
     ts.isFunctionDeclaration(node) ||
     ts.isArrowFunction(node) ||
     ts.isFunctionExpression(node)
   )
-    return node.parameters[0];
+    return node;
   if (!ts.isVariableDeclaration(node) || !node.initializer) return;
   let value: ts.Expression = node.initializer;
   // memo(function Card(props: Props) {})
   while (ts.isCallExpression(value) && value.arguments.length)
     value = value.arguments[0];
-  return propsParameter(value);
+  return functionOf(value);
 }
 function propsType(node: ts.Node): ts.TypeNode | undefined {
   // const Card: FC<Props> = …
@@ -104,7 +96,7 @@ function propsType(node: ts.Node): ts.TypeNode | undefined {
     return ts.isTypeReferenceNode(node.type)
       ? node.type.typeArguments?.[0]
       : undefined;
-  return propsParameter(node)?.type;
+  return functionOf(node)?.parameters[0]?.type;
 }
 function membersOf(ast: ts.SourceFile, type: ts.TypeNode) {
   if (ts.isTypeLiteralNode(type)) return type.members;

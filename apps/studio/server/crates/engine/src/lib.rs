@@ -10,6 +10,7 @@ mod circle;
 mod code;
 mod content;
 mod css;
+mod defaults;
 mod document;
 mod edit;
 mod error;

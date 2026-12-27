@@ -1,6 +1,7 @@
 // Components that a copied element uses besides those of Nox, and how another file gets them.
 import {
   components,
+  fromOf,
   moduleOf,
   moduleOfFile,
   specifierOf,
@@ -110,7 +111,12 @@ export function bring(
     let local = tag;
     for (let n = 2; isTaken(local); n++) local = `${tag}${n}`;
     calls.set(tag, local);
-    add(specifierOf(project, file, module, modules), name, local);
+    // What the types do not know is a component, and those are in such files.
+    const from = !module.startsWith("/")
+      ? module
+      : (project.components.find((c) => c.modules.includes(module))?.from ??
+        fromOf(project, `${module.slice(1)}.tsx`, modules));
+    add(specifierOf(project, file, from, modules), name, local);
   }
   const nox = new Set<string>();
   const renamed = texts.map((text) =>
