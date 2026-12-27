@@ -77,3 +77,44 @@ export default () => (
     await expect(content.locator(field)).toHaveCount(0);
   });
 });
+
+test("a new dialog closes when something outside of it is selected", async ({
+  studio,
+  page,
+}) => {
+  const add = async (query: string) => {
+    await page.keyboard.press("/");
+    await page.getByRole("combobox", { name: "Find a component" }).fill(query);
+    await page.keyboard.press("Enter");
+  };
+  const dialog = studio.screen().getByRole("dialog");
+  const row = (name: RegExp) =>
+    studio.layers().filter({ hasText: name }).first();
+  const eye = page.getByRole("button", { name: "Show Dialog while designing" });
+  await studio.selectLayer(3);
+  await add("dialog");
+  await expect(dialog).toBeVisible();
+  // What is inside keeps it open.
+  await row(/^DialogBody/).click();
+  await expect(dialog).toBeVisible();
+  await studio.selectLayer(0);
+  await expect(dialog).toBeHidden();
+  await expect(eye).toHaveAttribute("aria-pressed", "false");
+
+  // Whoever asks for it keeps it.
+  await eye.click();
+  await expect(dialog).toBeVisible();
+  await studio.selectLayer(1);
+  await studio.selectLayer(0);
+  await expect(dialog).toBeVisible();
+  await eye.click();
+  await expect(dialog).toBeHidden();
+
+  // The next thing that is inserted goes next to it, which closes it as well.
+  await add("drawer");
+  const drawer = studio.screen().getByText("Say what this drawer is about.");
+  await expect(drawer).toBeVisible();
+  await studio.selectLayer(0);
+  await add("button");
+  await expect(drawer).toBeHidden();
+});

@@ -211,7 +211,7 @@ export type StudioState = Focus & {
   /** Edits of responsive properties go to the rule for elements below this width. */
   below?: number;
   rulers: boolean;
-  /** The theme of the screen, unless it is the one of Studio. */
+  /** The theme of the screen, if somebody chose one. See `themeForPage` for the usual one. */
   screenTheme?: Theme;
   /** Only the canvas is shown. */
   bare: boolean;
@@ -275,6 +275,8 @@ export type StudioState = Focus & {
     revision: string;
     /** Those that are open only while something is dragged into them. */
     lent: readonly string[];
+    /** Those that were just inserted, which are open as long as the selection is in them. */
+    fresh?: readonly string[];
   };
   /**
    * Why undo or redo stopped. The next step is in another file, and somebody has to agree to that,
@@ -331,6 +333,8 @@ export const getState = () => state;
 export function setState(patch: Partial<StudioState>) {
   const before = state;
   state = { ...state, ...patch };
+  if (patch.selection && state.opened.fresh?.length)
+    state.opened = withoutLeft(state);
   if (patch.frameWidth && !patch.frames) {
     const width = patch.frameWidth;
     // Several states are easier to compare at one width.
@@ -351,6 +355,21 @@ export function setState(patch: Partial<StudioState>) {
   )
     persist(before);
   for (const notify of listeners) notify();
+}
+/** What stays open now that something else is selected. */
+function withoutLeft({ opened, selection, model }: StudioState) {
+  const fresh = opened.fresh ?? [];
+  const around = new Set(
+    selection.flatMap((id) => pathTo(model.layers, id).map((l) => l.id)),
+  );
+  const left = around.size ? fresh.filter((id) => !around.has(id)) : [];
+  return left.length
+    ? {
+        ...opened,
+        ids: opened.ids.filter((id) => !left.includes(id)),
+        fresh: fresh.filter((id) => !left.includes(id)),
+      }
+    : opened;
 }
 export const subscribe = (notify: () => void) => {
   listeners.add(notify);
@@ -1269,6 +1288,7 @@ export function showScreen({ model: shown, source }: ScreenVersion) {
       opened: {
         ids: openedIn(state.opened.ids),
         lent: openedIn(state.opened.lent),
+        fresh: openedIn(state.opened.fresh ?? []),
         revision: model.revision,
       },
     }),
@@ -1990,21 +2010,29 @@ export function nameIn(id: string, from: string, to: string, next?: Model) {
 }
 /** Show a dialog, drawer or menu open while designing, or stop that. */
 export function toggleOpened(id: string) {
-  const { ids, revision } = state.opened;
+  const { ids, revision, fresh } = state.opened;
   setState({
     opened: {
       lent: [],
       ids: ids.includes(id) ? ids.filter((o) => o !== id) : [...ids, id],
+      fresh: fresh?.filter((o) => o !== id),
       revision,
     },
   });
+}
+/** Show what was just inserted, until something outside of it is selected. */
+export function openFresh(id: string) {
+  const { opened } = state;
+  if (opened.ids.includes(id)) return;
+  const fresh = [...(opened.fresh ?? []), id];
+  setState({ opened: { ...opened, ids: [...opened.ids, id], fresh } });
 }
 /**
  * Open the dialogs around a container that something is dragged into, so that its place can be
  * seen, and close those of the last call again. `keepOpened` leaves them open.
  */
 export function lendOpened(container?: string, at = state.model.revision) {
-  const { ids, lent, revision } = state.opened;
+  const { ids, lent } = state.opened;
   const { layers } = session.modelOf(at) ?? state.model;
   const own = ids.filter((id) => !lent.includes(id));
   const next = (container ? pathTo(layers, container) : [])
@@ -2012,7 +2040,9 @@ export function lendOpened(container?: string, at = state.model.revision) {
     .flatMap((l) => nameIn(l.id, at, state.model.revision) || [])
     .filter((id) => !own.includes(id));
   if (next.join() !== lent.join())
-    setState({ opened: { ids: [...own, ...next], lent: next, revision } });
+    setState({
+      opened: { ...state.opened, ids: [...own, ...next], lent: next },
+    });
 }
 export function keepOpened() {
   if (state.opened.lent.length)
