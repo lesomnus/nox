@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { shoot } from "./replay";
-import { expect, test } from "./studio";
+import { expect, Studio, test } from "./studio";
 
 const good = `import { Stack, Text } from "@lesomnus/nox";
 import { title } from "./words";
@@ -14,7 +14,7 @@ const wrong = good
   .replace("{title}<", "{title}{subtitle}<");
 
 // Vite logs the wrong import as well.
-test.use({ logs: /^\[vite\]|status of 500.*words\.tsx/ });
+test.use({ logs: /^\[vite\]|status of 500.*(words|never)\.tsx/ });
 test("an import that does not exist is named with its file and line", async ({
   studio,
   page,
@@ -140,8 +140,81 @@ test("a screen that opens with a wrong import says so, and recovers", async ({
     timeout: 20_000,
   });
   await expect(notice).toContainText("Line 2");
-  await expect(notice).toContainText("could not be shown yet");
+  await expect(notice).toContainText("The screen does not run");
   studio.write(good);
   await expect(studio.node(1)).toHaveText("Hello", { timeout: 20_000 });
   await expect(notice).toHaveCount(0);
+});
+
+test.describe("a screen that never rendered", () => {
+  const layout = `import { Badge, Stack, Text } from "@lesomnus/nox";
+
+export default () => (
+  <Stack gap={8}>
+    <Text>Alpha</Text>
+    <Badge>New</Badge>
+  </Stack>
+);
+`;
+  for (const [what, source] of [
+    ["an import of what is not exported", layout],
+    [
+      "an import of a file that is missing",
+      layout
+        .replace("Badge, ", "")
+        .replace("\n\n", `\nimport { Badge } from "./badge";\n\n`),
+    ],
+  ])
+    test(`is edited as its file says, with ${what}`, async ({
+      studio: first,
+      page,
+    }) => {
+      // The dev server knows a version of the first screen that worked.
+      const file = join(dirname(first.file), "never.tsx");
+      const studio = new Studio(page, first.url, file);
+      studio.write(source);
+      await page.evaluate(
+        (path) => sessionStorage.setItem("nox-studio-screen", path),
+        relative(process.cwd(), file).replaceAll("\\", "/"),
+      );
+      await page.reload();
+      const notice = page.locator(".problem-notice");
+      await expect(notice).toContainText("The screen does not run", {
+        timeout: 20_000,
+      });
+      await expect(notice).toContainText(/Badge|\.\/badge/);
+      await expect(notice).toContainText("The canvas is empty");
+      await expect(studio.layers()).toHaveCount(3);
+      await studio.selectLayer(0);
+      const gap = page.getByLabel("Gap", { exact: true });
+      await expect(gap).toHaveValue("8");
+      await gap.fill("30");
+      await gap.press("Enter");
+      let now = source.replace("gap={8}", "gap={30}");
+      await expect.poll(studio.read).toBe(now);
+      await expect(gap).toHaveValue("30");
+      // The next edit is about the file as it is now, not as it was at the start.
+      await studio.selectLayer(1);
+      await page.keyboard.press("Delete");
+      now = now.replace("    <Text>Alpha</Text>\n", "");
+      await expect.poll(studio.read).not.toContain("Alpha");
+      await expect(studio.layers()).toHaveCount(2);
+      await studio.selectLayer(0);
+      await gap.fill("12");
+      await gap.press("Enter");
+      await expect.poll(studio.read).toContain("gap={12}");
+      await expect(gap).toHaveValue("12");
+      // Tidy finds what the file has now, and once.
+      const tidy = page.getByRole("region", { name: "Tidy" });
+      await tidy.getByRole("button", { name: /^Tidy · 1/ }).click();
+      await tidy.getByRole("button", { name: /^Apply/ }).click();
+      await expect.poll(studio.read).toContain('gap="md"');
+      await expect(tidy).toHaveCount(0);
+      await expect(notice).toContainText("The screen does not run");
+
+      studio.write(good.replace("{title}", "Hello").replace(/.*words.*\n/, ""));
+      await expect(studio.node(1)).toHaveText("Hello", { timeout: 20_000 });
+      await expect(notice).toHaveCount(0);
+      await expect(gap).toHaveValue("8");
+    });
 });

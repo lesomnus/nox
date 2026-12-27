@@ -90,7 +90,7 @@ test.describe("a screen that never rendered", () => {
     await expect(notice).toContainText("shows the last version that worked");
     await page.reload();
     await expect(notice).toContainText("boom", { timeout: 20_000 });
-    await expect(notice).toContainText("so the canvas is empty");
+    await expect(notice).toContainText("The canvas is empty until this is fixed");
     await expect(notice.getByRole("button", { name: "Undo" })).toHaveCount(0);
   });
 });

@@ -21,6 +21,8 @@ type Version = {
   /** Runs after the code. It can be long, so the other plugins do not get to see it. */
   tail?: string;
   shown?: SentVersion;
+  /** It draws nothing, because no version of the screen could be loaded so far. */
+  empty?: true;
 };
 const VERSION_LIMIT = 200;
 /** The name that the screen module gives its JSX runtime. */
@@ -140,6 +142,15 @@ export class WorkingFiles {
     if (!id.endsWith(MARKED) || this.files.has(id)) return;
     const file = id.slice(0, -MARKED.length);
     await this.open(relative(this.root, file));
+  }
+
+  /**
+   * A browser asked for a module and could not get it. Before that, only its syntax was looked at,
+   * so this version is none that worked.
+   */
+  refused(id: string) {
+    const version = this.files.get(id);
+    if (version) version.empty = true;
   }
 
   private publish({ shown }: Version) {
@@ -320,12 +331,12 @@ export class WorkingFiles {
       return !same;
     }
     this.failing.add(id);
-    if (!before && screen) {
-      const empty = this.placeholder(path, next);
-      this.files.set(id, empty);
-      this.publish(empty);
-    }
-    return false;
+    if (!screen || (before && !before.empty)) return false;
+    // There is no version that worked, so whoever edits the file goes on with it as it is.
+    const empty = this.placeholder(path, next);
+    this.files.set(id, empty);
+    this.publish(empty);
+    return !!before;
   }
 
   /** Transforms the module the way a browser's request would. */
@@ -366,20 +377,17 @@ export class WorkingFiles {
     this.vite.environments.client.moduleGraph.invalidateModule(module);
   }
 
-  /** Nothing can be shown yet, but the editor should still open. */
-  private placeholder(file: string, { revision }: Version): Version {
-    const model: WireModel = {
-      version: 2,
-      revision,
-      layers: [],
-      file,
-    };
-    const code = `export default function Screen() { return null }\n`;
+  /** Nothing can be shown yet, but the editor should still open, with the layers that are known. */
+  private placeholder(file: string, { revision, shown }: Version): Version {
+    const none: WireModel = { version: 2, revision, layers: [], file };
+    const { model, source } =
+      shown?.model.revision === revision ? shown : { model: none, source: "" };
     return {
       revision,
-      code,
-      tail: register(model, ""),
-      shown: { model, source: "" },
+      code: `export default function Screen() { return null }\n`,
+      tail: register(model, source),
+      shown: { model, source },
+      empty: true,
     };
   }
 

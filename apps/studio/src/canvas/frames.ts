@@ -1,4 +1,8 @@
-import type { ScreenVersion } from "../client/version";
+import {
+  knownVersion,
+  latestVersion,
+  type ScreenVersion,
+} from "../client/version";
 import { modifiers, reservedKey } from "../frame/keys";
 import type { Input } from "../frame/protocol";
 import { addBlocked } from "../state/blocked";
@@ -34,6 +38,20 @@ function adopt(link: FrameLink, version: ScreenVersion | undefined) {
   getSession().renderSucceeded(revision);
 }
 const versions = new WeakMap<FrameLink, ScreenVersion>();
+/** Whether the frame that is being edited has any layer of the screen in it. */
+export const drawsScreen = () =>
+  !!dom.link?.mirror?.nodes.some((node) => node.id);
+/**
+ * The rest of Studio follows what the canvas shows. A screen that cannot be loaded never gets
+ * there, and then the file itself counts.
+ */
+export function followFile() {
+  if (!dom.link || drawsScreen()) return;
+  const { model } = getState();
+  const version = knownVersion(latestVersion());
+  if (version?.model.file !== model.file) return;
+  if (version.model.revision !== model.revision) showScreen(version);
+}
 /** The frame that is being edited changed, and may show another version than the last one. */
 export function adoptActive() {
   const { link } = dom;
@@ -170,6 +188,7 @@ export const linkEvents: LinkEvents = {
   moved,
   failed(link, revision, message) {
     rendered.delete(link);
+    followFile();
     const session = getSession();
     const failing = revision || session.getState().revision;
     void explainLoad(message, getState().model.file).then(
