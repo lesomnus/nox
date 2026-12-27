@@ -1,0 +1,66 @@
+import type { Layer, Model } from "../../../../tooling/catalog";
+import { untidyIn, useUntidy } from "../canvas/untidy";
+import type { TidyItem, TidyList } from "../client/chat";
+import { isExact, lookText, type Finding } from "../state/tidy";
+import type { Suggestion } from "./suggestions";
+
+/*
+ * A request to tidy up is an ordinary message. What is untidy goes with it, as it is at the moment
+ * when it is sent, so that one that waited or is sent again is about the present version.
+ */
+
+const whole = "this screen";
+/** The words of the request about so many selected layers. `rest` leaves out what is exact. */
+export const tidyPrompt = (selected: number, rest = false) =>
+  `Tidy ${rest ? "the rest of " : ""}${selected > 1 ? "these" : selected ? "this" : whole}`;
+/** What a message asks to tidy up, or nothing if it is about something else. */
+export function asksToTidy(prompt: string) {
+  const [, rest, about] =
+    /^tidy (?:up )?(the rest of )?(this screen|this|these)[.!]?$/i.exec(
+      prompt.trim(),
+    ) ?? [];
+  return about
+    ? { rest: !!rest, all: about.toLowerCase() === whole }
+    : undefined;
+}
+
+const ITEMS_MAX = 100;
+const cut = (text: string) =>
+  text.length > 300 ? `${text.slice(0, 299)}…` : text;
+function itemOf(finding: Finding, layers: readonly Layer[]): TidyItem {
+  const { kind, property, has, to, look, note, commands } = finding;
+  const named = finding.layers.slice(0, 50).map((id) => {
+    const layer = layers.find((l) => l.id === id);
+    return `${id} ${layer?.name ?? ""}`;
+  });
+  const by = lookText(finding);
+  return {
+    ...{ kind, layers: named, property, has: cut(has) },
+    ...(to && { to: cut(to) }),
+    look: look === "same" ? "exact" : "check" in look ? "unsure" : "changes",
+    ...(by && { by }),
+    ...(note && { note }),
+    commands,
+  };
+}
+/** What goes with a message about these layers of a version, if it asks to tidy up. */
+export function tidyFor(
+  prompt: string,
+  model: Pick<Model, "file" | "layers">,
+  source: string,
+  selection: readonly string[],
+): TidyList | undefined {
+  const asked = asksToTidy(prompt);
+  if (!asked) return;
+  const all = untidyIn(model, source, asked.all ? [] : selection).filter(
+    (f) => !asked.rest || !isExact(f),
+  );
+  const items = all.slice(0, ITEMS_MAX).map((f) => itemOf(f, model.layers));
+  return { items, more: all.length - items.length };
+}
+
+/** Offers it where there is something to tidy up. */
+export function useTidySuggestion(selection: readonly string[]): Suggestion[] {
+  const { length } = useUntidy(selection);
+  return length ? [{ text: tidyPrompt(selection.length), glyph: "tidy" }] : [];
+}

@@ -1,4 +1,6 @@
 import type { Availability, Provider, Turn } from "./provider";
+import type { TidyItem } from "../src/client/chat";
+import { tidyItems } from "./tidy";
 
 type Layer = {
   id: string;
@@ -27,6 +29,8 @@ type Script = {
     match: RegExpMatchArray,
     pause: Pause,
     tell: Tell,
+    /** All that the model would get. */
+    prompt: string,
   ): Promise<string>;
 };
 
@@ -95,6 +99,50 @@ const tighter = (value: unknown) =>
     : (smaller[String(value)] ?? value);
 
 const scripts: Script[] = [
+  {
+    // Does what the list says, as far as it says anything.
+    request: /^tidy /i,
+    async run(use, _, pause, __, prompt) {
+      const items = tidyItems(prompt);
+      if (!items.length) return "There is nothing to tidy up here.";
+      const { path } = await target(use);
+      const { revision, layers } = await use("studio_read", {
+        path,
+        include: LAYERS,
+      });
+      const commands = new Map<string, Record<string, unknown>>();
+      for (const command of items.flatMap((i) => i.commands)) {
+        const { id, name, path } = command;
+        const { scope } = layers.find((l: Layer) => l.id === id) ?? {};
+        // The last one for the same property counts.
+        commands.set(JSON.stringify([id, name, path]), { ...command, scope });
+      }
+      if (commands.size)
+        await edit(use, path, revision, [...commands.values()]);
+      await pause();
+      const lines = (look: (item: TidyItem) => boolean) =>
+        items
+          .filter(look)
+          .map(({ layers, property, has, to, by }) => {
+            const what = [layers[0].replace(/^\S+ /, ""), property];
+            const said = [`${has}${to ? ` → ${to}` : ""}`, by];
+            return `- ${what.filter(Boolean).join(" ")}: ${said.filter(Boolean).join(", ")}`;
+          })
+          .join("\n");
+      const does = (i: TidyItem) => i.commands.length > 0;
+      const groups = [
+        ["Exact", lines((i) => does(i) && i.look === "exact")],
+        ["Changes the look", lines((i) => does(i) && i.look !== "exact")],
+        ["Left as it is", lines((i) => !does(i))],
+      ];
+      return [
+        `I tidied up ${items.filter(does).length} of ${items.length} values.`,
+        ...groups.flatMap(([title, text]) =>
+          text ? [`**${title}**\n\n${text}`] : [],
+        ),
+      ].join("\n\n");
+    },
+  },
   {
     request: /compact|tighter/i,
     async run(use, _, pause) {
@@ -575,14 +623,16 @@ export class Scripted implements Provider {
       for (const script of scripts) {
         const match = turn.message.match(script.request);
         if (match)
-          return await say(await script.run(use, match, pause, { say, think }));
+          return await say(
+            await script.run(use, match, pause, { say, think }, turn.prompt),
+          );
       }
       if (turn.images.length)
         return await say(
           `I got ${turn.images.map((i) => i.type).join(" and ")}, but I am a script and cannot see.`,
         );
       await say(
-        "I am a script and know these requests:\n\n- Add a follow button\n- Make this section more compact\n- Stack these fields below 480px\n- Add a loading state\n- Polish this card\n- Make the gap larger\n- Change the title to …\n- Take a screenshot\n- Load the note from …",
+        "I am a script and know these requests:\n\n- Add a follow button\n- Make this section more compact\n- Stack these fields below 480px\n- Add a loading state\n- Polish this card\n- Tidy this screen\n- Make the gap larger\n- Change the title to …\n- Take a screenshot\n- Load the note from …",
       );
     } finally {
       // About what the words would be for a model.

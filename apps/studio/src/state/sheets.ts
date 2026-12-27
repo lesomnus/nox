@@ -340,6 +340,25 @@ export function rulesOf(file: SheetFile, name: string) {
   });
 }
 
+/**
+ * What the classes of an element say, from the style sheets that are open on the edit server. Only
+ * rules that every element with the class has, and not those for a state or a width.
+ */
+export function declaredBy(layer: Layer, source: string, screen: string) {
+  const { state } = getSession().client;
+  const documents = Object.values(state?.documents ?? {});
+  return classesOfTag(layer.opening, source, screen).flatMap(
+    ({ path, name }) => {
+      const document = documents.find((d) => d.path === path);
+      const file = document && fileOf(document.id);
+      return (file?.rules ?? [])
+        .filter((rule) => !rule.locked && rule.name === `.${name}`)
+        .flatMap((rule) => rule.fields)
+        .map((f) => ({ name: f.name, value: String(f.value) }));
+    },
+  );
+}
+
 const camel = (name: string) =>
   name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 /** What the property of a declaration takes, under the name it has in a `style`. */
