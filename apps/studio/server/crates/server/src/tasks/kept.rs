@@ -205,6 +205,15 @@ impl Core {
                 draft.token = self.reserve(document, &task.actor.id, &task.approver);
             }
             self.tasks.bring_back(task);
+            // An earlier version of the server did not write down what they can reach.
+            if let Err(error) = self.assess(&id) {
+                eprintln!(
+                    "nox-studio-server: cannot read the draft of {id}: {}",
+                    error.message
+                );
+                self.close(&id, State::Cancelled, Some("external_change"));
+                continue;
+            }
             for document in moved {
                 if !self.rebase_drafts(&document).contains(&id) {
                     self.cancel_tasks_on(&document, "external_change", &[]);

@@ -276,6 +276,16 @@ Preview runs the code of the app. If the screen is connected to a real account, 
 3. Watch the draft on the canvas. New code runs only after you choose **Run code**.
 4. **Save** writes the result to the file. **Discard** leaves the file as it was. Or write another message to go on.
 
+### When the assistant asks to run code
+
+New code runs in the screen, on your computer, and can do what the app can. So Studio reads it first and lists what it newly does, for example **Talks to example.com with fetch** or **Loads left-pad, which is not in package.json**. **Uses nothing new** means that Studio found nothing of that kind.
+
+- **A tick for each address** — If the code talks to a computer that the file did not call before, **Run code** and **Save** stay off until you tick **Let it talk to example.com**. Tick it only if you know why the screen needs that address.
+- **An address worked out at run time** — Studio cannot tell where the code sends something. Choose **Read it first**, or ask the assistant to write the address out.
+- **If you are not sure** — Choose **Don't run**, or **Discard**. Nothing has happened until then.
+
+The list helps you to decide. It is not a guarantee, because code can hide what it does. A developer can [close the network of the screen](../README.md#the-network-of-the-screen). Then the question says which addresses stay blocked, whatever you tick, and **Issues** names what the screen tried to reach.
+
 ![A finished draft with its summary, which waits for Save or Discard](images/assistant.png)
 
 You can type `@` to mention a layer or a file, and paste a picture.

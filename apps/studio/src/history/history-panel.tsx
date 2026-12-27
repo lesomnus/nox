@@ -10,6 +10,7 @@ import {
 } from "../client";
 import { Changes } from "../agent/changes";
 import { pathIn, TravelButton, useServer } from "../agent/task-card";
+import { oneEach, wordsFor } from "../agent/reach-words";
 import { kindsOf, placesOf } from "../agent/words";
 import { Glyph } from "../icons";
 import { speakerOf } from "../state/speaker";
@@ -150,6 +151,16 @@ function Entry({
         </button>
         {next && !locked && <TravelButton entry={entry} />}
       </div>
+      {open && entry.acknowledged.length > 0 && (
+        <ul className="history-agreed" aria-label="What you allowed">
+          {oneEach(entry.acknowledged, wordsFor).map((c) => (
+            <li key={wordsFor(c)} title={c.address ?? undefined}>
+              <Glyph name="check" size={12} />
+              Allowed: {wordsFor(c)}
+            </li>
+          ))}
+        </ul>
+      )}
       {open && !gone && (
         <Changes
           files={documents}

@@ -22,6 +22,14 @@ export type StudioConfig = {
   /** Where the edit server keeps its journal. Default: `.nox-studio` in `root`. */
   stateDir?: string;
   /**
+   * Where the code of the screens may go. `open`: anywhere, as in any browser. `listed`: to the
+   * server of Studio, with its proxies, and to `frameHosts`. `same-origin`: only to the server of
+   * Studio. The environment variable `NOX_STUDIO_FRAME_NETWORK` wins. Default: `open`.
+   */
+  frameNetwork?: "open" | "listed" | "same-origin";
+  /** Such as `api.example.com`, `*.example.com` or `localhost:8080`. Only for `listed`. */
+  frameHosts?: readonly string[];
+  /**
    * What to say about components of the app, by module and export: `src/ui/card.tsx#Card`,
    * `src/ui/tag.tsx` for a default export, `@acme/ui#Badge`. Those that a screen imports are found
    * without this.

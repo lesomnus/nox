@@ -44,11 +44,13 @@ import {
   workElsewhere,
 } from "./state";
 import { actionsFor, suggestionsFor } from "./suggestions";
+import { TICK_FIRST, useUnanswered } from "./reach";
 import {
   Actions,
   countOf,
   Foreign,
   isMine,
+  isAsking,
   needsRun,
   screenOf,
   RunCard,
@@ -186,7 +188,7 @@ function Elsewhere({
             <Button type="button" onClick={() => goTo(paths[0])}>
               Go to {screenOf(paths[0])}
             </Button>
-            {task && isMine(task) && !running && !needsRun(task) && (
+            {task && isMine(task) && !running && !isAsking(task) && (
               <Button
                 type="button"
                 title={`Save this draft to ${paths.map(nameOf).join(", ")}`}
@@ -360,6 +362,7 @@ function Review({
   task: TaskWithDrafts;
 }) {
   const { execution } = task;
+  const unanswered = useUnanswered(task);
   const inspected = useAssistant((s) => s.inspected);
   const files = [...new Set(task.changes.map((c) => nameOf(c.file)))];
   return (
@@ -383,11 +386,13 @@ function Review({
                 type="button"
                 variant="solid"
                 className={execution === "pending" ? undefined : "primary"}
-                disabled={execution === "denied"}
+                disabled={execution === "denied" || unanswered}
                 title={
                   execution === "denied"
                     ? "Saved code runs. Allow it first."
-                    : `Save this draft to ${files.join(", ")} (Ctrl+Enter)`
+                    : unanswered
+                      ? `Saved code runs. ${TICK_FIRST}.`
+                      : `Save this draft to ${files.join(", ")} (Ctrl+Enter)`
                 }
                 onClick={act(async () => {
                   await saveDraft(task);
@@ -564,7 +569,7 @@ function Field({
               !text.trim()
             )
               return void (
-                needsRun(task) ||
+                isAsking(task) ||
                 saveDraft(task).then(leave, (e: Error) =>
                   notify(e.message, "error"),
                 )

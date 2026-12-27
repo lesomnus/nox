@@ -613,6 +613,41 @@ p.card-hint.card-hint {
   color: var(--ui-muted);
 }
 
+/* What new code can do */
+.task-card p + .reach,
+.task-card p + .reach-none {
+  margin-top: 8px;
+}
+.reach-none {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.reach {
+  display: grid;
+  gap: 8px;
+}
+.reach .scope-list span,
+.reach-tick span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.reach-tick {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 6px 8px;
+  border: 1px solid var(--studio-line-strong);
+  border-radius: 6px;
+}
+.reach-tick small,
+.reach-note {
+  display: block;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--ui-muted);
+}
+
 /* Changes and code */
 .changes ul {
   display: grid;

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,6 +7,7 @@ import { normalizePath, type Plugin, type ViteDevServer } from "vite";
 import { AGENT_PREFIX, handleAgent } from "../agent/http";
 import { AgentRunner } from "../agent/runner";
 import { StudioClient } from "../src/client/client";
+import { openNetwork, type FrameNetwork } from "../src/client/network";
 import type { ExecutionPolicy } from "../src/client/protocol";
 import { useEditServer } from "./edit-server";
 import { findImporter } from "./links";
@@ -17,6 +18,7 @@ import { JSX_SOURCE, WorkingFiles } from "./preview";
 import { PreviewStates } from "./preview-states";
 import { PAGE, Prebuilt } from "./prebuilt";
 import { isOwnPage, PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
+import { DENIED, expectReadable } from "./reading";
 import {
   hasTraces,
   loadedBy,
@@ -44,6 +46,8 @@ export type StudioOptions = {
   stateDir?: string;
   /** When code of an AI session may run before it is committed. Default: `ask`. */
   executionPolicy?: ExecutionPolicy;
+  /** Where the code of the screens may go. Default: anywhere. */
+  network?: FrameNetwork;
   /** The screens are those of this repository, and import the Nox of this repository. */
   ownNox?: boolean;
 };
@@ -63,6 +67,15 @@ const own = ["agent", "server", "src", "tests", "vite"].map((name) =>
  */
 const classNameIn = (name: string, file: string) =>
   `_${name}_${createHash("sha256").update(file).digest("hex").slice(0, 8)}`;
+/** The state directory, also by the name that it has behind a link. */
+const stateOf = (directory: string) => {
+  const names = [resolve(directory)];
+  if (existsSync(directory)) names.push(realpathSync(directory));
+  return names.flatMap((name) => [
+    normalizePath(name),
+    normalizePath(name) + "/**",
+  ]);
+};
 /** What a frame runs besides the screen. */
 const frame = normalizePath(
   fileURLToPath(new URL("../src/frame/main.tsx", import.meta.url)),
@@ -81,6 +94,7 @@ export function noxStudio({
   stateDir,
   app,
   executionPolicy,
+  network = openNetwork,
   ownNox,
 }: StudioOptions): Plugin[] {
   let files: WorkingFiles | undefined;
@@ -89,7 +103,7 @@ export function noxStudio({
   let prebuilt: Prebuilt | undefined;
   let close = async () => {};
   /** What pages know. The layers of the screens are those that follow from it. */
-  let told = infoOf(app);
+  let told = { ...infoOf(app), network };
   /** What Vite serves files from. */
   let root = "";
 
@@ -138,9 +152,9 @@ export function noxStudio({
       app?.follow(vite, log, async (info) => {
         await client.call("catalog.reload", {});
         await shown.refresh();
-        told = info;
+        told = { ...info, network };
         // Last, because a page asks for the version on the canvas again.
-        vite.ws.send({ type: "custom", event: APP_EVENT, data: info });
+        vite.ws.send({ type: "custom", event: APP_EVENT, data: told });
       });
       return { server, files, screens };
     } catch (e) {
@@ -161,16 +175,8 @@ export function noxStudio({
         }),
       server: {
         fs: {
-          // The directory has the address and the token of the edit server for AI agents. The
-          // rest are Vite's defaults, which a list replaces.
-          deny: [
-            ".env",
-            ".env.*",
-            "*.{crt,pem}",
-            "**/.git/**",
-            "**/.nox-studio/**",
-            ...(stateDir ? [normalizePath(resolve(stateDir)) + "/**"] : []),
-          ],
+          strict: true,
+          deny: [...DENIED, ...(stateDir ? stateOf(stateDir) : [])],
         },
       },
     }),
@@ -193,6 +199,7 @@ export function noxStudio({
     },
     async load(id) {
       const path = loadedBy(id);
+      if (path === undefined) expectReadable(this.environment.config, id);
       if (path !== undefined) return loaderCode(root, path, files!.idOf(path));
       await files?.openModule(id);
       return files?.load(id);
@@ -237,7 +244,7 @@ export function noxStudio({
       );
       vite.middlewares.use(
         (req, res, next) =>
-          void separateOrigins(vite, screens.latest, req, res, next),
+          void separateOrigins(vite, screens.latest, network, req, res, next),
       );
       // Tells a page that it hears about changes from now on. See `keepFresh`.
       vite.ws.on("nox:connected", (_, page) => page.send("nox:connected"));

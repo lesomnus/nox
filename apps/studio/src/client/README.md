@@ -118,10 +118,11 @@ List `aiTasks(state)`. `task.by.label` is the agent and `task.summary` the reque
 
 - All helpers take `(client, task)`. Pass the task that is on the screen: an answer is for its `step`, and fails if the agent has moved on.
 - Only the session in `task.approver` can answer. Compare it with `client.session` and show the card without buttons to others.
+- `openGrants(task)` lists what the person has to agree to by name, such as a host that the code talks to. Give each one a tick, and pass the `grant` of the ticked ones to `approveExecution` and `commitTask`. Both fail with `acknowledgement_required` while one is missing. `task.capabilities` has everything that the code newly does.
 - `commitTask` also allows the code to run, since saved code runs. With `task.execution === "denied"` it fails; offer `approveExecution` or `discardTask`.
 - With `state.policy.execution === "never"`, hide “Run it” and say that the code runs only after saving.
 - **Changes:** `task.changes` has one entry per file. `describeChanges(change)` returns lines such as “Added ProfileCard.toggleFollow”. For a diff, `readTask(client, task.id)` returns `files` with `baseSource` and `source`.
-- **Say what allowing means.** The code runs in the frames with the screen. It cannot reach the edit server, but it can use the network and read the files that Vite serves. The checks tell what changed, not what it does.
+- **Say what allowing means.** The code runs in the frames with the screen. It cannot reach the edit server, but it can use the network and read the files of the project. `task.capabilities` is advice from reading the code, not a sandbox.
 
 ### Agents that run elsewhere
 
